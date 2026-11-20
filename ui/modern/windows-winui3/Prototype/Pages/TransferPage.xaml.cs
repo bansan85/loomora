@@ -8,5 +8,7 @@ public sealed partial class TransferPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
+        ConnectedList.ItemsSource = SampleData.ConnectedDevices;
+        BluetoothList.ItemsSource = SampleData.BluetoothDevices;
     }
 }

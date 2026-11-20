@@ -4,9 +4,176 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="16">
+    <Grid Padding="24" RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Spacing="8">
             <TextBlock Text="Computation" Style="{ThemeResource TitleLargeTextBlockStyle}" />
+            <TextBlock Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
+                       Text="Choose how the strings are computed, set the parameters, then start the computation. In this prototype nothing is computed." />
+            <InfoBar Title="Sample data, not your project" IsClosable="False" IsOpen="True"
+                     Severity="Informational"
+                     AutomationProperties.Name="Sample data notice" />
         </StackPanel>
-    </ScrollViewer>
+
+        <!-- Wide layout: the three panels sit side by side in Panels. Narrow layout: the code-behind
+             moves the same three panels into NarrowPivot. -->
+        <Grid Grid.Row="1">
+            <ScrollViewer x:Name="WideScroll" VerticalScrollBarVisibility="Auto"
+                          AutomationProperties.Name="Computation panels">
+                <Grid x:Name="Panels" ColumnSpacing="16" VerticalAlignment="Top">
+
+                    <Border x:Name="SourcePanel" Padding="16"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                            CornerRadius="{ThemeResource OverlayCornerRadius}"
+                            AutomationProperties.Name="Source and target panel">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Source and target" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                            <Border Padding="16" MinHeight="120"
+                                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+                                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                                    AutomationProperties.Name="Source tile">
+                                <StackPanel Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock Text="Source" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Sample image: portrait" Style="{ThemeResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Padding="16" MinHeight="120"
+                                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+                                    CornerRadius="{ThemeResource ControlCornerRadius}"
+                                    AutomationProperties.Name="Target tile">
+                                <StackPanel Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock Text="Target" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                    <TextBlock Text="Sample target: not computed" Style="{ThemeResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="PreviewPanel" Padding="16"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                            CornerRadius="{ThemeResource OverlayCornerRadius}"
+                            AutomationProperties.Name="Preview panel">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Preview" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                            <Border Padding="16" MinHeight="240"
+                                    Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                    BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" BorderThickness="1"
+                                    CornerRadius="{ThemeResource ControlCornerRadius}">
+                                <TextBlock Text="Preview: not computed" Style="{ThemeResource BodyTextBlockStyle}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           AutomationProperties.Name="Preview: not computed" />
+                            </Border>
+                            <ProgressBar x:Name="ComputeProgress" Minimum="0" Maximum="100" Value="0"
+                                         AutomationProperties.Name="Computation progress"
+                                         AutomationProperties.HelpText="Progress of the computation, 0 percent in this prototype" />
+                            <TextBlock x:Name="ResidualText" Text="Residual contrast: not computed"
+                                       Style="{ThemeResource BodyTextBlockStyle}"
+                                       AutomationProperties.Name="Residual contrast"
+                                       AutomationProperties.LiveSetting="Polite" />
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="ParamsPanel" Padding="16"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                            CornerRadius="{ThemeResource OverlayCornerRadius}"
+                            AutomationProperties.Name="Parameters panel">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Parameters" Style="{ThemeResource SubtitleTextBlockStyle}" />
+
+                            <ComboBox x:Name="ModeBox" Header="Computation mode" HorizontalAlignment="Stretch"
+                                      SelectedIndex="0" SelectionChanged="OnModeChanged"
+                                      AutomationProperties.Name="Computation mode"
+                                      AutomationProperties.HelpText="Chooses the algorithm; vector / solid shows the fill pattern options">
+                                <ComboBoxItem Content="Vector / solid" />
+                                <ComboBoxItem Content="Photographic, greedy" />
+                                <ComboBoxItem Content="Least squares" />
+                                <ComboBoxItem Content="Metaheuristic" />
+                            </ComboBox>
+
+                            <StackPanel x:Name="VectorPanel" Spacing="12" Visibility="Collapsed">
+                                <RadioButtons x:Name="FillPatternRadios" Header="Fill pattern" SelectedIndex="0"
+                                              AutomationProperties.Name="Fill pattern">
+                                    <RadioButton Content="Hatching" AutomationProperties.Name="Hatching" />
+                                    <RadioButton Content="Triangulation" AutomationProperties.Name="Triangulation" />
+                                    <RadioButton Content="Polygonal patterns" AutomationProperties.Name="Polygonal patterns" />
+                                    <RadioButton Content="Eulerian path" AutomationProperties.Name="Eulerian path" />
+                                </RadioButtons>
+                                <NumberBox x:Name="HatchAngleBox" Header="Hatching angle (degrees)" Value="45"
+                                           Minimum="0" Maximum="180" SpinButtonPlacementMode="Compact"
+                                           AutomationProperties.Name="Hatching angle"
+                                           AutomationProperties.HelpText="Angle of the hatching lines in degrees" />
+                                <NumberBox x:Name="HatchStepBox" Header="Hatching step (mm)" Value="5"
+                                           Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact"
+                                           AutomationProperties.Name="Hatching step"
+                                           AutomationProperties.HelpText="Distance between two hatching lines in millimetres" />
+                            </StackPanel>
+
+                            <Slider x:Name="NailsSlider" Header="Nails" Minimum="50" Maximum="500" Value="200"
+                                    AutomationProperties.Name="Nails"
+                                    AutomationProperties.HelpText="Number of nails used by the computation" />
+                            <Slider x:Name="TransparencySlider" Header="Transparency (%)" Minimum="0" Maximum="100" Value="50"
+                                    AutomationProperties.Name="Transparency"
+                                    AutomationProperties.HelpText="Transparency of one string, in percent" />
+                            <Slider x:Name="ContrastSlider" Header="Contrast (%)" Minimum="0" Maximum="100" Value="60"
+                                    AutomationProperties.Name="Contrast"
+                                    AutomationProperties.HelpText="Contrast applied to the source image, in percent" />
+
+                            <TextBox x:Name="LinesBox" Header="Lines" Text="3000"
+                                     AutomationProperties.Name="Lines"
+                                     AutomationProperties.HelpText="Number of lines (string segments) of the result" />
+                            <TextBox x:Name="DiameterBox" Header="String diameter (mm)" Text="0.3"
+                                     AutomationProperties.Name="String diameter"
+                                     AutomationProperties.HelpText="Diameter of the string in millimetres" />
+
+                            <ComboBox x:Name="ResolutionBox" Header="Resolution" HorizontalAlignment="Stretch"
+                                      SelectedIndex="0" AutomationProperties.Name="Resolution">
+                                <ComboBoxItem Content="1 px per string" />
+                                <ComboBoxItem Content="2 px, high quality" />
+                                <ComboBoxItem Content="0.5 px, low memory" />
+                            </ComboBox>
+                            <ComboBox x:Name="EngineBox" Header="Engine" HorizontalAlignment="Stretch"
+                                      SelectedIndex="0" AutomationProperties.Name="Engine">
+                                <ComboBoxItem Content="Automatic" />
+                                <ComboBoxItem Content="CPU" />
+                                <ComboBoxItem Content="GPU" />
+                            </ComboBox>
+
+                            <StackPanel Spacing="8">
+                                <Button Content="Start computation" AutomationProperties.Name="Start computation"
+                                        Style="{ThemeResource AccentButtonStyle}" />
+                                <Button Content="Stop" AutomationProperties.Name="Stop" />
+                                <Button Content="Save result" AutomationProperties.Name="Save result" />
+                                <Button Content="Compare sequential and interleaved"
+                                        AutomationProperties.Name="Compare sequential and interleaved"
+                                        AutomationProperties.HelpText="Compares the two ways of ordering the strings" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
+
+            <Pivot x:Name="NarrowPivot" Visibility="Collapsed" AutomationProperties.Name="Computation panels">
+                <PivotItem x:Name="SourceItem" Header="Source and target">
+                    <ScrollViewer x:Name="SourceScroll" VerticalScrollBarVisibility="Auto" />
+                </PivotItem>
+                <PivotItem x:Name="PreviewItem" Header="Preview">
+                    <ScrollViewer x:Name="PreviewScroll" VerticalScrollBarVisibility="Auto" />
+                </PivotItem>
+                <PivotItem x:Name="ParamsItem" Header="Parameters">
+                    <ScrollViewer x:Name="ParamsScroll" VerticalScrollBarVisibility="Auto" />
+                </PivotItem>
+            </Pivot>
+        </Grid>
+    </Grid>
 </Page>
