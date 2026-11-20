@@ -5,59 +5,50 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="16">
-            <TextBlock Text="Augmented reality" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="Place the nails of a project on the real support, with the camera or with printed markers."
-                       TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
+        <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Augmented reality" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Place the nails on the real support, with the camera or with printed markers."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
 
-            <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project"
-                     AutomationProperties.Name="Sample data, not your project" />
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
+            <InfoBar AutomationProperties.Name="Planned notice" IsClosable="False" IsOpen="True"
+                     Severity="Informational"
+                     Message="Planned for a later version. The camera is not available in this prototype." />
 
-            <InfoBar Title="Planned (P2)" Severity="Informational" IsClosable="False" IsOpen="True"
-                     AutomationProperties.Name="Planned (P2)" />
-
-            <!-- Mode A card -->
-            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="Mode A: film the shape" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock Text="Film the support shape with a camera, so that the nails are placed on the filmed image."
-                               TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
-                    <TextBlock Text="Not available: no camera in the prototype" TextWrapping="Wrap"
-                               Style="{ThemeResource CaptionTextBlockStyle}" />
+            <Expander Header="Mode A: film the shape" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Mode A: film the shape">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Film the support with a camera, and place the nails on the filmed image."
+                               Style="{ThemeResource BodyTextBlockStyle}" />
+                    <TextBlock Text="Not available: no camera in this prototype." Style="{StaticResource Hint}" />
                 </StackPanel>
-            </Border>
+            </Expander>
 
-            <!-- Mode B card -->
-            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="Mode B: four markers" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
-
-                    <TextBox Header="Side (mm)" Text="40" Width="160" HorizontalAlignment="Left"
-                             AutomationProperties.Name="Marker side, millimetres"
-                             AutomationProperties.HelpText="Side of one marker, in millimetres. Sample value 40." />
-                    <TextBox Header="Margin (mm)" Text="30" Width="160" HorizontalAlignment="Left"
-                             AutomationProperties.Name="Marker sheet margin, millimetres"
-                             AutomationProperties.HelpText="Blank margin around the markers on the sheet, in millimetres. Sample value 30." />
-                    <TextBox Header="Tolerance (mm)" Text="1" Width="160" HorizontalAlignment="Left"
-                             AutomationProperties.Name="Placement tolerance, millimetres"
-                             AutomationProperties.HelpText="Accepted error of the placement, in millimetres. Sample value 1." />
-
-                    <Button Content="Export marker sheet" HorizontalAlignment="Left"
+            <Expander Header="Mode B: four markers" HorizontalAlignment="Stretch" IsExpanded="True"
+                      AutomationProperties.Name="Mode B: four markers">
+                <StackPanel Spacing="20">
+                    <TextBlock Text="Print a sheet with four markers, and place it on the support."
+                               Style="{StaticResource Hint}" />
+                    <StackPanel Orientation="Horizontal" Spacing="16">
+                        <TextBox Header="Side (mm)" Text="40" Width="160"
+                                 AutomationProperties.Name="Marker side, millimetres" />
+                        <TextBox Header="Margin (mm)" Text="30" Width="160"
+                                 AutomationProperties.Name="Marker sheet margin, millimetres" />
+                        <TextBox Header="Tolerance (mm)" Text="1" Width="160"
+                                 AutomationProperties.Name="Placement tolerance, millimetres" />
+                    </StackPanel>
+                    <Button Content="Export marker sheet…" HorizontalAlignment="Left"
                             AutomationProperties.Name="Export marker sheet"
                             AutomationProperties.HelpText="Exports the sheet of four markers for printing." />
                 </StackPanel>
-            </Border>
+            </Expander>
 
-            <Button Content="Start placement session" Tag="window" Click="StartSession_Click"
-                    HorizontalAlignment="Left"
+            <Button Content="Start placement session" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                    Click="StartSession_Click" HorizontalAlignment="Left"
                     AutomationProperties.Name="Start placement session"
                     AutomationProperties.HelpText="Opens the placement session in its own window." />
         </StackPanel>

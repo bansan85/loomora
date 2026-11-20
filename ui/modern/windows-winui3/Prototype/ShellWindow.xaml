@@ -16,25 +16,25 @@
                  IsClosable="True" AutomationProperties.LiveSetting="Polite" />
 
         <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" IsBackButtonVisible="Collapsed"
-                        IsSettingsVisible="False" OpenPaneLength="260"
+                        IsSettingsVisible="False" OpenPaneLength="240"
                         SelectionChanged="Nav_SelectionChanged">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="ProjectItem" Content="Project" Tag="project" Icon="Home" />
 
-                <NavigationViewItemHeader Content="Create the project: Done" />
+                <NavigationViewItemHeader Content="Create the project" />
                 <NavigationViewItem Content="Source image" Tag="source" Icon="Pictures" />
                 <NavigationViewItem Content="Support shape" Tag="shape" Icon="Crop" />
-                <NavigationViewItem Content="3D support (planned)" Tag="support3d" Icon="Admin" />
+                <NavigationViewItem Content="3D support" Tag="support3d" Icon="Admin" />
 
-                <NavigationViewItemHeader Content="Nails and strings: In progress" />
+                <NavigationViewItemHeader Content="Nails and strings" />
                 <NavigationViewItem Content="Nails" Tag="nails" Icon="Pin" />
                 <NavigationViewItem Content="Strings and spools" Tag="strings" Icon="Edit" />
                 <NavigationViewItem Content="Computation" Tag="compute" Icon="Calculator" />
 
-                <NavigationViewItemHeader Content="Realisation: Not started" />
+                <NavigationViewItemHeader Content="Realisation" />
                 <NavigationViewItem Content="Results" Tag="results" Icon="Document" />
                 <NavigationViewItem Content="Export and print" Tag="export" Icon="Print" />
-                <NavigationViewItem Content="Augmented reality (planned)" Tag="ar" Icon="Camera" />
+                <NavigationViewItem Content="Augmented reality" Tag="ar" Icon="Camera" />
                 <NavigationViewItem Content="Transfer" Tag="transfer" Icon="Send" />
                 <NavigationViewItem Content="Workshop" Tag="workshop" Icon="Play" />
             </NavigationView.MenuItems>

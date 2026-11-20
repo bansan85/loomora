@@ -5,132 +5,96 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="16">
-            <TextBlock Text="3D support" Style="{ThemeResource TitleLargeTextBlockStyle}" />
-            <TextBlock
-                Text="Plan a support with depth: its kind, its type, the nail side and the string domain, and the 3D tools."
-                Style="{ThemeResource BodyTextBlockStyle}"
-                TextWrapping="Wrap" />
-            <InfoBar
-                AutomationProperties.Name="Sample data notice"
-                IsClosable="False"
-                IsOpen="True"
-                Message="Sample data, not your project" />
-            <InfoBar
-                AutomationProperties.Name="Planned notice"
-                IsClosable="False"
-                IsOpen="True"
-                Severity="Informational"
-                Title="Planned (P2)"
-                Message="3D support is planned for P2. The controls below are a preview: nothing is connected." />
+        <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="3D support" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Plan a support with depth: its kind, the nail side and the string domain."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
 
-            <RadioButtons
-                AutomationProperties.Name="Support kind"
-                Header="Support kind"
-                SelectedIndex="0">
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
+            <InfoBar AutomationProperties.Name="Planned notice" IsClosable="False" IsOpen="True"
+                     Severity="Informational"
+                     Message="Planned for a later version. Nothing here is connected." />
+
+            <RadioButtons Header="Support kind" SelectedIndex="0" AutomationProperties.Name="Support kind">
                 <RadioButtons.Items>
                     <x:String>Flat</x:String>
                     <x:String>3D</x:String>
                 </RadioButtons.Items>
             </RadioButtons>
 
-            <RadioButtons
-                AutomationProperties.Name="Support type"
-                Header="Support type"
-                SelectedIndex="0">
-                <RadioButtons.Items>
-                    <x:String>Solid: the whole volume is filled</x:String>
-                    <x:String>Shell: only a thin outer wall is kept</x:String>
-                    <x:String>Guide: a thin frame only guides the strings</x:String>
-                </RadioButtons.Items>
-            </RadioButtons>
+            <Button Content="Import mesh…" AutomationProperties.Name="Import mesh"
+                    AutomationProperties.HelpText="Accepts STL or OBJ files." HorizontalAlignment="Left" />
 
-            <TextBlock Text="Import and create" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <Button
-                AutomationProperties.Name="Import mesh (STL, OBJ)"
-                Content="Import mesh (STL, OBJ)" />
-            <ComboBox
-                AutomationProperties.Name="Primitive"
-                Header="Primitive"
-                SelectedIndex="0">
-                <ComboBoxItem Content="Box" />
-                <ComboBoxItem Content="Sphere" />
-                <ComboBoxItem Content="Cylinder" />
-                <ComboBoxItem Content="Cone" />
-                <ComboBoxItem Content="Torus" />
-                <ComboBoxItem Content="Capsule" />
-                <ComboBoxItem Content="Pyramid" />
-                <ComboBoxItem Content="Prism" />
-            </ComboBox>
-            <Button
-                AutomationProperties.Name="Create primitive"
-                Content="Create primitive" />
-            <Button
-                AutomationProperties.Name="Extrude 2D shape"
-                Content="Extrude 2D shape" />
-            <Button
-                AutomationProperties.Name="Revolve profile"
-                Content="Revolve profile" />
-            <Button
-                AutomationProperties.Name="Boolean operation"
-                Content="Boolean operation" />
+            <Expander Header="Support type and string domain" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Support type and string domain">
+                <StackPanel Spacing="24">
+                    <RadioButtons Header="Support type" SelectedIndex="0" AutomationProperties.Name="Support type">
+                        <RadioButtons.Items>
+                            <x:String>Solid: the whole volume is filled</x:String>
+                            <x:String>Shell: only a thin outer wall is kept</x:String>
+                            <x:String>Guide: a thin frame only guides the strings</x:String>
+                        </RadioButtons.Items>
+                    </RadioButtons>
+                    <RadioButtons Header="Nail side" SelectedIndex="0" AutomationProperties.Name="Nail side">
+                        <RadioButtons.Items>
+                            <x:String>Exterior</x:String>
+                            <x:String>Interior</x:String>
+                        </RadioButtons.Items>
+                    </RadioButtons>
+                    <RadioButtons Header="String domain" SelectedIndex="0" AutomationProperties.Name="String domain">
+                        <RadioButtons.Items>
+                            <x:String>Exterior</x:String>
+                            <x:String>Interior</x:String>
+                            <x:String>Both</x:String>
+                        </RadioButtons.Items>
+                    </RadioButtons>
+                </StackPanel>
+            </Expander>
 
-            <TextBlock Text="Mesh check" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <Button
-                AutomationProperties.HelpText="Shows a sample mesh check report. No mesh is checked in this prototype."
-                AutomationProperties.Name="Show mesh check"
-                Content="Show mesh check" />
-            <TextBlock
-                Text="Sample report: watertight yes, manifold yes, 12480 triangles, volume 1020 mm3."
-                Style="{ThemeResource BodyTextBlockStyle}"
-                TextWrapping="Wrap" />
+            <Expander Header="Create a shape" HorizontalAlignment="Stretch" AutomationProperties.Name="Create a shape">
+                <StackPanel Spacing="16">
+                    <ComboBox Header="Primitive" SelectedIndex="0" MinWidth="240" AutomationProperties.Name="Primitive">
+                        <ComboBoxItem Content="Box" />
+                        <ComboBoxItem Content="Sphere" />
+                        <ComboBoxItem Content="Cylinder" />
+                        <ComboBoxItem Content="Cone" />
+                        <ComboBoxItem Content="Torus" />
+                        <ComboBoxItem Content="Capsule" />
+                        <ComboBoxItem Content="Pyramid" />
+                        <ComboBoxItem Content="Prism" />
+                    </ComboBox>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Create primitive" AutomationProperties.Name="Create primitive" />
+                        <Button Content="Extrude 2D shape" AutomationProperties.Name="Extrude 2D shape" />
+                        <Button Content="Revolve profile" AutomationProperties.Name="Revolve profile" />
+                        <Button Content="Boolean operation" AutomationProperties.Name="Boolean operation" />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
 
-            <RadioButtons
-                AutomationProperties.Name="Nail side"
-                Header="Nail side"
-                SelectedIndex="0">
-                <RadioButtons.Items>
-                    <x:String>Exterior</x:String>
-                    <x:String>Interior</x:String>
-                </RadioButtons.Items>
-            </RadioButtons>
-
-            <RadioButtons
-                AutomationProperties.Name="String domain"
-                Header="String domain"
-                SelectedIndex="0">
-                <RadioButtons.Items>
-                    <x:String>Exterior</x:String>
-                    <x:String>Interior</x:String>
-                    <x:String>Both</x:String>
-                </RadioButtons.Items>
-            </RadioButtons>
-
-            <TextBlock Text="3D view" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <Border
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="4"
-                Height="240">
-                <TextBlock
-                    Text="3D view placeholder: no mesh is loaded."
-                    Style="{ThemeResource BodyTextBlockStyle}"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    TextWrapping="Wrap" />
-            </Border>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                    AutomationProperties.Name="Rotate"
-                    Content="Rotate" />
-                <Button
-                    AutomationProperties.Name="Zoom"
-                    Content="Zoom" />
-                <Button
-                    AutomationProperties.Name="Section cut"
-                    Content="Section cut" />
-            </StackPanel>
+            <Expander Header="Mesh check and 3D view" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Mesh check and 3D view">
+                <StackPanel Spacing="16">
+                    <Button Content="Show mesh check" AutomationProperties.Name="Show mesh check"
+                            AutomationProperties.HelpText="Shows a sample report. No mesh is checked in this prototype."
+                            HorizontalAlignment="Left" />
+                    <TextBlock Text="Sample report: watertight yes, manifold yes, 12480 triangles, volume 1020 mm3."
+                               Style="{StaticResource Hint}" />
+                    <Border Height="240" Style="{StaticResource Card}" AutomationProperties.Name="3D view placeholder">
+                        <TextBlock Text="3D view placeholder: no mesh is loaded." Style="{ThemeResource BodyTextBlockStyle}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    </Border>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Rotate" AutomationProperties.Name="Rotate" />
+                        <Button Content="Zoom" AutomationProperties.Name="Zoom" />
+                        <Button Content="Section cut" AutomationProperties.Name="Section cut" />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Page>
