@@ -1,4 +1,5 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
+using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -11,6 +12,9 @@ public sealed partial class ShellWindow : Window
     public static new ShellWindow? Current { get; private set; }
 
     public ElementTheme Theme { get; private set; } = ElementTheme.Default;
+
+    // Raised when the theme changes, so that the open secondary windows follow it.
+    public static event Action<ElementTheme>? ThemeChanged;
 
     public ShellWindow()
     {
@@ -35,6 +39,7 @@ public sealed partial class ShellWindow : Window
     {
         Theme = theme;
         RootGrid.RequestedTheme = theme;
+        ThemeChanged?.Invoke(theme);
     }
 
     private void AddAccelerator(VirtualKey key, string name)
