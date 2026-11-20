@@ -6,7 +6,7 @@
 
     <Page.Resources>
         <DataTemplate x:Key="SpoolRowTemplate">
-            <Grid>
+            <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
@@ -15,99 +15,101 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding Name}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="1" Text="{Binding Colour}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="2" Text="{Binding Opacity}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="3" Text="{Binding Diameter}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="4" Text="{Binding LengthM}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="5" Text="{Binding Domain}" Margin="0,0,12,0" />
+                <TextBlock Grid.Column="0" Text="{Binding Name}" />
+                <TextBlock Grid.Column="1" Text="{Binding Colour}" />
+                <TextBlock Grid.Column="2" Text="{Binding Opacity}" />
+                <TextBlock Grid.Column="3" Text="{Binding Diameter}" />
+                <TextBlock Grid.Column="4" Text="{Binding LengthM}" />
+                <TextBlock Grid.Column="5" Text="{Binding Domain}" />
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="16" MaxWidth="960" HorizontalAlignment="Left">
-            <TextBlock Text="Strings and spools" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="Choose the spools (strings) that weave the picture, the palette of colours, and how the spools are woven. Nothing is woven or simulated in this prototype."
-                       TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
-            <InfoBar Title="Sample data, not your project" Severity="Informational"
-                     IsOpen="True" IsClosable="False" />
-
-            <TextBlock Text="Spools" Style="{ThemeResource SubtitleTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level2" />
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="Spool" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="1" Text="Colour" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="2" Text="Opacity" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="3" Text="Diameter (mm)" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="4" Text="Length (m)" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,12,0" />
-                <TextBlock Grid.Column="5" Text="Domain" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,12,0" />
-            </Grid>
-            <ListView x:Name="SpoolList" Height="160" SelectionMode="Single"
-                      ItemTemplate="{StaticResource SpoolRowTemplate}"
-                      AutomationProperties.Name="Spools"
-                      AutomationProperties.HelpText="Each row gives the spool's colour name, opacity, diameter, length and domain." />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Add spool" AutomationProperties.Name="Add spool" />
-                <Button Content="Remove spool" Tag="confirm" AutomationProperties.Name="Remove spool"
-                        AutomationProperties.HelpText="Removes the spool selected in the list." />
+        <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Strings and spools" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Choose the spools that weave the picture, and their colours."
+                           Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <TextBlock Text="Colours" Style="{ThemeResource SubtitleTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level2" />
-            <ComboBox Header="Palette" SelectedIndex="0" AutomationProperties.Name="Palette"
-                      AutomationProperties.HelpText="CMYK, grayscale, or a custom palette of up to 12 string colours.">
-                <ComboBoxItem Content="CMYK" />
-                <ComboBoxItem Content="Grayscale" />
-                <ComboBoxItem Content="Custom (up to 12 colours)" />
-            </ComboBox>
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
 
-            <TextBlock Text="Weaving strategy" Style="{ThemeResource SubtitleTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level2" />
-            <RadioButtons Header="Weaving strategy" SelectedIndex="0"
-                          AutomationProperties.Name="Weaving strategy"
-                          AutomationProperties.HelpText="Chooses the order in which the spools are woven.">
-                <RadioButton AutomationProperties.Name="Sequential"
-                             AutomationProperties.HelpText="Each colour is woven entirely, one spool after the other. Only one string change per colour; the last colours mask the first ones.">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Text="Each colour is woven entirely, one spool after the other. Only one string change per colour; the last colours mask the first ones."
-                                   TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}" />
-                    </StackPanel>
-                </RadioButton>
-                <RadioButton AutomationProperties.Name="Interleaved"
-                             AutomationProperties.HelpText="At each step all colours are evaluated and the best segment is applied. Clearly better rendering and gradients, but the spools are swapped or tied and cut often.">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Interleaved" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Text="At each step all colours are evaluated and the best segment is applied. Clearly better rendering and gradients, but the spools are swapped or tied and cut often."
-                                   TextWrapping="Wrap" Style="{ThemeResource CaptionTextBlockStyle}" />
-                    </StackPanel>
-                </RadioButton>
-            </RadioButtons>
+            <StackPanel Spacing="8">
+                <TextBlock Text="Spools" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="Spool" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Grid.Column="1" Text="Colour" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Grid.Column="2" Text="Opacity" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Grid.Column="3" Text="Diameter (mm)" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Grid.Column="4" Text="Length (m)" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Grid.Column="5" Text="Domain" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                </Grid>
+                <ListView x:Name="SpoolList" Height="160" SelectionMode="Single"
+                          ItemTemplate="{StaticResource SpoolRowTemplate}"
+                          AutomationProperties.Name="Spools"
+                          AutomationProperties.HelpText="Each row gives the colour, opacity, diameter, length and domain of a spool." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Add spool" AutomationProperties.Name="Add spool" />
+                    <Button Content="Remove spool" Tag="confirm" AutomationProperties.Name="Remove spool"
+                            AutomationProperties.HelpText="Removes the spool selected in the list." />
+                </StackPanel>
+            </StackPanel>
 
-            <TextBlock Text="Support and limits" Style="{ThemeResource SubtitleTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level2" />
-            <ComboBox Header="Support colour" SelectedIndex="0" AutomationProperties.Name="Support colour"
-                      AutomationProperties.HelpText="Colour of the support the strings are laid on.">
-                <ComboBoxItem Content="Black" />
-                <ComboBoxItem Content="White" />
-                <ComboBoxItem Content="Coloured" />
-            </ComboBox>
-            <TextBox Header="Maximum string length (m)" Text="300"
-                     AutomationProperties.Name="Maximum string length (m)"
-                     AutomationProperties.HelpText="Stopping criterion: the weaving stops when this length of string is used." />
-            <TextBox Header="Maximum number of lines" Text="3000"
-                     AutomationProperties.Name="Maximum number of lines"
-                     AutomationProperties.HelpText="Stopping criterion: typically 2,000 to 5,000 lines." />
+            <Expander Header="Colours and weaving" HorizontalAlignment="Stretch" AutomationProperties.Name="Colours and weaving">
+                <StackPanel Spacing="24">
+                    <ComboBox Header="Palette" SelectedIndex="0" MinWidth="240" AutomationProperties.Name="Palette">
+                        <ComboBoxItem Content="CMYK" />
+                        <ComboBoxItem Content="Grayscale" />
+                        <ComboBoxItem Content="Custom (up to 12 colours)" />
+                    </ComboBox>
+                    <RadioButtons Header="Weaving strategy" SelectedIndex="0"
+                                  AutomationProperties.Name="Weaving strategy"
+                                  AutomationProperties.HelpText="Chooses the order in which the spools are woven.">
+                        <RadioButton AutomationProperties.Name="Sequential">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="One colour after another. Fewer string changes."
+                                           Style="{StaticResource Hint}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton AutomationProperties.Name="Interleaved">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Interleaved" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="Colours mixed step by step. Smoother gradients, more spool changes."
+                                           Style="{StaticResource Hint}" />
+                            </StackPanel>
+                        </RadioButton>
+                    </RadioButtons>
+                </StackPanel>
+            </Expander>
+
+            <Expander Header="Support and limits" HorizontalAlignment="Stretch" AutomationProperties.Name="Support and limits">
+                <StackPanel Spacing="16">
+                    <ComboBox Header="Support colour" SelectedIndex="0" MinWidth="240" AutomationProperties.Name="Support colour">
+                        <ComboBoxItem Content="Black" />
+                        <ComboBoxItem Content="White" />
+                        <ComboBoxItem Content="Coloured" />
+                    </ComboBox>
+                    <TextBox Header="Maximum string length (m)" Text="300" Width="200" HorizontalAlignment="Left"
+                             AutomationProperties.Name="Maximum string length (m)"
+                             AutomationProperties.HelpText="Weaving stops when this length of string is used." />
+                    <TextBox Header="Maximum number of lines" Text="3000" Width="200" HorizontalAlignment="Left"
+                             AutomationProperties.Name="Maximum number of lines"
+                             AutomationProperties.HelpText="Typically 2,000 to 5,000 lines." />
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Page>

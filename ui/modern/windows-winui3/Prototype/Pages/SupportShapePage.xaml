@@ -5,22 +5,18 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="16">
-            <TextBlock Text="Support shape" Style="{ThemeResource TitleLargeTextBlockStyle}" />
-            <TextBlock
-                Text="Choose the shape of the support, its size, and the zones where no nail can be placed."
-                Style="{ThemeResource BodyTextBlockStyle}"
-                TextWrapping="Wrap" />
-            <InfoBar
-                AutomationProperties.Name="Sample data notice"
-                IsClosable="False"
-                IsOpen="True"
-                Message="Sample data, not your project" />
+        <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Support shape" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Choose the shape of the support and its size."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
 
-            <ComboBox
-                AutomationProperties.Name="Shape"
-                Header="Shape"
-                SelectedIndex="0">
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
+
+            <ComboBox Header="Shape" SelectedIndex="0" MinWidth="240" AutomationProperties.Name="Shape">
                 <ComboBoxItem Content="Circle" />
                 <ComboBoxItem Content="Ellipse" />
                 <ComboBoxItem Content="Rectangle" />
@@ -34,51 +30,39 @@
                 <ComboBoxItem Content="Free silhouette" />
             </ComboBox>
 
-            <TextBlock Text="Size" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <TextBox
-                AutomationProperties.Name="Width (mm)"
-                Header="Width (mm)"
-                Text="200" />
-            <TextBox
-                AutomationProperties.Name="Height (mm)"
-                Header="Height (mm)"
-                Text="200" />
-            <TextBox
-                AutomationProperties.Name="Sides"
-                Header="Sides"
-                Text="5" />
-            <TextBox
-                AutomationProperties.Name="Inner radius (mm)"
-                Header="Inner radius (mm)"
-                Text="40" />
-            <TextBox
-                AutomationProperties.Name="Outer radius (mm)"
-                Header="Outer radius (mm)"
-                Text="80" />
-
-            <TextBlock Text="Exclusion zones" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <ListView
-                AutomationProperties.Name="Exclusion zones"
-                Header="Exclusion zones"
-                SelectionMode="Single">
-                <x:String>Zone 1: circle, 30 mm, top</x:String>
-                <x:String>Zone 2: rectangle, 20 by 10 mm, bottom</x:String>
-            </ListView>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button
-                    AutomationProperties.Name="Add"
-                    Content="Add" />
-                <Button
-                    AutomationProperties.Name="Remove"
-                    Content="Remove"
-                    Tag="confirm" />
-                <Button
-                    AutomationProperties.Name="Move up"
-                    Content="Move up" />
-                <Button
-                    AutomationProperties.Name="Move down"
-                    Content="Move down" />
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBox Header="Width (mm)" Text="200" Width="160" AutomationProperties.Name="Width (mm)" />
+                <TextBox Header="Height (mm)" Text="200" Width="160" AutomationProperties.Name="Height (mm)" />
             </StackPanel>
+
+            <Expander Header="Shape details" HorizontalAlignment="Stretch" AutomationProperties.Name="Shape details">
+                <StackPanel Spacing="16">
+                    <TextBox Header="Sides" Text="5" Width="160" HorizontalAlignment="Left"
+                             AutomationProperties.Name="Sides" />
+                    <TextBox Header="Inner radius (mm)" Text="40" Width="160" HorizontalAlignment="Left"
+                             AutomationProperties.Name="Inner radius (mm)" />
+                    <TextBox Header="Outer radius (mm)" Text="80" Width="160" HorizontalAlignment="Left"
+                             AutomationProperties.Name="Outer radius (mm)" />
+                </StackPanel>
+            </Expander>
+
+            <Expander Header="Exclusion zones" HorizontalAlignment="Stretch" IsExpanded="True"
+                      AutomationProperties.Name="Exclusion zones">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="No nail is placed inside these zones." Style="{StaticResource Hint}" />
+                    <ListView SelectionMode="Single" AutomationProperties.Name="Exclusion zones">
+                        <x:String>Zone 1: circle, 30 mm, top</x:String>
+                        <x:String>Zone 2: rectangle, 20 by 10 mm, bottom</x:String>
+                    </ListView>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Add" AutomationProperties.Name="Add" />
+                        <Button Content="Remove" Tag="confirm" AutomationProperties.Name="Remove"
+                                AutomationProperties.HelpText="Asks for confirmation first." />
+                        <Button Content="Move up" AutomationProperties.Name="Move up" />
+                        <Button Content="Move down" AutomationProperties.Name="Move down" />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Page>

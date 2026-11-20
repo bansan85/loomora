@@ -5,42 +5,39 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="16">
-            <TextBlock Text="Results" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                       AutomationProperties.HeadingLevel="Level1" />
-            <TextBlock Text="Finished results of your projects: open one in the workshop, export it, print it, place it with augmented reality or delete it."
-                       Style="{ThemeResource BodyTextBlockStyle}"
-                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                       TextWrapping="Wrap" />
+        <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Results" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Finished results. Open one in the workshop to weave it."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
 
-            <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project"
-                     AutomationProperties.Name="Sample data notice" />
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
 
-            <ListView SelectionMode="None" IsItemClickEnabled="False"
-                      AutomationProperties.Name="Results list">
+            <ListView SelectionMode="None" IsItemClickEnabled="False" AutomationProperties.Name="Results list">
                 <ListViewItem>
-                    <StackPanel Spacing="8" Padding="0,8">
+                    <StackPanel Spacing="12" Padding="0,8">
                         <TextBlock x:Name="ResultRowText" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                    TextWrapping="Wrap" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Open in workshop" Tag="window"
+                            <Button Content="Open in workshop" Tag="window" Style="{StaticResource AccentButtonStyle}"
                                     AutomationProperties.Name="Open in workshop"
-                                    AutomationProperties.HelpText="Opens the player window at the saved step of this result."
+                                    AutomationProperties.HelpText="Opens the player window for this result."
                                     Click="OnOpenInWorkshopClick" />
-                            <Button Content="Export"
-                                    AutomationProperties.Name="Export"
-                                    AutomationProperties.HelpText="Exports this result to files." />
-                            <Button Content="Print"
-                                    AutomationProperties.Name="Print"
-                                    AutomationProperties.HelpText="Prints this result." />
                             <Button Content="Place with AR" Tag="window"
                                     AutomationProperties.Name="Place with AR"
-                                    AutomationProperties.HelpText="Opens the augmented reality placement session for this result."
+                                    AutomationProperties.HelpText="Opens the augmented reality placement for this result."
                                     Click="OnPlaceWithArClick" />
-                            <Button Content="Delete" Tag="confirm"
-                                    AutomationProperties.Name="Delete"
-                                    AutomationProperties.HelpText="Asks for confirmation. Nothing is deleted in this prototype." />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Export" AutomationProperties.Name="Export"
+                                    AutomationProperties.HelpText="Exports this result to files." />
+                            <Button Content="Print" AutomationProperties.Name="Print"
+                                    AutomationProperties.HelpText="Prints this result." />
+                            <Button Content="Delete" Tag="confirm" AutomationProperties.Name="Delete"
+                                    AutomationProperties.HelpText="Asks for confirmation first." />
                         </StackPanel>
                     </StackPanel>
                 </ListViewItem>

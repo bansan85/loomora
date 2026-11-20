@@ -9,6 +9,18 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- Sentence under a page title: secondary colour, wraps. -->
+            <Style x:Key="Lead" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
+            <!-- Short hint under a control: secondary colour, wraps. -->
+            <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+
             <!-- Card of the prototype pages: theme brushes only, so every theme keeps its contrast. -->
             <Style x:Key="Card" TargetType="Border">
                 <Setter Property="Padding" Value="16" />
