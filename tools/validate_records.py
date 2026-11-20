@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Validate the data records of docs/implementation/validation/ (git submodule ../loomora-docs)
-against specs/001-loomora-cross-platform/data-model.md.
+against docs/implementation/specs/001-loomora-cross-platform/data-model.md.
 
 Usage:
   python tools/validate_records.py [--require-complete] [--validation-dir DIR] [--root DIR]

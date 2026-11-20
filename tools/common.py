@@ -10,7 +10,7 @@ CORE = ROOT / "core"
 DOCS = ROOT / "docs" / "implementation"  # git submodule ../loomora-docs (implementation documentation)
 VALIDATION = DOCS / "validation"
 ADR = DOCS / "adr"
-CONTRACTS = ROOT / "specs" / "001-loomora-cross-platform" / "contracts"
+CONTRACTS = DOCS / "specs" / "001-loomora-cross-platform" / "contracts"
 VECTORS = CORE / "tests" / "vectors.json"
 
 
