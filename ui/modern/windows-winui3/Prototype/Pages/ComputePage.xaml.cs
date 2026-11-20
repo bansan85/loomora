@@ -16,7 +16,8 @@ public sealed partial class ComputePage : Page
         InitializeComponent();
         Notice.WireAll(this);
         UpdateVectorPanel();
-        SizeChanged += OnPageSizeChanged;
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
         NarrowPivot.PivotItemLoaded += OnPivotItemLoaded;
     }
 
@@ -33,9 +34,32 @@ public sealed partial class ComputePage : Page
         VectorPanel.Visibility = ModeBox.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void OnPageSizeChanged(object sender, SizeChangedEventArgs e)
+    // The switch follows the width of the window, not the width of this page (the pane takes part of the window).
+    private XamlRoot? _root;
+
+    private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        bool wide = e.NewSize.Width >= WideThreshold;
+        _root = XamlRoot;
+        if (_root == null)
+            return;
+        _root.Changed += OnRootChanged;
+        ApplyLayout(_root.Size.Width);
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        if (_root != null)
+            _root.Changed -= OnRootChanged;
+    }
+
+    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
+    {
+        ApplyLayout(sender.Size.Width);
+    }
+
+    private void ApplyLayout(double windowWidth)
+    {
+        bool wide = windowWidth >= WideThreshold;
         if (_wide == wide)
             return;
         _wide = wide;
