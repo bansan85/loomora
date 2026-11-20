@@ -65,4 +65,4 @@ Run each check and record the result in the report, not as an image.
 python tools/verify.py quick
 ```
 
-Runs the checks of the branch (build, ctest, vectors, `check_std`, `validate_records`). `verify.py full` is not run. CLAUDE.md names this change a new graphical component, but `full` only runs the Linux UIs on Xvfb and cannot exercise the WinUI prototype; the reason is recorded here and in the verification report of the branch.
+Runs the checks of the branch (build, ctest, vectors, `check_std`, `validate_records`). `verify.py full` is not run. `full` only runs the Linux UIs on Xvfb and cannot exercise the WinUI prototype, so it is not run for this branch. CLAUDE.md lists a new graphical component as a trigger for `full`; that reading of the trigger is to be confirmed by the owner, and the reason is recorded in the verification report of the branch.

@@ -4,7 +4,7 @@
 
 **Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/ui-navigation.md, quickstart.md
 
-**Tests**: none. Owner decision: no tests for this feature yet. The acceptance checks are the manual checks C1 to C17 of quickstart.md, run in the Polish phase.
+**Tests**: none. Owner decision: no tests for this feature yet. The acceptance checks are the manual checks C1 to C19 of quickstart.md, run in the Polish phase.
 
 **Organization**: tasks are grouped by user story so that each story can be built and checked on its own. Project root for every path: `ui/modern/windows-winui3/`.
 
