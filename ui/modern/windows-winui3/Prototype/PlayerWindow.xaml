@@ -75,6 +75,7 @@
 
                 <ToggleSwitch x:Name="PulseSwitch"
                               Header="Visual pulse on each step"
+                              OnContent="On" OffContent="Off"
                               AutomationProperties.Name="Visual pulse on each step" />
 
                 <VariableSizedWrapGrid Orientation="Horizontal">
