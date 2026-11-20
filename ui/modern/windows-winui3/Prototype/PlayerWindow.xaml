@@ -12,6 +12,10 @@
                            Text="Workshop: Result 1 (sample)"
                            AutomationProperties.HeadingLevel="Level1" />
 
+                <InfoBar Title="" Message="Sample data, not your project" Severity="Informational"
+                         IsClosable="False" IsOpen="True"
+                         AutomationProperties.Name="Sample data, not your project" />
+
                 <InfoBar x:Name="NoticeBar"
                          IsClosable="True"
                          IsOpen="False"
