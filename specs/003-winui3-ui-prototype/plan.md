@@ -39,7 +39,7 @@ Technical approach: WinUI 3 controls of Windows App SDK 2.6.5 only (no new packa
 | I. Backend in C++11 | The backend (`core/`) is not touched. | PASS |
 | II. Single boundary: C API | The prototype calls no backend function and adds no logic to the UI. No C API contract is added; `contracts/ui-navigation.md` is a UI contract only. | PASS (not applicable) |
 | III. Fallbacks per case | No fallback is added. Every control used exists in Windows App SDK 2.6.5 (confirmed by the build). The existing 1809 fallback target is unchanged. | PASS |
-| IV. Tests first | No tests for this feature, by decision of the owner. The manual acceptance checks are written before the code in `quickstart.md`. | PASS (owner decision) |
+| IV. Tests first | Deviation, by decision of the owner: no tests, because the prototype is an empty interface to review a visual proposal, with no logic. The manual acceptance checks are in `quickstart.md`. An ADR for this deviation is still to be written (governance). | DEVIATION (owner decision, ADR pending) |
 | V. Sober evidence | No screenshot is stored. | PASS |
 | VI. Git flow | Work is on `feat/winui3-ui-prototype`; nothing is merged until the owner validates the branch. | PASS |
 | VII. Commits | English, Conventional Commits, title of 50 characters at most. | PASS (planned) |
@@ -78,6 +78,8 @@ ui/modern/windows-winui3/
 ├── Loomora.WinUI.csproj     # unchanged
 └── Prototype/
     ├── Notice.cs            # shared notice and confirmation helper
+    ├── SampleData.cs        # sample values (nothing is read from disk)
+    ├── Navigation.cs        # parts, sections, tags and their page types
     ├── ShellWindow.xaml(.cs)        # main window: navigation, notice bar, theme, shortcuts
     ├── PlayerWindow.xaml(.cs)       # workshop player window (group J)
     ├── ArSessionWindow.xaml(.cs)    # AR placement session window (group H)
@@ -113,4 +115,6 @@ Each page is a `.xaml` and a `.cs` file. The owner removed the `Prototype/` fold
 
 ## Complexity Tracking
 
-None: no constitution violation to justify.
+| Violation | Why Needed | Simpler Alternative Rejected Because |
+|-----------|------------|-------------------------------------|
+| Principle IV: no tests (owner decision) | The prototype is an empty interface to review a visual proposal; it has no logic. | Tests for a screen with no behaviour prove nothing; the manual checks in `quickstart.md` are the acceptance. An ADR in the docs submodule is still to be written. |

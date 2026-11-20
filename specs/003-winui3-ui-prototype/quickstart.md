@@ -45,17 +45,19 @@ Run each check and record the result in the report, not as an image.
 | C4 | On Results, press "Delete" and cancel the dialog | No notice; the result stays |
 | C5 | On Results, press "Delete" and continue | The notice appears; the result stays (nothing is deleted) |
 | C6 | On Results, press "Open in workshop" | The player opens in its own window and takes focus |
-| C7 | In the player, press Escape | The player closes; the main window is on Results (FR-005) |
+| C7 | In the player, press Escape; time the round trip from Results to the player and back, keyboard only | The player closes; the main window is on Results (FR-005); the round trip takes under 15 s (SC-003) |
 | C8 | In the player, press Space, then Left | The displayed step goes forward, then back |
 | C9 | In the player, press "I am lost" | Confirmation dialog; continuing shows the notice |
 | C10 | Keyboard only: Tab through Project, then Compute | Focus moves in reading order; the focus rectangle is always visible (FR-011) |
-| C11 | Narrator (Win+Ctrl+Enter) on the Compute page | Each control is read with a name; the notice is announced |
+| C11 | Narrator (Win+Ctrl+Enter) on each of the 13 pages and the 2 secondary windows | Each control is read with a name; the notice is announced (SC-004) |
 | C12 | Settings: choose Dark, then Light, then Follow Windows | The whole main window changes at once; the choice is kept in the session (FR-009) |
 | C13 | Windows high contrast (Settings > Accessibility > Contrast themes), restart the app | The app follows the contrast theme; every text and control stays readable (SC-005) |
 | C14 | Resize the main window to 1000 epx, then to 500 epx | At 500 epx the pane collapses and every item is reachable; the Compute panels are tabs below 900 epx (FR-008, SC-006) |
 | C15 | Settings > Platform limits | Every disabled or planned feature is listed with its reason (FR-013) |
 | C16 | Visit Nails and strings, then come back after Realisation | The typed values of the Nails page are still there (FR-007) |
 | C17 | Part states | Project: Done; Nails and strings: In progress; Realisation: Not started (FR-017) |
+| C18 | Look at each spool, direction and state | Each colour or symbol has a text label (FR-010) |
+| C19 | Read the visible texts | All texts are in English (FR-016) |
 
 ## Verification of the branch
 
@@ -63,4 +65,4 @@ Run each check and record the result in the report, not as an image.
 python tools/verify.py quick
 ```
 
-Runs the checks of the branch (build, ctest, vectors, `check_std`, `validate_records`). `verify.py full` is not run: it covers the Linux UIs on Xvfb, and this change does not touch them.
+Runs the checks of the branch (build, ctest, vectors, `check_std`, `validate_records`). `verify.py full` is not run. CLAUDE.md names this change a new graphical component, but `full` only runs the Linux UIs on Xvfb and cannot exercise the WinUI prototype; the reason is recorded here and in the verification report of the branch.
