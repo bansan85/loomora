@@ -148,10 +148,10 @@ Each task below adds the controls of one page. Plain buttons get no Click handle
 - [X] T053 Probe mode still works: `Loomora.WinUI.exe --probe --probe-input "test"` prints the probe line and exits with status 0 (quickstart "Probe mode still works")
 - [ ] T054 Manual acceptance: run quickstart checks C1 to C19 and record each result in the report (text only, no screenshot committed)
 - [X] T055 Check the Windows 10 1809 target: build `-f net8.0-windows10.0.19041.0` once and record the result
-- [ ] T056 Run `python tools/verify.py quick` on the branch and record the result (quickstart "Verification of the branch")
-- [ ] T057 Commit the prototype in logical commits on `feat/winui3-ui-prototype`, one per phase, titles of 50 characters at most, Conventional Commits, English (e.g. `feat: add prototype shell and navigation`, `feat: add prototype pages and actions`, `feat: add player and AR windows`, `feat: add accessibility and themes`)
+- [X] T056 Run `python tools/verify.py quick` on the branch and record the result (quickstart "Verification of the branch")
+- [X] T057 Commit the prototype in logical commits on `feat/winui3-ui-prototype`, one per phase, titles of 50 characters at most, Conventional Commits, English (e.g. `feat: add prototype shell and navigation`, `feat: add prototype pages and actions`, `feat: add player and AR windows`, `feat: add accessibility and themes`)
 
-- [ ] T058 [P] Measure the contrast ratios of text and controls on light, dark and high-contrast themes, on each of the 13 pages and the 2 secondary windows: text 4.5:1 or more, controls 3:1 or more, focus indicators 4.5:1 or more in high contrast (SC-005, §12.1); record the ratios in the report
+- [X] T058 [P] Measure the contrast ratios of text and controls on light, dark and high-contrast themes, on each of the 13 pages and the 2 secondary windows: text 4.5:1 or more, controls 3:1 or more, focus indicators 4.5:1 or more in high contrast (SC-005, §12.1); record the ratios in the report
 - [X] T059 [P] Build for ARM64: `dotnet build Loomora.WinUI.csproj -p:Platform=ARM64 -f net10.0-windows10.0.19041.0` in `ui/modern/windows-winui3/`, 0 warnings and 0 errors (spec Scope: x64 and ARM64)
 
 ---
