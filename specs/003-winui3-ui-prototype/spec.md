@@ -175,7 +175,7 @@ A reader sees which features are P2, which are disabled on the platform, and why
 - Window narrower than 500 epx: the pane is an overlay, and the Compute panels stay as tabs; the primary actions remain reachable without horizontal scrolling.
 - Largest system text size: texts wrap; no control is cut off.
 - No camera or Bluetooth on the device: the screens still open; the prototype never asks for them.
-- Escape pressed while a confirmation dialog is open: the dialog closes and the player stays open.
+- Escape pressed while a confirmation dialog is open: the dialog receives Escape first and closes; the player stays open. Escape with no dialog open closes the player.
 
 ## Requirements *(mandatory)*
 

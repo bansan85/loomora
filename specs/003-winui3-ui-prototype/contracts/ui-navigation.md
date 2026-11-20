@@ -43,7 +43,7 @@ Keyboard shortcuts (main window):
 
 - Opened by "Open in workshop" (Results) and by the Workshop page (`OpenWindow`).
 - Maximised; caption buttons present.
-- Keys: Space or Right = next step; Left = previous step (step back, FR-014); Escape = close the window.
+- Keys: Space or Right = next step; Left = previous step (step back, FR-014); Escape = close the window, or, when a confirmation dialog is open, close that dialog first (a second Escape closes the window).
 - Close button "Close player" closes the window and returns to the main window on the same page (FR-005).
 - The sample step changes only what is shown; the notice "progress is not saved" is shown in the window's own notice bar.
 - "I am lost" opens a confirmation dialog, then an unweaving step asking for the nail number (action 40).
