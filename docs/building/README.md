@@ -34,7 +34,7 @@ wsl$ python3 tools/verify.py quick
 
 ## Build and run, by quickstart scenario
 
-[quickstart.md](../../specs/001-loomora-cross-platform/quickstart.md) describes scenarios 0 to 7. What works today:
+[quickstart.md](../../docs/implementation/specs/001-loomora-cross-platform/quickstart.md) describes scenarios 0 to 7. What works today:
 
 **Scenario 1: backend and vectors**
 
