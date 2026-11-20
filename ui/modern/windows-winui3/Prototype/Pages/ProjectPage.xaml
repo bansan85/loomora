@@ -13,11 +13,11 @@
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="24">
+        <StackPanel Padding="24" Spacing="32" MaxWidth="720" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
                 <TextBlock Text="Project" Style="{ThemeResource TitleLargeTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="Start a project, save it, and exchange project files with other devices."
+                <TextBlock Text="Start a new project, or open one you saved."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
@@ -25,111 +25,67 @@
                      Message="Sample data, not your project"
                      AutomationProperties.Name="Sample data notice" />
 
-            <Grid x:Name="Columns" ColumnSpacing="48" RowSpacing="32">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition x:Name="RightColumn" Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <!-- Left: the project you work on. -->
-                <StackPanel x:Name="LeftPanel" Spacing="32" Grid.Column="0" Grid.Row="0">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="Start" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                   AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock Text="Create a project, or open one you saved."
-                                   Style="{StaticResource Lead}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="New project"
-                                    AutomationProperties.Name="New project"
-                                    AutomationProperties.AcceleratorKey="Ctrl+N"
-                                    ToolTipService.ToolTip="New project (Ctrl+N)" />
-                            <Button Content="Open project…"
-                                    AutomationProperties.Name="Open project"
-                                    AutomationProperties.AcceleratorKey="Ctrl+O"
-                                    ToolTipService.ToolTip="Open project (Ctrl+O)" />
-                        </StackPanel>
-                        <TextBlock Text="Recent projects" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                                   AutomationProperties.HeadingLevel="Level3" />
-                        <ListView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
-                                  ItemClick="RecentList_ItemClick"
-                                  AutomationProperties.Name="Recent projects"
-                                  AutomationProperties.HelpText="Select a project to open it." />
-                    </StackPanel>
-
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                   AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock x:Name="SummaryText" Style="{ThemeResource BodyTextBlockStyle}"
-                                   TextWrapping="Wrap" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Save" Style="{StaticResource AccentButtonStyle}"
-                                    AutomationProperties.Name="Save"
-                                    AutomationProperties.AcceleratorKey="Ctrl+S"
-                                    ToolTipService.ToolTip="Save (Ctrl+S)" />
-                            <Button Content="Save as…" AutomationProperties.Name="Save as" />
-                        </StackPanel>
-                    </StackPanel>
+            <!-- The main path: start, then keep the project saved. -->
+            <StackPanel Spacing="16">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="New project" Style="{StaticResource AccentButtonStyle}"
+                            AutomationProperties.Name="New project"
+                            AutomationProperties.AcceleratorKey="Ctrl+N"
+                            ToolTipService.ToolTip="New project (Ctrl+N)" />
+                    <Button Content="Open project…"
+                            AutomationProperties.Name="Open project"
+                            AutomationProperties.AcceleratorKey="Ctrl+O"
+                            ToolTipService.ToolTip="Open project (Ctrl+O)" />
                 </StackPanel>
 
-                <!-- Right: the files that leave or enter the application. -->
-                <StackPanel x:Name="RightPanel" Spacing="32" Grid.Column="1" Grid.Row="0">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Recent projects" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <ListView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
+                              ItemClick="RecentList_ItemClick"
+                              AutomationProperties.Name="Recent projects"
+                              AutomationProperties.HelpText="Select a project to open it." />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel Spacing="12">
+                <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="SummaryText" Style="{ThemeResource BodyTextBlockStyle}"
+                           TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Save" Style="{StaticResource AccentButtonStyle}"
+                            AutomationProperties.Name="Save"
+                            AutomationProperties.AcceleratorKey="Ctrl+S"
+                            ToolTipService.ToolTip="Save (Ctrl+S)" />
+                    <Button Content="Save as…" AutomationProperties.Name="Save as" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Less frequent: closed by default so the page stays short. -->
+            <Expander Header="Import, check and export" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Import, check and export">
+                <StackPanel Spacing="28">
                     <StackPanel Spacing="12">
-                        <TextBlock Text="Import and check" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                   AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock Text="Bring in a project file made on another device, or check one before you use it."
+                        <TextBlock Text="Import a file from another device, or check a file before you use it."
                                    Style="{StaticResource Lead}" />
-                        <Grid ColumnSpacing="16" RowSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Button Grid.Row="0" Grid.Column="0" Content="Import project file…" MinWidth="200"
-                                    AutomationProperties.Name="Import project file"
-                                    AutomationProperties.HelpText="Brings in a project file made on another device." />
-                            <TextBlock Grid.Row="0" Grid.Column="1" VerticalAlignment="Center"
-                                       Text="Brings in a project file made on another device."
-                                       Style="{StaticResource Lead}" />
-                            <Button Grid.Row="1" Grid.Column="0" Content="Validate file…" MinWidth="200"
-                                    AutomationProperties.Name="Validate file"
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Import project file…" AutomationProperties.Name="Import project file" />
+                            <Button Content="Validate file…" AutomationProperties.Name="Validate file"
                                     AutomationProperties.HelpText="Reports the errors and warnings of a project file." />
-                            <TextBlock Grid.Row="1" Grid.Column="1" VerticalAlignment="Center"
-                                       Text="Reports the errors and warnings of a project file, without importing it."
-                                       Style="{StaticResource Lead}" />
-                        </Grid>
+                        </StackPanel>
                     </StackPanel>
 
                     <StackPanel Spacing="12">
-                        <TextBlock Text="Export" Style="{ThemeResource SubtitleTextBlockStyle}"
+                        <TextBlock Text="Export" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                    AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock Text="Save the project as a file to share or to use on another device."
-                                   Style="{StaticResource Lead}" />
 
-                        <RadioButtons x:Name="ProfileRadios" Header="Profile" SelectedIndex="0"
+                        <RadioButtons Header="Profile" SelectedIndex="0"
                                       AutomationProperties.Name="Export profile">
-                            <RadioButton AutomationProperties.Name="Full profile"
-                                         AutomationProperties.HelpText="The whole project, editable.">
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="Full" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Text="Everything, including the source and target images and the settings. You can edit it again."
-                                               Style="{StaticResource Lead}" />
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton AutomationProperties.Name="Light profile"
-                                         AutomationProperties.HelpText="Without the images and the settings, read-only.">
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="Light" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Text="Without the source and target images and the settings. Read-only. For Bluetooth and small devices."
-                                               Style="{StaticResource Lead}" />
-                                </StackPanel>
-                            </RadioButton>
+                            <RadioButton Content="Full: everything, editable"
+                                         AutomationProperties.Name="Full profile" />
+                            <RadioButton Content="Light: read-only, for phones and small devices"
+                                         AutomationProperties.Name="Light profile" />
                         </RadioButtons>
 
                         <RadioButtons Header="Results" SelectedIndex="0"
@@ -146,16 +102,12 @@
                                 AutomationProperties.HelpText="Exports the project with the chosen profile and results." />
                     </StackPanel>
 
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Nail templates, lists and machine files are made in Export and print."
-                                   Style="{StaticResource Lead}" />
+                    <StackPanel Orientation="Horizontal" Spacing="16">
                         <HyperlinkButton Content="Open Export and print" Click="OpenExport_Click" />
-                        <TextBlock Text="To send the file to a phone or a tablet, use Transfer."
-                                   Style="{StaticResource Lead}" />
                         <HyperlinkButton Content="Open Transfer" Click="OpenTransfer_Click" />
                     </StackPanel>
                 </StackPanel>
-            </Grid>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Page>
