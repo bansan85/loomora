@@ -55,8 +55,8 @@ STATUS_LABEL = OrderedDict([("ok", "OK"), ("ok_restricted", "OK with restriction
                             ("ko", "KO"), ("not_tested", "not tested")])
 VALIDATED = ("ok", "ok_restricted")  # a platform "validated" for a variant (SC-002, SC-003)
 NOT_TESTED = "not tested"
-SPEC = "specs/001-loomora-cross-platform/spec.md"
-SPEC_ROOT = "specs/001-loomora-cross-platform/"
+SPEC = "docs/implementation/specs/001-loomora-cross-platform/spec.md"
+SPEC_ROOT = "docs/implementation/specs/001-loomora-cross-platform/"
 
 # The floors of the requirements document (section 2.1), the floor decided for this probe (spec
 # Clarifications, second session) and the year of the floor system, used only to tell whether a
