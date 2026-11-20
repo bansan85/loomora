@@ -28,45 +28,68 @@
             <StackPanel Spacing="4">
                 <TextBlock Text="Nails" Style="{ThemeResource TitleLargeTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="Choose how many nails the frame holds. Select a nail to see its position."
+                <TextBlock Text="Choose the shape of the nail layout and how the nails are placed. Select a nail to see its position."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
             <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
                      Message="Sample data, not your project" />
 
-            <StackPanel Spacing="16">
+            <StackPanel Spacing="20">
+                <ComboBox x:Name="NailShapeBox" Header="Shape of the nails" SelectedIndex="0" MinWidth="240"
+                          AutomationProperties.Name="Shape of the nails"
+                          AutomationProperties.HelpText="The nails are placed on the outline of this shape, inside the support.">
+                    <ComboBoxItem Content="Same as the support shape" />
+                    <ComboBoxItem Content="Circle" />
+                    <ComboBoxItem Content="Ellipse" />
+                    <ComboBoxItem Content="Rectangle" />
+                    <ComboBoxItem Content="Square" />
+                    <ComboBoxItem Content="Regular polygon" />
+                    <ComboBoxItem Content="Heart" />
+                    <ComboBoxItem Content="Drop" />
+                    <ComboBoxItem Content="Star" />
+                    <ComboBoxItem Content="Clover" />
+                    <ComboBoxItem Content="Crescent moon" />
+                    <ComboBoxItem Content="Free silhouette" />
+                </ComboBox>
+                <TextBlock Text="The nails follow the outline of this shape. Its sizes come from the support shape page."
+                           Style="{StaticResource Hint}" />
+
                 <Slider x:Name="NailCountSlider" Header="Number of nails" Minimum="100" Maximum="500"
                         Value="200" StepFrequency="10"
                         AutomationProperties.Name="Number of nails"
                         AutomationProperties.HelpText="From 100 to 500 nails." />
+
+                <RadioButtons Header="Placement" SelectedIndex="0"
+                              AutomationProperties.Name="Placement"
+                              AutomationProperties.HelpText="Chooses where the nails are placed.">
+                    <RadioButton Content="Evenly along the outline" AutomationProperties.Name="Evenly along the outline"
+                                 AutomationProperties.HelpText="Nails are spaced equally along the outline of the shape." />
+                    <RadioButton Content="Along the strong edges of the image" AutomationProperties.Name="Along the strong edges"
+                                 AutomationProperties.HelpText="Nails are placed along the strong edges of the image, such as the eyes or the silhouette." />
+                    <RadioButton Content="Denser where the image is darker" AutomationProperties.Name="Denser where the image is darker"
+                                 AutomationProperties.HelpText="Nails are denser where the image is darker or has more detail." />
+                    <RadioButton Content="In a structured inner mesh" AutomationProperties.Name="In a structured inner mesh"
+                                 AutomationProperties.HelpText="Nails form a structured mesh inside the shape." />
+                </RadioButtons>
+
                 <Button Content="Generate nails" Style="{StaticResource AccentButtonStyle}"
                         AutomationProperties.Name="Generate nails" HorizontalAlignment="Left" />
             </StackPanel>
 
-            <Expander Header="Placement options" HorizontalAlignment="Stretch" AutomationProperties.Name="Placement options">
+            <Expander Header="Advanced options" HorizontalAlignment="Stretch" AutomationProperties.Name="Advanced options">
                 <StackPanel Spacing="20">
                     <TextBox Header="Minimum distance (mm)" Text="2" Width="160" HorizontalAlignment="Left"
                              AutomationProperties.Name="Minimum distance (mm)"
                              AutomationProperties.HelpText="Smallest distance allowed between two nails." />
                     <TextBox Header="Nail diameter (mm)" Text="1.2" Width="160" HorizontalAlignment="Left"
                              AutomationProperties.Name="Nail diameter (mm)" />
-                    <RadioButtons Header="Generation method" SelectedIndex="0"
-                                  AutomationProperties.Name="Generation method"
-                                  AutomationProperties.HelpText="Chooses where the nails are placed.">
-                        <RadioButton Content="Edge detection" AutomationProperties.Name="Edge detection"
-                                     AutomationProperties.HelpText="Nails are placed along the strong edges of the image." />
-                        <RadioButton Content="Ink density" AutomationProperties.Name="Ink density"
-                                     AutomationProperties.HelpText="Nails are denser where the image is darker or has more detail." />
-                        <RadioButton Content="Adaptive grid" AutomationProperties.Name="Adaptive grid"
-                                     AutomationProperties.HelpText="Nails form a structured internal mesh." />
-                    </RadioButtons>
                 </StackPanel>
             </Expander>
 
-            <Expander Header="Import nails" HorizontalAlignment="Stretch" AutomationProperties.Name="Import nails">
+            <Expander Header="Import nails from a file" HorizontalAlignment="Stretch" AutomationProperties.Name="Import nails from a file">
                 <StackPanel Spacing="12">
-                    <TextBlock Text="A table (CSV, TSV or JSON), or a vector file (SVG or DXF)."
+                    <TextBlock Text="A table (CSV, TSV or JSON), or a vector drawing (SVG or DXF)."
                                Style="{StaticResource Hint}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="Import table…" AutomationProperties.Name="Import table" />
