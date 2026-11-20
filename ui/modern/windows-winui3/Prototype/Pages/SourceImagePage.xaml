@@ -7,6 +7,87 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="16">
             <TextBlock Text="Source image" Style="{ThemeResource TitleLargeTextBlockStyle}" />
+            <TextBlock
+                Text="Choose the picture to turn into a nail and string picture, then adjust how it is read."
+                Style="{ThemeResource BodyTextBlockStyle}"
+                TextWrapping="Wrap" />
+            <InfoBar
+                AutomationProperties.Name="Sample data notice"
+                IsClosable="False"
+                IsOpen="True"
+                Message="Sample data, not your project" />
+
+            <Button
+                AutomationProperties.Name="Import image (PNG, JPG, WebP)"
+                Content="Import image (PNG, JPG, WebP)" />
+            <TextBlock
+                Text="Images never leave this device."
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+
+            <TextBlock Text="Crop" Style="{ThemeResource SubtitleTextBlockStyle}" />
+            <RadioButtons
+                AutomationProperties.HelpText="Circular crops the picture to a disc. Rectangular keeps the rectangle of the picture."
+                AutomationProperties.Name="Crop"
+                Header="Crop"
+                SelectedIndex="0">
+                <RadioButtons.Items>
+                    <x:String>Circular</x:String>
+                    <x:String>Rectangular</x:String>
+                </RadioButtons.Items>
+            </RadioButtons>
+            <ComboBox
+                AutomationProperties.Name="Centring"
+                Header="Centring"
+                SelectedIndex="0">
+                <ComboBoxItem Content="Centre on the subject" />
+                <ComboBoxItem Content="Centre on the frame" />
+                <ComboBoxItem Content="Manual" />
+            </ComboBox>
+
+            <TextBlock Text="Adjustments" Style="{ThemeResource SubtitleTextBlockStyle}" />
+            <Slider
+                AutomationProperties.Name="Brightness"
+                Header="Brightness"
+                Maximum="100"
+                Minimum="-100"
+                Value="0" />
+            <Slider
+                AutomationProperties.Name="Contrast"
+                Header="Contrast"
+                Maximum="100"
+                Minimum="-100"
+                Value="0" />
+            <Slider
+                AutomationProperties.Name="Gamma"
+                Header="Gamma"
+                Maximum="3"
+                Minimum="0.1"
+                Value="1" />
+            <Slider
+                AutomationProperties.Name="Blur"
+                Header="Blur"
+                Maximum="10"
+                Minimum="0"
+                Value="0" />
+            <CheckBox AutomationProperties.Name="Grayscale" Content="Grayscale" />
+            <CheckBox AutomationProperties.Name="Invert" Content="Invert" />
+            <Slider
+                AutomationProperties.Name="Threshold"
+                Header="Threshold"
+                Maximum="255"
+                Minimum="0"
+                Value="128" />
+
+            <TextBlock Text="Detected type" Style="{ThemeResource SubtitleTextBlockStyle}" />
+            <TextBlock
+                Text="Detected type: photo with shades"
+                Style="{ThemeResource BodyStrongTextBlockStyle}"
+                TextWrapping="Wrap" />
+            <Button
+                AutomationProperties.Name="Use suggested mode"
+                Content="Use suggested mode" />
         </StackPanel>
     </ScrollViewer>
 </Page>

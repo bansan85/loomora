@@ -7,6 +7,7 @@ public sealed partial class ExportPage : Page
     public ExportPage()
     {
         InitializeComponent();
+        PrinterBox.ItemsSource = SampleData.Printers;
         Notice.WireAll(this);
     }
 }

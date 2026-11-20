@@ -8,5 +8,6 @@ public sealed partial class StringsPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
+        SpoolList.ItemsSource = SampleData.SpoolRows;
     }
 }

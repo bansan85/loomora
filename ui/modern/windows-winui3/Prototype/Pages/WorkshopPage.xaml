@@ -6,7 +6,66 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="16">
-            <TextBlock Text="Workshop" Style="{ThemeResource TitleLargeTextBlockStyle}" />
+            <TextBlock Text="Workshop" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                       AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="Weave the result nail by nail: choose the result, how the steps advance and their pace, then open the workshop window."
+                       Style="{ThemeResource BodyTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       TextWrapping="Wrap" />
+
+            <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project"
+                     AutomationProperties.Name="Sample data notice" />
+
+            <ComboBox Header="Result" SelectedIndex="0" MaxWidth="320" HorizontalAlignment="Left"
+                      AutomationProperties.Name="Result"
+                      AutomationProperties.HelpText="Result to weave in the workshop.">
+                <ComboBoxItem Content="Result 1" />
+            </ComboBox>
+
+            <TextBlock Text="Scrolling mode" Style="{ThemeResource SubtitleTextBlockStyle}"
+                       AutomationProperties.HeadingLevel="Level2" />
+            <StackPanel Spacing="4">
+                <RadioButton Content="Manual" GroupName="ScrollingMode" IsChecked="True"
+                             AutomationProperties.Name="Manual scrolling"
+                             AutomationProperties.HelpText="You move to the next step yourself." />
+                <TextBlock Text="You move to the next step yourself, with Space or the Right arrow key."
+                           Style="{ThemeResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextWrapping="Wrap" Margin="28,0,0,0" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <RadioButton Content="Automatic" GroupName="ScrollingMode"
+                             AutomationProperties.Name="Automatic scrolling"
+                             AutomationProperties.HelpText="The steps advance on their own at the chosen pace." />
+                <TextBlock Text="The steps advance on their own, at the pace chosen below."
+                           Style="{ThemeResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextWrapping="Wrap" Margin="28,0,0,0" />
+            </StackPanel>
+            <StackPanel Spacing="4">
+                <RadioButton Content="Voice" GroupName="ScrollingMode"
+                             AutomationProperties.Name="Voice scrolling"
+                             AutomationProperties.HelpText="The steps advance on spoken commands." />
+                <TextBlock Text="The steps advance on spoken commands."
+                           Style="{ThemeResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           TextWrapping="Wrap" Margin="28,0,0,0" />
+            </StackPanel>
+
+            <Slider Header="Pace (seconds per step)" Minimum="3" Maximum="10" Value="5"
+                    StepFrequency="1" TickFrequency="1" SnapsTo="StepValues"
+                    MaxWidth="320" HorizontalAlignment="Left"
+                    AutomationProperties.Name="Pace in seconds"
+                    AutomationProperties.HelpText="Time between two steps, from 3 to 10 seconds, when scrolling is automatic." />
+
+            <TextBlock Text="Saved progress: step 124 of 3000" Style="{ThemeResource BodyTextBlockStyle}"
+                       TextWrapping="Wrap" />
+
+            <Button Content="Open workshop window" Tag="window"
+                    AutomationProperties.Name="Open workshop window"
+                    AutomationProperties.HelpText="Opens the player window for the chosen result."
+                    Click="OnOpenWorkshopWindowClick" />
         </StackPanel>
     </ScrollViewer>
 </Page>
