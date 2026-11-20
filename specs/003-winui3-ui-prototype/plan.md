@@ -39,7 +39,7 @@ Technical approach: WinUI 3 controls of Windows App SDK 2.6.5 only (no new packa
 | I. Backend in C++11 | The backend (`core/`) is not touched. | PASS |
 | II. Single boundary: C API | The prototype calls no backend function and adds no logic to the UI. No C API contract is added; `contracts/ui-navigation.md` is a UI contract only. | PASS (not applicable) |
 | III. Fallbacks per case | No fallback is added. Every control used exists in Windows App SDK 2.6.5 (confirmed by the build). The existing 1809 fallback target is unchanged. | PASS |
-| IV. Tests first | Deviation, by decision of the owner: no tests, because the prototype is an empty interface to review a visual proposal, with no logic. The manual acceptance checks are in `quickstart.md`. An ADR for this deviation is still to be written (governance). | DEVIATION (owner decision, ADR pending) |
+| IV. Tests first | Deviation, by decision of the owner: no tests, because the prototype is an empty interface to review a visual proposal, with no logic. The manual acceptance checks are in `quickstart.md`. Recorded in ADR 0024 (`docs/implementation/adr/0024-winui3-prototype-without-tests.md`, branch `docs/adr-0024-winui3-no-tests`, not merged). | DEVIATION (owner decision, ADR 0024) |
 | V. Sober evidence | No screenshot is stored. | PASS |
 | VI. Git flow | Work is on `feat/winui3-ui-prototype`; nothing is merged until the owner validates the branch. | PASS |
 | VII. Commits | English, Conventional Commits, title of 50 characters at most. | PASS (planned) |
@@ -117,4 +117,4 @@ Each page is a `.xaml` and a `.cs` file. The owner removed the `Prototype/` fold
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|-------------------------------------|
-| Principle IV: no tests (owner decision) | The prototype is an empty interface to review a visual proposal; it has no logic. | Tests for a screen with no behaviour prove nothing; the manual checks in `quickstart.md` are the acceptance. An ADR in the docs submodule is still to be written. |
+| Principle IV: no tests (owner decision) | The prototype is an empty interface to review a visual proposal; it has no logic. | Tests for a screen with no behaviour prove nothing; the manual checks in `quickstart.md` are the acceptance. Recorded in ADR 0024 (docs submodule). |
