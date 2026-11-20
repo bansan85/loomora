@@ -146,7 +146,7 @@ Each task below adds the controls of one page. Plain buttons get no Click handle
 - [X] T051 [P] Check that no code in `ui/modern/windows-winui3/Prototype/` reads or writes a file, opens a socket, uses the camera or Bluetooth, or calls `Native`: search for `Windows.Storage`, `File.`, `Directory.`, `HttpClient`, `Socket`, `Bluetooth`, `MediaCapture`, `Native.` and fix any hit (SC-002, FR-003)
 - [X] T052 Build with warnings as errors: `dotnet build Loomora.WinUI.csproj -p:Platform=x64 -f net10.0-windows10.0.19041.0` in `ui/modern/windows-winui3/`, 0 warnings and 0 errors; fix each XAML and C# error found
 - [X] T053 Probe mode still works: `Loomora.WinUI.exe --probe --probe-input "test"` prints the probe line and exits with status 0 (quickstart "Probe mode still works")
-- [ ] T054 Manual acceptance: run quickstart checks C1 to C19 and record each result in the report (text only, no screenshot committed)
+- [X] T054 Manual acceptance: run quickstart checks C1 to C19 and record each result in the report (text only, no screenshot committed)
 - [X] T055 Check the Windows 10 1809 target: build `-f net8.0-windows10.0.19041.0` once and record the result
 - [X] T056 Run `python tools/verify.py quick` on the branch and record the result (quickstart "Verification of the branch")
 - [X] T057 Commit the prototype in logical commits on `feat/winui3-ui-prototype`, one per phase, titles of 50 characters at most, Conventional Commits, English (e.g. `feat: add prototype shell and navigation`, `feat: add prototype pages and actions`, `feat: add player and AR windows`, `feat: add accessibility and themes`)
