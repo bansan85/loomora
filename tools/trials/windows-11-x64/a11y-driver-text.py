@@ -75,9 +75,11 @@ SPIF_UPDATEINIFILE, SPIF_SENDCHANGE = 1, 2
 def get_hc():
     hc = HIGHCONTRAST()
     hc.cbSize = ctypes.sizeof(HIGHCONTRAST)
+    buf = ctypes.create_unicode_buffer(512)  # the scheme name buffer must be allocated by the caller
+    hc.lpszDefaultScheme = ctypes.cast(buf, wt.LPWSTR)
     if not U32.SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.cbSize, ctypes.byref(hc), 0):
         raise OSError("SPI_GETHIGHCONTRAST failed")
-    return {"cbSize": hc.cbSize, "dwFlags": hc.dwFlags, "scheme": hc.lpszDefaultScheme}
+    return {"cbSize": hc.cbSize, "dwFlags": hc.dwFlags, "scheme": buf.value}
 
 
 def set_hc(flags, scheme):
@@ -92,7 +94,27 @@ def set_hc(flags, scheme):
 
 
 # ---------------------------------------------------------------- C10
-def c10(app, tmp):
+def set_app_theme(app, which):
+    """Settings > theme through UI Automation: which is 'Dark theme', 'Light theme' or 'Follow Windows (default)'."""
+    app.go("Settings", "Settings")
+    acc.force_foreground(app.main.NativeWindowHandle)
+    rb = next(c for c in app.page_walk() if c.ControlTypeName == "RadioButtonControl" and c.Name == which)
+    rb.GetSelectionItemPattern().Select()
+    time.sleep(1.0)
+
+
+def c10(app, tmp, theme=None):
+    if theme:
+        set_app_theme(app, {"dark": "Dark theme", "light": "Light theme"}[theme])
+    try:
+        return c10_run(app, tmp, theme)
+    finally:
+        if theme:
+            set_app_theme(app, "Follow Windows (default)")
+            print("app theme restored to Follow Windows")
+
+
+def c10_run(app, tmp, theme=None):
     light = True
     try:
         import winreg
@@ -100,6 +122,8 @@ def c10(app, tmp):
         light = winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 1
     except OSError:
         pass
+    if theme:
+        light = theme == "light"
     ring = (0x1A, 0x1A, 0x1A) if light else (0xFF, 0xFF, 0xFF)  # E4000000 over F3F3F3 ~ 1A1A1A; FFFFFF on 202020
     bg = (0xF3, 0xF3, 0xF3) if light else (0x20, 0x20, 0x20)
     print("theme: %s, expected ring %s on %s" % ("light" if light else "dark", hexc(ring), hexc(bg)))
@@ -151,7 +175,7 @@ def c10(app, tmp):
         box = (r.left - pad, r.top - pad, r.right + pad, r.bottom + pad)
         img = grab(box)
         if len(results) < 4:
-            img.resize((img.size[0] * 4, img.size[1] * 4)).save(os.path.join(tmp, "c10-%02d-%s.png" % (len(results), kind)))
+            img.resize((img.size[0] * 4, img.size[1] * 4)).save(os.path.join(tmp, "c10%s-%02d-%s.png" % ("-" + theme if theme else "", len(results), kind)))
         n_f = band_count(img, r.width(), r.height())
         prev = (kind, name, r, box, n_f)
     for x in results:
@@ -232,9 +256,30 @@ def c11(app, tmp):
 
 
 # ---------------------------------------------------------------- C13
-def c13(exe, tmp):
+def reg_hc():
+    import winreg
+    k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Accessibility\HighContrast")
+    return {n: winreg.QueryValueEx(k, n)[0] for n in ("Flags", "High Contrast Scheme")}
+
+
+def scheme_names():
+    """Localised names of the built-in high contrast schemes (themeui.dll string ids 850-856)."""
+    k32 = ctypes.windll.kernel32
+    k32.LoadLibraryExW.restype = ctypes.c_void_p
+    h = k32.LoadLibraryExW("themeui.dll", None, 0x20)  # LOAD_LIBRARY_AS_DATAFILE
+    names = {}
+    buf = ctypes.create_unicode_buffer(256)
+    for i in range(845, 860):
+        if U32.LoadStringW(ctypes.c_void_p(h), i, buf, 256):
+            names[i] = buf.value
+    return names
+
+
+def c13(exe, tmp, contains="", marker="hc-before.json"):
     saved = get_hc()
-    path = os.path.join(tmp, "hc-before.json")
+    saved["registry"] = reg_hc()
+    saved_scheme = saved["scheme"] or saved["registry"]["High Contrast Scheme"]
+    path = os.path.join(tmp, marker)
     with open(path, "w") as fh:
         json.dump(saved, fh)
     print("saved before:", saved, "->", path)
@@ -243,7 +288,16 @@ def c13(exe, tmp):
     try:
         if saved["dwFlags"] & HCF_HIGHCONTRASTON:
             raise SystemExit("high contrast already on: not changing it")
-        set_hc(HCF_HIGHCONTRASTON, saved["scheme"] or "High Contrast Black")
+        scheme = saved_scheme or "High Contrast Black"
+        if contains:
+            names = scheme_names()
+            out["schemes"] = names
+            alts = [contains.lower()] + (["blanc"] if contains.lower() == "white" else [])
+            scheme = next((n for n in names.values() if any(a in n.lower() for a in alts)), None)
+            if scheme is None:
+                raise SystemExit("no scheme matching %r in %s" % (contains, names))
+        out["scheme_used"] = scheme
+        set_hc(HCF_HIGHCONTRASTON, scheme)
         time.sleep(2)
         out["during"] = get_hc()
         G = ctypes.windll.user32.GetSysColor
@@ -294,10 +348,12 @@ def c13(exe, tmp):
             if app is not None:
                 app.close()
         finally:
-            set_hc(saved["dwFlags"], saved["scheme"])
+            set_hc(saved["dwFlags"], saved_scheme)
             time.sleep(2)
             out["after"] = get_hc()
-            out["restored"] = (out["after"]["dwFlags"] == saved["dwFlags"])
+            out["after"]["registry"] = reg_hc()
+            out["restored"] = (out["after"]["dwFlags"] == saved["dwFlags"]
+                               and out["after"]["registry"] == saved["registry"])
             print(json.dumps(out, indent=1, ensure_ascii=False))
     return out
 
@@ -307,14 +363,20 @@ def main():
     ap.add_argument("exe")
     ap.add_argument("check", choices=["c10", "c11", "c13"])
     ap.add_argument("--tmp", default=tempfile.gettempdir())
+    ap.add_argument("--theme", choices=["dark", "light"], help="c10: set the app theme first, restore Follow Windows after")
+    ap.add_argument("--scheme", default="", help="c13: part of the high contrast scheme name, e.g. White")
+    ap.add_argument("--marker", default="hc-before.json", help="c13: file name of the saved HIGHCONTRAST structure")
     args = ap.parse_args()
     if args.check == "c13":
-        c13(args.exe, args.tmp)
+        c13(args.exe, args.tmp, args.scheme, args.marker)
         return
     app = acc.App(args.exe)
     app.start()
     try:
-        {"c10": c10, "c11": c11}[args.check](app, args.tmp)
+        if args.check == "c10":
+            c10(app, args.tmp, args.theme)
+        else:
+            c11(app, args.tmp)
     finally:
         print("closed:", app.close())
 
