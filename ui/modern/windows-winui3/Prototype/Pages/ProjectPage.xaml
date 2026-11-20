@@ -30,6 +30,10 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition x:Name="RightColumn" Width="*" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
                 <!-- Left: the project you work on. -->
                 <StackPanel x:Name="LeftPanel" Spacing="32" Grid.Column="0" Grid.Row="0">
