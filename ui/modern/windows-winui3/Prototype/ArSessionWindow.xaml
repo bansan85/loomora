@@ -21,6 +21,10 @@
             <StackPanel Padding="24" Spacing="16">
                 <TextBlock Text="Augmented reality placement (sample)" Style="{ThemeResource TitleLargeTextBlockStyle}" />
 
+                <InfoBar Title="" Message="Sample data, not your project" Severity="Informational"
+                         IsClosable="False" IsOpen="True"
+                         AutomationProperties.Name="Sample data, not your project" />
+
                 <Border AutomationProperties.Name="Camera preview" MinHeight="240" Padding="16"
                         Background="{ThemeResource LayerFillColorDefaultBrush}"
                         BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
