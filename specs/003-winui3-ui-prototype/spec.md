@@ -21,6 +21,8 @@ This feature is a **prototype of the interface**. It shows every screen and ever
 
 Target: the Modern Windows UI (`ui/modern/windows-winui3/`), x64 and ARM64, Windows 10 1809+ (fallback) and Windows 11, as declared in §2.1 and §2.2.1 of the requirements.
 
+Other UIs (Legacy, Android, web, Linux, Apple) follow in later specs; this prototype does not check their functional parity (§2.2.1).
+
 ## Action inventory (from the requirements)
 
 Grouped by functional area; the number is the requirements section.
@@ -37,7 +39,7 @@ Grouped by functional area; the number is the requirements section.
 7. Adjust brightness, contrast, gamma, blur, grayscale, threshold; invert automatically or manually.
 8. Show the detected image type and the suggested computation mode; accept or change it.
 
-**C. Shape and nails (§3.1–3.4)**
+**C. Support shape and nails (§3.1–3.4)**
 9. Choose an outer shape (circle, ellipse, rectangle, square, regular polygon, heart, drop, star, clover, crescent, free silhouette) and its parameters.
 10. Add, remove and order interior exclusion zones (negative shapes).
 11. Choose the number of nails, the minimum distance between nails, the nail diameter.
@@ -100,9 +102,9 @@ Grouped by functional area; the number is the requirements section.
 - **Part 3 — Realisation**: results (30); export and print (31–33); augmented reality placement (34–35, planned); transfer (36–37); workshop (38–40).
 - **Transversal**: project file commands (A, items 1–4, on the Project page, always reachable); settings and accessibility (K, items 41–46, in the footer).
 - **Main window** (`ShellWindow`): navigation pane showing the three part headers in this order, each followed by its state as text, Project at the top and Settings in the footer. Every section stays reachable at any time, so a reader can return to part 1 to change the support after nails were placed. "Shape and nails" of the first draft is split into "Support shape" (part 1) and "Nails" (part 2), so the prototype has 13 sections.
-- **Player window** (`PlayerWindow`): groups J (39, 40). Opened from the Workshop and Results pages. Its own keyboard: Space = next, Left arrow = previous, Escape = close.
+- **Player window** (`PlayerWindow`): groups J (39, 40). Opened from the Workshop and Results pages. Its own keyboard: Space or Right arrow = next, Left arrow = previous, Escape = close.
 - **AR session window** (`ArSessionWindow`): group H (35). Opened from the AR page and the Results page.
-- **Dialogs** (in the main window): delete result (30), unweaving (40), printer choice (31), mesh check (17).
+- **Dialogs** (in the main window): confirmation of delete result (30), remove spool (21), remove exclusion zone (10), and unweaving (40). The printer (31) and the mesh check (17) are in-page controls (a printer list and a report text), not dialogs.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -164,7 +166,16 @@ A reader uses only the keyboard, or a screen reader, or a high-contrast theme, a
 
 A reader sees which features are P2, which are disabled on the platform, and why (§2.3). Disabled features are shown as disabled with their reason, never hidden.
 
-**Independent Test**: open Settings > Platform limits; each item in §2.3 that applies to Windows 10/11 is listed with its reason.
+**Independent Test**: open Settings > Platform limits; the list holds exactly the items of the Settings section of this spec, each with its reason and its section: augmented reality without camera or permission (§8.4, §2.3); 3D support, planned (§3.6, P2); speech recognition through the system API, disabled when absent (§10.1, §16.1 no. 4); remote TLS and Bluetooth transfer, not connected in this prototype (§9.2, §9.3).
+
+## Edge Cases
+
+- Main window closed while a player or AR window is open: the secondary window closes with it; no state is kept.
+- "Open in workshop" pressed twice: a second player window opens on the same sample step.
+- Window narrower than 500 epx: the pane is an overlay, and the Compute panels stay as tabs; the primary actions remain reachable without horizontal scrolling.
+- Largest system text size: texts wrap; no control is cut off.
+- No camera or Bluetooth on the device: the screens still open; the prototype never asks for them.
+- Escape pressed while a confirmation dialog is open: the dialog closes and the player stays open.
 
 ## Requirements *(mandatory)*
 
@@ -173,7 +184,7 @@ A reader sees which features are P2, which are disabled on the platform, and why
 - **FR-001**: The application MUST show the 13 sections (Project; Source image, Support shape, 3D support; Nails, Strings and spools, Computation; Results, Export and print, AR, Transfer, Workshop; Settings) in a navigation pane, grouped under the three parts of the "Groups" section in workflow order. Project is at the top of the pane and Settings in its footer.
 - **FR-002**: Every action in the action inventory (items 1 to 46) MUST be visible on its screen, with a name, and MUST be operable with the keyboard.
 - **FR-003**: No action MUST read or write a file, compute, call the backend, use the camera, the network or Bluetooth. Pressing an action MUST show a notice that it is not connected in this prototype.
-- **FR-004**: Destructive actions (delete a result, unweave) MUST show a confirmation dialog before the notice.
+- **FR-004**: Destructive actions (delete a result, remove a spool, remove an exclusion zone, unweave) MUST show a confirmation dialog before the notice.
 - **FR-005**: The workshop player MUST open in its own window; Escape and a "Close" button MUST close it and return to the main window.
 - **FR-006**: The AR placement session MUST open in its own window.
 - **FR-007**: Each page MUST keep its state while the reader navigates away and back during the session (in memory only).
@@ -199,7 +210,7 @@ A reader sees which features are P2, which are disabled on the platform, and why
 
 ### Measurable Outcomes
 
-- **SC-001**: 100 % of the 46 actions of the inventory are visible and reachable from the navigation within 2 steps (a section, then the control).
+- **SC-001**: 100 % of the 46 actions of the inventory are visible and reachable from the navigation within 2 steps from the main window (a section, then the control); the actions of the player window (39, 40) take 3 steps (section, Open in workshop, control).
 - **SC-002**: 0 files are created, changed or deleted by the prototype during a full walk-through of every section.
 - **SC-003**: A reader can open the player window and return to the main window with the keyboard alone in under 15 seconds.
 - **SC-004**: Every control on every page has an accessible name, checked by a screen reader pass (Narrator) on each page.
@@ -214,3 +225,4 @@ A reader sees which features are P2, which are disabled on the platform, and why
 - The prototype is verified by a successful build of the WinUI project and a launch of the application; the visual and screen reader checks are done by a human reviewer, and screenshots are not committed without the owner's approval.
 - The Windows App SDK version and the .NET targets stay those of `Loomora.WinUI.csproj`.
 - The disabled and P2 features are shown but not implemented; their final behaviour is the subject of later specs.
+- Tests: none, by owner decision. The prototype is an empty interface to review a visual proposal; it has no logic to test.
