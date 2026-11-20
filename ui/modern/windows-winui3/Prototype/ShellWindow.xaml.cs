@@ -1,5 +1,6 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
 using System;
+using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -33,6 +34,24 @@ public sealed partial class ShellWindow : Window
     {
         NoticeBar.Message = message;
         NoticeBar.IsOpen = true;
+    }
+
+    // Selects a section of the navigation (by its tag) and shows its page.
+    public void ShowSection(string tag)
+    {
+        NavigationViewItem? item = FindItem(Nav.MenuItems, tag) ?? FindItem(Nav.FooterMenuItems, tag);
+        if (item != null)
+            Nav.SelectedItem = item;
+    }
+
+    private static NavigationViewItem? FindItem(IEnumerable<object> items, string tag)
+    {
+        foreach (object entry in items)
+        {
+            if (entry is NavigationViewItem item && item.Tag as string == tag)
+                return item;
+        }
+        return null;
     }
 
     public void ApplyTheme(ElementTheme theme)
