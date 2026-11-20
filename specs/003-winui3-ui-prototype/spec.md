@@ -8,6 +8,13 @@
 
 **Input**: User description: "Implement, for Windows WinUI 3, the whole graphical interface that covers docs/requirements-specification.md. No real action: only the interface and the navigation between windows. List the actions, group the related features, keep a coherent interface consistent with the target system, with good UX, including for people with disabilities."
 
+## Clarifications
+
+### Session 2026-11-20
+
+- Q: Where do export and printing, AR placement and transfer to the workshop belong? → A: In part 3 "Realisation": they are the physical execution of the weaving (option A).
+- Q: How does the reader move between the three parts? → A: Free navigation from the pane, with a text state per part ("Not started", "In progress", "Done") so that the state does not rely on colour (option C).
+
 ## Scope
 
 This feature is a **prototype of the interface**. It shows every screen and every control that the requirements document asks for, and lets the reader move between the screens and the windows. No action reads or writes a file, computes a path, drives a camera, a server or Bluetooth, or changes a project. Actions that would do something answer with a visible notice that they are not connected in this prototype. The backend (`loomora.dll`) is not called.
@@ -88,7 +95,11 @@ Grouped by functional area; the number is the requirements section.
 
 ## Groups of related functions and windows
 
-- **Main window** (`ShellWindow`): navigation pane with groups A–F in workflow order (§12: Preparation, Computation, Fabrication, Tracking), then G–I and J–K. Project and Settings are always reachable.
+- **Part 1 — Create the project**: source image (B); support shape and exclusion zones (C, items 9–10, the "Support shape" section); 3D support (D, planned).
+- **Part 2 — Nails and strings**: nails (C, items 11–14, the "Nails" section); strings and spools (E); computation and editor (F).
+- **Part 3 — Realisation**: results (30); export and print (31–33); augmented reality placement (34–35, planned); transfer (36–37); workshop (38–40).
+- **Transversal**: project file commands (A, items 1–4, on the Project page, always reachable); settings and accessibility (K, items 41–46, in the footer).
+- **Main window** (`ShellWindow`): navigation pane showing the three part headers in this order, each followed by its state as text, Project at the top and Settings in the footer. Every section stays reachable at any time, so a reader can return to part 1 to change the support after nails were placed. "Shape and nails" of the first draft is split into "Support shape" (part 1) and "Nails" (part 2), so the prototype has 13 sections.
 - **Player window** (`PlayerWindow`): groups J (39, 40). Opened from the Workshop and Results pages. Its own keyboard: Space = next, Left arrow = previous, Escape = close.
 - **AR session window** (`ArSessionWindow`): group H (35). Opened from the AR page and the Results page.
 - **Dialogs** (in the main window): delete result (30), unweaving (40), printer choice (31), mesh check (17).
@@ -101,7 +112,7 @@ A reader starts the application and opens each section in the navigation pane, i
 
 **Why this priority**: without the navigation, nothing else can be reviewed.
 
-**Independent Test**: start the app, select each of the 12 sections; each one displays its page with no error.
+**Independent Test**: start the app, select each of the 13 sections; each one displays its page with no error.
 
 **Acceptance Scenarios**:
 
@@ -159,7 +170,7 @@ A reader sees which features are P2, which are disabled on the platform, and why
 
 ### Functional Requirements
 
-- **FR-001**: The application MUST show the 12 sections listed in the scope (Project, Source image, Shape and nails, 3D support, Strings and spools, Compute, Results, Export, AR, Transfer, Workshop, Settings) in a navigation pane, in the order of the workflow of §12.
+- **FR-001**: The application MUST show the 13 sections (Project; Source image, Support shape, 3D support; Nails, Strings and spools, Computation; Results, Export and print, AR, Transfer, Workshop; Settings) in a navigation pane, grouped under the three parts of the "Groups" section in workflow order. Project is at the top of the pane and Settings in its footer.
 - **FR-002**: Every action in the action inventory (items 1 to 46) MUST be visible on its screen, with a name, and MUST be operable with the keyboard.
 - **FR-003**: No action MUST read or write a file, compute, call the backend, use the camera, the network or Bluetooth. Pressing an action MUST show a notice that it is not connected in this prototype.
 - **FR-004**: Destructive actions (delete a result, unweave) MUST show a confirmation dialog before the notice.
@@ -175,11 +186,13 @@ A reader sees which features are P2, which are disabled on the platform, and why
 - **FR-014**: The player MUST offer a non-audio alternative to every audio cue (visual pulse on each step) and MUST keep a manual mode without voice.
 - **FR-015**: The application MUST show sample data only, and MUST say so on each data page ("Sample data, not your project").
 - **FR-016**: The interface texts MUST be in English in this prototype; they are later provided by the core translation source (§11).
+- **FR-017**: Each of the three parts MUST show its state as text ("Not started", "In progress", "Done"), next to its header in the navigation pane. The states are sample values in the prototype and never depend on colour alone.
 
 ### Key Entities
 
 - **Section**: a navigation item with a title, a description, a page and a list of actions.
 - **Window**: main window, player window, AR session window; each one has a title and a list of sections or dialogs.
+- **Part**: a group of sections in the main window (Create the project, Nails and strings, Realisation) with a header and a text state.
 - **Notice**: a message shown after an action, with its action name; never persisted.
 
 ## Success Criteria *(mandatory)*
