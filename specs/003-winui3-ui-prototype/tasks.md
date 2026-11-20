@@ -200,5 +200,5 @@ Each story ends with its checkpoint, so it can be shown and reviewed before the 
 
 ## Phase 9: Convergence
 
-- [ ] T060 Make the Compute layout switch use the width of the main window (not the page width) so that the tabs appear below 900 epx of the window, in `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml.cs` (`OnPageSizeChanged`) per FR-008 (partial)
-- [ ] T061 Add the InfoBar "Sample data, not your project" (IsClosable False, IsOpen True) to `Prototype/PlayerWindow.xaml` and `Prototype/ArSessionWindow.xaml`, which show sample data without it per FR-015 (missing)
+- [X] T060 Make the Compute layout switch use the width of the main window (not the page width) so that the tabs appear below 900 epx of the window, in `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml.cs` (`OnPageSizeChanged`) per FR-008 (partial)
+- [X] T061 Add the InfoBar "Sample data, not your project" (IsClosable False, IsOpen True) to `Prototype/PlayerWindow.xaml` and `Prototype/ArSessionWindow.xaml`, which show sample data without it per FR-015 (missing)
