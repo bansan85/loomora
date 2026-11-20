@@ -39,15 +39,15 @@ Technical approach: WinUI 3 controls of Windows App SDK 2.6.5 only (no new packa
 | I. Backend in C++11 | The backend (`core/`) is not touched. | PASS |
 | II. Single boundary: C API | The prototype calls no backend function and adds no logic to the UI. No C API contract is added; `contracts/ui-navigation.md` is a UI contract only. | PASS (not applicable) |
 | III. Fallbacks per case | No fallback is added. Every control used exists in Windows App SDK 2.6.5 (confirmed by the build). The existing 1809 fallback target is unchanged. | PASS |
-| IV. Tests first | There is no logic to test first. The checks are written before the code in `quickstart.md`. No automated UI test project exists for WinUI. | PASS with a justified deviation (see Complexity Tracking) |
+| IV. Tests first | No tests for this feature, by decision of the owner. The manual acceptance checks are written before the code in `quickstart.md`. | PASS (owner decision) |
 | V. Sober evidence | No screenshot is stored. | PASS |
 | VI. Git flow | Work is on `feat/winui3-ui-prototype`; nothing is merged until the owner validates the branch. | PASS |
 | VII. Commits | English, Conventional Commits, title of 50 characters at most. | PASS (planned) |
 | VIII. Implementation docs | The spec stays in `specs/`; no submodule is needed to build the prototype. | PASS |
-| IX. Builds per platform | The constitution names Visual Studio for the Windows Modern UI. `tools/build.py` builds it with the .NET SDK pinned in `global.json`, and this plan does the same. | TO CONFIRM by the owner |
+| IX. Builds per platform | The Windows Modern UI is built with the .NET SDK pinned in `global.json`, as `tools/build.py` does. That SDK comes with Visual Studio, so this matches the constitution. | PASS |
 | X. Host tools | No Python change. | PASS |
 
-**Gate result**: passes. Two items need the owner: the deviation on principle IV (justified below) and the build tool of principle IX.
+**Gate result**: passes. No open item.
 
 ## Project Structure
 
@@ -97,7 +97,7 @@ ui/modern/windows-winui3/
         └── SettingsPage             # transversal: settings and accessibility (K)
 ```
 
-Each page is a `.xaml` and a `.cs` file. The three files already created in `Prototype/` (`Notice.cs`, `ShellWindow.xaml`, `ShellWindow.xaml.cs`) are kept and adapted: the page names in `ShellWindow.xaml.cs` change to the 13 names above, and the navigation items change to the three parts with state text.
+Each page is a `.xaml` and a `.cs` file. The owner removed the `Prototype/` folder, so every file is written again from this plan.
 
 **Structure Decision**: one WinUI project, one `Prototype` folder for everything that belongs to the prototype, pages in `Prototype/Pages/`, the probe files untouched. The prototype is the default start of the application when probe mode is off, so the probe modes keep their behaviour.
 
@@ -113,6 +113,4 @@ Each page is a `.xaml` and a `.cs` file. The three files already created in `Pro
 
 ## Complexity Tracking
 
-| Violation | Why Needed | Simpler Alternative Rejected Because |
-|-----------|------------|-------------------------------------|
-| Principle IV: no test written before the code, no automated UI test | A UI prototype has no logic; the acceptance checks are visual and assistive-technology checks that a test harness cannot judge (Narrator, high contrast, keyboard focus). | An automated UI test project (WinAppDriver or UI Automation) would take more time than the prototype itself and would not cover Narrator output. The manual checks are written in `quickstart.md` before the code. |
+None: no constitution violation to justify.
