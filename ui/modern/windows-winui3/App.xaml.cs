@@ -10,6 +10,7 @@ namespace Loomora.WinUI;
 public partial class App : Application
 {
     private MainWindow? _window;
+    private Prototype.ShellWindow? _shell;
     private DispatcherQueueTimer? _exitTimer;
 
     public App()
@@ -24,8 +25,15 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        _window = new MainWindow(Probe.HasInput ? Probe.Input : null);
         CompositionTarget.Rendering += OnFirstFrame;
+        if (!Probe.Enabled)
+        {
+            // Normal start: the interface prototype (spec 003), no backend call.
+            _shell = new Prototype.ShellWindow();
+            _shell.Activate();
+            return;
+        }
+        _window = new MainWindow(Probe.HasInput ? Probe.Input : null);
         _window.Activate();
         if (Probe.Enabled)
         {

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Loomora.WinUI.Prototype.ShellWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Loomora">
+
+    <!-- Theme resources only for colours: every theme, high contrast included, keeps its contrast. -->
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <InfoBar x:Name="NoticeBar" Grid.Row="0" Severity="Informational" IsOpen="False"
+                 IsClosable="True" AutomationProperties.LiveSetting="Polite" />
+
+        <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" IsBackButtonVisible="Collapsed"
+                        IsSettingsVisible="False" OpenPaneLength="260"
+                        SelectionChanged="Nav_SelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="ProjectItem" Content="Project" Tag="project" Icon="Home" />
+
+                <NavigationViewItemHeader Content="Create the project: Done" />
+                <NavigationViewItem Content="Source image" Tag="source" Icon="Pictures" />
+                <NavigationViewItem Content="Support shape" Tag="shape" Icon="Crop" />
+                <NavigationViewItem Content="3D support (planned)" Tag="support3d" Icon="Admin" />
+
+                <NavigationViewItemHeader Content="Nails and strings: In progress" />
+                <NavigationViewItem Content="Nails" Tag="nails" Icon="Pin" />
+                <NavigationViewItem Content="Strings and spools" Tag="strings" Icon="Edit" />
+                <NavigationViewItem Content="Computation" Tag="compute" Icon="Calculator" />
+
+                <NavigationViewItemHeader Content="Realisation: Not started" />
+                <NavigationViewItem Content="Results" Tag="results" Icon="Document" />
+                <NavigationViewItem Content="Export and print" Tag="export" Icon="Print" />
+                <NavigationViewItem Content="Augmented reality (planned)" Tag="ar" Icon="Camera" />
+                <NavigationViewItem Content="Transfer" Tag="transfer" Icon="Send" />
+                <NavigationViewItem Content="Workshop" Tag="workshop" Icon="Play" />
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="Settings" Tag="settings" Icon="Setting" />
+            </NavigationView.FooterMenuItems>
+
+            <Frame x:Name="ContentFrame" CacheSize="12" />
+        </NavigationView>
+    </Grid>
+</Window>
