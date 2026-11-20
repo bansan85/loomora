@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Loomora.WinUI.Prototype.ArSessionWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />
+        </Grid.KeyboardAccelerators>
+
+        <InfoBar x:Name="NoticeBar" Grid.Row="0" Severity="Informational" IsOpen="False"
+                 IsClosable="True" AutomationProperties.Name="Notice"
+                 AutomationProperties.LiveSetting="Polite" />
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="24" Spacing="16">
+                <TextBlock Text="Augmented reality placement (sample)" Style="{ThemeResource TitleLargeTextBlockStyle}" />
+
+                <InfoBar Title="" Message="Sample data, not your project" Severity="Informational"
+                         IsClosable="False" IsOpen="True"
+                         AutomationProperties.Name="Sample data, not your project" />
+
+                <Border AutomationProperties.Name="Camera preview" MinHeight="240" Padding="16"
+                        Background="{ThemeResource LayerFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1" CornerRadius="4">
+                    <TextBlock Text="No camera in the prototype" Style="{ThemeResource BodyTextBlockStyle}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+
+                <Border Padding="16" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1" CornerRadius="8">
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="CurrentNailText" Style="{ThemeResource SubtitleTextBlockStyle}" />
+                        <TextBlock x:Name="XText" Style="{ThemeResource BodyTextBlockStyle}" />
+                        <TextBlock x:Name="YText" Style="{ThemeResource BodyTextBlockStyle}" />
+                        <TextBlock x:Name="DiameterText" Style="{ThemeResource BodyTextBlockStyle}" />
+                        <TextBlock x:Name="ProtrusionText" Style="{ThemeResource BodyTextBlockStyle}" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Driven nails nearby" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Name="NearestText" Style="{ThemeResource BodyTextBlockStyle}" />
+                    <TextBlock x:Name="SecondNearestText" Style="{ThemeResource BodyTextBlockStyle}" />
+                    <TextBlock Text="Pose error: 1.2 mm (tolerance 2 mm)" Style="{ThemeResource BodyTextBlockStyle}" />
+                </StackPanel>
+
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Previous nail" AutomationProperties.Name="Previous nail"
+                                Click="PreviousNail_Click" />
+                        <Button Content="Next nail" AutomationProperties.Name="Next nail"
+                                Click="NextNail_Click" />
+                        <Button Content="Confirm driven" AutomationProperties.Name="Confirm driven"
+                                Click="Notice_Click" />
+                        <Button Content="Undo last" AutomationProperties.Name="Undo last"
+                                Click="Notice_Click" />
+                        <Button Content="Close session" AutomationProperties.Name="Close session"
+                                Click="CloseSession_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <StackPanel Spacing="8" HorizontalAlignment="Left">
+                    <TextBox Header="Show only the next N nails" AutomationProperties.Name="Show only the next N nails"
+                             Text="10" InputScope="Number" HorizontalAlignment="Left" />
+                    <ComboBox Header="Order" AutomationProperties.Name="Order" SelectedIndex="0"
+                              HorizontalAlignment="Left">
+                        <ComboBoxItem Content="By number" />
+                        <ComboBoxItem Content="Nearest first" />
+                    </ComboBox>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>
