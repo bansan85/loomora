@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Loomora.WinUI.Prototype.Pages.ProjectPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.Name="Project page">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24" Spacing="16">
+            <TextBlock Text="Project" Style="{ThemeResource TitleLargeTextBlockStyle}" />
+            <TextBlock Text="Create, open, save and export a project file, and check a project file before you use it."
+                       Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+
+            <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project"
+                     AutomationProperties.Name="Sample data notice" />
+
+            <TextBlock Text="File" Style="{ThemeResource SubtitleTextBlockStyle}" />
+            <StackPanel Spacing="8" HorizontalAlignment="Left">
+                <Button Content="New project (Ctrl+N)" AutomationProperties.Name="New project (Ctrl+N)"
+                        />
+                <Button Content="Open project (Ctrl+O)" AutomationProperties.Name="Open project (Ctrl+O)"
+                        />
+                <Button Content="Save (Ctrl+S)" AutomationProperties.Name="Save (Ctrl+S)"
+                        />
+                <Button Content="Save as" AutomationProperties.Name="Save as"
+                        />
+                <Button Content="Import project file" AutomationProperties.Name="Import project file"
+                        />
+                <Button Content="Validate file" AutomationProperties.Name="Validate file"
+                        AutomationProperties.HelpText="Checks a project file and reports its issues and warnings."
+                        />
+            </StackPanel>
+
+            <TextBlock Text="Export" Style="{ThemeResource SubtitleTextBlockStyle}" />
+            <RadioButtons Header="Export profile" AutomationProperties.Name="Export profile"
+                          AutomationProperties.HelpText="Full: the whole project. Light: without the source and target images and the settings, read-only; used for Bluetooth and small devices."
+                          SelectedIndex="0">
+                <RadioButton Content="Full profile" AutomationProperties.Name="Full profile" />
+                <RadioButton Content="Light profile" AutomationProperties.Name="Light profile" />
+            </RadioButtons>
+            <TextBlock Text="Results to export" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+            <CheckBox Content="Result 1" AutomationProperties.Name="Include Result 1 in the export"
+                      IsChecked="True" />
+            <Button Content="Export" AutomationProperties.Name="Export"
+                    AutomationProperties.HelpText="Exports the project with the chosen profile and results."
+                    HorizontalAlignment="Left" />
+
+            <TextBlock Text="Recent projects" Style="{ThemeResource SubtitleTextBlockStyle}" />
+            <ListView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="False"
+                      AutomationProperties.Name="Recent projects" />
+        </StackPanel>
+    </ScrollViewer>
+</Page>

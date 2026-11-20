@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Loomora.WinUI.Prototype.Pages.TransferPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24" Spacing="16">
+            <TextBlock Text="Transfer" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                       AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="Share the project with a phone or a tablet: through a local server and a QR code, or by Bluetooth."
+                       TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
+
+            <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project"
+                     AutomationProperties.Name="Sample data, not your project" />
+
+            <!-- Local server card -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Local server" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Start server"
+                                AutomationProperties.Name="Start server"
+                                AutomationProperties.HelpText="Starts the local server that phones and tablets reach with the QR code." />
+                        <Button Content="Stop server"
+                                AutomationProperties.Name="Stop server"
+                                AutomationProperties.HelpText="Stops the local server." />
+                    </StackPanel>
+
+                    <Border Width="180" Height="180" HorizontalAlignment="Left"
+                            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}"
+                            AutomationProperties.Name="QR code placeholder"
+                            AutomationProperties.HelpText="Placeholder for the QR code that pairs a device with the project.">
+                        <TextBlock Text="QR code placeholder" TextWrapping="Wrap" TextAlignment="Center"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12"
+                                   Style="{ThemeResource CaptionTextBlockStyle}" />
+                    </Border>
+                    <TextBlock Text="Pairing URL: http://&lt;IP&gt;:&lt;PORT&gt;/project/&lt;TOKEN&gt;"
+                               TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
+                    <TextBlock Text="Token expiry: sample value, not computed in this prototype"
+                               TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}" />
+
+                    <ToggleSwitch Header="Remote TLS" IsOn="False" IsEnabled="False"
+                                  OnContent="On" OffContent="Off"
+                                  AutomationProperties.Name="Remote TLS"
+                                  AutomationProperties.HelpText="Encrypts the connection when the phone is not on the local network. Not connected in this prototype (§9.2)." />
+                    <TextBlock Text="Not connected in this prototype (§9.2)" TextWrapping="Wrap"
+                               Style="{ThemeResource CaptionTextBlockStyle}" />
+
+                    <TextBlock Text="Connected devices" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level3" />
+                    <ListView x:Name="ConnectedList" SelectionMode="Single"
+                              AutomationProperties.Name="Connected devices"
+                              AutomationProperties.HelpText="Phones and tablets connected to the local server." />
+                </StackPanel>
+            </Border>
+
+            <!-- Bluetooth card -->
+            <Border Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1" CornerRadius="{ThemeResource ControlCornerRadius}" Padding="16">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Bluetooth" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+
+                    <Button Content="Scan"
+                            AutomationProperties.Name="Scan for Bluetooth devices"
+                            AutomationProperties.HelpText="Looks for Bluetooth devices nearby." />
+
+                    <ListView x:Name="BluetoothList" SelectionMode="Single"
+                              AutomationProperties.Name="Bluetooth devices"
+                              AutomationProperties.HelpText="Bluetooth devices found by the scan." />
+
+                    <Button Content="Send selected results"
+                            AutomationProperties.Name="Send selected results"
+                            AutomationProperties.HelpText="Sends the selected results to the selected Bluetooth device." />
+
+                    <ProgressBar Minimum="0" Maximum="100" Value="0"
+                                 AutomationProperties.Name="Bluetooth transfer progress"
+                                 AutomationProperties.HelpText="Progress of the Bluetooth transfer, 0 percent." />
+
+                    <TextBlock Text="Not connected in this prototype (§9.3)" TextWrapping="Wrap"
+                               Style="{ThemeResource CaptionTextBlockStyle}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

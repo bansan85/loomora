@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Loomora.WinUI.Prototype.Pages.ResultsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24" Spacing="16">
+            <TextBlock Text="Results" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                       AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock Text="Finished results of your projects: open one in the workshop, export it, print it, place it with augmented reality or delete it."
+                       Style="{ThemeResource BodyTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       TextWrapping="Wrap" />
+
+            <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project"
+                     AutomationProperties.Name="Sample data notice" />
+
+            <ListView SelectionMode="None" IsItemClickEnabled="False"
+                      AutomationProperties.Name="Results list">
+                <ListViewItem>
+                    <StackPanel Spacing="8" Padding="0,8">
+                        <TextBlock x:Name="ResultRowText" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                   TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Open in workshop" Tag="window"
+                                    AutomationProperties.Name="Open in workshop"
+                                    AutomationProperties.HelpText="Opens the player window at the saved step of this result."
+                                    Click="OnOpenInWorkshopClick" />
+                            <Button Content="Export"
+                                    AutomationProperties.Name="Export"
+                                    AutomationProperties.HelpText="Exports this result to files." />
+                            <Button Content="Print"
+                                    AutomationProperties.Name="Print"
+                                    AutomationProperties.HelpText="Prints this result." />
+                            <Button Content="Place with AR" Tag="window"
+                                    AutomationProperties.Name="Place with AR"
+                                    AutomationProperties.HelpText="Opens the augmented reality placement session for this result."
+                                    Click="OnPlaceWithArClick" />
+                            <Button Content="Delete" Tag="confirm"
+                                    AutomationProperties.Name="Delete"
+                                    AutomationProperties.HelpText="Asks for confirmation. Nothing is deleted in this prototype." />
+                        </StackPanel>
+                    </StackPanel>
+                </ListViewItem>
+            </ListView>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
