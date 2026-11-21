@@ -5,9 +5,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Page.Resources>
-        <!-- Nail dots of the preview, in the accent colour of the theme. -->
-        <SolidColorBrush x:Key="NailDotBrush" Color="{ThemeResource SystemAccentColor}" />
-
         <DataTemplate x:Key="LayoutItemTemplate">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
@@ -103,6 +100,7 @@
                                 <Canvas x:Name="LayoutPreview" Width="240" Height="240">
                                     <Polygon x:Name="PreviewOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
                                              StrokeThickness="2" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    <Path x:Name="PreviewNails" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
                                 </Canvas>
                             </Border>
                             <TextBlock x:Name="PreviewHint" Style="{StaticResource Hint}" MaxWidth="240" TextWrapping="Wrap" />
