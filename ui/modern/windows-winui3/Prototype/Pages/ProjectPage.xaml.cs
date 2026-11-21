@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -61,8 +62,29 @@ public sealed partial class ProjectPage : Page
 
     private async void OpenProject_Click(object sender, RoutedEventArgs e)
     {
-        if (await ConfirmLeaveAsync())
-            ShellWindow.Current?.Notify("\"Open project\". " + Notice.Disclaimer);
+        if (!await ConfirmLeaveAsync())
+            return;
+        ShowValidationReport(ProjectValidation.Sample());
+        ShellWindow.Current?.Notify("\"Open project\". " + Notice.Disclaimer);
+    }
+
+    private void ShowValidationReport(ProjectValidation.ValidationReport report)
+    {
+        FillList(ErrorsList, ErrorsNone, report.Errors);
+        FillList(WarningsList, WarningsNone, report.Warnings);
+        FillList(NotesList, NotesNone, report.Notes);
+        ReportPanel.Visibility = Visibility.Visible;
+    }
+
+    private static void FillList(ItemsControl list, TextBlock none, IReadOnlyList<string> items)
+    {
+        list.ItemsSource = items;
+        none.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CloseReport_Click(object sender, RoutedEventArgs e)
+    {
+        ReportPanel.Visibility = Visibility.Collapsed;
     }
 
     private async void RecentList_ItemClick(object sender, ItemClickEventArgs e)
