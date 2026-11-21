@@ -34,7 +34,8 @@
 
                 <NavigationViewItemHeader Content="Computation" />
                 <NavigationViewItem Content="Network" Tag="network" Icon="Globe" />
-                <NavigationViewItem Content="Computation" Tag="compute" Icon="Calculator" />
+                <NavigationViewItem Content="Compute nails" Tag="computenails" Icon="Pin" />
+                <NavigationViewItem Content="Compute path" Tag="compute" Icon="Calculator" />
 
                 <NavigationViewItemHeader Content="Realisation" />
                 <NavigationViewItem Content="Workshop" Tag="workshop" Icon="Play" />
