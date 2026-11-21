@@ -95,8 +95,6 @@
                 <ComboBox x:Name="PrinterBox" Header="Printer" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
                           Visibility="Collapsed" AutomationProperties.Name="Printer" />
 
-                <TextBox Header="Scale (%)" Text="100" Width="200" HorizontalAlignment="Left"
-                         AutomationProperties.Name="Scale in percent" />
                 <ComboBox Header="Tiling" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
                           AutomationProperties.Name="Tiling paper size"
                           AutomationProperties.HelpText="Paper size of each tile of the template.">
