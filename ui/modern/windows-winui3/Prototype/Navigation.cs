@@ -33,20 +33,21 @@ internal sealed record Section(string Tag, string Title, Part? Part, bool Planne
 
 internal static class Navigation
 {
-    public static readonly Part Create = new Part("create", "Create the project", PartState.Done);
-    public static readonly Part NailsStrings = new Part("nails-strings", "Nails and strings", PartState.InProgress);
+    // Inputs: the data entered once (images, supports, nail layouts, spools). Computation: the jobs built from them.
+    public static readonly Part Inputs = new Part("inputs", "Inputs", PartState.InProgress);
+    public static readonly Part Computation = new Part("computation", "Computation", PartState.NotStarted);
     public static readonly Part Realisation = new Part("realisation", "Realisation", PartState.NotStarted);
 
-    public static readonly IReadOnlyList<Part> Parts = new[] { Create, NailsStrings, Realisation };
+    public static readonly IReadOnlyList<Part> Parts = new[] { Inputs, Computation, Realisation };
 
     public static readonly IReadOnlyList<Section> Sections = new[]
     {
         new Section("project", "Project", null, false, typeof(ProjectPage)),
-        new Section("images", "Images", Create, false, typeof(ImagesPage)),
-        new Section("supports", "Supports", Create, false, typeof(SupportsPage)),
-        new Section("layouts", "Nail layouts", NailsStrings, false, typeof(LayoutsPage)),
-        new Section("spools", "Spools", NailsStrings, false, typeof(SpoolsPage)),
-        new Section("compute", "Computation", NailsStrings, false, typeof(ComputePage)),
+        new Section("images", "Images", Inputs, false, typeof(ImagesPage)),
+        new Section("supports", "Supports", Inputs, false, typeof(SupportsPage)),
+        new Section("layouts", "Nail layouts", Inputs, false, typeof(LayoutsPage)),
+        new Section("spools", "Spools", Inputs, false, typeof(SpoolsPage)),
+        new Section("compute", "Computation", Computation, false, typeof(ComputePage)),
         new Section("results", "Results", Realisation, false, typeof(ResultsPage)),
         new Section("export", "Export and print", Realisation, false, typeof(ExportPage)),
         new Section("ar", "Augmented reality (planned)", Realisation, true, typeof(ArPage)),

@@ -9,7 +9,7 @@ public sealed partial class ProjectPage : Page
     {
         InitializeComponent();
         RecentList.ItemsSource = SampleData.RecentProjects;
-        SummaryText.Text = "This project holds " + Count(SampleData.ImageRows.Count, "image") + ", "
+        SummaryText.Text = "This project holds " + Count(SampleData.Images.Count, "image") + ", "
             + Count(SampleData.SupportRows.Count, "support") + ", " + Count(SampleData.LayoutRows.Count, "nail layout")
             + ", " + Count(SampleData.Spools.Count, "spool") + " and " + Count(SampleData.Results, "result") + ".";
         Notice.WireAll(this);

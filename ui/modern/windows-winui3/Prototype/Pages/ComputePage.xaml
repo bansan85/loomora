@@ -20,7 +20,7 @@
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
                 <TextBlock Text="Computation" Style="{ThemeResource TitleLargeTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="A job combines one image, one support, one nail layout and the spools. Start is available once all four are chosen. Nothing is computed in this prototype."
+                <TextBlock Text="A job uses the inputs of the project: one image, one support, one nail layout and the spools. It generates the string path. Nothing is computed in this prototype."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
@@ -46,6 +46,10 @@
                         <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
                                   SelectionChanged="ImageBox_SelectionChanged"
                                   AutomationProperties.Name="Image of the job" />
+                        <Button x:Name="EditJobButton" Content="Edit image for this job…" Tag="window"
+                                HorizontalAlignment="Left" Click="EditJob_Click"
+                                AutomationProperties.Name="Edit image for this job"
+                                AutomationProperties.HelpText="Fits the image to the support and adjusts it. The imported image does not change." />
 
                         <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Stretch"
                                   SelectionChanged="SupportBox_SelectionChanged"

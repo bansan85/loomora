@@ -5,37 +5,26 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class ImagesPage : Page
 {
-    // Content width from which the list sits beside the editor; below it, one column.
-    private const double TwoColumnsMinWidth = 840;
-
     public ImagesPage()
     {
         InitializeComponent();
         Notice.WireAll(this);
-        ImageList.ItemsSource = SampleData.ImageRows;
-        ImageList.SelectedIndex = 0;
-        SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
+        ImageList.ItemsSource = SampleData.Images;
     }
 
-    // Shows the settings of the selected image in the editor (sample values, local state only).
-    private void ImageList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // Opens the editor before the import. Confirming adds the picture to the project for this session only.
+    private void ImportImage_Click(object sender, RoutedEventArgs e)
     {
-        if (ImageList.SelectedItem is not ImageRow image)
-            return;
-        NameBox.Text = image.Name;
-        DetectedText.Text = "Detected: " + image.Kind.ToLowerInvariant() + ".";
-        CropRadios.SelectedIndex = image.Crop == "Circular" ? 0 : 1;
-        Pickers.Select(CentringBox, image.Centring);
+        string name = "Picture " + (SampleData.Images.Count + 1);
+        ImageEditorWindow editor = new ImageEditorWindow(ImageEditorMode.Import, name, null, ImageEdit.None,
+            edit => AddImage(name));
+        editor.Activate();
     }
 
-    private void ApplyLayout(double width)
+    // The sample keeps the detected type and size; no file is read in this prototype.
+    private static void AddImage(string name)
     {
-        bool twoColumns = width >= TwoColumnsMinWidth;
-        Columns.ColumnSpacing = twoColumns ? 32 : 0;
-        Columns.RowSpacing = twoColumns ? 0 : 24;
-        ListColumn.Width = twoColumns ? new GridLength(300) : new GridLength(1, GridUnitType.Star);
-        EditorColumn.Width = twoColumns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        Grid.SetColumn(EditorPanel, twoColumns ? 1 : 0);
-        Grid.SetRow(EditorPanel, twoColumns ? 0 : 1);
+        SampleData.Images.Add(new ImageRow(name, "Photo with shades", "2400 × 3000 px"));
+        ShellWindow.Current?.Notify("\"" + name + "\" is in the project for this session. " + Notice.Disclaimer);
     }
 }

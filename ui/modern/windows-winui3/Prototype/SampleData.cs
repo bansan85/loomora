@@ -1,17 +1,16 @@
 // Static sample values of the prototype: the same on every run, no file access.
 using System.Collections.Generic;
-using Microsoft.UI.Xaml;
+using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype;
 
 internal sealed record NailRow(int Id, int X, int Y, double Diameter, string Type);
 
-// A source picture, with its own crop and adjustments.
-internal sealed record ImageRow(string Name, string Kind, string Crop, string Centring)
+// A picture of the project, as imported (its import edit is already applied).
+internal sealed record ImageRow(string Name, string Kind, string Size)
 {
-    // A circular crop shows as a disc in the list.
-    public CornerRadius Thumbnail => Crop == "Circular" ? new CornerRadius(20) : new CornerRadius(4);
+    public string Summary => Kind + ", " + Size;
 }
 
 // A support: flat (2D) now, 3D planned for a later version.
@@ -63,10 +62,11 @@ internal static class SampleData
         new NailRow(12, 187, 50, 1.2, "Round"),
     };
 
-    public static readonly IReadOnlyList<ImageRow> ImageRows = new[]
+    // Images of the project. Imports add to it for the session only (no file is written).
+    public static readonly ObservableCollection<ImageRow> Images = new ObservableCollection<ImageRow>
     {
-        new ImageRow("Portrait", "Photo with shades", "Circular", "Centre on the subject"),
-        new ImageRow("Heart", "Flat black and white", "Rectangular", "Centre on the frame"),
+        new ImageRow("Portrait", "Photo with shades", "2400 × 3000 px"),
+        new ImageRow("Heart", "Flat black and white", "1600 × 1600 px"),
     };
 
     public static readonly IReadOnlyList<SupportRow> SupportRows = new[]
