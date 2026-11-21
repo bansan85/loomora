@@ -15,8 +15,6 @@ public sealed partial class LayoutsPage : Page
 
     private const double PreviewSize = 240;
 
-    private const double NailDotSize = 5;
-
     // Same order as the radio buttons of the placement.
     private static readonly string[] Placements =
     {
@@ -133,37 +131,17 @@ public sealed partial class LayoutsPage : Page
         SupportRow? support = SampleData.SupportRows.FirstOrDefault(candidate => candidate.Name == (SupportBox.SelectedItem as string));
         ObservableCollection<NailEntry> nails = SelectedLayout?.Nails ?? new ObservableCollection<NailEntry>();
 
-        for (int i = LayoutPreview.Children.Count - 1; i >= 0; i--)
-        {
-            if (LayoutPreview.Children[i] is Ellipse)
-                LayoutPreview.Children.RemoveAt(i);
-        }
-
         if (support == null)
         {
             PreviewOutline.Points = new PointCollection();
+            PreviewNails.Data = null;
             PreviewHint.Text = "Choose a support to preview the layout.";
             return;
         }
 
         PointCollection? outline = ShapeOutline.Points(support.Shape, support.WidthMm, support.HeightMm, PreviewSize);
         PreviewOutline.Points = outline ?? new PointCollection();
-
-        Windows.Foundation.Rect box = ShapeOutline.FitBox(support.WidthMm, support.HeightMm, PreviewSize);
-        foreach (NailEntry nail in nails)
-        {
-            double x = box.X + nail.X / support.WidthMm * box.Width;
-            double y = box.Y + nail.Y / support.HeightMm * box.Height;
-            Ellipse dot = new Ellipse
-            {
-                Width = NailDotSize,
-                Height = NailDotSize,
-                Fill = (Brush)Resources["NailDotBrush"],
-            };
-            Canvas.SetLeft(dot, x - NailDotSize / 2);
-            Canvas.SetTop(dot, y - NailDotSize / 2);
-            LayoutPreview.Children.Add(dot);
-        }
+        PreviewNails.Data = Previews.NailDots(support, nails, PreviewSize);
 
         PreviewHint.Text = nails.Count == 0
             ? "No nails yet. Add nails in the table, or generate them."

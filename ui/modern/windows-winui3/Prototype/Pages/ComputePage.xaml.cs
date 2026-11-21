@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -11,72 +10,39 @@ public sealed partial class ComputePage : Page
     // Content width from which the parameters sit beside the job; below it, one column.
     private const double TwoColumnsMinWidth = 840;
 
-    // Edit of the image for this job only. It resets when the image or the support changes.
+    // Edit of the image for this job only. It resets when the image or the layout changes.
     private ImageEdit _jobEdit = ImageEdit.None;
 
     public ComputePage()
     {
         InitializeComponent();
         Notice.WireAll(this);
-        SampleData.Images.CollectionChanged += Images_CollectionChanged;
-        SupportBox.ItemsSource = SampleData.SupportRows.Where(support => !support.Is3D).Select(support => support.Name).ToList();
+        ImageBox.ItemsSource = SampleData.Images;
+        LayoutBox.ItemsSource = SampleData.LayoutRows;
         SpoolPicker.ItemsSource = SampleData.Spools;
         foreach (SpoolRow spool in SampleData.Spools.Take(2))
             SpoolPicker.SelectedItems.Add(spool);
-        RefreshImages();
-        SupportBox.SelectedIndex = 0; // lists the layouts of this support
-        UpdateVectorPanel();
+        ImageBox.SelectedIndex = 0;
+        LayoutBox.SelectedIndex = 0;
+        UpdatePictureType();
+        UpdateFillPattern();
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
     }
 
-    private void OnModeChanged(object sender, SelectionChangedEventArgs e)
-    {
-        UpdateVectorPanel();
-    }
+    private ImageRow? SelectedImage => ImageBox.SelectedItem as ImageRow;
 
-    // The fill pattern options only apply to the vector / solid mode.
-    private void UpdateVectorPanel()
-    {
-        if (VectorPanel == null || ModeBox == null)
-            return;
-        VectorPanel.Visibility = ModeBox.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
+    private LayoutRow? SelectedLayout => LayoutBox.SelectedItem as LayoutRow;
 
-    private void Images_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        RefreshImages();
-    }
-
-    // Keeps the chosen image when it is still in the project; otherwise takes the first one.
-    private void RefreshImages()
-    {
-        string? previous = ImageBox.SelectedItem as string;
-        List<string> names = SampleData.Images.Select(image => image.Name).ToList();
-        ImageBox.ItemsSource = names;
-        if (previous != null && names.Contains(previous))
-            ImageBox.SelectedItem = previous;
-        else if (names.Count > 0)
-            ImageBox.SelectedIndex = 0;
-        UpdateJob();
-    }
-
+    // The handlers below also run while the page is parsed, before the named fields are set: they wait for it.
     private void ImageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (ImageBox == null || PictureTypeRadios == null)
+            return;
         _jobEdit = ImageEdit.None;
-        UpdateJob();
-    }
-
-    private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        // Only the nail layouts of the chosen support can be used with it.
-        _jobEdit = ImageEdit.None;
-        string support = SupportBox.SelectedItem as string ?? string.Empty;
-        List<string> layouts = SampleData.LayoutRows.Where(layout => layout.Support == support)
-            .Select(layout => layout.Name).ToList();
-        LayoutBox.ItemsSource = layouts;
-        if (layouts.Count > 0)
-            LayoutBox.SelectedIndex = 0;
-        UpdateJob();
+        // The picture type follows the image; the person can change it afterwards.
+        if (SelectedImage is ImageRow image)
+            PictureTypeRadios.SelectedIndex = image.IsSolid ? 0 : 1;
+        UpdatePictureType();
     }
 
     private void LayoutBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -89,14 +55,43 @@ public sealed partial class ComputePage : Page
         UpdateJob();
     }
 
+    private void PictureType_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdatePictureType();
+    }
+
+    private void FillPattern_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateFillPattern();
+    }
+
+    // Solid shapes show the fill patterns; photographs show the algorithms.
+    private void UpdatePictureType()
+    {
+        if (PictureTypeRadios == null || FillPanel == null || PhotoPanel == null)
+            return;
+        bool solid = PictureTypeRadios.SelectedIndex == 0;
+        FillPanel.Visibility = solid ? Visibility.Visible : Visibility.Collapsed;
+        PhotoPanel.Visibility = solid ? Visibility.Collapsed : Visibility.Visible;
+        UpdateJob();
+    }
+
+    // The angle and the step only apply to hatching.
+    private void UpdateFillPattern()
+    {
+        if (FillPatternRadios == null || HatchPanel == null)
+            return;
+        HatchPanel.Visibility = FillPatternRadios.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     // Opens the editor for this job: the fit to the support and the adjustments. The imported image is not changed.
     private void EditJob_Click(object sender, RoutedEventArgs e)
     {
-        string? image = ImageBox.SelectedItem as string;
+        ImageRow? image = SelectedImage;
         SupportRow? support = SelectedSupport();
         if (image == null || support == null)
             return;
-        ImageEditorWindow editor = new ImageEditorWindow(ImageEditorMode.Job, image, support, _jobEdit,
+        ImageEditorWindow editor = new ImageEditorWindow(ImageEditorMode.Job, image.Name, support, _jobEdit,
             edit =>
             {
                 _jobEdit = edit;
@@ -105,46 +100,48 @@ public sealed partial class ComputePage : Page
         editor.Activate();
     }
 
+    // The support is the one of the chosen nail layout.
     private SupportRow? SelectedSupport()
     {
-        string? name = SupportBox.SelectedItem as string;
-        return SampleData.SupportRows.FirstOrDefault(support => support.Name == name);
+        string? support = SelectedLayout?.Support;
+        return SampleData.SupportRows.FirstOrDefault(candidate => candidate.Name == support);
     }
 
     // Shows the job built from the choices, and whether it can start.
     private void UpdateJob()
     {
-        if (ImageBox == null || SupportBox == null || LayoutBox == null || SpoolPicker == null
-            || SourceText == null || EditJobButton == null)
+        if (ImageBox == null || LayoutBox == null || SpoolPicker == null || PictureTypeRadios == null
+            || SourceText == null || EditJobButton == null || NailsText == null)
             return;
 
-        string? image = ImageBox.SelectedItem as string;
-        string? support = SupportBox.SelectedItem as string;
-        string? layout = LayoutBox.SelectedItem as string;
+        ImageRow? image = SelectedImage;
+        LayoutRow? layout = SelectedLayout;
         List<string> spools = SpoolPicker.SelectedItems.OfType<SpoolRow>().Select(spool => spool.Name).ToList();
 
-        SourceText.Text = image == null ? "No image chosen" : image + ", " + _jobEdit.Summary + ".";
-        EditJobButton.IsEnabled = image != null && SelectedSupport() != null;
+        SourceText.Text = image == null ? "No image chosen" : image.Name + ", " + _jobEdit.Summary + ".";
+        EditJobButton.IsEnabled = image != null && layout != null;
 
         List<string> missing = new List<string>();
         if (image == null)
             missing.Add("an image");
         if (layout == null)
-            missing.Add("a nail layout for this support");
+            missing.Add("a nail layout");
         if (spools.Count == 0)
             missing.Add("at least one spool");
 
         bool ready = missing.Count == 0;
         StartButton.IsEnabled = ready;
         ReadyText.Text = ready ? "Ready to compute." : "Missing: " + string.Join(", ", missing) + ".";
-        JobText.Text = ready
-            ? "Job: " + image + " on " + support + ", with " + layout + " and " + string.Join(", ", spools) + "."
-            : "Choose the image, the support, the nail layout and the spools to build the job.";
 
-        LayoutRow? row = SampleData.LayoutRows.FirstOrDefault(candidate => candidate.Name == layout);
-        NailsText.Text = row == null
+        string type = PictureTypeRadios.SelectedIndex == 0 ? "solid shapes" : "photograph";
+        JobText.Text = ready
+            ? "Job: " + (image?.Name ?? string.Empty) + " (" + type + ") on " + (layout?.Name ?? string.Empty)
+              + ", with " + string.Join(", ", spools) + "."
+            : "Choose the image, the nail layout and the spools to build the job.";
+
+        NailsText.Text = layout == null
             ? "Nails: from the nail layout."
-            : "Nails: " + row.Count + ", from " + row.Name + ".";
+            : "Nails: " + layout.Count + " on " + layout.Support + ".";
     }
 
     private void ApplyLayout(double width)
@@ -152,7 +149,7 @@ public sealed partial class ComputePage : Page
         bool twoColumns = width >= TwoColumnsMinWidth;
         Columns.ColumnSpacing = twoColumns ? 32 : 0;
         Columns.RowSpacing = twoColumns ? 0 : 28;
-        ParamsColumn.Width = twoColumns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        ParamsColumn.Width = twoColumns ? new Microsoft.UI.Xaml.GridLength(1, Microsoft.UI.Xaml.GridUnitType.Star) : new Microsoft.UI.Xaml.GridLength(0);
         Grid.SetColumn(ParamsPanel, twoColumns ? 1 : 0);
         Grid.SetRow(ParamsPanel, twoColumns ? 0 : 1);
     }

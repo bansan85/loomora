@@ -1,4 +1,5 @@
 // Static sample values of the prototype: the same on every run, no file access.
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -12,6 +13,9 @@ internal sealed record NailRow(int Id, int X, int Y, double Diameter, string Typ
 internal sealed record ImageRow(string Name, string Kind, string Size)
 {
     public string Summary => Kind + ", " + Size;
+
+    // Solid shapes (flat black and white) use the vector mode; photographs use the photographic algorithms.
+    public bool IsSolid => Kind.StartsWith("Flat", StringComparison.Ordinal);
 }
 
 // A nail of a layout, as the table edits it. Positions are in mm from the top left corner of the support.
@@ -56,8 +60,18 @@ internal sealed record LayoutRow(
 {
     public string Summary => Support + ", " + Count + " nails";
 
-    // Outline of the support the layout sits on, for the list thumbnail.
+    // Outline of the support the layout sits on, for the thumbnails.
     public PointCollection? Outline => SampleData.SupportRows.FirstOrDefault(support => support.Name == Support)?.Outline;
+
+    // The nails on the support, for the thumbnails (the same drawing as the layout preview).
+    public Geometry? NailDots
+    {
+        get
+        {
+            SupportRow? support = SampleData.SupportRows.FirstOrDefault(candidate => candidate.Name == Support);
+            return support == null ? null : Previews.NailDots(support, Nails, 48);
+        }
+    }
 }
 
 internal sealed record SpoolRow(string Name, string Colour, string Hex, double Diameter, int LengthM, string Domain)
