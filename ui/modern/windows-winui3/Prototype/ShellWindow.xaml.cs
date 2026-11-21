@@ -6,6 +6,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Storage.Streams;
 using Windows.System;
 
 namespace Loomora.WinUI.Prototype;
@@ -19,10 +21,20 @@ public sealed partial class ShellWindow : Window
     // Raised when the theme changes, so that the open secondary windows follow it.
     public static event Action<ElementTheme>? ThemeChanged;
 
+    // The Spools icon: a spool with a white thread. A PathIcon has one colour, so it is an SVG, loaded from memory
+    // (the app is unpackaged: no Assets folder). The flanges and the outline are mid-grey, so it reads on both themes.
+    private const string SpoolSvg =
+        "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'>" +
+        "<rect x='1' y='3' width='2' height='14' rx='0.5' fill='#8A8A8A'/>" +
+        "<rect x='17' y='3' width='2' height='14' rx='0.5' fill='#8A8A8A'/>" +
+        "<rect x='3' y='6' width='14' height='8' fill='#FFFFFF' stroke='#5C5C5C' stroke-width='1'/>" +
+        "</svg>";
+
     public ShellWindow()
     {
         InitializeComponent();
         Current = this;
+        _ = LoadSpoolIconAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
         AddAccelerator(VirtualKey.N, "New project");
         AddAccelerator(VirtualKey.O, "Open project");
@@ -32,6 +44,23 @@ public sealed partial class ShellWindow : Window
         ProjectState.Changed += ProjectState_Changed;
         AppWindow.Closing += AppWindow_Closing;
         UpdateTitle();
+    }
+
+    // Loads the SVG of the Spools icon from a memory stream.
+    private async System.Threading.Tasks.Task LoadSpoolIconAsync()
+    {
+        using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
+        using (DataWriter writer = new DataWriter(stream.GetOutputStreamAt(0)))
+        {
+            writer.WriteString(SpoolSvg);
+            await writer.StoreAsync();
+            await writer.FlushAsync();
+            writer.DetachStream();
+        }
+        stream.Seek(0);
+        SvgImageSource source = new SvgImageSource();
+        await source.SetSourceAsync(stream);
+        SpoolsIcon.Source = source;
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e)
