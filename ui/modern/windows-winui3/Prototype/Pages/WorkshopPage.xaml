@@ -195,8 +195,10 @@
                                       AutomationProperties.Name="Mode">
                             <RadioButton Content="Manual" AutomationProperties.Name="Manual mode" />
                             <RadioButton Content="Automatic" AutomationProperties.Name="Automatic mode" />
-                            <RadioButton Content="Voice" AutomationProperties.Name="Voice mode" />
+                            <RadioButton x:Name="VoiceRadio" Content="Voice" AutomationProperties.Name="Voice mode" />
                         </RadioButtons>
+                        <TextBlock x:Name="VoiceReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   Visibility="Collapsed" />
                         <TextBlock x:Name="ModeText" Style="{StaticResource Hint}"
                                    Text="Mode: manual. Press Next nail or Space to advance." />
                         <Slider x:Name="PaceSlider" Header="Pace (seconds per nail)" Minimum="3" Maximum="10" Value="5"

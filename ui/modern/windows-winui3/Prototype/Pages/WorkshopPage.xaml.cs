@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Windows.System;
@@ -12,6 +13,10 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class WorkshopPage : Page
 {
+    // Voice mode needs speech recognition, which this system does not have: it stays disabled, with the reason.
+    private const bool VoiceAvailable = false;
+    private const string VoiceReason = "Speech recognition is not available on this system: manual or automatic mode is used.";
+
     // The results of the workshop: copies of the sample paths. Renamed and deleted here only (SampleData is not changed).
     private readonly List<WorkshopResult> _results = new List<WorkshopResult>();
 
@@ -26,6 +31,14 @@ public sealed partial class WorkshopPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
+        if (!VoiceAvailable)
+        {
+            VoiceRadio.IsEnabled = false;
+            ToolTipService.SetToolTip(VoiceRadio, VoiceReason);
+            AutomationProperties.SetHelpText(VoiceRadio, VoiceReason);
+            VoiceReasonText.Text = VoiceReason;
+            VoiceReasonText.Visibility = Visibility.Visible;
+        }
         SupportRow? support = SampleData.SupportRows.FirstOrDefault(candidate => candidate.Name == "Round frame");
         WholePicture.Support = support;
         WholePicture.Nails = SampleData.Nails;
