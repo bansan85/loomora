@@ -1,6 +1,7 @@
 // Static sample values of the prototype: the same on every run, no file access.
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype;
@@ -13,19 +14,53 @@ internal sealed record ImageRow(string Name, string Kind, string Size)
     public string Summary => Kind + ", " + Size;
 }
 
+// A nail of a layout, as the table edits it. Positions are in mm from the top left corner of the support.
+internal sealed class NailEntry
+{
+    public NailEntry(int id, double x, double y, string label)
+    {
+        Id = id;
+        X = x;
+        Y = y;
+        Label = label;
+    }
+
+    public int Id { get; }
+
+    public double X { get; set; }
+
+    public double Y { get; set; }
+
+    public string Label { get; set; }
+}
+
 // A support: flat (2D) now, 3D planned for a later version.
 internal sealed record SupportRow(string Name, bool Is3D, string Shape, int WidthMm, int HeightMm)
 {
     public string Summary => (Is3D ? "3D, planned" : "2D") + ", " + Shape + ", " + WidthMm + " × " + HeightMm + " mm";
+
+    // Outline for the list thumbnail (48 px).
+    public PointCollection? Outline => ShapeOutline.Points(Shape, WidthMm, HeightMm, 48);
 }
 
-// A nail layout, placed on one support. Only a generated layout lists its nails.
-internal sealed record LayoutRow(string Name, string Support, string Shape, int Count, string Placement, bool Generated)
+// A nail layout, placed on one support. Its exclusion zones and nails are edited in place.
+internal sealed record LayoutRow(
+    string Name,
+    string Support,
+    string Shape,
+    int Count,
+    string Placement,
+    double DiameterMm,
+    ObservableCollection<string> Zones,
+    ObservableCollection<NailEntry> Nails)
 {
     public string Summary => Support + ", " + Count + " nails";
+
+    // Outline of the support the layout sits on, for the list thumbnail.
+    public PointCollection? Outline => SampleData.SupportRows.FirstOrDefault(support => support.Name == Support)?.Outline;
 }
 
-internal sealed record SpoolRow(string Name, string Colour, string Hex, string Opacity, double Diameter, int LengthM, string Domain)
+internal sealed record SpoolRow(string Name, string Colour, string Hex, double Diameter, int LengthM, string Domain)
 {
     public Brush Fill => Swatch.Of(Hex);
 
@@ -45,7 +80,7 @@ internal static class SampleData
         "Sample project: landscape",
     };
 
-    // 12 nails around a circle of 200 mm: id, x and y in mm, diameter in mm, type.
+    // 12 nails around a circle of 200 mm: id, x and y in mm, diameter in mm, type. Used by the AR session.
     public static readonly IReadOnlyList<NailRow> Nails = new[]
     {
         new NailRow(1, 200, 100, 1.2, "Round"),
@@ -78,15 +113,21 @@ internal static class SampleData
 
     public static readonly IReadOnlyList<LayoutRow> LayoutRows = new[]
     {
-        new LayoutRow("Round, 200 nails", "Round frame", "Circle", 200, "Evenly along the outline", true),
-        new LayoutRow("Heart, 250 nails", "Heart frame", "Heart", 250, "Denser where the image is darker", false),
+        new LayoutRow(
+            "Round, 200 nails", "Round frame", "Circle", 200, "Evenly along the outline", 1.2,
+            new ObservableCollection<string> { "Zone 1: circle, 30 mm, top", "Zone 2: rectangle, 20 by 10 mm, bottom" },
+            new ObservableCollection<NailEntry>(Nails.Select(nail => new NailEntry(nail.Id, nail.X, nail.Y, "")))),
+        new LayoutRow(
+            "Heart, 250 nails", "Heart frame", "Heart", 250, "Denser where the image is darker", 1.2,
+            new ObservableCollection<string>(),
+            new ObservableCollection<NailEntry>()),
     };
 
     public static readonly IReadOnlyList<SpoolRow> Spools = new[]
     {
-        new SpoolRow("Spool 1", "Black", "#1E1E1E", "100 %", 0.3, 120, "Exterior"),
-        new SpoolRow("Spool 2", "White", "#F4F4F0", "100 %", 0.3, 80, "Exterior"),
-        new SpoolRow("Spool 3", "Cyan", "#1FA8D6", "60 %", 0.3, 60, "Interior"),
+        new SpoolRow("Spool 1", "Black", "#1E1E1E", 0.3, 120, "Exterior"),
+        new SpoolRow("Spool 2", "White", "#F4F4F0", 0.3, 80, "Exterior"),
+        new SpoolRow("Spool 3", "Cyan", "#1FA8D6", 0.3, 60, "Interior"),
     };
 
     public const string ResultName = "Result 1";
