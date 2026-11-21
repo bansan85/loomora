@@ -2,7 +2,8 @@
 <Page
     x:Class="Loomora.WinUI.Prototype.Pages.LayoutsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Loomora.WinUI.Prototype.Pages">
 
     <Page.Resources>
         <!-- Same row as the supports: 48 px outline, name and summary, 6 px above and below. -->
@@ -119,31 +120,17 @@
                                     Background="{ThemeResource LayerFillColorDefaultBrush}"
                                     AutomationProperties.Name="Layout preview">
                                 <Canvas x:Name="LayoutPreview" Width="240" Height="240">
-                                    <Polygon x:Name="PreviewOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                                             StrokeThickness="2" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                    <Polygon x:Name="PreviewPath" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                                             StrokeThickness="2" StrokeDashArray="5 3" />
                                     <Path x:Name="PreviewNails" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
                                 </Canvas>
                             </Border>
                             <TextBlock x:Name="PreviewHint" Style="{StaticResource Hint}" MaxWidth="240" TextWrapping="Wrap" />
                         </StackPanel>
 
-                        <ComboBox x:Name="NailShapeBox" Header="Shape of the nails" SelectedIndex="0" MinWidth="240"
-                                  HorizontalAlignment="Left"
-                                  SelectionChanged="NailShape_SelectionChanged"
-                                  AutomationProperties.Name="Shape of the nails"
-                                  AutomationProperties.HelpText="The nails are placed on the outline of this shape, in a 200 × 200 mm frame.">
-                            <ComboBoxItem Content="Circle" />
-                            <ComboBoxItem Content="Ellipse" />
-                            <ComboBoxItem Content="Rectangle" />
-                            <ComboBoxItem Content="Square" />
-                            <ComboBoxItem Content="Regular polygon" />
-                            <ComboBoxItem Content="Heart" />
-                            <ComboBoxItem Content="Drop" />
-                            <ComboBoxItem Content="Star" />
-                            <ComboBoxItem Content="Clover" />
-                            <ComboBoxItem Content="Crescent moon" />
-                            <ComboBoxItem Content="Free silhouette" />
-                        </ComboBox>
+                        <!-- The shape of the nail path, in the 200 × 200 mm frame: its size comes from the frame. -->
+                        <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="False"
+                                                SpecChanged="NailShape_SpecChanged" />
 
                         <!-- The slider goes from 100 to 500; the field beside it takes any number of nails. -->
                         <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
