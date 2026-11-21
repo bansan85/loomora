@@ -1,6 +1,7 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
 using System;
 using System.Collections.Generic;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -29,12 +30,34 @@ public sealed partial class ShellWindow : Window
         AddAccelerator(VirtualKey.P, "Print");
         Nav.SelectedItem = ProjectItem;
         ProjectState.Changed += ProjectState_Changed;
+        AppWindow.Closing += AppWindow_Closing;
         UpdateTitle();
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e)
     {
         UpdateTitle();
+    }
+
+    // Closing with unsaved changes asks first; Cancel keeps the window open.
+    private bool _closeConfirmed;
+    private bool _closeAsking;
+
+    private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_closeConfirmed || !ProjectState.IsDirty)
+            return;
+        args.Cancel = true;
+        if (_closeAsking)
+            return;
+        _closeAsking = true;
+        bool proceed = await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
+        _closeAsking = false;
+        if (proceed)
+        {
+            _closeConfirmed = true;
+            Close();
+        }
     }
 
     // Window title: "* Title — Loomora" while the project has unsaved changes, "Title — Loomora" otherwise.
