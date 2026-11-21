@@ -33,8 +33,8 @@ public sealed partial class WorkshopPage : Page
         AddAccelerator(VirtualKey.Space, NextStep);
         AddAccelerator(VirtualKey.Right, NextStep);
         AddAccelerator(VirtualKey.Left, PreviousStep);
-        foreach (PathRow row in SampleData.PathRows)
-            _results.Add(new WorkshopResult(row));
+        for (int index = 0; index < SampleData.PathRows.Count; index++)
+            _results.Add(new WorkshopResult(SampleData.PathRows[index], WorkshopSample.IsInterleaved(index)));
         RefreshLists();
         ShowPaths();
     }
@@ -216,14 +216,22 @@ public sealed partial class WorkshopPage : Page
         RepeatText.Text = "Repeated: current nail " + NailAt(_step) + ", then next nail " + NailAt(_step + 1) + ".";
     }
 
+    // Unweaving (§10.3): the wizard finds the position, then the user resumes at the safe step.
     private async void LostButton_Click(object sender, RoutedEventArgs e)
     {
-        bool accepted = await Notice.ConfirmAsync(XamlRoot,
-            "Unweave: I am lost",
-            "Undo the string of the last nail, then enter its number. Nothing is changed in this prototype.",
-            "Continue");
-        if (accepted && ShellWindow.Current is { } shell)
-            shell.Notify("\"I am lost\". " + Notice.Disclaimer);
+        WorkshopResult? path = _path;
+        if (path == null)
+            return;
+        await Exclusive(async () =>
+        {
+            int? resume = await WorkshopDialogs.UnweaveAsync(XamlRoot, _step, path.Interleaved, SampleData.Spools);
+            if (resume is int step)
+            {
+                _step = step;
+                RepeatText.Text = "Resumed at step " + step + ".";
+                UpdatePlayer();
+            }
+        });
     }
 
     private void ModeButtons_SelectionChanged(object sender, SelectionChangedEventArgs e)
