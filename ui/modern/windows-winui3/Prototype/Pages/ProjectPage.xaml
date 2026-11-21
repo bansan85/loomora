@@ -5,50 +5,98 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     AutomationProperties.Name="Project page">
 
+    <Page.Resources>
+        <Style x:Key="Lead" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <!-- Recent project: a 48 px thumbnail of its drawing (a placeholder, since no picture file is read in this prototype). -->
+        <DataTemplate x:Key="RecentItemTemplate">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                    <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="{Binding}" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="16">
-            <TextBlock Text="Project" Style="{ThemeResource TitleLargeTextBlockStyle}" />
-            <TextBlock Text="Create, open, save and export a project file, and check a project file before you use it."
-                       Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+        <StackPanel Padding="24" Spacing="32" MaxWidth="720" HorizontalAlignment="Left">
+            <TextBlock Text="Start a new project, or open one you saved." Style="{StaticResource Lead}" />
 
             <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
                      Message="Sample data, not your project"
                      AutomationProperties.Name="Sample data notice" />
 
-            <TextBlock Text="File" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <StackPanel Spacing="8" HorizontalAlignment="Left">
-                <Button Content="New project (Ctrl+N)" AutomationProperties.Name="New project (Ctrl+N)"
-                        />
-                <Button Content="Open project (Ctrl+O)" AutomationProperties.Name="Open project (Ctrl+O)"
-                        />
-                <Button Content="Save (Ctrl+S)" AutomationProperties.Name="Save (Ctrl+S)"
-                        />
-                <Button Content="Save as" AutomationProperties.Name="Save as"
-                        />
-                <Button Content="Import project file" AutomationProperties.Name="Import project file"
-                        />
-                <Button Content="Validate file" AutomationProperties.Name="Validate file"
-                        AutomationProperties.HelpText="Checks a project file and reports its issues and warnings."
-                        />
+            <!-- Start: a new project, or a project file from this device or received from another one. -->
+            <StackPanel Spacing="16">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="New project" Style="{StaticResource AccentButtonStyle}"
+                            AutomationProperties.Name="New project"
+                            AutomationProperties.AcceleratorKey="Ctrl+N"
+                            ToolTipService.ToolTip="New project (Ctrl+N)" />
+                    <Button Content="Open project…"
+                            AutomationProperties.Name="Open project"
+                            AutomationProperties.AcceleratorKey="Ctrl+O"
+                            AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
+                            ToolTipService.ToolTip="Open project (Ctrl+O)" />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Recent projects" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <ListView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
+                              ItemClick="RecentList_ItemClick"
+                              ItemTemplate="{StaticResource RecentItemTemplate}"
+                              AutomationProperties.Name="Recent projects"
+                              AutomationProperties.HelpText="Select a project to open it.">
+                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                    </ListView>
+                </StackPanel>
             </StackPanel>
 
-            <TextBlock Text="Export" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <RadioButtons Header="Export profile" AutomationProperties.Name="Export profile"
-                          AutomationProperties.HelpText="Full: the whole project. Light: without the source and target images and the settings, read-only; used for Bluetooth and small devices."
-                          SelectedIndex="0">
-                <RadioButton Content="Full profile" AutomationProperties.Name="Full profile" />
-                <RadioButton Content="Light profile" AutomationProperties.Name="Light profile" />
-            </RadioButtons>
-            <TextBlock Text="Results to export" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <CheckBox Content="Result 1" AutomationProperties.Name="Include Result 1 in the export"
-                      IsChecked="True" />
-            <Button Content="Export" AutomationProperties.Name="Export"
-                    AutomationProperties.HelpText="Exports the project with the chosen profile and results."
-                    HorizontalAlignment="Left" />
+            <!-- Current project: Save writes back to its file; Save as… writes a copy with the options below. -->
+            <StackPanel Spacing="12">
+                <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="SummaryText" Style="{ThemeResource BodyTextBlockStyle}"
+                           TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Save" Style="{StaticResource AccentButtonStyle}"
+                            AutomationProperties.Name="Save"
+                            AutomationProperties.AcceleratorKey="Ctrl+S"
+                            ToolTipService.ToolTip="Save (Ctrl+S)" />
+                    <Button Content="Save as…" AutomationProperties.Name="Save as"
+                            AutomationProperties.HelpText="Saves a copy of the project with the profile and results set in the options below." />
+                </StackPanel>
 
-            <TextBlock Text="Recent projects" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <ListView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="False"
-                      AutomationProperties.Name="Recent projects" />
+                <Expander Header="Save as options" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="Save as options">
+                    <StackPanel Spacing="28">
+                        <RadioButtons Header="Profile" SelectedIndex="0"
+                                      AutomationProperties.Name="Save as profile">
+                            <RadioButton Content="Full: everything, editable"
+                                         AutomationProperties.Name="Full profile" />
+                            <RadioButton Content="Light: read-only, for phones and small devices"
+                                         AutomationProperties.Name="Light profile" />
+                        </RadioButtons>
+
+                        <StackPanel Spacing="12">
+                            <RadioButtons Header="Results" SelectedIndex="0"
+                                          AutomationProperties.Name="Results to save">
+                                <RadioButton Content="All results" Checked="AllResults_Checked" />
+                                <RadioButton Content="Selected results" Checked="SelectedResults_Checked" />
+                            </RadioButtons>
+                            <CheckBox x:Name="Result1Check" Content="Result 1: circle, 200 nails, 3000 lines"
+                                      AutomationProperties.Name="Include Result 1"
+                                      IsChecked="True" IsEnabled="False" />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>

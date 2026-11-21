@@ -6,80 +6,90 @@
     AutomationProperties.Name="Settings page">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="16">
-            <TextBlock Text="Settings" Style="{ThemeResource TitleLargeTextBlockStyle}" />
-            <TextBlock Text="Choose the language, the theme and the workshop options, and see which features are not available on this platform."
-                       Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+        <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Language, theme and workshop options."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
 
-            <ComboBox Header="Language" AutomationProperties.Name="Language" SelectedIndex="0"
-                      AutomationProperties.HelpText="Display only in this prototype."
-                      MinWidth="240">
-                <ComboBoxItem Content="English" AutomationProperties.Name="English" />
-                <ComboBoxItem Content="French" AutomationProperties.Name="French" />
-            </ComboBox>
-            <TextBlock Text="Display only in this prototype" Style="{ThemeResource CaptionTextBlockStyle}"
-                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <StackPanel Spacing="4">
+                <ComboBox Header="Language" SelectedIndex="0" MinWidth="240"
+                          AutomationProperties.Name="Language"
+                          AutomationProperties.HelpText="Display only in this prototype.">
+                    <ComboBoxItem Content="English" AutomationProperties.Name="English" />
+                    <ComboBoxItem Content="French" AutomationProperties.Name="French" />
+                </ComboBox>
+                <TextBlock Text="Display only in this prototype." Style="{StaticResource Hint}"
+                           AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
 
-            <TextBlock Text="Theme" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <RadioButtons AutomationProperties.Name="Theme" SelectedIndex="0"
-                          AutomationProperties.HelpText="Follow Windows uses the light or dark mode of Windows. High contrast is never overridden by the application."
-                          SelectionChanged="ThemeChoice_SelectionChanged">
-                <RadioButton Content="Follow Windows (default)" AutomationProperties.Name="Follow Windows (default)" />
-                <RadioButton Content="Light" AutomationProperties.Name="Light theme" />
-                <RadioButton Content="Dark" AutomationProperties.Name="Dark theme" />
-            </RadioButtons>
-            <TextBlock Text="High contrast follows Windows automatically" Style="{ThemeResource CaptionTextBlockStyle}"
-                       TextWrapping="Wrap" />
+            <StackPanel Spacing="4">
+                <RadioButtons Header="Theme" SelectedIndex="0" AutomationProperties.Name="Theme"
+                              AutomationProperties.HelpText="Follow Windows uses the light or dark mode of Windows."
+                              SelectionChanged="ThemeChoice_SelectionChanged">
+                    <RadioButton Content="Follow Windows (default)" AutomationProperties.Name="Follow Windows (default)" />
+                    <RadioButton Content="Light" AutomationProperties.Name="Light theme" />
+                    <RadioButton Content="Dark" AutomationProperties.Name="Dark theme" />
+                </RadioButtons>
+                <TextBlock Text="High contrast always follows Windows." Style="{StaticResource Hint}" />
+            </StackPanel>
 
-            <TextBlock Text="Winding direction" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <RadioButtons AutomationProperties.Name="Winding direction" SelectedIndex="0"
-                          AutomationProperties.HelpText="The convention used to name the direction of winding.">
-                <RadioButton Content="Relative to travel" AutomationProperties.Name="Relative to travel" />
-                <RadioButton Content="Dial" AutomationProperties.Name="Dial" />
-                <RadioButton Content="Technical: CW / CCW" AutomationProperties.Name="Technical: CW or CCW" />
-            </RadioButtons>
+            <Expander Header="Workshop" HorizontalAlignment="Stretch" AutomationProperties.Name="Workshop">
+                <StackPanel Spacing="24">
+                    <RadioButtons Header="Winding direction" SelectedIndex="0"
+                                  AutomationProperties.Name="Winding direction"
+                                  AutomationProperties.HelpText="The convention used to name the direction of winding.">
+                        <RadioButton Content="Relative to travel" AutomationProperties.Name="Relative to travel" />
+                        <RadioButton Content="Dial" AutomationProperties.Name="Dial" />
+                        <RadioButton Content="Technical: CW / CCW" AutomationProperties.Name="Technical: CW or CCW" />
+                    </RadioButtons>
+                    <StackPanel Spacing="12">
+                        <ToggleSwitch Header="Pace beep" OnContent="On" OffContent="Off"
+                                      AutomationProperties.Name="Pace beep" />
+                        <ToggleSwitch Header="Visual pulse on each step" OnContent="On" OffContent="Off"
+                                      AutomationProperties.Name="Visual pulse on each step" />
+                        <ToggleSwitch Header="Voice" OnContent="On" OffContent="Off"
+                                      AutomationProperties.Name="Voice" />
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
 
-            <TextBlock Text="Workshop accessibility" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <ToggleSwitch Header="Pace beep" OnContent="On" OffContent="Off"
-                          AutomationProperties.Name="Pace beep" />
-            <ToggleSwitch Header="Visual pulse on each step" OnContent="On" OffContent="Off"
-                          AutomationProperties.Name="Visual pulse on each step" />
-            <ToggleSwitch Header="Voice" OnContent="On" OffContent="Off"
-                          AutomationProperties.Name="Voice" />
+            <Expander Header="Keyboard shortcuts" HorizontalAlignment="Stretch" AutomationProperties.Name="Keyboard shortcuts">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Main window: Ctrl+N new project, Ctrl+O open, Ctrl+S save, Ctrl+P print."
+                               Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="Workshop: Space or Right for the next step, Left for the previous one."
+                               Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <TextBlock Text="Escape closes the window."
+                               Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Expander>
 
-            <TextBlock Text="Keyboard shortcuts" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <TextBlock Text="Main window" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <TextBlock Text="Ctrl+N: New project" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-            <TextBlock Text="Ctrl+O: Open project" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-            <TextBlock Text="Ctrl+S: Save project" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-            <TextBlock Text="Ctrl+P: Print" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-            <TextBlock Text="Player window" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-            <TextBlock Text="Space or Right: next step" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-            <TextBlock Text="Left: previous step" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-            <TextBlock Text="Escape: close the player; when a dialog is open, it closes the dialog first"
-                       Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-
-            <TextBlock Text="Platform limits" Style="{ThemeResource SubtitleTextBlockStyle}" />
-            <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                <Run FontWeight="SemiBold" Text="Augmented reality placement: " />
-                <Run Text="disabled without a camera or without camera permission (§8.4, §2.3)." />
-            </TextBlock>
-            <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                <Run FontWeight="SemiBold" Text="3D support: " />
-                <Run Text="planned for P2, not in this prototype (§3.6)." />
-            </TextBlock>
-            <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                <Run FontWeight="SemiBold" Text="Remote TLS: " />
-                <Run Text="not connected in this prototype (§9.2)." />
-            </TextBlock>
-            <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                <Run FontWeight="SemiBold" Text="Bluetooth transfer: " />
-                <Run Text="not connected in this prototype (§9.3)." />
-            </TextBlock>
-            <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                <Run FontWeight="SemiBold" Text="Speech recognition: " />
-                <Run Text="uses the system speech API only; disabled when that API is absent (§10.1, §16.1 no. 4)." />
-            </TextBlock>
+            <Expander Header="Features not available here" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Features not available here">
+                <StackPanel Spacing="12">
+                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
+                        <Run FontWeight="SemiBold" Text="Augmented reality placement: " />
+                        <Run Text="needs a camera and camera permission." />
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
+                        <Run FontWeight="SemiBold" Text="3D support: " />
+                        <Run Text="planned for a later version." />
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
+                        <Run FontWeight="SemiBold" Text="Remote encryption: " />
+                        <Run Text="not connected in this prototype." />
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
+                        <Run FontWeight="SemiBold" Text="Bluetooth transfer: " />
+                        <Run Text="not connected in this prototype." />
+                    </TextBlock>
+                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
+                        <Run FontWeight="SemiBold" Text="Speech recognition: " />
+                        <Run Text="uses the system speech service, and is off when it is missing." />
+                    </TextBlock>
+                </StackPanel>
+            </Expander>
         </StackPanel>
     </ScrollViewer>
 </Page>

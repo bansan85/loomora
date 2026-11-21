@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -5,124 +7,159 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class ComputePage : Page
 {
-    // Width in epx from which the three panels sit side by side (FR-008).
-    private const double WideThreshold = 900;
+    // Content width from which the parameters sit beside the job; below it, one column.
+    private const double TwoColumnsMinWidth = 840;
 
-    // null until the first layout, then true (side by side) or false (tabs).
-    private bool? _wide;
+    // Edit of the image for this job only. It resets when the image or the layout changes.
+    private ImageEdit _jobEdit = ImageEdit.None;
 
     public ComputePage()
     {
         InitializeComponent();
         Notice.WireAll(this);
-        UpdateVectorPanel();
-        Loaded += OnLoaded;
-        Unloaded += OnUnloaded;
-        NarrowPivot.PivotItemLoaded += OnPivotItemLoaded;
+        ImageBox.ItemsSource = SampleData.Images;
+        SupportBox.ItemsSource = SampleData.SupportRows.Where(support => !support.Is3D).ToList();
+        LayoutBox.ItemsSource = SampleData.LayoutRows;
+        SpoolPicker.ItemsSource = SampleData.Spools;
+        foreach (SpoolRow spool in SampleData.Spools.Take(2))
+            SpoolPicker.SelectedItems.Add(spool);
+        ImageBox.SelectedIndex = 0;
+        SupportBox.SelectedIndex = 0;
+        LayoutBox.SelectedIndex = 0;
+        UpdatePictureType();
+        UpdateFillPattern();
+        SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
     }
 
-    private void OnModeChanged(object sender, SelectionChangedEventArgs e)
-    {
-        UpdateVectorPanel();
-    }
+    private ImageRow? SelectedImage => ImageBox.SelectedItem as ImageRow;
 
-    // The fill pattern options only apply to the vector / solid mode.
-    private void UpdateVectorPanel()
+    private LayoutRow? SelectedLayout => LayoutBox.SelectedItem as LayoutRow;
+
+    // The handlers below also run while the page is parsed, before the named fields are set: they wait for it.
+    private void ImageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (VectorPanel == null || ModeBox == null)
+        if (ImageBox == null || PictureTypeRadios == null)
             return;
-        VectorPanel.Visibility = ModeBox.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _jobEdit = ImageEdit.None;
+        // The picture type follows the image; the person can change it afterwards.
+        if (SelectedImage is ImageRow image)
+            PictureTypeRadios.SelectedIndex = image.IsSolid ? 0 : 1;
+        UpdatePictureType();
     }
 
-    // The switch follows the width of the window, not the width of this page (the pane takes part of the window).
-    private XamlRoot? _root;
-
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private void LayoutBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        _root = XamlRoot;
-        if (_root == null)
+        UpdateJob();
+    }
+
+    private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateJob();
+    }
+
+    private void SpoolPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateJob();
+    }
+
+    private void PictureType_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdatePictureType();
+    }
+
+    private void FillPattern_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateFillPattern();
+    }
+
+    // Solid shapes show the fill patterns; photographs show the algorithms.
+    private void UpdatePictureType()
+    {
+        if (PictureTypeRadios == null || FillPanel == null || PhotoPanel == null)
             return;
-        _root.Changed += OnRootChanged;
-        ApplyLayout(_root.Size.Width);
+        bool solid = PictureTypeRadios.SelectedIndex == 0;
+        FillPanel.Visibility = solid ? Visibility.Visible : Visibility.Collapsed;
+        PhotoPanel.Visibility = solid ? Visibility.Collapsed : Visibility.Visible;
+        UpdateJob();
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e)
+    // The angle and the step only apply to hatching.
+    private void UpdateFillPattern()
     {
-        if (_root != null)
-            _root.Changed -= OnRootChanged;
-    }
-
-    private void OnRootChanged(XamlRoot sender, XamlRootChangedEventArgs args)
-    {
-        ApplyLayout(sender.Size.Width);
-    }
-
-    private void ApplyLayout(double windowWidth)
-    {
-        bool wide = windowWidth >= WideThreshold;
-        if (_wide == wide)
+        if (FillPatternRadios == null || HatchPanel == null)
             return;
-        _wide = wide;
-        if (wide)
-            ShowSideBySide();
-        else
-            ShowAsTabs();
+        HatchPanel.Visibility = FillPatternRadios.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // Detaches the three panels from wherever they are, so that the same instances can be placed again.
-    private void DetachPanels()
+    // Opens the editor for this job: the fit to the support and the adjustments. The imported image is not changed.
+    private void EditJob_Click(object sender, RoutedEventArgs e)
     {
-        Panels.Children.Clear();
-        SourceScroll.Content = null;
-        PreviewScroll.Content = null;
-        ParamsScroll.Content = null;
+        ImageRow? image = SelectedImage;
+        SupportRow? support = SelectedSupport();
+        if (image == null || support == null)
+            return;
+        ImageEditorWindow editor = new ImageEditorWindow(ImageEditorMode.Job, image.Name, support, _jobEdit,
+            edit =>
+            {
+                _jobEdit = edit;
+                UpdateJob();
+            });
+        editor.Activate();
     }
 
-    private void ShowSideBySide()
+    // The support is the one chosen for the job.
+    private SupportRow? SelectedSupport()
     {
-        DetachPanels();
-        NarrowPivot.Visibility = Visibility.Collapsed;
-        WideScroll.Visibility = Visibility.Visible;
-
-        Panels.ColumnDefinitions.Clear();
-        Panels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Panels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.6, GridUnitType.Star) });
-        Panels.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        Grid.SetColumn(SourcePanel, 0);
-        Grid.SetColumn(PreviewPanel, 1);
-        Grid.SetColumn(ParamsPanel, 2);
-        Panels.Children.Add(SourcePanel);
-        Panels.Children.Add(PreviewPanel);
-        Panels.Children.Add(ParamsPanel);
-        Rewire();
+        return SupportBox?.SelectedItem as SupportRow;
     }
 
-    private void ShowAsTabs()
+    // Shows the job built from the choices, and whether it can start.
+    private void UpdateJob()
     {
-        DetachPanels();
-        Panels.ColumnDefinitions.Clear();
-        Grid.SetColumn(SourcePanel, 0);
-        Grid.SetColumn(PreviewPanel, 0);
-        Grid.SetColumn(ParamsPanel, 0);
+        if (ImageBox == null || SupportBox == null || LayoutBox == null || SpoolPicker == null || PictureTypeRadios == null
+            || SourceText == null || EditJobButton == null || NailsText == null)
+            return;
 
-        SourceScroll.Content = SourcePanel;
-        PreviewScroll.Content = PreviewPanel;
-        ParamsScroll.Content = ParamsPanel;
-        WideScroll.Visibility = Visibility.Collapsed;
-        NarrowPivot.Visibility = Visibility.Visible;
-        Rewire();
+        ImageRow? image = SelectedImage;
+        SupportRow? support = SelectedSupport();
+        LayoutRow? layout = SelectedLayout;
+        List<string> spools = SpoolPicker.SelectedItems.OfType<SpoolRow>().Select(spool => spool.Name).ToList();
+
+        SourceText.Text = image == null ? "No image chosen" : image.Name + ", " + _jobEdit.Summary + ".";
+        EditJobButton.IsEnabled = image != null && support != null;
+
+        List<string> missing = new List<string>();
+        if (image == null)
+            missing.Add("an image");
+        if (support == null)
+            missing.Add("a support");
+        if (layout == null)
+            missing.Add("a nail layout");
+        if (spools.Count == 0)
+            missing.Add("at least one spool");
+
+        bool ready = missing.Count == 0;
+        StartButton.IsEnabled = ready;
+        ReadyText.Text = ready ? "Ready to compute." : "Missing: " + string.Join(", ", missing) + ".";
+
+        string type = PictureTypeRadios.SelectedIndex == 0 ? "solid shapes" : "photograph";
+        JobText.Text = ready
+            ? "Job: " + (image?.Name ?? string.Empty) + " (" + type + ") on " + (support?.Name ?? string.Empty)
+              + " with " + (layout?.Name ?? string.Empty) + ", and " + string.Join(", ", spools) + "."
+            : "Choose the image, the support, the nail layout and the spools to build the job.";
+
+        NailsText.Text = layout == null || support == null
+            ? "Nails: from the nail layout, on the support."
+            : "Nails: " + layout.Count + " on " + support.Name + ".";
     }
 
-    // Controls moved to a new parent are new in the visual tree: wire their buttons again (idempotent).
-    private void Rewire()
+    private void ApplyLayout(double width)
     {
-        DispatcherQueue.TryEnqueue(() => Notice.Wire(this));
-    }
-
-    // A tab realises its content when it is first selected.
-    private void OnPivotItemLoaded(Pivot sender, PivotItemEventArgs args)
-    {
-        Notice.Wire(args.Item);
+        bool twoColumns = width >= TwoColumnsMinWidth;
+        Columns.ColumnSpacing = twoColumns ? 32 : 0;
+        Columns.RowSpacing = twoColumns ? 0 : 28;
+        ParamsColumn.Width = twoColumns ? new Microsoft.UI.Xaml.GridLength(1, Microsoft.UI.Xaml.GridUnitType.Star) : new Microsoft.UI.Xaml.GridLength(0);
+        Grid.SetColumn(ParamsPanel, twoColumns ? 1 : 0);
+        Grid.SetRow(ParamsPanel, twoColumns ? 0 : 1);
     }
 }
