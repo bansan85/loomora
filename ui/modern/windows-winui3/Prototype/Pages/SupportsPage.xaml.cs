@@ -1,4 +1,6 @@
 using System;
+using System.Collections.ObjectModel;
+using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -14,21 +16,38 @@ public sealed partial class SupportsPage : Page
     // The placeholder file name the picker keeps: the prototype reads no SVG file.
     private const string SampleSvgName = "Sample silhouette.svg";
 
-    // The name of the SVG file chosen for the free silhouette being edited (null when none is chosen).
+    // The supports of the page: a copy of the sample rows, which the other pages keep reading unchanged.
+    private readonly ObservableCollection<SupportItem> _supports =
+        new ObservableCollection<SupportItem>(SampleData.SupportRows.Select(SupportItem.From));
+
+    // The zones of the support being edited: copies, so that the support keeps its own zones until it is saved.
+    private readonly ObservableCollection<ZoneItem> _zones = new ObservableCollection<ZoneItem>();
+
+    // The support being edited (null for a new one), and the name of its SVG file (null when none is chosen).
+    private SupportItem? _editing;
     private string? _svgName;
+
+    // True while the zone editor is filled from a zone: its changes are then not written back to the zone.
+    private bool _loadingZone;
 
     public SupportsPage()
     {
         InitializeComponent();
         Notice.WireAll(this);
-        SupportList.ItemsSource = SampleData.SupportRows;
+        SupportList.ItemsSource = _supports;
+        ZoneList.ItemsSource = _zones;
         SupportShape.SpecChanged += Shape_SpecChanged;
+        ZoneShape.SpecChanged += ZoneShape_SpecChanged;
+        ZoneList.SelectionChanged += ZoneList_SelectionChanged;
+        ZoneNameBox.TextChanged += ZoneNameBox_TextChanged;
+        ZoneXBox.ValueChanged += ZonePosition_ValueChanged;
+        ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
         ShowList();
     }
 
     private void SupportList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is SupportRow support)
+        if (e.ClickedItem is SupportItem support)
             OpenEditor(support);
     }
 
@@ -36,9 +55,10 @@ public sealed partial class SupportsPage : Page
 
     private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
 
-    // Fills the editor with the support, or with a new 200 mm circle when no support is given.
-    private void OpenEditor(SupportRow? support)
+    // Fills the editor with the support, or with a new 200 mm circle and no zone when no support is given.
+    private void OpenEditor(SupportItem? support)
     {
+        _editing = support;
         bool is3D = support?.Is3D ?? false;
         EditorTitle.Text = support?.Name ?? "New support";
         NameBox.Text = support?.Name ?? "New support";
@@ -46,9 +66,16 @@ public sealed partial class SupportsPage : Page
         PlannedBar.IsOpen = is3D;
         Shape2DPanel.Visibility = Show(!is3D);
         Shape3DPanel.Visibility = Show(is3D);
-        _svgName = null;
-        SupportShape.SetSpec(new ShapeSpec(support?.Shape ?? "Circle", support?.WidthMm ?? 200, support?.HeightMm ?? 200,
-            new ShapeDetails()));
+        _svgName = support?.SvgName;
+        SupportShape.SetSpec(support?.Spec ?? new ShapeSpec("Circle", 200, 200, new ShapeDetails()));
+        _zones.Clear();
+        if (support != null)
+        {
+            foreach (ZoneItem zone in support.Zones)
+                _zones.Add(zone.Copy());
+        }
+        ZoneList.SelectedIndex = _zones.Count > 0 ? 0 : -1;
+        LoadZone(SelectedZone());
         RemoveButton.Visibility = Show(support != null);
         SaveButton.Content = support == null ? "Add to project" : "Save changes";
         PreviewPanel.Visibility = Show(!is3D);
@@ -70,6 +97,58 @@ public sealed partial class SupportsPage : Page
         EditorBar.Visibility = Visibility.Visible;
         ListPanel.Visibility = Visibility.Collapsed;
         EditorPanel.Visibility = Visibility.Visible;
+    }
+
+    // Saves the name, the shape, the SVG file and the zones of the support. A 3D support keeps its planned settings.
+    private void SaveSupport_Click(object sender, RoutedEventArgs e)
+    {
+        SupportItem? previous = _editing;
+        bool is3D = previous?.Is3D ?? false;
+        ShapeSpec spec = is3D && previous != null ? previous.Spec : SupportShape.Spec;
+        string name = NameBox.Text.Trim();
+        if (name.Length == 0)
+            name = "New support";
+        SupportItem saved = new SupportItem(name, is3D, spec, spec.Shape == FreeSilhouette ? _svgName : null,
+            _zones.Select(zone => zone.Copy()).ToList());
+
+        int index = IndexOf(previous);
+        if (index >= 0)
+            _supports[index] = saved;
+        else
+            _supports.Add(saved);
+        _editing = saved;
+        EditorTitle.Text = saved.Name;
+        RemoveButton.Visibility = Visibility.Visible;
+        SaveButton.Content = "Save changes";
+        ShellWindow.Current?.Notify("\"" + name + "\" saved in the project. Nothing is written to a file.");
+    }
+
+    // Removes the support being edited, after a confirmation.
+    private async void RemoveSupport_Click(object sender, RoutedEventArgs e)
+    {
+        SupportItem? support = _editing;
+        if (support == null)
+            return;
+        bool accepted = await Notice.ConfirmAsync(XamlRoot, "Remove support?",
+            "The support \"" + support.Name + "\" and its exclusion zones are removed from the project.", "Remove");
+        if (!accepted)
+            return;
+        int index = IndexOf(support);
+        if (index >= 0)
+            _supports.RemoveAt(index);
+        _editing = null;
+        ShowList();
+    }
+
+    // The position of a support in the list, by identity: two supports can have the same values.
+    private int IndexOf(SupportItem? support)
+    {
+        for (int i = 0; i < _supports.Count; i++)
+        {
+            if (ReferenceEquals(_supports[i], support))
+                return i;
+        }
+        return -1;
     }
 
     // The shape panel raises SpecChanged for each change of its fields: the preview and the SVG row follow it.
@@ -106,6 +185,101 @@ public sealed partial class SupportsPage : Page
         FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette);
         if (outline != null)
             SupportOutline.Points = outline;
+    }
+
+    private ZoneItem? SelectedZone()
+    {
+        return ZoneList.SelectedItem as ZoneItem;
+    }
+
+    // Fills the zone editor with the zone, or hides it when no zone is selected. Nothing is written back while loading.
+    private void LoadZone(ZoneItem? zone)
+    {
+        _loadingZone = true;
+        ZoneEditor.Visibility = Show(zone != null);
+        if (zone != null)
+        {
+            ZoneNameBox.Text = zone.Name;
+            ZoneShape.SetSpec(zone.Spec);
+            ZoneXBox.Value = zone.X;
+            ZoneYBox.Value = zone.Y;
+        }
+        NoZonesText.Visibility = Show(_zones.Count == 0);
+        _loadingZone = false;
+    }
+
+    private void ZoneList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        LoadZone(SelectedZone());
+    }
+
+    private void ZoneNameBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ZoneItem? zone = SelectedZone();
+        if (_loadingZone || zone == null)
+            return;
+        string name = ZoneNameBox.Text.Trim();
+        zone.Name = name.Length == 0 ? "Zone" : name;
+    }
+
+    private void ZoneShape_SpecChanged(object? sender, EventArgs e)
+    {
+        ZoneItem? zone = SelectedZone();
+        if (_loadingZone || zone == null)
+            return;
+        zone.Spec = ZoneShape.Spec;
+    }
+
+    private void ZonePosition_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        ZoneItem? zone = SelectedZone();
+        if (_loadingZone || zone == null)
+            return;
+        zone.X = Number(ZoneXBox);
+        zone.Y = Number(ZoneYBox);
+    }
+
+    // A new zone is a 20 mm circle at the centre of the support; it is selected for editing.
+    private void AddZone_Click(object sender, RoutedEventArgs e)
+    {
+        ZoneItem zone = new ZoneItem("Zone " + (_zones.Count + 1), new ShapeSpec("Circle", 20, 20, new ShapeDetails()), 0, 0);
+        _zones.Add(zone);
+        ZoneList.SelectedItem = zone;
+        LoadZone(zone);
+    }
+
+    private void RemoveZone_Click(object sender, RoutedEventArgs e)
+    {
+        int index = ZoneList.SelectedIndex;
+        if (index < 0)
+            return;
+        _zones.RemoveAt(index);
+        if (_zones.Count > 0)
+            ZoneList.SelectedIndex = Math.Min(index, _zones.Count - 1);
+        LoadZone(_zones.Count > 0 ? SelectedZone() : null);
+    }
+
+    private void MoveZoneUp_Click(object sender, RoutedEventArgs e)
+    {
+        int index = ZoneList.SelectedIndex;
+        if (index <= 0)
+            return;
+        _zones.Move(index, index - 1);
+        ZoneList.SelectedIndex = index - 1;
+    }
+
+    private void MoveZoneDown_Click(object sender, RoutedEventArgs e)
+    {
+        int index = ZoneList.SelectedIndex;
+        if (index < 0 || index >= _zones.Count - 1)
+            return;
+        _zones.Move(index, index + 1);
+        ZoneList.SelectedIndex = index + 1;
+    }
+
+    private static double Number(NumberBox box)
+    {
+        return double.IsNaN(box.Value) ? 0 : box.Value;
     }
 
     private static Visibility Show(bool shown)
