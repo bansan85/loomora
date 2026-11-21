@@ -70,7 +70,7 @@ public sealed partial class LayoutsPage : Page
 
         EditorTitle.Text = _editing.Name;
         NameBox.Text = _editing.Name;
-        Pickers.Select(NailShapeBox, _editing.Shape);
+        NailShapePanel.SetSpec(new ShapeSpec(_editing.Shape, LayoutRow.FrameMm, LayoutRow.FrameMm, new ShapeDetails()));
         NailCountBox.Value = _editing.Count;
         NailDiameterBox.Value = _editing.DiameterMm;
         PlacementRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Placements, _editing.Placement));
@@ -121,7 +121,8 @@ public sealed partial class LayoutsPage : Page
         return double.IsNaN(NailCountBox.Value) ? 200 : (int)Math.Round(NailCountBox.Value);
     }
 
-    private void NailShape_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // The shape panel changed (shape or details): the preview of the nail path follows it.
+    private void NailShape_SpecChanged(object sender, EventArgs e)
     {
         RedrawPreview();
     }
@@ -138,7 +139,7 @@ public sealed partial class LayoutsPage : Page
         if (_editing == null || SampleData.LayoutRows.Contains(_editing))
             return;
         string name = string.IsNullOrWhiteSpace(NameBox.Text) ? "New layout" : NameBox.Text.Trim();
-        string shape = (NailShapeBox.SelectedItem as ComboBoxItem)?.Content as string ?? _editing.Shape;
+        string shape = NailShapePanel.Shape;
         string placement = Placements[Math.Max(0, PlacementRadios.SelectedIndex)];
         SampleData.LayoutRows.Add(new LayoutRow(name, shape, NailCount(), placement, NailDiameterBox.Value,
             _editing.Zones, _editing.Nails));
@@ -197,19 +198,20 @@ public sealed partial class LayoutsPage : Page
         }
     }
 
-    // Draws the shape of the layout, and its nails at their positions in the 200 × 200 mm frame.
+    // Draws the nail path (dashed) and the nails on it, in the 200 × 200 mm frame. The support is not drawn here.
+    // The path takes the details of the panel: a regular polygon has the number of sides the panel gives.
     private void RedrawPreview()
     {
-        if (PreviewOutline == null || NailShapeBox == null || PreviewNails == null)
+        if (PreviewPath == null || NailShapePanel == null || PreviewNails == null || PreviewHint == null)
             return;
 
-        string shape = (NailShapeBox.SelectedItem as ComboBoxItem)?.Content as string ?? "Circle";
+        ShapeSpec spec = NailShapePanel.Spec;
         ObservableCollection<NailEntry> nails = _editing?.Nails ?? new ObservableCollection<NailEntry>();
-        PointCollection? outline = ShapeOutline.Points(shape, LayoutRow.FrameMm, LayoutRow.FrameMm, PreviewSize);
-        PreviewOutline.Points = outline ?? new PointCollection();
+        PointCollection? path = ShapeOutline.Points(spec.Shape, LayoutRow.FrameMm, LayoutRow.FrameMm, PreviewSize, spec.Details);
+        PreviewPath.Points = path ?? new PointCollection();
         PreviewNails.Data = Previews.NailDots(LayoutRow.FrameMm, LayoutRow.FrameMm, nails, PreviewSize);
 
-        PreviewHint.Text = outline == null
+        PreviewHint.Text = path == null
             ? "No preview for a free silhouette: it is imported from an SVG file."
             : nails.Count == 0
                 ? "No nails yet. Add nails in the table, or generate them."
