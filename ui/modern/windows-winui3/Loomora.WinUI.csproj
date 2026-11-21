@@ -36,6 +36,16 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- One runtime identifier per platform: every build (dotnet build, publish, IDE) writes the executable
+       and the assembly, with their resources, to the same win-<arch> folder. Without it, a build without
+       a runtime identifier writes the assembly to another folder and the executable there stays stale. -->
+  <PropertyGroup Condition="'$(Platform)' == 'x64'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Platform)' == 'ARM64'">
+    <RuntimeIdentifier>win-arm64</RuntimeIdentifier>
+  </PropertyGroup>
+
   <!-- The .NET 8 build is for machines that may only have a later .NET (it is the Windows 10 1809
        fallback): it uses .NET 8 when installed and otherwise the lowest higher major (RollForward Major; LatestMajor would pick .NET 11 even where .NET 8 is installed). Measured, see procedures/windows.md. -->
   <PropertyGroup Condition="'$(TargetFramework)' == 'net8.0-windows10.0.19041.0'">

@@ -18,11 +18,13 @@ public sealed partial class ComputePage : Page
         InitializeComponent();
         Notice.WireAll(this);
         ImageBox.ItemsSource = SampleData.Images;
+        SupportBox.ItemsSource = SampleData.SupportRows.Where(support => !support.Is3D).ToList();
         LayoutBox.ItemsSource = SampleData.LayoutRows;
         SpoolPicker.ItemsSource = SampleData.Spools;
         foreach (SpoolRow spool in SampleData.Spools.Take(2))
             SpoolPicker.SelectedItems.Add(spool);
         ImageBox.SelectedIndex = 0;
+        SupportBox.SelectedIndex = 0;
         LayoutBox.SelectedIndex = 0;
         UpdatePictureType();
         UpdateFillPattern();
@@ -46,6 +48,11 @@ public sealed partial class ComputePage : Page
     }
 
     private void LayoutBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateJob();
+    }
+
+    private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateJob();
     }
@@ -100,30 +107,32 @@ public sealed partial class ComputePage : Page
         editor.Activate();
     }
 
-    // The support is the one of the chosen nail layout.
+    // The support is the one chosen for the job.
     private SupportRow? SelectedSupport()
     {
-        string? support = SelectedLayout?.Support;
-        return SampleData.SupportRows.FirstOrDefault(candidate => candidate.Name == support);
+        return SupportBox?.SelectedItem as SupportRow;
     }
 
     // Shows the job built from the choices, and whether it can start.
     private void UpdateJob()
     {
-        if (ImageBox == null || LayoutBox == null || SpoolPicker == null || PictureTypeRadios == null
+        if (ImageBox == null || SupportBox == null || LayoutBox == null || SpoolPicker == null || PictureTypeRadios == null
             || SourceText == null || EditJobButton == null || NailsText == null)
             return;
 
         ImageRow? image = SelectedImage;
+        SupportRow? support = SelectedSupport();
         LayoutRow? layout = SelectedLayout;
         List<string> spools = SpoolPicker.SelectedItems.OfType<SpoolRow>().Select(spool => spool.Name).ToList();
 
         SourceText.Text = image == null ? "No image chosen" : image.Name + ", " + _jobEdit.Summary + ".";
-        EditJobButton.IsEnabled = image != null && layout != null;
+        EditJobButton.IsEnabled = image != null && support != null;
 
         List<string> missing = new List<string>();
         if (image == null)
             missing.Add("an image");
+        if (support == null)
+            missing.Add("a support");
         if (layout == null)
             missing.Add("a nail layout");
         if (spools.Count == 0)
@@ -135,13 +144,13 @@ public sealed partial class ComputePage : Page
 
         string type = PictureTypeRadios.SelectedIndex == 0 ? "solid shapes" : "photograph";
         JobText.Text = ready
-            ? "Job: " + (image?.Name ?? string.Empty) + " (" + type + ") on " + (layout?.Name ?? string.Empty)
-              + ", with " + string.Join(", ", spools) + "."
-            : "Choose the image, the nail layout and the spools to build the job.";
+            ? "Job: " + (image?.Name ?? string.Empty) + " (" + type + ") on " + (support?.Name ?? string.Empty)
+              + " with " + (layout?.Name ?? string.Empty) + ", and " + string.Join(", ", spools) + "."
+            : "Choose the image, the support, the nail layout and the spools to build the job.";
 
-        NailsText.Text = layout == null
-            ? "Nails: from the nail layout."
-            : "Nails: " + layout.Count + " on " + layout.Support + ".";
+        NailsText.Text = layout == null || support == null
+            ? "Nails: from the nail layout, on the support."
+            : "Nails: " + layout.Count + " on " + support.Name + ".";
     }
 
     private void ApplyLayout(double width)

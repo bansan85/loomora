@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Loomora.WinUI.Prototype.NailPicture"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The support with its nails, the current nail in red, the thread from the previous nail and an arrow for the
+         direction of the thread. Zoom 1 shows the whole support; a larger zoom centres on the current nail. -->
+    <Border Width="240" Height="240" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
+        <Canvas x:Name="Stage" Width="240" Height="240">
+            <Polygon x:Name="OutlineShape" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="1.5"
+                     Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+            <Path x:Name="NailDots" Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Path x:Name="ThreadLine" Stroke="#C42B1C" StrokeThickness="1.5" />
+            <Polygon x:Name="ArrowHead" Fill="#C42B1C" />
+            <Ellipse x:Name="CurrentNail" Fill="#C42B1C" />
+        </Canvas>
+    </Border>
+</UserControl>

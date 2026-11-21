@@ -17,6 +17,11 @@ public sealed partial class WorkshopPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
+        SupportRow? support = SampleData.SupportRows.FirstOrDefault(candidate => candidate.Name == "Round frame");
+        WholePicture.Support = support;
+        WholePicture.Nails = SampleData.Nails;
+        ZoomPicture.Support = support;
+        ZoomPicture.Nails = SampleData.Nails;
         AddAccelerator(VirtualKey.Space, NextStep);
         AddAccelerator(VirtualKey.Right, NextStep);
         AddAccelerator(VirtualKey.Left, PreviousStep);
@@ -95,6 +100,11 @@ public sealed partial class WorkshopPage : Page
         return SampleData.PlayerSequence[index];
     }
 
+    private static NailRow? NailById(int id)
+    {
+        return SampleData.Nails.FirstOrDefault(nail => nail.Id == id);
+    }
+
     // Shows the open path and its current step.
     private void UpdatePlayer()
     {
@@ -104,6 +114,14 @@ public sealed partial class WorkshopPage : Page
         PathTitle.Text = _path.Name + ", " + _path.Summary;
         CurrentNailText.Text = "Nail " + NailAt(_step);
         NextNailText.Text = "Next: nail " + NailAt(_step + 1);
+
+        NailRow? current = NailById(NailAt(_step));
+        NailRow? previous = NailById(NailAt(_step - 1));
+        WholePicture.Current = current;
+        WholePicture.Previous = previous;
+        ZoomPicture.Current = current;
+        ZoomPicture.Previous = previous;
+        ZoomCaption.Text = "Zoom on nail " + NailAt(_step);
         StepProgress.Maximum = _path.Steps;
         StepProgress.Value = _step;
         StepText.Text = "Step " + _step + " of " + _path.Steps;

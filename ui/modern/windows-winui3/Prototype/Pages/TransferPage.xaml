@@ -30,7 +30,9 @@
                            AutomationProperties.HeadingLevel="Level3" />
                 <ListView x:Name="ConnectedList" SelectionMode="Single"
                           AutomationProperties.Name="Connected devices"
-                          AutomationProperties.HelpText="Phones and tablets connected to the local server." />
+                          AutomationProperties.HelpText="Phones and tablets connected to the local server.">
+                    <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                </ListView>
             </StackPanel>
 
             <Expander Header="Bluetooth" HorizontalAlignment="Stretch" AutomationProperties.Name="Bluetooth">
@@ -39,7 +41,9 @@
                             AutomationProperties.HelpText="Looks for Bluetooth devices nearby." HorizontalAlignment="Left" />
                     <ListView x:Name="BluetoothList" SelectionMode="Single"
                               AutomationProperties.Name="Bluetooth devices"
-                              AutomationProperties.HelpText="Bluetooth devices found by the scan." />
+                              AutomationProperties.HelpText="Bluetooth devices found by the scan.">
+                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                    </ListView>
                     <Button Content="Send selected results" AutomationProperties.Name="Send selected results"
                             AutomationProperties.HelpText="Sends the selected results to the selected device." HorizontalAlignment="Left" />
                     <ProgressBar Minimum="0" Maximum="100" Value="0"

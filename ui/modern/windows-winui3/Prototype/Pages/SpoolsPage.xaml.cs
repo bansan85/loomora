@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -7,9 +6,6 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class SpoolsPage : Page
 {
-    // Content width from which the list sits beside the editor; below it, one column.
-    private const double TwoColumnsMinWidth = 840;
-
     // Swatch of each named colour of the list. "Custom" keeps the colour of the spool.
     private static readonly Dictionary<string, string> NamedColours = new()
     {
@@ -25,39 +21,51 @@ public sealed partial class SpoolsPage : Page
         InitializeComponent();
         Notice.WireAll(this);
         SpoolList.ItemsSource = SampleData.Spools;
-        SpoolList.SelectedIndex = 0;
-        SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
+        ShowList();
     }
 
-    // Shows the settings of the selected spool in the editor (sample values, local state only).
-    private void SpoolList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void SpoolList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (SpoolList.SelectedItem is not SpoolRow spool)
-            return;
-        NameBox.Text = spool.Name;
-        Pickers.Select(ColourBox, spool.Colour);
-        ColourSwatch.Fill = spool.Fill; // the spool's own colour, even when it is not a named one
-        DiameterBox.Value = spool.Diameter;
-        LengthBox.Value = spool.LengthM;
-        DomainRadios.SelectedIndex = Math.Max(0, Array.IndexOf(new[] { "Exterior", "Interior", "Both" }, spool.Domain));
+        if (e.ClickedItem is SpoolRow spool)
+            OpenEditor(spool);
     }
 
-    // The swatch follows the colour picked in the list.
+    private void AddSpool_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
+
+    private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
+
+    // Fills the editor with the spool (sample values, local state only), or with a new 0.3 mm black spool.
+    private void OpenEditor(SpoolRow? spool)
+    {
+        EditorTitle.Text = spool?.Name ?? "New spool";
+        NameBox.Text = spool?.Name ?? "New spool";
+        Pickers.Select(ColourBox, spool?.Colour ?? "Black");
+        SpoolPreview.Thread = spool?.Fill ?? Swatch.Of(NamedColours["Black"]); // after the picker: the spool's own colour
+        DiameterBox.Value = spool?.Diameter ?? 0.3;
+        LengthBox.Value = spool?.LengthM ?? 120;
+        ShowEditor();
+    }
+
+    // The list is the first view; the editor replaces it, with its bar fixed under the title.
+    private void ShowList()
+    {
+        EditorBar.Visibility = Visibility.Collapsed;
+        ListPanel.Visibility = Visibility.Visible;
+        EditorPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowEditor()
+    {
+        EditorBar.Visibility = Visibility.Visible;
+        ListPanel.Visibility = Visibility.Collapsed;
+        EditorPanel.Visibility = Visibility.Visible;
+    }
+
+    // The swatch follows the colour picked in the editor.
     private void ColourBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         string colour = (ColourBox.SelectedItem as ComboBoxItem)?.Content as string ?? string.Empty;
         if (NamedColours.TryGetValue(colour, out string? hex))
-            ColourSwatch.Fill = Swatch.Of(hex);
-    }
-
-    private void ApplyLayout(double width)
-    {
-        bool twoColumns = width >= TwoColumnsMinWidth;
-        Columns.ColumnSpacing = twoColumns ? 32 : 0;
-        Columns.RowSpacing = twoColumns ? 0 : 24;
-        ListColumn.Width = twoColumns ? new GridLength(300) : new GridLength(1, GridUnitType.Star);
-        EditorColumn.Width = twoColumns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        Grid.SetColumn(EditorPanel, twoColumns ? 1 : 0);
-        Grid.SetRow(EditorPanel, twoColumns ? 0 : 1);
+            SpoolPreview.Thread = Swatch.Of(hex);
     }
 }

@@ -1,12 +1,24 @@
-// Outlines of the support shapes, drawn as polygons for the previews. Formulas follow §3.2 of the
-// requirements (heart, drop, star, clover); the crescent is the difference of two circles.
-// A free silhouette has no outline here: it comes from an SVG, which the prototype does not read.
+// Outlines of the support shapes, drawn as polygons for the previews. The parameters are in ShapeDetails
+// (Shape details of a support); the formulas follow §3.2 of the requirements. A free silhouette has no outline
+// here: it comes from an SVG, which the prototype does not read.
 using System;
 using System.Collections.Generic;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype;
+
+// The parameters of the shapes. Each shape reads only its own; the others ignore them.
+internal sealed record ShapeDetails(
+    int Sides = 5,                // regular polygon: 3 to 12
+    int Points = 5,               // star: 4 to 12
+    double InnerPercent = 50,     // star: inner radius, % of the outer radius
+    int Petals = 3,               // clover: k of r = a·cos(kθ) or a·sin(kθ), 3 to 5
+    bool Sine = false,            // clover: sin(kθ) instead of cos(kθ)
+    double CrescentPercent = 80,  // crescent: radius of the inner circle, % of the outer radius
+    double OffsetPercent = 50,    // crescent: offset of the inner circle, % of the outer radius
+    double CornerPercent = 0,     // rectangle, square: corner radius, % of the shorter side (0 to 50)
+    double Exponent = 1);         // drop: m of y = b·sin t·sin^m(t/2)
 
 internal static class ShapeOutline
 {
@@ -21,10 +33,24 @@ internal static class ShapeOutline
         return new Rect((size - width) / 2, (size - height) / 2, width, height);
     }
 
-    // Outline in pixels of the preview square, or null when the shape has no outline in the prototype.
-    public static PointCollection? Points(string shape, double widthMm, double heightMm, double size)
+    // The shapes drawn in a square of the shorter side: a circle is never an ellipse.
+    public static bool IsRegular(string shape)
     {
-        List<Point>? natural = Natural(shape);
+        return shape is "Circle" or "Square" or "Regular polygon" or "Star" or "Crescent moon";
+    }
+
+    // Outline in pixels of the preview square, or null when the shape has no outline in the prototype.
+    public static PointCollection? Points(string shape, double widthMm, double heightMm, double size, ShapeDetails? details = null)
+    {
+        ShapeDetails d = details ?? new ShapeDetails();
+        if (IsRegular(shape))
+        {
+            double side = Math.Min(widthMm, heightMm);
+            widthMm = side;
+            heightMm = side;
+        }
+
+        List<Point>? natural = Natural(shape, widthMm, heightMm, d);
         if (natural == null || natural.Count < 3)
             return null;
 
@@ -49,7 +75,7 @@ internal static class ShapeOutline
     }
 
     // Points in the shape's own units, with y pointing down (screen coordinates).
-    private static List<Point>? Natural(string shape)
+    private static List<Point>? Natural(string shape, double widthMm, double heightMm, ShapeDetails d)
     {
         List<Point> points = new List<Point>();
         switch (shape)
@@ -66,16 +92,12 @@ internal static class ShapeOutline
             case "Rectangle":
             case "Square":
             case "Box":
-                points.Add(new Point(-1, -1));
-                points.Add(new Point(1, -1));
-                points.Add(new Point(1, 1));
-                points.Add(new Point(-1, 1));
-                return points;
+                return RoundedRectangle(widthMm, heightMm, d.CornerPercent);
 
             case "Regular polygon":
-                for (int i = 0; i < 5; i++)
+                for (int i = 0; i < d.Sides; i++)
                 {
-                    double t = -Math.PI / 2 + 2 * Math.PI * i / 5;
+                    double t = -Math.PI / 2 + 2 * Math.PI * i / d.Sides;
                     points.Add(new Point(Math.Cos(t), Math.Sin(t)));
                 }
                 return points;
@@ -92,48 +114,81 @@ internal static class ShapeOutline
                 return points;
 
             case "Drop":
-                // x = a cos t, y = b sin t · sin(t/2) with a = b = 1.
+                // x = a cos t, y = b sin t · sin^m(t/2) with a = b = 1.
                 for (int i = 0; i < Samples; i++)
                 {
                     double t = 2 * Math.PI * i / Samples;
-                    points.Add(new Point(Math.Cos(t), -Math.Sin(t) * Math.Sin(t / 2)));
+                    points.Add(new Point(Math.Cos(t), -Math.Sin(t) * Math.Pow(Math.Sin(t / 2), d.Exponent)));
                 }
                 return points;
 
             case "Star":
-                // Five points: outer radius 1, inner radius 0.5.
-                for (int i = 0; i < 10; i++)
+                // N points, outer radius 1, inner radius InnerPercent % of it.
+                double inner = d.InnerPercent / 100;
+                for (int i = 0; i < 2 * d.Points; i++)
                 {
-                    double radius = i % 2 == 0 ? 1 : 0.5;
-                    double t = -Math.PI / 2 + i * Math.PI / 5;
+                    double radius = i % 2 == 0 ? 1 : inner;
+                    double t = -Math.PI / 2 + i * Math.PI / d.Points;
                     points.Add(new Point(radius * Math.Cos(t), radius * Math.Sin(t)));
                 }
                 return points;
 
             case "Clover":
-                // Polar curve r = cos(3θ).
+                // Polar curve r = cos(kθ) or sin(kθ). For odd k the curve closes after θ = π, for even k after 2π:
+                // sampling over that period draws each petal once (over 2π, an odd k draws every petal twice).
+                double period = d.Petals % 2 == 1 ? Math.PI : 2 * Math.PI;
                 for (int i = 0; i < Samples * 2; i++)
                 {
-                    double t = 2 * Math.PI * i / (Samples * 2);
-                    double r = Math.Cos(3 * t);
+                    double t = period * i / (Samples * 2);
+                    double r = d.Sine ? Math.Sin(d.Petals * t) : Math.Cos(d.Petals * t);
                     points.Add(new Point(r * Math.Cos(t), r * Math.Sin(t)));
                 }
                 return points;
 
             case "Crescent moon":
-                return Crescent();
+                return Crescent(d.CrescentPercent / 100, d.OffsetPercent / 100);
 
             default:
                 return null;
         }
     }
 
-    // Circle of radius 1 at the origin, minus a circle of radius 0.8 centred at (0.5, 0).
-    private static List<Point> Crescent()
+    // Rectangle with rounded corners, in mm: the corner radius is a percentage of the shorter side.
+    private static List<Point> RoundedRectangle(double width, double height, double cornerPercent)
     {
-        const double innerRadius = 0.8;
-        const double innerCentre = 0.5;
+        double halfWidth = width / 2;
+        double halfHeight = height / 2;
+        double radius = Math.Clamp(cornerPercent / 100 * Math.Min(width, height), 0, Math.Min(halfWidth, halfHeight));
+        List<Point> points = new List<Point>();
+        if (radius <= 0)
+        {
+            points.Add(new Point(-halfWidth, -halfHeight));
+            points.Add(new Point(halfWidth, -halfHeight));
+            points.Add(new Point(halfWidth, halfHeight));
+            points.Add(new Point(-halfWidth, halfHeight));
+            return points;
+        }
 
+        AddArc(points, halfWidth - radius, -(halfHeight - radius), radius, -Math.PI / 2);
+        AddArc(points, halfWidth - radius, halfHeight - radius, radius, 0);
+        AddArc(points, -(halfWidth - radius), halfHeight - radius, radius, Math.PI / 2);
+        AddArc(points, -(halfWidth - radius), -(halfHeight - radius), radius, Math.PI);
+        return points;
+    }
+
+    private static void AddArc(List<Point> points, double centreX, double centreY, double radius, double start)
+    {
+        const int steps = 12;
+        for (int i = 0; i <= steps; i++)
+        {
+            double t = start + Math.PI / 2 * i / steps;
+            points.Add(new Point(centreX + radius * Math.Cos(t), centreY + radius * Math.Sin(t)));
+        }
+    }
+
+    // Circle of radius 1 at the origin, minus a circle of radius innerRadius centred at (offset, 0).
+    private static List<Point>? Crescent(double innerRadius, double offset)
+    {
         List<Point> outerRing = new List<Point>();
         List<bool> outerKept = new List<bool>();
         for (int i = 0; i < Samples; i++)
@@ -141,7 +196,7 @@ internal static class ShapeOutline
             double t = 2 * Math.PI * i / Samples;
             Point p = new Point(Math.Cos(t), Math.Sin(t));
             outerRing.Add(p);
-            outerKept.Add(Distance(p, new Point(innerCentre, 0)) >= innerRadius);
+            outerKept.Add(Distance(p, new Point(offset, 0)) >= innerRadius);
         }
 
         List<Point> innerRing = new List<Point>();
@@ -149,7 +204,7 @@ internal static class ShapeOutline
         for (int i = 0; i < Samples; i++)
         {
             double t = 2 * Math.PI * i / Samples;
-            Point p = new Point(innerCentre + innerRadius * Math.Cos(t), innerRadius * Math.Sin(t));
+            Point p = new Point(offset + innerRadius * Math.Cos(t), innerRadius * Math.Sin(t));
             innerRing.Add(p);
             innerKept.Add(Distance(p, new Point(0, 0)) <= 1);
         }
