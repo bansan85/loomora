@@ -27,7 +27,7 @@ public sealed partial class ShellWindow : Window
     private const string SpoolSvg =
         "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='32' viewBox='4 8 40 32'>" +
         "<rect x='10' y='14' width='28' height='20' rx='2' fill='none' stroke='#8A8A8A' stroke-width='1.6'/>" +
-        "<path d='M16 14V34M22 14V34M28 14V34M34 14V34' stroke='#8A8A8A' stroke-width='1.6' stroke-opacity='0.5'/>" +
+        "<path d='M17 14V34M24 14V34M31 14V34' stroke='#8A8A8A' stroke-width='1.6' stroke-opacity='0.5'/>" +
         "<rect x='4' y='8' width='6' height='32' rx='2' fill='#8A8A8A'/>" +
         "<rect x='38' y='8' width='6' height='32' rx='2' fill='#8A8A8A'/>" +
         "</svg>";
