@@ -1,13 +1,11 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class SupportsPage : Page
 {
-    // Content width from which the list sits beside the editor; below it, one column.
-    private const double TwoColumnsMinWidth = 840;
-
     private const double PreviewSize = 240;
 
     public SupportsPage()
@@ -15,25 +13,53 @@ public sealed partial class SupportsPage : Page
         InitializeComponent();
         Notice.WireAll(this);
         SupportList.ItemsSource = SampleData.SupportRows;
-        SupportList.SelectedIndex = 0;
-        SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
+        ShowList();
     }
 
-    // Shows the settings of the selected support. A 3D support shows its planned settings, all disabled.
-    private void SupportList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void SupportList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (SupportList.SelectedItem is not SupportRow support)
-            return;
-        bool is3D = support.Is3D;
-        NameBox.Text = support.Name;
+        if (e.ClickedItem is SupportRow support)
+            OpenEditor(support);
+    }
+
+    private void AddSupport_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
+
+    private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
+
+    // Fills the editor with the support, or with a new 200 mm circle when no support is given.
+    private void OpenEditor(SupportRow? support)
+    {
+        bool is3D = support?.Is3D ?? false;
+        EditorTitle.Text = support?.Name ?? "New support";
+        NameBox.Text = support?.Name ?? "New support";
         KindRadios.SelectedIndex = is3D ? 1 : 0;
         PlannedBar.IsOpen = is3D;
         Shape2DPanel.Visibility = is3D ? Visibility.Collapsed : Visibility.Visible;
         Shape3DPanel.Visibility = is3D ? Visibility.Visible : Visibility.Collapsed;
-        Pickers.Select(ShapeBox, support.Shape);
-        WidthBox.Value = support.WidthMm;
-        HeightBox.Value = support.HeightMm;
-        RedrawPreview(support.Is3D ? "Box" : support.Shape, WidthBox.Value, HeightBox.Value);
+        Pickers.Select(ShapeBox, support?.Shape ?? "Circle");
+        WidthBox.Value = support?.WidthMm ?? 200;
+        HeightBox.Value = support?.HeightMm ?? 200;
+        RemoveButton.Visibility = support == null ? Visibility.Collapsed : Visibility.Visible;
+        SaveButton.Content = support == null ? "Add to project" : "Save changes";
+        PreviewPanel.Visibility = is3D ? Visibility.Collapsed : Visibility.Visible;
+        RedrawPreview(CurrentShape(), WidthBox.Value, HeightBox.Value);
+        ShowEditor();
+    }
+
+    // The list is the first view; the editor replaces it, with its bar and preview fixed under the title.
+    private void ShowList()
+    {
+        EditorBar.Visibility = Visibility.Collapsed;
+        PreviewPanel.Visibility = Visibility.Collapsed;
+        ListPanel.Visibility = Visibility.Visible;
+        EditorPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowEditor()
+    {
+        EditorBar.Visibility = Visibility.Visible;
+        ListPanel.Visibility = Visibility.Collapsed;
+        EditorPanel.Visibility = Visibility.Visible;
     }
 
     // These events also fire while the page is parsed (the first selection and the first values), when the
@@ -62,21 +88,10 @@ public sealed partial class SupportsPage : Page
     {
         if (SupportOutline == null || FreeShapeText == null || widthMm <= 0 || heightMm <= 0)
             return;
-        Microsoft.UI.Xaml.Media.PointCollection? outline = ShapeOutline.Points(shape, widthMm, heightMm, PreviewSize);
+        PointCollection? outline = ShapeOutline.Points(shape, widthMm, heightMm, PreviewSize);
         SupportOutline.Visibility = outline == null ? Visibility.Collapsed : Visibility.Visible;
         FreeShapeText.Visibility = outline == null ? Visibility.Visible : Visibility.Collapsed;
         if (outline != null)
             SupportOutline.Points = outline;
-    }
-
-    private void ApplyLayout(double width)
-    {
-        bool twoColumns = width >= TwoColumnsMinWidth;
-        Columns.ColumnSpacing = twoColumns ? 32 : 0;
-        Columns.RowSpacing = twoColumns ? 0 : 24;
-        ListColumn.Width = twoColumns ? new GridLength(300) : new GridLength(1, GridUnitType.Star);
-        EditorColumn.Width = twoColumns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        Grid.SetColumn(EditorPanel, twoColumns ? 1 : 0);
-        Grid.SetRow(EditorPanel, twoColumns ? 0 : 1);
     }
 }

@@ -83,6 +83,7 @@ public sealed partial class ShellWindow : Window
             System.Type? page = Navigation.PageTypeOf(tag);
             if (page != null)
                 ContentFrame.Navigate(page);
+            Nav.Header = Navigation.Find(tag)?.Title;
         }
     }
 }

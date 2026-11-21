@@ -8,8 +8,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
-                <TextBlock Text="Settings" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Text="Language, theme and workshop options."
                            Style="{StaticResource Lead}" />
             </StackPanel>

@@ -41,6 +41,14 @@
                 <NavigationViewItem Content="Settings" Tag="settings" Icon="Setting" />
             </NavigationView.FooterMenuItems>
 
+            <NavigationView.HeaderTemplate>
+                <DataTemplate>
+                    <!-- The page title: fixed above the page, so it stays in view when the page scrolls. -->
+                    <TextBlock Text="{Binding}" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                               Margin="24,24,24,8" AutomationProperties.HeadingLevel="Level1" />
+                </DataTemplate>
+            </NavigationView.HeaderTemplate>
+
             <Frame x:Name="ContentFrame" CacheSize="12" />
         </NavigationView>
     </Grid>

@@ -61,8 +61,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
-                <TextBlock Text="Computation" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Text="A job uses the inputs of the project: an image and a nail layout, with the spools. It generates the string path. Nothing is computed in this prototype."
                            Style="{StaticResource Lead}" />
             </StackPanel>
