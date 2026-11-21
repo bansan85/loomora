@@ -15,40 +15,62 @@
 
         <!-- A path in progress: its progress is a thin thread line across the row. -->
         <DataTemplate x:Key="InProgressTemplate">
-            <Button Style="{StaticResource Row}" Tag="window" Click="Continue_Click"
-                    AutomationProperties.Name="Continue this path">
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                        <ProgressBar Minimum="0" Maximum="{Binding Steps}" Value="{Binding Step}" Height="3"
-                                     AutomationProperties.Name="Progress of the path" />
-                        <TextBlock Text="{Binding Progress}" Style="{StaticResource Hint}" />
-                    </StackPanel>
-                    <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
-                </Grid>
-            </Button>
+            <Grid ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource Row}" Tag="window" Click="Continue_Click"
+                        AutomationProperties.Name="Continue this path">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <ProgressBar Minimum="0" Maximum="{Binding Steps}" Value="{Binding Step}" Height="3"
+                                         AutomationProperties.Name="Progress of the path" />
+                            <TextBlock Text="{Binding Progress}" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                        <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <Button Grid.Column="1" Tag="window" Click="ResultActions_Click" VerticalAlignment="Center"
+                        ToolTipService.ToolTip="Rename or delete this result"
+                        AutomationProperties.Name="Rename or delete this result">
+                    <SymbolIcon Symbol="More" />
+                </Button>
+            </Grid>
         </DataTemplate>
 
         <!-- An available result: it can be followed from its first nail. -->
         <DataTemplate x:Key="AvailableTemplate">
-            <Button Style="{StaticResource Row}" Tag="window" Click="StartNew_Click"
-                    AutomationProperties.Name="Start a new path from this result">
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
-                    </StackPanel>
-                    <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
-                </Grid>
-            </Button>
+            <Grid ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource Row}" Tag="window" Click="StartNew_Click"
+                        AutomationProperties.Name="Start a new path from this result">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
+                        </StackPanel>
+                        <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
+                    </Grid>
+                </Button>
+                <Button Grid.Column="1" Tag="window" Click="ResultActions_Click" VerticalAlignment="Center"
+                        ToolTipService.ToolTip="Rename or delete this result"
+                        AutomationProperties.Name="Rename or delete this result">
+                    <SymbolIcon Symbol="More" />
+                </Button>
+            </Grid>
         </DataTemplate>
     </Page.Resources>
 

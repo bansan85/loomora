@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -8,10 +11,15 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class WorkshopPage : Page
 {
-    // The path followed (its index in the results), its copy and the nail step reached. No path is open at start.
-    private int _pathIndex = -1;
-    private PathRow? _path;
+    // The results of the workshop: copies of the sample paths. Renamed and deleted here only (SampleData is not changed).
+    private readonly List<WorkshopResult> _results = new List<WorkshopResult>();
+
+    // The result open in the player, and the nail step reached in it. No result is open at start.
+    private WorkshopResult? _path;
     private int _step;
+
+    // Only one dialog at a time: a second ShowAsync would fail.
+    private bool _dialogOpen;
 
     public WorkshopPage()
     {
@@ -25,6 +33,8 @@ public sealed partial class WorkshopPage : Page
         AddAccelerator(VirtualKey.Space, NextStep);
         AddAccelerator(VirtualKey.Right, NextStep);
         AddAccelerator(VirtualKey.Left, PreviousStep);
+        foreach (PathRow row in SampleData.PathRows)
+            _results.Add(new WorkshopResult(row));
         RefreshLists();
         ShowPaths();
     }
@@ -40,28 +50,27 @@ public sealed partial class WorkshopPage : Page
         KeyboardAccelerators.Add(accelerator);
     }
 
-    // Lists the paths in progress (a step reached) and the results that can be started.
+    // Lists the results in progress (a step reached) and all the results that can be started.
     private void RefreshLists()
     {
-        InProgressList.ItemsSource = SampleData.PathRows.Where(path => path.Step > 0).ToList();
-        AvailableList.ItemsSource = SampleData.PathRows.ToList();
+        InProgressList.ItemsSource = _results.Where(result => result.Step > 0).ToList();
+        AvailableList.ItemsSource = _results.ToList();
     }
 
     private void Continue_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is PathRow path)
-            OpenPath(path, path.Step);
+        if ((sender as FrameworkElement)?.DataContext is WorkshopResult result)
+            OpenPath(result, result.Step);
     }
 
     private void StartNew_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is PathRow path)
-            OpenPath(path, 1);
+        if ((sender as FrameworkElement)?.DataContext is WorkshopResult result)
+            OpenPath(result, 1);
     }
 
-    private void OpenPath(PathRow path, int step)
+    private void OpenPath(WorkshopResult path, int step)
     {
-        _pathIndex = SampleData.PathRows.IndexOf(path);
         _path = path;
         _step = step;
         RepeatText.Text = string.Empty;
@@ -69,15 +78,75 @@ public sealed partial class WorkshopPage : Page
         ShowPlayer();
     }
 
-    // Back to the paths: the step reached is kept, so the path stays in progress.
+    // Back to the paths: the step reached is kept, so the result stays in progress.
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        if (_path != null && _pathIndex >= 0)
-            SampleData.PathRows[_pathIndex] = _path with { Step = _step };
+        if (_path != null)
+            _path.Step = _step;
         _path = null;
-        _pathIndex = -1;
         RefreshLists();
         ShowPaths();
+    }
+
+    // Rename and Delete of a result: a menu on its row.
+    private void ResultActions_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not WorkshopResult result)
+            return;
+
+        MenuFlyoutItem rename = new MenuFlyoutItem { Text = "Rename" };
+        rename.Click += async (s, args) => await Exclusive(() => RenameAsync(result));
+        MenuFlyoutItem delete = new MenuFlyoutItem { Text = "Delete" };
+        delete.Click += async (s, args) => await Exclusive(() => DeleteAsync(result));
+
+        MenuFlyout flyout = new MenuFlyout();
+        flyout.Items.Add(rename);
+        flyout.Items.Add(delete);
+        flyout.ShowAt(button);
+    }
+
+    // Runs a dialog flow unless another dialog of this page is already open.
+    private async Task Exclusive(Func<Task> action)
+    {
+        if (_dialogOpen)
+            return;
+        _dialogOpen = true;
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            _dialogOpen = false;
+        }
+    }
+
+    private async Task RenameAsync(WorkshopResult result)
+    {
+        string? name = await WorkshopDialogs.RenameAsync(XamlRoot, result.Name);
+        if (name == null || name == result.Name)
+            return;
+        result.Name = name;
+        RefreshLists();
+        if (_path == result)
+            UpdatePlayer();
+        ProjectState.MarkDirty();
+    }
+
+    private async Task DeleteAsync(WorkshopResult result)
+    {
+        bool accepted = await Notice.ConfirmAsync(XamlRoot, "Delete this result?",
+            "\"" + result.Name + "\" is removed from the workshop list. No file is changed in this prototype.", "Delete");
+        if (!accepted)
+            return;
+        _results.Remove(result);
+        if (_path == result)
+        {
+            _path = null;
+            ShowPaths();
+        }
+        RefreshLists();
+        ProjectState.MarkDirty();
     }
 
     private void ShowPaths()
@@ -92,20 +161,9 @@ public sealed partial class WorkshopPage : Page
         PlayerPanel.Visibility = Visibility.Visible;
     }
 
-    // Nail shown at a step: the sample sequence, with step 124 showing its first nail (84).
-    private static int NailAt(int step)
-    {
-        int count = SampleData.PlayerSequence.Count;
-        int index = ((step - 124) % count + count) % count;
-        return SampleData.PlayerSequence[index];
-    }
+    private static int NailAt(int step) => WorkshopSample.NailAt(step);
 
-    private static NailRow? NailById(int id)
-    {
-        return SampleData.Nails.FirstOrDefault(nail => nail.Id == id);
-    }
-
-    // Shows the open path and its current step.
+    // Shows the open result and its current step.
     private void UpdatePlayer()
     {
         if (_path == null)
@@ -115,8 +173,8 @@ public sealed partial class WorkshopPage : Page
         CurrentNailText.Text = "Nail " + NailAt(_step);
         NextNailText.Text = "Next: nail " + NailAt(_step + 1);
 
-        NailRow? current = NailById(NailAt(_step));
-        NailRow? previous = NailById(NailAt(_step - 1));
+        NailRow current = WorkshopSample.NailById(NailAt(_step));
+        NailRow previous = WorkshopSample.NailById(NailAt(_step - 1));
         WholePicture.Current = current;
         WholePicture.Previous = previous;
         ZoomPicture.Current = current;
