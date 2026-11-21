@@ -31,11 +31,10 @@
                 <NavigationViewItem Content="Computation" Tag="compute" Icon="Calculator" />
 
                 <NavigationViewItemHeader Content="Realisation" />
-                <NavigationViewItem Content="Results" Tag="results" Icon="Document" />
-                <NavigationViewItem Content="Export and print" Tag="export" Icon="Print" />
-                <NavigationViewItem Content="Augmented reality" Tag="ar" Icon="Camera" />
-                <NavigationViewItem Content="Transfer" Tag="transfer" Icon="Send" />
                 <NavigationViewItem Content="Workshop" Tag="workshop" Icon="Play" />
+                <NavigationViewItem Content="Nail positioning" Tag="positioning" Icon="Pin" />
+                <NavigationViewItem Content="Path export" Tag="pathexport" Icon="Download" />
+                <NavigationViewItem Content="Transfer" Tag="transfer" Icon="Send" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="Settings" Tag="settings" Icon="Setting" />

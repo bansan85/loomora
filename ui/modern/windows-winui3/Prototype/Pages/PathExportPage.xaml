@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Loomora.WinUI.Prototype.Pages.PathExportPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Path export" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Export the steps of a path: a list to follow by hand, an illustrated data sheet, or files for a machine."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
+
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
+
+            <ComboBox x:Name="PathBox" Header="Path" MinWidth="240" HorizontalAlignment="Left"
+                      AutomationProperties.Name="Path to export"
+                      AutomationProperties.HelpText="The path whose steps are exported." />
+
+            <StackPanel Spacing="12">
+                <TextBlock Text="Manual instructions" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Text or CSV list…" AutomationProperties.Name="Text or CSV list"
+                            AutomationProperties.HelpText="Writes the nail sequence as a text or CSV list." />
+                    <Button Content="Illustrated data sheet…" AutomationProperties.Name="Illustrated data sheet"
+                            AutomationProperties.HelpText="Makes a data sheet with pictures for the manual work." />
+                </StackPanel>
+                <TextBox Header="Safety margin (%)" Text="10" Width="200" HorizontalAlignment="Left"
+                         AutomationProperties.Name="Safety margin in percent"
+                         AutomationProperties.HelpText="Extra margin added to the string lengths, in percent." />
+            </StackPanel>
+
+            <StackPanel Spacing="12">
+                <TextBlock Text="Machine files" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock Text="The steps for winding heads, CNC machines and other software."
+                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                <CheckBox Content="Weaving G-code" AutomationProperties.Name="Weaving G-code" />
+                <CheckBox Content="Structured SVG" AutomationProperties.Name="Structured SVG" />
+                <CheckBox Content="Machine JSON" AutomationProperties.Name="Machine JSON" />
+                <CheckBox Content="Machine CSV" AutomationProperties.Name="Machine CSV" />
+                <TextBox Header="Feed rate" Text="1000" Width="200" HorizontalAlignment="Left"
+                         AutomationProperties.Name="Feed rate"
+                         AutomationProperties.HelpText="Speed of the head in the weaving G-code." />
+                <Button Content="Export selected files…" AutomationProperties.Name="Export selected"
+                        AutomationProperties.HelpText="Exports the files checked above." HorizontalAlignment="Left" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
