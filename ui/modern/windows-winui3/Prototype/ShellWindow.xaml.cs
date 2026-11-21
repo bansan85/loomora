@@ -21,13 +21,15 @@ public sealed partial class ShellWindow : Window
     // Raised when the theme changes, so that the open secondary windows follow it.
     public static event Action<ElementTheme>? ThemeChanged;
 
-    // The Spools icon: a spool with a white thread. A PathIcon has one colour, so it is an SVG, loaded from memory
-    // (the app is unpackaged: no Assets folder). The flanges and the outline are mid-grey, so it reads on both themes.
+    // The Spools icon: the same drawing as the spool of the Spools page (SpoolIcon.xaml), as an SVG loaded from memory
+    // (the app is unpackaged: no Assets folder). The thread is transparent, with vertical lines for the wound string.
+    // Mid-grey instead of the theme colour, so it reads on both themes.
     private const string SpoolSvg =
-        "<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'>" +
-        "<rect x='1' y='3' width='2' height='14' rx='0.5' fill='#8A8A8A'/>" +
-        "<rect x='17' y='3' width='2' height='14' rx='0.5' fill='#8A8A8A'/>" +
-        "<rect x='3' y='6' width='14' height='8' fill='#FFFFFF' stroke='#5C5C5C' stroke-width='1'/>" +
+        "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'>" +
+        "<rect x='10' y='14' width='28' height='20' rx='2' fill='none' stroke='#8A8A8A' stroke-width='1.6'/>" +
+        "<path d='M16 14V34M22 14V34M28 14V34M34 14V34' stroke='#8A8A8A' stroke-width='1.6' stroke-opacity='0.5'/>" +
+        "<rect x='4' y='8' width='6' height='32' rx='2' fill='#8A8A8A'/>" +
+        "<rect x='38' y='8' width='6' height='32' rx='2' fill='#8A8A8A'/>" +
         "</svg>";
 
     public ShellWindow()
