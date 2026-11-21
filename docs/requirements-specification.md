@@ -4,8 +4,8 @@ Universal String Art software (the art of stretched string).
 
 | | |
 |---|---|
-| Version | V6.7 — augmented-reality nail placement (§8.4, Annex B); V6.6 — `.loomora` format rewritten from spec 002 (Annex B); V6.5 was the update after the phase 0 probe (changes and sources in Annex B); V6.4 was the consolidation of versions V1 to V5 (Gemini export "String Art Requirements Document") + the decisions of §16.1; native interface per platform, themes, non-flat supports (3D, meshes) |
-| Date | 2026-11-20 (V6.6: 2026-11-17; V6.5: 2026-11-15; V6.4: 2026-11-11) |
+| Version | V6.8 — image import with a minimal edit, editing window for each job (§4), inputs and computation separated in the interface (§12); V6.7 — augmented-reality nail placement (§8.4, Annex B); V6.6 — `.loomora` format rewritten from spec 002 (Annex B); V6.5 was the update after the phase 0 probe (changes and sources in Annex B); V6.4 was the consolidation of versions V1 to V5 (Gemini export "String Art Requirements Document") + the decisions of §16.1; native interface per platform, themes, non-flat supports (3D, meshes) |
+| Date | 2026-11-21 (V6.7: 2026-11-20; V6.6: 2026-11-17; V6.5: 2026-11-15; V6.4: 2026-11-11) |
 | Status | Draft to be validated; the phase 0 probe settled only the points listed in Annex B, **every other technical choice stays provisional until the phase 0 PoC (§15.1)**; points still open in §16.2 |
 | Convention | **[P0]** essential · **[P1]** major · **[P2]** optional / V2 of the product. Unmarked: P1. |
 
@@ -322,14 +322,23 @@ Priorities: the complete feature is **[P2]**, after the MVP. However, the **data
 
 ---
 
-## 4. Source image handling **[P0]**
+## 4. Image handling **[P0]**
 
+### 4.1 Import **[P0]**
+
+- The images page only imports images and lists the images of the project. It edits nothing.
 - Import of PNG, JPG, WebP (other formats if possible).
-- Cropping with a circular or rectangular centering tool on the area of interest (face…).
-- Adjustments: brightness, contrast, gamma curve (to emphasize key dark areas), light Gaussian blur (noise), grayscale conversion, thresholding.
-- Automatic grayscale inversion: a dark string on a light support darkens; the error target image is therefore the inverse of the visual image (depending on the support color).
-- **Image type detection** (100% opaque black/white flat areas vs. photo with shades) to suggest the suitable computation mode (§5), which the user can change.
+- Before the definitive import, a dedicated window offers a minimal edit: rotation by quarter turns, mirror (horizontal and vertical), zoom and a free or square crop, with a reset. Cancelling the window imports nothing; confirming adds the edited image to the project. The imported image is the edited one; no later edit changes it.
+- **Image type detection** (100% opaque black/white flat areas vs. photo with shades) at import, to suggest the suitable computation mode (§5), which the user can change in the computation.
 - Images never leave the device by default (§13).
+
+### 4.2 Editing for a job **[P0]**
+
+- The computation (§12) opens, for the chosen image, a dedicated window. It offers the same minimal edit as the import (rotation, mirror, zoom, crop), plus the settings that adapt the image to the support and to the wish of the person:
+  - fit to the support: a circular or rectangular centering tool on the area of interest (face…), and the centring (on the subject, on the frame or manual). The outline of the chosen support is drawn over the image;
+  - adjustments: brightness, contrast, gamma curve (to emphasize key dark areas), light Gaussian blur (noise), grayscale conversion, thresholding;
+  - automatic grayscale inversion: a dark string on a light support darkens; the error target image is therefore the inverse of the visual image (depending on the support color).
+- These settings belong to the job. They are kept with the job until it is computed, then with the parameters of the result (§9.1). They never change the imported image.
 
 ---
 
@@ -679,12 +688,17 @@ The application must be translatable into **any language**.
 ## 12. Interface and user flow
 
 ```
-1. Preparation          2. Computation        3. Fabrication         4. Tracking
- - Image + cropping →    - CPU/GPU engine  →   - PDF/CNC export  →   - Player
- - Shape / exclusions    - Algorithm           - Printing             - Persistence
- - Nails (auto/import)   - Live preview        - BLE/QR transfer      - Unweaving
-                                               - AR nail placing
+1. Inputs               2. Computation        3. Fabrication         4. Tracking
+ - Images (import,       - Job: image, its   - PDF/CNC export  →   - Player
+   minimal edit)           edit (§4.2),      - Printing             - Persistence
+ - Supports, exclusions    support, nail     - BLE/QR transfer      - Unweaving
+ - Nail layouts            layout, spools  - AR nail placing
+   (auto / import)       - CPU/GPU engine  →
+ - Spools                - Algorithm
+                         - Live preview
 ```
+
+The inputs (images, supports, nail layouts, spools) are data only: they are entered once and reused by any number of jobs. The computation (job) combines them and generates the string path; a nail layout is always used with the support it belongs to.
 
 Main editing screen ("split screen"):
 - **Left**: source image and processed target image.
@@ -931,6 +945,7 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 
 | Date | Version | Change | Source |
 |---|---|---|---|
+| 2026-11-21 | V6.8 | Image handling split in two: §4.1 import (the images page only imports; a dedicated window gives a minimal edit before the definitive import: rotation, mirror, zoom, crop); §4.2 editing for a job (same tools plus fit to the support, centring and adjustments, kept with the job, never changing the imported image); §12 flow: inputs (images, supports, nail layouts, spools) separated from the computation (job) | Owner request 2026-11-21 (WinUI prototype, pages Images and Computation) |
 | 2026-11-15 | V6.5 | Backend language: Rust, Cargo, `cbindgen` and UniFFI abandoned, one C++11 backend behind a handwritten C API; reading note, §2.1 column "Backend toolchain", §2.1.1 first sentence and 32-bit constraint, §2.2, §2.2.1, §14, §15.1.4 reading | Spec Clarifications 2026-11-12 (second session); ADR 0001, ADR 0011; spike S6 |
 | 2026-11-15 | V6.5 | Windows legacy: Windows XP SP3 and MFC replaced by Windows 2000 (validated build 2195, no service pack) and plain Win32 built with MinGW-w64; XP by inference; end-of-life warning; §2.1, §2.1.2, §2.2.1, §3.6.9, §14, §15 phase 7, §15.1.5, §16.1 no. 1, 8 and 14 | Spec Clarifications 2026-11-12 (third session) and 2026-11-15; ADR 0009, ADR 0012; verdict `windows-2000-x86-legacy`; spike S1; report section 2 |
 | 2026-11-15 | V6.5 | Windows modern: Windows 10 raised to version 1809, framework-dependent runtime requirement; §2.1, §2.2.1, §16.1 no. 8 | Research R6; deliverable `windows-11-x64-modern`; verdict `windows-11-x64-modern`; spike S8 |
