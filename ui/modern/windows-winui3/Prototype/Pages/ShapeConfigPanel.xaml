@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Loomora.WinUI.Prototype.Pages.ShapeConfigPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    AutomationProperties.Name="Shape configuration">
+
+    <!-- The shape fields of a support, copied from the 2D editor of the supports page. Only the fields of the chosen
+         shape show. The text below them gives the values the shape is drawn with, from the sizes above. -->
+    <StackPanel Spacing="24">
+        <ComboBox x:Name="ShapeBox" Header="Shape" SelectedIndex="0" MinWidth="240"
+                  HorizontalAlignment="Left" SelectionChanged="Shape_SelectionChanged"
+                  AutomationProperties.Name="Shape">
+            <ComboBoxItem Content="Circle" />
+            <ComboBoxItem Content="Ellipse" />
+            <ComboBoxItem Content="Rectangle" />
+            <ComboBoxItem Content="Square" />
+            <ComboBoxItem Content="Regular polygon" />
+            <ComboBoxItem Content="Heart" />
+            <ComboBoxItem Content="Drop" />
+            <ComboBoxItem Content="Star" />
+            <ComboBoxItem Content="Clover" />
+            <ComboBoxItem Content="Crescent moon" />
+            <ComboBoxItem Content="Free silhouette" />
+        </ComboBox>
+
+        <TextBlock x:Name="FreeShapeHint" Visibility="Collapsed" Style="{StaticResource Hint}"
+                   Text="Import an SVG file in the page that uses this panel." TextWrapping="Wrap"
+                   AutomationProperties.Name="Free silhouette hint" />
+
+        <StackPanel x:Name="SizePanel" Orientation="Horizontal" Spacing="16">
+            <NumberBox x:Name="WidthBox" Header="Width (mm)" Value="200" Minimum="10" Maximum="2000"
+                       SpinButtonPlacementMode="Compact" Width="160"
+                       ValueChanged="Size_ValueChanged" AutomationProperties.Name="Width (mm)" />
+            <NumberBox x:Name="HeightBox" Header="Height (mm)" Value="200" Minimum="10" Maximum="2000"
+                       SpinButtonPlacementMode="Compact" Width="160"
+                       ValueChanged="Size_ValueChanged" AutomationProperties.Name="Height (mm)" />
+        </StackPanel>
+
+        <StackPanel Spacing="16">
+            <NumberBox x:Name="SidesBox" Header="Sides (3 to 12)" Value="5" Minimum="3" Maximum="12"
+                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Sides" />
+            <NumberBox x:Name="PointsBox" Header="Points (4 to 12)" Value="5" Minimum="4" Maximum="12"
+                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Points" />
+            <NumberBox x:Name="InnerBox" Header="Inner radius (% of the outer radius)" Value="50" Minimum="1" Maximum="99"
+                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner radius (%)" />
+            <NumberBox x:Name="PetalsBox" Header="Petals k (3, 4 or 5)" Value="3" Minimum="3" Maximum="5"
+                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals k" />
+            <ComboBox x:Name="CurveBox" Header="Curve" SelectedIndex="0" MinWidth="160" HorizontalAlignment="Left"
+                      SelectionChanged="Detail_SelectionChanged" AutomationProperties.Name="Curve">
+                <ComboBoxItem Content="cos(kθ)" />
+                <ComboBoxItem Content="sin(kθ)" />
+            </ComboBox>
+            <NumberBox x:Name="CrescentBox" Header="Inner circle radius (% of the outer radius)" Value="80" Minimum="10" Maximum="100"
+                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner circle radius (%)" />
+            <NumberBox x:Name="OffsetBox" Header="Offset of the inner circle (% of the outer radius)" Value="50" Minimum="0" Maximum="100"
+                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Offset of the inner circle (%)" />
+            <NumberBox x:Name="CornerBox" Header="Corner radius (% of the shorter side)" Value="0" Minimum="0" Maximum="50"
+                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Corner radius (%)" />
+            <NumberBox x:Name="ExponentBox" Header="Exponent m" Value="1" Minimum="0.5" Maximum="4" SmallChange="0.1"
+                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                       ValueChanged="Exponent_ValueChanged" AutomationProperties.Name="Exponent m" />
+            <TextBlock x:Name="DetailsHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                       AutomationProperties.Name="Shape details" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>
