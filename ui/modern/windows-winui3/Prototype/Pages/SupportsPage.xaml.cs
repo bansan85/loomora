@@ -100,7 +100,7 @@ public sealed partial class SupportsPage : Page
     }
 
     // Saves the name, the shape, the SVG file and the zones of the support. A 3D support keeps its planned settings.
-    private void SaveSupport_Click(object sender, RoutedEventArgs e)
+    private async void SaveSupport_Click(object sender, RoutedEventArgs e)
     {
         SupportItem? previous = _editing;
         bool is3D = previous?.Is3D ?? false;
@@ -111,12 +111,18 @@ public sealed partial class SupportsPage : Page
         SupportItem saved = new SupportItem(name, is3D, spec, spec.Shape == FreeSilhouette ? _svgName : null,
             _zones.Select(zone => zone.Copy()).ToList());
 
+        // Changing a support that results were computed from asks first: those results are then deleted.
+        if (previous != null && !await ProjectState.ConfirmDependentResultsAsync(XamlRoot,
+                "Changing the support \"" + previous.Name + "\"", SupportResults.CountUsing(previous)))
+            return;
+
         int index = IndexOf(previous);
         if (index >= 0)
             _supports[index] = saved;
         else
             _supports.Add(saved);
         _editing = saved;
+        ProjectState.MarkDirty();
         EditorTitle.Text = saved.Name;
         RemoveButton.Visibility = Visibility.Visible;
         SaveButton.Content = "Save changes";
@@ -133,10 +139,15 @@ public sealed partial class SupportsPage : Page
             "The support \"" + support.Name + "\" and its exclusion zones are removed from the project.", "Remove");
         if (!accepted)
             return;
+        if (!await ProjectState.ConfirmDependentResultsAsync(XamlRoot,
+                "Removing the support \"" + support.Name + "\"", SupportResults.CountUsing(support)))
+            return;
+
         int index = IndexOf(support);
         if (index >= 0)
             _supports.RemoveAt(index);
         _editing = null;
+        ProjectState.MarkDirty();
         ShowList();
     }
 

@@ -103,6 +103,17 @@ internal sealed class ZoneItem : INotifyPropertyChanged
     }
 }
 
+// The results computed from a support. SampleData does not link a result to a support (a PathRow only holds a summary
+// text), so no result depends on a support yet: the count is 0 and nothing is asked before a change. A result that
+// records the support it was computed from is counted here.
+internal static class SupportResults
+{
+    public static int CountUsing(SupportItem support)
+    {
+        return 0;
+    }
+}
+
 internal static class SupportText
 {
     // A length in mm, without its unit: 200, 12.5, -3.
