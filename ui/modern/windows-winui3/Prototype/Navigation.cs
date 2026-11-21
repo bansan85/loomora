@@ -1,4 +1,4 @@
-// Navigation model of the prototype: the three parts, the 12 sections and their pages.
+// Navigation model of the prototype: the three parts, the 11 sections and their pages.
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Prototype.Pages;
@@ -48,11 +48,10 @@ internal static class Navigation
         new Section("layouts", "Nail layouts", Inputs, false, typeof(LayoutsPage)),
         new Section("spools", "Spools", Inputs, false, typeof(SpoolsPage)),
         new Section("compute", "Computation", Computation, false, typeof(ComputePage)),
-        new Section("results", "Results", Realisation, false, typeof(ResultsPage)),
-        new Section("export", "Export and print", Realisation, false, typeof(ExportPage)),
-        new Section("ar", "Augmented reality (planned)", Realisation, true, typeof(ArPage)),
-        new Section("transfer", "Transfer", Realisation, false, typeof(TransferPage)),
         new Section("workshop", "Workshop", Realisation, false, typeof(WorkshopPage)),
+        new Section("positioning", "Nail positioning", Realisation, false, typeof(PositioningPage)),
+        new Section("pathexport", "Path export", Realisation, false, typeof(PathExportPage)),
+        new Section("transfer", "Transfer", Realisation, false, typeof(TransferPage)),
         new Section("settings", "Settings", null, false, typeof(SettingsPage)),
     };
 

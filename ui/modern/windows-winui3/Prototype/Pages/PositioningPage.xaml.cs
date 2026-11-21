@@ -3,12 +3,13 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-public sealed partial class ArPage : Page
+public sealed partial class PositioningPage : Page
 {
-    public ArPage()
+    public PositioningPage()
     {
         InitializeComponent();
         Notice.WireAll(this);
+        PrinterBox.ItemsSource = SampleData.Printers;
     }
 
     // The session has its own window, which shows its own notices.

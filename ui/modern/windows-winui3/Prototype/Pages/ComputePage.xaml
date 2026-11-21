@@ -318,17 +318,41 @@
                                           AutomationProperties.Name="Weaving strategy"
                                           AutomationProperties.HelpText="Chooses the order in which the spools are woven.">
                                 <RadioButton AutomationProperties.Name="Sequential">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                        <TextBlock Text="One colour after another. Fewer string changes."
-                                                   Style="{StaticResource Hint}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <!-- One colour after another: the first half black, then white. -->
+                                        <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <Canvas Width="40" Height="40">
+                                                <Rectangle Canvas.Left="0" Width="20" Height="40" Fill="#1E1E1E" />
+                                                <Rectangle Canvas.Left="20" Width="20" Height="40" Fill="#F4F4F0" />
+                                            </Canvas>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="One colour after another. Fewer string changes."
+                                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </RadioButton>
                                 <RadioButton AutomationProperties.Name="Interleaved">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="Interleaved" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                        <TextBlock Text="Colours mixed step by step. Smoother gradients, more spool changes."
-                                                   Style="{StaticResource Hint}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <!-- Colours mixed step by step: thin stripes alternate. -->
+                                        <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                            <Canvas Width="40" Height="40">
+                                                <Rectangle Canvas.Left="0" Width="5" Height="40" Fill="#1E1E1E" />
+                                                <Rectangle Canvas.Left="5" Width="5" Height="40" Fill="#F4F4F0" />
+                                                <Rectangle Canvas.Left="10" Width="5" Height="40" Fill="#1E1E1E" />
+                                                <Rectangle Canvas.Left="15" Width="5" Height="40" Fill="#F4F4F0" />
+                                                <Rectangle Canvas.Left="20" Width="5" Height="40" Fill="#1E1E1E" />
+                                                <Rectangle Canvas.Left="25" Width="5" Height="40" Fill="#F4F4F0" />
+                                                <Rectangle Canvas.Left="30" Width="5" Height="40" Fill="#1E1E1E" />
+                                                <Rectangle Canvas.Left="35" Width="5" Height="40" Fill="#F4F4F0" />
+                                            </Canvas>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Interleaved" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                            <TextBlock Text="Colours mixed step by step. Smoother gradients, more spool changes."
+                                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                        </StackPanel>
                                     </StackPanel>
                                 </RadioButton>
                             </RadioButtons>
@@ -337,9 +361,32 @@
                                       AutomationProperties.HelpText="Computes both orders, to compare them." />
                             <ComboBox Header="Support colour" SelectedIndex="0" MinWidth="240" HorizontalAlignment="Left"
                                       AutomationProperties.Name="Support colour">
-                                <ComboBoxItem Content="Black" />
-                                <ComboBoxItem Content="White" />
-                                <ComboBoxItem Content="Coloured" />
+                                <ComboBoxItem AutomationProperties.Name="Black">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Ellipse Width="14" Height="14" Fill="#1E1E1E" Stroke="{ThemeResource CardStrokeColorDefaultBrush}" StrokeThickness="1" />
+                                        <TextBlock Text="Black" />
+                                    </StackPanel>
+                                </ComboBoxItem>
+                                <ComboBoxItem AutomationProperties.Name="White">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Ellipse Width="14" Height="14" Fill="#F4F4F0" Stroke="{ThemeResource CardStrokeColorDefaultBrush}" StrokeThickness="1" />
+                                        <TextBlock Text="White" />
+                                    </StackPanel>
+                                </ComboBoxItem>
+                                <ComboBoxItem AutomationProperties.Name="Coloured">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <Ellipse Width="14" Height="14" Stroke="{ThemeResource CardStrokeColorDefaultBrush}" StrokeThickness="1">
+                                            <Ellipse.Fill>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#1FA8D6" Offset="0" />
+                                                    <GradientStop Color="#D6236B" Offset="0.5" />
+                                                    <GradientStop Color="#F2C230" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Ellipse.Fill>
+                                        </Ellipse>
+                                        <TextBlock Text="Coloured" />
+                                    </StackPanel>
+                                </ComboBoxItem>
                             </ComboBox>
                         </StackPanel>
                     </Expander>

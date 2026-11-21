@@ -11,7 +11,7 @@ public sealed partial class ProjectPage : Page
         RecentList.ItemsSource = SampleData.RecentProjects;
         SummaryText.Text = "This project holds " + Count(SampleData.Images.Count, "image") + ", "
             + Count(SampleData.SupportRows.Count, "support") + ", " + Count(SampleData.LayoutRows.Count, "nail layout")
-            + ", " + Count(SampleData.Spools.Count, "spool") + " and " + Count(SampleData.Results, "result") + ".";
+            + ", " + Count(SampleData.Spools.Count, "spool") + " and " + Count(SampleData.PathRows.Count, "result") + ".";
         Notice.WireAll(this);
     }
 
@@ -36,9 +36,14 @@ public sealed partial class ProjectPage : Page
         Result1Check.IsEnabled = true;
     }
 
-    private void OpenExport_Click(object sender, RoutedEventArgs e)
+    private void OpenPositioning_Click(object sender, RoutedEventArgs e)
     {
-        ShellWindow.Current?.ShowSection("export");
+        ShellWindow.Current?.ShowSection("positioning");
+    }
+
+    private void OpenPathExport_Click(object sender, RoutedEventArgs e)
+    {
+        ShellWindow.Current?.ShowSection("pathexport");
     }
 
     private void OpenTransfer_Click(object sender, RoutedEventArgs e)

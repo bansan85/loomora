@@ -74,6 +74,12 @@ internal sealed record LayoutRow(
     }
 }
 
+// A path of the project: a computed result, followed in the workshop from step 1 up to Steps.
+internal sealed record PathRow(string Name, string Summary, int Steps, int Step)
+{
+    public string Progress => Step > 0 ? "Step " + Step + " of " + Steps : "Not started";
+}
+
 internal sealed record SpoolRow(string Name, string Colour, string Hex, double Diameter, int LengthM, string Domain)
 {
     public Brush Fill => Swatch.Of(Hex);
@@ -84,8 +90,6 @@ internal sealed record SpoolRow(string Name, string Colour, string Hex, double D
 internal static class SampleData
 {
     public const string Banner = "Sample data, not your project";
-
-    public const int Results = 1;
 
     public static readonly IReadOnlyList<string> RecentProjects = new[]
     {
@@ -144,15 +148,15 @@ internal static class SampleData
         new SpoolRow("Spool 3", "Cyan", "#1FA8D6", 0.3, 60, "Interior"),
     };
 
-    public const string ResultName = "Result 1";
-    public const string ResultRow = "Result 1: circle, 200 nails, 3000 lines, step 124 of 3000";
-    public const int ResultStep = 124;
-    public const int ResultSteps = 3000;
-    public const string ResultProgress = "step 124 of 3000";
+    // Paths of the project (results): one per computation. A path with a step above 0 is in progress.
+    public static readonly IReadOnlyList<PathRow> PathRows = new[]
+    {
+        new PathRow("Result 1", "Circle, 200 nails, 3000 lines", 3000, 124),
+        new PathRow("Result 2", "Heart, 250 nails, 2000 lines", 2000, 0),
+    };
 
-    // Player sequence: nail numbers of the first steps (the sequence then repeats up to 3000 steps).
+    // Player sequence: nail numbers of the first steps (the sequence then repeats). Sample only.
     public static readonly IReadOnlyList<int> PlayerSequence = new[] { 84, 154, 3, 89 };
-    public const string ActiveSpool = "Spool 1";
 
     public static readonly IReadOnlyList<string> BluetoothDevices = new[]
     {
