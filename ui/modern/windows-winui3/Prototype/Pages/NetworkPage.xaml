@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Loomora.WinUI.Prototype.Pages.NetworkPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Network" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Choose where the calculation runs: on this device, or on a remote server that computes in its place."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
+
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
+
+            <RadioButtons x:Name="LocationRadios" Header="Computation runs on" SelectedIndex="0"
+                          AutomationProperties.Name="Computation location">
+                <RadioButton Content="This device" AutomationProperties.Name="This device" />
+                <RadioButton Content="A remote server" AutomationProperties.Name="A remote server" />
+            </RadioButtons>
+
+            <!-- Only a remote server takes an address and a connection. -->
+            <StackPanel x:Name="RemotePanel" Spacing="20" Visibility="Collapsed">
+                <TextBox Header="Server address" PlaceholderText="Address of the server"
+                         Width="360" HorizontalAlignment="Left"
+                         AutomationProperties.Name="Server address"
+                         AutomationProperties.HelpText="Address of the remote server that makes the calculation." />
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Connect" Style="{StaticResource AccentButtonStyle}"
+                            AutomationProperties.Name="Connect"
+                            AutomationProperties.HelpText="Connects to the remote server." />
+                    <Button Content="Disconnect" IsEnabled="False"
+                            AutomationProperties.Name="Disconnect"
+                            AutomationProperties.HelpText="Disconnects from the remote server. Available once connected." />
+                </StackPanel>
+                <TextBlock Text="Not connected in this prototype." Style="{StaticResource Hint}" />
+
+                <ToggleSwitch Header="Encryption (TLS)" IsOn="False" IsEnabled="False"
+                              OnContent="On" OffContent="Off"
+                              AutomationProperties.Name="Remote TLS"
+                              AutomationProperties.HelpText="Encrypts the connection to the remote server." />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>
