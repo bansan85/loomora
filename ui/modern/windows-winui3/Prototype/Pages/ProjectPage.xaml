@@ -10,6 +10,17 @@
             <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
+
+        <!-- Recent project: a 48 px thumbnail of its drawing (a placeholder, since no picture file is read in this prototype). -->
+        <DataTemplate x:Key="RecentItemTemplate">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                    <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="{Binding}" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -39,6 +50,7 @@
                                AutomationProperties.HeadingLevel="Level2" />
                     <ListView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
                               ItemClick="RecentList_ItemClick"
+                              ItemTemplate="{StaticResource RecentItemTemplate}"
                               AutomationProperties.Name="Recent projects"
                               AutomationProperties.HelpText="Select a project to open it." />
                 </StackPanel>
