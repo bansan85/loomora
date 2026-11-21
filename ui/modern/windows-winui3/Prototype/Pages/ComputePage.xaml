@@ -23,7 +23,7 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Nail layout: the same drawing as its preview in Nail layouts (support outline and nails). -->
+        <!-- Nail layout: the same drawing as its preview in Nail layouts (its shape and its nails). -->
         <DataTemplate x:Key="LayoutItemTemplate">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
@@ -93,11 +93,19 @@
                                 AutomationProperties.Name="Edit image for this job"
                                 AutomationProperties.HelpText="Fits the image to the support and adjusts it. The imported image does not change." />
 
-                        <ComboBox x:Name="LayoutBox" Header="Nail layout" MinWidth="240" HorizontalAlignment="Stretch"
-                                  ItemTemplate="{StaticResource LayoutItemTemplate}" PlaceholderText="Choose a nail layout"
+                        <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Stretch"
+                                  DisplayMemberPath="Name"
+                                  SelectionChanged="SupportBox_SelectionChanged"
+                                  AutomationProperties.Name="Support of the job"
+                                  AutomationProperties.HelpText="The nail layout is placed on this support." />
+
+                        <!-- Fixed height: the box shows a 48 px thumbnail when closed and a shorter text when open, which moved the controls below. -->
+                        <ComboBox x:Name="LayoutBox" Header="Nail layout" MinWidth="240" Height="88" HorizontalAlignment="Stretch"
+                                  ItemTemplate="{StaticResource LayoutItemTemplate}"
+                                  PlaceholderText="Choose a nail layout"
                                   SelectionChanged="LayoutBox_SelectionChanged"
                                   AutomationProperties.Name="Nail layout of the job"
-                                  AutomationProperties.HelpText="The layout knows the support it sits on." />
+                                  AutomationProperties.HelpText="The nails of the layout are placed on the support above." />
 
                         <StackPanel Spacing="8">
                             <TextBlock Text="Spools" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -105,7 +113,9 @@
                                       ItemTemplate="{StaticResource SpoolPickTemplate}"
                                       SelectionChanged="SpoolPicker_SelectionChanged"
                                       AutomationProperties.Name="Spools of the job"
-                                      AutomationProperties.HelpText="Select the spools the strings are woven with." />
+                                      AutomationProperties.HelpText="Select the spools the strings are woven with.">
+                                <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                            </ListView>
                         </StackPanel>
 
                         <TextBlock x:Name="JobText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"

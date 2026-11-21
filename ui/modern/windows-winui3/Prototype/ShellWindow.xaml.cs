@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.System;
 
 namespace Loomora.WinUI.Prototype;
@@ -82,7 +83,8 @@ public sealed partial class ShellWindow : Window
         {
             System.Type? page = Navigation.PageTypeOf(tag);
             if (page != null)
-                ContentFrame.Navigate(page);
+                // No entrance animation: the page is shown at once (a Frame animation adds about 0.4 s to every switch).
+                ContentFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
             Nav.Header = Navigation.Find(tag)?.Title;
         }
     }

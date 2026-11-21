@@ -47,10 +47,10 @@ internal sealed record SupportRow(string Name, bool Is3D, string Shape, int Widt
     public PointCollection? Outline => ShapeOutline.Points(Shape, WidthMm, HeightMm, 48);
 }
 
-// A nail layout, placed on one support. Its exclusion zones and nails are edited in place.
+// A nail layout: its nails are placed in a frame of FrameMm × FrameMm, on its shape. The support it is
+// computed on is chosen in Computation, not here. Its exclusion zones and nails are edited in place.
 internal sealed record LayoutRow(
     string Name,
-    string Support,
     string Shape,
     int Count,
     string Placement,
@@ -58,20 +58,15 @@ internal sealed record LayoutRow(
     ObservableCollection<string> Zones,
     ObservableCollection<NailEntry> Nails)
 {
-    public string Summary => Support + ", " + Count + " nails";
+    public const int FrameMm = 200;
 
-    // Outline of the support the layout sits on, for the thumbnails.
-    public PointCollection? Outline => SampleData.SupportRows.FirstOrDefault(support => support.Name == Support)?.Outline;
+    public string Summary => Shape + ", " + Count + " nails";
 
-    // The nails on the support, for the thumbnails (the same drawing as the layout preview).
-    public Geometry? NailDots
-    {
-        get
-        {
-            SupportRow? support = SampleData.SupportRows.FirstOrDefault(candidate => candidate.Name == Support);
-            return support == null ? null : Previews.NailDots(support, Nails, 48);
-        }
-    }
+    // Outline of the shape, for the thumbnails.
+    public PointCollection? Outline => ShapeOutline.Points(Shape, FrameMm, FrameMm, 48);
+
+    // The nails in the frame, for the thumbnails (the same drawing as the layout preview).
+    public Geometry? NailDots => Previews.NailDots(FrameMm, FrameMm, Nails, 48);
 }
 
 // A path of the project: a computed result, followed in the workshop from step 1 up to Steps.
@@ -80,7 +75,7 @@ internal sealed record PathRow(string Name, string Summary, int Steps, int Step)
     public string Progress => Step > 0 ? "Step " + Step + " of " + Steps : "Not started";
 }
 
-internal sealed record SpoolRow(string Name, string Colour, string Hex, double Diameter, int LengthM, string Domain)
+internal sealed record SpoolRow(string Name, string Colour, string Hex, double Diameter, int LengthM)
 {
     public Brush Fill => Swatch.Of(Hex);
 
@@ -98,22 +93,15 @@ internal static class SampleData
         "Sample project: landscape",
     };
 
-    // 12 nails around a circle of 200 mm: id, x and y in mm, diameter in mm, type. Used by the AR session.
-    public static readonly IReadOnlyList<NailRow> Nails = new[]
-    {
-        new NailRow(1, 200, 100, 1.2, "Round"),
-        new NailRow(2, 187, 150, 1.2, "Round"),
-        new NailRow(3, 150, 187, 1.2, "Round"),
-        new NailRow(4, 100, 200, 1.2, "Round"),
-        new NailRow(5, 50, 187, 1.2, "Round"),
-        new NailRow(6, 13, 150, 1.2, "Round"),
-        new NailRow(7, 0, 100, 1.2, "Round"),
-        new NailRow(8, 13, 50, 1.2, "Round"),
-        new NailRow(9, 50, 13, 1.2, "Round"),
-        new NailRow(10, 100, 0, 1.2, "Round"),
-        new NailRow(11, 150, 13, 1.2, "Round"),
-        new NailRow(12, 187, 50, 1.2, "Round"),
-    };
+    // The 200 nails of the sample round frame (200 mm): nail 1 on the right, then counter-clockwise on the
+    // screen, evenly spaced on a circle of radius 100 mm centred at (100, 100). Used by the layouts, the AR session and the workshop.
+    public static readonly IReadOnlyList<NailRow> Nails = Enumerable.Range(1, 200)
+        .Select(id =>
+        {
+            double angle = 2 * Math.PI * (id - 1) / 200;
+            return new NailRow(id, (int)Math.Round(100 + 100 * Math.Cos(angle)), (int)Math.Round(100 + 100 * Math.Sin(angle)), 1.2, "Round");
+        })
+        .ToList();
 
     // Images of the project. Imports add to it for the session only (no file is written).
     public static readonly ObservableCollection<ImageRow> Images = new ObservableCollection<ImageRow>
@@ -129,23 +117,24 @@ internal static class SampleData
         new SupportRow("Box frame", true, "Box", 100, 100),
     };
 
-    public static readonly IReadOnlyList<LayoutRow> LayoutRows = new[]
+    // Mutable: a layout added in the editor joins the list (local state only, as the other edits).
+    public static readonly ObservableCollection<LayoutRow> LayoutRows = new(new[]
     {
         new LayoutRow(
-            "Round, 200 nails", "Round frame", "Circle", 200, "Evenly along the outline", 1.2,
+            "Round, 200 nails", "Circle", 200, "Evenly along the outline", 1.2,
             new ObservableCollection<string> { "Zone 1: circle, 30 mm, top", "Zone 2: rectangle, 20 by 10 mm, bottom" },
             new ObservableCollection<NailEntry>(Nails.Select(nail => new NailEntry(nail.Id, nail.X, nail.Y, "")))),
         new LayoutRow(
-            "Heart, 250 nails", "Heart frame", "Heart", 250, "Denser where the image is darker", 1.2,
+            "Heart, 250 nails", "Heart", 250, "Denser where the image is darker", 1.2,
             new ObservableCollection<string>(),
             new ObservableCollection<NailEntry>()),
-    };
+    });
 
     public static readonly IReadOnlyList<SpoolRow> Spools = new[]
     {
-        new SpoolRow("Spool 1", "Black", "#1E1E1E", 0.3, 120, "Exterior"),
-        new SpoolRow("Spool 2", "White", "#F4F4F0", 0.3, 80, "Exterior"),
-        new SpoolRow("Spool 3", "Cyan", "#1FA8D6", 0.3, 60, "Interior"),
+        new SpoolRow("Spool 1", "Black", "#1E1E1E", 0.3, 120),
+        new SpoolRow("Spool 2", "White", "#F4F4F0", 0.3, 80),
+        new SpoolRow("Spool 3", "Cyan", "#1FA8D6", 0.3, 60),
     };
 
     // Paths of the project (results): one per computation. A path with a step above 0 is in progress.

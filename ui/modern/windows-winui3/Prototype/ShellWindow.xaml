@@ -25,7 +25,12 @@
                 <NavigationViewItem Content="Images" Tag="images" Icon="Pictures" />
                 <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop" />
                 <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin" />
-                <NavigationViewItem Content="Spools" Tag="spools" Icon="Edit" />
+                <NavigationViewItem Content="Spools" Tag="spools">
+                    <!-- A spool: two flanges and the thread wound between them (20 × 20 units, follows the theme). -->
+                    <NavigationViewItem.Icon>
+                        <PathIcon Data="M1 3H3V17H1Z M17 3H19V17H17Z M3 6H17V14H3Z" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
 
                 <NavigationViewItemHeader Content="Computation" />
                 <NavigationViewItem Content="Network" Tag="network" Icon="Globe" />

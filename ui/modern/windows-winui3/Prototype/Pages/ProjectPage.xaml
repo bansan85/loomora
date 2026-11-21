@@ -52,7 +52,9 @@
                               ItemClick="RecentList_ItemClick"
                               ItemTemplate="{StaticResource RecentItemTemplate}"
                               AutomationProperties.Name="Recent projects"
-                              AutomationProperties.HelpText="Select a project to open it." />
+                              AutomationProperties.HelpText="Select a project to open it.">
+                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                    </ListView>
                 </StackPanel>
             </StackPanel>
 

@@ -79,7 +79,9 @@
                               ItemTemplate="{StaticResource SupportItemTemplate}"
                               ItemClick="SupportList_ItemClick"
                               AutomationProperties.Name="Supports of the project"
-                              AutomationProperties.HelpText="Select a support to edit its shape or its 3D settings." />
+                              AutomationProperties.HelpText="Select a support to edit its shape or its 3D settings.">
+                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                    </ListView>
 
                     <Button Content="Add support" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             HorizontalAlignment="Left" Click="AddSupport_Click"
@@ -128,16 +130,40 @@
                                        ValueChanged="Size_ValueChanged" AutomationProperties.Name="Height (mm)" />
                         </StackPanel>
 
-                        <Expander Header="Shape details" HorizontalAlignment="Stretch" AutomationProperties.Name="Shape details">
-                            <StackPanel Spacing="16">
-                                <TextBox Header="Sides" Text="5" Width="160" HorizontalAlignment="Left"
-                                         AutomationProperties.Name="Sides" />
-                                <TextBox Header="Inner radius (mm)" Text="40" Width="160" HorizontalAlignment="Left"
-                                         AutomationProperties.Name="Inner radius (mm)" />
-                                <TextBox Header="Outer radius (mm)" Text="80" Width="160" HorizontalAlignment="Left"
-                                         AutomationProperties.Name="Outer radius (mm)" />
-                            </StackPanel>
-                        </Expander>
+                        <!-- Only the fields of the chosen shape show, under the sizes. The text below them gives the
+                             values the shape is drawn with, from the sizes above. -->
+                        <StackPanel Spacing="16">
+                                <NumberBox x:Name="SidesBox" Header="Sides (3 to 12)" Value="5" Minimum="3" Maximum="12"
+                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Sides" />
+                                <NumberBox x:Name="PointsBox" Header="Points (4 to 12)" Value="5" Minimum="4" Maximum="12"
+                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Points" />
+                                <NumberBox x:Name="InnerBox" Header="Inner radius (% of the outer radius)" Value="50" Minimum="1" Maximum="99"
+                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner radius (%)" />
+                                <NumberBox x:Name="PetalsBox" Header="Petals k (3, 4 or 5)" Value="3" Minimum="3" Maximum="5"
+                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals k" />
+                                <ComboBox x:Name="CurveBox" Header="Curve" SelectedIndex="0" MinWidth="160" HorizontalAlignment="Left"
+                                          SelectionChanged="Detail_SelectionChanged" AutomationProperties.Name="Curve">
+                                    <ComboBoxItem Content="cos(kθ)" />
+                                    <ComboBoxItem Content="sin(kθ)" />
+                                </ComboBox>
+                                <NumberBox x:Name="CrescentBox" Header="Inner circle radius (% of the outer radius)" Value="80" Minimum="10" Maximum="100"
+                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner circle radius (%)" />
+                                <NumberBox x:Name="OffsetBox" Header="Offset of the inner circle (% of the outer radius)" Value="50" Minimum="0" Maximum="100"
+                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Offset of the inner circle (%)" />
+                                <NumberBox x:Name="CornerBox" Header="Corner radius (% of the shorter side)" Value="0" Minimum="0" Maximum="50"
+                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Corner radius (%)" />
+                                <NumberBox x:Name="ExponentBox" Header="Exponent m" Value="1" Minimum="0.5" Maximum="4" SmallChange="0.1"
+                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                           ValueChanged="Exponent_ValueChanged" AutomationProperties.Name="Exponent m" />
+                                <TextBlock x:Name="DetailsHint" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                        </StackPanel>
                     </StackPanel>
 
                     <StackPanel x:Name="Shape3DPanel" Spacing="24" Visibility="Collapsed">
@@ -152,13 +178,6 @@
                             <RadioButtons.Items>
                                 <x:String>Exterior</x:String>
                                 <x:String>Interior</x:String>
-                            </RadioButtons.Items>
-                        </RadioButtons>
-                        <RadioButtons Header="String domain" SelectedIndex="0" IsEnabled="False" AutomationProperties.Name="String domain">
-                            <RadioButtons.Items>
-                                <x:String>Exterior</x:String>
-                                <x:String>Interior</x:String>
-                                <x:String>Both</x:String>
                             </RadioButtons.Items>
                         </RadioButtons>
                         <Button Content="Import mesh…" IsEnabled="False" AutomationProperties.Name="Import mesh"

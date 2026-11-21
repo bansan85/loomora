@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Loomora.WinUI.Prototype.SpoolIcon"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- A spool seen from the side, in 48 × 48 units (an SVG-style drawing, as vector paths). The flanges and the
+         winding take the text colours of the theme, so the drawing reads in light and in dark; the thread takes
+         the colour of the spool. -->
+    <Viewbox>
+        <Canvas Width="48" Height="48">
+            <Rectangle Canvas.Left="10" Canvas.Top="14" Width="28" Height="20" RadiusX="2" RadiusY="2"
+                       Fill="{x:Bind Thread, Mode=OneWay}"
+                       Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="0.8" />
+            <Path Data="M 16 14 V 34 M 22 14 V 34 M 28 14 V 34 M 34 14 V 34"
+                  Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="0.8" Opacity="0.5" />
+            <Rectangle Canvas.Left="4" Canvas.Top="8" Width="6" Height="32" RadiusX="2" RadiusY="2"
+                       Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Rectangle Canvas.Left="38" Canvas.Top="8" Width="6" Height="32" RadiusX="2" RadiusY="2"
+                       Fill="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Canvas>
+    </Viewbox>
+</UserControl>

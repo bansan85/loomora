@@ -97,8 +97,22 @@
 
                 <TextBox Header="Scale (%)" Text="100" Width="200" HorizontalAlignment="Left"
                          AutomationProperties.Name="Scale in percent" />
-                <CheckBox Content="Enlarge the template" AutomationProperties.Name="Enlarge the template"
-                          AutomationProperties.HelpText="Enlarges the template to fill the page." />
+                <StackPanel Spacing="8">
+                    <CheckBox Content="Enlarge the template" AutomationProperties.Name="Enlarge the template"
+                              AutomationProperties.HelpText="Enlarges the template to fill the page." />
+                    <StackPanel Orientation="Horizontal" Spacing="16" Margin="30,0,0,0">
+                        <!-- Miniature: off, the template keeps its scale (a small square on the page); on, it fills the page. -->
+                        <Canvas Width="128" Height="56" AutomationProperties.Name="Miniature: enlarge the template">
+                            <Rectangle Canvas.Left="2" Canvas.Top="4" Width="40" Height="48" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
+                            <Rectangle Canvas.Left="12" Canvas.Top="18" Width="18" Height="18" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                            <Path Data="M 50 28 H 74 M 66 20 L 74 28 L 66 36" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1.5" />
+                            <Rectangle Canvas.Left="84" Canvas.Top="4" Width="40" Height="48" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
+                            <Rectangle Canvas.Left="87" Canvas.Top="7" Width="34" Height="42" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                        </Canvas>
+                        <TextBlock Text="Off: the template keeps the scale above, 100 % being the real size. On: it grows to fill the page."
+                                   Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="360" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
                 <ComboBox Header="Tiling" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
                           AutomationProperties.Name="Tiling paper size"
                           AutomationProperties.HelpText="Paper size of each tile of the template.">
@@ -107,8 +121,21 @@
                 </ComboBox>
                 <TextBox Header="Overlap (mm)" Text="5" Width="200" HorizontalAlignment="Left"
                          AutomationProperties.Name="Overlap in millimetres" />
-                <CheckBox Content="Registration marks" AutomationProperties.Name="Registration marks"
-                          AutomationProperties.HelpText="Adds marks to align the tiles when they are glued together." />
+                <StackPanel Spacing="8">
+                    <CheckBox Content="Registration marks" AutomationProperties.Name="Registration marks"
+                              AutomationProperties.HelpText="Adds marks to align the tiles when they are glued together." />
+                    <StackPanel Orientation="Horizontal" Spacing="16" Margin="30,0,0,0">
+                        <!-- Miniature: two tiles overlapping on a band; a cross marks where they must line up. -->
+                        <Canvas Width="116" Height="56" AutomationProperties.Name="Miniature: registration marks">
+                            <Rectangle Canvas.Left="4" Canvas.Top="6" Width="56" Height="44" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
+                            <Rectangle Canvas.Left="52" Canvas.Top="6" Width="56" Height="44" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
+                            <Rectangle Canvas.Left="52" Canvas.Top="6" Width="8" Height="44" Fill="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0.25" />
+                            <Path Data="M 52 12 H 60 M 56 8 V 16 M 52 44 H 60 M 56 40 V 48" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="1.5" />
+                        </Canvas>
+                        <TextBlock Text="A cross is printed where two tiles overlap. Put the crosses on top of each other to glue the tiles straight."
+                                   Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="360" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
 
                 <Button x:Name="TemplateButton" Content="Export PDF…" Style="{StaticResource AccentButtonStyle}"
                         HorizontalAlignment="Left" />
