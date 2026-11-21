@@ -27,10 +27,10 @@ public sealed partial class ShellWindow : Window
     // whole pixels, so the lines stay sharp at the size of the navigation icons.
     private const string SpoolSvg =
         "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'>" +
-        "<rect x='0' y='1' width='2' height='14' fill='#8A8A8A'/>" +
-        "<rect x='14' y='1' width='2' height='14' fill='#8A8A8A'/>" +
-        "<rect x='2.5' y='4.5' width='11' height='7' fill='none' stroke='#8A8A8A' stroke-width='1'/>" +
-        "<path d='M5.5 4.5V11.5M8.5 4.5V11.5M11.5 4.5V11.5' stroke='#8A8A8A' stroke-width='1' stroke-opacity='0.5'/>" +
+        "<rect x='0' y='1' width='2' height='14' fill='#1A1A1A'/>" +
+        "<rect x='14' y='1' width='2' height='14' fill='#1A1A1A'/>" +
+        "<rect x='2.5' y='4.5' width='11' height='7' fill='none' stroke='#1A1A1A' stroke-width='1'/>" +
+        "<path d='M5.5 4.5V11.5M8.5 4.5V11.5M11.5 4.5V11.5' stroke='#1A1A1A' stroke-width='1'/>" +
         "</svg>";
 
     public ShellWindow()
