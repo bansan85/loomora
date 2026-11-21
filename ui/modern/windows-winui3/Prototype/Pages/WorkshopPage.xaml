@@ -148,6 +148,13 @@
                                AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
 
+                <!-- The thread used so far, from the first nail to the current one, out of the whole result. -->
+                <StackPanel Spacing="4">
+                    <ProgressBar x:Name="LengthProgress" Minimum="0" Value="0" Height="3"
+                                 AutomationProperties.Name="Length of string consumed" />
+                    <TextBlock x:Name="LengthText" Style="{StaticResource Hint}" />
+                </StackPanel>
+
                 <VariableSizedWrapGrid Orientation="Horizontal">
                     <Button x:Name="PreviousButton" Content="Previous nail" Tag="window" Margin="0,0,8,8"
                             AutomationProperties.Name="Previous nail" Click="PreviousButton_Click" />
@@ -162,6 +169,24 @@
                 </VariableSizedWrapGrid>
 
                 <TextBlock x:Name="RepeatText" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" />
+
+                <!-- Bookmarks of the current result: a step kept to come back to, one click moves to it. -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Bookmarks" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <Button x:Name="AddBookmarkButton" Content="Add bookmark" Tag="window" HorizontalAlignment="Left"
+                            AutomationProperties.Name="Add bookmark at the current step" Click="AddBookmark_Click" />
+                    <TextBlock x:Name="BookmarkStatus" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="NoBookmarksText" Text="No bookmark yet." Style="{StaticResource Hint}" />
+                    <ListView x:Name="BookmarkList" SelectionMode="None" IsItemClickEnabled="True" MaxHeight="200"
+                              ItemClick="BookmarkList_ItemClick" AutomationProperties.Name="Bookmarks">
+                        <ListView.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}" Margin="0,8" />
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                    </ListView>
+                </StackPanel>
 
                 <Expander Header="Mode and pace" HorizontalAlignment="Stretch" AutomationProperties.Name="Mode and pace">
                     <StackPanel Spacing="20">

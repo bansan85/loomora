@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -74,8 +75,44 @@ public sealed partial class WorkshopPage : Page
         _path = path;
         _step = step;
         RepeatText.Text = string.Empty;
+        BookmarkStatus.Text = string.Empty;
+        RefreshBookmarks();
         UpdatePlayer();
         ShowPlayer();
+    }
+
+    // Bookmarks of the open result, as a list: one click moves to the step.
+    private void RefreshBookmarks()
+    {
+        if (_path == null)
+            return;
+        BookmarkList.ItemsSource = _path.Bookmarks.Select(step => new WorkshopBookmark(step)).ToList();
+        NoBookmarksText.Visibility = _path.Bookmarks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Stores the current step. A step is bookmarked once.
+    private void AddBookmark_Click(object sender, RoutedEventArgs e)
+    {
+        if (_path == null)
+            return;
+        if (_path.Bookmarks.Contains(_step))
+        {
+            BookmarkStatus.Text = "Step " + _step + " is already bookmarked.";
+            return;
+        }
+        _path.Bookmarks.Add(_step);
+        _path.Bookmarks.Sort();
+        BookmarkStatus.Text = "Bookmark added at step " + _step + ".";
+        RefreshBookmarks();
+    }
+
+    private void BookmarkList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (_path == null || e.ClickedItem is not WorkshopBookmark bookmark)
+            return;
+        _step = bookmark.Step;
+        BookmarkStatus.Text = "Moved to the bookmark at step " + _step + ".";
+        UpdatePlayer();
     }
 
     // Back to the paths: the step reached is kept, so the result stays in progress.
@@ -183,6 +220,12 @@ public sealed partial class WorkshopPage : Page
         StepProgress.Maximum = _path.Steps;
         StepProgress.Value = _step;
         StepText.Text = "Step " + _step + " of " + _path.Steps;
+        double used = WorkshopSample.UsedMetres(_step);
+        double total = WorkshopSample.UsedMetres(_path.Steps);
+        LengthProgress.Maximum = total;
+        LengthProgress.Value = used;
+        LengthText.Text = "Used: " + used.ToString("0.0", CultureInfo.InvariantCulture) + " m of "
+            + total.ToString("0.0", CultureInfo.InvariantCulture) + " m";
         PreviousButton.IsEnabled = _step > 1;
         NextButton.IsEnabled = _step < _path.Steps;
     }
