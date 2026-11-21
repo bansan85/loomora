@@ -14,16 +14,13 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="32" MaxWidth="720" HorizontalAlignment="Left">
-            <StackPanel Spacing="4">
-                <TextBlock Text="Start a new project, or open one you saved."
-                           Style="{StaticResource Lead}" />
-            </StackPanel>
+            <TextBlock Text="Start a new project, or open one you saved." Style="{StaticResource Lead}" />
 
             <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
                      Message="Sample data, not your project"
                      AutomationProperties.Name="Sample data notice" />
 
-            <!-- The main path: start, then keep the project saved. -->
+            <!-- Start: a new project, or a project file from this device or received from another one. -->
             <StackPanel Spacing="16">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Content="New project" Style="{StaticResource AccentButtonStyle}"
@@ -33,6 +30,7 @@
                     <Button Content="Open project…"
                             AutomationProperties.Name="Open project"
                             AutomationProperties.AcceleratorKey="Ctrl+O"
+                            AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
                             ToolTipService.ToolTip="Open project (Ctrl+O)" />
                 </StackPanel>
 
@@ -46,6 +44,7 @@
                 </StackPanel>
             </StackPanel>
 
+            <!-- Current project: Save writes back to its file; Save as… writes a copy with the options below. -->
             <StackPanel Spacing="12">
                 <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
@@ -56,57 +55,40 @@
                             AutomationProperties.Name="Save"
                             AutomationProperties.AcceleratorKey="Ctrl+S"
                             ToolTipService.ToolTip="Save (Ctrl+S)" />
-                    <Button Content="Save as…" AutomationProperties.Name="Save as" />
+                    <Button Content="Save as…" AutomationProperties.Name="Save as"
+                            AutomationProperties.HelpText="Saves a copy of the project with the profile and results set in the options below." />
                 </StackPanel>
-            </StackPanel>
 
-            <!-- Less frequent: closed by default so the page stays short. -->
-            <Expander Header="Import, check and export" HorizontalAlignment="Stretch"
-                      AutomationProperties.Name="Import, check and export">
-                <StackPanel Spacing="28">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="Import a file from another device, or check a file before you use it."
-                                   Style="{StaticResource Lead}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Import project file…" AutomationProperties.Name="Import project file" />
-                            <Button Content="Validate file…" AutomationProperties.Name="Validate file"
-                                    AutomationProperties.HelpText="Reports the errors and warnings of a project file." />
-                        </StackPanel>
-                    </StackPanel>
-
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="Export" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                                   AutomationProperties.HeadingLevel="Level2" />
-
+                <Expander Header="Save as options" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="Save as options">
+                    <StackPanel Spacing="28">
                         <RadioButtons Header="Profile" SelectedIndex="0"
-                                      AutomationProperties.Name="Export profile">
+                                      AutomationProperties.Name="Save as profile">
                             <RadioButton Content="Full: everything, editable"
                                          AutomationProperties.Name="Full profile" />
                             <RadioButton Content="Light: read-only, for phones and small devices"
                                          AutomationProperties.Name="Light profile" />
                         </RadioButtons>
 
-                        <RadioButtons Header="Results" SelectedIndex="0"
-                                      AutomationProperties.Name="Results to export">
-                            <RadioButton Content="All results" Checked="AllResults_Checked" />
-                            <RadioButton Content="Selected results" Checked="SelectedResults_Checked" />
-                        </RadioButtons>
-                        <CheckBox x:Name="Result1Check" Content="Result 1: circle, 200 nails, 3000 lines"
-                                  AutomationProperties.Name="Include Result 1 in the export"
-                                  IsChecked="True" IsEnabled="False" />
-
-                        <Button Content="Export project file…" HorizontalAlignment="Left"
-                                AutomationProperties.Name="Export project file"
-                                AutomationProperties.HelpText="Exports the project with the chosen profile and results." />
+                        <StackPanel Spacing="12">
+                            <RadioButtons Header="Results" SelectedIndex="0"
+                                          AutomationProperties.Name="Results to save">
+                                <RadioButton Content="All results" Checked="AllResults_Checked" />
+                                <RadioButton Content="Selected results" Checked="SelectedResults_Checked" />
+                            </RadioButtons>
+                            <CheckBox x:Name="Result1Check" Content="Result 1: circle, 200 nails, 3000 lines"
+                                      AutomationProperties.Name="Include Result 1"
+                                      IsChecked="True" IsEnabled="False" />
+                        </StackPanel>
                     </StackPanel>
+                </Expander>
+            </StackPanel>
 
-                    <StackPanel Orientation="Horizontal" Spacing="16">
-                        <HyperlinkButton Content="Open Nail positioning" Click="OpenPositioning_Click" />
-                        <HyperlinkButton Content="Open Path export" Click="OpenPathExport_Click" />
-                        <HyperlinkButton Content="Open Transfer" Click="OpenTransfer_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </Expander>
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <HyperlinkButton Content="Open Nail positioning" Click="OpenPositioning_Click" />
+                <HyperlinkButton Content="Open Path export" Click="OpenPathExport_Click" />
+                <HyperlinkButton Content="Open Transfer" Click="OpenTransfer_Click" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>
