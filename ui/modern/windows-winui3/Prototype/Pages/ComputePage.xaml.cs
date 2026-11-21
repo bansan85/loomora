@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Color = Windows.UI.Color;
 
@@ -33,6 +35,8 @@ public sealed partial class ComputePage : Page
         UpdateFillPattern();
         UpdateAlgorithm();
         UpdateEngine();
+        UpdateLayer();
+        UpdateCompare();
         UpdateSaveResult();
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
     }
@@ -192,6 +196,41 @@ public sealed partial class ComputePage : Page
     private static Visibility Show(bool visible)
     {
         return visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // The layer slider runs from 0 to the number of lines.
+    private void LinesBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        UpdateLayer();
+    }
+
+    private void LayerSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        UpdateLayer();
+    }
+
+    private void UpdateLayer()
+    {
+        if (LinesBox == null || LayerSlider == null || LayerText == null)
+            return;
+        double total = double.IsNaN(LinesBox.Value) ? 0 : Math.Max(0, Math.Round(LinesBox.Value));
+        LayerSlider.Maximum = total;
+        LayerText.Text = "Layer " + Math.Round(LayerSlider.Value) + " of " + total + ", nothing is computed.";
+    }
+
+    // Comparing shows the sequential and the interleaved previews side by side.
+    private void CompareCheck_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateCompare();
+    }
+
+    private void UpdateCompare()
+    {
+        if (CompareCheck == null || SinglePreview == null || ComparePreviews == null)
+            return;
+        bool compare = CompareCheck.IsChecked == true;
+        SinglePreview.Visibility = Show(!compare);
+        ComparePreviews.Visibility = Show(compare);
     }
 
     // Opens the editor for this job: the fit to the support and the adjustments. The imported image is not changed.
