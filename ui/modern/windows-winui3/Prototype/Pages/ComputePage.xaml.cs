@@ -1,7 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Color = Windows.UI.Color;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -28,6 +31,7 @@ public sealed partial class ComputePage : Page
         LayoutBox.SelectedIndex = 0;
         UpdatePictureType();
         UpdateFillPattern();
+        UpdateSaveResult();
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
     }
 
@@ -60,6 +64,55 @@ public sealed partial class ComputePage : Page
     private void SpoolPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateJob();
+        UpdateColours();
+    }
+
+    // Save result needs a name.
+    private void ResultName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateSaveResult();
+    }
+
+    private void UpdateSaveResult()
+    {
+        if (SaveResultButton == null || ResultNameBox == null)
+            return;
+        SaveResultButton.IsEnabled = !string.IsNullOrWhiteSpace(ResultNameBox.Text);
+    }
+
+    // The support colour is derived from the chosen spools, and the target palette is the support then the spools.
+    // Read-only: nothing is applied to an image.
+    private void UpdateColours()
+    {
+        if (SupportColourText == null || PaletteRow == null || SpoolPicker == null)
+            return;
+
+        List<Color> spools = SpoolPicker.SelectedItems.OfType<SpoolRow>()
+            .Select(spool => PaletteMapper.FromHex(spool.Hex)).ToList();
+        PaletteRow.Children.Clear();
+        if (spools.Count == 0)
+        {
+            SupportColourText.Text = "Support colour: choose at least one spool.";
+            return;
+        }
+
+        Color support = PaletteMapper.DeriveSupport(spools);
+        SupportColourText.Text = "Support colour: " + (support.R == 0 ? "Black" : "White") + ", derived from the spools";
+        foreach (Color colour in PaletteMapper.TargetPalette(support, spools))
+        {
+            string hex = "#" + colour.R.ToString("X2") + colour.G.ToString("X2") + colour.B.ToString("X2");
+            Border swatch = new Border
+            {
+                Width = 22,
+                Height = 22,
+                CornerRadius = new CornerRadius(4),
+                BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 128, 128, 128)),
+                Background = new SolidColorBrush(colour),
+            };
+            AutomationProperties.SetName(swatch, hex);
+            PaletteRow.Children.Add(swatch);
+        }
     }
 
     private void PictureType_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -81,6 +134,7 @@ public sealed partial class ComputePage : Page
         FillPanel.Visibility = solid ? Visibility.Visible : Visibility.Collapsed;
         PhotoPanel.Visibility = solid ? Visibility.Collapsed : Visibility.Visible;
         UpdateJob();
+        UpdateColours();
     }
 
     // The angle and the step only apply to hatching.
