@@ -149,7 +149,8 @@ internal static class SampleData
     };
 
     // Paths of the project (results): one per computation. A path with a step above 0 is in progress.
-    public static readonly IReadOnlyList<PathRow> PathRows = new[]
+    // Mutable: the workshop stores the step reached when it leaves a path.
+    public static readonly List<PathRow> PathRows = new()
     {
         new PathRow("Result 1", "Circle, 200 nails, 3000 lines", 3000, 124),
         new PathRow("Result 2", "Heart, 250 nails, 2000 lines", 2000, 0),
