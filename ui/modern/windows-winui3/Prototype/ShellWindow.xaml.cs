@@ -22,13 +22,25 @@ public sealed partial class ShellWindow : Window
     {
         InitializeComponent();
         Current = this;
-        Title = "Loomora";
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
         AddAccelerator(VirtualKey.N, "New project");
         AddAccelerator(VirtualKey.O, "Open project");
         AddAccelerator(VirtualKey.S, "Save project");
         AddAccelerator(VirtualKey.P, "Print");
         Nav.SelectedItem = ProjectItem;
+        ProjectState.Changed += ProjectState_Changed;
+        UpdateTitle();
+    }
+
+    private void ProjectState_Changed(object? sender, EventArgs e)
+    {
+        UpdateTitle();
+    }
+
+    // Window title: "* Title — Loomora" while the project has unsaved changes, "Title — Loomora" otherwise.
+    private void UpdateTitle()
+    {
+        Title = (ProjectState.IsDirty ? "* " : "") + ProjectState.Title + " — Loomora";
     }
 
     public void Notify(string message)

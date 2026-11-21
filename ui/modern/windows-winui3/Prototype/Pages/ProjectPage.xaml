@@ -31,6 +31,10 @@
                      Message="Sample data, not your project"
                      AutomationProperties.Name="Sample data notice" />
 
+            <InfoBar x:Name="UnsavedBar" Severity="Warning" IsOpen="False" IsClosable="False"
+                     Message="Unsaved changes"
+                     AutomationProperties.Name="Unsaved changes notice" />
+
             <!-- Start: a new project, or a project file from this device or received from another one. -->
             <StackPanel Spacing="16">
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -62,6 +66,8 @@
             <StackPanel Spacing="12">
                 <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
+                <TextBox x:Name="TitleBox" Header="Project title" AutomationProperties.Name="Project title"
+                         MaxWidth="480" HorizontalAlignment="Left" TextChanged="TitleBox_TextChanged" />
                 <TextBlock x:Name="SummaryText" Style="{ThemeResource BodyTextBlockStyle}"
                            TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8">

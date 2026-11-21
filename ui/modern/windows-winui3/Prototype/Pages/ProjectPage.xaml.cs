@@ -1,3 +1,4 @@
+using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -9,10 +10,32 @@ public sealed partial class ProjectPage : Page
     {
         InitializeComponent();
         RecentList.ItemsSource = SampleData.RecentProjects;
-        SummaryText.Text = "This project holds " + Count(SampleData.Images.Count, "image") + ", "
+        TitleBox.Text = ProjectState.Title;
+        ProjectState.Changed += ProjectState_Changed;
+        RefreshProjectState();
+        Notice.WireAll(this);
+    }
+
+    private void ProjectState_Changed(object? sender, EventArgs e)
+    {
+        RefreshProjectState();
+    }
+
+    // Shows the title and the counts in the summary, and the unsaved changes notice while the project is dirty.
+    private void RefreshProjectState()
+    {
+        SummaryText.Text = "Project \"" + ProjectState.Title + "\" holds " + Count(SampleData.Images.Count, "image") + ", "
             + Count(SampleData.SupportRows.Count, "support") + ", " + Count(SampleData.LayoutRows.Count, "nail layout")
             + ", " + Count(SampleData.Spools.Count, "spool") + " and " + Count(SampleData.PathRows.Count, "result") + ".";
-        Notice.WireAll(this);
+        UnsavedBar.IsOpen = ProjectState.IsDirty;
+    }
+
+    private void TitleBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (TitleBox.Text == ProjectState.Title)
+            return;
+        ProjectState.Title = TitleBox.Text;
+        ProjectState.MarkDirty();
     }
 
     private static string Count(int number, string noun)
