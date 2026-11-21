@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -43,10 +44,39 @@ public sealed partial class ProjectPage : Page
         return number + " " + noun + (number == 1 ? "" : "s");
     }
 
-    private void RecentList_ItemClick(object sender, ItemClickEventArgs e)
+    // Asks about the unsaved changes before leaving the project; the user's choice clears them, Cancel keeps them.
+    private async Task<bool> ConfirmLeaveAsync()
+    {
+        if (!await ProjectState.ConfirmDiscardAsync(XamlRoot))
+            return false;
+        ProjectState.MarkClean();
+        return true;
+    }
+
+    private async void NewProject_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ConfirmLeaveAsync())
+            ShellWindow.Current?.Notify("\"New project\". " + Notice.Disclaimer);
+    }
+
+    private async void OpenProject_Click(object sender, RoutedEventArgs e)
+    {
+        if (await ConfirmLeaveAsync())
+            ShellWindow.Current?.Notify("\"Open project\". " + Notice.Disclaimer);
+    }
+
+    private async void RecentList_ItemClick(object sender, ItemClickEventArgs e)
     {
         string name = e.ClickedItem as string ?? "";
-        ShellWindow.Current?.Notify("\"Open " + name + "\". " + Notice.Disclaimer);
+        if (await ConfirmLeaveAsync())
+            ShellWindow.Current?.Notify("\"Open " + name + "\". " + Notice.Disclaimer);
+    }
+
+    // Prototype: nothing is written, the project only stops being dirty.
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        ProjectState.MarkClean();
+        SavedBar.IsOpen = true;
     }
 
     private void AllResults_Checked(object sender, RoutedEventArgs e)

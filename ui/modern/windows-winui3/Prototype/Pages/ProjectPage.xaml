@@ -38,11 +38,12 @@
             <!-- Start: a new project, or a project file from this device or received from another one. -->
             <StackPanel Spacing="16">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="New project" Style="{StaticResource AccentButtonStyle}"
+                    <Button Content="New project" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                            Click="NewProject_Click"
                             AutomationProperties.Name="New project"
                             AutomationProperties.AcceleratorKey="Ctrl+N"
                             ToolTipService.ToolTip="New project (Ctrl+N)" />
-                    <Button Content="Open project…"
+                    <Button Content="Open project…" Tag="window" Click="OpenProject_Click"
                             AutomationProperties.Name="Open project"
                             AutomationProperties.AcceleratorKey="Ctrl+O"
                             AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
@@ -71,13 +72,18 @@
                 <TextBlock x:Name="SummaryText" Style="{ThemeResource BodyTextBlockStyle}"
                            TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Save" Style="{StaticResource AccentButtonStyle}"
+                    <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                            Click="Save_Click"
                             AutomationProperties.Name="Save"
                             AutomationProperties.AcceleratorKey="Ctrl+S"
                             ToolTipService.ToolTip="Save (Ctrl+S)" />
-                    <Button Content="Save as…" AutomationProperties.Name="Save as"
+                    <Button Content="Save as…" Tag="window" Click="Save_Click"
+                            AutomationProperties.Name="Save as"
                             AutomationProperties.HelpText="Saves a copy of the project with the profile and results set in the options below." />
                 </StackPanel>
+                <InfoBar x:Name="SavedBar" Severity="Informational" IsOpen="False" IsClosable="True"
+                         Message="Saved (prototype: nothing is written)"
+                         AutomationProperties.Name="Saved notice" />
 
                 <Expander Header="Save as options" HorizontalAlignment="Stretch"
                           AutomationProperties.Name="Save as options">
