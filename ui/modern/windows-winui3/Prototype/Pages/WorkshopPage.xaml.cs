@@ -8,10 +8,8 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class WorkshopPage : Page
 {
-    // Content width from which the paths sit beside the player; below it, one column.
-    private const double TwoColumnsMinWidth = 840;
-
-    // The path followed and the nail step reached. No path is open at start.
+    // The path followed (its index in the results), its copy and the nail step reached. No path is open at start.
+    private int _pathIndex = -1;
     private PathRow? _path;
     private int _step;
 
@@ -19,13 +17,11 @@ public sealed partial class WorkshopPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
-        InProgressList.ItemsSource = SampleData.PathRows.Where(path => path.Step > 0).ToList();
-        AvailableList.ItemsSource = SampleData.PathRows;
         AddAccelerator(VirtualKey.Space, NextStep);
         AddAccelerator(VirtualKey.Right, NextStep);
         AddAccelerator(VirtualKey.Left, PreviousStep);
-        SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
-        UpdatePlayer();
+        RefreshLists();
+        ShowPaths();
     }
 
     private void AddAccelerator(VirtualKey key, System.Action action)
@@ -37,6 +33,13 @@ public sealed partial class WorkshopPage : Page
             args.Handled = true;
         };
         KeyboardAccelerators.Add(accelerator);
+    }
+
+    // Lists the paths in progress (a step reached) and the results that can be started.
+    private void RefreshLists()
+    {
+        InProgressList.ItemsSource = SampleData.PathRows.Where(path => path.Step > 0).ToList();
+        AvailableList.ItemsSource = SampleData.PathRows.ToList();
     }
 
     private void Continue_Click(object sender, RoutedEventArgs e)
@@ -53,10 +56,35 @@ public sealed partial class WorkshopPage : Page
 
     private void OpenPath(PathRow path, int step)
     {
+        _pathIndex = SampleData.PathRows.IndexOf(path);
         _path = path;
         _step = step;
         RepeatText.Text = string.Empty;
         UpdatePlayer();
+        ShowPlayer();
+    }
+
+    // Back to the paths: the step reached is kept, so the path stays in progress.
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (_path != null && _pathIndex >= 0)
+            SampleData.PathRows[_pathIndex] = _path with { Step = _step };
+        _path = null;
+        _pathIndex = -1;
+        RefreshLists();
+        ShowPaths();
+    }
+
+    private void ShowPaths()
+    {
+        PathsPanel.Visibility = Visibility.Visible;
+        PlayerPanel.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowPlayer()
+    {
+        PathsPanel.Visibility = Visibility.Collapsed;
+        PlayerPanel.Visibility = Visibility.Visible;
     }
 
     // Nail shown at a step: the sample sequence, with step 124 showing its first nail (84).
@@ -67,15 +95,9 @@ public sealed partial class WorkshopPage : Page
         return SampleData.PlayerSequence[index];
     }
 
-    // Shows the open path and its current step; without a path, the empty state invites the choice.
+    // Shows the open path and its current step.
     private void UpdatePlayer()
     {
-        if (PlayerPanel == null || EmptyText == null)
-            return;
-
-        bool open = _path != null;
-        PlayerPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        EmptyText.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
         if (_path == null)
             return;
 
@@ -144,18 +166,5 @@ public sealed partial class WorkshopPage : Page
                 ModeText.Text = "Mode: manual. Press Next nail or Space to advance.";
                 break;
         }
-    }
-
-    private void ApplyLayout(double width)
-    {
-        bool twoColumns = width >= TwoColumnsMinWidth;
-        Columns.ColumnSpacing = twoColumns ? 32 : 0;
-        Columns.RowSpacing = twoColumns ? 0 : 24;
-        TrayColumn.Width = twoColumns ? new GridLength(300) : new GridLength(1, GridUnitType.Star);
-        PlayerColumn.Width = twoColumns ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        Grid.SetColumn(PlayerPanel, twoColumns ? 1 : 0);
-        Grid.SetRow(PlayerPanel, twoColumns ? 0 : 1);
-        Grid.SetColumn(EmptyText, twoColumns ? 1 : 0);
-        Grid.SetRow(EmptyText, twoColumns ? 0 : 1);
     }
 }

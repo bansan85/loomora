@@ -4,108 +4,196 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <Page.Resources>
+        <!-- A row of the overview, as in the Windows Settings home page: title, one line of text, a chevron. -->
+        <Style x:Key="Row" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="16,12" />
+        </Style>
+    </Page.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
-            <StackPanel Spacing="4">
-                <TextBlock Text="Nail positioning" Style="{ThemeResource TitleLargeTextBlockStyle}"
+
+            <!-- The first view: one row per kind of output. Each row opens its own view with a back button. -->
+            <StackPanel x:Name="OverviewPanel" Spacing="24">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Nail positioning" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock Text="Place the nails on the real support: print a template, export the nail files, or use augmented reality."
+                               Style="{StaticResource Lead}" />
+                </StackPanel>
+
+                <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                         Message="Sample data, not your project" />
+
+                <StackPanel Spacing="8">
+                    <Button Style="{StaticResource Row}" Tag="window" Click="OpenTemplate_Click"
+                            AutomationProperties.Name="Nail template">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Nail template" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="A PDF file, or a printout on a printer connected to this device."
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Button Style="{StaticResource Row}" Tag="window" Click="OpenNailFiles_Click"
+                            AutomationProperties.Name="Nail files">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Nail files" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="The nail positions for a drilling or nailing machine, or for other software."
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                    <Button Style="{StaticResource Row}" Tag="window" Click="OpenAr_Click"
+                            AutomationProperties.Name="Augmented reality">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Augmented reality" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Text="Place the nails on the real support with markers."
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Nail template: one output is chosen, and only its options are shown. -->
+            <StackPanel x:Name="TemplatePanel" Spacing="24" Visibility="Collapsed">
+                <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Back to Nail positioning"
+                        ToolTipService.ToolTip="Back to Nail positioning">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <SymbolIcon Symbol="Back" />
+                        <TextBlock Text="Nail positioning" />
+                    </StackPanel>
+                </Button>
+
+                <TextBlock Text="Nail template" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="Place the nails on the real support: print a template, or use augmented reality with the camera or markers."
-                           Style="{StaticResource Lead}" />
+
+                <RadioButtons x:Name="OutputRadios" Header="Output" SelectedIndex="0"
+                              AutomationProperties.Name="Template output">
+                    <RadioButton Content="PDF file" AutomationProperties.Name="PDF file" />
+                    <RadioButton Content="Local printer" AutomationProperties.Name="Local printer" />
+                </RadioButtons>
+
+                <ComboBox x:Name="PrinterBox" Header="Printer" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
+                          Visibility="Collapsed" AutomationProperties.Name="Printer" />
+
+                <TextBox Header="Scale (%)" Text="100" Width="200" HorizontalAlignment="Left"
+                         AutomationProperties.Name="Scale in percent" />
+                <CheckBox Content="Enlarge the template" AutomationProperties.Name="Enlarge the template"
+                          AutomationProperties.HelpText="Enlarges the template to fill the page." />
+                <ComboBox Header="Tiling" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
+                          AutomationProperties.Name="Tiling paper size"
+                          AutomationProperties.HelpText="Paper size of each tile of the template.">
+                    <ComboBoxItem Content="A4" />
+                    <ComboBoxItem Content="A3" />
+                </ComboBox>
+                <TextBox Header="Overlap (mm)" Text="5" Width="200" HorizontalAlignment="Left"
+                         AutomationProperties.Name="Overlap in millimetres" />
+                <CheckBox Content="Registration marks" AutomationProperties.Name="Registration marks"
+                          AutomationProperties.HelpText="Adds marks to align the tiles when they are glued together." />
+
+                <Button x:Name="TemplateButton" Content="Export PDF…" Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Left" />
             </StackPanel>
 
-            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project" />
+            <!-- Nail files: one file is chosen; the feed rate only applies to the drilling G-code. -->
+            <StackPanel x:Name="NailFilesPanel" Spacing="24" Visibility="Collapsed">
+                <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Back to Nail positioning"
+                        ToolTipService.ToolTip="Back to Nail positioning">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <SymbolIcon Symbol="Back" />
+                        <TextBlock Text="Nail positioning" />
+                    </StackPanel>
+                </Button>
 
-            <StackPanel Spacing="12">
-                <TextBlock Text="Nail template (PDF)" Style="{ThemeResource SubtitleTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level2" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Export PDF…" Style="{StaticResource AccentButtonStyle}"
-                            AutomationProperties.Name="Export PDF"
-                            AutomationProperties.HelpText="Exports the nail template to a PDF file." />
-                    <Button Content="Print on a local printer" AutomationProperties.Name="Print"
-                            AutomationProperties.HelpText="Prints the nail template on a printer connected to this device." />
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Nail files" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock Text="The positions of the nails, for drilling or nailing machines and for other software."
+                               Style="{StaticResource Hint}" TextWrapping="Wrap" />
                 </StackPanel>
-            </StackPanel>
 
-            <Expander Header="Template settings" HorizontalAlignment="Stretch" AutomationProperties.Name="Template settings">
-                <StackPanel Spacing="20">
-                    <TextBox Header="Scale (%)" Text="100" Width="200" HorizontalAlignment="Left"
-                             AutomationProperties.Name="Scale in percent" />
-                    <CheckBox Content="Enlarge the template" AutomationProperties.Name="Enlarge the template"
-                              AutomationProperties.HelpText="Enlarges the template to fill the page." />
-                    <ComboBox Header="Tiling" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
-                              AutomationProperties.Name="Tiling paper size"
-                              AutomationProperties.HelpText="Paper size of each tile of the template.">
-                        <ComboBoxItem Content="A4" />
-                        <ComboBoxItem Content="A3" />
-                    </ComboBox>
-                    <TextBox Header="Overlap (mm)" Text="5" Width="200" HorizontalAlignment="Left"
-                             AutomationProperties.Name="Overlap in millimetres" />
-                    <CheckBox Content="Registration marks" AutomationProperties.Name="Registration marks"
-                              AutomationProperties.HelpText="Adds marks to align the tiles when they are glued together." />
-                    <ComboBox x:Name="PrinterBox" Header="Printer" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
-                              AutomationProperties.Name="Printer" />
-                </StackPanel>
-            </Expander>
-
-            <StackPanel Spacing="12">
-                <TextBlock Text="Nail files" Style="{ThemeResource SubtitleTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level2" />
-                <TextBlock Text="The positions of the nails, for drilling or nailing machines and for other software."
-                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                <CheckBox Content="Nails CSV" AutomationProperties.Name="Nails CSV" />
-                <CheckBox Content="Nails JSON" AutomationProperties.Name="Nails JSON" />
-                <CheckBox Content="Nails DXF" AutomationProperties.Name="Nails DXF" />
-                <CheckBox Content="Nails SVG" AutomationProperties.Name="Nails SVG" />
-                <CheckBox Content="Drilling G-code" AutomationProperties.Name="Drilling G-code" />
-                <TextBox Header="Feed rate" Text="1000" Width="200" HorizontalAlignment="Left"
+                <RadioButtons x:Name="NailFileRadios" Header="File" SelectedIndex="0"
+                              AutomationProperties.Name="Nail file">
+                    <RadioButton Content="Nails CSV" AutomationProperties.Name="Nails CSV" />
+                    <RadioButton Content="Nails JSON" AutomationProperties.Name="Nails JSON" />
+                    <RadioButton Content="Nails DXF" AutomationProperties.Name="Nails DXF" />
+                    <RadioButton Content="Nails SVG" AutomationProperties.Name="Nails SVG" />
+                    <RadioButton Content="Drilling G-code" AutomationProperties.Name="Drilling G-code" />
+                </RadioButtons>
+                <TextBox x:Name="NailFeedBox" Header="Feed rate" Text="1000" Width="200" HorizontalAlignment="Left"
+                         Visibility="Collapsed"
                          AutomationProperties.Name="Feed rate"
                          AutomationProperties.HelpText="Speed of the head in the drilling G-code." />
-                <Button Content="Export nail files…" HorizontalAlignment="Left"
-                        AutomationProperties.Name="Export nail files"
-                        AutomationProperties.HelpText="Exports the nail files checked above." />
+
+                <Button Content="Export nail file…" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Export nail file"
+                        AutomationProperties.HelpText="Exports the nail file chosen above." />
             </StackPanel>
 
-            <StackPanel Spacing="16">
-                <TextBlock Text="Augmented reality" Style="{ThemeResource SubtitleTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level2" />
+            <!-- Augmented reality: only the marker mode, which is the one that can work without a camera. -->
+            <StackPanel x:Name="ArPanel" Spacing="24" Visibility="Collapsed">
+                <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Back to Nail positioning"
+                        ToolTipService.ToolTip="Back to Nail positioning">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <SymbolIcon Symbol="Back" />
+                        <TextBlock Text="Nail positioning" />
+                    </StackPanel>
+                </Button>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Augmented reality" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock Text="Print a sheet with four markers, place it on the support, and see where each nail goes."
+                               Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                </StackPanel>
+
                 <InfoBar AutomationProperties.Name="Planned notice" IsClosable="False" IsOpen="True"
                          Severity="Informational"
-                         Message="The camera is not available in this prototype." />
+                         Message="Filming the support (mode A) needs a camera, which is not available in this prototype." />
 
-                <Expander Header="Mode A: film the shape" HorizontalAlignment="Stretch"
-                          AutomationProperties.Name="Mode A: film the shape">
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="Film the support with a camera, and place the nails on the filmed image."
-                                   Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
-                        <TextBlock Text="Not available: no camera in this prototype." Style="{StaticResource Hint}" />
-                    </StackPanel>
-                </Expander>
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                    <TextBox Header="Side (mm)" Text="40" Width="160"
+                             AutomationProperties.Name="Marker side, millimetres" />
+                    <TextBox Header="Margin (mm)" Text="30" Width="160"
+                             AutomationProperties.Name="Marker sheet margin, millimetres" />
+                    <TextBox Header="Tolerance (mm)" Text="1" Width="160"
+                             AutomationProperties.Name="Placement tolerance, millimetres" />
+                </StackPanel>
 
-                <Expander Header="Mode B: four markers" HorizontalAlignment="Stretch" IsExpanded="True"
-                          AutomationProperties.Name="Mode B: four markers">
-                    <StackPanel Spacing="20">
-                        <TextBlock Text="Print a sheet with four markers, and place it on the support."
-                                   Style="{StaticResource Hint}" />
-                        <StackPanel Orientation="Horizontal" Spacing="16">
-                            <TextBox Header="Side (mm)" Text="40" Width="160"
-                                     AutomationProperties.Name="Marker side, millimetres" />
-                            <TextBox Header="Margin (mm)" Text="30" Width="160"
-                                     AutomationProperties.Name="Marker sheet margin, millimetres" />
-                            <TextBox Header="Tolerance (mm)" Text="1" Width="160"
-                                     AutomationProperties.Name="Placement tolerance, millimetres" />
-                        </StackPanel>
-                        <Button Content="Export marker sheet…" HorizontalAlignment="Left"
-                                AutomationProperties.Name="Export marker sheet"
-                                AutomationProperties.HelpText="Exports the sheet of four markers for printing." />
-                    </StackPanel>
-                </Expander>
-
-                <Button Content="Start placement session" Style="{StaticResource AccentButtonStyle}" Tag="window"
-                        Click="StartSession_Click" HorizontalAlignment="Left"
-                        AutomationProperties.Name="Start placement session"
-                        AutomationProperties.HelpText="Opens the placement session in its own window." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Export marker sheet…" AutomationProperties.Name="Export marker sheet"
+                            AutomationProperties.HelpText="Exports the sheet of four markers for printing." />
+                    <Button Content="Start placement session" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                            Click="StartSession_Click"
+                            AutomationProperties.Name="Start placement session"
+                            AutomationProperties.HelpText="Opens the placement session in its own window." />
+                </StackPanel>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

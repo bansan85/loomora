@@ -39,15 +39,18 @@
                            AutomationProperties.HeadingLevel="Level2" />
                 <TextBlock Text="The steps for winding heads, CNC machines and other software."
                            Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                <CheckBox Content="Weaving G-code" AutomationProperties.Name="Weaving G-code" />
-                <CheckBox Content="Structured SVG" AutomationProperties.Name="Structured SVG" />
-                <CheckBox Content="Machine JSON" AutomationProperties.Name="Machine JSON" />
-                <CheckBox Content="Machine CSV" AutomationProperties.Name="Machine CSV" />
-                <TextBox Header="Feed rate" Text="1000" Width="200" HorizontalAlignment="Left"
+                <RadioButtons x:Name="MachineFileRadios" Header="File" SelectedIndex="0"
+                              AutomationProperties.Name="Machine file">
+                    <RadioButton Content="Weaving G-code" AutomationProperties.Name="Weaving G-code" />
+                    <RadioButton Content="Structured SVG" AutomationProperties.Name="Structured SVG" />
+                    <RadioButton Content="Machine JSON" AutomationProperties.Name="Machine JSON" />
+                    <RadioButton Content="Machine CSV" AutomationProperties.Name="Machine CSV" />
+                </RadioButtons>
+                <TextBox x:Name="FeedRateBox" Header="Feed rate" Text="1000" Width="200" HorizontalAlignment="Left"
                          AutomationProperties.Name="Feed rate"
                          AutomationProperties.HelpText="Speed of the head in the weaving G-code." />
-                <Button Content="Export selected files…" AutomationProperties.Name="Export selected"
-                        AutomationProperties.HelpText="Exports the files checked above." HorizontalAlignment="Left" />
+                <Button Content="Export machine file…" AutomationProperties.Name="Export machine file"
+                        AutomationProperties.HelpText="Exports the machine file chosen above." HorizontalAlignment="Left" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

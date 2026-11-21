@@ -37,102 +37,99 @@
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="24" MaxWidth="1040" HorizontalAlignment="Left">
-            <StackPanel Spacing="4">
-                <TextBlock Text="Workshop" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="Follow a path one nail at a time. Continue a path in progress, or start a new one from an available result."
-                           Style="{StaticResource Lead}" />
+        <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+
+            <!-- The paths: the first view. Continue or Start new replaces it with the player, as in Windows Settings. -->
+            <StackPanel x:Name="PathsPanel" Spacing="24">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Workshop" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level1" />
+                    <TextBlock Text="Follow a path one nail at a time. Continue a path in progress, or start a new one from an available result."
+                               Style="{StaticResource Lead}" />
+                </StackPanel>
+
+                <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                         Message="Sample data, not your project" />
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="In progress" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <ListView x:Name="InProgressList" SelectionMode="None" ItemTemplate="{StaticResource InProgressTemplate}"
+                              AutomationProperties.Name="Paths in progress" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Available results" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <ListView x:Name="AvailableList" SelectionMode="None" ItemTemplate="{StaticResource AvailableTemplate}"
+                              AutomationProperties.Name="Available results" />
+                </StackPanel>
             </StackPanel>
 
-            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project" />
-
-            <!-- Wide: the paths on the left, the player on the right. Narrow: one below the other. -->
-            <Grid x:Name="Columns" ColumnSpacing="32" RowSpacing="24" HorizontalAlignment="Stretch">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition x:Name="TrayColumn" Width="300" />
-                    <ColumnDefinition x:Name="PlayerColumn" Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <StackPanel x:Name="TrayPanel" Spacing="24" Grid.Column="0" Grid.Row="0">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="In progress" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                   AutomationProperties.HeadingLevel="Level2" />
-                        <ListView x:Name="InProgressList" SelectionMode="None" ItemTemplate="{StaticResource InProgressTemplate}"
-                                  AutomationProperties.Name="Paths in progress" />
+            <!-- The player: its own view, with a back button to the paths. -->
+            <StackPanel x:Name="PlayerPanel" Spacing="24" Visibility="Collapsed">
+                <Button x:Name="BackButton" Tag="window" Click="Back_Click" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Back to the paths"
+                        ToolTipService.ToolTip="Back to the paths">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <SymbolIcon Symbol="Back" />
+                        <TextBlock Text="Paths" />
                     </StackPanel>
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Available results" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                   AutomationProperties.HeadingLevel="Level2" />
-                        <ListView x:Name="AvailableList" SelectionMode="None" ItemTemplate="{StaticResource AvailableTemplate}"
-                                  AutomationProperties.Name="Available results" />
-                    </StackPanel>
+                </Button>
+
+                <TextBlock x:Name="PathTitle" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+
+                <StackPanel Spacing="4">
+                    <TextBlock x:Name="CurrentNailText" Style="{StaticResource DisplayTextBlockStyle}" />
+                    <TextBlock x:Name="NextNailText" Style="{StaticResource SubtitleTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <TextBlock Text="Clockwise (↻) seen from the tip. Spool 1, black." Style="{StaticResource Hint}"
+                               Margin="0,8,0,0" />
                 </StackPanel>
 
-                <!-- No path chosen: the empty state invites the choice. -->
-                <TextBlock x:Name="EmptyText" Grid.Column="1" Grid.Row="0" Style="{StaticResource Lead}"
-                           TextWrapping="Wrap" MaxWidth="420" VerticalAlignment="Top"
-                           Text="No path is open. Continue one in progress, or start a new one from an available result." />
-
-                <StackPanel x:Name="PlayerPanel" Spacing="24" Grid.Column="1" Grid.Row="0" Visibility="Collapsed">
-                    <TextBlock x:Name="PathTitle" Style="{StaticResource Hint}" AutomationProperties.Name="Open path" />
-
-                    <StackPanel Spacing="4">
-                        <TextBlock x:Name="CurrentNailText" Style="{StaticResource DisplayTextBlockStyle}" />
-                        <TextBlock x:Name="NextNailText" Style="{StaticResource SubtitleTextBlockStyle}"
-                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <TextBlock Text="Clockwise (↻) seen from the tip. Spool 1, black." Style="{StaticResource Hint}"
-                                   Margin="0,8,0,0" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="4">
-                        <ProgressBar x:Name="StepProgress" Minimum="0" Maximum="3000" Value="0" Height="3"
-                                     AutomationProperties.Name="Workshop progress" />
-                        <TextBlock x:Name="StepText" Style="{StaticResource Hint}"
-                                   AutomationProperties.LiveSetting="Polite" />
-                    </StackPanel>
-
-                    <VariableSizedWrapGrid Orientation="Horizontal">
-                        <Button x:Name="PreviousButton" Content="Previous nail" Tag="window" Margin="0,0,8,8"
-                                AutomationProperties.Name="Previous nail" Click="PreviousButton_Click" />
-                        <Button x:Name="NextButton" Content="Next nail" Tag="window" Margin="0,0,8,8"
-                                Style="{StaticResource AccentButtonStyle}"
-                                AutomationProperties.Name="Next nail" Click="NextButton_Click"
-                                AutomationProperties.HelpText="Also Space or the Right arrow key." />
-                        <Button x:Name="RepeatButton" Content="Repeat" Tag="window" Margin="0,0,8,8"
-                                AutomationProperties.Name="Repeat" Click="RepeatButton_Click" />
-                        <Button x:Name="LostButton" Content="I am lost" Tag="window" Margin="0,0,8,8"
-                                AutomationProperties.Name="I am lost" Click="LostButton_Click" />
-                    </VariableSizedWrapGrid>
-
-                    <TextBlock x:Name="RepeatText" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" />
-
-                    <Expander Header="Mode and pace" HorizontalAlignment="Stretch" AutomationProperties.Name="Mode and pace">
-                        <StackPanel Spacing="20">
-                            <RadioButtons x:Name="ModeButtons" Header="Mode" SelectedIndex="0"
-                                          SelectionChanged="ModeButtons_SelectionChanged"
-                                          AutomationProperties.Name="Mode">
-                                <RadioButton Content="Manual" AutomationProperties.Name="Manual mode" />
-                                <RadioButton Content="Automatic" AutomationProperties.Name="Automatic mode" />
-                                <RadioButton Content="Voice" AutomationProperties.Name="Voice mode" />
-                            </RadioButtons>
-                            <TextBlock x:Name="ModeText" Style="{StaticResource Hint}"
-                                       Text="Mode: manual. Press Next nail or Space to advance." />
-                            <Slider x:Name="PaceSlider" Header="Pace (seconds per nail)" Minimum="3" Maximum="10" Value="5"
-                                    StepFrequency="1" TickFrequency="1" TickPlacement="Outside"
-                                    AutomationProperties.Name="Pace in seconds per nail" />
-                            <ToggleSwitch x:Name="PulseSwitch" Header="Visual pulse on each nail"
-                                          OnContent="On" OffContent="Off"
-                                          AutomationProperties.Name="Visual pulse on each nail" />
-                        </StackPanel>
-                    </Expander>
+                <StackPanel Spacing="4">
+                    <ProgressBar x:Name="StepProgress" Minimum="0" Maximum="3000" Value="0" Height="3"
+                                 AutomationProperties.Name="Workshop progress" />
+                    <TextBlock x:Name="StepText" Style="{StaticResource Hint}"
+                               AutomationProperties.LiveSetting="Polite" />
                 </StackPanel>
-            </Grid>
+
+                <VariableSizedWrapGrid Orientation="Horizontal">
+                    <Button x:Name="PreviousButton" Content="Previous nail" Tag="window" Margin="0,0,8,8"
+                            AutomationProperties.Name="Previous nail" Click="PreviousButton_Click" />
+                    <Button x:Name="NextButton" Content="Next nail" Tag="window" Margin="0,0,8,8"
+                            Style="{StaticResource AccentButtonStyle}"
+                            AutomationProperties.Name="Next nail" Click="NextButton_Click"
+                            AutomationProperties.HelpText="Also Space or the Right arrow key." />
+                    <Button x:Name="RepeatButton" Content="Repeat" Tag="window" Margin="0,0,8,8"
+                            AutomationProperties.Name="Repeat" Click="RepeatButton_Click" />
+                    <Button x:Name="LostButton" Content="I am lost" Tag="window" Margin="0,0,8,8"
+                            AutomationProperties.Name="I am lost" Click="LostButton_Click" />
+                </VariableSizedWrapGrid>
+
+                <TextBlock x:Name="RepeatText" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" />
+
+                <Expander Header="Mode and pace" HorizontalAlignment="Stretch" AutomationProperties.Name="Mode and pace">
+                    <StackPanel Spacing="20">
+                        <RadioButtons x:Name="ModeButtons" Header="Mode" SelectedIndex="0"
+                                      SelectionChanged="ModeButtons_SelectionChanged"
+                                      AutomationProperties.Name="Mode">
+                            <RadioButton Content="Manual" AutomationProperties.Name="Manual mode" />
+                            <RadioButton Content="Automatic" AutomationProperties.Name="Automatic mode" />
+                            <RadioButton Content="Voice" AutomationProperties.Name="Voice mode" />
+                        </RadioButtons>
+                        <TextBlock x:Name="ModeText" Style="{StaticResource Hint}"
+                                   Text="Mode: manual. Press Next nail or Space to advance." />
+                        <Slider x:Name="PaceSlider" Header="Pace (seconds per nail)" Minimum="3" Maximum="10" Value="5"
+                                StepFrequency="1" TickFrequency="1" TickPlacement="Outside"
+                                AutomationProperties.Name="Pace in seconds per nail" />
+                        <ToggleSwitch x:Name="PulseSwitch" Header="Visual pulse on each nail"
+                                      OnContent="On" OffContent="Off"
+                                      AutomationProperties.Name="Visual pulse on each nail" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>
