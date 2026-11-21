@@ -37,7 +37,6 @@ public sealed partial class SpoolsPage : Page
         NameBox.Text = spool.Name;
         Pickers.Select(ColourBox, spool.Colour);
         ColourSwatch.Fill = spool.Fill; // the spool's own colour, even when it is not a named one
-        OpacitySlider.Value = ParsePercent(spool.Opacity);
         DiameterBox.Value = spool.Diameter;
         LengthBox.Value = spool.LengthM;
         DomainRadios.SelectedIndex = Math.Max(0, Array.IndexOf(new[] { "Exterior", "Interior", "Both" }, spool.Domain));
@@ -49,12 +48,6 @@ public sealed partial class SpoolsPage : Page
         string colour = (ColourBox.SelectedItem as ComboBoxItem)?.Content as string ?? string.Empty;
         if (NamedColours.TryGetValue(colour, out string? hex))
             ColourSwatch.Fill = Swatch.Of(hex);
-    }
-
-    // "100 %" to 100.
-    private static double ParsePercent(string text)
-    {
-        return double.TryParse(text.TrimEnd('%', ' '), out double value) ? value : 100;
     }
 
     private void ApplyLayout(double width)

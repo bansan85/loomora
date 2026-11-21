@@ -6,10 +6,20 @@
 
     <Page.Resources>
         <DataTemplate x:Key="SupportItemTemplate">
-            <StackPanel Spacing="2">
-                <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
-            </StackPanel>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Canvas Width="48" Height="48">
+                    <Polygon Points="{Binding Outline}" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                             StrokeThickness="1.5" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                </Canvas>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
+                </StackPanel>
+            </Grid>
         </DataTemplate>
     </Page.Resources>
 
@@ -65,10 +75,11 @@
                              Message="Planned for a later version. Nothing here is connected."
                              AutomationProperties.Name="Planned notice" />
 
-                    <!-- 2D support: its shape and size. -->
+                    <!-- 2D support: its shape, its size and the preview of the outline. -->
                     <StackPanel x:Name="Shape2DPanel" Spacing="24">
                         <ComboBox x:Name="ShapeBox" Header="Shape" SelectedIndex="0" MinWidth="240"
-                                  HorizontalAlignment="Left" AutomationProperties.Name="Shape">
+                                  HorizontalAlignment="Left" SelectionChanged="Shape_SelectionChanged"
+                                  AutomationProperties.Name="Shape">
                             <ComboBoxItem Content="Circle" />
                             <ComboBoxItem Content="Ellipse" />
                             <ComboBoxItem Content="Rectangle" />
@@ -85,10 +96,24 @@
                         <StackPanel Orientation="Horizontal" Spacing="16">
                             <NumberBox x:Name="WidthBox" Header="Width (mm)" Value="200" Minimum="10" Maximum="2000"
                                        SpinButtonPlacementMode="Compact" Width="160"
-                                       AutomationProperties.Name="Width (mm)" />
+                                       ValueChanged="Size_ValueChanged" AutomationProperties.Name="Width (mm)" />
                             <NumberBox x:Name="HeightBox" Header="Height (mm)" Value="200" Minimum="10" Maximum="2000"
                                        SpinButtonPlacementMode="Compact" Width="160"
-                                       AutomationProperties.Name="Height (mm)" />
+                                       ValueChanged="Size_ValueChanged" AutomationProperties.Name="Height (mm)" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="8">
+                            <Border Width="240" Height="240" HorizontalAlignment="Left"
+                                    Background="{ThemeResource LayerFillColorDefaultBrush}"
+                                    AutomationProperties.Name="Support preview">
+                                <Canvas x:Name="SupportPreview" Width="240" Height="240">
+                                    <Polygon x:Name="SupportOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                                             StrokeThickness="2" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                </Canvas>
+                            </Border>
+                            <TextBlock x:Name="FreeShapeText" Visibility="Collapsed" Style="{StaticResource Hint}"
+                                       Text="No preview for a free silhouette: it is imported from an SVG file."
+                                       MaxWidth="240" TextWrapping="Wrap" />
                         </StackPanel>
 
                         <Expander Header="Shape details" HorizontalAlignment="Stretch" AutomationProperties.Name="Shape details">
@@ -99,24 +124,6 @@
                                          AutomationProperties.Name="Inner radius (mm)" />
                                 <TextBox Header="Outer radius (mm)" Text="80" Width="160" HorizontalAlignment="Left"
                                          AutomationProperties.Name="Outer radius (mm)" />
-                            </StackPanel>
-                        </Expander>
-
-                        <Expander Header="Exclusion zones" HorizontalAlignment="Stretch" IsExpanded="True"
-                                  AutomationProperties.Name="Exclusion zones">
-                            <StackPanel Spacing="12">
-                                <TextBlock Text="No nail is placed inside these zones." Style="{StaticResource Hint}" />
-                                <ListView SelectionMode="Single" AutomationProperties.Name="Exclusion zones">
-                                    <x:String>Zone 1: circle, 30 mm, top</x:String>
-                                    <x:String>Zone 2: rectangle, 20 by 10 mm, bottom</x:String>
-                                </ListView>
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button Content="Add" AutomationProperties.Name="Add" />
-                                    <Button Content="Remove" Tag="confirm" AutomationProperties.Name="Remove"
-                                            AutomationProperties.HelpText="Asks for confirmation first." />
-                                    <Button Content="Move up" AutomationProperties.Name="Move up" />
-                                    <Button Content="Move down" AutomationProperties.Name="Move down" />
-                                </StackPanel>
                             </StackPanel>
                         </Expander>
                     </StackPanel>

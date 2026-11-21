@@ -157,8 +157,6 @@
                                     AutomationProperties.Name="Contrast" />
                             <TextBox x:Name="LinesBox" Header="Lines" Text="3000" Width="200" HorizontalAlignment="Left"
                                      AutomationProperties.Name="Lines" />
-                            <TextBox x:Name="DiameterBox" Header="String diameter (mm)" Text="0.3" Width="200" HorizontalAlignment="Left"
-                                     AutomationProperties.Name="String diameter" />
                         </StackPanel>
                     </Expander>
 
