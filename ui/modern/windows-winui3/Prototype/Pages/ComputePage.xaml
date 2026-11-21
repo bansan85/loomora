@@ -275,6 +275,20 @@
                                 <NumberBox x:Name="HatchStepBox" Header="Hatching step (mm)" Value="5"
                                            Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact"
                                            AutomationProperties.Name="Hatching step" />
+                                <StackPanel x:Name="PolygonPanel" Spacing="16" Visibility="Collapsed">
+                                    <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" SelectedIndex="0"
+                                              HorizontalAlignment="Stretch" AutomationProperties.Name="Polygon shape">
+                                        <ComboBoxItem Content="Squares" />
+                                        <ComboBoxItem Content="Diamonds" />
+                                        <ComboBoxItem Content="Honeycomb" />
+                                    </ComboBox>
+                                    <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Value="10" Minimum="1" Maximum="100"
+                                               SpinButtonPlacementMode="Compact" AutomationProperties.Name="Cell size (mm)" />
+                                </StackPanel>
+                                <TextBlock x:Name="TriangulationHint" Text="Fills the shapes with triangles. No extra parameter."
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                <TextBlock x:Name="EulerianHint" Text="One continuous line through the whole shape. No extra parameter."
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed" />
                             </StackPanel>
                         </StackPanel>
                     </Expander>
@@ -283,6 +297,7 @@
                     <Expander x:Name="PhotoPanel" Header="Algorithm" IsExpanded="True" HorizontalAlignment="Stretch"
                               Visibility="Collapsed" AutomationProperties.Name="Algorithm">
                         <ComboBox x:Name="AlgorithmBox" SelectedIndex="0" HorizontalAlignment="Stretch"
+                                  SelectionChanged="AlgorithmBox_SelectionChanged"
                                   AutomationProperties.Name="Algorithm"
                                   AutomationProperties.HelpText="Greedy is the default.">
                             <ComboBoxItem AutomationProperties.Name="Greedy">
@@ -327,6 +342,33 @@
                         </ComboBox>
                     </Expander>
 
+                    <!-- Photograph: the parameters of the chosen algorithm. The seed fixes the random choices, so a run can be repeated (§13). -->
+                    <Expander x:Name="AlgorithmParamsPanel" Header="Algorithm parameters" HorizontalAlignment="Stretch"
+                              Visibility="Collapsed" AutomationProperties.Name="Algorithm parameters">
+                        <StackPanel Spacing="16">
+                            <TextBlock x:Name="GreedyParamsHint" Text="Greedy has no extra parameter."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                            <StackPanel x:Name="LeastSquaresParams" Spacing="16" Visibility="Collapsed">
+                                <NumberBox Header="Regularisation λ" Value="0.1" Minimum="0" Maximum="1000" SmallChange="0.01"
+                                           SpinButtonPlacementMode="Compact" AutomationProperties.Name="Regularisation lambda"
+                                           AutomationProperties.HelpText="Keeps the solution smooth. Zero means no regularisation." />
+                                <CheckBox Content="Non-negative (NNLS)" AutomationProperties.Name="Non-negative least squares"
+                                          AutomationProperties.HelpText="Every string weight is zero or more." />
+                            </StackPanel>
+                            <StackPanel x:Name="MetaheuristicParams" Spacing="16" Visibility="Collapsed">
+                                <RadioButtons Header="Variant" SelectedIndex="0" AutomationProperties.Name="Metaheuristic variant">
+                                    <RadioButton Content="Genetic algorithm" />
+                                    <RadioButton Content="Simulated annealing" />
+                                </RadioButtons>
+                                <NumberBox Header="Iterations" Value="10000" Minimum="1" Maximum="1000000"
+                                           SpinButtonPlacementMode="Compact" AutomationProperties.Name="Iterations" />
+                            </StackPanel>
+                            <NumberBox x:Name="SeedBox" Header="Seed" Value="42" Minimum="0" Maximum="2147483647"
+                                       SpinButtonPlacementMode="Compact" AutomationProperties.Name="Seed"
+                                       AutomationProperties.HelpText="A fixed seed gives the same result on every run." />
+                        </StackPanel>
+                    </Expander>
+
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                AutomationProperties.Name="Nails of the job"
                                AutomationProperties.HelpText="The number of nails comes from the nail layout." />
@@ -334,12 +376,18 @@
                     <Expander Header="Weaving and limits" HorizontalAlignment="Stretch"
                               AutomationProperties.Name="Weaving and limits">
                         <StackPanel Spacing="24">
-                            <TextBox Header="Number of lines" Text="3000" Width="200" HorizontalAlignment="Left"
-                                     AutomationProperties.Name="Number of lines"
-                                     AutomationProperties.HelpText="Typically 2,000 to 5,000 lines." />
-                            <TextBox Header="Maximum string length (m)" Text="300" Width="200" HorizontalAlignment="Left"
-                                     AutomationProperties.Name="Maximum string length (m)"
-                                     AutomationProperties.HelpText="Weaving stops when this length of string is used." />
+                            <NumberBox x:Name="LinesBox" Header="Number of lines" Value="3000" Minimum="1" Maximum="100000"
+                                       SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                                       AutomationProperties.Name="Number of lines"
+                                       AutomationProperties.HelpText="Typically 2,000 to 5,000 lines." />
+                            <NumberBox Header="Maximum string length (m)" Value="300" Minimum="1" Maximum="100000"
+                                       SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                                       AutomationProperties.Name="Maximum string length (m)"
+                                       AutomationProperties.HelpText="Weaving stops when this length of string is used." />
+                            <NumberBox Header="Error threshold (%)" Value="1" Minimum="0" Maximum="100" SmallChange="0.1"
+                                       SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                                       AutomationProperties.Name="Error threshold (%)"
+                                       AutomationProperties.HelpText="Weaving stops when the residual error falls below this value (stop criterion)." />
                             <RadioButtons Header="Weaving strategy" SelectedIndex="0"
                                           AutomationProperties.Name="Weaving strategy"
                                           AutomationProperties.HelpText="Chooses the order in which the spools are woven.">
@@ -398,11 +446,14 @@
                                 <ComboBoxItem Content="0.5 px, low memory" />
                             </ComboBox>
                             <ComboBox x:Name="EngineBox" Header="Engine" HorizontalAlignment="Stretch"
-                                      SelectedIndex="0" AutomationProperties.Name="Engine">
+                                      SelectedIndex="0" SelectionChanged="EngineBox_SelectionChanged"
+                                      AutomationProperties.Name="Engine">
                                 <ComboBoxItem Content="Automatic" />
                                 <ComboBoxItem Content="CPU" />
                                 <ComboBoxItem Content="GPU" />
                             </ComboBox>
+                            <TextBlock x:Name="EngineText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
+                                       AutomationProperties.Name="Engine used" AutomationProperties.LiveSetting="Polite" />
                         </StackPanel>
                     </Expander>
                 </StackPanel>
