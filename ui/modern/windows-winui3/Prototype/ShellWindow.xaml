@@ -28,7 +28,7 @@
                 <NavigationViewItem Content="Spools" Tag="spools">
                     <!-- A spool with a white thread: an SVG drawn in code (see ShellWindow.xaml.cs), since a PathIcon has one colour. -->
                     <NavigationViewItem.Icon>
-                        <ImageIcon x:Name="SpoolsIcon" Width="20" Height="20" />
+                        <ImageIcon x:Name="SpoolsIcon" Width="32" Height="32" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
