@@ -16,31 +16,43 @@
                  IsClosable="True" AutomationProperties.LiveSetting="Polite" />
 
         <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" IsBackButtonVisible="Collapsed"
-                        IsSettingsVisible="False" OpenPaneLength="260"
+                        IsSettingsVisible="False" OpenPaneLength="240"
                         SelectionChanged="Nav_SelectionChanged">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="ProjectItem" Content="Project" Tag="project" Icon="Home" />
 
-                <NavigationViewItemHeader Content="Create the project: Done" />
-                <NavigationViewItem Content="Source image" Tag="source" Icon="Pictures" />
-                <NavigationViewItem Content="Support shape" Tag="shape" Icon="Crop" />
-                <NavigationViewItem Content="3D support (planned)" Tag="support3d" Icon="Admin" />
+                <NavigationViewItemHeader Content="Inputs" />
+                <NavigationViewItem Content="Images" Tag="images" Icon="Pictures" />
+                <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop" />
+                <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin" />
+                <NavigationViewItem Content="Spools" Tag="spools">
+                    <!-- A spool: two flanges and the thread wound between them (20 × 20 units, follows the theme). -->
+                    <NavigationViewItem.Icon>
+                        <PathIcon Data="M1 3H3V17H1Z M17 3H19V17H17Z M3 6H17V14H3Z" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
 
-                <NavigationViewItemHeader Content="Nails and strings: In progress" />
-                <NavigationViewItem Content="Nails" Tag="nails" Icon="Pin" />
-                <NavigationViewItem Content="Strings and spools" Tag="strings" Icon="Edit" />
+                <NavigationViewItemHeader Content="Computation" />
+                <NavigationViewItem Content="Network" Tag="network" Icon="Globe" />
                 <NavigationViewItem Content="Computation" Tag="compute" Icon="Calculator" />
 
-                <NavigationViewItemHeader Content="Realisation: Not started" />
-                <NavigationViewItem Content="Results" Tag="results" Icon="Document" />
-                <NavigationViewItem Content="Export and print" Tag="export" Icon="Print" />
-                <NavigationViewItem Content="Augmented reality (planned)" Tag="ar" Icon="Camera" />
-                <NavigationViewItem Content="Transfer" Tag="transfer" Icon="Send" />
+                <NavigationViewItemHeader Content="Realisation" />
                 <NavigationViewItem Content="Workshop" Tag="workshop" Icon="Play" />
+                <NavigationViewItem Content="Nail positioning" Tag="positioning" Icon="Pin" />
+                <NavigationViewItem Content="Path export" Tag="pathexport" Icon="Download" />
+                <NavigationViewItem Content="Transfer" Tag="transfer" Icon="Send" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="Settings" Tag="settings" Icon="Setting" />
             </NavigationView.FooterMenuItems>
+
+            <NavigationView.HeaderTemplate>
+                <DataTemplate>
+                    <!-- The page title: fixed above the page, so it stays in view when the page scrolls. -->
+                    <TextBlock Text="{Binding}" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                               Margin="-32,24,24,8" AutomationProperties.HeadingLevel="Level1" />
+                </DataTemplate>
+            </NavigationView.HeaderTemplate>
 
             <Frame x:Name="ContentFrame" CacheSize="12" />
         </NavigationView>

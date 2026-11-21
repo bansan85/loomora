@@ -1,4 +1,4 @@
-// Navigation model of the prototype: the three parts, the 13 sections and their pages.
+// Navigation model of the prototype: the three parts, the 12 sections and their pages.
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Prototype.Pages;
@@ -33,26 +33,26 @@ internal sealed record Section(string Tag, string Title, Part? Part, bool Planne
 
 internal static class Navigation
 {
-    public static readonly Part Create = new Part("create", "Create the project", PartState.Done);
-    public static readonly Part NailsStrings = new Part("nails-strings", "Nails and strings", PartState.InProgress);
+    // Inputs: the data entered once (images, supports, nail layouts, spools). Computation: the jobs built from them.
+    public static readonly Part Inputs = new Part("inputs", "Inputs", PartState.InProgress);
+    public static readonly Part Computation = new Part("computation", "Computation", PartState.NotStarted);
     public static readonly Part Realisation = new Part("realisation", "Realisation", PartState.NotStarted);
 
-    public static readonly IReadOnlyList<Part> Parts = new[] { Create, NailsStrings, Realisation };
+    public static readonly IReadOnlyList<Part> Parts = new[] { Inputs, Computation, Realisation };
 
     public static readonly IReadOnlyList<Section> Sections = new[]
     {
         new Section("project", "Project", null, false, typeof(ProjectPage)),
-        new Section("source", "Source image", Create, false, typeof(SourceImagePage)),
-        new Section("shape", "Support shape", Create, false, typeof(SupportShapePage)),
-        new Section("support3d", "3D support (planned)", Create, true, typeof(Support3DPage)),
-        new Section("nails", "Nails", NailsStrings, false, typeof(NailsPage)),
-        new Section("strings", "Strings and spools", NailsStrings, false, typeof(StringsPage)),
-        new Section("compute", "Computation", NailsStrings, false, typeof(ComputePage)),
-        new Section("results", "Results", Realisation, false, typeof(ResultsPage)),
-        new Section("export", "Export and print", Realisation, false, typeof(ExportPage)),
-        new Section("ar", "Augmented reality (planned)", Realisation, true, typeof(ArPage)),
-        new Section("transfer", "Transfer", Realisation, false, typeof(TransferPage)),
+        new Section("images", "Images", Inputs, false, typeof(ImagesPage)),
+        new Section("supports", "Supports", Inputs, false, typeof(SupportsPage)),
+        new Section("layouts", "Nail layouts", Inputs, false, typeof(LayoutsPage)),
+        new Section("spools", "Spools", Inputs, false, typeof(SpoolsPage)),
+        new Section("network", "Network", Computation, false, typeof(NetworkPage)),
+        new Section("compute", "Computation", Computation, false, typeof(ComputePage)),
         new Section("workshop", "Workshop", Realisation, false, typeof(WorkshopPage)),
+        new Section("positioning", "Nail positioning", Realisation, false, typeof(PositioningPage)),
+        new Section("pathexport", "Path export", Realisation, false, typeof(PathExportPage)),
+        new Section("transfer", "Transfer", Realisation, false, typeof(TransferPage)),
         new Section("settings", "Settings", null, false, typeof(SettingsPage)),
     };
 

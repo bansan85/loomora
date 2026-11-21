@@ -51,11 +51,11 @@ Grouped by functional area; the number is the requirements section.
 15. Choose a flat (2D) or 3D support; choose the support type (solid, shell, guide).
 16. Import a mesh (STL, OBJ); create a primitive; extrude a 2D shape; revolve a profile; apply booleans.
 17. Show the mesh check report (watertight, manifold, triangles, volume).
-18. Choose the nail side (exterior, interior) and the string domain (exterior, interior, both).
+18. Choose the nail side (exterior, interior).
 19. Show a 3D view of the support with rotation, zoom and section cut.
 
 **E. Strings and spools (§7, §3.5)**
-20. List spools: name, colour, opacity, diameter, available length, domain.
+20. List spools: name, colour, opacity, diameter, available length.
 21. Add and remove a spool; choose a palette (CMYK, grayscale, custom up to 12 colours).
 22. Choose the weaving strategy (sequential or interleaved) and explain the difference.
 23. Set the support colour (black / white or coloured) and the estimated maximum string length and line count.

@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Loomora.WinUI.Prototype.Pages.ImagesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Page.Resources>
+        <DataTemplate x:Key="ImageItemTemplate">
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="56" Height="56" CornerRadius="4"
+                        Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                    <FontIcon Glyph="&#xE8B9;" FontSize="20"
+                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Import the pictures the project uses. Before each import you can make a minimal edit: rotation, mirror, zoom and crop. Images never leave this device."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
+
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
+
+            <ListView x:Name="ImageList" SelectionMode="None"
+                      ItemTemplate="{StaticResource ImageItemTemplate}"
+                      AutomationProperties.Name="Images of the project"
+                      AutomationProperties.HelpText="The pictures the computations can use.">
+                <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+            </ListView>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="Import image…" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                        Click="ImportImage_Click"
+                        AutomationProperties.Name="Import image"
+                        AutomationProperties.HelpText="Opens the editor first. The picture joins the project once you confirm." />
+                <Button Content="Remove image" Tag="confirm" AutomationProperties.Name="Remove image"
+                        AutomationProperties.HelpText="Asks for confirmation first." />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -1,8 +1,10 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
 using System;
+using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Animation;
 using Windows.System;
 
 namespace Loomora.WinUI.Prototype;
@@ -35,6 +37,24 @@ public sealed partial class ShellWindow : Window
         NoticeBar.IsOpen = true;
     }
 
+    // Selects a section of the navigation (by its tag) and shows its page.
+    public void ShowSection(string tag)
+    {
+        NavigationViewItem? item = FindItem(Nav.MenuItems, tag) ?? FindItem(Nav.FooterMenuItems, tag);
+        if (item != null)
+            Nav.SelectedItem = item;
+    }
+
+    private static NavigationViewItem? FindItem(IEnumerable<object> items, string tag)
+    {
+        foreach (object entry in items)
+        {
+            if (entry is NavigationViewItem item && item.Tag as string == tag)
+                return item;
+        }
+        return null;
+    }
+
     public void ApplyTheme(ElementTheme theme)
     {
         Theme = theme;
@@ -63,7 +83,9 @@ public sealed partial class ShellWindow : Window
         {
             System.Type? page = Navigation.PageTypeOf(tag);
             if (page != null)
-                ContentFrame.Navigate(page);
+                // No entrance animation: the page is shown at once (a Frame animation adds about 0.4 s to every switch).
+                ContentFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
+            Nav.Header = Navigation.Find(tag)?.Title;
         }
     }
 }
