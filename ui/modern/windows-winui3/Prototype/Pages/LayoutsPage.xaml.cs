@@ -24,6 +24,10 @@ public sealed partial class LayoutsPage : Page
         InitializeComponent();
         Notice.WireAll(this);
         SupportBox.ItemsSource = SampleData.SupportRows.Where(support => !support.Is3D).Select(support => support.Name).ToList();
+        // Maximum first: the minimum of 100 is above a slider's default maximum of 10.
+        NailCountSlider.Maximum = 500;
+        NailCountSlider.Minimum = 100;
+        NailCountSlider.Value = 200;
         LayoutList.ItemsSource = SampleData.LayoutRows;
         LayoutList.SelectedIndex = 0;
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
