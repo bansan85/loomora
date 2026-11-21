@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Loomora.WinUI.Prototype.Pages.ImagesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Page.Resources>
+        <!-- The thumbnail takes the crop: a disc for a circular crop, a rectangle otherwise. -->
+        <DataTemplate x:Key="ImageItemTemplate">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Width="44" Height="44" CornerRadius="{Binding Thumbnail}"
+                        Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                    <FontIcon Glyph="&#xE8B9;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{Binding Kind}" Style="{StaticResource Hint}" />
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24" Spacing="24" MaxWidth="1040" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Images" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="A project holds several images, and each one has its own crop and adjustments. A computation uses one of them. Images never leave this device."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
+
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
+
+            <!-- Wide: the list on the left, the editor of the selected image on the right. Narrow: one below the other. -->
+            <Grid x:Name="Columns" ColumnSpacing="32" RowSpacing="24" HorizontalAlignment="Stretch">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="ListColumn" Width="300" />
+                    <ColumnDefinition x:Name="EditorColumn" Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel x:Name="ListPanel" Spacing="12" Grid.Column="0" Grid.Row="0">
+                    <ListView x:Name="ImageList" SelectionMode="Single"
+                              ItemTemplate="{StaticResource ImageItemTemplate}"
+                              SelectionChanged="ImageList_SelectionChanged"
+                              AutomationProperties.Name="Images of the project"
+                              AutomationProperties.HelpText="Select an image to edit its crop and adjustments." />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Import image…" Style="{StaticResource AccentButtonStyle}"
+                                AutomationProperties.Name="Import image"
+                                AutomationProperties.HelpText="Accepts PNG, JPG or WebP pictures." />
+                        <Button Content="Remove image" Tag="confirm" AutomationProperties.Name="Remove image"
+                                AutomationProperties.HelpText="Asks for confirmation first." />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel x:Name="EditorPanel" Spacing="24" Grid.Column="1" Grid.Row="0">
+                    <TextBox x:Name="NameBox" Header="Name" MaxWidth="360" HorizontalAlignment="Left"
+                             AutomationProperties.Name="Image name" />
+                    <TextBlock x:Name="DetectedText" Style="{StaticResource Hint}"
+                               AutomationProperties.Name="Detected type" />
+
+                    <RadioButtons x:Name="CropRadios" Header="Crop" SelectedIndex="0"
+                                  AutomationProperties.Name="Crop"
+                                  AutomationProperties.HelpText="Circular crops the picture to a disc. Rectangular keeps the rectangle.">
+                        <RadioButtons.Items>
+                            <x:String>Circular</x:String>
+                            <x:String>Rectangular</x:String>
+                        </RadioButtons.Items>
+                    </RadioButtons>
+
+                    <ComboBox x:Name="CentringBox" Header="Centring" SelectedIndex="0" MinWidth="240"
+                              HorizontalAlignment="Left" AutomationProperties.Name="Centring">
+                        <ComboBoxItem Content="Centre on the subject" />
+                        <ComboBoxItem Content="Centre on the frame" />
+                        <ComboBoxItem Content="Manual" />
+                    </ComboBox>
+
+                    <Button Content="Use suggested mode" AutomationProperties.Name="Use suggested mode"
+                            AutomationProperties.HelpText="Applies the computation mode suggested for this picture."
+                            HorizontalAlignment="Left" />
+
+                    <Expander Header="Adjustments" HorizontalAlignment="Stretch" AutomationProperties.Name="Adjustments">
+                        <StackPanel Spacing="20">
+                            <Slider AutomationProperties.Name="Brightness" Header="Brightness"
+                                    Maximum="100" Minimum="-100" Value="0" />
+                            <Slider AutomationProperties.Name="Contrast" Header="Contrast"
+                                    Maximum="100" Minimum="-100" Value="0" />
+                            <Slider AutomationProperties.Name="Gamma" Header="Gamma"
+                                    Maximum="3" Minimum="0.1" Value="1" />
+                            <Slider AutomationProperties.Name="Blur" Header="Blur"
+                                    Maximum="10" Minimum="0" Value="0" />
+                            <Slider AutomationProperties.Name="Threshold" Header="Threshold"
+                                    Maximum="255" Minimum="0" Value="128" />
+                            <StackPanel Spacing="8">
+                                <CheckBox AutomationProperties.Name="Grayscale" Content="Grayscale" />
+                                <CheckBox AutomationProperties.Name="Invert" Content="Invert" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

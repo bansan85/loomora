@@ -9,9 +9,9 @@ public sealed partial class ProjectPage : Page
     {
         InitializeComponent();
         RecentList.ItemsSource = SampleData.RecentProjects;
-        SummaryText.Text = "This project holds " + Count(SampleData.Frames, "frame") + ", "
-            + Count(SampleData.Layouts, "nail layout") + ", " + Count(SampleData.Images, "image") + ", "
-            + Count(SampleData.Spools, "spool") + " and " + Count(SampleData.Results, "result") + ".";
+        SummaryText.Text = "This project holds " + Count(SampleData.ImageRows.Count, "image") + ", "
+            + Count(SampleData.SupportRows.Count, "support") + ", " + Count(SampleData.LayoutRows.Count, "nail layout")
+            + ", " + Count(SampleData.Spools.Count, "spool") + " and " + Count(SampleData.Results, "result") + ".";
         Notice.WireAll(this);
     }
 

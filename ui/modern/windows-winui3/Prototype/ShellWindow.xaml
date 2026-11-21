@@ -22,13 +22,12 @@
                 <NavigationViewItem x:Name="ProjectItem" Content="Project" Tag="project" Icon="Home" />
 
                 <NavigationViewItemHeader Content="Create the project" />
-                <NavigationViewItem Content="Source image" Tag="source" Icon="Pictures" />
-                <NavigationViewItem Content="Support shape" Tag="shape" Icon="Crop" />
-                <NavigationViewItem Content="3D support" Tag="support3d" Icon="Admin" />
+                <NavigationViewItem Content="Images" Tag="images" Icon="Pictures" />
+                <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop" />
 
                 <NavigationViewItemHeader Content="Nails and strings" />
-                <NavigationViewItem Content="Nails" Tag="nails" Icon="Pin" />
-                <NavigationViewItem Content="Strings and spools" Tag="strings" Icon="Edit" />
+                <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin" />
+                <NavigationViewItem Content="Spools" Tag="spools" Icon="Edit" />
                 <NavigationViewItem Content="Computation" Tag="compute" Icon="Calculator" />
 
                 <NavigationViewItemHeader Content="Realisation" />

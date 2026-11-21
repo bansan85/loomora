@@ -1,21 +1,42 @@
 // Static sample values of the prototype: the same on every run, no file access.
 using System.Collections.Generic;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype;
 
 internal sealed record NailRow(int Id, int X, int Y, double Diameter, string Type);
 
-internal sealed record SpoolRow(string Name, string Colour, string Opacity, double Diameter, int LengthM, string Domain);
+// A source picture, with its own crop and adjustments.
+internal sealed record ImageRow(string Name, string Kind, string Crop, string Centring)
+{
+    // A circular crop shows as a disc in the list.
+    public CornerRadius Thumbnail => Crop == "Circular" ? new CornerRadius(20) : new CornerRadius(4);
+}
+
+// A support: flat (2D) now, 3D planned for a later version.
+internal sealed record SupportRow(string Name, bool Is3D, string Shape, int WidthMm, int HeightMm)
+{
+    public string Summary => (Is3D ? "3D, planned" : "2D") + ", " + Shape + ", " + WidthMm + " × " + HeightMm + " mm";
+}
+
+// A nail layout, placed on one support. Only a generated layout lists its nails.
+internal sealed record LayoutRow(string Name, string Support, string Shape, int Count, string Placement, bool Generated)
+{
+    public string Summary => Support + ", " + Count + " nails";
+}
+
+internal sealed record SpoolRow(string Name, string Colour, string Hex, string Opacity, double Diameter, int LengthM, string Domain)
+{
+    public Brush Fill => Swatch.Of(Hex);
+
+    public string Summary => Colour + ", " + Diameter.ToString("0.0") + " mm, " + LengthM + " m";
+}
 
 internal static class SampleData
 {
     public const string Banner = "Sample data, not your project";
 
-    // One project with 1 frame, 1 layout, 1 image, 2 spools, 1 result.
-    public const int Frames = 1;
-    public const int Layouts = 1;
-    public const int Images = 1;
-    public const int Spools = 2;
     public const int Results = 1;
 
     public static readonly IReadOnlyList<string> RecentProjects = new[]
@@ -42,10 +63,30 @@ internal static class SampleData
         new NailRow(12, 187, 50, 1.2, "Round"),
     };
 
-    public static readonly IReadOnlyList<SpoolRow> SpoolRows = new[]
+    public static readonly IReadOnlyList<ImageRow> ImageRows = new[]
     {
-        new SpoolRow("Spool 1", "Black", "100 %", 0.3, 120, "Exterior"),
-        new SpoolRow("Spool 2", "White", "100 %", 0.3, 80, "Exterior"),
+        new ImageRow("Portrait", "Photo with shades", "Circular", "Centre on the subject"),
+        new ImageRow("Heart", "Flat black and white", "Rectangular", "Centre on the frame"),
+    };
+
+    public static readonly IReadOnlyList<SupportRow> SupportRows = new[]
+    {
+        new SupportRow("Round frame", false, "Circle", 200, 200),
+        new SupportRow("Heart frame", false, "Heart", 180, 170),
+        new SupportRow("Box frame", true, "Box", 100, 100),
+    };
+
+    public static readonly IReadOnlyList<LayoutRow> LayoutRows = new[]
+    {
+        new LayoutRow("Round, 200 nails", "Round frame", "Circle", 200, "Evenly along the outline", true),
+        new LayoutRow("Heart, 250 nails", "Heart frame", "Heart", 250, "Denser where the image is darker", false),
+    };
+
+    public static readonly IReadOnlyList<SpoolRow> Spools = new[]
+    {
+        new SpoolRow("Spool 1", "Black", "#1E1E1E", "100 %", 0.3, 120, "Exterior"),
+        new SpoolRow("Spool 2", "White", "#F4F4F0", "100 %", 0.3, 80, "Exterior"),
+        new SpoolRow("Spool 3", "Cyan", "#1FA8D6", "60 %", 0.3, 60, "Interior"),
     };
 
     public const string ResultName = "Result 1";

@@ -1,4 +1,4 @@
-// Navigation model of the prototype: the three parts, the 13 sections and their pages.
+// Navigation model of the prototype: the three parts, the 12 sections and their pages.
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Prototype.Pages;
@@ -42,11 +42,10 @@ internal static class Navigation
     public static readonly IReadOnlyList<Section> Sections = new[]
     {
         new Section("project", "Project", null, false, typeof(ProjectPage)),
-        new Section("source", "Source image", Create, false, typeof(SourceImagePage)),
-        new Section("shape", "Support shape", Create, false, typeof(SupportShapePage)),
-        new Section("support3d", "3D support (planned)", Create, true, typeof(Support3DPage)),
-        new Section("nails", "Nails", NailsStrings, false, typeof(NailsPage)),
-        new Section("strings", "Strings and spools", NailsStrings, false, typeof(StringsPage)),
+        new Section("images", "Images", Create, false, typeof(ImagesPage)),
+        new Section("supports", "Supports", Create, false, typeof(SupportsPage)),
+        new Section("layouts", "Nail layouts", NailsStrings, false, typeof(LayoutsPage)),
+        new Section("spools", "Spools", NailsStrings, false, typeof(SpoolsPage)),
         new Section("compute", "Computation", NailsStrings, false, typeof(ComputePage)),
         new Section("results", "Results", Realisation, false, typeof(ResultsPage)),
         new Section("export", "Export and print", Realisation, false, typeof(ExportPage)),

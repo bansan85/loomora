@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Loomora.WinUI.Prototype.Pages.LayoutsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Page.Resources>
+        <DataTemplate x:Key="LayoutItemTemplate">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="NailRowTemplate">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding Id}" />
+                <TextBlock Grid.Column="1" Text="{Binding X}" />
+                <TextBlock Grid.Column="2" Text="{Binding Y}" />
+                <TextBlock Grid.Column="3" Text="{Binding Diameter}" />
+                <TextBlock Grid.Column="4" Text="{Binding Type}" />
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="24" Spacing="24" MaxWidth="1040" HorizontalAlignment="Left">
+            <StackPanel Spacing="4">
+                <TextBlock Text="Nail layouts" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="A nail layout is the set of nails placed on one support. A project holds several; each one belongs to a support."
+                           Style="{StaticResource Lead}" />
+            </StackPanel>
+
+            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
+                     Message="Sample data, not your project" />
+
+            <!-- Wide: the list of layouts on the left, the editor and the nails on the right. Narrow: one below the other. -->
+            <Grid x:Name="Columns" ColumnSpacing="32" RowSpacing="24" HorizontalAlignment="Stretch">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="ListColumn" Width="300" />
+                    <ColumnDefinition x:Name="EditorColumn" Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel x:Name="ListPanel" Spacing="12" Grid.Column="0" Grid.Row="0">
+                    <ListView x:Name="LayoutList" SelectionMode="Single"
+                              ItemTemplate="{StaticResource LayoutItemTemplate}"
+                              SelectionChanged="LayoutList_SelectionChanged"
+                              AutomationProperties.Name="Nail layouts of the project"
+                              AutomationProperties.HelpText="Select a layout to edit its nails." />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Add layout" Style="{StaticResource AccentButtonStyle}"
+                                AutomationProperties.Name="Add layout" />
+                        <Button Content="Remove layout" Tag="confirm" AutomationProperties.Name="Remove layout"
+                                AutomationProperties.HelpText="Asks for confirmation first." />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel x:Name="EditorPanel" Spacing="28" Grid.Column="1" Grid.Row="0">
+                    <StackPanel Spacing="20">
+                        <TextBox x:Name="NameBox" Header="Name" MaxWidth="360" HorizontalAlignment="Left"
+                                 AutomationProperties.Name="Layout name" />
+
+                        <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Left"
+                                  AutomationProperties.Name="Support of the layout"
+                                  AutomationProperties.HelpText="The nails are placed on this support. 3D supports are planned." />
+
+                        <ComboBox x:Name="NailShapeBox" Header="Shape of the nails" SelectedIndex="0" MinWidth="240"
+                                  HorizontalAlignment="Left"
+                                  AutomationProperties.Name="Shape of the nails"
+                                  AutomationProperties.HelpText="The nails are placed on the outline of this shape, inside the support.">
+                            <ComboBoxItem Content="Same as the support shape" />
+                            <ComboBoxItem Content="Circle" />
+                            <ComboBoxItem Content="Ellipse" />
+                            <ComboBoxItem Content="Rectangle" />
+                            <ComboBoxItem Content="Square" />
+                            <ComboBoxItem Content="Regular polygon" />
+                            <ComboBoxItem Content="Heart" />
+                            <ComboBoxItem Content="Drop" />
+                            <ComboBoxItem Content="Star" />
+                            <ComboBoxItem Content="Clover" />
+                            <ComboBoxItem Content="Crescent moon" />
+                            <ComboBoxItem Content="Free silhouette" />
+                        </ComboBox>
+
+                        <Slider x:Name="NailCountSlider" Header="Number of nails" Minimum="100" Maximum="500"
+                                Value="200" StepFrequency="10"
+                                AutomationProperties.Name="Number of nails"
+                                AutomationProperties.HelpText="From 100 to 500 nails." />
+
+                        <RadioButtons x:Name="PlacementRadios" Header="Placement" SelectedIndex="0"
+                                      AutomationProperties.Name="Placement"
+                                      AutomationProperties.HelpText="Chooses where the nails are placed.">
+                            <RadioButton Content="Evenly along the outline" AutomationProperties.Name="Evenly along the outline"
+                                         AutomationProperties.HelpText="Nails are spaced equally along the outline of the shape." />
+                            <RadioButton Content="Along the strong edges of the image" AutomationProperties.Name="Along the strong edges"
+                                         AutomationProperties.HelpText="Nails are placed along the strong edges of the image, such as the eyes or the silhouette." />
+                            <RadioButton Content="Denser where the image is darker" AutomationProperties.Name="Denser where the image is darker"
+                                         AutomationProperties.HelpText="Nails are denser where the image is darker or has more detail." />
+                            <RadioButton Content="In a structured inner mesh" AutomationProperties.Name="In a structured inner mesh"
+                                         AutomationProperties.HelpText="Nails form a structured mesh inside the shape." />
+                        </RadioButtons>
+
+                        <Button Content="Generate nails" Style="{StaticResource AccentButtonStyle}"
+                                AutomationProperties.Name="Generate nails" HorizontalAlignment="Left" />
+
+                        <Expander Header="Advanced options" HorizontalAlignment="Stretch" AutomationProperties.Name="Advanced options">
+                            <StackPanel Spacing="20">
+                                <TextBox Header="Minimum distance (mm)" Text="2" Width="160" HorizontalAlignment="Left"
+                                         AutomationProperties.Name="Minimum distance (mm)"
+                                         AutomationProperties.HelpText="Smallest distance allowed between two nails." />
+                                <TextBox Header="Nail diameter (mm)" Text="1.2" Width="160" HorizontalAlignment="Left"
+                                         AutomationProperties.Name="Nail diameter (mm)" />
+                            </StackPanel>
+                        </Expander>
+
+                        <Expander Header="Import nails from a file" HorizontalAlignment="Stretch" AutomationProperties.Name="Import nails from a file">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="A table (CSV, TSV or JSON), or a vector drawing (SVG or DXF)."
+                                           Style="{StaticResource Hint}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Import table…" AutomationProperties.Name="Import table" />
+                                    <Button Content="Import vector…" AutomationProperties.Name="Import vector" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Nails of the layout" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level2" />
+
+                        <StackPanel x:Name="NailsPanel" Spacing="8">
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="Id" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Grid.Column="1" Text="X (mm)" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Grid.Column="2" Text="Y (mm)" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Grid.Column="3" Text="Diameter (mm)" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                <TextBlock Grid.Column="4" Text="Type" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            </Grid>
+                            <ListView x:Name="NailList" Height="240" SelectionMode="Single"
+                                      ItemTemplate="{StaticResource NailRowTemplate}"
+                                      SelectionChanged="NailList_SelectionChanged"
+                                      AutomationProperties.Name="Nails of the layout"
+                                      AutomationProperties.HelpText="Select a nail to show its position below." />
+                        </StackPanel>
+
+                        <TextBlock x:Name="NoNailsText" Style="{StaticResource Hint}"
+                                   Text="No nails yet. Generate nails to list them here."
+                                   AutomationProperties.Name="No nails yet" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="SelectedNailPanel" Spacing="12">
+                        <TextBlock Text="Selected nail" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level2" />
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <TextBox x:Name="SelectedX" Header="X (mm)" Width="140"
+                                     AutomationProperties.Name="Selected nail, X (mm)" />
+                            <TextBox x:Name="SelectedY" Header="Y (mm)" Width="140"
+                                     AutomationProperties.Name="Selected nail, Y (mm)" />
+                            <TextBox x:Name="SelectedLabel" Header="Label" Width="180"
+                                     AutomationProperties.Name="Selected nail, label" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

@@ -4,19 +4,30 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <Page.Resources>
+        <DataTemplate x:Key="SpoolPickTemplate">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Ellipse Width="14" Height="14" Fill="{Binding Fill}"
+                         Stroke="{ThemeResource CardStrokeColorDefaultBrush}" StrokeThickness="1"
+                         VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
                 <TextBlock Text="Computation" Style="{ThemeResource TitleLargeTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock Text="Choose the parameters, then start. Nothing is computed in this prototype."
+                <TextBlock Text="A job combines one image, one support, one nail layout and the spools. Start is available once all four are chosen. Nothing is computed in this prototype."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
             <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
                      Message="Sample data, not your project" MaxWidth="960" HorizontalAlignment="Left" />
 
-            <!-- Wide: preview on the left, parameters on the right. Narrow: the same two blocks, one below the other. -->
+            <!-- Wide: the job and its preview on the left, the parameters on the right. Narrow: one below the other. -->
             <Grid x:Name="Columns" ColumnSpacing="32" RowSpacing="28" MaxWidth="960" HorizontalAlignment="Left">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -27,10 +38,45 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <StackPanel x:Name="PreviewPanel" Spacing="16" Grid.Column="0" Grid.Row="0">
+                <StackPanel x:Name="PreviewPanel" Spacing="20" Grid.Column="0" Grid.Row="0">
+                    <StackPanel Spacing="16">
+                        <TextBlock Text="The job" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level2" />
+
+                        <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
+                                  SelectionChanged="ImageBox_SelectionChanged"
+                                  AutomationProperties.Name="Image of the job" />
+
+                        <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Stretch"
+                                  SelectionChanged="SupportBox_SelectionChanged"
+                                  AutomationProperties.Name="Support of the job"
+                                  AutomationProperties.HelpText="3D supports are planned: only flat supports can be computed." />
+
+                        <ComboBox x:Name="LayoutBox" Header="Nail layout" MinWidth="240" HorizontalAlignment="Stretch"
+                                  PlaceholderText="No nail layout for this support"
+                                  SelectionChanged="LayoutBox_SelectionChanged"
+                                  AutomationProperties.Name="Nail layout of the job"
+                                  AutomationProperties.HelpText="Only the layouts of the chosen support are listed." />
+
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Spools" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <ListView x:Name="SpoolPicker" SelectionMode="Multiple" MaxHeight="200"
+                                      ItemTemplate="{StaticResource SpoolPickTemplate}"
+                                      SelectionChanged="SpoolPicker_SelectionChanged"
+                                      AutomationProperties.Name="Spools of the job"
+                                      AutomationProperties.HelpText="Select the spools the strings are woven with." />
+                        </StackPanel>
+
+                        <TextBlock x:Name="JobText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
+                                   AutomationProperties.Name="Job summary" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="ReadyText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   AutomationProperties.Name="Readiness" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Start computation" Style="{StaticResource AccentButtonStyle}"
-                                AutomationProperties.Name="Start computation" />
+                        <Button x:Name="StartButton" Content="Start computation" Style="{StaticResource AccentButtonStyle}"
+                                IsEnabled="False" AutomationProperties.Name="Start computation"
+                                AutomationProperties.HelpText="Available when the image, the nail layout and at least one spool are chosen." />
                         <Button Content="Stop" AutomationProperties.Name="Stop" />
                         <Button Content="Save result" AutomationProperties.Name="Save result" />
                     </StackPanel>
@@ -44,7 +90,7 @@
                                 AutomationProperties.Name="Source tile">
                             <StackPanel Spacing="4">
                                 <TextBlock Text="Source" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="Sample image: portrait" Style="{StaticResource Hint}" />
+                                <TextBlock x:Name="SourceText" Style="{StaticResource Hint}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="1" Style="{StaticResource Card}" MinHeight="120"
@@ -98,8 +144,9 @@
                                            AutomationProperties.Name="Hatching step" />
                             </StackPanel>
 
-                            <Slider x:Name="NailsSlider" Header="Nails" Minimum="50" Maximum="500" Value="200"
-                                    AutomationProperties.Name="Nails" />
+                            <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       AutomationProperties.Name="Nails of the job"
+                                       AutomationProperties.HelpText="The number of nails comes from the nail layout, not from this page." />
                             <Slider x:Name="TransparencySlider" Header="Transparency (%)" Minimum="0" Maximum="100" Value="50"
                                     AutomationProperties.Name="Transparency" />
                             <Slider x:Name="ContrastSlider" Header="Contrast (%)" Minimum="0" Maximum="100" Value="60"
@@ -108,6 +155,42 @@
                                      AutomationProperties.Name="Lines" />
                             <TextBox x:Name="DiameterBox" Header="String diameter (mm)" Text="0.3" Width="200" HorizontalAlignment="Left"
                                      AutomationProperties.Name="String diameter" />
+                        </StackPanel>
+                    </Expander>
+
+                    <Expander Header="Weaving and limits" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name="Weaving and limits">
+                        <StackPanel Spacing="24">
+                            <RadioButtons Header="Weaving strategy" SelectedIndex="0"
+                                          AutomationProperties.Name="Weaving strategy"
+                                          AutomationProperties.HelpText="Chooses the order in which the spools are woven.">
+                                <RadioButton AutomationProperties.Name="Sequential">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="One colour after another. Fewer string changes."
+                                                   Style="{StaticResource Hint}" />
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton AutomationProperties.Name="Interleaved">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Interleaved" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                                        <TextBlock Text="Colours mixed step by step. Smoother gradients, more spool changes."
+                                                   Style="{StaticResource Hint}" />
+                                    </StackPanel>
+                                </RadioButton>
+                            </RadioButtons>
+                            <ComboBox Header="Support colour" SelectedIndex="0" MinWidth="240" HorizontalAlignment="Left"
+                                      AutomationProperties.Name="Support colour">
+                                <ComboBoxItem Content="Black" />
+                                <ComboBoxItem Content="White" />
+                                <ComboBoxItem Content="Coloured" />
+                            </ComboBox>
+                            <TextBox Header="Maximum string length (m)" Text="300" Width="200" HorizontalAlignment="Left"
+                                     AutomationProperties.Name="Maximum string length (m)"
+                                     AutomationProperties.HelpText="Weaving stops when this length of string is used." />
+                            <TextBox Header="Maximum number of lines" Text="3000" Width="200" HorizontalAlignment="Left"
+                                     AutomationProperties.Name="Maximum number of lines"
+                                     AutomationProperties.HelpText="Typically 2,000 to 5,000 lines." />
                         </StackPanel>
                     </Expander>
 
