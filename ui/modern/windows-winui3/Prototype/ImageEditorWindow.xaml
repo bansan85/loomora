@@ -71,7 +71,8 @@
                         </Grid>
                     </StackPanel>
 
-                    <Slider x:Name="ZoomSlider" Header="Zoom (%)" Minimum="50" Maximum="200" Value="100" StepFrequency="5"
+                    <!-- The range is set in code: a slider's default maximum is 10, and XAML sets Minimum before Maximum. -->
+                    <Slider x:Name="ZoomSlider" Header="Zoom (%)" StepFrequency="5"
                             ValueChanged="Zoom_ValueChanged" AutomationProperties.Name="Zoom" />
 
                     <RadioButtons x:Name="CropRadios" Header="Crop" SelectedIndex="0"

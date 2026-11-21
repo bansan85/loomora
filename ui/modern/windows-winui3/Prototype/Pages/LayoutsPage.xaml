@@ -94,8 +94,7 @@
                             <ComboBoxItem Content="Free silhouette" />
                         </ComboBox>
 
-                        <Slider x:Name="NailCountSlider" Header="Number of nails" Minimum="100" Maximum="500"
-                                Value="200" StepFrequency="10"
+                        <Slider x:Name="NailCountSlider" Header="Number of nails" StepFrequency="10"
                                 AutomationProperties.Name="Number of nails"
                                 AutomationProperties.HelpText="From 100 to 500 nails." />
 

@@ -21,8 +21,8 @@ public sealed partial class ImageEditorWindow : Window
     private readonly Action<ImageEdit> _apply;
     private ImageEdit _edit;
 
-    // True while the controls are set from an edit, so that their events do not change it.
-    private bool _loading;
+    // True while the controls are set from an edit, so that their events do not change it (also while XAML loads).
+    private bool _loading = true;
 
     internal ImageEditorWindow(ImageEditorMode mode, string imageName, SupportRow? support, ImageEdit start,
         Action<ImageEdit> apply)
@@ -40,6 +40,9 @@ public sealed partial class ImageEditorWindow : Window
         CropRadios.Visibility = job ? Visibility.Collapsed : Visibility.Visible;
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1040, 680));
 
+        // Maximum first: the minimum of 50 is above a slider's default maximum of 10.
+        ZoomSlider.Maximum = 200;
+        ZoomSlider.Minimum = 50;
         LoadControls(_edit);
         Render();
     }
