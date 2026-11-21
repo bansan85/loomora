@@ -160,17 +160,63 @@
                         </Border>
                     </Grid>
 
-                    <Border Style="{StaticResource Card}" MinHeight="240" AutomationProperties.Name="Preview: not computed">
-                        <TextBlock Text="Preview: not computed" Style="{ThemeResource BodyTextBlockStyle}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <!-- Layer: the weaving seen up to a line. Its maximum is the number of lines. -->
+                    <StackPanel Spacing="8">
+                        <Slider x:Name="LayerSlider" Header="Layer" Minimum="0" Maximum="3000" Value="0" StepFrequency="1"
+                                ValueChanged="LayerSlider_ValueChanged"
+                                AutomationProperties.Name="Layer"
+                                AutomationProperties.HelpText="Shows the weaving up to this line, from 0 to the total number of lines." />
+                        <TextBlock x:Name="LayerText" Style="{StaticResource Hint}" />
+                    </StackPanel>
+
+                    <!-- One preview, or the two orders side by side when they are compared. The drawings are placeholders. -->
+                    <Border x:Name="SinglePreview" Style="{StaticResource Card}" MinHeight="240" AutomationProperties.Name="Preview">
+                        <Grid>
+                            <Canvas />
+                            <TextBlock Text="Not computed" Style="{StaticResource Hint}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
                     </Border>
+
+                    <Grid x:Name="ComparePreviews" ColumnSpacing="12" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="6">
+                            <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <Border Style="{StaticResource Card}" MinHeight="200" AutomationProperties.Name="Preview: sequential">
+                                <Grid>
+                                    <Canvas />
+                                    <TextBlock Text="Not computed" Style="{StaticResource Hint}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="6">
+                            <TextBlock Text="Interleaved" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <Border Style="{StaticResource Card}" MinHeight="200" AutomationProperties.Name="Preview: interleaved">
+                                <Grid>
+                                    <Canvas />
+                                    <TextBlock Text="Not computed" Style="{StaticResource Hint}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
 
                     <ProgressBar x:Name="ComputeProgress" Minimum="0" Maximum="100" Value="0"
                                  AutomationProperties.Name="Computation progress" />
-                    <TextBlock x:Name="ResidualText" Text="Residual contrast: not computed"
-                               Style="{ThemeResource BodyTextBlockStyle}"
-                               AutomationProperties.Name="Residual contrast"
-                               AutomationProperties.LiveSetting="Polite" />
+
+                    <!-- Residual contrast gauge: how far the picture is from the target. -->
+                    <StackPanel Spacing="6">
+                        <ProgressBar x:Name="ResidualGauge" Minimum="0" Maximum="100" Value="0"
+                                     AutomationProperties.Name="Residual contrast gauge" />
+                        <TextBlock x:Name="ResidualText" Text="Residual contrast: not computed"
+                                   Style="{ThemeResource BodyTextBlockStyle}"
+                                   AutomationProperties.Name="Residual contrast"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
                 </StackPanel>
 
                 <StackPanel x:Name="ParamsPanel" Spacing="20" Grid.Column="1" Grid.Row="0">
@@ -378,6 +424,7 @@
                         <StackPanel Spacing="24">
                             <NumberBox x:Name="LinesBox" Header="Number of lines" Value="3000" Minimum="1" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                                       ValueChanged="LinesBox_ValueChanged"
                                        AutomationProperties.Name="Number of lines"
                                        AutomationProperties.HelpText="Typically 2,000 to 5,000 lines." />
                             <NumberBox Header="Maximum string length (m)" Value="300" Minimum="1" Maximum="100000"
@@ -431,6 +478,7 @@
                                 </RadioButton>
                             </RadioButtons>
                             <CheckBox x:Name="CompareCheck" Content="Compare sequential and interleaved"
+                                      Click="CompareCheck_Click"
                                       AutomationProperties.Name="Compare sequential and interleaved"
                                       AutomationProperties.HelpText="Computes both orders, to compare them." />
                         </StackPanel>
