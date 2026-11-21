@@ -26,17 +26,9 @@
                 <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop" />
                 <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin" />
                 <NavigationViewItem Content="Spools" Tag="spools">
-                    <!-- A spool: two flanges in the theme text colour, and a white thread outlined in the same colour,
-                         so the white thread reads on both the light and the dark theme (20 × 20 units). -->
+                    <!-- A spool: two flanges and the thread wound between them (20 × 20 units, follows the theme). -->
                     <NavigationViewItem.Icon>
-                        <Canvas Width="20" Height="20">
-                            <Rectangle Canvas.Left="1" Canvas.Top="3" Width="2" Height="14" RadiusX="0.5" RadiusY="0.5"
-                                       Fill="{ThemeResource TextFillColorPrimaryBrush}" />
-                            <Rectangle Canvas.Left="17" Canvas.Top="3" Width="2" Height="14" RadiusX="0.5" RadiusY="0.5"
-                                       Fill="{ThemeResource TextFillColorPrimaryBrush}" />
-                            <Rectangle Canvas.Left="3" Canvas.Top="6" Width="14" Height="8"
-                                       Fill="#FFFFFF" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1" />
-                        </Canvas>
+                        <PathIcon Data="M1 3H3V17H1Z M17 3H19V17H17Z M3 6H17V14H3Z" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
