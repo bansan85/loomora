@@ -22,6 +22,12 @@
                 </StackPanel>
             </Grid>
         </DataTemplate>
+        <DataTemplate x:Key="ZoneItemTemplate">
+            <StackPanel Padding="0,6" Spacing="2">
+                <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+            </StackPanel>
+        </DataTemplate>
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). When a support is edited, its bar and its
@@ -136,10 +142,45 @@
                                 AutomationProperties.HelpText="Accepts STL or OBJ files." HorizontalAlignment="Left" />
                     </StackPanel>
 
+                    <Expander Header="Exclusion zones" HorizontalAlignment="Stretch" IsExpanded="True"
+                              AutomationProperties.Name="Exclusion zones">
+                        <StackPanel Spacing="16">
+                            <TextBlock Text="No nail is placed inside these zones. X and Y are in mm from the centre of the support."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                            <ListView x:Name="ZoneList" SelectionMode="Single" ItemTemplate="{StaticResource ZoneItemTemplate}"
+                                      AutomationProperties.Name="Exclusion zones of the support"
+                                      AutomationProperties.HelpText="Select a zone to edit its name, its shape and its position.">
+                                <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                            </ListView>
+                            <TextBlock x:Name="NoZonesText" Text="No exclusion zone yet." Style="{StaticResource Hint}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Add zone" Tag="window" Click="AddZone_Click" AutomationProperties.Name="Add zone" />
+                                <Button Content="Remove zone" Tag="window" Click="RemoveZone_Click" AutomationProperties.Name="Remove zone"
+                                        AutomationProperties.HelpText="Removes the zone selected in the list." />
+                                <Button Content="Move up" Tag="window" Click="MoveZoneUp_Click" AutomationProperties.Name="Move up" />
+                                <Button Content="Move down" Tag="window" Click="MoveZoneDown_Click" AutomationProperties.Name="Move down" />
+                            </StackPanel>
+
+                            <!-- The selected zone: its name, its shape (the same fields as a support) and its centre. -->
+                            <StackPanel x:Name="ZoneEditor" Spacing="20" Visibility="Collapsed">
+                                <TextBox x:Name="ZoneNameBox" Header="Zone name" MaxWidth="360" HorizontalAlignment="Left"
+                                         AutomationProperties.Name="Zone name" />
+                                <pages:ShapeConfigPanel x:Name="ZoneShape" />
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <NumberBox x:Name="ZoneXBox" Header="X (mm from the centre)" Value="0" Minimum="-1000" Maximum="1000"
+                                               SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)" />
+                                    <NumberBox x:Name="ZoneYBox" Header="Y (mm from the centre)" Value="0" Minimum="-1000" Maximum="1000"
+                                               SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone Y (mm)" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="SaveButton" Content="Add to project" Style="{StaticResource AccentButtonStyle}"
+                                Tag="window" Click="SaveSupport_Click"
                                 AutomationProperties.Name="Save support" />
-                        <Button x:Name="RemoveButton" Content="Remove support" Tag="confirm"
+                        <Button x:Name="RemoveButton" Content="Remove support" Tag="window" Click="RemoveSupport_Click"
                                 AutomationProperties.Name="Remove support"
                                 AutomationProperties.HelpText="Asks for confirmation first." />
                     </StackPanel>
