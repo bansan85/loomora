@@ -21,13 +21,13 @@
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="ProjectItem" Content="Project" Tag="project" Icon="Home" />
 
-                <NavigationViewItemHeader Content="Create the project" />
+                <NavigationViewItemHeader Content="Inputs" />
                 <NavigationViewItem Content="Images" Tag="images" Icon="Pictures" />
                 <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop" />
-
-                <NavigationViewItemHeader Content="Nails and strings" />
                 <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin" />
                 <NavigationViewItem Content="Spools" Tag="spools" Icon="Edit" />
+
+                <NavigationViewItemHeader Content="Computation" />
                 <NavigationViewItem Content="Computation" Tag="compute" Icon="Calculator" />
 
                 <NavigationViewItemHeader Content="Realisation" />
