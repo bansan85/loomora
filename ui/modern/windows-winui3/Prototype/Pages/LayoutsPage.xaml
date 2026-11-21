@@ -73,8 +73,17 @@
                               AutomationProperties.Name="Nail layouts of the project"
                               AutomationProperties.HelpText="Select a layout to edit its nails and exclusion zones." />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Add layout" Style="{StaticResource AccentButtonStyle}"
-                                AutomationProperties.Name="Add layout" />
+                        <DropDownButton Content="+" Style="{StaticResource AccentButtonStyle}"
+                                        AutomationProperties.Name="Add layout"
+                                        ToolTipService.ToolTip="Add layout">
+                            <DropDownButton.Flyout>
+                                <MenuFlyout>
+                                    <MenuFlyoutItem Text="Current layout" AutomationProperties.Name="Current layout" />
+                                    <MenuFlyoutItem Text="Import table…" AutomationProperties.Name="Import table" />
+                                    <MenuFlyoutItem Text="Import vector image…" AutomationProperties.Name="Import vector image" />
+                                </MenuFlyout>
+                            </DropDownButton.Flyout>
+                        </DropDownButton>
                         <Button Content="Remove layout" Tag="confirm" AutomationProperties.Name="Remove layout"
                                 AutomationProperties.HelpText="Asks for confirmation first." />
                     </StackPanel>
@@ -168,17 +177,6 @@
                             <TextBox Header="Minimum distance (mm)" Text="2" Width="160" HorizontalAlignment="Left"
                                      AutomationProperties.Name="Minimum distance (mm)"
                                      AutomationProperties.HelpText="Smallest distance allowed between two nails." />
-                        </StackPanel>
-                    </Expander>
-
-                    <Expander Header="Import nails from a file" HorizontalAlignment="Stretch" AutomationProperties.Name="Import nails from a file">
-                        <StackPanel Spacing="12">
-                            <TextBlock Text="A table (CSV, TSV or JSON), or a vector drawing (SVG or DXF)."
-                                       Style="{StaticResource Hint}" />
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Content="Import table…" AutomationProperties.Name="Import table" />
-                                <Button Content="Import vector…" AutomationProperties.Name="Import vector" />
-                            </StackPanel>
                         </StackPanel>
                     </Expander>
 

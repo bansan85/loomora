@@ -36,18 +36,4 @@ public sealed partial class ProjectPage : Page
         Result1Check.IsEnabled = true;
     }
 
-    private void OpenPositioning_Click(object sender, RoutedEventArgs e)
-    {
-        ShellWindow.Current?.ShowSection("positioning");
-    }
-
-    private void OpenPathExport_Click(object sender, RoutedEventArgs e)
-    {
-        ShellWindow.Current?.ShowSection("pathexport");
-    }
-
-    private void OpenTransfer_Click(object sender, RoutedEventArgs e)
-    {
-        ShellWindow.Current?.ShowSection("transfer");
-    }
 }
