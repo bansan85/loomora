@@ -28,6 +28,7 @@
                 <NavigationViewItem Content="Spools" Tag="spools" Icon="Edit" />
 
                 <NavigationViewItemHeader Content="Computation" />
+                <NavigationViewItem Content="Network" Tag="network" Icon="Globe" />
                 <NavigationViewItem Content="Computation" Tag="compute" Icon="Calculator" />
 
                 <NavigationViewItemHeader Content="Realisation" />

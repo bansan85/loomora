@@ -19,12 +19,6 @@
             <StackPanel Spacing="16">
                 <TextBlock Text="Local network" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Start server" Style="{StaticResource AccentButtonStyle}"
-                            AutomationProperties.Name="Start server"
-                            AutomationProperties.HelpText="Starts the local server that phones and tablets reach with the QR code." />
-                    <Button Content="Stop server" AutomationProperties.Name="Stop server" />
-                </StackPanel>
                 <Border Width="180" Height="180" HorizontalAlignment="Left" Style="{StaticResource Card}"
                         AutomationProperties.Name="QR code placeholder"
                         AutomationProperties.HelpText="Placeholder for the QR code that pairs a device with the project.">
@@ -52,16 +46,6 @@
                             AutomationProperties.HelpText="Sends the selected results to the selected device." HorizontalAlignment="Left" />
                     <ProgressBar Minimum="0" Maximum="100" Value="0"
                                  AutomationProperties.Name="Bluetooth transfer progress" />
-                </StackPanel>
-            </Expander>
-
-            <Expander Header="Remote access" HorizontalAlignment="Stretch" AutomationProperties.Name="Remote access">
-                <StackPanel Spacing="8">
-                    <ToggleSwitch Header="Remote encryption (TLS)" IsOn="False" IsEnabled="False"
-                                  OnContent="On" OffContent="Off"
-                                  AutomationProperties.Name="Remote TLS"
-                                  AutomationProperties.HelpText="Encrypts the connection when the phone is not on the local network." />
-                    <TextBlock Text="Not connected in this prototype." Style="{StaticResource Hint}" />
                 </StackPanel>
             </Expander>
         </StackPanel>

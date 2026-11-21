@@ -82,10 +82,7 @@
                 <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to Nail positioning"
                         ToolTipService.ToolTip="Back to Nail positioning">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <SymbolIcon Symbol="Back" />
-                        <TextBlock Text="Nail positioning" />
-                    </StackPanel>
+                    <SymbolIcon Symbol="Back" />
                 </Button>
 
                 <TextBlock Text="Nail template" Style="{ThemeResource SubtitleTextBlockStyle}"
@@ -124,10 +121,7 @@
                 <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to Nail positioning"
                         ToolTipService.ToolTip="Back to Nail positioning">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <SymbolIcon Symbol="Back" />
-                        <TextBlock Text="Nail positioning" />
-                    </StackPanel>
+                    <SymbolIcon Symbol="Back" />
                 </Button>
 
                 <StackPanel Spacing="8">
@@ -139,10 +133,10 @@
 
                 <RadioButtons x:Name="NailFileRadios" Header="File" SelectedIndex="0"
                               AutomationProperties.Name="Nail file">
-                    <RadioButton Content="Nails CSV" AutomationProperties.Name="Nails CSV" />
-                    <RadioButton Content="Nails JSON" AutomationProperties.Name="Nails JSON" />
-                    <RadioButton Content="Nails DXF" AutomationProperties.Name="Nails DXF" />
-                    <RadioButton Content="Nails SVG" AutomationProperties.Name="Nails SVG" />
+                    <RadioButton Content="CSV" AutomationProperties.Name="CSV" />
+                    <RadioButton Content="JSON" AutomationProperties.Name="JSON" />
+                    <RadioButton Content="DXF" AutomationProperties.Name="DXF" />
+                    <RadioButton Content="SVG" AutomationProperties.Name="SVG" />
                     <RadioButton Content="Drilling G-code" AutomationProperties.Name="Drilling G-code" />
                 </RadioButtons>
                 <TextBox x:Name="NailFeedBox" Header="Feed rate" Text="1000" Width="200" HorizontalAlignment="Left"
@@ -160,10 +154,7 @@
                 <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to Nail positioning"
                         ToolTipService.ToolTip="Back to Nail positioning">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <SymbolIcon Symbol="Back" />
-                        <TextBlock Text="Nail positioning" />
-                    </StackPanel>
+                    <SymbolIcon Symbol="Back" />
                 </Button>
 
                 <StackPanel Spacing="8">
