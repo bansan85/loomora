@@ -49,7 +49,8 @@
                     <StackPanel Spacing="12">
                         <TextBlock Text="Rotate and mirror" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                    AutomationProperties.HeadingLevel="Level2" />
-                        <Grid ColumnSpacing="8" RowSpacing="8">
+                        <!-- Two per row; in a narrow window, one per row. Spacing is set by margins, so the empty rows take no room. -->
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -57,13 +58,46 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <Button Content="Rotate left" HorizontalAlignment="Stretch" Click="RotateLeft_Click"
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup>
+                                    <VisualState>
+                                        <VisualState.StateTriggers>
+                                            <AdaptiveTrigger MinWindowWidth="480" />
+                                        </VisualState.StateTriggers>
+                                    </VisualState>
+                                    <VisualState>
+                                        <VisualState.StateTriggers>
+                                            <AdaptiveTrigger MinWindowWidth="0" />
+                                        </VisualState.StateTriggers>
+                                        <VisualState.Setters>
+                                            <Setter Target="RotateLeftButton.(Grid.ColumnSpan)" Value="2" />
+                                            <Setter Target="RotateLeftButton.(Grid.Row)" Value="0" />
+                                            <Setter Target="RotateLeftButton.Margin" Value="0,0,0,8" />
+                                            <Setter Target="RotateRightButton.(Grid.Column)" Value="0" />
+                                            <Setter Target="RotateRightButton.(Grid.ColumnSpan)" Value="2" />
+                                            <Setter Target="RotateRightButton.(Grid.Row)" Value="1" />
+                                            <Setter Target="RotateRightButton.Margin" Value="0,0,0,8" />
+                                            <Setter Target="FlipHorizontalToggle.(Grid.ColumnSpan)" Value="2" />
+                                            <Setter Target="FlipHorizontalToggle.(Grid.Row)" Value="2" />
+                                            <Setter Target="FlipHorizontalToggle.Margin" Value="0,0,0,8" />
+                                            <Setter Target="FlipVerticalToggle.(Grid.Column)" Value="0" />
+                                            <Setter Target="FlipVerticalToggle.(Grid.ColumnSpan)" Value="2" />
+                                            <Setter Target="FlipVerticalToggle.(Grid.Row)" Value="3" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Button x:Name="RotateLeftButton" Content="Rotate left" HorizontalAlignment="Stretch"
+                                    Margin="0,0,8,8" Click="RotateLeft_Click"
                                     AutomationProperties.Name="Rotate left" />
-                            <Button Content="Rotate right" Grid.Column="1" HorizontalAlignment="Stretch" Click="RotateRight_Click"
+                            <Button x:Name="RotateRightButton" Content="Rotate right" Grid.Column="1" HorizontalAlignment="Stretch"
+                                    Margin="0,0,0,8" Click="RotateRight_Click"
                                     AutomationProperties.Name="Rotate right" />
                             <ToggleButton x:Name="FlipHorizontalToggle" Content="Mirror horizontal" Grid.Row="1"
-                                          HorizontalAlignment="Stretch" Click="Flip_Click"
+                                          HorizontalAlignment="Stretch" Margin="0,0,8,0" Click="Flip_Click"
                                           AutomationProperties.Name="Mirror horizontal" />
                             <ToggleButton x:Name="FlipVerticalToggle" Content="Mirror vertical" Grid.Row="1" Grid.Column="1"
                                           HorizontalAlignment="Stretch" Click="Flip_Click"

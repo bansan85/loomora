@@ -95,12 +95,6 @@
                     </StackPanel>
                 </Expander>
             </StackPanel>
-
-            <StackPanel Orientation="Horizontal" Spacing="16">
-                <HyperlinkButton Content="Open Nail positioning" Click="OpenPositioning_Click" />
-                <HyperlinkButton Content="Open Path export" Click="OpenPathExport_Click" />
-                <HyperlinkButton Content="Open Transfer" Click="OpenTransfer_Click" />
-            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>
