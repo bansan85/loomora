@@ -7,8 +7,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
-                <TextBlock Text="Path export" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Text="Export the steps of a path: a list to follow by hand, an illustrated data sheet, or files for a machine."
                            Style="{StaticResource Lead}" />
             </StackPanel>

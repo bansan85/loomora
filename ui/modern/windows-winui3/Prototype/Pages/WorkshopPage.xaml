@@ -57,8 +57,6 @@
             <!-- The paths: the first view. Continue or Start new replaces it with the player, as in Windows Settings. -->
             <StackPanel x:Name="PathsPanel" Spacing="24">
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Workshop" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level1" />
                     <TextBlock Text="Follow a path one nail at a time. Continue a path in progress, or start a new one from an available result."
                                Style="{StaticResource Lead}" />
                 </StackPanel>

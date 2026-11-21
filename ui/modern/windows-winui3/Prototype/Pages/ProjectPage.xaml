@@ -15,8 +15,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="32" MaxWidth="720" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
-                <TextBlock Text="Project" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Text="Start a new project, or open one you saved."
                            Style="{StaticResource Lead}" />
             </StackPanel>

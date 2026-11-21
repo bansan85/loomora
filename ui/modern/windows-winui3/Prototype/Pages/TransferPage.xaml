@@ -7,8 +7,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
-                <TextBlock Text="Transfer" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Text="Send the project to a phone or a tablet: over the local network, or by Bluetooth."
                            Style="{StaticResource Lead}" />
             </StackPanel>

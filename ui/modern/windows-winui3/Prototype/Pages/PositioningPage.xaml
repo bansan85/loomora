@@ -19,8 +19,6 @@
             <!-- The first view: one row per kind of output. Each row opens its own view with a back button. -->
             <StackPanel x:Name="OverviewPanel" Spacing="24">
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Nail positioning" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level1" />
                     <TextBlock Text="Place the nails on the real support: print a template, export the nail files, or use augmented reality."
                                Style="{StaticResource Lead}" />
                 </StackPanel>

@@ -48,8 +48,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="24" MaxWidth="1040" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
-                <TextBlock Text="Nail layouts" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Text="A nail layout is the set of nails placed on one support. A project holds several; each one belongs to a support."
                            Style="{StaticResource Lead}" />
             </StackPanel>
