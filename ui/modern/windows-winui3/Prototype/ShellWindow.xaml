@@ -45,7 +45,7 @@
                 <DataTemplate>
                     <!-- The page title: fixed above the page, so it stays in view when the page scrolls. -->
                     <TextBlock Text="{Binding}" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                               Margin="24,24,24,8" AutomationProperties.HeadingLevel="Level1" />
+                               Margin="-32,24,24,8" AutomationProperties.HeadingLevel="Level1" />
                 </DataTemplate>
             </NavigationView.HeaderTemplate>
 
