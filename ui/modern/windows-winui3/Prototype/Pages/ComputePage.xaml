@@ -258,17 +258,6 @@
                         </RadioButton>
                     </RadioButtons>
 
-                    <!-- Colours of the target image: derived from the spools, never chosen. -->
-                    <StackPanel Spacing="8" AutomationProperties.Name="Colours of the target">
-                        <TextBlock Text="Colours" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                        <TextBlock x:Name="SupportColourText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Support colour" AutomationProperties.LiveSetting="Polite" />
-                        <StackPanel x:Name="PaletteRow" Orientation="Horizontal" Spacing="8"
-                                    AutomationProperties.Name="Target palette" />
-                        <TextBlock Text="The target image uses only these colours." Style="{StaticResource Hint}"
-                                   TextWrapping="Wrap" />
-                    </StackPanel>
-
                     <!-- Solid shapes: the fill pattern. The patterns exclude each other, so one choice. -->
                     <Expander x:Name="FillPanel" Header="Fill pattern" IsExpanded="True" HorizontalAlignment="Stretch"
                               AutomationProperties.Name="Fill pattern">
@@ -435,16 +424,18 @@
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
                                        AutomationProperties.Name="Error threshold (%)"
                                        AutomationProperties.HelpText="Weaving stops when the residual error falls below this value (stop criterion)." />
-                            <RadioButtons Header="Weaving strategy" SelectedIndex="0"
+                            <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0"
                                           AutomationProperties.Name="Weaving strategy"
                                           AutomationProperties.HelpText="Chooses the order in which the spools are woven.">
-                                <RadioButton AutomationProperties.Name="Sequential">
+                                <RadioButton x:Name="SequentialRadio" AutomationProperties.Name="Sequential">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <!-- One colour after another: the first half black, then white. -->
+                                        <!-- Four strokes in one position and angle, then four in another. Cyan, then white. -->
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                             <Canvas Width="40" Height="40">
-                                                <Rectangle Canvas.Left="0" Width="20" Height="40" Fill="#1E1E1E" />
-                                                <Rectangle Canvas.Left="20" Width="20" Height="40" Fill="#F4F4F0" />
+                                                <Path Data="M3,8 L19,2 M3,14 L19,8 M3,20 L19,14 M3,26 L19,20"
+                                                      Stroke="#1FA8D6" StrokeThickness="2.5" />
+                                                <Path Data="M20,36 L26,16 M24,36 L30,16 M28,36 L34,16 M32,36 L38,16"
+                                                      Stroke="#F4F4F0" StrokeThickness="2.5" />
                                             </Canvas>
                                         </Border>
                                         <StackPanel VerticalAlignment="Center" Spacing="2">
@@ -454,19 +445,19 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </RadioButton>
-                                <RadioButton AutomationProperties.Name="Interleaved">
+                                <RadioButton x:Name="InterleavedRadio" AutomationProperties.Name="Interleaved">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <!-- Colours mixed step by step: thin stripes alternate. -->
+                                        <!-- Eight strokes of two colours, alternating: cyan, white, cyan, white... -->
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                             <Canvas Width="40" Height="40">
-                                                <Rectangle Canvas.Left="0" Width="5" Height="40" Fill="#1E1E1E" />
-                                                <Rectangle Canvas.Left="5" Width="5" Height="40" Fill="#F4F4F0" />
-                                                <Rectangle Canvas.Left="10" Width="5" Height="40" Fill="#1E1E1E" />
-                                                <Rectangle Canvas.Left="15" Width="5" Height="40" Fill="#F4F4F0" />
-                                                <Rectangle Canvas.Left="20" Width="5" Height="40" Fill="#1E1E1E" />
-                                                <Rectangle Canvas.Left="25" Width="5" Height="40" Fill="#F4F4F0" />
-                                                <Rectangle Canvas.Left="30" Width="5" Height="40" Fill="#1E1E1E" />
-                                                <Rectangle Canvas.Left="35" Width="5" Height="40" Fill="#F4F4F0" />
+                                                <Path Data="M4,36 L8,4" Stroke="#1FA8D6" StrokeThickness="2.5" />
+                                                <Path Data="M8,36 L12,4" Stroke="#F4F4F0" StrokeThickness="2.5" />
+                                                <Path Data="M12,36 L16,4" Stroke="#1FA8D6" StrokeThickness="2.5" />
+                                                <Path Data="M16,36 L20,4" Stroke="#F4F4F0" StrokeThickness="2.5" />
+                                                <Path Data="M20,36 L24,4" Stroke="#1FA8D6" StrokeThickness="2.5" />
+                                                <Path Data="M24,36 L28,4" Stroke="#F4F4F0" StrokeThickness="2.5" />
+                                                <Path Data="M28,36 L32,4" Stroke="#1FA8D6" StrokeThickness="2.5" />
+                                                <Path Data="M32,36 L36,4" Stroke="#F4F4F0" StrokeThickness="2.5" />
                                             </Canvas>
                                         </Border>
                                         <StackPanel VerticalAlignment="Center" Spacing="2">
@@ -477,6 +468,8 @@
                                     </StackPanel>
                                 </RadioButton>
                             </RadioButtons>
+                            <TextBlock x:Name="WeavingHint" Text="Interleaved needs at least two spools. With one spool, the weaving is sequential."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed" />
                             <CheckBox x:Name="CompareCheck" Content="Compare sequential and interleaved"
                                       Click="CompareCheck_Click"
                                       AutomationProperties.Name="Compare sequential and interleaved"

@@ -9,7 +9,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class SpoolsPage : Page
 {
     // Colour of a new spool, and the defaults of a new spool.
-    private const string DefaultHex = "#1E1E1E";
+    private const string DefaultHex = "#F4F4F0";
     private const double DefaultDiameter = 0.3;
     private const int DefaultLength = 120;
 

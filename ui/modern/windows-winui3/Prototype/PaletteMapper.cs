@@ -1,4 +1,5 @@
 // Colours of the target image, derived from the spools (no user choice). Pure functions: nothing is applied to an image.
+// Not called by the pages yet: the forcing of an image to the spool colours is still to be wired.
 using System;
 using System.Collections.Generic;
 using System.Linq;

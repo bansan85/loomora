@@ -132,7 +132,7 @@ internal static class SampleData
 
     public static readonly IReadOnlyList<SpoolRow> Spools = new[]
     {
-        new SpoolRow("Spool 1", "Black", "#1E1E1E", 0.3, 120),
+        new SpoolRow("Spool 1", "White", "#F4F4F0", 0.3, 120),
         new SpoolRow("Spool 2", "White", "#F4F4F0", 0.3, 80),
         new SpoolRow("Spool 3", "Cyan", "#1FA8D6", 0.3, 60),
     };
