@@ -5,8 +5,6 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Media;
-using Color = Windows.UI.Color;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -31,6 +29,7 @@ public sealed partial class ComputePage : Page
         ImageBox.SelectedIndex = 0;
         SupportBox.SelectedIndex = 0;
         LayoutBox.SelectedIndex = 0;
+        UpdateWeaving();
         UpdatePictureType();
         UpdateFillPattern();
         UpdateAlgorithm();
@@ -70,7 +69,7 @@ public sealed partial class ComputePage : Page
     private void SpoolPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateJob();
-        UpdateColours();
+        UpdateWeaving();
     }
 
     // Save result needs a name.
@@ -86,38 +85,22 @@ public sealed partial class ComputePage : Page
         SaveResultButton.IsEnabled = !string.IsNullOrWhiteSpace(ResultNameBox.Text);
     }
 
-    // The support colour is derived from the chosen spools, and the target palette is the support then the spools.
-    // Read-only: nothing is applied to an image.
-    private void UpdateColours()
+    // Interleaving mixes two or more spools: with one spool, only the sequential order is possible, and the
+    // comparison (which shows the interleaved order) is off too.
+    private void UpdateWeaving()
     {
-        if (SupportColourText == null || PaletteRow == null || SpoolPicker == null)
+        if (SpoolPicker == null || WeavingRadios == null || InterleavedRadio == null || WeavingHint == null || CompareCheck == null)
             return;
 
-        List<Color> spools = SpoolPicker.SelectedItems.OfType<SpoolRow>()
-            .Select(spool => PaletteMapper.FromHex(spool.Hex)).ToList();
-        PaletteRow.Children.Clear();
-        if (spools.Count == 0)
+        bool several = SpoolPicker.SelectedItems.Count >= 2;
+        InterleavedRadio.IsEnabled = several;
+        WeavingHint.Visibility = Show(!several);
+        CompareCheck.IsEnabled = several;
+        if (!several)
         {
-            SupportColourText.Text = "Support colour: choose at least one spool.";
-            return;
-        }
-
-        Color support = PaletteMapper.DeriveSupport(spools);
-        SupportColourText.Text = "Support colour: " + (support.R == 0 ? "Black" : "White") + ", derived from the spools";
-        foreach (Color colour in PaletteMapper.TargetPalette(support, spools))
-        {
-            string hex = "#" + colour.R.ToString("X2") + colour.G.ToString("X2") + colour.B.ToString("X2");
-            Border swatch = new Border
-            {
-                Width = 22,
-                Height = 22,
-                CornerRadius = new CornerRadius(4),
-                BorderThickness = new Thickness(1),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(255, 128, 128, 128)),
-                Background = new SolidColorBrush(colour),
-            };
-            AutomationProperties.SetName(swatch, hex);
-            PaletteRow.Children.Add(swatch);
+            WeavingRadios.SelectedIndex = 0;
+            CompareCheck.IsChecked = false;
+            UpdateCompare();
         }
     }
 
@@ -141,7 +124,6 @@ public sealed partial class ComputePage : Page
         PhotoPanel.Visibility = Show(!solid);
         AlgorithmParamsPanel.Visibility = Show(!solid);
         UpdateJob();
-        UpdateColours();
     }
 
     // Each fill pattern shows its own parameters: hatching the angle and step, polygonal patterns the shape and
