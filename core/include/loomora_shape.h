@@ -1,0 +1,15 @@
+/* Loomora backend: public C API, shape (outline) functions of the functional UI (spec 004). Empty until the story tasks fill it.
+   Included at the end of loomora.h; do not include it first (it relies on LOOMORA_API and the
+   LOOMORA_ERR_* codes defined there). Valid as C89 and C++98. */
+#ifndef LOOMORA_SHAPE_H
+#define LOOMORA_SHAPE_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

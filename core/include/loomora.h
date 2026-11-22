@@ -97,4 +97,11 @@ LOOMORA_API size_t loomora_probe_record(const char *platform_id, int32_t ui_vari
 /* The .loomora project format API (spec 002). LOOMORA_ABI_VERSION above is unchanged. */
 #include "loomora_project.h"
 
+/* The functional UI modules (spec 004), empty until the story tasks fill them. */
+#include "loomora_shape.h"
+#include "loomora_nails.h"
+#include "loomora_image.h"
+#include "loomora_export.h"
+#include "loomora_workshop.h"
+
 #endif
