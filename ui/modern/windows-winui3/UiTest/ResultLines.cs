@@ -56,6 +56,20 @@ internal sealed class ResultLines
         Emit("SKIP " + Label(scenario, step) + " " + reason);
     }
 
+    // A result line produced by the application process of a segment: counted and written as it is.
+    internal void Relay(string line)
+    {
+        if (line.StartsWith("PASS ", StringComparison.Ordinal))
+            Passed++;
+        else if (line.StartsWith("FAIL ", StringComparison.Ordinal))
+            Failed++;
+        else if (line.StartsWith("SKIP ", StringComparison.Ordinal))
+            Skipped++;
+        else
+            return;
+        Emit(line);
+    }
+
     internal void Summary()
     {
         Emit(string.Format(CultureInfo.InvariantCulture,
