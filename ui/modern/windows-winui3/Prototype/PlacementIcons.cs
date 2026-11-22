@@ -31,34 +31,31 @@ internal static class PlacementIcons
         for (int i = 0; i < 12; i++)
         {
             double t = 2 * Math.PI * i / 12;
-            nails.Add(new Point(18 + 13 * Math.Cos(t), 18 + 13 * Math.Sin(t)));
+            nails.Add(OnCircle(13, t));
         }
         return nails;
     }
 
-    // Along the strong edges: the nails follow one curve of the picture, such as a silhouette.
+    // Along the strong edges: twelve nails on the circle, denser towards the bottom (the picture gets a gradient
+    // from top to bottom in the list). Angles in degrees, screen coordinates: 90 is the bottom.
+    private static readonly double[] EdgeAngles = { 225, 260, 295, 330, 0, 15, 45, 75, 105, 135, 165, 180 };
+
     private static List<Point> Edges()
     {
         List<Point> nails = new List<Point>();
-        for (int i = 0; i <= 12; i++)
-        {
-            double x = 4 + 28 * i / 12.0;
-            nails.Add(new Point(x, 18 + 8 * Math.Sin((x - 4) / 28 * 2 * Math.PI)));
-        }
+        foreach (double degrees in EdgeAngles)
+            nails.Add(OnCircle(13, degrees * Math.PI / 180));
         return nails;
     }
 
-    // Denser where the picture is darker: the nails are closer on the right, where the darkness is.
+    // Denser where the picture is darker: the edge nails, and inside them a second ring with the same density.
+    private static readonly double[] InnerAngles = { 30, 60, 90, 120, 150, 210, 270, 330 };
+
     private static List<Point> Darkness()
     {
-        List<Point> nails = new List<Point>();
-        for (int i = 0; i < 10; i++)
-        {
-            double x = 4 + 28 * Math.Sqrt((i + 0.5) / 10);
-            nails.Add(new Point(x, 12));
-            nails.Add(new Point(x, 18));
-            nails.Add(new Point(x, 24));
-        }
+        List<Point> nails = Edges();
+        foreach (double degrees in InnerAngles)
+            nails.Add(OnCircle(6.5, degrees * Math.PI / 180));
         return nails;
     }
 
@@ -72,5 +69,10 @@ internal static class PlacementIcons
                 nails.Add(new Point(6 + 8 * i, 6 + 8 * j));
         }
         return nails;
+    }
+
+    private static Point OnCircle(double radius, double angle)
+    {
+        return new Point(18 + radius * Math.Cos(angle), 18 + radius * Math.Sin(angle));
     }
 }

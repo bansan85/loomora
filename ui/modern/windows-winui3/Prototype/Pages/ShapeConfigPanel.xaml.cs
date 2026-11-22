@@ -1,0 +1,219 @@
+using System;
+using System.Globalization;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Loomora.WinUI.Prototype.Pages;
+
+// The shape fields of a support: the shape, its sizes and the details of the shape. The fields are the ones of the
+// 2D editor of the supports page; the values are read through Spec and set through SetSpec.
+internal sealed partial class ShapeConfigPanel : UserControl
+{
+    private const string FreeSilhouette = "Free silhouette";
+    private const double DefaultSize = 200;
+
+    // Exponent m: its spin step is the SmallChange of the field (0.1), redone in decimal (see SpinStep).
+    private readonly SpinStep _exponentStep = new SpinStep(0.1m, 1);
+
+    // True while SetSpec fills the fields: the change is then raised once, at the end.
+    private bool _loading;
+    private bool _showSize = true;
+
+    public ShapeConfigPanel()
+    {
+        InitializeComponent();
+        Refresh();
+    }
+
+    // Raised whenever a field changes (not while SetSpec fills them: then once, at the end).
+    public event EventHandler? SpecChanged;
+
+    // The shape and the sizes and details of the shape, as they are in the fields now.
+    public ShapeSpec Spec => new ShapeSpec(Shape, Number(WidthBox, DefaultSize), Number(HeightBox, DefaultSize), CurrentDetails());
+
+    public string Shape
+    {
+        get => CurrentShape();
+        set => Pickers.Select(ShapeBox, value);
+    }
+
+    // Hides the Width and Height fields, for a shape that takes its size from the layout frame.
+    public bool ShowSize
+    {
+        get => _showSize;
+        set
+        {
+            _showSize = value;
+            if (SizePanel != null)
+                SizePanel.Visibility = Show(value);
+        }
+    }
+
+    // Loads a spec into the fields, with their defaults for the details the spec does not give.
+    public void SetSpec(ShapeSpec spec)
+    {
+        _loading = true;
+        ShapeDetails d = spec.Details;
+        Pickers.Select(ShapeBox, spec.Shape);
+        WidthBox.Value = spec.WidthMm;
+        HeightBox.Value = spec.HeightMm;
+        SidesBox.Value = d.Sides;
+        PointsBox.Value = d.Points;
+        InnerBox.Value = d.InnerPercent;
+        PetalsBox.Value = d.Petals;
+        CurveBox.SelectedIndex = d.Sine ? 1 : 0;
+        CrescentBox.Value = d.CrescentPercent;
+        OffsetBox.Value = d.OffsetPercent;
+        CornerBox.Value = d.CornerPercent;
+        _exponentStep.Set(d.Exponent);
+        ExponentBox.Value = d.Exponent;
+        _loading = false;
+        Refresh();
+    }
+
+    private void Shape_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        Refresh();
+    }
+
+    private void Size_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        Refresh();
+    }
+
+    private void Detail_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        Refresh();
+    }
+
+    private void Exponent_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        _exponentStep.Changed(sender);
+        Refresh();
+    }
+
+    private void Detail_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        Refresh();
+    }
+
+    // Shows the fields of the chosen shape, redraws the description and raises SpecChanged.
+    // These events also fire while the page is parsed (the first selection and the first values), when the named
+    // fields are not set yet: nothing is done until the panel is built.
+    private void Refresh()
+    {
+        if (!IsBuilt())
+            return;
+        UpdateDetails(CurrentShape(), Number(WidthBox, DefaultSize), Number(HeightBox, DefaultSize), CurrentDetails());
+        if (!_loading)
+            SpecChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool IsBuilt()
+    {
+        return ShapeBox != null && WidthBox != null && HeightBox != null && SizePanel != null
+            && SidesBox != null && PointsBox != null && InnerBox != null && PetalsBox != null && CurveBox != null
+            && CrescentBox != null && OffsetBox != null && CornerBox != null && ExponentBox != null
+            && DetailsHint != null && FreeShapeHint != null;
+    }
+
+    private string CurrentShape()
+    {
+        return (ShapeBox.SelectedItem as ComboBoxItem)?.Content as string ?? "Circle";
+    }
+
+    private ShapeDetails CurrentDetails()
+    {
+        ShapeDetails d = new ShapeDetails();
+        return new ShapeDetails(
+            Sides: Whole(SidesBox, d.Sides),
+            Points: Whole(PointsBox, d.Points),
+            InnerPercent: Number(InnerBox, d.InnerPercent),
+            Petals: Whole(PetalsBox, d.Petals),
+            Sine: CurveBox != null && CurveBox.SelectedIndex == 1,
+            CrescentPercent: Number(CrescentBox, d.CrescentPercent),
+            OffsetPercent: Number(OffsetBox, d.OffsetPercent),
+            CornerPercent: Number(CornerBox, d.CornerPercent),
+            Exponent: Number(ExponentBox, d.Exponent));
+    }
+
+    private static double Number(NumberBox? box, double fallback)
+    {
+        return box == null || double.IsNaN(box.Value) ? fallback : box.Value;
+    }
+
+    private static int Whole(NumberBox? box, double fallback)
+    {
+        return (int)Math.Round(Number(box, fallback));
+    }
+
+    // Shows only the details of the chosen shape, and says the values the shape is drawn with.
+    private void UpdateDetails(string shape, double widthMm, double heightMm, ShapeDetails d)
+    {
+        SidesBox.Visibility = Show(shape == "Regular polygon");
+        PointsBox.Visibility = Show(shape == "Star");
+        InnerBox.Visibility = Show(shape == "Star");
+        PetalsBox.Visibility = Show(shape == "Clover");
+        CurveBox.Visibility = Show(shape == "Clover");
+        CrescentBox.Visibility = Show(shape == "Crescent moon");
+        OffsetBox.Visibility = Show(shape == "Crescent moon");
+        CornerBox.Visibility = Show(shape == "Rectangle" || shape == "Square");
+        ExponentBox.Visibility = Show(shape == "Drop");
+        FreeShapeHint.Visibility = Show(shape == FreeSilhouette);
+        DetailsHint.Text = Describe(shape, widthMm, heightMm, d);
+    }
+
+    private static Visibility Show(bool shown)
+    {
+        return shown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // The values of the shape, in mm, from the sizes and the details, to be checked against §3.2.
+    private static string Describe(string shape, double widthMm, double heightMm, ShapeDetails d)
+    {
+        double side = Math.Min(widthMm, heightMm);
+        switch (shape)
+        {
+            case "Circle":
+                return "Radius " + Mm(side / 2) + ": half the shorter side. Drawn as a circle, never as an ellipse.";
+            case "Ellipse":
+                return "Radius X " + Mm(widthMm / 2) + ", radius Y " + Mm(heightMm / 2) + ": half the width and half the height.";
+            case "Rectangle":
+                return "Corner radius " + Mm(d.CornerPercent / 100 * side) + ": " + Num(d.CornerPercent)
+                    + " % of the shorter side (" + Mm(side) + ").";
+            case "Square":
+                return "Side " + Mm(side) + ", the shorter side. Corner radius " + Mm(d.CornerPercent / 100 * side) + ": "
+                    + Num(d.CornerPercent) + " % of the side.";
+            case "Regular polygon":
+                return d.Sides + " sides, circumscribed radius " + Mm(side / 2) + ", one corner at the top.";
+            case "Heart":
+                return "Fixed by the formula of §3.2, scaled to the width and the height. No detail to set.";
+            case "Drop":
+                return "a = " + Mm(widthMm / 2) + ", b = " + Mm(heightMm / 2) + ", exponent m = " + Num(d.Exponent) + ".";
+            case "Star":
+                return d.Points + " points, outer radius R = " + Mm(side / 2) + ", inner radius r = " + Num(d.InnerPercent)
+                    + " % of R = " + Mm(side / 2 * d.InnerPercent / 100) + ".";
+            case "Clover":
+                int petals = d.Petals % 2 == 1 ? d.Petals : 2 * d.Petals;
+                return "r = " + (d.Sine ? "sin" : "cos") + "(" + d.Petals + "θ): " + petals + " petals (an odd k gives k petals,"
+                    + " an even k gives 2k). Scaled to the width and the height.";
+            case "Crescent moon":
+                return "Outer radius " + Mm(side / 2) + ", inner circle radius " + Mm(side / 2 * d.CrescentPercent / 100)
+                    + ", centre moved " + Mm(side / 2 * d.OffsetPercent / 100) + " from the outer centre.";
+            case FreeSilhouette:
+                return "No detail: the outline comes from an SVG file, which the prototype does not read.";
+            default:
+                return string.Empty;
+        }
+    }
+
+    private static string Mm(double value)
+    {
+        return value.ToString("0.#", CultureInfo.InvariantCulture) + " mm";
+    }
+
+    private static string Num(double value)
+    {
+        return value.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+}

@@ -70,9 +70,12 @@ if(LOOMORA_BUILD_SHARED)
   # (/MT, /MTd in Debug), so the DLL needs no Visual C++ redistributable. MSVC has no /std:c++11:
   # CXX_STANDARD 11 adds no flag and cl.exe compiles in its default, /std:c++14, the lowest it
   # accepts; the sources stay strict C++11 (checked by the GCC and Clang builds).
+  # The import library of loomora.dll is named loomora_dll.lib: loomora.lib is the static library
+  # linked by the CLI and the tests, and the two would overwrite each other in the same folder.
   if(MSVC)
     set_target_properties(loomora_shared PROPERTIES
-      MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+      MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
+      ARCHIVE_OUTPUT_NAME loomora_dll)
   endif()
   if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     target_compile_options(loomora_shared PRIVATE -Wall -Wextra -pedantic)

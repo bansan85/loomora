@@ -12,6 +12,9 @@ public sealed partial class NailPicture : UserControl
 {
     private const double Side = 240;
 
+    // The arc around the current nail is 10 px wider than the red dot: its radius is the dot's radius plus 5 px.
+    private const double ArcExtraRadius = 5;
+
     public static readonly DependencyProperty SupportProperty =
         DependencyProperty.Register(nameof(Support), typeof(SupportRow), typeof(NailPicture),
             new PropertyMetadata(null, OnChanged));
@@ -26,6 +29,10 @@ public sealed partial class NailPicture : UserControl
 
     public static readonly DependencyProperty PreviousProperty =
         DependencyProperty.Register(nameof(Previous), typeof(NailRow), typeof(NailPicture),
+            new PropertyMetadata(null, OnChanged));
+
+    public static readonly DependencyProperty NextProperty =
+        DependencyProperty.Register(nameof(Next), typeof(NailRow), typeof(NailPicture),
             new PropertyMetadata(null, OnChanged));
 
     // 1 shows the whole support; more than 1 zooms on the current nail.
@@ -61,6 +68,13 @@ public sealed partial class NailPicture : UserControl
     {
         get => (NailRow?)GetValue(PreviousProperty);
         set => SetValue(PreviousProperty, value);
+    }
+
+    // The nail the thread goes to next: the arc around the current nail ends towards it.
+    internal NailRow? Next
+    {
+        get => (NailRow?)GetValue(NextProperty);
+        set => SetValue(NextProperty, value);
     }
 
     public double Zoom
@@ -123,37 +137,80 @@ public sealed partial class NailPicture : UserControl
         Canvas.SetLeft(CurrentNail, now.X - currentRadius);
         Canvas.SetTop(CurrentNail, now.Y - currentRadius);
 
-        // The thread comes from the previous nail; the arrow points where the thread goes, from the current nail.
-        if (Previous == null)
-        {
-            ThreadLine.Data = null;
-            ArrowHead.Points = new PointCollection();
-            return;
-        }
+        // The thread comes from the previous nail. The arc around the current nail goes from the previous nail's side
+        // to the next nail's side, and its arrow shows the way the thread wraps around the nail.
+        ThreadLine.Data = Previous == null ? null : new LineGeometry { StartPoint = Screen(Base(Previous.X, Previous.Y)), EndPoint = now };
+        DrawArc(now, currentRadius + ArcExtraRadius, (x, y) => Screen(Base(x, y)));
+    }
 
-        Point before = Screen(Base(Previous.X, Previous.Y));
-        ThreadLine.Data = new LineGeometry { StartPoint = before, EndPoint = now };
-
-        double dx = now.X - before.X;
-        double dy = now.Y - before.Y;
-        double length = Math.Sqrt(dx * dx + dy * dy);
-        if (length == 0)
-        {
-            ArrowHead.Points = new PointCollection();
+    // Draws the arc around the current nail (screen px), from the previous nail's direction to the next nail's, with
+    // an arrow at the end. Without a previous nail the arc starts opposite the next one; without a next nail it is a
+    // quarter turn after the previous one. screenOf gives the screen position of a nail, in mm of the support.
+    private void DrawArc(Point centre, double radius, Func<double, double, Point> screenOf)
+    {
+        ArcPath.Data = null;
+        ArcHead.Points = new PointCollection();
+        if (Previous == null && Next == null)
             return;
-        }
-        double ux = dx / length;
-        double uy = dy / length;
-        double px = -uy;
-        double py = ux;
-        double start = currentRadius + 3;
-        double tip = start + (zoomed ? 14 : 10);
-        double half = zoomed ? 6 : 4;
-        ArrowHead.Points = new PointCollection
+
+        double? from = Previous != null ? AngleTo(centre, screenOf(Previous.X, Previous.Y)) : null;
+        double? to = Next != null ? AngleTo(centre, screenOf(Next.X, Next.Y)) : null;
+        double start = from ?? (to ?? 0) + Math.PI;
+        double end = to ?? start + Math.PI / 2;
+
+        // Shortest way from the start to the end: the sweep is in (-π, π].
+        double sweep = end - start;
+        while (sweep > Math.PI)
+            sweep -= 2 * Math.PI;
+        while (sweep <= -Math.PI)
+            sweep += 2 * Math.PI;
+        if (Math.Abs(sweep) < 0.05)
+            return;
+
+        Point p1 = OnCircle(centre, radius, start);
+        Point p2 = OnCircle(centre, radius, start + sweep);
+        bool clockwise = sweep > 0;
+        ArcPath.Data = new PathGeometry
         {
-            new Point(now.X + ux * tip, now.Y + uy * tip),
-            new Point(now.X + ux * start + px * half, now.Y + uy * start + py * half),
-            new Point(now.X + ux * start - px * half, now.Y + uy * start - py * half),
+            Figures = new PathFigureCollection
+            {
+                new PathFigure
+                {
+                    StartPoint = p1,
+                    IsClosed = false,
+                    Segments = new PathSegmentCollection
+                    {
+                        new ArcSegment
+                        {
+                            Point = p2,
+                            Size = new Size(radius, radius),
+                            IsLargeArc = false,
+                            SweepDirection = clockwise ? SweepDirection.Clockwise : SweepDirection.Counterclockwise,
+                        },
+                    },
+                },
+            },
         };
+
+        // Arrow at the end of the arc, pointing along the direction of travel (the tangent at the end).
+        double sign = clockwise ? 1 : -1;
+        double tx = -Math.Sin(start + sweep) * sign;
+        double ty = Math.Cos(start + sweep) * sign;
+        double nx = Math.Cos(start + sweep);
+        double ny = Math.Sin(start + sweep);
+        Point tip = new Point(p2.X + tx * 7, p2.Y + ty * 7);
+        Point back1 = new Point(p2.X - tx * 2 + nx * 4, p2.Y - ty * 2 + ny * 4);
+        Point back2 = new Point(p2.X - tx * 2 - nx * 4, p2.Y - ty * 2 - ny * 4);
+        ArcHead.Points = new PointCollection { tip, back1, back2 };
+    }
+
+    private static double AngleTo(Point from, Point to)
+    {
+        return Math.Atan2(to.Y - from.Y, to.X - from.X);
+    }
+
+    private static Point OnCircle(Point centre, double radius, double angle)
+    {
+        return new Point(centre.X + radius * Math.Cos(angle), centre.Y + radius * Math.Sin(angle));
     }
 }

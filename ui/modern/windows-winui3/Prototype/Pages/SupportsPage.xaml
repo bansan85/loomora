@@ -2,7 +2,8 @@
 <Page
     x:Class="Loomora.WinUI.Prototype.Pages.SupportsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:pages="using:Loomora.WinUI.Prototype.Pages">
 
     <Page.Resources>
         <DataTemplate x:Key="SupportItemTemplate">
@@ -20,6 +21,12 @@
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
                 </StackPanel>
             </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="ZoneItemTemplate">
+            <StackPanel Padding="0,6" Spacing="2">
+                <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+            </StackPanel>
         </DataTemplate>
     </Page.Resources>
 
@@ -54,7 +61,11 @@
             <Border Width="240" Height="240" HorizontalAlignment="Left"
                     Background="{ThemeResource LayerFillColorDefaultBrush}"
                     AutomationProperties.Name="Support preview">
-                <Canvas x:Name="SupportPreview" Width="240" Height="240">
+                <!-- Transparent: the canvas takes the pointer, so that a zone can be dragged in it. -->
+                <Canvas x:Name="SupportPreview" Width="240" Height="240" Background="Transparent"
+                        PointerPressed="SupportPreview_PointerPressed" PointerMoved="SupportPreview_PointerMoved"
+                        PointerReleased="SupportPreview_PointerReleased" PointerCaptureLost="SupportPreview_PointerCaptureLost"
+                        AutomationProperties.Name="Support preview, zones can be dragged">
                     <Polygon x:Name="SupportOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
                              StrokeThickness="2" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
                 </Canvas>
@@ -105,64 +116,15 @@
                              AutomationProperties.Name="Planned notice" />
 
                     <StackPanel x:Name="Shape2DPanel" Spacing="24">
-                        <ComboBox x:Name="ShapeBox" Header="Shape" SelectedIndex="0" MinWidth="240"
-                                  HorizontalAlignment="Left" SelectionChanged="Shape_SelectionChanged"
-                                  AutomationProperties.Name="Shape">
-                            <ComboBoxItem Content="Circle" />
-                            <ComboBoxItem Content="Ellipse" />
-                            <ComboBoxItem Content="Rectangle" />
-                            <ComboBoxItem Content="Square" />
-                            <ComboBoxItem Content="Regular polygon" />
-                            <ComboBoxItem Content="Heart" />
-                            <ComboBoxItem Content="Drop" />
-                            <ComboBoxItem Content="Star" />
-                            <ComboBoxItem Content="Clover" />
-                            <ComboBoxItem Content="Crescent moon" />
-                            <ComboBoxItem Content="Free silhouette" />
-                        </ComboBox>
+                        <pages:ShapeConfigPanel x:Name="SupportShape" />
 
-                        <StackPanel Orientation="Horizontal" Spacing="16">
-                            <NumberBox x:Name="WidthBox" Header="Width (mm)" Value="200" Minimum="10" Maximum="2000"
-                                       SpinButtonPlacementMode="Compact" Width="160"
-                                       ValueChanged="Size_ValueChanged" AutomationProperties.Name="Width (mm)" />
-                            <NumberBox x:Name="HeightBox" Header="Height (mm)" Value="200" Minimum="10" Maximum="2000"
-                                       SpinButtonPlacementMode="Compact" Width="160"
-                                       ValueChanged="Size_ValueChanged" AutomationProperties.Name="Height (mm)" />
-                        </StackPanel>
-
-                        <!-- Only the fields of the chosen shape show, under the sizes. The text below them gives the
-                             values the shape is drawn with, from the sizes above. -->
-                        <StackPanel Spacing="16">
-                                <NumberBox x:Name="SidesBox" Header="Sides (3 to 12)" Value="5" Minimum="3" Maximum="12"
-                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Sides" />
-                                <NumberBox x:Name="PointsBox" Header="Points (4 to 12)" Value="5" Minimum="4" Maximum="12"
-                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Points" />
-                                <NumberBox x:Name="InnerBox" Header="Inner radius (% of the outer radius)" Value="50" Minimum="1" Maximum="99"
-                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner radius (%)" />
-                                <NumberBox x:Name="PetalsBox" Header="Petals k (3, 4 or 5)" Value="3" Minimum="3" Maximum="5"
-                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals k" />
-                                <ComboBox x:Name="CurveBox" Header="Curve" SelectedIndex="0" MinWidth="160" HorizontalAlignment="Left"
-                                          SelectionChanged="Detail_SelectionChanged" AutomationProperties.Name="Curve">
-                                    <ComboBoxItem Content="cos(kθ)" />
-                                    <ComboBoxItem Content="sin(kθ)" />
-                                </ComboBox>
-                                <NumberBox x:Name="CrescentBox" Header="Inner circle radius (% of the outer radius)" Value="80" Minimum="10" Maximum="100"
-                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner circle radius (%)" />
-                                <NumberBox x:Name="OffsetBox" Header="Offset of the inner circle (% of the outer radius)" Value="50" Minimum="0" Maximum="100"
-                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Offset of the inner circle (%)" />
-                                <NumberBox x:Name="CornerBox" Header="Corner radius (% of the shorter side)" Value="0" Minimum="0" Maximum="50"
-                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Corner radius (%)" />
-                                <NumberBox x:Name="ExponentBox" Header="Exponent m" Value="1" Minimum="0.5" Maximum="4" SmallChange="0.1"
-                                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                           ValueChanged="Exponent_ValueChanged" AutomationProperties.Name="Exponent m" />
-                                <TextBlock x:Name="DetailsHint" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                        <!-- A free silhouette takes its outline from an SVG file. The prototype reads no file: the
+                             picker only keeps a sample name, and nothing is drawn from it. -->
+                        <StackPanel x:Name="FreeSvgPanel" Spacing="8" Visibility="Collapsed">
+                            <Button Content="Choose SVG file…" Tag="window" Click="ChooseSvg_Click"
+                                    HorizontalAlignment="Left" AutomationProperties.Name="Choose SVG file" />
+                            <TextBlock x:Name="SvgNameText" Text="No file chosen" Style="{StaticResource Hint}"
+                                       AutomationProperties.Name="Chosen SVG file" />
                         </StackPanel>
                     </StackPanel>
 
@@ -184,10 +146,46 @@
                                 AutomationProperties.HelpText="Accepts STL or OBJ files." HorizontalAlignment="Left" />
                     </StackPanel>
 
+                    <Expander Header="Exclusion zones" HorizontalAlignment="Stretch" IsExpanded="True"
+                              AutomationProperties.Name="Exclusion zones">
+                        <StackPanel Spacing="16">
+                            <TextBlock Text="No nail is placed inside these zones. X and Y are in mm from the centre of the support."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                            <ListView x:Name="ZoneList" SelectionMode="Single" ItemTemplate="{StaticResource ZoneItemTemplate}"
+                                      AutomationProperties.Name="Exclusion zones of the support"
+                                      AutomationProperties.HelpText="Select a zone to choose its support and its position. Drag it in the preview to move it.">
+                                <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                            </ListView>
+                            <TextBlock x:Name="NoZonesText" Text="No exclusion zone yet." Style="{StaticResource Hint}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Add zone" Tag="window" Click="AddZone_Click" AutomationProperties.Name="Add zone" />
+                                <Button Content="Remove zone" Tag="window" Click="RemoveZone_Click" AutomationProperties.Name="Remove zone"
+                                        AutomationProperties.HelpText="Removes the zone selected in the list." />
+                            </StackPanel>
+
+                            <!-- The selected zone: the support it excludes (a support of the list, not a loop back to this one)
+                                 and its centre. Dragging it in the preview sets the same centre. -->
+                            <StackPanel x:Name="ZoneEditor" Spacing="20" Visibility="Collapsed">
+                                <ComboBox x:Name="ZoneSupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Left"
+                                          DisplayMemberPath="Name" PlaceholderText="Choose a support"
+                                          SelectionChanged="ZoneSupportBox_SelectionChanged"
+                                          AutomationProperties.Name="Zone support"
+                                          AutomationProperties.HelpText="A support already defined in the list. A support that excludes this one is not offered." />
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <NumberBox x:Name="ZoneXBox" Header="X (mm from the centre)" Value="0" Minimum="-1000" Maximum="1000"
+                                               SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)" />
+                                    <NumberBox x:Name="ZoneYBox" Header="Y (mm from the centre)" Value="0" Minimum="-1000" Maximum="1000"
+                                               SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone Y (mm)" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
+
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="SaveButton" Content="Add to project" Style="{StaticResource AccentButtonStyle}"
+                                Tag="window" Click="SaveSupport_Click"
                                 AutomationProperties.Name="Save support" />
-                        <Button x:Name="RemoveButton" Content="Remove support" Tag="confirm"
+                        <Button x:Name="RemoveButton" Content="Remove support" Tag="window" Click="RemoveSupport_Click"
                                 AutomationProperties.Name="Remove support"
                                 AutomationProperties.HelpText="Asks for confirmation first." />
                     </StackPanel>

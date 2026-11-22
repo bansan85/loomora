@@ -23,4 +23,18 @@ internal static class Previews
         }
         return group;
     }
+
+    // Dots along the outline of a shape, for a thumbnail of a layout that has no nails: about 24 dots.
+    public static Geometry OutlineDots(string shape, double widthMm, double heightMm, double size)
+    {
+        GeometryGroup group = new GeometryGroup();
+        PointCollection? outline = ShapeOutline.Points(shape, widthMm, heightMm, size);
+        if (outline == null)
+            return group;
+        double radius = Math.Max(1, size / 120);
+        int step = Math.Max(1, outline.Count / 24);
+        for (int i = 0; i < outline.Count; i += step)
+            group.Children.Add(new EllipseGeometry { Center = outline[i], RadiusX = radius, RadiusY = radius });
+        return group;
+    }
 }

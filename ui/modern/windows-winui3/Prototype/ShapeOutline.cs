@@ -39,6 +39,19 @@ internal static class ShapeOutline
         return shape is "Circle" or "Square" or "Regular polygon" or "Star" or "Crescent moon";
     }
 
+    // The side, in mm, that the outline of a shape fits in: the shorter side for a regular shape, else the longer one.
+    public static double ExtentMm(string shape, double widthMm, double heightMm)
+    {
+        return IsRegular(shape) ? Math.Min(widthMm, heightMm) : Math.Max(widthMm, heightMm);
+    }
+
+    // Pixels per mm of the outline drawn in a square of side size (the same scale as Points, so that a shape and
+    // the zones drawn in the same preview keep their sizes relative to each other).
+    public static double PixelsPerMm(string shape, double widthMm, double heightMm, double size)
+    {
+        return size / ExtentMm(shape, widthMm, heightMm);
+    }
+
     // Outline in pixels of the preview square, or null when the shape has no outline in the prototype.
     public static PointCollection? Points(string shape, double widthMm, double heightMm, double size, ShapeDetails? details = null)
     {
