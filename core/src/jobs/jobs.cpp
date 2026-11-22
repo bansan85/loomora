@@ -164,7 +164,8 @@ void check_mesh(const Value &v, const std::string &path) {
     number_in(*find(v, "grid_spacing_mm"), join(path, "grid_spacing_mm"), 1, 100);
 }
 
-// A key of `layouts` or `images`: decimal digits only, an id of at most 4294967295.
+// A key of `layouts` or `images`: a canonical decimal integer (digits only, no leading zero except "0"
+// itself) of at most 4294967295.
 std::uint32_t id_key(const Value &name, const std::string &parent) {
     const std::string key(name.GetString(), name.GetStringLength());
     const std::string path = join(parent, key);
@@ -178,6 +179,8 @@ std::uint32_t id_key(const Value &name, const std::string &parent) {
     }
     if (id > static_cast<std::uint64_t>(kMaxId))
         refuse("jobs.key", path, "the key must be an item id (decimal digits, at most 4294967295)");
+    if (key.size() > 1 && key[0] == '0')
+        refuse("jobs.key", path, "the key must be a canonical item id (no leading zero)");
     return static_cast<std::uint32_t>(id);
 }
 
