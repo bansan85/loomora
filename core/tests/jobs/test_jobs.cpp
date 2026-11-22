@@ -642,6 +642,14 @@ TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[
     // A key that is not decimal digits is refused, not pruned.
     d.refuse(d.with("\"layouts\":{\"" + d.layout() + "\"", "\"layouts\":{\"a" + d.layout() + "\""), "layouts.a");
     d.refuse(d.with("\"images\":{\"" + d.image() + "\"", "\"images\":{\"-" + d.image() + "\""), "images.-");
+    // Keys that are not canonical decimal integers are refused: sign, leading zero, whitespace.
+    const char *const bad_keys[] = {"007", "+7", "-1", "7 ", " 7", "00", "7a", "4294967296", ""};
+    for (std::size_t i = 0; i < sizeof bad_keys / sizeof bad_keys[0]; ++i) {
+        const std::string k = bad_keys[i];
+        d.refuse(d.with("\"layouts\":{\"" + d.layout() + "\"", "\"layouts\":{\"" + k + "\""), "layouts." + k);
+        d.refuse(d.with("\"images\":{\"" + d.image() + "\"", "\"images\":{\"" + k + "\""), "images." + k);
+    }
+    d.accept(d.with("\"layouts\":{\"" + d.layout() + "\"", "\"layouts\":{\"0\"")); // "0" itself is canonical (pruned)
     // A refusal wins over a pruning: the whole document is checked first.
     d.refuse(d.with("\"layouts\":{\"" + d.layout() + "\":{",
                     "\"layouts\":{\"" + gone + "\":{\"min_distance_mm\":-1,\"nail_diameter_mm\":1},\"" + d.layout() +
