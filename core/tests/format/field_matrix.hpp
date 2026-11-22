@@ -703,8 +703,12 @@ inline Failures compare(const Entries &expected, const Source &actual, const Ign
                             local.push_back(Failure{"manifest.entries", "lists unexpected entry " + en});
                             continue;
                         }
+                        if (!e->value.IsObject()) {
+                            local.push_back(Failure{"manifest.entries.*", en + ": not an object"});
+                            continue;
+                        }
                         Bytes data;
-                        if (!actual.read(en, data) || !e->value.IsObject())
+                        if (!actual.read(en, data))
                             continue;
                         if (!e->value.HasMember("size") || !e->value["size"].IsNumber() ||
                             e->value["size"].GetDouble() != static_cast<double>(data.size()))
