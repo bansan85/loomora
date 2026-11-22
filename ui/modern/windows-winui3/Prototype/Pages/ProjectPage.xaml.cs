@@ -1,20 +1,40 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
+using Loomora.WinUI.Services;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class ProjectPage : Page
 {
+    private const string SaveAsHelp = "Saves a copy of the project with the profile and results set in the options below.";
+    private const string ValidateHelp = "Checks a project file and shows its report without opening it.";
+    private const string SaveHelp = "Writes the changes to the project file; asks for a file name the first time.";
+
+    // The title typed in the box reaches the session one change at a time: the latest text waits while one
+    // is being applied (the first edit of an opened project creates its editor on a worker thread).
+    private bool _syncing;
+    private bool _titleWorking;
+    private string? _pendingTitle;
+
+    private bool _validating;
+
+    private static ProjectSession Session => ProjectState.Session;
+
     public ProjectPage()
     {
         InitializeComponent();
         RecentList.ItemsSource = SampleData.RecentProjects;
-        TitleBox.Text = ProjectState.Title;
         ProjectState.Changed += ProjectState_Changed;
+        Session.ReportChanged += Session_ReportChanged;
         RefreshProjectState();
+        ShowReport();
         Notice.WireAll(this);
     }
 
@@ -23,21 +43,108 @@ public sealed partial class ProjectPage : Page
         RefreshProjectState();
     }
 
-    // Shows the title and the counts in the summary, and the unsaved changes notice while the project is dirty.
+    // Shows the title and the counts in the summary, the unsaved changes notice while the project is dirty,
+    // and the state of the controls: the title and Save are disabled for a light (read-only) project, and
+    // Save also when there is nothing to save, each with the reason as help text.
     private void RefreshProjectState()
     {
         SummaryText.Text = "Project \"" + ProjectState.Title + "\" holds " + Count(SampleData.Images.Count, "image") + ", "
             + Count(SampleData.SupportRows.Count, "support") + ", " + Count(SampleData.LayoutRows.Count, "nail layout")
             + ", " + Count(SampleData.Spools.Count, "spool") + " and " + Count(SampleData.PathRows.Count, "result") + ".";
         UnsavedBar.IsOpen = ProjectState.IsDirty;
+        if (Session.IsDirty)
+            SavedBar.IsOpen = false;
+
+        if (!_titleWorking)
+            ShowTitle(Session.HasProject ? Session.Title : ProjectCommands.NewProjectTitle);
+        // Editing controls honour the read-only state through Session/ReadOnly.cs (disabled, reason as help).
+        string? readOnlyReason = ReadOnly.Apply(TitleBox, Session);
+        ReadOnlyBar.IsOpen = readOnlyReason != null;
+        ReadOnlyBar.Message = readOnlyReason == null ? string.Empty : readOnlyReason +
+            " You can look at it and use it, but not change it. Use Export to make a copy.";
+
+        // Validate a file touches no project, but waits for the running operation (one dialog at a time).
+        bool validateFree = !Session.IsBusy && !_validating;
+        ValidateButton.IsEnabled = validateFree;
+        AutomationProperties.SetHelpText(ValidateButton, validateFree ? ValidateHelp : "Another operation is in progress.");
+
+        string? saveReason = ProjectCommands.SaveDisabledReason();
+        SaveButton.IsEnabled = saveReason == null;
+        AutomationProperties.SetHelpText(SaveButton, saveReason ?? SaveHelp);
+        string? saveAsReason = ProjectCommands.SaveAsDisabledReason();
+        SaveAsButton.IsEnabled = saveAsReason == null;
+        AutomationProperties.SetHelpText(SaveAsButton, saveAsReason ?? SaveAsHelp);
     }
 
-    private void TitleBox_TextChanged(object sender, TextChangedEventArgs e)
+    // Puts the session title in the box without it counting as an edit of the person.
+    private void ShowTitle(string title)
     {
-        if (TitleBox.Text == ProjectState.Title)
+        if (TitleBox.Text == title)
             return;
-        ProjectState.Title = TitleBox.Text;
-        ProjectState.MarkDirty();
+        _syncing = true;
+        try
+        {
+            TitleBox.Text = title;
+        }
+        finally
+        {
+            _syncing = false;
+        }
+    }
+
+    // A change of the box is a change of the project title (loomora_editor_set_title through the session, which
+    // sets the dirty flag only when the call works). With no project yet, the first change makes a new one. A
+    // refused change shows its message and the box goes back to the title the project still has.
+    private async void TitleBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_syncing)
+            return;
+        string text = TitleBox.Text;
+        if (!Session.HasProject)
+        {
+            if (text == ProjectCommands.NewProjectTitle)
+                return;
+            SessionResult created = Session.New(text);
+            if (!created.Succeeded)
+            {
+                TitleFailed(created);
+                RefreshProjectState();
+            }
+            return;
+        }
+        if (text == Session.Title)
+            return;
+        _pendingTitle = text;
+        if (_titleWorking)
+            return;
+        _titleWorking = true;
+        try
+        {
+            while (_pendingTitle != null)
+            {
+                string next = _pendingTitle;
+                _pendingTitle = null;
+                if (next == Session.Title)
+                    continue;
+                SessionResult result = await Session.SetTitleAsync(next);
+                if (!result.Succeeded)
+                {
+                    _pendingTitle = null;
+                    TitleFailed(result);
+                }
+            }
+        }
+        finally
+        {
+            _titleWorking = false;
+            RefreshProjectState();
+        }
+    }
+
+    private static void TitleFailed(SessionResult result)
+    {
+        Notice.Error("Change of the project title", result.Reason, result.Unchanged,
+                     "Change the title again when the project is ready.");
     }
 
     private static string Count(int number, string noun)
@@ -45,35 +152,107 @@ public sealed partial class ProjectPage : Page
         return number + " " + noun + (number == 1 ? "" : "s");
     }
 
-    // Asks about the unsaved changes before leaving the project; the user's choice clears them, Cancel keeps them.
-    private async Task<bool> ConfirmLeaveAsync()
-    {
-        if (!await ProjectState.ConfirmDiscardAsync(XamlRoot))
-            return false;
-        ProjectState.MarkClean();
-        return true;
-    }
-
     private async void NewProject_Click(object sender, RoutedEventArgs e)
     {
-        if (await ConfirmLeaveAsync())
-            ShellWindow.Current?.Notify("\"New project\". " + Notice.Disclaimer);
+        await ProjectCommands.NewAsync();
     }
 
     private async void OpenProject_Click(object sender, RoutedEventArgs e)
     {
-        if (!await ConfirmLeaveAsync())
-            return;
-        ShowValidationReport(ProjectValidation.Sample());
-        ShellWindow.Current?.Notify("\"Open project\". " + Notice.Disclaimer);
+        await ProjectCommands.OpenAsync();
     }
 
-    private void ShowValidationReport(ProjectValidation.ValidationReport report)
+    // ---- Validate a file ----
+
+    // Picks a file and checks it with the backend (loomora_validate_path): the report is shown in the page and
+    // announced; the file is not opened and the current project is untouched.
+    private async void ValidateFile_Click(object sender, RoutedEventArgs e)
     {
-        FillList(ErrorsList, ErrorsNone, report.Errors);
-        FillList(WarningsList, WarningsNone, report.Warnings);
-        FillList(NotesList, NotesNone, report.Notes);
+        if (_validating || Session.IsBusy)
+            return;
+        _validating = true;
+        RefreshProjectState();
+        try
+        {
+            nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
+            string? path = await Pickers.PickOpenFileAsync(handle, new[] { ".loomora" });
+            if (path == null)
+                return;
+            string name = "\"" + Path.GetFileName(path) + "\"";
+            SessionResult result = await Session.ValidateAsync(path);
+            if (result.Cancelled)
+                ShellWindow.Current?.Notify("Validation of " + name + " cancelled. The file was not changed. " +
+                                            "Validate it again when you are ready.");
+            else if (result.Code == ProjectSession.ErrRefused)
+                Notice.Error("Validation of " + name, result.Reason, result.Unchanged,
+                             "Wait for the other operation to finish, then try again.");
+            else if (Session.LastReport != null)
+                ShellWindow.Current?.Notify(ReportSummary(Session.LastReport));
+        }
+        finally
+        {
+            _validating = false;
+            RefreshProjectState();
+        }
+    }
+
+    // ---- the report of the last Open or Validate ----
+
+    private void Session_ReportChanged(object? sender, EventArgs e) => ShowReport();
+
+    // Fills the report area from the session report: errors, warnings and notes, each "None" when empty.
+    // A failure with no error line in the backend report shows its reason as the error.
+    private void ShowReport()
+    {
+        SessionReport? report = Session.LastReport;
+        if (report == null)
+        {
+            ReportPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+        List<string> errors = report.Issues.Where(issue => issue.IsError).Select(IssueText).ToList();
+        if (!report.Succeeded && errors.Count == 0 && report.Reason.Length > 0)
+            errors.Add(report.Reason);
+        List<string> warnings = report.Issues.Where(issue => !issue.IsError).Select(IssueText).ToList();
+        ReportSource.Text = ReportSummary(report);
+        FillList(ErrorsList, ErrorsNone, errors);
+        FillList(WarningsList, WarningsNone, warnings);
+        FillList(NotesList, NotesNone, report.Notes.ToList());
         ReportPanel.Visibility = Visibility.Visible;
+        ReportPanel.StartBringIntoView();
+    }
+
+    private static string IssueText(SessionIssue issue)
+    {
+        // The code first: it is what a person quotes, and what the tests read ("entry.sha256: ...").
+        string message = issue.Message.Trim();
+        string text = issue.Code.Length == 0 ? message : message.Length == 0 ? issue.Code : issue.Code + ": " + message;
+        return issue.Entry.Length > 0 ? text + " (" + issue.Entry + ")" : text;
+    }
+
+    // One sentence about the file the report is about: what was done and how it ended.
+    private static string ReportSummary(SessionReport report)
+    {
+        string name = "\"" + Path.GetFileName(report.Path) + "\"";
+        int errors = report.Issues.Count(issue => issue.IsError);
+        int warnings = report.Issues.Count - errors;
+        string counts = errors == 0 && !report.Succeeded
+            ? "a problem was found"
+            : (errors == 0 ? "no error" : Count(errors, "error")) + ", " + Count(warnings, "warning");
+        if (report.IsValidation)
+            return report.Succeeded
+                ? "Validation of " + name + ": " + counts + ". The file was not opened."
+                : "Validation of " + name + " found a problem: " + Sentence(report.Reason) +
+                  " The file was not opened.";
+        return report.Succeeded
+            ? "Opened " + name + ": " + counts + "."
+            : "Open of " + name + " failed: " + Sentence(report.Reason) + " The current project is unchanged.";
+    }
+
+    private static string Sentence(string text)
+    {
+        string trimmed = text.Trim();
+        return trimmed.Length == 0 || trimmed[trimmed.Length - 1] == '.' ? trimmed : trimmed + ".";
     }
 
     private static void FillList(ItemsControl list, TextBlock none, IReadOnlyList<string> items)
@@ -87,17 +266,29 @@ public sealed partial class ProjectPage : Page
         ReportPanel.Visibility = Visibility.Collapsed;
     }
 
-    private async void RecentList_ItemClick(object sender, ItemClickEventArgs e)
+    // The recent list is still sample data (no path is kept yet): choosing a project opens nothing.
+    private void RecentList_ItemClick(object sender, ItemClickEventArgs e)
     {
         string name = e.ClickedItem as string ?? "";
-        if (await ConfirmLeaveAsync())
-            ShellWindow.Current?.Notify("\"Open " + name + "\". " + Notice.Disclaimer);
+        ShellWindow.Current?.Notify("\"Open " + name + "\". " + Notice.Disclaimer);
     }
 
-    // Prototype: nothing is written, the project only stops being dirty.
-    private void Save_Click(object sender, RoutedEventArgs e)
+    private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        ProjectState.MarkClean();
+        ShowSaved(await ProjectCommands.SaveAsync());
+    }
+
+    private async void SaveAs_Click(object sender, RoutedEventArgs e)
+    {
+        ShowSaved(await ProjectCommands.SaveAsAsync());
+    }
+
+    // A successful save also shows in the page; a failure is only in the notice bar of the shell.
+    private void ShowSaved(SessionResult? result)
+    {
+        if (result == null || !result.Succeeded)
+            return;
+        SavedBar.Message = Notice.SaveText(result, Session.Path);
         SavedBar.IsOpen = true;
     }
 

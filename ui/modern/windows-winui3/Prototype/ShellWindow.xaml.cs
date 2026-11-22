@@ -1,6 +1,7 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
 using System;
 using System.Collections.Generic;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -39,10 +40,11 @@ public sealed partial class ShellWindow : Window
         Current = this;
         _ = LoadSpoolIconAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
-        AddAccelerator(VirtualKey.N, "New project");
-        AddAccelerator(VirtualKey.O, "Open project");
-        AddAccelerator(VirtualKey.S, "Save project");
-        AddAccelerator(VirtualKey.P, "Print");
+        // New, Open and Save are the commands of Session/ProjectCommands.cs, the same as the buttons of the Project page.
+        AddAccelerator(VirtualKey.N, () => _ = ProjectCommands.NewAsync());
+        AddAccelerator(VirtualKey.O, () => _ = ProjectCommands.OpenAsync());
+        AddAccelerator(VirtualKey.S, () => _ = ProjectCommands.SaveAsync());
+        AddAccelerator(VirtualKey.P, () => Notify("\"Print\". " + Notice.Disclaimer));
         Nav.SelectedItem = ProjectItem;
         ProjectState.Changed += ProjectState_Changed;
         AppWindow.Closing += AppWindow_Closing;
@@ -71,22 +73,32 @@ public sealed partial class ShellWindow : Window
         UpdateTitle();
     }
 
-    // Closing with unsaved changes asks first; Cancel keeps the window open.
+    // Closing the window is the quit of the application. With unsaved changes it asks first (Save, Discard,
+    // Cancel; Cancel keeps the window open, and so does a save that fails). While an operation is running
+    // (a save in progress) the close waits for it to end before asking: a save is never abandoned half way.
     private bool _closeConfirmed;
     private bool _closeAsking;
 
     private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (_closeConfirmed || !ProjectState.IsDirty)
+        if (_closeConfirmed || (!ProjectState.IsDirty && !ProjectState.Session.IsBusy))
             return;
         args.Cancel = true;
         if (_closeAsking)
             return;
         _closeAsking = true;
-        bool proceed = await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
-        _closeAsking = false;
+        bool proceed;
+        try
+        {
+            proceed = await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
+        }
+        finally
+        {
+            _closeAsking = false;
+        }
         if (proceed)
         {
+            ProjectState.Session.Close();
             _closeConfirmed = true;
             Close();
         }
@@ -129,7 +141,7 @@ public sealed partial class ShellWindow : Window
         ThemeChanged?.Invoke(theme);
     }
 
-    private void AddAccelerator(VirtualKey key, string name)
+    private void AddAccelerator(VirtualKey key, Action action)
     {
         KeyboardAccelerator accelerator = new KeyboardAccelerator
         {
@@ -138,7 +150,7 @@ public sealed partial class ShellWindow : Window
         };
         accelerator.Invoked += (sender, args) =>
         {
-            Notify("\"" + name + "\". " + Notice.Disclaimer);
+            action();
             args.Handled = true;
         };
         RootGrid.KeyboardAccelerators.Add(accelerator);
