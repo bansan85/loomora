@@ -39,6 +39,22 @@
                 <TextBlock Text="High contrast always follows Windows." Style="{StaticResource Hint}" />
             </StackPanel>
 
+            <!-- Tag "window": Notice.Wire leaves the button to this page, which runs the real command. -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="File association" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <Button x:Name="RegisterFilesButton" Content="Register .loomora files" Tag="window"
+                        Click="RegisterFiles_Click"
+                        AutomationProperties.Name="Register .loomora files"
+                        AutomationProperties.HelpText="Makes .loomora files open with this program, for the current user only."
+                        AutomationProperties.AutomationId="settings.register-files-button" />
+                <TextBlock x:Name="RegistrationText" TextWrapping="Wrap"
+                           Style="{ThemeResource BodyTextBlockStyle}"
+                           AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="settings.register-files-text" />
+                <TextBlock Text="Written for the current user only, when you press the button. Nothing is registered at start-up."
+                           Style="{StaticResource Hint}" />
+            </StackPanel>
+
             <Expander Header="Workshop" HorizontalAlignment="Stretch" AutomationProperties.Name="Workshop"
                 AutomationProperties.AutomationId="settings.workshop-section">
                 <StackPanel Spacing="24">

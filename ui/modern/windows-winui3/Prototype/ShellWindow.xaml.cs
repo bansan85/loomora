@@ -1,6 +1,7 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -8,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage.Streams;
 using Windows.System;
 
@@ -154,6 +156,38 @@ public sealed partial class ShellWindow : Window
             args.Handled = true;
         };
         RootGrid.KeyboardAccelerators.Add(accelerator);
+    }
+
+    // A drop is accepted when it carries files; the first .loomora file of it opens as a project.
+    private void Root_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = DataPackageOperation.Copy;
+            e.DragUIOverride.Caption = "Open project";
+        }
+    }
+
+    private async void Root_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+            return;
+        e.Handled = true;
+        IReadOnlyList<Windows.Storage.IStorageItem> items;
+        DragOperationDeferral deferral = e.GetDeferral();
+        try
+        {
+            items = await e.DataView.GetStorageItemsAsync();
+        }
+        finally
+        {
+            deferral.Complete();
+        }
+        string? path = Activation.FirstProjectFile(items.Select(item => item.Path));
+        if (path == null)
+            Notify("Only a .loomora project file can be opened by dropping it on the window.");
+        else
+            await Activation.OpenPathAsync(path);
     }
 
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)

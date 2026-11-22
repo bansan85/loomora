@@ -31,6 +31,10 @@ public partial class App : Application
             // Normal start: the interface prototype (spec 003), no backend call.
             _shell = new Prototype.ShellWindow();
             _shell.Activate();
+            // The path of the command line (or one redirected from a second launch while the window
+            // was being made) is opened through the session, after the unsaved prompt when needed.
+            if (Session.Activation.TakeStartupPath() is string startupPath)
+                _ = Session.Activation.OpenPathAsync(startupPath);
             return;
         }
         _window = new MainWindow(Probe.HasInput ? Probe.Input : null);
