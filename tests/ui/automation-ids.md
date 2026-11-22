@@ -415,6 +415,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml`.
 | RadioButton "Follow Windows (default)" | `settings.follow-windows-radio` | RadioButton | Follow Windows (default) |
 | RadioButton "Light theme" | `settings.light-theme-radio` | RadioButton | Light theme |
 | RadioButton "Dark theme" | `settings.dark-theme-radio` | RadioButton | Dark theme |
+| Button `RegisterFilesButton` | `settings.register-files-button` | Button | Register .loomora files |
+| TextBlock `RegistrationText` | `settings.register-files-text` | Text | (its text: whether the files are registered) |
 | Expander "Workshop" | `settings.workshop-section` | Group | Workshop |
 | RadioButtons "Winding direction" | `settings.winding-direction-group` | Group | Winding direction |
 | RadioButton "Relative to travel" | `settings.relative-to-travel-radio` | RadioButton | Relative to travel |
