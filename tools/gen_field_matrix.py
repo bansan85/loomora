@@ -17,6 +17,10 @@ Usage:
                                                       the committed matrix file is out of date
   python tools/gen_field_matrix.py --check FILE_OR_DIR   compare a produced .loomora (or every .loomora of
                                                       a folder) with the expected content, field by field
+                                                      A file without an item of identifier 4294967295 (every file
+                                                      --build writes but matrix-max-id.loomora) is compared with
+                                                      the matrix where that identifier is 4294967294, the one the
+                                                      reader accepts (see readable_matrix)
   python tools/gen_field_matrix.py --list-variants    print the variant names
   python tools/gen_field_matrix.py --build DIR        write the matrix as .loomora files into DIR: matrix.loomora
                                                       and one <variant>.loomora per variant, plus
@@ -1377,13 +1381,19 @@ def build_document(schema_dir):
                                   ("extensions", mf["extensions"])])
     doc["rows"] = rows
     doc["fields"] = fields
-    doc["entries"] = OrderedDict((n, spec_to_file(s, n)) for n, s in base.items())
-    doc["variants"] = OrderedDict()
+    doc["entries"], doc["variants"] = files_of(base, variants)
+    return doc
+
+
+def files_of(base, variants):
+    """The "entries" and "variants" members of the matrix file for `base` and `variants` (as build_all gives them)."""
+    entries = OrderedDict((n, spec_to_file(s, n)) for n, s in base.items())
+    out = OrderedDict()
     for name, v in variants.items():
-        doc["variants"][name] = OrderedDict([
+        out[name] = OrderedDict([
             ("description", v["description"]), ("remove", v["remove"]),
             ("replace", OrderedDict((n, spec_to_file(s, n)) for n, s in v["replace"].items()))])
-    return doc
+    return entries, out
 
 
 def render(doc):
@@ -1510,15 +1520,41 @@ def check_manifest_entries(got, expected, arc, fails):
             fails.append(("manifest.entries.%s.sha256" % n, "differs from the content of the entry"))
 
 
+_READABLE = []
+
+
+def readable_matrix():
+    """The matrix with the identifier 4294967295 of the items (frame, layout, image, spool, result) replaced by
+    4294967294, the content of the files --build writes for every variant (see build_files): the reader refuses
+    a project holding an item 4294967295, so such a file cannot be a reference that is expected to pass. The nail
+    identifiers and the jobs.json values keep 4294967295. Regenerated with the generator code (so the binary
+    entries, the manifest `next_id` and the entry names follow), as build_files does."""
+    if not _READABLE:
+        saved = FIXED_IDS["max"]
+        FIXED_IDS["max"] = U32 - 1
+        try:
+            _model, base, variants = build_all()
+        finally:
+            FIXED_IDS["max"] = saved
+        entries, var = files_of(base, variants)
+        _READABLE.append(OrderedDict([("entries", entries), ("variants", var)]))
+    return _READABLE[0]
+
+
 def check_archive(path, matrix, variant, ignore):
-    """List of (where, what) differences between a produced file and the matrix."""
-    expected = apply_variant(matrix, variant)
+    """List of (where, what) differences between a produced file and the matrix. A file that holds an item of
+    identifier 4294967295 (matrix-max-id.loomora) is compared with the matrix as it is, every other file with
+    readable_matrix()."""
     try:
         arc = Archive(path)
     except (zipfile.BadZipfile, IOError, OSError) as exc:
         return [(os.path.basename(path), "not a readable ZIP archive: %s" % exc)]
     fails = []
     names = arc.names()
+    if any(n.startswith(("frames/%d/" % U32, "images/%d/" % U32, "results/%d/" % U32)) for n in names):
+        expected = apply_variant(matrix, variant)         # the matrix as it is: matrix-max-id.loomora
+    else:
+        expected = apply_variant(readable_matrix(), variant)
     if not names or names[0] != "mimetype":
         fails.append(("mimetype", "is not the first entry"))
     elif arc.infos[0].compress_type != zipfile.ZIP_STORED:
