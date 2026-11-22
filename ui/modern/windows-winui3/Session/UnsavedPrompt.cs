@@ -105,7 +105,7 @@ internal static class UnsavedPrompt
     }
 
     // Gives a button of the dialog template its automation id and name.
-    private static void Name(DependencyObject root, string part, string id, string name)
+    internal static void Name(DependencyObject root, string part, string id, string name)
     {
         if (Find(root, part) is FrameworkElement button)
         {

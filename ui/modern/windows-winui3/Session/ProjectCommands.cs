@@ -32,6 +32,8 @@ internal static class ProjectCommands
             return "There is no project to save. Create or open a project first.";
         if (session.IsReadOnly)
             return session.ReadOnlyReason;
+        if (session.IsFileReadOnly)
+            return ProjectSession.FileReadOnlyReason;
         if (session.IsBusy)
             return "Another operation is in progress.";
         if (!session.IsDirty)
@@ -193,6 +195,11 @@ internal static class ProjectCommands
         {
             case ProjectSession.ErrRefused:
                 return "Wait for the other operation to finish, then try again.";
+            case ProjectSession.ErrFileNotFound:
+            case ProjectSession.ErrFolderNotFound:
+                return "Choose another file.";
+            case ProjectSession.ErrFileInUse:
+                return "Close the other program, then open the file again.";
             case Native.ErrIo:
                 return "Check that the file exists, is not in use by another program and can be read, then try again.";
             case Native.ErrNoMemory:
