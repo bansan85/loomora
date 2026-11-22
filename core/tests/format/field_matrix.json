@@ -6,7 +6,7 @@
     "exclusive minimum": "the smallest value used is 0.001",
     "unbounded": "numbers without upper bound: lengths up to 100000 mm, thread length up to 1000000000 mm, pictures up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
     "text": "free text: maxLength of the schema, 1024 when it sets none",
-    "jobs": "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and tokens are defined in the generator and are provisional",
+    "jobs": "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and tokens are defined in the generator and are frozen by ADR 0025 (practical maxima: gamma 3, blur 10, line_count 100000)",
     "compare": "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored",
     "exempt": {
       "frame.exclusions[].polyline": "a shape below three points is not a closed polyline",
@@ -2766,7 +2766,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 20192,
-          "sha256": "411bad3e845d65d55d0bcfebec7dbac0b8d521108a853854ff754edd313864ee",
+          "sha256": "f0702a41f74a8f22604880a562414fb04cd1ac884fc18853c1dc5a5a5c55b0ca",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2803,8 +2803,8 @@
         },
         "x-loomora/jobs.json": {
           "compare": "json",
-          "size": 1048,
-          "sha256": "88e44be46a93cf1201549e45f6dd71771ae989c0727cbde3ae7492fdf93baaff",
+          "size": 1044,
+          "sha256": "bd34fab68138f270d59d03424a789351bc0551bf1aa123ebfa4abe9f63586d1e",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -2814,8 +2814,8 @@
                 "adjustments": {
                   "brightness": 100,
                   "contrast": 100,
-                  "gamma": 10,
-                  "blur": 100,
+                  "gamma": 3,
+                  "blur": 10,
                   "threshold": 255,
                   "grayscale": true,
                   "invert": true,
@@ -2838,7 +2838,7 @@
               "mode": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
               "fill_pattern": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
               "nail_count": 100000,
-              "line_count": 10000000,
+              "line_count": 100000,
               "transparency": 1,
               "string_diameter_mm": 100,
               "contrast": 100,
