@@ -11,7 +11,10 @@ Usage:
                                                          tests/ui/fixtures; git ignores them): corpus/ (the
                                                          files of tools/gen_invalid_corpus.py that a scenario
                                                          opens), errors/ (a locked and a read-only copy of
-                                                         the basic reference) and, with --refgen, refgen/
+                                                         the basic reference), matrix/ (the field matrix
+                                                         project and its variants, written by
+                                                         tools/gen_field_matrix.py --build: the source of
+                                                         export-profiles) and, with --refgen, refgen/
                                                          (the outputs of the host program loomora_refgen)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
                                                          against the real outputs of loomora_refgen in DIR
@@ -55,6 +58,9 @@ CURRENT_TITLE = "Reference"
 # The fixtures of errors/ (open-errors.json, validate-file.json): both are the basic reference; the
 # first is locked by the scenario, the second gets the read-only attribute at generation time.
 ERROR_FIXTURES = ("errors/locked.loomora", "errors/readonly.loomora")
+
+# The fixtures of matrix/ (export-profiles.json): the files of tools/gen_field_matrix.py --build.
+MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
 
 CORPUS_KINDS = ("valid", "warning", "invalid", "hostile", "large", "truncate")
 
@@ -289,7 +295,7 @@ def check_fixture_names(cases):
     """Every fixture that a committed scenario lists must still be produced."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
-    known = corpus | refgen | set(ERROR_FIXTURES)
+    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES)
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -299,7 +305,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp and ERROR_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES and MATRIX_FIXTURES do not produce"
                            % (fname, path))
     return checked
 
@@ -341,6 +347,12 @@ def do_fixtures(outdir, refgen_exe):
         with open(path, "wb") as f:
             f.write(basic)
     os.chmod(os.path.join(outdir, "errors", "readonly.loomora"), stat.S_IREAD)
+    import gen_field_matrix as gfm
+    written = [os.path.relpath(p, outdir).replace(os.sep, "/") for p in gfm.build_files(os.path.join(outdir, "matrix"))]
+    for rel in MATRIX_FIXTURES:
+        if rel not in written:
+            raise Fail("gen_field_matrix.py --build does not write %s" % rel)
+    print("wrote %d field matrix projects into %s" % (len(written), os.path.join(outdir, "matrix")))
     print("wrote %d corpus files and %d error fixtures into %s" % (len(wanted), len(ERROR_FIXTURES), outdir))
     if refgen_exe:
         refdir = os.path.join(outdir, "refgen")
