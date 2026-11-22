@@ -85,13 +85,15 @@
                 </StackPanel>
 
                 <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                         Message="Sample data, not your project" />
+                         Message="Sample data, not your project"
+                         AutomationProperties.AutomationId="workshop.sample-data-notice" />
 
                 <StackPanel Spacing="4">
                     <TextBlock Text="In progress" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <ListView x:Name="InProgressList" SelectionMode="None" ItemTemplate="{StaticResource InProgressTemplate}"
-                              AutomationProperties.Name="Paths in progress">
+                              AutomationProperties.Name="Paths in progress"
+                              AutomationProperties.AutomationId="workshop.in-progress-list">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
                 </StackPanel>
@@ -100,7 +102,8 @@
                     <TextBlock Text="Available results" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <ListView x:Name="AvailableList" SelectionMode="None" ItemTemplate="{StaticResource AvailableTemplate}"
-                              AutomationProperties.Name="Available results">
+                              AutomationProperties.Name="Available results"
+                              AutomationProperties.AutomationId="workshop.available-list">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
                 </StackPanel>
@@ -110,17 +113,21 @@
             <StackPanel x:Name="PlayerPanel" Spacing="24" Visibility="Collapsed">
                 <Button x:Name="BackButton" Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to the paths"
-                        ToolTipService.ToolTip="Back to the paths">
+                        ToolTipService.ToolTip="Back to the paths"
+                        AutomationProperties.AutomationId="workshop.back-button">
                     <SymbolIcon Symbol="Back" />
                 </Button>
 
                 <TextBlock x:Name="PathTitle" Style="{ThemeResource SubtitleTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level1" />
+                           AutomationProperties.HeadingLevel="Level1"
+                           AutomationProperties.AutomationId="workshop.path-title-text" />
 
                 <StackPanel Spacing="4">
-                    <TextBlock x:Name="CurrentNailText" Style="{StaticResource DisplayTextBlockStyle}" />
+                    <TextBlock x:Name="CurrentNailText" Style="{StaticResource DisplayTextBlockStyle}"
+                        AutomationProperties.AutomationId="workshop.current-nail-text" />
                     <TextBlock x:Name="NextNailText" Style="{StaticResource SubtitleTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               AutomationProperties.AutomationId="workshop.next-nail-text" />
                     <TextBlock Text="Clockwise (↻) seen from the tip. Spool 1, black." Style="{StaticResource Hint}"
                                Margin="0,8,0,0" />
                 </StackPanel>
@@ -130,12 +137,15 @@
                     <StackPanel Spacing="6">
                         <TextBlock Text="Whole support" Style="{StaticResource Hint}" />
                         <proto:NailPicture x:Name="WholePicture" Zoom="1"
-                                           AutomationProperties.Name="Whole support with the current nail" />
+                                           AutomationProperties.Name="Whole support with the current nail"
+                                           AutomationProperties.AutomationId="workshop.whole-picture" />
                     </StackPanel>
                     <StackPanel Spacing="6">
-                        <TextBlock x:Name="ZoomCaption" Style="{StaticResource Hint}" />
+                        <TextBlock x:Name="ZoomCaption" Style="{StaticResource Hint}"
+                            AutomationProperties.AutomationId="workshop.zoom-caption-text" />
                         <proto:NailPicture x:Name="ZoomPicture" Zoom="4"
-                                           AutomationProperties.Name="Zoom on the current nail" />
+                                           AutomationProperties.Name="Zoom on the current nail"
+                                           AutomationProperties.AutomationId="workshop.zoom-picture" />
                     </StackPanel>
                 </StackPanel>
                 <TextBlock Text="Red: the current nail. Line: the thread from the previous nail. Arc with an arrow: the way the thread wraps around the current nail."
@@ -143,42 +153,55 @@
 
                 <StackPanel Spacing="4">
                     <ProgressBar x:Name="StepProgress" Minimum="0" Maximum="3000" Value="0" Height="3"
-                                 AutomationProperties.Name="Workshop progress" />
+                                 AutomationProperties.Name="Workshop progress"
+                                 AutomationProperties.AutomationId="workshop.step-progress" />
                     <TextBlock x:Name="StepText" Style="{StaticResource Hint}"
-                               AutomationProperties.LiveSetting="Polite" />
+                               AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="workshop.step-text" />
                 </StackPanel>
 
                 <!-- The thread used so far, from the first nail to the current one, out of the whole result. -->
                 <StackPanel Spacing="4">
                     <ProgressBar x:Name="LengthProgress" Minimum="0" Value="0" Height="3"
-                                 AutomationProperties.Name="Length of string consumed" />
-                    <TextBlock x:Name="LengthText" Style="{StaticResource Hint}" />
+                                 AutomationProperties.Name="Length of string consumed"
+                                 AutomationProperties.AutomationId="workshop.length-progress" />
+                    <TextBlock x:Name="LengthText" Style="{StaticResource Hint}"
+                        AutomationProperties.AutomationId="workshop.length-text" />
                 </StackPanel>
 
                 <VariableSizedWrapGrid Orientation="Horizontal">
                     <Button x:Name="PreviousButton" Content="Previous nail" Tag="window" Margin="0,0,8,8"
-                            AutomationProperties.Name="Previous nail" Click="PreviousButton_Click" />
+                            AutomationProperties.Name="Previous nail" Click="PreviousButton_Click"
+                            AutomationProperties.AutomationId="workshop.previous-nail-button" />
                     <Button x:Name="NextButton" Content="Next nail" Tag="window" Margin="0,0,8,8"
                             Style="{StaticResource AccentButtonStyle}"
                             AutomationProperties.Name="Next nail" Click="NextButton_Click"
-                            AutomationProperties.HelpText="Also Space or the Right arrow key." />
+                            AutomationProperties.HelpText="Also Space or the Right arrow key."
+                            AutomationProperties.AutomationId="workshop.next-nail-button" />
                     <Button x:Name="RepeatButton" Content="Repeat" Tag="window" Margin="0,0,8,8"
-                            AutomationProperties.Name="Repeat" Click="RepeatButton_Click" />
+                            AutomationProperties.Name="Repeat" Click="RepeatButton_Click"
+                            AutomationProperties.AutomationId="workshop.repeat-button" />
                     <Button x:Name="LostButton" Content="I am lost" Tag="window" Margin="0,0,8,8"
-                            AutomationProperties.Name="I am lost" Click="LostButton_Click" />
+                            AutomationProperties.Name="I am lost" Click="LostButton_Click"
+                            AutomationProperties.AutomationId="workshop.lost-button" />
                 </VariableSizedWrapGrid>
 
-                <TextBlock x:Name="RepeatText" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="RepeatText" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"
+                    AutomationProperties.AutomationId="workshop.repeat-text" />
 
                 <!-- Bookmarks of the current result: a step kept to come back to, one click moves to it. -->
                 <StackPanel Spacing="8">
                     <TextBlock Text="Bookmarks" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <Button x:Name="AddBookmarkButton" Content="Add bookmark" Tag="window" HorizontalAlignment="Left"
-                            AutomationProperties.Name="Add bookmark at the current step" Click="AddBookmark_Click" />
-                    <TextBlock x:Name="BookmarkStatus" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite" />
-                    <TextBlock x:Name="NoBookmarksText" Text="No bookmark yet." Style="{StaticResource Hint}" />
+                            AutomationProperties.Name="Add bookmark at the current step" Click="AddBookmark_Click"
+                            AutomationProperties.AutomationId="workshop.add-bookmark-button" />
+                    <TextBlock x:Name="BookmarkStatus" Style="{StaticResource Hint}" AutomationProperties.LiveSetting="Polite"
+                        AutomationProperties.AutomationId="workshop.bookmark-status-text" />
+                    <TextBlock x:Name="NoBookmarksText" Text="No bookmark yet." Style="{StaticResource Hint}"
+                        AutomationProperties.AutomationId="workshop.no-bookmarks-text" />
                     <ListView x:Name="BookmarkList" SelectionMode="None" IsItemClickEnabled="True" MaxHeight="200"
-                              ItemClick="BookmarkList_ItemClick" AutomationProperties.Name="Bookmarks">
+                              ItemClick="BookmarkList_ItemClick" AutomationProperties.Name="Bookmarks"
+                              AutomationProperties.AutomationId="workshop.bookmark-list">
                         <ListView.ItemTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding Text}" Margin="0,8" />
@@ -188,25 +211,34 @@
                     </ListView>
                 </StackPanel>
 
-                <Expander Header="Mode and pace" HorizontalAlignment="Stretch" AutomationProperties.Name="Mode and pace">
+                <Expander Header="Mode and pace" HorizontalAlignment="Stretch" AutomationProperties.Name="Mode and pace"
+                    AutomationProperties.AutomationId="workshop.mode-and-pace-section">
                     <StackPanel Spacing="20">
                         <RadioButtons x:Name="ModeButtons" Header="Mode" SelectedIndex="0"
                                       SelectionChanged="ModeButtons_SelectionChanged"
-                                      AutomationProperties.Name="Mode">
-                            <RadioButton Content="Manual" AutomationProperties.Name="Manual mode" />
-                            <RadioButton Content="Automatic" AutomationProperties.Name="Automatic mode" />
-                            <RadioButton x:Name="VoiceRadio" Content="Voice" AutomationProperties.Name="Voice mode" />
+                                      AutomationProperties.Name="Mode"
+                                      AutomationProperties.AutomationId="workshop.mode-group">
+                            <RadioButton Content="Manual" AutomationProperties.Name="Manual mode"
+                                AutomationProperties.AutomationId="workshop.manual-mode-radio" />
+                            <RadioButton Content="Automatic" AutomationProperties.Name="Automatic mode"
+                                AutomationProperties.AutomationId="workshop.automatic-mode-radio" />
+                            <RadioButton x:Name="VoiceRadio" Content="Voice" AutomationProperties.Name="Voice mode"
+                                AutomationProperties.AutomationId="workshop.voice-mode-radio" />
                         </RadioButtons>
                         <TextBlock x:Name="VoiceReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   Visibility="Collapsed" />
+                                   Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="workshop.voice-reason-text" />
                         <TextBlock x:Name="ModeText" Style="{StaticResource Hint}"
-                                   Text="Mode: manual. Press Next nail or Space to advance." />
+                                   Text="Mode: manual. Press Next nail or Space to advance."
+                                   AutomationProperties.AutomationId="workshop.mode-text" />
                         <Slider x:Name="PaceSlider" Header="Pace (seconds per nail)" Minimum="3" Maximum="10" Value="5"
                                 StepFrequency="1" TickFrequency="1" TickPlacement="Outside"
-                                AutomationProperties.Name="Pace in seconds per nail" />
+                                AutomationProperties.Name="Pace in seconds per nail"
+                                AutomationProperties.AutomationId="workshop.pace-slider" />
                         <ToggleSwitch x:Name="PulseSwitch" Header="Visual pulse on each nail"
                                       OnContent="On" OffContent="Off"
-                                      AutomationProperties.Name="Visual pulse on each nail" />
+                                      AutomationProperties.Name="Visual pulse on each nail"
+                                      AutomationProperties.AutomationId="workshop.pulse-toggle" />
                     </StackPanel>
                 </Expander>
             </StackPanel>

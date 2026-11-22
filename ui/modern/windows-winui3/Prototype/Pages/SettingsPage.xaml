@@ -15,7 +15,8 @@
             <StackPanel Spacing="4">
                 <ComboBox Header="Language" SelectedIndex="0" MinWidth="240"
                           AutomationProperties.Name="Language"
-                          AutomationProperties.HelpText="Display only in this prototype.">
+                          AutomationProperties.HelpText="Display only in this prototype."
+                          AutomationProperties.AutomationId="settings.language-combo">
                     <ComboBoxItem Content="English" AutomationProperties.Name="English" />
                     <ComboBoxItem Content="French" AutomationProperties.Name="French" />
                 </ComboBox>
@@ -26,35 +27,48 @@
             <StackPanel Spacing="4">
                 <RadioButtons Header="Theme" SelectedIndex="0" AutomationProperties.Name="Theme"
                               AutomationProperties.HelpText="Follow Windows uses the light or dark mode of Windows."
-                              SelectionChanged="ThemeChoice_SelectionChanged">
-                    <RadioButton Content="Follow Windows (default)" AutomationProperties.Name="Follow Windows (default)" />
-                    <RadioButton Content="Light" AutomationProperties.Name="Light theme" />
-                    <RadioButton Content="Dark" AutomationProperties.Name="Dark theme" />
+                              SelectionChanged="ThemeChoice_SelectionChanged"
+                              AutomationProperties.AutomationId="settings.theme-group">
+                    <RadioButton Content="Follow Windows (default)" AutomationProperties.Name="Follow Windows (default)"
+                        AutomationProperties.AutomationId="settings.follow-windows-radio" />
+                    <RadioButton Content="Light" AutomationProperties.Name="Light theme"
+                        AutomationProperties.AutomationId="settings.light-theme-radio" />
+                    <RadioButton Content="Dark" AutomationProperties.Name="Dark theme"
+                        AutomationProperties.AutomationId="settings.dark-theme-radio" />
                 </RadioButtons>
                 <TextBlock Text="High contrast always follows Windows." Style="{StaticResource Hint}" />
             </StackPanel>
 
-            <Expander Header="Workshop" HorizontalAlignment="Stretch" AutomationProperties.Name="Workshop">
+            <Expander Header="Workshop" HorizontalAlignment="Stretch" AutomationProperties.Name="Workshop"
+                AutomationProperties.AutomationId="settings.workshop-section">
                 <StackPanel Spacing="24">
                     <RadioButtons Header="Winding direction" SelectedIndex="0"
                                   AutomationProperties.Name="Winding direction"
-                                  AutomationProperties.HelpText="The convention used to name the direction of winding.">
-                        <RadioButton Content="Relative to travel" AutomationProperties.Name="Relative to travel" />
-                        <RadioButton Content="Dial" AutomationProperties.Name="Dial" />
-                        <RadioButton Content="Technical: CW / CCW" AutomationProperties.Name="Technical: CW or CCW" />
+                                  AutomationProperties.HelpText="The convention used to name the direction of winding."
+                                  AutomationProperties.AutomationId="settings.winding-direction-group">
+                        <RadioButton Content="Relative to travel" AutomationProperties.Name="Relative to travel"
+                            AutomationProperties.AutomationId="settings.relative-to-travel-radio" />
+                        <RadioButton Content="Dial" AutomationProperties.Name="Dial"
+                            AutomationProperties.AutomationId="settings.dial-radio" />
+                        <RadioButton Content="Technical: CW / CCW" AutomationProperties.Name="Technical: CW or CCW"
+                            AutomationProperties.AutomationId="settings.technical-cw-or-ccw-radio" />
                     </RadioButtons>
                     <StackPanel Spacing="12">
                         <ToggleSwitch Header="Pace beep" OnContent="On" OffContent="Off"
-                                      AutomationProperties.Name="Pace beep" />
+                                      AutomationProperties.Name="Pace beep"
+                                      AutomationProperties.AutomationId="settings.pace-beep-toggle" />
                         <ToggleSwitch Header="Visual pulse on each step" OnContent="On" OffContent="Off"
-                                      AutomationProperties.Name="Visual pulse on each step" />
+                                      AutomationProperties.Name="Visual pulse on each step"
+                                      AutomationProperties.AutomationId="settings.visual-pulse-on-each-step-toggle" />
                         <ToggleSwitch Header="Voice" OnContent="On" OffContent="Off"
-                                      AutomationProperties.Name="Voice" />
+                                      AutomationProperties.Name="Voice"
+                                      AutomationProperties.AutomationId="settings.voice-toggle" />
                     </StackPanel>
                 </StackPanel>
             </Expander>
 
-            <Expander Header="Keyboard shortcuts" HorizontalAlignment="Stretch" AutomationProperties.Name="Keyboard shortcuts">
+            <Expander Header="Keyboard shortcuts" HorizontalAlignment="Stretch" AutomationProperties.Name="Keyboard shortcuts"
+                AutomationProperties.AutomationId="settings.keyboard-shortcuts-section">
                 <StackPanel Spacing="8">
                     <TextBlock Text="Main window: Ctrl+N new project, Ctrl+O open, Ctrl+S save, Ctrl+P print."
                                Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap" />
@@ -66,7 +80,8 @@
             </Expander>
 
             <Expander Header="Features not available here" HorizontalAlignment="Stretch"
-                      AutomationProperties.Name="Features not available here">
+                      AutomationProperties.Name="Features not available here"
+                      AutomationProperties.AutomationId="settings.features-not-available-here-section">
                 <StackPanel Spacing="12">
                     <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
                         <Run FontWeight="SemiBold" Text="Augmented reality placement: " />

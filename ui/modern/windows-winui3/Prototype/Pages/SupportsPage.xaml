@@ -48,11 +48,13 @@
             </Grid.ColumnDefinitions>
             <Button Tag="window" Click="Back_Click" VerticalAlignment="Center"
                     AutomationProperties.Name="Back to the supports"
-                    ToolTipService.ToolTip="Back to the supports">
+                    ToolTipService.ToolTip="Back to the supports"
+                    AutomationProperties.AutomationId="supports.back-to-the-supports-button">
                 <SymbolIcon Symbol="Back" />
             </Button>
             <TextBlock x:Name="EditorTitle" Grid.Column="1" Style="{ThemeResource SubtitleTextBlockStyle}"
-                       VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2" />
+                       VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"
+                       AutomationProperties.AutomationId="supports.editor-title-text" />
         </Grid>
 
         <!-- Editor only: the outline of the support, at a fixed place under the title. -->
@@ -65,14 +67,16 @@
                 <Canvas x:Name="SupportPreview" Width="240" Height="240" Background="Transparent"
                         PointerPressed="SupportPreview_PointerPressed" PointerMoved="SupportPreview_PointerMoved"
                         PointerReleased="SupportPreview_PointerReleased" PointerCaptureLost="SupportPreview_PointerCaptureLost"
-                        AutomationProperties.Name="Support preview, zones can be dragged">
+                        AutomationProperties.Name="Support preview, zones can be dragged"
+                        AutomationProperties.AutomationId="supports.support-preview-canvas">
                     <Polygon x:Name="SupportOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
                              StrokeThickness="2" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
                 </Canvas>
             </Border>
             <TextBlock x:Name="FreeShapeText" Visibility="Collapsed" Style="{StaticResource Hint}"
                        Text="No preview for a free silhouette: it is imported from an SVG file."
-                       MaxWidth="240" TextWrapping="Wrap" />
+                       MaxWidth="240" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="supports.free-shape-text" />
         </StackPanel>
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
@@ -84,83 +88,102 @@
                                Style="{StaticResource Lead}" />
 
                     <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                             Message="Sample data, not your project" />
+                             Message="Sample data, not your project"
+                             AutomationProperties.AutomationId="supports.sample-data-notice" />
 
                     <ListView x:Name="SupportList" SelectionMode="None" IsItemClickEnabled="True"
                               ItemTemplate="{StaticResource SupportItemTemplate}"
                               ItemClick="SupportList_ItemClick"
                               AutomationProperties.Name="Supports of the project"
-                              AutomationProperties.HelpText="Select a support to edit its shape or its 3D settings.">
+                              AutomationProperties.HelpText="Select a support to edit its shape or its 3D settings."
+                              AutomationProperties.AutomationId="supports.support-list">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
 
                     <Button Content="Add support" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             HorizontalAlignment="Left" Click="AddSupport_Click"
-                            AutomationProperties.Name="Add support" />
+                            AutomationProperties.Name="Add support"
+                            AutomationProperties.AutomationId="supports.add-support-button" />
                 </StackPanel>
 
                 <!-- The editor: a 2D support shows its shape, a 3D one its planned settings, all disabled. -->
                 <StackPanel x:Name="EditorPanel" Spacing="24" Visibility="Collapsed">
                     <TextBox x:Name="NameBox" Header="Name" MaxWidth="360" HorizontalAlignment="Left"
-                             AutomationProperties.Name="Support name" />
+                             AutomationProperties.Name="Support name"
+                             AutomationProperties.AutomationId="supports.name-box" />
 
                     <RadioButtons x:Name="KindRadios" Header="Kind" SelectedIndex="0"
-                                  AutomationProperties.Name="Support kind">
-                        <RadioButton Content="2D: flat" AutomationProperties.Name="2D, flat" />
+                                  AutomationProperties.Name="Support kind"
+                                  AutomationProperties.AutomationId="supports.kind-group">
+                        <RadioButton Content="2D: flat" AutomationProperties.Name="2D, flat"
+                            AutomationProperties.AutomationId="supports.2d-flat-radio" />
                         <RadioButton Content="3D: planned for a later version" IsEnabled="False"
-                                     AutomationProperties.Name="3D, planned" />
+                                     AutomationProperties.Name="3D, planned"
+                                     AutomationProperties.AutomationId="supports.3d-planned-radio" />
                     </RadioButtons>
 
                     <InfoBar x:Name="PlannedBar" Severity="Informational" IsClosable="False" IsOpen="False"
                              Message="Planned for a later version. Nothing here is connected."
-                             AutomationProperties.Name="Planned notice" />
+                             AutomationProperties.Name="Planned notice"
+                             AutomationProperties.AutomationId="supports.planned-notice" />
 
                     <StackPanel x:Name="Shape2DPanel" Spacing="24">
-                        <pages:ShapeConfigPanel x:Name="SupportShape" />
+                        <pages:ShapeConfigPanel x:Name="SupportShape"
+                            AutomationProperties.AutomationId="supports.support-shape-panel" AutomationProperties.Name="Support shape" />
 
                         <!-- A free silhouette takes its outline from an SVG file. The prototype reads no file: the
                              picker only keeps a sample name, and nothing is drawn from it. -->
                         <StackPanel x:Name="FreeSvgPanel" Spacing="8" Visibility="Collapsed">
                             <Button Content="Choose SVG file…" Tag="window" Click="ChooseSvg_Click"
-                                    HorizontalAlignment="Left" AutomationProperties.Name="Choose SVG file" />
+                                    HorizontalAlignment="Left" AutomationProperties.Name="Choose SVG file"
+                                    AutomationProperties.AutomationId="supports.choose-svg-file-button" />
                             <TextBlock x:Name="SvgNameText" Text="No file chosen" Style="{StaticResource Hint}"
-                                       AutomationProperties.Name="Chosen SVG file" />
+                                       AutomationProperties.Name="Chosen SVG file"
+                                       AutomationProperties.AutomationId="supports.svg-name-text" />
                         </StackPanel>
                     </StackPanel>
 
                     <StackPanel x:Name="Shape3DPanel" Spacing="24" Visibility="Collapsed">
-                        <RadioButtons Header="Support type" SelectedIndex="0" IsEnabled="False" AutomationProperties.Name="Support type">
+                        <RadioButtons Header="Support type" SelectedIndex="0" IsEnabled="False" AutomationProperties.Name="Support type"
+                            AutomationProperties.AutomationId="supports.support-type-group">
                             <RadioButtons.Items>
                                 <x:String>Solid: the whole volume is filled</x:String>
                                 <x:String>Shell: only a thin outer wall is kept</x:String>
                                 <x:String>Guide: a thin frame only guides the strings</x:String>
                             </RadioButtons.Items>
                         </RadioButtons>
-                        <RadioButtons Header="Nail side" SelectedIndex="0" IsEnabled="False" AutomationProperties.Name="Nail side">
+                        <RadioButtons Header="Nail side" SelectedIndex="0" IsEnabled="False" AutomationProperties.Name="Nail side"
+                            AutomationProperties.AutomationId="supports.nail-side-group">
                             <RadioButtons.Items>
                                 <x:String>Exterior</x:String>
                                 <x:String>Interior</x:String>
                             </RadioButtons.Items>
                         </RadioButtons>
                         <Button Content="Import mesh…" IsEnabled="False" AutomationProperties.Name="Import mesh"
-                                AutomationProperties.HelpText="Accepts STL or OBJ files." HorizontalAlignment="Left" />
+                                AutomationProperties.HelpText="Accepts STL or OBJ files." HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="supports.import-mesh-button" />
                     </StackPanel>
 
                     <Expander Header="Exclusion zones" HorizontalAlignment="Stretch" IsExpanded="True"
-                              AutomationProperties.Name="Exclusion zones">
+                              AutomationProperties.Name="Exclusion zones"
+                              AutomationProperties.AutomationId="supports.exclusion-zones-section">
                         <StackPanel Spacing="16">
                             <TextBlock Text="No nail is placed inside these zones. X and Y are in mm from the centre of the support."
                                        Style="{StaticResource Hint}" TextWrapping="Wrap" />
                             <ListView x:Name="ZoneList" SelectionMode="Single" ItemTemplate="{StaticResource ZoneItemTemplate}"
                                       AutomationProperties.Name="Exclusion zones of the support"
-                                      AutomationProperties.HelpText="Select a zone to choose its support and its position. Drag it in the preview to move it.">
+                                      AutomationProperties.HelpText="Select a zone to choose its support and its position. Drag it in the preview to move it."
+                                      AutomationProperties.AutomationId="supports.zone-list">
                                 <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                             </ListView>
-                            <TextBlock x:Name="NoZonesText" Text="No exclusion zone yet." Style="{StaticResource Hint}" />
+                            <TextBlock x:Name="NoZonesText" Text="No exclusion zone yet." Style="{StaticResource Hint}"
+                                AutomationProperties.AutomationId="supports.no-zones-text" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Content="Add zone" Tag="window" Click="AddZone_Click" AutomationProperties.Name="Add zone" />
+                                <Button Content="Add zone" Tag="window" Click="AddZone_Click" AutomationProperties.Name="Add zone"
+                                    AutomationProperties.AutomationId="supports.add-zone-button" />
                                 <Button Content="Remove zone" Tag="window" Click="RemoveZone_Click" AutomationProperties.Name="Remove zone"
-                                        AutomationProperties.HelpText="Removes the zone selected in the list." />
+                                        AutomationProperties.HelpText="Removes the zone selected in the list."
+                                        AutomationProperties.AutomationId="supports.remove-zone-button" />
                             </StackPanel>
 
                             <!-- The selected zone: the support it excludes (a support of the list, not a loop back to this one)
@@ -170,12 +193,15 @@
                                           DisplayMemberPath="Name" PlaceholderText="Choose a support"
                                           SelectionChanged="ZoneSupportBox_SelectionChanged"
                                           AutomationProperties.Name="Zone support"
-                                          AutomationProperties.HelpText="A support already defined in the list. A support that excludes this one is not offered." />
+                                          AutomationProperties.HelpText="A support already defined in the list. A support that excludes this one is not offered."
+                                          AutomationProperties.AutomationId="supports.zone-support-combo" />
                                 <StackPanel Orientation="Horizontal" Spacing="16">
                                     <NumberBox x:Name="ZoneXBox" Header="X (mm from the centre)" Value="0" Minimum="-1000" Maximum="1000"
-                                               SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)" />
+                                               SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)"
+                                               AutomationProperties.AutomationId="supports.zone-x-number" />
                                     <NumberBox x:Name="ZoneYBox" Header="Y (mm from the centre)" Value="0" Minimum="-1000" Maximum="1000"
-                                               SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone Y (mm)" />
+                                               SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone Y (mm)"
+                                               AutomationProperties.AutomationId="supports.zone-y-number" />
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -184,10 +210,12 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="SaveButton" Content="Add to project" Style="{StaticResource AccentButtonStyle}"
                                 Tag="window" Click="SaveSupport_Click"
-                                AutomationProperties.Name="Save support" />
+                                AutomationProperties.Name="Save support"
+                                AutomationProperties.AutomationId="supports.save-support-button" />
                         <Button x:Name="RemoveButton" Content="Remove support" Tag="window" Click="RemoveSupport_Click"
                                 AutomationProperties.Name="Remove support"
-                                AutomationProperties.HelpText="Asks for confirmation first." />
+                                AutomationProperties.HelpText="Asks for confirmation first."
+                                AutomationProperties.AutomationId="supports.remove-support-button" />
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
