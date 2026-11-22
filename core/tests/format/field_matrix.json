@@ -1,0 +1,3584 @@
+{
+  "version": 1,
+  "generator": "tools/gen_field_matrix.py --write (do not edit by hand)",
+  "rules": {
+    "cases": "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, text-longest, plus rows for the enumeration values those do not reach",
+    "exclusive minimum": "the smallest value used is 0.001",
+    "unbounded": "numbers without upper bound: lengths up to 100000 mm, thread length up to 1000000000 mm, pictures up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
+    "text": "free text: maxLength of the schema, 1024 when it sets none",
+    "jobs": "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and tokens are defined in the generator and are provisional",
+    "compare": "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored",
+    "exempt": {
+      "frame.exclusions[].polyline": "a shape below three points is not a closed polyline",
+      "image.source.size": "size of the entry it describes",
+      "image.target.size": "size of the entry it describes",
+      "image.thumbnail.size": "size of the entry it describes",
+      "manifest.counts.frames": "derived from the content",
+      "manifest.counts.images": "derived from the content",
+      "manifest.counts.layouts": "derived from the content",
+      "manifest.counts.results": "derived from the content",
+      "manifest.counts.spools": "derived from the content",
+      "manifest.entries.*.sha256": "derived from the content",
+      "manifest.entries.*.size": "derived from the content",
+      "manifest.format.major": "fixed by the format version (1.0)",
+      "manifest.format.minor": "fixed by the format version (1.0)",
+      "manifest.format.name": "fixed by the format",
+      "manifest.min_reader": "fixed by the format version (1.0)",
+      "manifest.next_id.frame": "derived from the content",
+      "manifest.next_id.image": "derived from the content",
+      "manifest.next_id.layout": "derived from the content",
+      "manifest.next_id.result": "derived from the content",
+      "manifest.next_id.spool": "derived from the content",
+      "manifest.order.frames": "derived from the content",
+      "manifest.order.frames[]": "derived from the content",
+      "manifest.order.images": "derived from the content",
+      "manifest.order.images[]": "derived from the content",
+      "manifest.order.layouts": "derived from the content",
+      "manifest.order.layouts[]": "derived from the content",
+      "manifest.order.results": "derived from the content",
+      "manifest.order.results[]": "derived from the content",
+      "manifest.order.spools": "derived from the content",
+      "manifest.order.spools[]": "derived from the content",
+      "result.settings.size": "size of the entry it describes",
+      "result.thumbnail.size": "size of the entry it describes"
+    },
+    "never set": {"result.settings.format": "settings.json is a JSON entry, not an image"}
+  },
+  "texts": {
+    "text-combining": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+    "text-emoji": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+    "text-spaces": "  padded  text  "
+  },
+  "project": {
+    "title": "Living room",
+    "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+    "created_at": "2026-11-17T09:00:00Z",
+    "modified_at": "2026-11-17T09:30:00.5Z",
+    "profile": "full",
+    "editable": true,
+    "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
+    "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+  },
+  "rows": {
+    "frame": [
+      {"case": "typical", "id": 1, "entry": "frames/1/frame.json"},
+      {"case": "min", "id": 0, "entry": "frames/0/frame.json"},
+      {"case": "max", "id": 4294967295, "entry": "frames/4294967295/frame.json"},
+      {"case": "absent", "id": 2, "entry": "frames/2/frame.json"},
+      {"case": "text-combining", "id": 3, "entry": "frames/3/frame.json"},
+      {"case": "text-emoji", "id": 4, "entry": "frames/4/frame.json"},
+      {"case": "text-spaces", "id": 5, "entry": "frames/5/frame.json"},
+      {"case": "text-longest", "id": 6, "entry": "frames/6/frame.json"},
+      {"case": "outline-heart", "id": 7, "entry": "frames/7/frame.json"},
+      {"case": "outline-star", "id": 8, "entry": "frames/8/frame.json"},
+      {"case": "outline-svg", "id": 9, "entry": "frames/9/frame.json"},
+      {"case": "outline-polygon", "id": 10, "entry": "frames/10/frame.json"},
+      {"case": "3d-typical", "id": 11, "entry": "frames/11/frame.json"},
+      {"case": "3d-min", "id": 12, "entry": "frames/12/frame.json"},
+      {"case": "3d-max", "id": 13, "entry": "frames/13/frame.json"},
+      {"case": "3d-extrusion", "id": 14, "entry": "frames/14/frame.json"},
+      {"case": "3d-revolution", "id": 15, "entry": "frames/15/frame.json"},
+      {"case": "3d-csg", "id": 16, "entry": "frames/16/frame.json"},
+      {"case": "3d-text-combining", "id": 17, "entry": "frames/17/frame.json"},
+      {"case": "3d-text-emoji", "id": 18, "entry": "frames/18/frame.json"},
+      {"case": "3d-text-spaces", "id": 19, "entry": "frames/19/frame.json"},
+      {"case": "3d-text-longest", "id": 20, "entry": "frames/20/frame.json"}
+    ],
+    "layout": [
+      {
+        "case": "typical",
+        "id": 1,
+        "frame": 1,
+        "entry": "frames/1/layouts/1/layout.json",
+        "nails": "frames/1/layouts/1/nails.json"
+      },
+      {
+        "case": "min",
+        "id": 0,
+        "frame": 0,
+        "entry": "frames/0/layouts/0/layout.json",
+        "nails": "frames/0/layouts/0/nails.json"
+      },
+      {
+        "case": "max",
+        "id": 4294967295,
+        "frame": 4294967295,
+        "entry": "frames/4294967295/layouts/4294967295/layout.json",
+        "nails": "frames/4294967295/layouts/4294967295/nails.json"
+      },
+      {
+        "case": "absent",
+        "id": 2,
+        "frame": 2,
+        "entry": "frames/2/layouts/2/layout.json",
+        "nails": "frames/2/layouts/2/nails.json"
+      },
+      {
+        "case": "text-combining",
+        "id": 3,
+        "frame": 3,
+        "entry": "frames/3/layouts/3/layout.json",
+        "nails": "frames/3/layouts/3/nails.json"
+      },
+      {
+        "case": "text-emoji",
+        "id": 4,
+        "frame": 4,
+        "entry": "frames/4/layouts/4/layout.json",
+        "nails": "frames/4/layouts/4/nails.json"
+      },
+      {
+        "case": "text-spaces",
+        "id": 5,
+        "frame": 5,
+        "entry": "frames/5/layouts/5/layout.json",
+        "nails": "frames/5/layouts/5/nails.json"
+      },
+      {
+        "case": "text-longest",
+        "id": 6,
+        "frame": 6,
+        "entry": "frames/6/layouts/6/layout.json",
+        "nails": "frames/6/layouts/6/nails.json"
+      },
+      {
+        "case": "3d",
+        "id": 7,
+        "frame": 11,
+        "entry": "frames/11/layouts/7/layout.json",
+        "nails": "frames/11/layouts/7/nails.json"
+      }
+    ],
+    "image": [
+      {"case": "typical", "id": 1, "entry": "images/1/image.json"},
+      {"case": "min", "id": 0, "entry": "images/0/image.json"},
+      {"case": "max", "id": 4294967295, "entry": "images/4294967295/image.json"},
+      {"case": "absent", "id": 2, "entry": "images/2/image.json"},
+      {"case": "text-combining", "id": 3, "entry": "images/3/image.json"},
+      {"case": "text-emoji", "id": 4, "entry": "images/4/image.json"},
+      {"case": "text-spaces", "id": 5, "entry": "images/5/image.json"},
+      {"case": "text-longest", "id": 6, "entry": "images/6/image.json"}
+    ],
+    "spool": [
+      {"case": "typical", "id": 1},
+      {"case": "min", "id": 0},
+      {"case": "max", "id": 4294967295},
+      {"case": "absent", "id": 2},
+      {"case": "text-combining", "id": 3},
+      {"case": "text-emoji", "id": 4},
+      {"case": "text-spaces", "id": 5},
+      {"case": "text-longest", "id": 6}
+    ],
+    "result": [
+      {"case": "typical", "id": 1, "entry": "results/1/result.json"},
+      {"case": "min", "id": 0, "entry": "results/0/result.json"},
+      {"case": "max", "id": 4294967295, "entry": "results/4294967295/result.json"},
+      {"case": "absent", "id": 2, "entry": "results/2/result.json"},
+      {"case": "text-combining", "id": 3, "entry": "results/3/result.json"},
+      {"case": "text-emoji", "id": 4, "entry": "results/4/result.json"},
+      {"case": "text-spaces", "id": 5, "entry": "results/5/result.json"},
+      {"case": "text-longest", "id": 6, "entry": "results/6/result.json"},
+      {"case": "levels", "id": 7, "entry": "results/7/result.json"},
+      {"case": "view-typical", "id": 8, "entry": "results/8/result.json"},
+      {"case": "view-min", "id": 9, "entry": "results/9/result.json"},
+      {"case": "view-max", "id": 10, "entry": "results/10/result.json"}
+    ],
+    "nail": {
+      "2D nails": "in the nails.json of layout `typical`: typical, min, max, absent (no label), text-*, exclusion boundary, interior",
+      "3D nails": "in the nails.json of layout `3d`: typical, min, max, interior, every 3D field set"
+    }
+  },
+  "fields": [
+    "manifest.format",
+    "manifest.format.name",
+    "manifest.format.major",
+    "manifest.format.minor",
+    "manifest.min_reader",
+    "manifest.project_id",
+    "manifest.title",
+    "manifest.created_at",
+    "manifest.modified_at",
+    "manifest.generator",
+    "manifest.generator.application",
+    "manifest.generator.version",
+    "manifest.generator.platform",
+    "manifest.generator.architecture",
+    "manifest.profile",
+    "manifest.editable",
+    "manifest.counts",
+    "manifest.counts.frames",
+    "manifest.counts.layouts",
+    "manifest.counts.images",
+    "manifest.counts.spools",
+    "manifest.counts.results",
+    "manifest.next_id",
+    "manifest.next_id.frame",
+    "manifest.next_id.layout",
+    "manifest.next_id.image",
+    "manifest.next_id.spool",
+    "manifest.next_id.result",
+    "manifest.order",
+    "manifest.order.frames",
+    "manifest.order.frames[]",
+    "manifest.order.layouts",
+    "manifest.order.layouts[]",
+    "manifest.order.images",
+    "manifest.order.images[]",
+    "manifest.order.spools",
+    "manifest.order.spools[]",
+    "manifest.order.results",
+    "manifest.order.results[]",
+    "manifest.required_features",
+    "manifest.required_features[]",
+    "manifest.entries",
+    "manifest.entries.*",
+    "manifest.entries.*.size",
+    "manifest.entries.*.sha256",
+    "manifest.extensions",
+    "frame.id",
+    "frame.name",
+    "frame.kind",
+    "frame.dimensions",
+    "frame.dimensions.width_mm",
+    "frame.dimensions.height_mm",
+    "frame.dimensions.depth_mm",
+    "frame.background",
+    "frame.outline",
+    "frame.outline.type",
+    "frame.outline.params",
+    "frame.outline.polyline",
+    "frame.outline.polyline[]",
+    "frame.outline.polyline[][]",
+    "frame.exclusions",
+    "frame.exclusions[]",
+    "frame.exclusions[].type",
+    "frame.exclusions[].params",
+    "frame.exclusions[].polyline",
+    "frame.exclusions[].polyline[]",
+    "frame.exclusions[].polyline[][]",
+    "frame.surface",
+    "frame.body",
+    "frame.mesh",
+    "frame.mesh.vertices",
+    "frame.mesh.triangles",
+    "frame.mesh.watertight",
+    "frame.mesh.manifold",
+    "frame.mesh.has_uvs",
+    "frame.mesh.has_normals",
+    "frame.mesh.source",
+    "frame.mesh.source.name",
+    "frame.mesh.source.sha256",
+    "frame.mesh.construction",
+    "frame.mesh.attached_source",
+    "layout.id",
+    "layout.name",
+    "layout.frame",
+    "layout.nail_count",
+    "nail.id",
+    "nail.x",
+    "nail.y",
+    "nail.z",
+    "nail.diameter",
+    "nail.kind",
+    "nail.label",
+    "nail.axis",
+    "nail.axis[]",
+    "nail.length",
+    "nail.side",
+    "nail.face",
+    "nail.face.triangle",
+    "nail.face.u",
+    "nail.face.v",
+    "image.id",
+    "image.name",
+    "image.color_mode",
+    "image.shape",
+    "image.width_px",
+    "image.height_px",
+    "image.source",
+    "image.source.entry",
+    "image.source.format",
+    "image.source.size",
+    "image.target",
+    "image.target.entry",
+    "image.target.format",
+    "image.target.size",
+    "image.thumbnail",
+    "image.thumbnail.entry",
+    "image.thumbnail.format",
+    "image.thumbnail.size",
+    "spool.id",
+    "spool.name",
+    "spool.color",
+    "spool.opacity",
+    "spool.diameter_mm",
+    "spool.available_length_mm",
+    "spool.material",
+    "spool.domain",
+    "result.id",
+    "result.name",
+    "result.created_at",
+    "result.frame",
+    "result.layout",
+    "result.images",
+    "result.images[]",
+    "result.images[].image",
+    "result.images[].view",
+    "result.images[].view.position",
+    "result.images[].view.position[]",
+    "result.images[].view.target",
+    "result.images[].view.target[]",
+    "result.images[].view.up",
+    "result.images[].view.up[]",
+    "result.images[].view.projection",
+    "result.images[].view.size",
+    "result.images[].view.fov_deg",
+    "result.images[].view.weight",
+    "result.spools",
+    "result.spools[]",
+    "result.spools[].spool",
+    "result.spools[].length_mm",
+    "result.steps",
+    "result.levels",
+    "result.thumbnail",
+    "result.thumbnail.entry",
+    "result.thumbnail.format",
+    "result.thumbnail.size",
+    "result.settings",
+    "result.settings.entry",
+    "result.settings.size",
+    "jobs.version",
+    "jobs.network",
+    "jobs.network.mode",
+    "jobs.layouts",
+    "jobs.layouts.*",
+    "jobs.layouts.*.min_distance_mm",
+    "jobs.layouts.*.nail_diameter_mm",
+    "jobs.images",
+    "jobs.images.*",
+    "jobs.images.*.adjustments",
+    "jobs.images.*.adjustments.brightness",
+    "jobs.images.*.adjustments.contrast",
+    "jobs.images.*.adjustments.gamma",
+    "jobs.images.*.adjustments.blur",
+    "jobs.images.*.adjustments.threshold",
+    "jobs.images.*.adjustments.grayscale",
+    "jobs.images.*.adjustments.invert",
+    "jobs.images.*.adjustments.invert_mode",
+    "jobs.images.*.adjustments.type",
+    "jobs.images.*.adjustments.mode",
+    "jobs.compute_nails",
+    "jobs.compute_nails.frame",
+    "jobs.compute_nails.layout",
+    "jobs.compute_nails.image",
+    "jobs.compute_nails.placement",
+    "jobs.compute_nails.edge",
+    "jobs.compute_nails.density",
+    "jobs.compute_nails.mesh",
+    "jobs.compute_path",
+    "jobs.compute_path.mode",
+    "jobs.compute_path.fill_pattern",
+    "jobs.compute_path.nail_count",
+    "jobs.compute_path.line_count",
+    "jobs.compute_path.transparency",
+    "jobs.compute_path.string_diameter_mm",
+    "jobs.compute_path.contrast",
+    "jobs.compute_path.resolution",
+    "jobs.compute_path.engine",
+    "jobs.compute_path.strategy"
+  ],
+  "entries": {
+    "mimetype": {
+      "compare": "bytes",
+      "size": 27,
+      "sha256": "a3ac5f7a14b6f757efaf45697d8b6f3e7417c381b5d5d6154b97f78237d08a5c",
+      "text": "application/vnd.loomora+zip"
+    },
+    "manifest.json": {
+      "compare": "json",
+      "size": 15089,
+      "sha256": "a21ca9d08bd08dbd12fe6b0e4cfd1ffe60ceef0230c9e6007f5bd5edb6de87a3",
+      "json": {
+        "format": {"name": "loomora", "major": 1, "minor": 0},
+        "min_reader": "1.0",
+        "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+        "title": "Living room",
+        "created_at": "2026-11-17T09:00:00Z",
+        "modified_at": "2026-11-17T09:30:00.5Z",
+        "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
+        "profile": "full",
+        "editable": true,
+        "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+        "next_id": {"frame": 4294967296, "layout": 4294967296, "image": 4294967296, "spool": 4294967296, "result": 4294967296},
+        "order": {
+          "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+          "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+          "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+          "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+          "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        },
+        "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+        "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+      }
+    },
+    "spools.json": {
+      "compare": "json",
+      "size": 3731,
+      "sha256": "4bb2a816e6835131188175431a7e1d7b70422cda4de4d6acc4d4c1be5903605d",
+      "json": {
+        "spools": [
+          {
+            "id": 1,
+            "name": "Cotton thread",
+            "color": "#336699",
+            "opacity": 0.5,
+            "diameter_mm": 0.3,
+            "available_length_mm": 200000,
+            "material": "cotton",
+            "domain": "exterior"
+          },
+          {
+            "id": 0,
+            "name": "",
+            "color": "#000000",
+            "opacity": 0.001,
+            "diameter_mm": 0.001,
+            "available_length_mm": 0.001,
+            "material": "",
+            "domain": "interior"
+          },
+          {
+            "id": 4294967295,
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            "color": "#FFFFFF",
+            "opacity": 1,
+            "diameter_mm": 100,
+            "available_length_mm": 1000000000,
+            "material": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+            "domain": "both"
+          },
+          {"id": 2, "name": "Bare thread", "color": "#a1b2c3", "opacity": 0.75, "diameter_mm": 0.25},
+          {
+            "id": 3,
+            "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+            "color": "#336699",
+            "opacity": 0.5,
+            "diameter_mm": 0.3,
+            "available_length_mm": 200000,
+            "material": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+            "domain": "exterior"
+          },
+          {
+            "id": 4,
+            "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+            "color": "#336699",
+            "opacity": 0.5,
+            "diameter_mm": 0.3,
+            "available_length_mm": 200000,
+            "material": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+            "domain": "exterior"
+          },
+          {
+            "id": 5,
+            "name": "  padded  text  ",
+            "color": "#336699",
+            "opacity": 0.5,
+            "diameter_mm": 0.3,
+            "available_length_mm": 200000,
+            "material": "  padded  text  ",
+            "domain": "exterior"
+          },
+          {
+            "id": 6,
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            "color": "#336699",
+            "opacity": 0.5,
+            "diameter_mm": 0.3,
+            "available_length_mm": 200000,
+            "material": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+            "domain": "exterior"
+          }
+        ]
+      }
+    },
+    "frames/0/frame.json": {
+      "compare": "json",
+      "size": 507,
+      "sha256": "e7d86a24f1e98a32c1ca688252540ee9f58a92997a8fbb1f2ec586ecef12a352",
+      "json": {
+        "id": 0,
+        "name": "",
+        "kind": "2d",
+        "dimensions": {"width_mm": 0.001, "height_mm": 0.001},
+        "background": "#000000",
+        "outline": {
+          "type": "circle",
+          "params": {"diameter_mm": 0.001},
+          "polyline": [
+            [0.0005, 0],
+            [0.000462, 0.000191],
+            [0.000354, 0.000354],
+            [0.000191, 0.000462],
+            [0, 0.0005],
+            [-0.000191, 0.000462],
+            [-0.000354, 0.000354],
+            [-0.000462, 0.000191],
+            [-0.0005, 0],
+            [-0.000462, -0.000191],
+            [-0.000354, -0.000354],
+            [-0.000191, -0.000462],
+            [0, -0.0005],
+            [0.000191, -0.000462],
+            [0.000354, -0.000354],
+            [0.000462, -0.000191]
+          ]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/0/layouts/0/layout.json": {
+      "compare": "json",
+      "size": 43,
+      "sha256": "954c9e2840411ca9d89488b25fa7efb66a6464ec2e667d649aa56dd54a15d452",
+      "json": {"id": 0, "name": "", "frame": 0, "nail_count": 0}
+    },
+    "frames/0/layouts/0/nails.json": {
+      "compare": "json",
+      "size": 12,
+      "sha256": "dfff25f2b37038cc296d1d4fd742b585b70423ad812bb83c1209b8dce99257d4",
+      "json": {"nails": []}
+    },
+    "frames/1/frame.json": {
+      "compare": "json",
+      "size": 648,
+      "sha256": "0632e4ea55b4bd5c52d9ed6109c26ad5580da8c35ac1c51b8b40783f880f35c8",
+      "json": {
+        "id": 1,
+        "name": "Frame typical",
+        "kind": "2d",
+        "dimensions": {"width_mm": 500, "height_mm": 500},
+        "background": "#ffffff",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 500, "height_mm": 500},
+          "polyline": [[-250, -250], [250, -250], [250, 250], [-250, 250]]
+        },
+        "exclusions": [
+          {
+            "type": "circle",
+            "params": {"diameter_mm": 80},
+            "polyline": [
+              [140, 100],
+              [136.955181, 115.307337],
+              [128.284271, 128.284271],
+              [115.307337, 136.955181],
+              [100, 140],
+              [84.692663, 136.955181],
+              [71.715729, 128.284271],
+              [63.044819, 115.307337],
+              [60, 100],
+              [63.044819, 84.692663],
+              [71.715729, 71.715729],
+              [84.692663, 63.044819],
+              [100, 60],
+              [115.307337, 63.044819],
+              [128.284271, 71.715729],
+              [136.955181, 84.692663]
+            ]
+          }
+        ],
+        "surface": "plane"
+      }
+    },
+    "frames/1/layouts/1/layout.json": {
+      "compare": "json",
+      "size": 58,
+      "sha256": "e357428a2a44d36a86f7f45460d7eca12fadbd158f23d2410a9cbe17b4f32770",
+      "json": {"id": 1, "name": "Layout typical", "frame": 1, "nail_count": 10}
+    },
+    "frames/1/layouts/1/nails.json": {
+      "compare": "json",
+      "size": 885,
+      "sha256": "f97ed3e7b2096bff0c43a2204c21a52f6ca536ab50fe36f8a01ca63081318f66",
+      "json": {
+        "nails": [
+          {"id": 1, "x": 250, "y": 0, "diameter": 2, "kind": "boundary", "label": "N1"},
+          {"id": 0, "x": -250, "y": -250, "diameter": 0.001, "kind": "boundary", "label": ""},
+          {
+            "id": 4294967295,
+            "x": 250,
+            "y": 250,
+            "diameter": 100,
+            "kind": "boundary",
+            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
+          },
+          {"id": 2, "x": 0, "y": 250, "diameter": 2, "kind": "boundary"},
+          {
+            "id": 3,
+            "x": -250,
+            "y": 0,
+            "diameter": 2,
+            "kind": "boundary",
+            "label": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
+          },
+          {
+            "id": 4,
+            "x": 0,
+            "y": -250,
+            "diameter": 2,
+            "kind": "boundary",
+            "label": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
+          },
+          {"id": 5, "x": -250, "y": 250, "diameter": 2, "kind": "boundary", "label": "  padded  text  "},
+          {
+            "id": 6,
+            "x": 250,
+            "y": -250,
+            "diameter": 2,
+            "kind": "boundary",
+            "label": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
+          },
+          {"id": 7, "x": 140, "y": 100, "diameter": 2, "kind": "exclusion_boundary", "label": "E1"},
+          {"id": 8, "x": 0, "y": 0, "diameter": 2, "kind": "interior", "label": "I1"}
+        ]
+      }
+    },
+    "frames/2/frame.json": {
+      "compare": "json",
+      "size": 275,
+      "sha256": "1269b26a3516bd65ca808c624fee75cc795a4f545a5a3146f2c668c512caa7b1",
+      "json": {
+        "id": 2,
+        "name": "Frame absent",
+        "kind": "2d",
+        "dimensions": {"width_mm": 500, "height_mm": 500},
+        "background": "#aBcDeF",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 500, "height_mm": 500},
+          "polyline": [[-250, -250], [250, -250], [250, 250], [-250, 250]]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/2/layouts/2/layout.json": {
+      "compare": "json",
+      "size": 56,
+      "sha256": "bbe518ec8207510f0dda211178c4dba759065e5ac97f2bf495a0ee4fc6a49961",
+      "json": {"id": 2, "name": "Layout absent", "frame": 2, "nail_count": 4}
+    },
+    "frames/2/layouts/2/nails.json": {
+      "compare": "json",
+      "size": 239,
+      "sha256": "151c6f6da59be53e04703cacedb2ba461d08e45c83d6010b71b397df026f09a2",
+      "json": {
+        "nails": [
+          {"id": 0, "x": -250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 250, "y": 250, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": -250, "y": 250, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "frames/3/frame.json": {
+      "compare": "json",
+      "size": 284,
+      "sha256": "0d376bb92f890fe1dd6ec54cbe4a6741e83f0dcdd21add36e4760a1118ad2cb7",
+      "json": {
+        "id": 3,
+        "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+        "kind": "2d",
+        "dimensions": {"width_mm": 500, "height_mm": 500},
+        "background": "#336699",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 500, "height_mm": 500},
+          "polyline": [[-250, -250], [250, -250], [250, 250], [-250, 250]]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/3/layouts/3/layout.json": {
+      "compare": "json",
+      "size": 64,
+      "sha256": "e472a3d88de2b120a5ffb44dc22cfc867eb68218e0ce7f9e3d4f3cbf5780c06f",
+      "json": {"id": 3, "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a", "frame": 3, "nail_count": 4}
+    },
+    "frames/3/layouts/3/nails.json": {
+      "compare": "json",
+      "size": 239,
+      "sha256": "151c6f6da59be53e04703cacedb2ba461d08e45c83d6010b71b397df026f09a2",
+      "json": {
+        "nails": [
+          {"id": 0, "x": -250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 250, "y": 250, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": -250, "y": 250, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "frames/4/frame.json": {
+      "compare": "json",
+      "size": 288,
+      "sha256": "860a9ae3aefd0da0026b50f1f15d999dbee70d6c9c3d410ff2ea660bd2c4d06f",
+      "json": {
+        "id": 4,
+        "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+        "kind": "2d",
+        "dimensions": {"width_mm": 500, "height_mm": 500},
+        "background": "#336699",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 500, "height_mm": 500},
+          "polyline": [[-250, -250], [250, -250], [250, 250], [-250, 250]]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/4/layouts/4/layout.json": {
+      "compare": "json",
+      "size": 68,
+      "sha256": "c69b0be475bced1a8d368f34cc653258de4e7b4f0618a8934957d5089d5d09bc",
+      "json": {"id": 4, "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5", "frame": 4, "nail_count": 4}
+    },
+    "frames/4/layouts/4/nails.json": {
+      "compare": "json",
+      "size": 239,
+      "sha256": "151c6f6da59be53e04703cacedb2ba461d08e45c83d6010b71b397df026f09a2",
+      "json": {
+        "nails": [
+          {"id": 0, "x": -250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 250, "y": 250, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": -250, "y": 250, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "frames/5/frame.json": {
+      "compare": "json",
+      "size": 279,
+      "sha256": "a62096fbc09a1552832de3cfc6b8f9f5103dac218a4b5d458c3a8f8a1d2a1ace",
+      "json": {
+        "id": 5,
+        "name": "  padded  text  ",
+        "kind": "2d",
+        "dimensions": {"width_mm": 500, "height_mm": 500},
+        "background": "#336699",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 500, "height_mm": 500},
+          "polyline": [[-250, -250], [250, -250], [250, 250], [-250, 250]]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/5/layouts/5/layout.json": {
+      "compare": "json",
+      "size": 59,
+      "sha256": "2478c674c2648e7e085f08530bc9558b59a259ccd0b17c39c0f1811703acd642",
+      "json": {"id": 5, "name": "  padded  text  ", "frame": 5, "nail_count": 4}
+    },
+    "frames/5/layouts/5/nails.json": {
+      "compare": "json",
+      "size": 239,
+      "sha256": "151c6f6da59be53e04703cacedb2ba461d08e45c83d6010b71b397df026f09a2",
+      "json": {
+        "nails": [
+          {"id": 0, "x": -250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 250, "y": 250, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": -250, "y": 250, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "frames/6/frame.json": {
+      "compare": "json",
+      "size": 519,
+      "sha256": "ed1063099142f53781415e0a0d6c297622dbf79fe630ea3c01c677d522156012",
+      "json": {
+        "id": 6,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "kind": "2d",
+        "dimensions": {"width_mm": 500, "height_mm": 500},
+        "background": "#336699",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 500, "height_mm": 500},
+          "polyline": [[-250, -250], [250, -250], [250, 250], [-250, 250]]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/6/layouts/6/layout.json": {
+      "compare": "json",
+      "size": 299,
+      "sha256": "6cc078c49b5a1b00ee1cfc1bf0755a00ff8bd607e94628aa972c2b6da9a93960",
+      "json": {
+        "id": 6,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "frame": 6,
+        "nail_count": 4
+      }
+    },
+    "frames/6/layouts/6/nails.json": {
+      "compare": "json",
+      "size": 239,
+      "sha256": "151c6f6da59be53e04703cacedb2ba461d08e45c83d6010b71b397df026f09a2",
+      "json": {
+        "nails": [
+          {"id": 0, "x": -250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 250, "y": -250, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 250, "y": 250, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": -250, "y": 250, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "frames/7/frame.json": {
+      "compare": "json",
+      "size": 715,
+      "sha256": "ee0ccd9601480c3ca755c2a363489e546a4e4ff9776d314c4cd6ac2b9e9f8f64",
+      "json": {
+        "id": 7,
+        "name": "Frame outline-heart",
+        "kind": "2d",
+        "dimensions": {"width_mm": 300, "height_mm": 200},
+        "background": "#ffffff",
+        "outline": {
+          "type": "heart",
+          "params": {"width_mm": 300, "height_mm": 200},
+          "polyline": [
+            [0, 53.81065],
+            [2.600638, 62.988218],
+            [18.75, 83.582311],
+            [53.033009, 100],
+            [97.427858, 99.254705],
+            [135.18316, 79.042505],
+            [150, 46.819257],
+            [135.18316, 12.220711],
+            [97.427858, -19.598978],
+            [53.033009, -48.309846],
+            [18.75, -73.840516],
+            [2.600638, -92.819484],
+            [0, -100],
+            [-2.600638, -92.819484],
+            [-18.75, -73.840516],
+            [-53.033009, -48.309846],
+            [-97.427858, -19.598978],
+            [-135.18316, 12.220711],
+            [-150, 46.819257],
+            [-135.18316, 79.042505],
+            [-97.427858, 99.254705],
+            [-53.033009, 100],
+            [-18.75, 83.582311],
+            [-2.600638, 62.988218]
+          ]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/8/frame.json": {
+      "compare": "json",
+      "size": 460,
+      "sha256": "7a08959ea57817f67ffe90610e164d788d1583d97e423cc86511a1010298325a",
+      "json": {
+        "id": 8,
+        "name": "Frame outline-star",
+        "kind": "2d",
+        "dimensions": {"width_mm": 300, "height_mm": 300},
+        "background": "#ffffff",
+        "outline": {
+          "type": "star",
+          "params": {"points": 5, "outer_diameter_mm": 300, "inner_diameter_mm": 120},
+          "polyline": [
+            [0, -150],
+            [35.267115, -48.54102],
+            [142.658477, -46.352549],
+            [57.063391, 18.54102],
+            [88.167788, 121.352549],
+            [0, 60],
+            [-88.167788, 121.352549],
+            [-57.063391, 18.54102],
+            [-142.658477, -46.352549],
+            [-35.267115, -48.54102]
+          ]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/9/frame.json": {
+      "compare": "json",
+      "size": 319,
+      "sha256": "362db9703007c2c5fa20d5e808bb5dc9bd5c263c3aaf6f6f28243893b49e283c",
+      "json": {
+        "id": 9,
+        "name": "Frame outline-svg",
+        "kind": "2d",
+        "dimensions": {"width_mm": 300, "height_mm": 200},
+        "background": "#ffffff",
+        "outline": {
+          "type": "svg",
+          "params": {"path": "M0 0 L10 0 L10 6 L5 10 L0 6 Z", "width_mm": 300, "height_mm": 200},
+          "polyline": [[-150, -100], [150, -100], [150, 20], [0, 100], [-150, 20]]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/10/frame.json": {
+      "compare": "json",
+      "size": 279,
+      "sha256": "7a3067b0bc2e1d3ae7663cdea2c89b5574ec0d8fa2056d6b4de7958a44c78afc",
+      "json": {
+        "id": 10,
+        "name": "Frame outline-polygon",
+        "kind": "2d",
+        "dimensions": {"width_mm": 300, "height_mm": 200},
+        "background": "#ffffff",
+        "outline": {
+          "type": "polygon",
+          "params": {"points": [[0, -100], [150, 100], [-150, 100]]},
+          "polyline": [[0, -100], [150, 100], [-150, 100]]
+        },
+        "exclusions": [],
+        "surface": "plane"
+      }
+    },
+    "frames/11/frame.json": {
+      "compare": "json",
+      "size": 565,
+      "sha256": "28bd82c3f768d37e278fcd2055ae14fb90bea71b58ab70aa0e5fa27634581652",
+      "json": {
+        "id": 11,
+        "name": "Frame 3d-typical",
+        "kind": "3d",
+        "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+        "background": "#ffffff",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 300, "height_mm": 200},
+          "polyline": [[-150, -100], [150, -100], [150, 100], [-150, 100]]
+        },
+        "exclusions": [],
+        "surface": "mesh",
+        "body": "solid",
+        "mesh": {
+          "vertices": 4,
+          "triangles": 4,
+          "watertight": true,
+          "manifold": true,
+          "has_uvs": true,
+          "has_normals": true,
+          "source": {"name": "model.stl", "sha256": "19985439d891371ea7d35c529ba2141560842362de486345a5929e7479f86f40"},
+          "attached_source": "frames/11/mesh-source.stl"
+        }
+      }
+    },
+    "frames/11/mesh.bin": {
+      "compare": "bytes",
+      "size": 208,
+      "sha256": "1b6055636bf08893a006748403957ddb3f7c069154625db2b226d92c97d105b7",
+      "base64": "TE1NUwEDAAAEAAAAAAAAAAQAAAAAAAAAAADIQgAAyEIAAMhCAADIQgAAyMIAAMjCAADIwgAAyEIAAMjCAADIwgAAyMIAAMhCAAAAAAEAAAACAAAAAAAAAAMAAAABAAAAAAAAAAIAAAADAAAAAQAAAAMAAAACAAAANs0TPzbNEz82zRM/Ns0TPzbNE782zRO/Ns0TvzbNEz82zRO/Ns0TvzbNE782zRM/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AACAPwAAgD+oxkstv87rag=="
+    },
+    "frames/11/mesh-source.stl": {
+      "compare": "bytes",
+      "size": 493,
+      "sha256": "19985439d891371ea7d35c529ba2141560842362de486345a5929e7479f86f40",
+      "text": "solid tetra\nfacet normal 0 0 0\n outer loop\n  vertex 100 100 100\n  vertex 100 -100 -100\n  vertex -100 100 -100\n endloop\nendfacet\nfacet normal 0 0 0\n outer loop\n  vertex 100 100 100\n  vertex -100 -100 100\n  vertex 100 -100 -100\n endloop\nendfacet\nfacet normal 0 0 0\n outer loop\n  vertex 100 100 100\n  vertex -100 100 -100\n  vertex -100 -100 100\n endloop\nendfacet\nfacet normal 0 0 0\n outer loop\n  vertex 100 -100 -100\n  vertex -100 -100 100\n  vertex -100 100 -100\n endloop\nendfacet\nendsolid tetra\n"
+    },
+    "frames/11/layouts/7/layout.json": {
+      "compare": "json",
+      "size": 53,
+      "sha256": "c4ce00fb9cfda5e8cedd1819e05a67807b0d5f70d4fa499946ed8ec8a14b952f",
+      "json": {"id": 7, "name": "Layout 3d", "frame": 11, "nail_count": 4}
+    },
+    "frames/11/layouts/7/nails.json": {
+      "compare": "json",
+      "size": 622,
+      "sha256": "fb3a601e52e2dd59f119e2da05cb122c0fa10b0d9e98cb7a9c6461f86933de60",
+      "json": {
+        "nails": [
+          {
+            "id": 1,
+            "x": 100,
+            "y": 100,
+            "z": 100,
+            "diameter": 2,
+            "kind": "boundary",
+            "label": "V0",
+            "axis": [0, 0, 1],
+            "length": 10,
+            "side": "exterior",
+            "face": {"triangle": 0, "u": 0.25, "v": 0.25}
+          },
+          {
+            "id": 0,
+            "x": 100,
+            "y": -100,
+            "z": -100,
+            "diameter": 0.001,
+            "kind": "boundary",
+            "axis": [1, 0, 0],
+            "length": 0,
+            "side": "exterior",
+            "face": {"triangle": 0, "u": 0, "v": 0}
+          },
+          {
+            "id": 4294967295,
+            "x": -100,
+            "y": 100,
+            "z": -100,
+            "diameter": 100,
+            "kind": "boundary",
+            "axis": [0, 1, 0],
+            "length": 100000,
+            "side": "exterior",
+            "face": {"triangle": 3, "u": 0.5, "v": 0.5}
+          },
+          {
+            "id": 2,
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "diameter": 2,
+            "kind": "interior",
+            "axis": [0, 0, -1],
+            "length": 5,
+            "side": "interior",
+            "face": {"triangle": 1, "u": 1, "v": 0}
+          }
+        ]
+      }
+    },
+    "frames/12/frame.json": {
+      "compare": "json",
+      "size": 416,
+      "sha256": "d71b58e21d36115abc00f4068899f0437665a51199e64b23e663be88b820e082",
+      "json": {
+        "id": 12,
+        "name": "",
+        "kind": "3d",
+        "dimensions": {"width_mm": 0.001, "height_mm": 0.001, "depth_mm": 0.001},
+        "background": "#000000",
+        "outline": {"type": "circle", "polyline": []},
+        "exclusions": [],
+        "surface": "mesh",
+        "body": "shell",
+        "mesh": {
+          "vertices": 0,
+          "triangles": 0,
+          "watertight": false,
+          "manifold": false,
+          "has_uvs": false,
+          "has_normals": false,
+          "source": {"name": "", "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+        }
+      }
+    },
+    "frames/12/mesh.bin": {
+      "compare": "bytes",
+      "size": 32,
+      "sha256": "1bd7f4a4861c948cfad571343bcf9f2bd2f5ebba7d4503274c2292cfd5429edb",
+      "base64": "TE1NUwEAAAAAAAAAAAAAAAAAAAAAAAAAmpeyOZs0E4I="
+    },
+    "frames/13/frame.json": {
+      "compare": "json",
+      "size": 1252,
+      "sha256": "58253af16dcc7fd43a67fb1b4fdd4c4e3024350859fb6c794b5363c85727cec6",
+      "json": {
+        "id": 13,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "kind": "3d",
+        "dimensions": {"width_mm": 100000, "height_mm": 100000, "depth_mm": 100000},
+        "background": "#FFFFFF",
+        "outline": {
+          "type": "circle",
+          "params": {"diameter_mm": 100000},
+          "polyline": [
+            [50000, 0],
+            [48296.291314, 12940.952255],
+            [43301.270189, 25000],
+            [35355.339059, 35355.339059],
+            [25000, 43301.270189],
+            [12940.952255, 48296.291314],
+            [0, 50000],
+            [-12940.952255, 48296.291314],
+            [-25000, 43301.270189],
+            [-35355.339059, 35355.339059],
+            [-43301.270189, 25000],
+            [-48296.291314, 12940.952255],
+            [-50000, 0],
+            [-48296.291314, -12940.952255],
+            [-43301.270189, -25000],
+            [-35355.339059, -35355.339059],
+            [-25000, -43301.270189],
+            [-12940.952255, -48296.291314],
+            [0, -50000],
+            [12940.952255, -48296.291314],
+            [25000, -43301.270189],
+            [35355.339059, -35355.339059],
+            [43301.270189, -25000],
+            [48296.291314, -12940.952255]
+          ]
+        },
+        "exclusions": [],
+        "surface": "primitive",
+        "body": "solid",
+        "mesh": {
+          "vertices": 162,
+          "triangles": 320,
+          "watertight": true,
+          "manifold": true,
+          "has_uvs": false,
+          "has_normals": true,
+          "construction": {"primitive": "sphere", "radius_mm": 100, "subdivisions": 2}
+        }
+      }
+    },
+    "frames/13/mesh.bin": {
+      "compare": "bytes",
+      "size": 7760,
+      "sha256": "9925adea6ecec6383b6ab64c1461a9df7b3fa42c9f25feda44a47efa1889ec8a",
+      "base64": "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"
+    },
+    "frames/14/frame.json": {
+      "compare": "json",
+      "size": 310,
+      "sha256": "039b6a793ada0e31c912ba04f18743c3e7d599c8044e97d96710b5c5e29cff66",
+      "json": {
+        "id": 14,
+        "name": "Frame 3d-extrusion",
+        "kind": "3d",
+        "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+        "background": "#99aa66",
+        "outline": {
+          "type": "polygon",
+          "params": {"points": [[0, -100], [150, 100], [-150, 100]]},
+          "polyline": [[0, -100], [150, 100], [-150, 100]]
+        },
+        "exclusions": [],
+        "surface": "extrusion",
+        "body": "guide"
+      }
+    },
+    "frames/15/frame.json": {
+      "compare": "json",
+      "size": 318,
+      "sha256": "788c15da396363638710f06f610574fa4e08bb90b187cf3911607f5bdfc1d66d",
+      "json": {
+        "id": 15,
+        "name": "Frame 3d-revolution",
+        "kind": "3d",
+        "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+        "background": "#99aa66",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 300, "height_mm": 200},
+          "polyline": [[-150, -100], [150, -100], [150, 100], [-150, 100]]
+        },
+        "exclusions": [],
+        "surface": "revolution",
+        "body": "solid"
+      }
+    },
+    "frames/16/frame.json": {
+      "compare": "json",
+      "size": 452,
+      "sha256": "1250766cb30c68d6dfde9ce7f03a654bee213c4b3a16bbe9613616bb5b9bc9d6",
+      "json": {
+        "id": 16,
+        "name": "Frame 3d-csg",
+        "kind": "3d",
+        "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+        "background": "#99aa66",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 300, "height_mm": 200},
+          "polyline": [[-150, -100], [150, -100], [150, 100], [-150, 100]]
+        },
+        "exclusions": [],
+        "surface": "csg",
+        "body": "solid",
+        "mesh": {
+          "vertices": 4,
+          "triangles": 4,
+          "watertight": true,
+          "manifold": true,
+          "has_normals": false,
+          "construction": {"op": "union", "operands": ["box", "sphere"]}
+        }
+      }
+    },
+    "frames/16/mesh.bin": {
+      "compare": "bytes",
+      "size": 128,
+      "sha256": "4c2b3c4c73f61704d01a0c757afa0ae71278d4046b50ac65d2fd67c84d6380c6",
+      "base64": "TE1NUwEAAAAEAAAAAAAAAAQAAAAAAAAAAADIQgAAyEIAAMhCAADIQgAAyMIAAMjCAADIwgAAyEIAAMjCAADIwgAAyMIAAMhCAAAAAAEAAAACAAAAAAAAAAMAAAABAAAAAAAAAAIAAAADAAAAAQAAAAMAAAACAAAA3o2MHfsiEvo="
+    },
+    "frames/17/frame.json": {
+      "compare": "json",
+      "size": 461,
+      "sha256": "6fa629b109368cc3280ebaf42762520a4fee69e80000c6e3a9fc7e0e4d6aa57d",
+      "json": {
+        "id": 17,
+        "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+        "kind": "3d",
+        "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+        "background": "#99aa66",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 300, "height_mm": 200},
+          "polyline": [[-150, -100], [150, -100], [150, 100], [-150, 100]]
+        },
+        "exclusions": [],
+        "surface": "mesh",
+        "body": "solid",
+        "mesh": {
+          "vertices": 4,
+          "triangles": 4,
+          "watertight": true,
+          "manifold": true,
+          "has_uvs": false,
+          "has_normals": true,
+          "source": {"name": "Cafe\u0301 re\u0301sume\u0301 A\u030a"}
+        }
+      }
+    },
+    "frames/17/mesh.bin": {
+      "compare": "bytes",
+      "size": 176,
+      "sha256": "d09ba3554fc8214e8d74280d20d75670efc5c773933db1c8d53a3b7f899a8701",
+      "base64": "TE1NUwEBAAAEAAAAAAAAAAQAAAAAAAAAAADIQgAAyEIAAMhCAADIQgAAyMIAAMjCAADIwgAAyEIAAMjCAADIwgAAyMIAAMhCAAAAAAEAAAACAAAAAAAAAAMAAAABAAAAAAAAAAIAAAADAAAAAQAAAAMAAAACAAAANs0TPzbNEz82zRM/Ns0TPzbNE782zRO/Ns0TvzbNEz82zRO/Ns0TvzbNE782zRM/FIOHb0jIg7Q="
+    },
+    "frames/18/frame.json": {
+      "compare": "json",
+      "size": 469,
+      "sha256": "273343c2f0d1f0f3bc2bfbe3d574ce8ce95fae28d54a30e31d8975f4275cc1c8",
+      "json": {
+        "id": 18,
+        "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+        "kind": "3d",
+        "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+        "background": "#99aa66",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 300, "height_mm": 200},
+          "polyline": [[-150, -100], [150, -100], [150, 100], [-150, 100]]
+        },
+        "exclusions": [],
+        "surface": "mesh",
+        "body": "solid",
+        "mesh": {
+          "vertices": 4,
+          "triangles": 4,
+          "watertight": true,
+          "manifold": true,
+          "has_uvs": false,
+          "has_normals": true,
+          "source": {"name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"}
+        }
+      }
+    },
+    "frames/18/mesh.bin": {
+      "compare": "bytes",
+      "size": 176,
+      "sha256": "d09ba3554fc8214e8d74280d20d75670efc5c773933db1c8d53a3b7f899a8701",
+      "base64": "TE1NUwEBAAAEAAAAAAAAAAQAAAAAAAAAAADIQgAAyEIAAMhCAADIQgAAyMIAAMjCAADIwgAAyEIAAMjCAADIwgAAyMIAAMhCAAAAAAEAAAACAAAAAAAAAAMAAAABAAAAAAAAAAIAAAADAAAAAQAAAAMAAAACAAAANs0TPzbNEz82zRM/Ns0TPzbNE782zRO/Ns0TvzbNEz82zRO/Ns0TvzbNE782zRM/FIOHb0jIg7Q="
+    },
+    "frames/19/frame.json": {
+      "compare": "json",
+      "size": 451,
+      "sha256": "4b657da32356d811cefd158e08eb171b7bd87dc33cc9d73d561c5b61726527e2",
+      "json": {
+        "id": 19,
+        "name": "  padded  text  ",
+        "kind": "3d",
+        "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+        "background": "#99aa66",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 300, "height_mm": 200},
+          "polyline": [[-150, -100], [150, -100], [150, 100], [-150, 100]]
+        },
+        "exclusions": [],
+        "surface": "mesh",
+        "body": "solid",
+        "mesh": {
+          "vertices": 4,
+          "triangles": 4,
+          "watertight": true,
+          "manifold": true,
+          "has_uvs": false,
+          "has_normals": true,
+          "source": {"name": "  padded  text  "}
+        }
+      }
+    },
+    "frames/19/mesh.bin": {
+      "compare": "bytes",
+      "size": 176,
+      "sha256": "d09ba3554fc8214e8d74280d20d75670efc5c773933db1c8d53a3b7f899a8701",
+      "base64": "TE1NUwEBAAAEAAAAAAAAAAQAAAAAAAAAAADIQgAAyEIAAMhCAADIQgAAyMIAAMjCAADIwgAAyEIAAMjCAADIwgAAyMIAAMhCAAAAAAEAAAACAAAAAAAAAAMAAAABAAAAAAAAAAIAAAADAAAAAQAAAAMAAAACAAAANs0TPzbNEz82zRM/Ns0TPzbNE782zRO/Ns0TvzbNEz82zRO/Ns0TvzbNE782zRM/FIOHb0jIg7Q="
+    },
+    "frames/20/frame.json": {
+      "compare": "json",
+      "size": 1699,
+      "sha256": "50ec5993be57c44128a11429b3f834aab3ee4a458e5b767658ad027b683f79e1",
+      "json": {
+        "id": 20,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "kind": "3d",
+        "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+        "background": "#99aa66",
+        "outline": {
+          "type": "rectangle",
+          "params": {"width_mm": 300, "height_mm": 200},
+          "polyline": [[-150, -100], [150, -100], [150, 100], [-150, 100]]
+        },
+        "exclusions": [],
+        "surface": "mesh",
+        "body": "solid",
+        "mesh": {
+          "vertices": 4,
+          "triangles": 4,
+          "watertight": true,
+          "manifold": true,
+          "has_uvs": false,
+          "has_normals": true,
+          "source": {
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
+          }
+        }
+      }
+    },
+    "frames/20/mesh.bin": {
+      "compare": "bytes",
+      "size": 176,
+      "sha256": "d09ba3554fc8214e8d74280d20d75670efc5c773933db1c8d53a3b7f899a8701",
+      "base64": "TE1NUwEBAAAEAAAAAAAAAAQAAAAAAAAAAADIQgAAyEIAAMhCAADIQgAAyMIAAMjCAADIwgAAyEIAAMjCAADIwgAAyMIAAMhCAAAAAAEAAAACAAAAAAAAAAMAAAABAAAAAAAAAAIAAAADAAAAAQAAAAMAAAACAAAANs0TPzbNEz82zRM/Ns0TPzbNE782zRO/Ns0TvzbNEz82zRO/Ns0TvzbNE782zRM/FIOHb0jIg7Q="
+    },
+    "frames/4294967295/frame.json": {
+      "compare": "json",
+      "size": 4644,
+      "sha256": "3785e905355c2c86bb494ed56b8b7adbd0977f082ea9c24f77c2d9cbd66bc9a6",
+      "json": {
+        "id": 4294967295,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "kind": "2d",
+        "dimensions": {"width_mm": 100000, "height_mm": 60000},
+        "background": "#FFFFFF",
+        "outline": {
+          "type": "ellipse",
+          "params": {"width_mm": 100000, "height_mm": 60000},
+          "polyline": [
+            [50000, 0],
+            [49809.734905, 2614.672282],
+            [49240.387651, 5209.44533],
+            [48296.291314, 7764.571353],
+            [46984.631039, 10260.6043],
+            [45315.389352, 12678.547852],
+            [43301.270189, 15000],
+            [40957.602214, 17207.293091],
+            [38302.222156, 19283.628291],
+            [35355.339059, 21213.203436],
+            [32139.380484, 22981.333294],
+            [28678.821818, 24574.561329],
+            [25000, 25980.762114],
+            [21130.913087, 27189.233611],
+            [17101.007166, 28190.778624],
+            [12940.952255, 28977.774789],
+            [8682.408883, 29544.23259],
+            [4357.787137, 29885.840943],
+            [0, 30000],
+            [-4357.787137, 29885.840943],
+            [-8682.408883, 29544.23259],
+            [-12940.952255, 28977.774789],
+            [-17101.007166, 28190.778624],
+            [-21130.913087, 27189.233611],
+            [-25000, 25980.762114],
+            [-28678.821818, 24574.561329],
+            [-32139.380484, 22981.333294],
+            [-35355.339059, 21213.203436],
+            [-38302.222156, 19283.628291],
+            [-40957.602214, 17207.293091],
+            [-43301.270189, 15000],
+            [-45315.389352, 12678.547852],
+            [-46984.631039, 10260.6043],
+            [-48296.291314, 7764.571353],
+            [-49240.387651, 5209.44533],
+            [-49809.734905, 2614.672282],
+            [-50000, 0],
+            [-49809.734905, -2614.672282],
+            [-49240.387651, -5209.44533],
+            [-48296.291314, -7764.571353],
+            [-46984.631039, -10260.6043],
+            [-45315.389352, -12678.547852],
+            [-43301.270189, -15000],
+            [-40957.602214, -17207.293091],
+            [-38302.222156, -19283.628291],
+            [-35355.339059, -21213.203436],
+            [-32139.380484, -22981.333294],
+            [-28678.821818, -24574.561329],
+            [-25000, -25980.762114],
+            [-21130.913087, -27189.233611],
+            [-17101.007166, -28190.778624],
+            [-12940.952255, -28977.774789],
+            [-8682.408883, -29544.23259],
+            [-4357.787137, -29885.840943],
+            [0, -30000],
+            [4357.787137, -29885.840943],
+            [8682.408883, -29544.23259],
+            [12940.952255, -28977.774789],
+            [17101.007166, -28190.778624],
+            [21130.913087, -27189.233611],
+            [25000, -25980.762114],
+            [28678.821818, -24574.561329],
+            [32139.380484, -22981.333294],
+            [35355.339059, -21213.203436],
+            [38302.222156, -19283.628291],
+            [40957.602214, -17207.293091],
+            [43301.270189, -15000],
+            [45315.389352, -12678.547852],
+            [46984.631039, -10260.6043],
+            [48296.291314, -7764.571353],
+            [49240.387651, -5209.44533],
+            [49809.734905, -2614.672282]
+          ]
+        },
+        "exclusions": [
+          {
+            "type": "circle",
+            "params": {"diameter_mm": 4000},
+            "polyline": [
+              [-22000, 0],
+              [-22152.240935, 765.366865],
+              [-22585.786438, 1414.213562],
+              [-23234.633135, 1847.759065],
+              [-24000, 2000],
+              [-24765.366865, 1847.759065],
+              [-25414.213562, 1414.213562],
+              [-25847.759065, 765.366865],
+              [-26000, 0],
+              [-25847.759065, -765.366865],
+              [-25414.213562, -1414.213562],
+              [-24765.366865, -1847.759065],
+              [-24000, -2000],
+              [-23234.633135, -1847.759065],
+              [-22585.786438, -1414.213562],
+              [-22152.240935, -765.366865]
+            ]
+          },
+          {
+            "type": "ellipse",
+            "params": {"width_mm": 4000, "height_mm": 4000},
+            "polyline": [
+              [-14000, 0],
+              [-14152.240935, 765.366865],
+              [-14585.786438, 1414.213562],
+              [-15234.633135, 1847.759065],
+              [-16000, 2000],
+              [-16765.366865, 1847.759065],
+              [-17414.213562, 1414.213562],
+              [-17847.759065, 765.366865],
+              [-18000, 0],
+              [-17847.759065, -765.366865],
+              [-17414.213562, -1414.213562],
+              [-16765.366865, -1847.759065],
+              [-16000, -2000],
+              [-15234.633135, -1847.759065],
+              [-14585.786438, -1414.213562],
+              [-14152.240935, -765.366865]
+            ]
+          },
+          {
+            "type": "rectangle",
+            "params": {"width_mm": 4000, "height_mm": 4000},
+            "polyline": [[-10000, -2000], [-6000, -2000], [-6000, 2000], [-10000, 2000]]
+          },
+          {
+            "type": "heart",
+            "params": {"width_mm": 4000, "height_mm": 4000},
+            "polyline": [
+              [0, 1076.212997],
+              [34.675177, 1259.764357],
+              [250, 1671.646218],
+              [707.106781, 2000],
+              [1299.038106, 1985.09411],
+              [1802.44213, 1580.850102],
+              [2000, 936.385133],
+              [1802.44213, 244.414213],
+              [1299.038106, -391.97957],
+              [707.106781, -966.196914],
+              [250, -1476.810313],
+              [34.675177, -1856.389681],
+              [0, -2000],
+              [-34.675177, -1856.389681],
+              [-250, -1476.810313],
+              [-707.106781, -966.196914],
+              [-1299.038106, -391.97957],
+              [-1802.44213, 244.414213],
+              [-2000, 936.385133],
+              [-1802.44213, 1580.850102],
+              [-1299.038106, 1985.09411],
+              [-707.106781, 2000],
+              [-250, 1671.646218],
+              [-34.675177, 1259.764357]
+            ]
+          },
+          {
+            "type": "star",
+            "params": {"points": 5, "outer_diameter_mm": 4000, "inner_diameter_mm": 1600},
+            "polyline": [
+              [8000, -2000],
+              [8470.228202, -647.213595],
+              [9902.113033, -618.033989],
+              [8760.845213, 247.213595],
+              [9175.570505, 1618.033989],
+              [8000, 800],
+              [6824.429495, 1618.033989],
+              [7239.154787, 247.213595],
+              [6097.886967, -618.033989],
+              [7529.771798, -647.213595]
+            ]
+          },
+          {
+            "type": "svg",
+            "params": {"path": "M0 0 L10 0 L10 6 L5 10 L0 6 Z", "width_mm": 4000, "height_mm": 4000},
+            "polyline": [[14000, -2000], [18000, -2000], [18000, 400], [16000, 2000], [14000, 400]]
+          },
+          {"type": "polygon", "polyline": [[24000, -2000], [26000, 2000], [22000, 2000]]}
+        ],
+        "surface": "plane"
+      }
+    },
+    "frames/4294967295/layouts/4294967295/layout.json": {
+      "compare": "json",
+      "size": 318,
+      "sha256": "e584e6fffa63834bc69dc379e676261b07f4444ad278156aa5cdd52e0ec57c96",
+      "json": {
+        "id": 4294967295,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "frame": 4294967295,
+        "nail_count": 72
+      }
+    },
+    "frames/4294967295/layouts/4294967295/nails.json": {
+      "compare": "json",
+      "size": 5307,
+      "sha256": "68e1db82425bf6f191941d0feaaecda3ad43ab47fc36efbef1e94463b28ad05c",
+      "json": {
+        "nails": [
+          {"id": 0, "x": 50000, "y": 0, "diameter": 2, "kind": "boundary"},
+          {"id": 1, "x": 49809.734905, "y": 2614.672282, "diameter": 2, "kind": "boundary"},
+          {"id": 2, "x": 49240.387651, "y": 5209.44533, "diameter": 2, "kind": "boundary"},
+          {"id": 3, "x": 48296.291314, "y": 7764.571353, "diameter": 2, "kind": "boundary"},
+          {"id": 4, "x": 46984.631039, "y": 10260.6043, "diameter": 2, "kind": "boundary"},
+          {"id": 5, "x": 45315.389352, "y": 12678.547852, "diameter": 2, "kind": "boundary"},
+          {"id": 6, "x": 43301.270189, "y": 15000, "diameter": 2, "kind": "boundary"},
+          {"id": 7, "x": 40957.602214, "y": 17207.293091, "diameter": 2, "kind": "boundary"},
+          {"id": 8, "x": 38302.222156, "y": 19283.628291, "diameter": 2, "kind": "boundary"},
+          {"id": 9, "x": 35355.339059, "y": 21213.203436, "diameter": 2, "kind": "boundary"},
+          {"id": 10, "x": 32139.380484, "y": 22981.333294, "diameter": 2, "kind": "boundary"},
+          {"id": 11, "x": 28678.821818, "y": 24574.561329, "diameter": 2, "kind": "boundary"},
+          {"id": 12, "x": 25000, "y": 25980.762114, "diameter": 2, "kind": "boundary"},
+          {"id": 13, "x": 21130.913087, "y": 27189.233611, "diameter": 2, "kind": "boundary"},
+          {"id": 14, "x": 17101.007166, "y": 28190.778624, "diameter": 2, "kind": "boundary"},
+          {"id": 15, "x": 12940.952255, "y": 28977.774789, "diameter": 2, "kind": "boundary"},
+          {"id": 16, "x": 8682.408883, "y": 29544.23259, "diameter": 2, "kind": "boundary"},
+          {"id": 17, "x": 4357.787137, "y": 29885.840943, "diameter": 2, "kind": "boundary"},
+          {"id": 18, "x": 0, "y": 30000, "diameter": 2, "kind": "boundary"},
+          {"id": 19, "x": -4357.787137, "y": 29885.840943, "diameter": 2, "kind": "boundary"},
+          {"id": 20, "x": -8682.408883, "y": 29544.23259, "diameter": 2, "kind": "boundary"},
+          {"id": 21, "x": -12940.952255, "y": 28977.774789, "diameter": 2, "kind": "boundary"},
+          {"id": 22, "x": -17101.007166, "y": 28190.778624, "diameter": 2, "kind": "boundary"},
+          {"id": 23, "x": -21130.913087, "y": 27189.233611, "diameter": 2, "kind": "boundary"},
+          {"id": 24, "x": -25000, "y": 25980.762114, "diameter": 2, "kind": "boundary"},
+          {"id": 25, "x": -28678.821818, "y": 24574.561329, "diameter": 2, "kind": "boundary"},
+          {"id": 26, "x": -32139.380484, "y": 22981.333294, "diameter": 2, "kind": "boundary"},
+          {"id": 27, "x": -35355.339059, "y": 21213.203436, "diameter": 2, "kind": "boundary"},
+          {"id": 28, "x": -38302.222156, "y": 19283.628291, "diameter": 2, "kind": "boundary"},
+          {"id": 29, "x": -40957.602214, "y": 17207.293091, "diameter": 2, "kind": "boundary"},
+          {"id": 30, "x": -43301.270189, "y": 15000, "diameter": 2, "kind": "boundary"},
+          {"id": 31, "x": -45315.389352, "y": 12678.547852, "diameter": 2, "kind": "boundary"},
+          {"id": 32, "x": -46984.631039, "y": 10260.6043, "diameter": 2, "kind": "boundary"},
+          {"id": 33, "x": -48296.291314, "y": 7764.571353, "diameter": 2, "kind": "boundary"},
+          {"id": 34, "x": -49240.387651, "y": 5209.44533, "diameter": 2, "kind": "boundary"},
+          {"id": 35, "x": -49809.734905, "y": 2614.672282, "diameter": 2, "kind": "boundary"},
+          {"id": 36, "x": -50000, "y": 0, "diameter": 2, "kind": "boundary"},
+          {"id": 37, "x": -49809.734905, "y": -2614.672282, "diameter": 2, "kind": "boundary"},
+          {"id": 38, "x": -49240.387651, "y": -5209.44533, "diameter": 2, "kind": "boundary"},
+          {"id": 39, "x": -48296.291314, "y": -7764.571353, "diameter": 2, "kind": "boundary"},
+          {"id": 40, "x": -46984.631039, "y": -10260.6043, "diameter": 2, "kind": "boundary"},
+          {"id": 41, "x": -45315.389352, "y": -12678.547852, "diameter": 2, "kind": "boundary"},
+          {"id": 42, "x": -43301.270189, "y": -15000, "diameter": 2, "kind": "boundary"},
+          {"id": 43, "x": -40957.602214, "y": -17207.293091, "diameter": 2, "kind": "boundary"},
+          {"id": 44, "x": -38302.222156, "y": -19283.628291, "diameter": 2, "kind": "boundary"},
+          {"id": 45, "x": -35355.339059, "y": -21213.203436, "diameter": 2, "kind": "boundary"},
+          {"id": 46, "x": -32139.380484, "y": -22981.333294, "diameter": 2, "kind": "boundary"},
+          {"id": 47, "x": -28678.821818, "y": -24574.561329, "diameter": 2, "kind": "boundary"},
+          {"id": 48, "x": -25000, "y": -25980.762114, "diameter": 2, "kind": "boundary"},
+          {"id": 49, "x": -21130.913087, "y": -27189.233611, "diameter": 2, "kind": "boundary"},
+          {"id": 50, "x": -17101.007166, "y": -28190.778624, "diameter": 2, "kind": "boundary"},
+          {"id": 51, "x": -12940.952255, "y": -28977.774789, "diameter": 2, "kind": "boundary"},
+          {"id": 52, "x": -8682.408883, "y": -29544.23259, "diameter": 2, "kind": "boundary"},
+          {"id": 53, "x": -4357.787137, "y": -29885.840943, "diameter": 2, "kind": "boundary"},
+          {"id": 54, "x": 0, "y": -30000, "diameter": 2, "kind": "boundary"},
+          {"id": 55, "x": 4357.787137, "y": -29885.840943, "diameter": 2, "kind": "boundary"},
+          {"id": 56, "x": 8682.408883, "y": -29544.23259, "diameter": 2, "kind": "boundary"},
+          {"id": 57, "x": 12940.952255, "y": -28977.774789, "diameter": 2, "kind": "boundary"},
+          {"id": 58, "x": 17101.007166, "y": -28190.778624, "diameter": 2, "kind": "boundary"},
+          {"id": 59, "x": 21130.913087, "y": -27189.233611, "diameter": 2, "kind": "boundary"},
+          {"id": 60, "x": 25000, "y": -25980.762114, "diameter": 2, "kind": "boundary"},
+          {"id": 61, "x": 28678.821818, "y": -24574.561329, "diameter": 2, "kind": "boundary"},
+          {"id": 62, "x": 32139.380484, "y": -22981.333294, "diameter": 2, "kind": "boundary"},
+          {"id": 63, "x": 35355.339059, "y": -21213.203436, "diameter": 2, "kind": "boundary"},
+          {"id": 64, "x": 38302.222156, "y": -19283.628291, "diameter": 2, "kind": "boundary"},
+          {"id": 65, "x": 40957.602214, "y": -17207.293091, "diameter": 2, "kind": "boundary"},
+          {"id": 66, "x": 43301.270189, "y": -15000, "diameter": 2, "kind": "boundary"},
+          {"id": 67, "x": 45315.389352, "y": -12678.547852, "diameter": 2, "kind": "boundary"},
+          {"id": 68, "x": 46984.631039, "y": -10260.6043, "diameter": 2, "kind": "boundary"},
+          {"id": 69, "x": 48296.291314, "y": -7764.571353, "diameter": 2, "kind": "boundary"},
+          {"id": 70, "x": 49240.387651, "y": -5209.44533, "diameter": 2, "kind": "boundary"},
+          {"id": 71, "x": 49809.734905, "y": -2614.672282, "diameter": 2, "kind": "boundary"}
+        ]
+      }
+    },
+    "images/0/image.json": {
+      "compare": "json",
+      "size": 191,
+      "sha256": "2871a8dfb3dd4443af423521d51e956eb50561890d958dfaa275e3bd7a000c87",
+      "json": {
+        "id": 0,
+        "name": "",
+        "color_mode": "bw",
+        "shape": "circle",
+        "width_px": 1,
+        "height_px": 1,
+        "source": {"entry": "images/0/source.jpg", "format": "jpeg", "size": 629},
+        "thumbnail": {"entry": "images/0/thumb.png"}
+      }
+    },
+    "images/0/source.jpg": {
+      "compare": "bytes",
+      "size": 629,
+      "sha256": "3ad8ba24bc12c7cdadfb562bfd9ddd106f8328e2ed80dfb2feafe804e9409d21",
+      "base64": "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwAooooA/9k="
+    },
+    "images/0/thumb.png": {
+      "compare": "thumbnail",
+      "size": 70,
+      "sha256": "686593006ba0db476865efa25ff90ccde940772284aa95d79ebef425e65394c7",
+      "generate": {"format": "png", "width": 1, "height": 1, "channels": 1}
+    },
+    "images/1/image.json": {
+      "compare": "json",
+      "size": 300,
+      "sha256": "fa3ae434a51f5e65d4efe355e3811b4cdef2d2af1080eb08a8c3ec0ad1322da7",
+      "json": {
+        "id": 1,
+        "name": "Picture",
+        "color_mode": "gray",
+        "shape": "landscape",
+        "width_px": 64,
+        "height_px": 48,
+        "source": {"entry": "images/1/source.png", "format": "png", "size": 3188},
+        "target": {"entry": "images/1/target.png", "format": "png", "size": 3188},
+        "thumbnail": {"entry": "images/1/thumb.png", "format": "png", "size": 3188}
+      }
+    },
+    "images/1/source.png": {
+      "compare": "bytes",
+      "size": 3188,
+      "sha256": "2eeada1fc4eda80dea556d953357643655402d3502fb826f7d7ac8737099afa3",
+      "generate": {"format": "png", "width": 64, "height": 48, "channels": 1}
+    },
+    "images/1/target.png": {
+      "compare": "bytes",
+      "size": 3188,
+      "sha256": "2eeada1fc4eda80dea556d953357643655402d3502fb826f7d7ac8737099afa3",
+      "generate": {"format": "png", "width": 64, "height": 48, "channels": 1}
+    },
+    "images/1/thumb.png": {
+      "compare": "thumbnail",
+      "size": 3188,
+      "sha256": "2eeada1fc4eda80dea556d953357643655402d3502fb826f7d7ac8737099afa3",
+      "generate": {"format": "png", "width": 64, "height": 48, "channels": 1}
+    },
+    "images/2/image.json": {
+      "compare": "json",
+      "size": 136,
+      "sha256": "447f8ea9b02657eea4565b3e958d6c4e57db4f603a00b117b4e8e625e3d361d2",
+      "json": {
+        "id": 2,
+        "name": "Picture",
+        "color_mode": "gray",
+        "shape": "portrait",
+        "width_px": 12,
+        "height_px": 16,
+        "thumbnail": {"entry": "images/2/thumb.png"}
+      }
+    },
+    "images/2/thumb.png": {
+      "compare": "thumbnail",
+      "size": 276,
+      "sha256": "2a8e3ebf17fdcec15440a57772b1efc8d4a0b8342fca4b68e12348339fc5ce0b",
+      "generate": {"format": "png", "width": 12, "height": 16, "channels": 1}
+    },
+    "images/3/image.json": {
+      "compare": "json",
+      "size": 215,
+      "sha256": "ce98e54af026641670b98ba95024a8175e60f254441882c1c386ee30ed9bc904",
+      "json": {
+        "id": 3,
+        "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+        "color_mode": "color",
+        "shape": "square",
+        "width_px": 1,
+        "height_px": 1,
+        "source": {"entry": "images/3/source.webp", "format": "webp", "size": 34},
+        "thumbnail": {"entry": "images/3/thumb.png"}
+      }
+    },
+    "images/3/source.webp": {
+      "compare": "bytes",
+      "size": 34,
+      "sha256": "86be52bdb7547413cafb3ed175a806a798c65de98b40849e0b974c47d187de65",
+      "base64": "UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=="
+    },
+    "images/3/thumb.png": {
+      "compare": "thumbnail",
+      "size": 70,
+      "sha256": "686593006ba0db476865efa25ff90ccde940772284aa95d79ebef425e65394c7",
+      "generate": {"format": "png", "width": 1, "height": 1, "channels": 1}
+    },
+    "images/4/image.json": {
+      "compare": "json",
+      "size": 222,
+      "sha256": "0399eab24b0e7b9ba5fa4c3852c8263014246b433c88c18ab21e9f10eb73cd9e",
+      "json": {
+        "id": 4,
+        "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+        "color_mode": "gray",
+        "shape": "landscape",
+        "width_px": 16,
+        "height_px": 16,
+        "source": {"entry": "images/4/source.png", "format": "png", "size": 340},
+        "thumbnail": {"entry": "images/4/thumb.png"}
+      }
+    },
+    "images/4/source.png": {
+      "compare": "bytes",
+      "size": 340,
+      "sha256": "841b1bbeb30671d3dce7339cef4bae0149fa593a86cee607d8c1770b394e8176",
+      "generate": {"format": "png", "width": 16, "height": 16, "channels": 1}
+    },
+    "images/4/thumb.png": {
+      "compare": "thumbnail",
+      "size": 340,
+      "sha256": "841b1bbeb30671d3dce7339cef4bae0149fa593a86cee607d8c1770b394e8176",
+      "generate": {"format": "png", "width": 16, "height": 16, "channels": 1}
+    },
+    "images/5/image.json": {
+      "compare": "json",
+      "size": 180,
+      "sha256": "7f973e97a17503ae4810daa96c5c1c56f0aee7a73afa35b8c4149548b4134a0e",
+      "json": {
+        "id": 5,
+        "name": "  padded  text  ",
+        "color_mode": "bw",
+        "shape": "circle",
+        "width_px": 8,
+        "height_px": 8,
+        "source": {"entry": "images/5/source.png"},
+        "thumbnail": {"entry": "images/5/thumb.png"}
+      }
+    },
+    "images/5/source.png": {
+      "compare": "bytes",
+      "size": 140,
+      "sha256": "e4354c73d7afd9414765d3a5826ddc2e8dde6d3d5c0cb8400dbe1d4732bf6d1e",
+      "generate": {"format": "png", "width": 8, "height": 8, "channels": 1}
+    },
+    "images/5/thumb.png": {
+      "compare": "thumbnail",
+      "size": 140,
+      "sha256": "e4354c73d7afd9414765d3a5826ddc2e8dde6d3d5c0cb8400dbe1d4732bf6d1e",
+      "generate": {"format": "png", "width": 8, "height": 8, "channels": 1}
+    },
+    "images/6/image.json": {
+      "compare": "json",
+      "size": 451,
+      "sha256": "bdd1b20a3e9d84cb24a75b07c064243ef56f0835bce8a6422dec12c030a47f34",
+      "json": {
+        "id": 6,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "color_mode": "color",
+        "shape": "portrait",
+        "width_px": 8,
+        "height_px": 8,
+        "source": {"entry": "images/6/source.png", "format": "png", "size": 268},
+        "thumbnail": {"entry": "images/6/thumb.png"}
+      }
+    },
+    "images/6/source.png": {
+      "compare": "bytes",
+      "size": 268,
+      "sha256": "33bfa466a9d70060bbfd2afc59eb19aee7a8f96f36af4acebaf7bf6336b0a989",
+      "generate": {"format": "png", "width": 8, "height": 8, "channels": 3}
+    },
+    "images/6/thumb.png": {
+      "compare": "thumbnail",
+      "size": 140,
+      "sha256": "e4354c73d7afd9414765d3a5826ddc2e8dde6d3d5c0cb8400dbe1d4732bf6d1e",
+      "generate": {"format": "png", "width": 8, "height": 8, "channels": 1}
+    },
+    "images/4294967295/image.json": {
+      "compare": "json",
+      "size": 558,
+      "sha256": "14fbae057b918022275893337e36b399a76887829a5eec7524fe08395d913e5a",
+      "json": {
+        "id": 4294967295,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "color_mode": "color",
+        "shape": "free",
+        "width_px": 160,
+        "height_px": 160,
+        "source": {"entry": "images/4294967295/source.png", "format": "png", "size": 77033},
+        "target": {"entry": "images/4294967295/target.png"},
+        "thumbnail": {"entry": "images/4294967295/thumb.png", "format": "png", "size": 16580}
+      }
+    },
+    "images/4294967295/source.png": {
+      "compare": "bytes",
+      "size": 77033,
+      "sha256": "3a5d46db32247fc01ab5ba86a4a0103bf8f84028944c0128b8db620d2c898293",
+      "generate": {"format": "png", "width": 160, "height": 160, "channels": 3}
+    },
+    "images/4294967295/target.png": {
+      "compare": "bytes",
+      "size": 25828,
+      "sha256": "8b3221a2b12d2b7a3a85df18b8e100aa63156c33a54760160771300ecafb3bea",
+      "generate": {"format": "png", "width": 160, "height": 160, "channels": 1}
+    },
+    "images/4294967295/thumb.png": {
+      "compare": "thumbnail",
+      "size": 16580,
+      "sha256": "d24634f15f83efd24a1d9ecb96c0285bba8f510024aa0c1f595c6c9656be24e9",
+      "generate": {"format": "png", "width": 128, "height": 128, "channels": 1}
+    },
+    "results/0/result.json": {
+      "compare": "json",
+      "size": 255,
+      "sha256": "4176b3b9ce751664bc4c1f1f916659e0fc37ec6d13e1f3929625c5c0d77fe9b7",
+      "json": {
+        "id": 0,
+        "name": "",
+        "created_at": "1970-01-01T00:00:00Z",
+        "frame": 0,
+        "layout": 0,
+        "images": [{"image": 0}],
+        "spools": [{"spool": 0, "length_mm": 0.001}],
+        "steps": 0,
+        "levels": false,
+        "thumbnail": {"entry": "results/0/thumb.png"},
+        "settings": {"entry": "results/0/settings.json"}
+      }
+    },
+    "results/0/sequence.bin": {
+      "compare": "bytes",
+      "size": 11,
+      "sha256": "d91e31de861f754917f3ced868c2a889d82d706085a3a2da45f18b01ce43e1e4",
+      "base64": "TE1TUQEAACpuwaA="
+    },
+    "results/0/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/0/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "cfa9751fb906d40aaa5581777079ffca6cda94d5ef6afc265ae4a3e72e2982e7",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 42,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/1/result.json": {
+      "compare": "json",
+      "size": 337,
+      "sha256": "d0bb87c2bbb1cfd5e24220816ca401d19c2b31da5593e9b3a0d92a19e2d9a71e",
+      "json": {
+        "id": 1,
+        "name": "Result typical",
+        "created_at": "2026-11-17T09:30:00Z",
+        "frame": 1,
+        "layout": 1,
+        "images": [{"image": 1}],
+        "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
+        "steps": 12,
+        "levels": false,
+        "thumbnail": {"entry": "results/1/thumb.png", "format": "png", "size": 1124},
+        "settings": {"entry": "results/1/settings.json", "size": 122}
+      }
+    },
+    "results/1/sequence.bin": {
+      "compare": "bytes",
+      "size": 39,
+      "sha256": "4e3e1c395d3c87add0b89e08b918c29e2135c97ebf2d9038f9b3111ece7e40e4",
+      "base64": "TE1TUQEADAECAAD/////DwQCAwMBBAUFCgYIBwwICwEJAA3djETJ"
+    },
+    "results/1/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/1/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "a831a8b98fbcb5c8e45d4d9190f264702d2800650972c461702a614e21bd3592",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 43,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/2/result.json": {
+      "compare": "json",
+      "size": 221,
+      "sha256": "f06092b5ca7dd81debb36c43552fd207e31daf3897f6a2f17f8501e30ba7d726",
+      "json": {
+        "id": 2,
+        "name": "Result absent",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 2,
+        "layout": 2,
+        "images": [{"image": 2}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "thumbnail": {"entry": "results/2/thumb.png"}
+      }
+    },
+    "results/2/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/2/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/3/result.json": {
+      "compare": "json",
+      "size": 276,
+      "sha256": "0ba2bba7d8033dfe6a673c0c54b8804fd1368be6d2d79cef442807b5e3c310c1",
+      "json": {
+        "id": 3,
+        "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 3,
+        "layout": 3,
+        "images": [{"image": 3}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "thumbnail": {"entry": "results/3/thumb.png"},
+        "settings": {"entry": "results/3/settings.json"}
+      }
+    },
+    "results/3/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/3/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/3/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "df731f84cd636cfab591b8b4f98b396d8473ec845df8852a76740147a41b1cb4",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 45,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/4/result.json": {
+      "compare": "json",
+      "size": 280,
+      "sha256": "96b8b1aa7e19b54b41daa56969fe29e7a3a06bc0c51a6b34924fbce87e9c92f5",
+      "json": {
+        "id": 4,
+        "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 4,
+        "layout": 4,
+        "images": [{"image": 4}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "thumbnail": {"entry": "results/4/thumb.png"},
+        "settings": {"entry": "results/4/settings.json"}
+      }
+    },
+    "results/4/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/4/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/4/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "4f7ae140b3616dc0a43494486eeffb9ae62b6248323aff07d25570987d6cefcb",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 46,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/5/result.json": {
+      "compare": "json",
+      "size": 271,
+      "sha256": "1aa01c8896431e36ac7adbc4e70e6c53fef71545d9819de3223132619ab22c7c",
+      "json": {
+        "id": 5,
+        "name": "  padded  text  ",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 5,
+        "layout": 5,
+        "images": [{"image": 5}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "thumbnail": {"entry": "results/5/thumb.png"},
+        "settings": {"entry": "results/5/settings.json"}
+      }
+    },
+    "results/5/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/5/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/5/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "205f8208551ee746c0c82f26d385874db7038cb43e25d1e21523bf3c76b647ab",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 47,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/6/result.json": {
+      "compare": "json",
+      "size": 511,
+      "sha256": "efcbf3fb55b9cab32688b8753939275e42045e71ca75f0d318c47b3a706916da",
+      "json": {
+        "id": 6,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 6,
+        "layout": 6,
+        "images": [{"image": 6}],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "thumbnail": {"entry": "results/6/thumb.png"},
+        "settings": {"entry": "results/6/settings.json"}
+      }
+    },
+    "results/6/sequence.bin": {
+      "compare": "bytes",
+      "size": 17,
+      "sha256": "dfb391b54d20fa74c5f65717ec44e578622f5bac548bc61cd98110e09d5f1d3e",
+      "base64": "TE1TUQEAAwACAQACBUkitpc="
+    },
+    "results/6/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/6/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "50417f3078db5d04a2bad040a07370ccab439d3b00a3374daa1eb9973666647f",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 48,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/7/result.json": {
+      "compare": "json",
+      "size": 326,
+      "sha256": "67dba2c8f73642ef658e5366b5e1ca9ed46ad97df30dffa675c736b69b7b68ce",
+      "json": {
+        "id": 7,
+        "name": "Result levels",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 1,
+        "layout": 1,
+        "images": [{"image": 1}],
+        "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
+        "steps": 12,
+        "levels": true,
+        "thumbnail": {"entry": "results/7/thumb.png", "format": "png", "size": 1124},
+        "settings": {"entry": "results/7/settings.json"}
+      }
+    },
+    "results/7/sequence.bin": {
+      "compare": "bytes",
+      "size": 51,
+      "sha256": "d6f79b3e92f6ba2bd407bd51d4fb2d9462ad86329cf201d71ccc87f0a99bc404",
+      "base64": "TE1TUQEBDAECAAAAAf////8PBAICA/8DAQAEBQEFCgIGCP8HDAAICwEBCQIADf9vFDK5"
+    },
+    "results/7/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/7/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "9fda80c200f42b27df3925a44901a1abe1e922026694a7a555a8a013bea7a79a",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 49,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/8/result.json": {
+      "compare": "json",
+      "size": 512,
+      "sha256": "dd287e35505c185dee6f2fab19312ca93f63e1e8e217816410eb485d793da534",
+      "json": {
+        "id": 8,
+        "name": "Result view-typical",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 11,
+        "layout": 7,
+        "images": [
+          {
+            "image": 1,
+            "view": {
+              "position": [0, 0, 500],
+              "target": [0, 0, 0],
+              "up": [0, 1, 0],
+              "projection": "orthographic",
+              "size": 400,
+              "weight": 1
+            }
+          },
+          {
+            "image": 2,
+            "view": {
+              "position": [0, 500, 500],
+              "target": [0, 0, 0],
+              "up": [0, 0, 1],
+              "projection": "perspective",
+              "fov_deg": 60,
+              "weight": 0.5
+            }
+          }
+        ],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "thumbnail": {"entry": "results/8/thumb.png"},
+        "settings": {"entry": "results/8/settings.json"}
+      }
+    },
+    "results/8/sequence.bin": {
+      "compare": "bytes",
+      "size": 21,
+      "sha256": "c96f6db2fc81881493605a72175b1f089eb79e2ff676cc2f12a1574170ba3761",
+      "base64": "TE1TUQEAAwECAAD/////DwU7puo/"
+    },
+    "results/8/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/8/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "24954963c527b0bb28a62f12cb17a013f29381183c1b043bca91a36cc2a57bdf",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 50,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/9/result.json": {
+      "compare": "json",
+      "size": 555,
+      "sha256": "395eba2e9eb0f159feda7cc163b705cb5946ac70c3de41fb09e3e616f1624148",
+      "json": {
+        "id": 9,
+        "name": "Result view-min",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 11,
+        "layout": 7,
+        "images": [
+          {
+            "image": 0,
+            "view": {
+              "position": [-100000, -100000, -100000],
+              "target": [10, 20, 30],
+              "up": [0.6, 0, 0.8],
+              "projection": "orthographic",
+              "size": 0.001,
+              "weight": 0
+            }
+          },
+          {
+            "image": 1,
+            "view": {
+              "position": [-100000, -100000, -100000],
+              "target": [10, 20, 30],
+              "up": [0.6, 0, 0.8],
+              "projection": "perspective",
+              "fov_deg": 0.001,
+              "weight": 0
+            }
+          }
+        ],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "thumbnail": {"entry": "results/9/thumb.png"},
+        "settings": {"entry": "results/9/settings.json"}
+      }
+    },
+    "results/9/sequence.bin": {
+      "compare": "bytes",
+      "size": 21,
+      "sha256": "c96f6db2fc81881493605a72175b1f089eb79e2ff676cc2f12a1574170ba3761",
+      "base64": "TE1TUQEAAwECAAD/////DwU7puo/"
+    },
+    "results/9/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/9/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "2e5837ff576b74eaf77fbfcbc41accb1fc11af50871f684cb59853a7a2f15f31",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 51,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/10/result.json": {
+      "compare": "json",
+      "size": 582,
+      "sha256": "23f56ffb47963529ced57b3dd5ee1cf4d41dc7aebe763dab012f48acf584c832",
+      "json": {
+        "id": 10,
+        "name": "Result view-max",
+        "created_at": "2026-11-17T09:30:00.5Z",
+        "frame": 11,
+        "layout": 7,
+        "images": [
+          {
+            "image": 4294967295,
+            "view": {
+              "position": [100000, 100000, 100000],
+              "target": [-100, -200, -300],
+              "up": [0, 0.6, 0.8],
+              "projection": "orthographic",
+              "size": 100000,
+              "weight": 1000
+            }
+          },
+          {
+            "image": 1,
+            "view": {
+              "position": [100000, 100000, 100000],
+              "target": [-100, -200, -300],
+              "up": [0, 0.6, 0.8],
+              "projection": "perspective",
+              "fov_deg": 179.999,
+              "weight": 1000
+            }
+          }
+        ],
+        "spools": [{"spool": 1, "length_mm": 100}],
+        "steps": 3,
+        "levels": false,
+        "thumbnail": {"entry": "results/10/thumb.png"},
+        "settings": {"entry": "results/10/settings.json"}
+      }
+    },
+    "results/10/sequence.bin": {
+      "compare": "bytes",
+      "size": 21,
+      "sha256": "c96f6db2fc81881493605a72175b1f089eb79e2ff676cc2f12a1574170ba3761",
+      "base64": "TE1TUQEAAwECAAD/////DwU7puo/"
+    },
+    "results/10/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/10/settings.json": {
+      "compare": "json",
+      "size": 122,
+      "sha256": "88ea68c749ac678440255256f020fbbb3cfcab06d0faf64341d9e2c5ae522e47",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 52,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "results/4294967295/result.json": {
+      "compare": "json",
+      "size": 688,
+      "sha256": "6e8c6cdd881de0c59e9b0cf6f019b7d68d4961b4bc8bab5929bfcb3f4389b67c",
+      "json": {
+        "id": 4294967295,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "created_at": "9999-12-31T23:59:59.999999999Z",
+        "frame": 4294967295,
+        "layout": 4294967295,
+        "images": [{"image": 4294967295}],
+        "spools": [
+          {"spool": 4294967295, "length_mm": 1000000000},
+          {"spool": 1, "length_mm": 199999.5},
+          {"spool": 2, "length_mm": 5}
+        ],
+        "steps": 200,
+        "levels": false,
+        "thumbnail": {"entry": "results/4294967295/thumb.png", "format": "png", "size": 1124},
+        "settings": {"entry": "results/4294967295/settings.json", "size": 123}
+      }
+    },
+    "results/4294967295/sequence.bin": {
+      "compare": "bytes",
+      "size": 412,
+      "sha256": "5788d60f291884727a8656e91c6b3b86b64bc0073476fc3b82006393265d2183",
+      "base64": "TE1TUQEAyAEAAgcKDhIVARwJIxEqADEIOBA/AUYJBREMABMIGhAhASgJLxE2AD0IRBADAQoJEREYAB8IJhAtATQJOxFCAAEICBAPARYJHREkACsIMhA5AUAJRxEGAA0IFBAbASIJKREwADcIPhBFAQQJCxESABkIIBAnAS4JNRE8AEMIAhAJARAJFxEeACUILBAzAToJQREAAAcIDhAVARwJIxEqADEIOBA/AUYJBREMABMIGhAhASgJLxE2AD0IRBADAQoJEREYAB8IJhAtATQJOxFCAAEICBAPARYJHREkACsIMhA5AUAJRxEGAA0IFBAbASIJKREwADcIPhBFAQQJCxESABkIIBAnAS4JNRE8AEMIAhAJARAJFxEeACUILBAzAToJQREAAAcIDhAVARwJIxEqADEIOBA/AUYJBREMABMIGhAhASgJLxE2AD0IRBADAQoJEREYAB8IJhAtATQJOxFCAAEICBAPARYJHREkACsIMhA5AUAJRxEGAA0IFBAbASIJKREwADcIPhBFAQQJCxUSBBkM10cYhA=="
+    },
+    "results/4294967295/thumb.png": {
+      "compare": "thumbnail",
+      "size": 1124,
+      "sha256": "c3357fdf81bdc26bbfd87566192637f05959bb2ecbe29fabf1d796172c27de94",
+      "generate": {"format": "png", "width": 32, "height": 32, "channels": 1}
+    },
+    "results/4294967295/settings.json": {
+      "compare": "json",
+      "size": 123,
+      "sha256": "f634d6ef8338d798f0319c803a8fd0fd8edf32f08c6643e1db40cd2c9c4e3994",
+      "json": {
+        "algorithm": "greedy",
+        "seed": 337,
+        "resolution": "standard",
+        "preprocessing": {"gamma": 1},
+        "engine_versions": {"loomora": "0.1.0"}
+      }
+    },
+    "x-acme/notes.txt": {
+      "compare": "bytes",
+      "size": 30,
+      "sha256": "960a6d28fb7784615dbf6f6542fdd5f911dad519b234f8fd7e63123fa2d62609",
+      "text": "Unknown entry, kept as it is.\n"
+    },
+    "x-loomora/jobs.json": {
+      "compare": "json",
+      "size": 853,
+      "sha256": "cb148353d724115cc5c3212fc6d46cd4f3575c343a6c55dab805136f4c92ecce",
+      "json": {
+        "version": 1,
+        "network": {"mode": "local"},
+        "layouts": {"1": {"min_distance_mm": 2.5, "nail_diameter_mm": 2}, "2": {"min_distance_mm": 3, "nail_diameter_mm": 2.5}},
+        "images": {
+          "1": {
+            "adjustments": {
+              "brightness": 10,
+              "contrast": -5,
+              "gamma": 1.2,
+              "blur": 0.5,
+              "threshold": 128,
+              "grayscale": true,
+              "invert": false,
+              "invert_mode": "auto",
+              "type": "photo",
+              "mode": "gray"
+            }
+          },
+          "2": {
+            "adjustments": {
+              "brightness": 0,
+              "contrast": 0,
+              "gamma": 1,
+              "blur": 0,
+              "threshold": 100,
+              "grayscale": false,
+              "invert": true,
+              "invert_mode": "manual",
+              "type": "logo",
+              "mode": "color"
+            }
+          }
+        },
+        "compute_nails": {
+          "frame": 1,
+          "layout": 1,
+          "image": 1,
+          "placement": "edge",
+          "edge": {"count": 200},
+          "density": {"levels": 3},
+          "mesh": {"subdivisions": 2}
+        },
+        "compute_path": {
+          "mode": "greedy",
+          "fill_pattern": "none",
+          "nail_count": 200,
+          "line_count": 3000,
+          "transparency": 0.5,
+          "string_diameter_mm": 0.3,
+          "contrast": 10,
+          "resolution": "standard",
+          "engine": "auto",
+          "strategy": "sequential"
+        }
+      }
+    }
+  },
+  "variants": {
+    "text-combining": {
+      "description": "title and generator with a combining character",
+      "remove": ["x-loomora/jobs.json"],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 15047,
+          "sha256": "233ccb3a6decd8b6d628be070902997c5ba3449cb4cc020a1b9871d7e240aa99",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {
+              "application": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+              "version": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+              "platform": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+              "architecture": "Cafe\u0301 re\u0301sume\u0301 A\u030a"
+            },
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        }
+      }
+    },
+    "text-emoji": {
+      "description": "title and generator with an emoji outside the BMP",
+      "remove": ["x-loomora/jobs.json"],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 15067,
+          "sha256": "76a54d0d16ea30826746787317aaa274e6b49bc1f8514928016b71ea94676fa9",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {
+              "application": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+              "version": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+              "platform": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+              "architecture": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5"
+            },
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        }
+      }
+    },
+    "text-spaces": {
+      "description": "title and generator with leading and trailing spaces",
+      "remove": ["x-loomora/jobs.json"],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 15022,
+          "sha256": "cd80419680e7320796c8d5100e4439f6a534fba5a756116850eaa12713500b2a",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "  padded  text  ",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {
+              "application": "  padded  text  ",
+              "version": "  padded  text  ",
+              "platform": "  padded  text  ",
+              "architecture": "  padded  text  "
+            },
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        }
+      }
+    },
+    "text-longest": {
+      "description": "title (1024) and generator at the longest length",
+      "remove": ["x-loomora/jobs.json"],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 20062,
+          "sha256": "fab1c0ba646919e389b55a83f2a3c9997f4ed3c80346066aa43ebc2dd1cb56fb",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {
+              "application": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+              "version": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+              "platform": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+              "architecture": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
+            },
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        }
+      }
+    },
+    "min": {
+      "description": "smallest values of the manifest and of jobs.json, no extensions member",
+      "remove": [],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 14993,
+          "sha256": "d1ae880b58dd74795a4c539ba82e58f55edf471834dc9dc400036528870ce335",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "00000000-0000-4000-8000-000000000000",
+            "title": "",
+            "created_at": "1970-01-01T00:00:00Z",
+            "modified_at": "1970-01-01T00:00:00Z",
+            "generator": {"application": "", "version": "", "platform": "", "architecture": ""},
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"]
+          }
+        },
+        "x-loomora/jobs.json": {
+          "compare": "json",
+          "size": 544,
+          "sha256": "133c1e17afd779f6ea8e8dcdc0601e51080b77eb52843b86a119a8bc34b2e300",
+          "json": {
+            "version": 1,
+            "network": {"mode": "local"},
+            "layouts": {"0": {"min_distance_mm": 0, "nail_diameter_mm": 0.001}},
+            "images": {
+              "0": {
+                "adjustments": {
+                  "brightness": -100,
+                  "contrast": -100,
+                  "gamma": 0.1,
+                  "blur": 0,
+                  "threshold": 0,
+                  "grayscale": false,
+                  "invert": false,
+                  "invert_mode": "auto",
+                  "type": "a",
+                  "mode": "a"
+                }
+              }
+            },
+            "compute_nails": {"frame": 0, "layout": 0, "image": 0, "placement": "a"},
+            "compute_path": {
+              "mode": "a",
+              "fill_pattern": "a",
+              "nail_count": 3,
+              "line_count": 1,
+              "transparency": 0.001,
+              "string_diameter_mm": 0.001,
+              "contrast": -100,
+              "resolution": "a",
+              "engine": "cpu",
+              "strategy": "interleaved"
+            }
+          }
+        }
+      }
+    },
+    "max": {
+      "description": "largest values of the manifest and of jobs.json",
+      "remove": [],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 20192,
+          "sha256": "411bad3e845d65d55d0bcfebec7dbac0b8d521108a853854ff754edd313864ee",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "ffffffff-ffff-4fff-bfff-ffffffffffff",
+            "title": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+            "created_at": "9999-12-31T23:59:59.999999999Z",
+            "modified_at": "9999-12-31T23:59:59.999999999Z",
+            "generator": {
+              "application": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+              "version": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+              "platform": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+              "architecture": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
+            },
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        },
+        "x-loomora/jobs.json": {
+          "compare": "json",
+          "size": 1048,
+          "sha256": "88e44be46a93cf1201549e45f6dd71771ae989c0727cbde3ae7492fdf93baaff",
+          "json": {
+            "version": 1,
+            "network": {"mode": "local"},
+            "layouts": {"4294967295": {"min_distance_mm": 1000, "nail_diameter_mm": 100}},
+            "images": {
+              "4294967295": {
+                "adjustments": {
+                  "brightness": 100,
+                  "contrast": 100,
+                  "gamma": 10,
+                  "blur": 100,
+                  "threshold": 255,
+                  "grayscale": true,
+                  "invert": true,
+                  "invert_mode": "manual",
+                  "type": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+                  "mode": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+                }
+              }
+            },
+            "compute_nails": {
+              "frame": 4294967295,
+              "layout": 4294967295,
+              "image": 4294967295,
+              "placement": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "edge": {"count": 100000},
+              "density": {"levels": 255},
+              "mesh": {"subdivisions": 8}
+            },
+            "compute_path": {
+              "mode": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "fill_pattern": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "nail_count": 100000,
+              "line_count": 10000000,
+              "transparency": 1,
+              "string_diameter_mm": 100,
+              "contrast": 100,
+              "resolution": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "engine": "gpu",
+              "strategy": "sequential"
+            }
+          }
+        }
+      }
+    },
+    "jobs-empty": {
+      "description": "jobs.json holds only its version",
+      "remove": [],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 15088,
+          "sha256": "f36a475ed0b60130327d22b22a9c64a449364c74c5050b30593c45dd6ba7e2c2",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "Living room",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        },
+        "x-loomora/jobs.json": {
+          "compare": "json",
+          "size": 13,
+          "sha256": "2430f1a2ad2982d0067885488a4c89e21ad1d7c83b115ba8f1b20acc88dfaea8",
+          "json": {"version": 1}
+        }
+      }
+    },
+    "empty": {
+      "description": "no frame, image, spool or result: zero counts, next_id 1, no jobs.json",
+      "remove": [
+        "frames/0/frame.json",
+        "frames/0/layouts/0/layout.json",
+        "frames/0/layouts/0/nails.json",
+        "frames/1/frame.json",
+        "frames/1/layouts/1/layout.json",
+        "frames/1/layouts/1/nails.json",
+        "frames/2/frame.json",
+        "frames/2/layouts/2/layout.json",
+        "frames/2/layouts/2/nails.json",
+        "frames/3/frame.json",
+        "frames/3/layouts/3/layout.json",
+        "frames/3/layouts/3/nails.json",
+        "frames/4/frame.json",
+        "frames/4/layouts/4/layout.json",
+        "frames/4/layouts/4/nails.json",
+        "frames/5/frame.json",
+        "frames/5/layouts/5/layout.json",
+        "frames/5/layouts/5/nails.json",
+        "frames/6/frame.json",
+        "frames/6/layouts/6/layout.json",
+        "frames/6/layouts/6/nails.json",
+        "frames/7/frame.json",
+        "frames/8/frame.json",
+        "frames/9/frame.json",
+        "frames/10/frame.json",
+        "frames/11/frame.json",
+        "frames/11/mesh.bin",
+        "frames/11/mesh-source.stl",
+        "frames/11/layouts/7/layout.json",
+        "frames/11/layouts/7/nails.json",
+        "frames/12/frame.json",
+        "frames/12/mesh.bin",
+        "frames/13/frame.json",
+        "frames/13/mesh.bin",
+        "frames/14/frame.json",
+        "frames/15/frame.json",
+        "frames/16/frame.json",
+        "frames/16/mesh.bin",
+        "frames/17/frame.json",
+        "frames/17/mesh.bin",
+        "frames/18/frame.json",
+        "frames/18/mesh.bin",
+        "frames/19/frame.json",
+        "frames/19/mesh.bin",
+        "frames/20/frame.json",
+        "frames/20/mesh.bin",
+        "frames/4294967295/frame.json",
+        "frames/4294967295/layouts/4294967295/layout.json",
+        "frames/4294967295/layouts/4294967295/nails.json",
+        "images/0/image.json",
+        "images/0/source.jpg",
+        "images/0/thumb.png",
+        "images/1/image.json",
+        "images/1/source.png",
+        "images/1/target.png",
+        "images/1/thumb.png",
+        "images/2/image.json",
+        "images/2/thumb.png",
+        "images/3/image.json",
+        "images/3/source.webp",
+        "images/3/thumb.png",
+        "images/4/image.json",
+        "images/4/source.png",
+        "images/4/thumb.png",
+        "images/5/image.json",
+        "images/5/source.png",
+        "images/5/thumb.png",
+        "images/6/image.json",
+        "images/6/source.png",
+        "images/6/thumb.png",
+        "images/4294967295/image.json",
+        "images/4294967295/source.png",
+        "images/4294967295/target.png",
+        "images/4294967295/thumb.png",
+        "results/0/result.json",
+        "results/0/sequence.bin",
+        "results/0/thumb.png",
+        "results/0/settings.json",
+        "results/1/result.json",
+        "results/1/sequence.bin",
+        "results/1/thumb.png",
+        "results/1/settings.json",
+        "results/2/result.json",
+        "results/2/sequence.bin",
+        "results/2/thumb.png",
+        "results/3/result.json",
+        "results/3/sequence.bin",
+        "results/3/thumb.png",
+        "results/3/settings.json",
+        "results/4/result.json",
+        "results/4/sequence.bin",
+        "results/4/thumb.png",
+        "results/4/settings.json",
+        "results/5/result.json",
+        "results/5/sequence.bin",
+        "results/5/thumb.png",
+        "results/5/settings.json",
+        "results/6/result.json",
+        "results/6/sequence.bin",
+        "results/6/thumb.png",
+        "results/6/settings.json",
+        "results/7/result.json",
+        "results/7/sequence.bin",
+        "results/7/thumb.png",
+        "results/7/settings.json",
+        "results/8/result.json",
+        "results/8/sequence.bin",
+        "results/8/thumb.png",
+        "results/8/settings.json",
+        "results/9/result.json",
+        "results/9/sequence.bin",
+        "results/9/thumb.png",
+        "results/9/settings.json",
+        "results/10/result.json",
+        "results/10/sequence.bin",
+        "results/10/thumb.png",
+        "results/10/settings.json",
+        "results/4294967295/result.json",
+        "results/4294967295/sequence.bin",
+        "results/4294967295/thumb.png",
+        "results/4294967295/settings.json",
+        "x-loomora/jobs.json"
+      ],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 857,
+          "sha256": "8d0f286f0263e8e6f455ae8e2639a3842e2fd774dff96d82ba50f0387cc16edd",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "Living room",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 0, "layouts": 0, "images": 0, "spools": 0, "results": 0},
+            "next_id": {"frame": 1, "layout": 1, "image": 1, "spool": 1, "result": 1},
+            "order": {"frames": [], "layouts": [], "images": [], "spools": [], "results": []},
+            "required_features": [],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        },
+        "spools.json": {
+          "compare": "json",
+          "size": 13,
+          "sha256": "4b9ff0b2e0aa8bb89da696bcfe2342fd47ab836b22b3d51fae4f3210dc373572",
+          "json": {"spools": []}
+        }
+      }
+    },
+    "light": {
+      "description": "light profile: no source or target image, no settings, no mesh source or construction, no UV section, no jobs.json; unknown extension entries are kept",
+      "remove": [
+        "frames/11/mesh-source.stl",
+        "images/0/source.jpg",
+        "images/1/source.png",
+        "images/1/target.png",
+        "images/3/source.webp",
+        "images/4/source.png",
+        "images/5/source.png",
+        "images/6/source.png",
+        "images/4294967295/source.png",
+        "images/4294967295/target.png",
+        "results/0/settings.json",
+        "results/1/settings.json",
+        "results/3/settings.json",
+        "results/4/settings.json",
+        "results/5/settings.json",
+        "results/6/settings.json",
+        "results/7/settings.json",
+        "results/8/settings.json",
+        "results/9/settings.json",
+        "results/10/settings.json",
+        "results/4294967295/settings.json",
+        "x-loomora/jobs.json"
+      ],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 12565,
+          "sha256": "1516df799cc0b2e372984a04778fc0ea5b2a98ccb761e1b8a4d26d9c00834d73",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "Living room",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
+            "profile": "light",
+            "editable": false,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        },
+        "frames/11/frame.json": {
+          "compare": "json",
+          "size": 520,
+          "sha256": "9c6e8714bf8bb5c0b6cff8d42fd35865c445655e420436e18e2fa2f324e11e97",
+          "json": {
+            "id": 11,
+            "name": "Frame 3d-typical",
+            "kind": "3d",
+            "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+            "background": "#ffffff",
+            "outline": {
+              "type": "rectangle",
+              "params": {"width_mm": 300, "height_mm": 200},
+              "polyline": [[-150, -100], [150, -100], [150, 100], [-150, 100]]
+            },
+            "exclusions": [],
+            "surface": "mesh",
+            "body": "solid",
+            "mesh": {
+              "vertices": 4,
+              "triangles": 4,
+              "watertight": true,
+              "manifold": true,
+              "has_uvs": false,
+              "has_normals": true,
+              "source": {"name": "model.stl", "sha256": "19985439d891371ea7d35c529ba2141560842362de486345a5929e7479f86f40"}
+            }
+          }
+        },
+        "frames/11/mesh.bin": {
+          "compare": "bytes",
+          "size": 176,
+          "sha256": "d09ba3554fc8214e8d74280d20d75670efc5c773933db1c8d53a3b7f899a8701",
+          "base64": "TE1NUwEBAAAEAAAAAAAAAAQAAAAAAAAAAADIQgAAyEIAAMhCAADIQgAAyMIAAMjCAADIwgAAyEIAAMjCAADIwgAAyMIAAMhCAAAAAAEAAAACAAAAAAAAAAMAAAABAAAAAAAAAAIAAAADAAAAAQAAAAMAAAACAAAANs0TPzbNEz82zRM/Ns0TPzbNE782zRO/Ns0TvzbNEz82zRO/Ns0TvzbNE782zRM/FIOHb0jIg7Q="
+        },
+        "frames/13/frame.json": {
+          "compare": "json",
+          "size": 1181,
+          "sha256": "1efd268f5e23c644ce15b84a994eb257fbc04052cabcde8d60514e3c7fdee686",
+          "json": {
+            "id": 13,
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            "kind": "3d",
+            "dimensions": {"width_mm": 100000, "height_mm": 100000, "depth_mm": 100000},
+            "background": "#FFFFFF",
+            "outline": {
+              "type": "circle",
+              "params": {"diameter_mm": 100000},
+              "polyline": [
+                [50000, 0],
+                [48296.291314, 12940.952255],
+                [43301.270189, 25000],
+                [35355.339059, 35355.339059],
+                [25000, 43301.270189],
+                [12940.952255, 48296.291314],
+                [0, 50000],
+                [-12940.952255, 48296.291314],
+                [-25000, 43301.270189],
+                [-35355.339059, 35355.339059],
+                [-43301.270189, 25000],
+                [-48296.291314, 12940.952255],
+                [-50000, 0],
+                [-48296.291314, -12940.952255],
+                [-43301.270189, -25000],
+                [-35355.339059, -35355.339059],
+                [-25000, -43301.270189],
+                [-12940.952255, -48296.291314],
+                [0, -50000],
+                [12940.952255, -48296.291314],
+                [25000, -43301.270189],
+                [35355.339059, -35355.339059],
+                [43301.270189, -25000],
+                [48296.291314, -12940.952255]
+              ]
+            },
+            "exclusions": [],
+            "surface": "primitive",
+            "body": "solid",
+            "mesh": {
+              "vertices": 162,
+              "triangles": 320,
+              "watertight": true,
+              "manifold": true,
+              "has_uvs": false,
+              "has_normals": true
+            }
+          }
+        },
+        "frames/16/frame.json": {
+          "compare": "json",
+          "size": 394,
+          "sha256": "713665211ec8dc95836ed18c20685363becbe3b867b30c22cf2843a8a79ffd48",
+          "json": {
+            "id": 16,
+            "name": "Frame 3d-csg",
+            "kind": "3d",
+            "dimensions": {"width_mm": 300, "height_mm": 200, "depth_mm": 100},
+            "background": "#99aa66",
+            "outline": {
+              "type": "rectangle",
+              "params": {"width_mm": 300, "height_mm": 200},
+              "polyline": [[-150, -100], [150, -100], [150, 100], [-150, 100]]
+            },
+            "exclusions": [],
+            "surface": "csg",
+            "body": "solid",
+            "mesh": {"vertices": 4, "triangles": 4, "watertight": true, "manifold": true, "has_normals": false}
+          }
+        },
+        "images/0/image.json": {
+          "compare": "json",
+          "size": 123,
+          "sha256": "6eeea3325965c78c0d82e04a4797a8710401aaf4c5927987e70d7c189ece4068",
+          "json": {
+            "id": 0,
+            "name": "",
+            "color_mode": "bw",
+            "shape": "circle",
+            "width_px": 1,
+            "height_px": 1,
+            "thumbnail": {"entry": "images/0/thumb.png"}
+          }
+        },
+        "images/1/image.json": {
+          "compare": "json",
+          "size": 164,
+          "sha256": "3de5b594d4a7e3fca0f51f2ecf385d75a3ced7cb6e15725c29e20f28dfeb4eee",
+          "json": {
+            "id": 1,
+            "name": "Picture",
+            "color_mode": "gray",
+            "shape": "landscape",
+            "width_px": 64,
+            "height_px": 48,
+            "thumbnail": {"entry": "images/1/thumb.png", "format": "png", "size": 3188}
+          }
+        },
+        "images/3/image.json": {
+          "compare": "json",
+          "size": 147,
+          "sha256": "0237ebdcd248791cf70a6ba1c46aea93e9332cfc28a76ab87a529fbf082a8a22",
+          "json": {
+            "id": 3,
+            "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+            "color_mode": "color",
+            "shape": "square",
+            "width_px": 1,
+            "height_px": 1,
+            "thumbnail": {"entry": "images/3/thumb.png"}
+          }
+        },
+        "images/4/image.json": {
+          "compare": "json",
+          "size": 155,
+          "sha256": "04acf881436551f70e7ca77964686e90a7040828de2093dd214c30fbdf991a09",
+          "json": {
+            "id": 4,
+            "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+            "color_mode": "gray",
+            "shape": "landscape",
+            "width_px": 16,
+            "height_px": 16,
+            "thumbnail": {"entry": "images/4/thumb.png"}
+          }
+        },
+        "images/5/image.json": {
+          "compare": "json",
+          "size": 139,
+          "sha256": "7414a2bc9b9c588363234fa4076a7c7a2ba7b051fcda75dbfd9877dcc99b81e0",
+          "json": {
+            "id": 5,
+            "name": "  padded  text  ",
+            "color_mode": "bw",
+            "shape": "circle",
+            "width_px": 8,
+            "height_px": 8,
+            "thumbnail": {"entry": "images/5/thumb.png"}
+          }
+        },
+        "images/6/image.json": {
+          "compare": "json",
+          "size": 384,
+          "sha256": "91a84e3c2848d2037d4cf1adaa2f622c9dfb52b34ae9a4c927af97eb560e7237",
+          "json": {
+            "id": 6,
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            "color_mode": "color",
+            "shape": "portrait",
+            "width_px": 8,
+            "height_px": 8,
+            "thumbnail": {"entry": "images/6/thumb.png"}
+          }
+        },
+        "images/4294967295/image.json": {
+          "compare": "json",
+          "size": 430,
+          "sha256": "fe000ad2f4c6e88ea960bb84c7224ad25ccd7910633403103baddd14d68d601c",
+          "json": {
+            "id": 4294967295,
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            "color_mode": "color",
+            "shape": "free",
+            "width_px": 160,
+            "height_px": 160,
+            "thumbnail": {"entry": "images/4294967295/thumb.png", "format": "png", "size": 16580}
+          }
+        },
+        "results/0/result.json": {
+          "compare": "json",
+          "size": 208,
+          "sha256": "5e04868f041a8b91c1f8e0ba6711b7247b9953d853f72e6fb33f9a154e2fac28",
+          "json": {
+            "id": 0,
+            "name": "",
+            "created_at": "1970-01-01T00:00:00Z",
+            "frame": 0,
+            "layout": 0,
+            "images": [{"image": 0}],
+            "spools": [{"spool": 0, "length_mm": 0.001}],
+            "steps": 0,
+            "levels": false,
+            "thumbnail": {"entry": "results/0/thumb.png"}
+          }
+        },
+        "results/1/result.json": {
+          "compare": "json",
+          "size": 279,
+          "sha256": "b07dabbd41e62f2be50126d27667574ada6f48c57e5b5c083da72233cfdf53d2",
+          "json": {
+            "id": 1,
+            "name": "Result typical",
+            "created_at": "2026-11-17T09:30:00Z",
+            "frame": 1,
+            "layout": 1,
+            "images": [{"image": 1}],
+            "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
+            "steps": 12,
+            "levels": false,
+            "thumbnail": {"entry": "results/1/thumb.png", "format": "png", "size": 1124}
+          }
+        },
+        "results/3/result.json": {
+          "compare": "json",
+          "size": 229,
+          "sha256": "646d1bd81c71721db3f36d8fd30736d5697774c5d718b8c80f2b68f342de4b1f",
+          "json": {
+            "id": 3,
+            "name": "Cafe\u0301 re\u0301sume\u0301 A\u030a",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 3,
+            "layout": 3,
+            "images": [{"image": 3}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "thumbnail": {"entry": "results/3/thumb.png"}
+          }
+        },
+        "results/4/result.json": {
+          "compare": "json",
+          "size": 233,
+          "sha256": "1cf560f77038d5761ae5116e0fefeb153965df4f76482f187d1eb853c1a2d296",
+          "json": {
+            "id": 4,
+            "name": "Loom \ud83e\uddf5 \ud83e\uddf6 weave \ud83e\uddf5",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 4,
+            "layout": 4,
+            "images": [{"image": 4}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "thumbnail": {"entry": "results/4/thumb.png"}
+          }
+        },
+        "results/5/result.json": {
+          "compare": "json",
+          "size": 224,
+          "sha256": "02387cbd79a73f365aea63e7e2b713f9b8e953ca257f6d004d33377a79911fa5",
+          "json": {
+            "id": 5,
+            "name": "  padded  text  ",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 5,
+            "layout": 5,
+            "images": [{"image": 5}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "thumbnail": {"entry": "results/5/thumb.png"}
+          }
+        },
+        "results/6/result.json": {
+          "compare": "json",
+          "size": 464,
+          "sha256": "67aae79e5ee78772917d39a90040f42ab01bd4e8dca17aa898b72c6800c04aae",
+          "json": {
+            "id": 6,
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 6,
+            "layout": 6,
+            "images": [{"image": 6}],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "thumbnail": {"entry": "results/6/thumb.png"}
+          }
+        },
+        "results/7/result.json": {
+          "compare": "json",
+          "size": 279,
+          "sha256": "dd393eb9420b603b28bd364e14e1aea05b0688bbc40abab22ab36a4febe07601",
+          "json": {
+            "id": 7,
+            "name": "Result levels",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 1,
+            "layout": 1,
+            "images": [{"image": 1}],
+            "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
+            "steps": 12,
+            "levels": true,
+            "thumbnail": {"entry": "results/7/thumb.png", "format": "png", "size": 1124}
+          }
+        },
+        "results/8/result.json": {
+          "compare": "json",
+          "size": 465,
+          "sha256": "02720b917933eeeb44c6335db57466199ae956b6847ab589a9a254d4145c5989",
+          "json": {
+            "id": 8,
+            "name": "Result view-typical",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 11,
+            "layout": 7,
+            "images": [
+              {
+                "image": 1,
+                "view": {
+                  "position": [0, 0, 500],
+                  "target": [0, 0, 0],
+                  "up": [0, 1, 0],
+                  "projection": "orthographic",
+                  "size": 400,
+                  "weight": 1
+                }
+              },
+              {
+                "image": 2,
+                "view": {
+                  "position": [0, 500, 500],
+                  "target": [0, 0, 0],
+                  "up": [0, 0, 1],
+                  "projection": "perspective",
+                  "fov_deg": 60,
+                  "weight": 0.5
+                }
+              }
+            ],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "thumbnail": {"entry": "results/8/thumb.png"}
+          }
+        },
+        "results/9/result.json": {
+          "compare": "json",
+          "size": 508,
+          "sha256": "cb086d5544fb539f19f7220058d007f566c1636017c637eb59ccba454a5af641",
+          "json": {
+            "id": 9,
+            "name": "Result view-min",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 11,
+            "layout": 7,
+            "images": [
+              {
+                "image": 0,
+                "view": {
+                  "position": [-100000, -100000, -100000],
+                  "target": [10, 20, 30],
+                  "up": [0.6, 0, 0.8],
+                  "projection": "orthographic",
+                  "size": 0.001,
+                  "weight": 0
+                }
+              },
+              {
+                "image": 1,
+                "view": {
+                  "position": [-100000, -100000, -100000],
+                  "target": [10, 20, 30],
+                  "up": [0.6, 0, 0.8],
+                  "projection": "perspective",
+                  "fov_deg": 0.001,
+                  "weight": 0
+                }
+              }
+            ],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "thumbnail": {"entry": "results/9/thumb.png"}
+          }
+        },
+        "results/10/result.json": {
+          "compare": "json",
+          "size": 534,
+          "sha256": "a271bcdf0a83b2ab4448bb49e9aed62b93b8284d776d1cd60d750cfde1d12a7c",
+          "json": {
+            "id": 10,
+            "name": "Result view-max",
+            "created_at": "2026-11-17T09:30:00.5Z",
+            "frame": 11,
+            "layout": 7,
+            "images": [
+              {
+                "image": 4294967295,
+                "view": {
+                  "position": [100000, 100000, 100000],
+                  "target": [-100, -200, -300],
+                  "up": [0, 0.6, 0.8],
+                  "projection": "orthographic",
+                  "size": 100000,
+                  "weight": 1000
+                }
+              },
+              {
+                "image": 1,
+                "view": {
+                  "position": [100000, 100000, 100000],
+                  "target": [-100, -200, -300],
+                  "up": [0, 0.6, 0.8],
+                  "projection": "perspective",
+                  "fov_deg": 179.999,
+                  "weight": 1000
+                }
+              }
+            ],
+            "spools": [{"spool": 1, "length_mm": 100}],
+            "steps": 3,
+            "levels": false,
+            "thumbnail": {"entry": "results/10/thumb.png"}
+          }
+        },
+        "results/4294967295/result.json": {
+          "compare": "json",
+          "size": 621,
+          "sha256": "f284cba11aa79537cf6e67f471e27712abdb6ec561f977b63c115cfc3532b5f3",
+          "json": {
+            "id": 4294967295,
+            "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+            "created_at": "9999-12-31T23:59:59.999999999Z",
+            "frame": 4294967295,
+            "layout": 4294967295,
+            "images": [{"image": 4294967295}],
+            "spools": [
+              {"spool": 4294967295, "length_mm": 1000000000},
+              {"spool": 1, "length_mm": 199999.5},
+              {"spool": 2, "length_mm": 5}
+            ],
+            "steps": 200,
+            "levels": false,
+            "thumbnail": {"entry": "results/4294967295/thumb.png", "format": "png", "size": 1124}
+          }
+        }
+      }
+    }
+  }
+}
