@@ -3052,7 +3052,7 @@
       }
     },
     "light": {
-      "description": "light profile: no source or target image, no settings, no mesh source or construction, no UV section, no jobs.json; unknown extension entries are kept",
+      "description": "light profile: no source or target image, no settings, no mesh source or construction, no UV section, no jobs.json, no unknown extension entry",
       "remove": [
         "frames/11/mesh-source.stl",
         "images/0/source.jpg",
@@ -3075,13 +3075,14 @@
         "results/9/settings.json",
         "results/10/settings.json",
         "results/4294967295/settings.json",
+        "x-acme/notes.txt",
         "x-loomora/jobs.json"
       ],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 12565,
-          "sha256": "1516df799cc0b2e372984a04778fc0ea5b2a98ccb761e1b8a4d26d9c00834d73",
+          "size": 12458,
+          "sha256": "441c5df599d57d580cfc6faef355fd88f03ce17e763a924b3b891deec9ed9a9a",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
