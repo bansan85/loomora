@@ -227,6 +227,13 @@ class ProjectEditor {
     // extension of `mesh-source.<ext>`. The frame must have a mesh. Never has dependents.
     void frame_set_attached_source(std::uint32_t frame, const std::string &name, const ByteSpan &data);
 
+    // ---- extension entries ---------------------------------------------------------------------
+    // Sets (`data.data` not null: the bytes, empty allowed) or removes (null) the archive entry `name`,
+    // which must be `x-<namespace>/<path>` and a valid archive entry name (LOOMORA_ERR_INVALID
+    // otherwise). Replaces an entry of the same name kept from the opened archive. Removing an entry
+    // that does not exist is not an error. Never has dependents.
+    void set_extension(const std::string &name, const ByteSpan &data);
+
     // ---- editing (dependency rules in the file comment) ---------------------------------------
     // What `operation` (kOpRemove, kOpChange) on an item would remove: layouts first, then results,
     // each in increasing identifier. NOT_FOUND for an unknown item, INVALID for an unknown operation.
@@ -268,6 +275,8 @@ class ProjectEditor {
     bool spools_kept() const { return spools_kept_; }
     // The entries of the old archive this version does not define, in their original order.
     const std::vector<std::string> &unknown_entries() const { return unknown_; }
+    // The extension entries set with set_extension (name -> bytes), written after the unknown entries.
+    const std::map<std::string, std::vector<std::uint8_t>> &extensions() const { return extensions_; }
     // The save-time rules the editor owns: a 3D frame whose surface is `mesh` has its mesh, a length
     // chosen for a spool is not above its available length (FormatError(LOOMORA_ERR_INVALID_ITEM)).
     void check_ready() const;
@@ -297,6 +306,7 @@ class ProjectEditor {
     std::shared_ptr<const ProjectReader> base_;
     bool spools_kept_ = false;
     std::vector<std::string> unknown_;
+    std::map<std::string, std::vector<std::uint8_t>> extensions_;
     model::Manifest manifest_;
     std::map<std::uint32_t, StagedFrame> frames_;
     std::map<std::uint32_t, StagedLayout> layouts_;
