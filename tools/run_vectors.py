@@ -752,11 +752,26 @@ class WindowsModernLauncher(Launcher):
             sum(1 for p in self.exe.parent.rglob("*") if p.is_file()),
             sum(p.stat().st_size for p in self.exe.parent.rglob("*") if p.is_file()))
 
-    @staticmethod
-    def _alive():
-        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + WINUI_EXE, "/NH"],
-                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout
-        return out.decode("oem", "replace").count(WINUI_EXE)
+    def _pids(self):
+        """The ids of the running processes started from the executable this run launches (the
+        scratch copy, unique to this run). A process with the same image name started from another
+        path (another worktree, another session, a developer) is not counted: only the executable
+        path is compared, case-insensitively, after resolving it."""
+        script = ("Get-CimInstance Win32_Process -Filter \"Name='%s'\" | ForEach-Object "
+                  "{ '{0}|{1}' -f $_.ProcessId, $_.ExecutablePath }" % WINUI_EXE)
+        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL).stdout.decode("utf-8", "replace")
+        mine = os.path.normcase(os.path.realpath(self.copy))
+        pids = []
+        for line in out.splitlines():
+            pid, _sep, path = line.strip().partition("|")
+            if pid.isdigit() and path and os.path.normcase(os.path.realpath(path)) == mine:
+                pids.append(int(pid))
+        return pids
+
+    def _alive(self):
+        return len(self._pids())
 
     def run(self, text, timeout):
         start = time.time()
@@ -768,8 +783,9 @@ class WindowsModernLauncher(Launcher):
                                  cwd=os.path.dirname(self.copy), stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, timeout=timeout)
         except subprocess.TimeoutExpired:
-            subprocess.run(["taskkill", "/F", "/IM", WINUI_EXE], stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
+            for pid in self._pids():  # only this run's processes, never another session's
+                subprocess.run(["taskkill", "/F", "/PID", str(pid)], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL)
             return RunResult(None, "", "", time.time() - start,
                              "timeout after %s s (the UI should exit by itself after 2 s)" % timeout)
         except OSError as e:
