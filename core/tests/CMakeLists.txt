@@ -151,7 +151,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # standard-library tool tools/pdf_check.py.
   target_compile_definitions(loomora_tests PRIVATE
     EXPORTS_PYTHON="${Python3_EXECUTABLE}"
-    EXPORTS_PDF_CHECK="${LOOMORA_TOOLS_DIR}/pdf_check.py")
+    EXPORTS_PDF_CHECK="${PROJECT_SOURCE_DIR}/tools/pdf_check.py")
 else()
   message(STATUS "Catch2 submodule not checked out (git submodule update --init): "
                  "loomora_tests is not defined")
