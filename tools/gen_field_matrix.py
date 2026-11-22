@@ -1152,7 +1152,8 @@ def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False
         if re_["settings"] is not None and not light:
             E[base + "settings.json"] = spec_json(copy.deepcopy(re_["settings"]))
     for name, data in model.unknown.items():
-        E[name] = spec_bytes(data)
+        if not light:           # a light export drops the entries this version does not define (spec 002)
+            E[name] = spec_bytes(data)
     if jobs is not None and not light and not empty:
         E["x-loomora/jobs.json"] = spec_json(jobs)
 
@@ -1213,7 +1214,7 @@ VARIANT_TEXT = {
     "jobs-empty": "jobs.json holds only its version",
     "empty": "no frame, image, spool or result: zero counts, next_id 1, no jobs.json",
     "light": "light profile: no source or target image, no settings, no mesh source or construction, no UV "
-             "section, no jobs.json; unknown extension entries are kept"}
+             "section, no jobs.json, no unknown extension entry"}
 
 
 def build_all():
