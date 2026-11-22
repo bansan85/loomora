@@ -1,9 +1,11 @@
-// The project commands of the person: New, Open, Save and Save as. They are shared by the Project page
+// The project commands of the person: New, Open, Save, Save as and Export. They are shared by the Project page
 // and the shell accelerators (Ctrl+N, Ctrl+O, Ctrl+S), so both do the same thing. Every command that
 // leaves the project asks about unsaved changes first (Session/UnsavedPrompt.cs), calls the session,
 // and shows a failure as a message with the reason, what stayed unchanged and the next step in the notice
 // bar (Prototype/Notice.cs). A failed or cancelled command leaves the previous project as it was.
 // Source: specs/004-winui3-functional-ui/contracts/ui-session.md, "Session commands".
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -50,6 +52,102 @@ internal static class ProjectCommands
         if (session.IsBusy)
             return "Another operation is in progress.";
         return null;
+    }
+
+    // Why Export does nothing now; null when it can run. An export is made from the saved file, so a project
+    // with no file yet or with unsaved changes cannot be exported: Export stays disabled until Save or Save as
+    // has run (the person is told which one), instead of offering a second Save inside the export.
+    public static string? ExportDisabledReason()
+    {
+        ProjectSession session = Session;
+        if (!session.HasProject)
+            return "There is no project to export. Create or open a project first.";
+        if (session.IsBusy)
+            return "Another operation is in progress.";
+        if (session.Path == null)
+            return "This project has not been saved yet, and an export is made from the saved file. " +
+                   "Use Save as first.";
+        if (session.IsDirty)
+            return "The project has unsaved changes, and an export is made from the saved file. Save first.";
+        return null;
+    }
+
+    // The outcome of one Export command that reached the session: its result and the destination file.
+    internal sealed record ExportRun(SessionResult Result, string Path, ExportProfile Profile, int ResultCount);
+
+    // Export: the picker for the destination, then the session export with the profile and the results
+    // (null: every result). The outcome is shown in the notice bar: one line on success (the warnings are
+    // counted there and listed by the caller in the report area), the error message of the application on a
+    // failure or a refusal (for example the destination is the file of the open project). Returns null when
+    // nothing ran (not available, one command already running, or the picker was cancelled).
+    public static async Task<ExportRun?> ExportAsync(ExportProfile profile, IReadOnlyList<uint>? resultIds)
+    {
+        if (running)
+            return null;
+        string? reason = ExportDisabledReason();
+        if (reason != null)
+        {
+            ShellWindow.Current?.Notify("Export is not available. " + reason);
+            return null;
+        }
+        running = true;
+        try
+        {
+            string suggested = UnsavedPrompt.SuggestedFileName(Session.Title) +
+                               (profile == ExportProfile.Light ? "-light" : "-copy");
+            string? path = await Pickers.PickSaveFileAsync(Handle(), suggested, "Loomora project", ".loomora");
+            if (path == null)
+                return null; // a cancelled picker is not an error
+            SessionResult result = await Session.ExportAsync(path, profile, resultIds);
+            int count = resultIds?.Count ?? Session.Items(Native.KindResult).Count;
+            ShellWindow.Current?.Notify(ExportText(result, path, profile, count));
+            return new ExportRun(result, path, profile, count);
+        }
+        finally
+        {
+            running = false;
+        }
+    }
+
+    // The notice-bar text of an export: a success in one line (with the count of warnings), a cancellation as
+    // a plain notice, a failure or a refusal as the error message (reason, what stayed unchanged, next step).
+    public static string ExportText(SessionResult result, string path, ExportProfile profile, int resultCount)
+    {
+        string name = "\"" + Path.GetFileName(path) + "\"";
+        if (result.Cancelled)
+            return "Export to " + name + " cancelled. " + result.Unchanged + " Export again when you are ready.";
+        if (!result.Succeeded)
+            return Notice.ErrorText("Export to " + name, result.Reason, result.Unchanged, ExportNextStep(result.Code));
+        int warnings = result.Issues.Count(issue => !issue.IsError);
+        string text = "Project exported to " + name + " with the " + (profile == ExportProfile.Light ? "light" : "full") +
+                      " profile and " + resultCount.ToString(CultureInfo.InvariantCulture) +
+                      (resultCount == 1 ? " result" : " results");
+        if (warnings == 0)
+            return text + ".";
+        return text + ", with " + warnings.ToString(CultureInfo.InvariantCulture) +
+               (warnings == 1 ? " warning" : " warnings") + " (listed in the report on the Project page).";
+    }
+
+    // The next step after a failed or refused export, by cause.
+    private static string ExportNextStep(int code)
+    {
+        switch (code)
+        {
+            case Native.ErrReadOnlyProject:
+                return "Choose the light profile: a light project cannot be exported as a full project.";
+            case Native.ErrIo:
+                return "Check that the folder exists, is not read-only and has enough free space, then export " +
+                       "again, or choose another file.";
+            case Native.ErrNoMemory:
+            case Native.ErrTooLargeForPlatform:
+                return "Close other applications or export fewer results, then try again.";
+            case ProjectSession.ErrFolderNotFound:
+                return "Choose a destination in a folder that exists.";
+            case ProjectSession.ErrFileInUse:
+                return "Close the other program that uses the file, or choose another file.";
+            default:
+                return "Change the options or the destination, then export again.";
+        }
     }
 
     // New: asks about unsaved changes, then makes an empty project, unsaved until Save as.

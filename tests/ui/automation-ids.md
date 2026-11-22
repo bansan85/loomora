@@ -74,14 +74,17 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 | Button "Save" | `project.save-button` | Button | Save |
 | Button "Save as" | `project.save-as-button` | Button | Save as |
 | InfoBar `SavedBar` | `project.saved-notice` | Group | Saved notice |
-| Expander "Save as options" | `project.save-as-options-section` | Group | Save as options |
+| Expander "Export options" | `project.save-as-options-section` | Group | Export options (the id keeps its first name) |
 | RadioButtons "Save as profile" | `project.save-as-profile-group` | Group | Save as profile |
 | RadioButton "Full profile" | `project.full-profile-radio` | RadioButton | Full profile |
 | RadioButton "Light profile" | `project.light-profile-radio` | RadioButton | Light profile |
 | RadioButtons "Results to save" | `project.results-to-save-group` | Group | Results to save |
 | RadioButton "All results" | `project.all-results-radio` | RadioButton | All results (added) |
 | RadioButton "Selected results" | `project.selected-results-radio` | RadioButton | Selected results (added) |
-| CheckBox `Result1Check` | `project.result1-check` | CheckBox | Include Result 1 |
+| TextBlock `NoResultsText` | `project.no-results-text` | Text | The project has no result to export. (shown with Selected results when the project has none) |
+| CheckBox (one per result, built by the page) | `project.result<N>-check`, N the result id as the matrix names it (`project.result1-check`, `project.result7-check`) | CheckBox | Include Result <N> (shown with Selected results; its content is "Result <N>: <M> lines") |
+| Button `ExportButton` | `project.export-button` | Button | Export (disabled, with the reason as help text, while the project has no saved file, has unsaved changes or the session is busy) |
+| TextBlock `ExportHint` | `project.export-hint-text` | Text | the reason Export is disabled (empty when it can run) |
 
 ## Images (`images.`)
 
