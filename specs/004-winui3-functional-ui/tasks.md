@@ -143,7 +143,7 @@ Backend `core/` (headers `core/include/`, modules `core/src/<module>/`, tests `c
 
 ### Implementation
 
-- [ ] T046 [US3] Implement Export in `Session/ProjectSession.cs` with `loomora_project_export_path` (profile, `result_ids`, `modified_at` from `Clock`, worker thread, progress, Cancel); a full export from a light project is refused with the backend message
+- [x] T046 [US3] Implement Export in `Session/ProjectSession.cs` with `loomora_project_export_path` (profile, `result_ids`, `modified_at` from `Clock`, worker thread, progress, Cancel); a full export from a light project is refused with the backend message
 - [ ] T047 [US3] Bind the Save as / Export options of `Prototype/Pages/ProjectPage.xaml(.cs)` (profile radio, "All results" / "Selected results" with the real result list, destination picker) to `ExportAsync`; show the validation warnings after success
 
 **Checkpoint**: every export combination validates and holds the expected items.
