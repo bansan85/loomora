@@ -28,6 +28,11 @@ int loomora_header_c89_check(void) {
     loomora_mesh_info mesh;
     int64_t n;
     int32_t severity = 0;
+    uint8_t pixel[4];
+    int32_t image_type = 0;
+    int32_t image_mode = 0;
+    int32_t image_width = 0;
+    int32_t image_height = 0;
     int32_t item_kind = 0;
     uint32_t item_id = 0;
     size_t shape_count = 0;
@@ -105,6 +110,22 @@ int loomora_header_c89_check(void) {
         return 14;
     if (loomora_shape_frame_json(0, 0, 0) != LOOMORA_ERR_INVALID)
         return 15;
+    /* The image operations: declared, callable, and the null pointer refused. */
+    pixel[0] = pixel[1] = pixel[2] = pixel[3] = 255;
+    if (LOOMORA_IMAGE_ADJ_GRAYSCALE != 1 || LOOMORA_IMAGE_ADJ_THRESHOLD != 2 || LOOMORA_IMAGE_ADJ_INVERT != 4 ||
+        LOOMORA_IMAGE_FLIP_H != 1 || LOOMORA_IMAGE_FLIP_V != 2 || LOOMORA_IMAGE_MASK_CIRCLE != 4)
+        return 16;
+    if (loomora_image_adjust(pixel, 1, 1, 0.0, 0.0, 1.0, 0.0, 128, 0u, 0, 0, 0, 0) != 4)
+        return 17;
+    if (loomora_image_adjust(0, 1, 1, 0.0, 0.0, 1.0, 0.0, 128, 0u, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 18;
+    if (loomora_image_crop_rotate(pixel, 1, 1, 0u, 90.0, 0, 0, 0, 0, &image_width, &image_height, 0, 0) != 4)
+        return 19;
+    if (loomora_image_thumbnail(pixel, 1, 1, 256, &image_width, &image_height, 0, 0) != 4)
+        return 20;
+    if (loomora_image_detect(pixel, 1, 1, &image_type, &image_mode) != 0 ||
+        image_type != LOOMORA_IMAGE_TYPE_SOLID_SHAPES || image_mode != LOOMORA_IMAGE_MODE_GRAY)
+        return 21;
     loomora_project_close(0);
     loomora_report_free(0);
     return loomora_abi_version() == 1u ? 0 : 5;
