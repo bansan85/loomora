@@ -1,15 +1,22 @@
 // Edits of a picture, as chosen in the editor window. Import edits are baked into the imported picture;
 // job edits (fit to the support and adjustments) belong to one computation and never change the picture.
+// The frame and the position are in stage pixels: the frame's left and top are relative to the centre of the stage,
+// and the picture's move is relative to its centred place.
 using System.Collections.Generic;
 
 namespace Loomora.WinUI.Prototype;
 
 internal sealed record ImageEdit(
-    int QuarterTurns = 0,
+    double Rotation = 0,
     bool FlipHorizontal = false,
     bool FlipVertical = false,
     double Zoom = 100,
-    string Crop = "Free",
+    double PanX = 0,
+    double PanY = 0,
+    double FrameLeft = -150,
+    double FrameTop = -100,
+    double FrameWidth = 300,
+    double FrameHeight = 200,
     string Fit = "Rectangular",
     string Centring = "Centre on the subject",
     double Brightness = 0,
@@ -22,22 +29,28 @@ internal sealed record ImageEdit(
 {
     public static readonly ImageEdit None = new ImageEdit();
 
+    // The frame of the import editor as it starts: 300 × 200 px, centred.
+    public const double DefaultFrameWidth = 300;
+    public const double DefaultFrameHeight = 200;
+
     // Short sentence of what was changed, for the job summary: "rotated 90°, circular fit", or "as imported".
     public string Summary
     {
         get
         {
             List<string> parts = new List<string>();
-            if (QuarterTurns != 0)
-                parts.Add("rotated " + (QuarterTurns * 90) + "°");
+            if (Rotation != 0)
+                parts.Add("rotated " + Rotation.ToString("0.#") + "°");
             if (FlipHorizontal)
                 parts.Add("mirrored horizontally");
             if (FlipVertical)
                 parts.Add("mirrored vertically");
             if (Zoom != 100)
                 parts.Add("zoom " + Zoom.ToString("0") + " %");
-            if (Crop == "Square")
-                parts.Add("square crop");
+            if (PanX != 0 || PanY != 0)
+                parts.Add("moved");
+            if (FrameWidth != DefaultFrameWidth || FrameHeight != DefaultFrameHeight)
+                parts.Add("crop " + FrameWidth.ToString("0") + " × " + FrameHeight.ToString("0") + " px");
             if (Fit == "Circular")
                 parts.Add("circular fit");
             if (Centring != "Centre on the subject")

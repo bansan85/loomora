@@ -11,6 +11,11 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
+        <!-- One line of the validation report. -->
+        <DataTemplate x:Key="ReportItemTemplate">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        </DataTemplate>
+
         <!-- Recent project: a 48 px thumbnail of its drawing (a placeholder, since no picture file is read in this prototype). -->
         <DataTemplate x:Key="RecentItemTemplate">
             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -31,14 +36,19 @@
                      Message="Sample data, not your project"
                      AutomationProperties.Name="Sample data notice" />
 
+            <InfoBar x:Name="UnsavedBar" Severity="Warning" IsOpen="False" IsClosable="False"
+                     Message="Unsaved changes"
+                     AutomationProperties.Name="Unsaved changes notice" />
+
             <!-- Start: a new project, or a project file from this device or received from another one. -->
             <StackPanel Spacing="16">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="New project" Style="{StaticResource AccentButtonStyle}"
+                    <Button Content="New project" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                            Click="NewProject_Click"
                             AutomationProperties.Name="New project"
                             AutomationProperties.AcceleratorKey="Ctrl+N"
                             ToolTipService.ToolTip="New project (Ctrl+N)" />
-                    <Button Content="Open project…"
+                    <Button Content="Open project…" Tag="window" Click="OpenProject_Click"
                             AutomationProperties.Name="Open project"
                             AutomationProperties.AcceleratorKey="Ctrl+O"
                             AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
@@ -58,20 +68,56 @@
                 </StackPanel>
             </StackPanel>
 
+            <!-- Validation report: hidden until a project is opened. Sample data only: nothing is checked. -->
+            <Border x:Name="ReportPanel" Visibility="Collapsed" Padding="16" CornerRadius="4"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                    AutomationProperties.Name="Validation report">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="Validation report" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+
+                    <TextBlock Text="Errors" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level3" />
+                    <ItemsControl x:Name="ErrorsList" ItemTemplate="{StaticResource ReportItemTemplate}" />
+                    <TextBlock x:Name="ErrorsNone" Text="None" Style="{StaticResource Lead}" />
+
+                    <TextBlock Text="Warnings" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level3" />
+                    <ItemsControl x:Name="WarningsList" ItemTemplate="{StaticResource ReportItemTemplate}" />
+                    <TextBlock x:Name="WarningsNone" Text="None" Style="{StaticResource Lead}" />
+
+                    <TextBlock Text="Notes" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level3" />
+                    <ItemsControl x:Name="NotesList" ItemTemplate="{StaticResource ReportItemTemplate}" />
+                    <TextBlock x:Name="NotesNone" Text="None" Style="{StaticResource Lead}" />
+
+                    <Button Content="Close report" Tag="window" Click="CloseReport_Click"
+                            HorizontalAlignment="Left" AutomationProperties.Name="Close report" />
+                </StackPanel>
+            </Border>
+
             <!-- Current project: Save writes back to its file; Save as… writes a copy with the options below. -->
             <StackPanel Spacing="12">
                 <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
+                <TextBox x:Name="TitleBox" Header="Project title" AutomationProperties.Name="Project title"
+                         MaxWidth="480" HorizontalAlignment="Left" TextChanged="TitleBox_TextChanged" />
                 <TextBlock x:Name="SummaryText" Style="{ThemeResource BodyTextBlockStyle}"
                            TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Save" Style="{StaticResource AccentButtonStyle}"
+                    <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                            Click="Save_Click"
                             AutomationProperties.Name="Save"
                             AutomationProperties.AcceleratorKey="Ctrl+S"
                             ToolTipService.ToolTip="Save (Ctrl+S)" />
-                    <Button Content="Save as…" AutomationProperties.Name="Save as"
+                    <Button Content="Save as…" Tag="window" Click="Save_Click"
+                            AutomationProperties.Name="Save as"
                             AutomationProperties.HelpText="Saves a copy of the project with the profile and results set in the options below." />
                 </StackPanel>
+                <InfoBar x:Name="SavedBar" Severity="Informational" IsOpen="False" IsClosable="True"
+                         Message="Saved (prototype: nothing is written)"
+                         AutomationProperties.Name="Saved notice" />
 
                 <Expander Header="Save as options" HorizontalAlignment="Stretch"
                           AutomationProperties.Name="Save as options">

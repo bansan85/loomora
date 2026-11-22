@@ -35,7 +35,7 @@
             <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
                      Message="Sample data, not your project" />
 
-            <ListView x:Name="ImageList" SelectionMode="None"
+            <ListView x:Name="ImageList" SelectionMode="Single"
                       ItemTemplate="{StaticResource ImageItemTemplate}"
                       AutomationProperties.Name="Images of the project"
                       AutomationProperties.HelpText="The pictures the computations can use.">
@@ -47,8 +47,9 @@
                         Click="ImportImage_Click"
                         AutomationProperties.Name="Import image"
                         AutomationProperties.HelpText="Opens the editor first. The picture joins the project once you confirm." />
-                <Button Content="Remove image" Tag="confirm" AutomationProperties.Name="Remove image"
-                        AutomationProperties.HelpText="Asks for confirmation first." />
+                <Button x:Name="RemoveImageButton" Content="Remove image" Tag="window" IsEnabled="False"
+                        Click="RemoveImage_Click" AutomationProperties.Name="Remove image"
+                        AutomationProperties.HelpText="Removes the selected image. Asks for confirmation when results use it." />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

@@ -62,11 +62,11 @@ internal sealed record LayoutRow(
 
     public string Summary => Shape + ", " + Count + " nails";
 
-    // Outline of the shape, for the thumbnails.
-    public PointCollection? Outline => ShapeOutline.Points(Shape, FrameMm, FrameMm, 48);
-
-    // The nails in the frame, for the thumbnails (the same drawing as the layout preview).
-    public Geometry? NailDots => Previews.NailDots(FrameMm, FrameMm, Nails, 48);
+    // The thumbnail of the layout: its nails as dots in the frame (the same drawing as the layout preview). A layout
+    // without nails shows dots along its outline, so that the shape is still drawn.
+    public Geometry Thumbnail => Nails.Count > 0
+        ? Previews.NailDots(FrameMm, FrameMm, Nails, 48)
+        : Previews.OutlineDots(Shape, FrameMm, FrameMm, 48);
 }
 
 // A path of the project: a computed result, followed in the workshop from step 1 up to Steps.

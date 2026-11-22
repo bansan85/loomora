@@ -1,10 +1,13 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
 using System;
 using System.Collections.Generic;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Storage.Streams;
 using Windows.System;
 
 namespace Loomora.WinUI.Prototype;
@@ -18,17 +21,81 @@ public sealed partial class ShellWindow : Window
     // Raised when the theme changes, so that the open secondary windows follow it.
     public static event Action<ElementTheme>? ThemeChanged;
 
+    // The Spools icon: the same drawing as the spool of the Spools page (SpoolIcon.xaml), as an SVG loaded from memory
+    // (the app is unpackaged: no Assets folder). The thread is transparent, with vertical lines for the wound string.
+    // Mid-grey instead of the theme colour, so it reads on both themes. Drawn on the 16 px grid: the strokes sit on
+    // whole pixels, so the lines stay sharp at the size of the navigation icons.
+    private const string SpoolSvg =
+        "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'>" +
+        "<rect x='0' y='1' width='2' height='14' fill='#555555'/>" +
+        "<rect x='14' y='1' width='2' height='14' fill='#555555'/>" +
+        "<rect x='2.5' y='4.5' width='11' height='7' fill='none' stroke='#555555' stroke-width='1'/>" +
+        "<path d='M5.5 4.5V11.5M8.5 4.5V11.5M11.5 4.5V11.5' stroke='#555555' stroke-width='1'/>" +
+        "</svg>";
+
     public ShellWindow()
     {
         InitializeComponent();
         Current = this;
-        Title = "Loomora";
+        _ = LoadSpoolIconAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
         AddAccelerator(VirtualKey.N, "New project");
         AddAccelerator(VirtualKey.O, "Open project");
         AddAccelerator(VirtualKey.S, "Save project");
         AddAccelerator(VirtualKey.P, "Print");
         Nav.SelectedItem = ProjectItem;
+        ProjectState.Changed += ProjectState_Changed;
+        AppWindow.Closing += AppWindow_Closing;
+        UpdateTitle();
+    }
+
+    // Loads the SVG of the Spools icon from a memory stream.
+    private async System.Threading.Tasks.Task LoadSpoolIconAsync()
+    {
+        using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
+        using (DataWriter writer = new DataWriter(stream.GetOutputStreamAt(0)))
+        {
+            writer.WriteString(SpoolSvg);
+            await writer.StoreAsync();
+            await writer.FlushAsync();
+            writer.DetachStream();
+        }
+        stream.Seek(0);
+        SvgImageSource source = new SvgImageSource();
+        await source.SetSourceAsync(stream);
+        SpoolsIcon.Source = source;
+    }
+
+    private void ProjectState_Changed(object? sender, EventArgs e)
+    {
+        UpdateTitle();
+    }
+
+    // Closing with unsaved changes asks first; Cancel keeps the window open.
+    private bool _closeConfirmed;
+    private bool _closeAsking;
+
+    private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_closeConfirmed || !ProjectState.IsDirty)
+            return;
+        args.Cancel = true;
+        if (_closeAsking)
+            return;
+        _closeAsking = true;
+        bool proceed = await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
+        _closeAsking = false;
+        if (proceed)
+        {
+            _closeConfirmed = true;
+            Close();
+        }
+    }
+
+    // Window title: "* Title — Loomora" while the project has unsaved changes, "Title — Loomora" otherwise.
+    private void UpdateTitle()
+    {
+        Title = (ProjectState.IsDirty ? "* " : "") + ProjectState.Title + " — Loomora";
     }
 
     public void Notify(string message)

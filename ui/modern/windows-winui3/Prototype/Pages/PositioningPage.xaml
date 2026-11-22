@@ -95,24 +95,6 @@
                 <ComboBox x:Name="PrinterBox" Header="Printer" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
                           Visibility="Collapsed" AutomationProperties.Name="Printer" />
 
-                <TextBox Header="Scale (%)" Text="100" Width="200" HorizontalAlignment="Left"
-                         AutomationProperties.Name="Scale in percent" />
-                <StackPanel Spacing="8">
-                    <CheckBox Content="Enlarge the template" AutomationProperties.Name="Enlarge the template"
-                              AutomationProperties.HelpText="Enlarges the template to fill the page." />
-                    <StackPanel Orientation="Horizontal" Spacing="16" Margin="30,0,0,0">
-                        <!-- Miniature: off, the template keeps its scale (a small square on the page); on, it fills the page. -->
-                        <Canvas Width="128" Height="56" AutomationProperties.Name="Miniature: enlarge the template">
-                            <Rectangle Canvas.Left="2" Canvas.Top="4" Width="40" Height="48" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
-                            <Rectangle Canvas.Left="12" Canvas.Top="18" Width="18" Height="18" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
-                            <Path Data="M 50 28 H 74 M 66 20 L 74 28 L 66 36" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1.5" />
-                            <Rectangle Canvas.Left="84" Canvas.Top="4" Width="40" Height="48" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
-                            <Rectangle Canvas.Left="87" Canvas.Top="7" Width="34" Height="42" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
-                        </Canvas>
-                        <TextBlock Text="Off: the template keeps the scale above, 100 % being the real size. On: it grows to fill the page."
-                                   Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="360" VerticalAlignment="Center" />
-                    </StackPanel>
-                </StackPanel>
                 <ComboBox Header="Tiling" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
                           AutomationProperties.Name="Tiling paper size"
                           AutomationProperties.HelpText="Paper size of each tile of the template.">

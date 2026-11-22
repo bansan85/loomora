@@ -26,15 +26,16 @@
                 <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop" />
                 <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin" />
                 <NavigationViewItem Content="Spools" Tag="spools">
-                    <!-- A spool: two flanges and the thread wound between them (20 × 20 units, follows the theme). -->
+                    <!-- A spool with a white thread: an SVG drawn in code (see ShellWindow.xaml.cs), since a PathIcon has one colour. -->
                     <NavigationViewItem.Icon>
-                        <PathIcon Data="M1 3H3V17H1Z M17 3H19V17H17Z M3 6H17V14H3Z" />
+                        <ImageIcon x:Name="SpoolsIcon" Width="16" Height="16" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
                 <NavigationViewItemHeader Content="Computation" />
                 <NavigationViewItem Content="Network" Tag="network" Icon="Globe" />
-                <NavigationViewItem Content="Computation" Tag="compute" Icon="Calculator" />
+                <NavigationViewItem Content="Compute nails" Tag="computenails" Icon="Pin" />
+                <NavigationViewItem Content="Compute path" Tag="compute" Icon="Calculator" />
 
                 <NavigationViewItemHeader Content="Realisation" />
                 <NavigationViewItem Content="Workshop" Tag="workshop" Icon="Play" />

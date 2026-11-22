@@ -175,7 +175,7 @@ The nails form a shape (outer contour). One or more **interior exclusion shapes*
 ```
 
 ### 3.2 Predefined shapes **[P0 for circle and rectangle]**
-Each shape is parameterizable (real dimensions in cm/mm, ratio, smoothing) and can be used as an outer contour **or** as a negative interior mask.
+Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used as an outer contour **or** as a negative interior mask.
 
 | Shape | Parameters |
 |---|---|

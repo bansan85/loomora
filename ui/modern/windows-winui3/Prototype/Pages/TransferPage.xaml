@@ -4,6 +4,19 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <Page.Resources>
+        <!-- A sample result: its name and its number of steps. -->
+        <DataTemplate x:Key="ResultItemTemplate">
+            <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="{Binding Steps}" Style="{StaticResource Hint}" />
+                    <TextBlock Text="steps" Style="{StaticResource Hint}" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
+
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
@@ -14,18 +27,40 @@
             <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
                      Message="Sample data, not your project" />
 
+            <RadioButtons x:Name="ProfileRadios" Header="Export profile" SelectedIndex="0"
+                          AutomationProperties.Name="Export profile"
+                          AutomationProperties.HelpText="The profile of the export over the local network. Bluetooth always uses Light.">
+                <RadioButtons.Items>
+                    <x:String>Light: read-only, for phones and small devices</x:String>
+                    <x:String>Full: everything, editable</x:String>
+                </RadioButtons.Items>
+            </RadioButtons>
+
+            <StackPanel Spacing="16">
+                <TextBlock Text="Results to send" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <ListView x:Name="ResultList" SelectionMode="Multiple"
+                          ItemTemplate="{StaticResource ResultItemTemplate}"
+                          AutomationProperties.Name="Results to send"
+                          AutomationProperties.HelpText="Select the results to send. The QR code, the pairing text and Bluetooth use this selection.">
+                    <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                </ListView>
+            </StackPanel>
+
             <StackPanel Spacing="16">
                 <TextBlock Text="Local network" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
                 <Border Width="180" Height="180" HorizontalAlignment="Left" Style="{StaticResource Card}"
                         AutomationProperties.Name="QR code placeholder"
                         AutomationProperties.HelpText="Placeholder for the QR code that pairs a device with the project.">
-                    <TextBlock Text="QR code placeholder" TextWrapping="Wrap" TextAlignment="Center"
+                    <TextBlock x:Name="QrText" Text="QR code placeholder" TextWrapping="Wrap" TextAlignment="Center"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                Style="{StaticResource Hint}" />
                 </Border>
                 <TextBlock Text="Pairing address: http://&lt;IP&gt;:&lt;PORT&gt;/project/&lt;TOKEN&gt;"
-                           Style="{StaticResource Hint}" />
+                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                <TextBlock x:Name="ResultsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                           AutomationProperties.Name="Results in the pairing" />
                 <TextBlock Text="Connected devices" Style="{ThemeResource BodyStrongTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level3" />
                 <ListView x:Name="ConnectedList" SelectionMode="Single"
@@ -37,6 +72,8 @@
 
             <Expander Header="Bluetooth" HorizontalAlignment="Stretch" AutomationProperties.Name="Bluetooth">
                 <StackPanel Spacing="16">
+                    <TextBlock Text="Bluetooth always uses the Light profile: the export profile above does not apply to it."
+                               Style="{StaticResource Hint}" TextWrapping="Wrap" />
                     <Button Content="Scan" AutomationProperties.Name="Scan for Bluetooth devices"
                             AutomationProperties.HelpText="Looks for Bluetooth devices nearby." HorizontalAlignment="Left" />
                     <ListView x:Name="BluetoothList" SelectionMode="Single"
@@ -44,8 +81,10 @@
                               AutomationProperties.HelpText="Bluetooth devices found by the scan.">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
-                    <Button Content="Send selected results" AutomationProperties.Name="Send selected results"
-                            AutomationProperties.HelpText="Sends the selected results to the selected device." HorizontalAlignment="Left" />
+                    <Button x:Name="SendButton" Content="Send selected results" Tag="window" IsEnabled="False"
+                            Click="SendSelected_Click" AutomationProperties.Name="Send selected results"
+                            AutomationProperties.HelpText="Sends the results selected above to the selected device, with the Light profile."
+                            HorizontalAlignment="Left" />
                     <ProgressBar Minimum="0" Maximum="100" Value="0"
                                  AutomationProperties.Name="Bluetooth transfer progress" />
                 </StackPanel>
