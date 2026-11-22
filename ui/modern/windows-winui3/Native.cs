@@ -435,4 +435,21 @@ internal static unsafe partial class Native
             return written == needed ? Encoding.UTF8.GetString(line) : null;
         }
     }
+
+    // Shape (loomora_shape.h): the outline of a support as a closed polyline, its validation by field, and the
+    // frame JSON of the editor. Every text is UTF-8 JSON; the results follow the usual buffer convention.
+    [LibraryImport(Library, EntryPoint = "loomora_shape_resolve")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ShapeResolve([MarshalAs(UnmanagedType.LPUTF8Str)] string jsonParams,
+                                             double* points, nuint capPoints, nuint* count);
+
+    [LibraryImport(Library, EntryPoint = "loomora_shape_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ShapeValidate([MarshalAs(UnmanagedType.LPUTF8Str)] string jsonParams,
+                                              out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_shape_frame_json")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ShapeFrameJson([MarshalAs(UnmanagedType.LPUTF8Str)] string jsonParams,
+                                                byte* buffer, nuint capacity);
 }

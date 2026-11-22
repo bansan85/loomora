@@ -33,5 +33,13 @@ extern "C" int loomora_header_cpp98_check(void) {
         return 2;
     if (loomora_uuid4_from_random(random16, uuid) != 0)
         return 3;
+    // The shape block (spec 004): declared and callable as C++98; a NULL text is LOOMORA_ERR_INVALID.
+    size_t shape_count = 0;
+    if (loomora_shape_resolve(0, 0, 0, &shape_count) != LOOMORA_ERR_INVALID)
+        return 5;
+    if (loomora_shape_validate(0, &report) != LOOMORA_ERR_INVALID)
+        return 6;
+    if (loomora_shape_frame_json(0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 7;
     return loomora_abi_version() == 1u ? 0 : 4;
 }
