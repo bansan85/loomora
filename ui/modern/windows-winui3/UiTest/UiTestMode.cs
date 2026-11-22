@@ -61,6 +61,12 @@ internal static class UiTestMode
     // it (a file of it must not show in the work directory's checks). Shared by the restarts.
     internal static string ApplicationDataFolder() => WorkDirectory().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + "-appdata";
 
+    // The environment variable that tells an application process of the run (the segment and the
+    // second instance of a `launch` step) the private application data folder of the run. It is also
+    // the key of the run: the second instance finds the first one through it, never a Loomora that a
+    // person is using.
+    internal const string AppDataVariable = "LOOMORA_UI_TEST_APPDATA";
+
     // The repository root: --repo, else the folder above tests/ (the scenario is in
     // tests/ui/scenarios), else the first folder above the program that has tools/gen_field_matrix.py.
     internal static string RepositoryRoot()

@@ -24,6 +24,8 @@ and its result lines are printed as they are (contracts/ui-test-mode.md):
   FAIL <scenario>/<step> <kind>.<field>: expected <x>, read <y>
   SKIP <scenario>/<step> <reason>
   summary: <n> checks, <p> passed, <f> failed, <s> skipped
+When a scenario lists a fixture (`files`) that the fixtures folder lacks, python tools/gen_ui_scenarios.py
+--fixtures <folder> --refgen <loomora_refgen of the build> writes them first (not committed).
 The work directory is emptied first (each run starts from nothing), and so is the private
 application data folder the program keeps next to it (<log-dir>/<name>/work-appdata).
 A scenario that could not be run properly adds a line of its own: a FAIL line when the program
@@ -35,8 +37,11 @@ timeout or crash, 2 on a usage error, when the executable is missing, when there
 run, or when a scenario reported a skip or an error (no interactive desktop, unreadable scenario).
 """
 import argparse
+import glob
+import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 
@@ -45,6 +50,7 @@ DEFAULT_SCENARIOS = os.path.join(REPOSITORY, "tests", "ui", "scenarios")
 DEFAULT_FIXTURES = os.path.join(REPOSITORY, "tests", "ui", "fixtures")
 DEFAULT_EXE = os.path.join(REPOSITORY, "build", "windows-modern", "net10-x64", "Loomora.WinUI.exe")
 DEFAULT_LOG_DIR = os.path.join(REPOSITORY, "build", "windows-modern", "ui-tests")
+FIXTURE_GENERATOR = os.path.join(REPOSITORY, "tools", "gen_ui_scenarios.py")
 
 PASS, FAIL, SKIP = 0, 1, 2
 
@@ -85,6 +91,57 @@ def find_scenarios(folder, names):
     return found, None
 
 
+def fixtures_of(path):
+    """The fixture paths (relative to the fixtures folder) the scenario lists in `files`."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            files = json.load(f).get("files", [])
+    except (OSError, ValueError, AttributeError):
+        return []  # an unreadable scenario is reported by the program itself
+    return [item if isinstance(item, str) else item.get("from", "") for item in files
+            if isinstance(item, (str, dict))]
+
+
+def find_refgen():
+    """The host program loomora_refgen of a build of this repository, or None."""
+    found = glob.glob(os.path.join(REPOSITORY, "build", "**", "loomora_refgen.exe"), recursive=True)
+    return sorted(found, key=os.path.getmtime)[-1] if found else None
+
+
+def ensure_fixtures(scenarios, fixtures):
+    """Writes the fixtures the scenarios need when any is missing (not committed, see
+    tools/gen_ui_scenarios.py). Returns a warning text when they could not be written, else None."""
+    missing = sorted({name for _, path in scenarios for name in fixtures_of(path)
+                      if name and not os.path.isfile(os.path.join(fixtures, name))})
+    if not missing:
+        return None
+    if not os.path.isfile(FIXTURE_GENERATOR):
+        return "fixtures missing (%s) and %s does not exist" % (", ".join(missing[:3]), FIXTURE_GENERATOR)
+    command = [sys.executable, FIXTURE_GENERATOR, "--fixtures", fixtures]
+    refgen = find_refgen()
+    if refgen:
+        command += ["--refgen", refgen]
+    done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if done.returncode != 0:
+        return "gen_ui_scenarios.py --fixtures failed (status %d): %s" % (
+            done.returncode, " / ".join(decode(done.stdout).strip().splitlines()[-1:]))
+    return None
+
+
+def remove_tree(folder):
+    """rmtree that also removes read-only files (a fixture such as errors/readonly.loomora)."""
+    def clear(function, path, _):
+        try:
+            os.chmod(path, stat.S_IWRITE)
+            function(path)
+        except OSError:
+            pass
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(folder, onexc=clear)
+    else:
+        shutil.rmtree(folder, onerror=clear)
+
+
 def decode(data):
     return data.decode("utf-8", errors="replace").replace("\r\n", "\n")
 
@@ -100,7 +157,7 @@ def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES):
     report = os.path.join(log_dir, name + ".report.txt")
     log = os.path.join(log_dir, name + ".log")
     for folder in (work, work + "-appdata"):
-        shutil.rmtree(folder, ignore_errors=True)  # a run starts from an empty work directory
+        remove_tree(folder)  # a run starts from an empty work directory
     os.makedirs(work, exist_ok=True)
     if os.path.exists(report):
         os.remove(report)  # a stale report must not pass for this run
@@ -178,6 +235,9 @@ def main(argv=None):
               "(python tools/build.py windows modern builds it)" % args.exe)
         return 2
 
+    warning = ensure_fixtures(scenarios, args.fixtures)
+    if warning:
+        print("run_ui_tests: warning: " + warning, file=sys.stderr)
     statuses = []
     for name, path in scenarios:
         status, lines = run_scenario(args.exe, name, path, args.log_dir, args.timeout, args.fixtures)
