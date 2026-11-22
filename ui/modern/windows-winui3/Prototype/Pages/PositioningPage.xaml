@@ -24,11 +24,13 @@
                 </StackPanel>
 
                 <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                         Message="Sample data, not your project" />
+                         Message="Sample data, not your project"
+                         AutomationProperties.AutomationId="positioning.sample-data-notice" />
 
                 <StackPanel Spacing="8">
                     <Button Style="{StaticResource Row}" Tag="window" Click="OpenTemplate_Click"
-                            AutomationProperties.Name="Nail template">
+                            AutomationProperties.Name="Nail template"
+                            AutomationProperties.AutomationId="positioning.nail-template-button">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -43,7 +45,8 @@
                         </Grid>
                     </Button>
                     <Button Style="{StaticResource Row}" Tag="window" Click="OpenNailFiles_Click"
-                            AutomationProperties.Name="Nail files">
+                            AutomationProperties.Name="Nail files"
+                            AutomationProperties.AutomationId="positioning.nail-files-button">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -58,7 +61,8 @@
                         </Grid>
                     </Button>
                     <Button Style="{StaticResource Row}" Tag="window" Click="OpenAr_Click"
-                            AutomationProperties.Name="Augmented reality">
+                            AutomationProperties.Name="Augmented reality"
+                            AutomationProperties.AutomationId="positioning.augmented-reality-button">
                         <Grid ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -79,7 +83,8 @@
             <StackPanel x:Name="TemplatePanel" Spacing="24" Visibility="Collapsed">
                 <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to Nail positioning"
-                        ToolTipService.ToolTip="Back to Nail positioning">
+                        ToolTipService.ToolTip="Back to Nail positioning"
+                        AutomationProperties.AutomationId="positioning.template-back-button">
                     <SymbolIcon Symbol="Back" />
                 </Button>
 
@@ -87,25 +92,32 @@
                            AutomationProperties.HeadingLevel="Level1" />
 
                 <RadioButtons x:Name="OutputRadios" Header="Output" SelectedIndex="0"
-                              AutomationProperties.Name="Template output">
-                    <RadioButton Content="PDF file" AutomationProperties.Name="PDF file" />
-                    <RadioButton Content="Local printer" AutomationProperties.Name="Local printer" />
+                              AutomationProperties.Name="Template output"
+                              AutomationProperties.AutomationId="positioning.output-group">
+                    <RadioButton Content="PDF file" AutomationProperties.Name="PDF file"
+                        AutomationProperties.AutomationId="positioning.pdf-file-radio" />
+                    <RadioButton Content="Local printer" AutomationProperties.Name="Local printer"
+                        AutomationProperties.AutomationId="positioning.local-printer-radio" />
                 </RadioButtons>
 
                 <ComboBox x:Name="PrinterBox" Header="Printer" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
-                          Visibility="Collapsed" AutomationProperties.Name="Printer" />
+                          Visibility="Collapsed" AutomationProperties.Name="Printer"
+                          AutomationProperties.AutomationId="positioning.printer-combo" />
 
                 <ComboBox Header="Tiling" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
                           AutomationProperties.Name="Tiling paper size"
-                          AutomationProperties.HelpText="Paper size of each tile of the template.">
+                          AutomationProperties.HelpText="Paper size of each tile of the template."
+                          AutomationProperties.AutomationId="positioning.tiling-paper-size-combo">
                     <ComboBoxItem Content="A4" />
                     <ComboBoxItem Content="A3" />
                 </ComboBox>
                 <TextBox Header="Overlap (mm)" Text="5" Width="200" HorizontalAlignment="Left"
-                         AutomationProperties.Name="Overlap in millimetres" />
+                         AutomationProperties.Name="Overlap in millimetres"
+                         AutomationProperties.AutomationId="positioning.overlap-in-millimetres-box" />
                 <StackPanel Spacing="8">
                     <CheckBox Content="Registration marks" AutomationProperties.Name="Registration marks"
-                              AutomationProperties.HelpText="Adds marks to align the tiles when they are glued together." />
+                              AutomationProperties.HelpText="Adds marks to align the tiles when they are glued together."
+                              AutomationProperties.AutomationId="positioning.registration-marks-check" />
                     <StackPanel Orientation="Horizontal" Spacing="16" Margin="30,0,0,0">
                         <!-- Miniature: two tiles overlapping on a band; a cross marks where they must line up. -->
                         <Canvas Width="116" Height="56" AutomationProperties.Name="Miniature: registration marks">
@@ -120,14 +132,16 @@
                 </StackPanel>
 
                 <Button x:Name="TemplateButton" Content="Export PDF…" Style="{StaticResource AccentButtonStyle}"
-                        HorizontalAlignment="Left" />
+                        HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="positioning.template-export-button" />
             </StackPanel>
 
             <!-- Nail files: one file is chosen; the feed rate only applies to the drilling G-code. -->
             <StackPanel x:Name="NailFilesPanel" Spacing="24" Visibility="Collapsed">
                 <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to Nail positioning"
-                        ToolTipService.ToolTip="Back to Nail positioning">
+                        ToolTipService.ToolTip="Back to Nail positioning"
+                        AutomationProperties.AutomationId="positioning.nail-files-back-button">
                     <SymbolIcon Symbol="Back" />
                 </Button>
 
@@ -139,28 +153,37 @@
                 </StackPanel>
 
                 <RadioButtons x:Name="NailFileRadios" Header="File" SelectedIndex="0"
-                              AutomationProperties.Name="Nail file">
-                    <RadioButton Content="CSV" AutomationProperties.Name="CSV" />
-                    <RadioButton Content="JSON" AutomationProperties.Name="JSON" />
-                    <RadioButton Content="DXF" AutomationProperties.Name="DXF" />
-                    <RadioButton Content="SVG" AutomationProperties.Name="SVG" />
-                    <RadioButton Content="Drilling G-code" AutomationProperties.Name="Drilling G-code" />
+                              AutomationProperties.Name="Nail file"
+                              AutomationProperties.AutomationId="positioning.nail-file-group">
+                    <RadioButton Content="CSV" AutomationProperties.Name="CSV"
+                        AutomationProperties.AutomationId="positioning.csv-radio" />
+                    <RadioButton Content="JSON" AutomationProperties.Name="JSON"
+                        AutomationProperties.AutomationId="positioning.json-radio" />
+                    <RadioButton Content="DXF" AutomationProperties.Name="DXF"
+                        AutomationProperties.AutomationId="positioning.dxf-radio" />
+                    <RadioButton Content="SVG" AutomationProperties.Name="SVG"
+                        AutomationProperties.AutomationId="positioning.svg-radio" />
+                    <RadioButton Content="Drilling G-code" AutomationProperties.Name="Drilling G-code"
+                        AutomationProperties.AutomationId="positioning.drilling-g-code-radio" />
                 </RadioButtons>
                 <TextBox x:Name="NailFeedBox" Header="Feed rate" Text="1000" Width="200" HorizontalAlignment="Left"
                          Visibility="Collapsed"
                          AutomationProperties.Name="Feed rate"
-                         AutomationProperties.HelpText="Speed of the head in the drilling G-code." />
+                         AutomationProperties.HelpText="Speed of the head in the drilling G-code."
+                         AutomationProperties.AutomationId="positioning.nail-feed-box" />
 
                 <Button Content="Export nail file…" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
                         AutomationProperties.Name="Export nail file"
-                        AutomationProperties.HelpText="Exports the nail file chosen above." />
+                        AutomationProperties.HelpText="Exports the nail file chosen above."
+                        AutomationProperties.AutomationId="positioning.export-nail-file-button" />
             </StackPanel>
 
             <!-- Augmented reality: only the marker mode, which is the one that can work without a camera. -->
             <StackPanel x:Name="ArPanel" Spacing="24" Visibility="Collapsed">
                 <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to Nail positioning"
-                        ToolTipService.ToolTip="Back to Nail positioning">
+                        ToolTipService.ToolTip="Back to Nail positioning"
+                        AutomationProperties.AutomationId="positioning.ar-back-button">
                     <SymbolIcon Symbol="Back" />
                 </Button>
 
@@ -173,24 +196,30 @@
 
                 <InfoBar AutomationProperties.Name="Planned notice" IsClosable="False" IsOpen="True"
                          Severity="Informational"
-                         Message="Filming the support (mode A) needs a camera, which is not available in this prototype." />
+                         Message="Filming the support (mode A) needs a camera, which is not available in this prototype."
+                         AutomationProperties.AutomationId="positioning.planned-notice" />
 
                 <StackPanel Orientation="Horizontal" Spacing="16">
                     <TextBox Header="Side (mm)" Text="40" Width="160"
-                             AutomationProperties.Name="Marker side, millimetres" />
+                             AutomationProperties.Name="Marker side, millimetres"
+                             AutomationProperties.AutomationId="positioning.marker-side-millimetres-box" />
                     <TextBox Header="Margin (mm)" Text="30" Width="160"
-                             AutomationProperties.Name="Marker sheet margin, millimetres" />
+                             AutomationProperties.Name="Marker sheet margin, millimetres"
+                             AutomationProperties.AutomationId="positioning.marker-sheet-margin-millimetres-box" />
                     <TextBox Header="Tolerance (mm)" Text="1" Width="160"
-                             AutomationProperties.Name="Placement tolerance, millimetres" />
+                             AutomationProperties.Name="Placement tolerance, millimetres"
+                             AutomationProperties.AutomationId="positioning.placement-tolerance-millimetres-box" />
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Content="Export marker sheet…" AutomationProperties.Name="Export marker sheet"
-                            AutomationProperties.HelpText="Exports the sheet of four markers for printing." />
+                            AutomationProperties.HelpText="Exports the sheet of four markers for printing."
+                            AutomationProperties.AutomationId="positioning.export-marker-sheet-button" />
                     <Button Content="Start placement session" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             Click="StartSession_Click"
                             AutomationProperties.Name="Start placement session"
-                            AutomationProperties.HelpText="Opens the placement session in its own window." />
+                            AutomationProperties.HelpText="Opens the placement session in its own window."
+                            AutomationProperties.AutomationId="positioning.start-placement-session-button" />
                 </StackPanel>
             </StackPanel>
         </StackPanel>
