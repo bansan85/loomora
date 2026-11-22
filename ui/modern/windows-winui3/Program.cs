@@ -8,7 +8,11 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Loomora.WinUI.Session;
 using Loomora.WinUI.UiTest;
+using Microsoft.Windows.AppLifecycle;
 using Microsoft.Windows.ApplicationModel.DynamicDependency;
 
 namespace Loomora.WinUI;
@@ -46,6 +50,55 @@ internal static partial class Program
         if (line.Length != 0)
             Probe.WriteToStandardOutput(line + '\n', new UTF8Encoding(false));
         return status;
+    }
+
+    // The key of the single instance of the application (Windows App SDK AppInstance).
+    private const string InstanceKey = "fr.bansan.loomora.main";
+
+    // Single instance (FR-014): the first instance registers the key and receives the activations that
+    // the next launches redirect to it; a later launch forwards its command line to it and ends. Returns
+    // true when this launch was redirected and must end. A failure of the redirection is not fatal: the
+    // program then starts as an instance of its own.
+    private static bool RedirectToRunningInstance()
+    {
+        try
+        {
+            AppInstance main = AppInstance.FindOrRegisterForKey(InstanceKey);
+            if (main.IsCurrent)
+            {
+                main.Activated += (sender, e) => Activation.OnRedirected(e);
+                return false;
+            }
+            AppActivationArguments activation = AppInstance.GetCurrent().GetActivatedEventArgs();
+            Activation.AllowForeground((uint)main.ProcessId);
+            // The redirection must not block the single-threaded apartment of this thread.
+            using var done = new ManualResetEvent(false);
+            Exception? failure = null;
+            Task.Run(async () =>
+            {
+                try
+                {
+                    await main.RedirectActivationToAsync(activation);
+                }
+                catch (Exception e)
+                {
+                    failure = e;
+                }
+                finally
+                {
+                    done.Set();
+                }
+            });
+            done.WaitOne();
+            if (failure == null)
+                return true;
+            Console.Error.WriteLine("loomora: the running instance did not take the activation: " + failure.Message);
+        }
+        catch (Exception e) when (e is COMException || e is InvalidOperationException)
+        {
+            Console.Error.WriteLine("loomora: single-instance redirection is not available: " + e.Message);
+        }
+        return false;
     }
 
     [STAThread]
@@ -105,9 +158,22 @@ internal static partial class Program
         try
         {
             if (UiTestOptions.Enabled)
+            {
                 UiTestMode.Start();
+            }
+            else if (Probe.Enabled)
+            {
+                XamlGeneratedProgram.XamlGeneratedMain(); // probe mode: never single instance, no path
+            }
             else
+            {
+                // Normal start: the path of the command line is opened once the window exists, unless
+                // another instance is running, which then gets it.
+                Activation.SetLaunchPath(Activation.PathFromArguments(args));
+                if (RedirectToRunningInstance())
+                    return 0;
                 XamlGeneratedProgram.XamlGeneratedMain();
+            }
         }
         finally
         {
