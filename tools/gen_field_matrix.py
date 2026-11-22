@@ -124,8 +124,8 @@ CONTEXT_ENUM = {"image.target.format": ["png"], "image.thumbnail.format": ["png"
 NEVER_SET = {"result.settings.format": "settings.json is a JSON entry, not an image"}
 
 # Compute parameters of `x-loomora/jobs.json` (spec 004 data-model.md). The data model fixes the member
-# names; the ranges and the token lists below are PROVISIONAL until the jobs module defines them, and
-# `edge`, `density` and `mesh` are free objects there.
+# names; the ranges and the token lists below are the ones frozen by ADR 0025 (the jobs.json schema, practical
+# maxima: gamma 3, blur 10, line_count 100000), and `edge`, `density` and `mesh` are free objects there.
 _TOKEN = {"type": "string", "pattern": "^[a-z0-9_-]+$"}
 JOBS_SCHEMA = {
     "type": "object", "required": ["version"],
@@ -148,8 +148,8 @@ JOBS_SCHEMA = {
                            "properties": {
                                "brightness": {"type": "number", "minimum": -100, "maximum": 100},
                                "contrast": {"type": "number", "minimum": -100, "maximum": 100},
-                               "gamma": {"type": "number", "minimum": 0.1, "maximum": 10},
-                               "blur": {"type": "number", "minimum": 0, "maximum": 100},
+                               "gamma": {"type": "number", "minimum": 0.1, "maximum": 3},
+                               "blur": {"type": "number", "minimum": 0, "maximum": 10},
                                "threshold": {"type": "integer", "minimum": 0, "maximum": 255},
                                "grayscale": {"type": "boolean"},
                                "invert": {"type": "boolean"},
@@ -171,7 +171,7 @@ JOBS_SCHEMA = {
             "properties": {
                 "mode": _TOKEN, "fill_pattern": _TOKEN,
                 "nail_count": {"type": "integer", "minimum": 3, "maximum": 100000},
-                "line_count": {"type": "integer", "minimum": 1, "maximum": 10000000},
+                "line_count": {"type": "integer", "minimum": 1, "maximum": 100000},
                 "transparency": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
                 "string_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
                 "contrast": {"type": "number", "minimum": -100, "maximum": 100},
@@ -1050,12 +1050,12 @@ def jobs_doc(case):
     return _od(
         ("version", 1), ("network", _od(("mode", "local"))),
         ("layouts", _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))),
-        ("images", _od((str(U32), _od(("adjustments", _adj(brightness=100, contrast=100, gamma=10, blur=100, threshold=255,
+        ("images", _od((str(U32), _od(("adjustments", _adj(brightness=100, contrast=100, gamma=3, blur=10, threshold=255,
                                                            grayscale=True, invert=True, invert_mode="manual", type=z, mode=z)))))),
         ("compute_nails", _od(("frame", U32), ("layout", U32), ("image", U32), ("placement", z),
                               ("edge", _od(("count", 100000))), ("density", _od(("levels", 255))),
                               ("mesh", _od(("subdivisions", 8))))),
-        ("compute_path", _od(("mode", z), ("fill_pattern", z), ("nail_count", 100000), ("line_count", 10000000),
+        ("compute_path", _od(("mode", z), ("fill_pattern", z), ("nail_count", 100000), ("line_count", 100000),
                              ("transparency", 1), ("string_diameter_mm", 100), ("contrast", 100),
                              ("resolution", z), ("engine", "gpu"), ("strategy", "sequential"))))
 
@@ -1360,7 +1360,7 @@ def build_document(schema_dir):
                       "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
         ("text", "free text: maxLength of the schema, %d when it sets none" % UNLIMITED_TEXT),
         ("jobs", "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and tokens are defined in "
-                 "the generator and are provisional"),
+                 "the generator and are frozen by ADR 0025 (practical maxima: gamma 3, blur 10, line_count 100000)"),
         ("compare", "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored"),
         ("exempt", OrderedDict(sorted(EXEMPT_VALUES.items()))),
         ("never set", OrderedDict(sorted(NEVER_SET.items())))])
