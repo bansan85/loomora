@@ -34,8 +34,8 @@ namespace Loomora.WinUI.Session;
 internal enum SessionState
 {
     NoProject,
-    Open,    // an unmodified project; IsReadOnly tells a light copy from an editable one
-    Dirty,   // unsaved changes (a new project that has not been saved yet counts as such)
+    Open,    // an unmodified project (a new one nobody has edited too); IsReadOnly tells a light copy from an editable one
+    Dirty,   // unsaved changes (FR-011: asked about only when there is something to lose)
     Saving,
     Closing, // transient: the handles are being released
 }
@@ -231,7 +231,7 @@ internal sealed class ProjectSession : IDisposable
         ProjectId = null;
         IsLight = false;
         selection.Clear();
-        State = SessionState.Dirty;
+        State = SessionState.Open; // nothing is edited yet: nothing to lose, no prompt before Open or New
         RefreshItems();
         RaiseChanged();
         return SessionResult.Ok();
