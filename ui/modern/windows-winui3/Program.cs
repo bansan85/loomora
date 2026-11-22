@@ -8,6 +8,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using Loomora.WinUI.UiTest;
 using Microsoft.Windows.ApplicationModel.DynamicDependency;
 
 namespace Loomora.WinUI;
@@ -33,7 +34,7 @@ internal static partial class Program
         {
             // no standard error
         }
-        if (!Probe.Enabled && Probe.ProjectMode == 0)
+        if (!Probe.Enabled && Probe.ProjectMode == 0 && !UiTestOptions.Enabled)
             MessageBox(0, message, "Loomora", 0x10 /* MB_OK | MB_ICONERROR */);
     }
 
@@ -51,12 +52,30 @@ internal static partial class Program
     private static int Main(string[] args)
     {
         Probe.Start();
-        Probe.ParseCommandLine(args);
-        if (Probe.BadUsage)
+        UiTestOptions.Parse(args);
+        if (UiTestOptions.BadUsage)
         {
-            Console.Error.WriteLine("usage: Loomora.WinUI.exe [--probe [--probe-input <utf8>] | " +
-                                    "--validate-project <path> | --roundtrip-project <path>]");
+            Console.Error.WriteLine(UiTestOptions.Usage);
             return 2;
+        }
+        if (UiTestOptions.Enabled)
+        {
+            // --ui-test: the scenario and the desktop are checked first, so a host without a
+            // desktop reports a skip (status 2) without needing the engine or the runtime.
+            int early = UiTestMode.Prepare();
+            if (early >= 0)
+                return early;
+        }
+        else
+        {
+            Probe.ParseCommandLine(args);
+            if (Probe.BadUsage)
+            {
+                Console.Error.WriteLine("usage: Loomora.WinUI.exe [--probe [--probe-input <utf8>] | " +
+                                        "--validate-project <path> | --roundtrip-project <path>] | " +
+                                        "--ui-test <scenario.json> [--workdir <dir>] [--report <file>]");
+                return 2;
+            }
         }
 
         try
@@ -85,7 +104,10 @@ internal static partial class Program
         }
         try
         {
-            XamlGeneratedProgram.XamlGeneratedMain();
+            if (UiTestOptions.Enabled)
+                UiTestMode.Start();
+            else
+                XamlGeneratedProgram.XamlGeneratedMain();
         }
         finally
         {
