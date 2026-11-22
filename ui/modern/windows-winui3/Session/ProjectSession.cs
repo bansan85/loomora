@@ -51,6 +51,14 @@ internal sealed record SessionIssue(int Severity, int ItemKind, uint ItemId, str
 // The outcome of a session operation. On failure Reason says why and Unchanged what was left as it
 // was (the error display of contracts/ui-session.md); Issues holds the backend report (the
 // warnings after a success, the cause after a failure).
+// The answer of the person to the unsaved-changes prompt.
+internal enum UnsavedChoice
+{
+    Save,
+    Discard,
+    Cancel,
+}
+
 internal sealed class SessionResult
 {
     public bool Succeeded { get; init; }
@@ -405,6 +413,65 @@ internal sealed class ProjectSession : IDisposable
         RaiseChanged();
         return true;
     }
+
+    // The unsaved-changes check that New, Open, Close, the window close and the quit run first. A
+    // running operation is waited for (a save in progress is never abandoned); a project with no
+    // unsaved change goes on at once, without asking. Otherwise `ask` shows the prompt (the UI owns
+    // the dialog; the session depends on no window):
+    //   Discard: the result succeeds and the caller goes on; the session itself is not touched, the
+    //            action that follows (New, Open, Close, quit) replaces or releases the project, so a
+    //            follow-up that is refused still finds the project as it was.
+    //   Save:    SaveAsync runs (`saveAs` instead when the project has no file name yet: it shows the
+    //            Save as picker and saves); the result succeeds only when the save succeeded. A save
+    //            that fails or is cancelled returns its own failure, the project stays Dirty and the
+    //            caller does not go on.
+    //   Cancel:  the result is a cancellation: the caller stops and the project is as it was.
+    // The caller goes on only when the result Succeeded.
+    public async Task<SessionResult> ResolveUnsavedAsync(Func<Task<UnsavedChoice>> ask,
+                                                         Func<Task<SessionResult>>? saveAs = null)
+    {
+        await WaitIdleAsync();
+        if (!IsDirty)
+            return SessionResult.Ok();
+        UnsavedChoice choice = await ask();
+        if (choice == UnsavedChoice.Discard)
+            return SessionResult.Ok();
+        if (choice == UnsavedChoice.Cancel)
+            return SessionResult.Fail(Native.ErrCancelled, "The action was cancelled.", LeftAsIs);
+        if (!IsDirty) // the state changed while the prompt was shown: nothing is left to save
+            return SessionResult.Ok();
+        if (Path != null)
+            return await SaveAsync();
+        if (saveAs != null)
+            return await saveAs();
+        return Refused("The project has no file name yet; use Save as.", PreviousFileIntact + ChangesKept);
+    }
+
+    // Completes when no operation is running (and no save is in progress), at once when none is.
+    public async Task WaitIdleAsync()
+    {
+        while (IsRunning)
+        {
+            var idle = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            EventHandler onChanged = (sender, e) =>
+            {
+                if (!IsRunning)
+                    idle.TrySetResult(true);
+            };
+            Changed += onChanged;
+            try
+            {
+                if (IsRunning)
+                    await idle.Task;
+            }
+            finally
+            {
+                Changed -= onChanged;
+            }
+        }
+    }
+
+    private bool IsRunning => busy || State == SessionState.Saving;
 
     public void Dispose() => Close();
 

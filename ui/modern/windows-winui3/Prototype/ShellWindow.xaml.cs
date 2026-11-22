@@ -71,22 +71,32 @@ public sealed partial class ShellWindow : Window
         UpdateTitle();
     }
 
-    // Closing with unsaved changes asks first; Cancel keeps the window open.
+    // Closing the window is the quit of the application. With unsaved changes it asks first (Save, Discard,
+    // Cancel; Cancel keeps the window open, and so does a save that fails). While an operation is running
+    // (a save in progress) the close waits for it to end before asking: a save is never abandoned half way.
     private bool _closeConfirmed;
     private bool _closeAsking;
 
     private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (_closeConfirmed || !ProjectState.IsDirty)
+        if (_closeConfirmed || (!ProjectState.IsDirty && !ProjectState.Session.IsBusy))
             return;
         args.Cancel = true;
         if (_closeAsking)
             return;
         _closeAsking = true;
-        bool proceed = await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
-        _closeAsking = false;
+        bool proceed;
+        try
+        {
+            proceed = await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
+        }
+        finally
+        {
+            _closeAsking = false;
+        }
         if (proceed)
         {
+            ProjectState.Session.Close();
             _closeConfirmed = true;
             Close();
         }
