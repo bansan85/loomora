@@ -6,7 +6,9 @@
     Title="Loomora">
 
     <!-- Theme resources only for colours: every theme, high contrast included, keeps its contrast. -->
-    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <!-- A .loomora file dropped on the window opens as a project (Root_Drop). -->
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+          AllowDrop="True" DragOver="Root_DragOver" Drop="Root_Drop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
