@@ -66,6 +66,11 @@
  "_loomora_project_export_path",
  "_loomora_project_export_stream",
 
+ "_loomora_image_adjust",
+ "_loomora_image_crop_rotate",
+ "_loomora_image_thumbnail",
+ "_loomora_image_detect",
+
  "_loomora_web_alloc",
  "_loomora_web_free",
  "_loomora_web_export"
