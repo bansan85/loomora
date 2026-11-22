@@ -1,5 +1,5 @@
-/* Loomora backend: public C API, nail list functions of the functional UI (spec 004): import and
-   validation (the export side is added by its own task).
+/* Loomora backend: public C API, nail list functions of the functional UI (spec 004): import,
+   validation and export.
    Included at the end of loomora.h; do not include it first (it relies on LOOMORA_API, the
    LOOMORA_ERR_* codes and the loomora_nail and loomora_report types defined there). Valid as C89
    and C++98.
@@ -82,6 +82,40 @@ LOOMORA_API int64_t loomora_nail_list_read(const loomora_nail_list *list, uint64
 LOOMORA_API int64_t loomora_nail_list_label(const loomora_nail_list *list, uint64_t index,
                                             uint8_t *buf, size_t cap);
 LOOMORA_API void loomora_nail_list_free(loomora_nail_list *list);
+
+/* Formats of loomora_nails_export. Each output has one nail per line (G-code: no header line) and
+   re-imports with loomora_nails_import to the same ids, labels and coordinates, except as stated.
+   CSV and TSV: a header line "id,label,x_mm,y_mm" (tab separated for TSV), CRLF line ends; CSV quotes
+   a label that holds a comma, a quote or a line break. JSON: an array of objects {"id", "label", "x",
+   "y"} (the keys the import reads). SVG: one circle per nail (id "nail-<id>", r = half the diameter,
+   data-label when there is a label, data-kind), user units in millimetres, viewBox around the circles;
+   the only format that keeps the diameter and the kind. DXF: one POINT per nail on layer NAILS, with
+   the application data LOOMORA (id, label), CRLF line ends; the kind is not kept (the import reads
+   the layer name). G-code: one line per nail, "G1 X<x> Y<y> F<feed> ; nail <id>", coordinates and feed
+   in millimetres with 3 decimals, the feed in millimetres per minute; no label (no importer reads
+   it, each line carries its id). */
+#define LOOMORA_NAILS_EXPORT_CSV 1
+#define LOOMORA_NAILS_EXPORT_TSV 2
+#define LOOMORA_NAILS_EXPORT_JSON 3
+#define LOOMORA_NAILS_EXPORT_SVG 4
+#define LOOMORA_NAILS_EXPORT_DXF 5
+#define LOOMORA_NAILS_EXPORT_GCODE 6
+
+/* Writes `count` nails in `format`. `labels` is NULL (no label) or one NUL-terminated UTF-8 label per
+   nail (NULL or "" for none). Only id, kind, x, y and diameter of loomora_nail are read (flags is
+   ignored). feed_mm_min is the G-code feed rate in millimetres per minute (finite, at least 0.001);
+   the other formats ignore it.
+   Variable-size result: returns the length of the text and writes it to buf only when cap is at least
+   that length (no NUL is written), or returns a negative LOOMORA_ERR_*. A NULL buf is allowed when cap is
+   below the length; a NULL buf with a cap that holds the text is LOOMORA_ERR_INVALID.
+   Errors: LOOMORA_ERR_INVALID for an unknown format or NULL nails with count > 0; LOOMORA_ERR_INVALID_ITEM
+   for count 0, a nail that breaks the rules of loomora_nails_validate (finite coordinates, a diameter
+   above 0, a kind 1 to 3, distinct ids), a label longer than 64 bytes or not UTF-8, a label the format
+   cannot hold (TSV: a tab or a line break; DXF: a line break; SVG: a control character other than tab
+   and line breaks), or a G-code feed rate that is not finite or is below 0.001; LOOMORA_ERR_NO_MEMORY
+   when memory runs out. */
+LOOMORA_API int64_t loomora_nails_export(int32_t format, const loomora_nail *nails, const char *const *labels,
+                                         size_t count, double feed_mm_min, uint8_t *buf, size_t cap);
 
 #ifdef __cplusplus
 }
