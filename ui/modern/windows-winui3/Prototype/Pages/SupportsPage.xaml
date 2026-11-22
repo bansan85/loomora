@@ -61,7 +61,11 @@
             <Border Width="240" Height="240" HorizontalAlignment="Left"
                     Background="{ThemeResource LayerFillColorDefaultBrush}"
                     AutomationProperties.Name="Support preview">
-                <Canvas x:Name="SupportPreview" Width="240" Height="240">
+                <!-- Transparent: the canvas takes the pointer, so that a zone can be dragged in it. -->
+                <Canvas x:Name="SupportPreview" Width="240" Height="240" Background="Transparent"
+                        PointerPressed="SupportPreview_PointerPressed" PointerMoved="SupportPreview_PointerMoved"
+                        PointerReleased="SupportPreview_PointerReleased" PointerCaptureLost="SupportPreview_PointerCaptureLost"
+                        AutomationProperties.Name="Support preview, zones can be dragged">
                     <Polygon x:Name="SupportOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
                              StrokeThickness="2" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
                 </Canvas>
@@ -149,7 +153,7 @@
                                        Style="{StaticResource Hint}" TextWrapping="Wrap" />
                             <ListView x:Name="ZoneList" SelectionMode="Single" ItemTemplate="{StaticResource ZoneItemTemplate}"
                                       AutomationProperties.Name="Exclusion zones of the support"
-                                      AutomationProperties.HelpText="Select a zone to edit its name, its shape and its position.">
+                                      AutomationProperties.HelpText="Select a zone to choose its support and its position. Drag it in the preview to move it.">
                                 <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                             </ListView>
                             <TextBlock x:Name="NoZonesText" Text="No exclusion zone yet." Style="{StaticResource Hint}" />
@@ -157,15 +161,16 @@
                                 <Button Content="Add zone" Tag="window" Click="AddZone_Click" AutomationProperties.Name="Add zone" />
                                 <Button Content="Remove zone" Tag="window" Click="RemoveZone_Click" AutomationProperties.Name="Remove zone"
                                         AutomationProperties.HelpText="Removes the zone selected in the list." />
-                                <Button Content="Move up" Tag="window" Click="MoveZoneUp_Click" AutomationProperties.Name="Move up" />
-                                <Button Content="Move down" Tag="window" Click="MoveZoneDown_Click" AutomationProperties.Name="Move down" />
                             </StackPanel>
 
-                            <!-- The selected zone: its name, its shape (the same fields as a support) and its centre. -->
+                            <!-- The selected zone: the support it excludes (a support of the list, not a loop back to this one)
+                                 and its centre. Dragging it in the preview sets the same centre. -->
                             <StackPanel x:Name="ZoneEditor" Spacing="20" Visibility="Collapsed">
-                                <TextBox x:Name="ZoneNameBox" Header="Zone name" MaxWidth="360" HorizontalAlignment="Left"
-                                         AutomationProperties.Name="Zone name" />
-                                <pages:ShapeConfigPanel x:Name="ZoneShape" />
+                                <ComboBox x:Name="ZoneSupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Left"
+                                          DisplayMemberPath="Name" PlaceholderText="Choose a support"
+                                          SelectionChanged="ZoneSupportBox_SelectionChanged"
+                                          AutomationProperties.Name="Zone support"
+                                          AutomationProperties.HelpText="A support already defined in the list. A support that excludes this one is not offered." />
                                 <StackPanel Orientation="Horizontal" Spacing="16">
                                     <NumberBox x:Name="ZoneXBox" Header="X (mm from the centre)" Value="0" Minimum="-1000" Maximum="1000"
                                                SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)" />
