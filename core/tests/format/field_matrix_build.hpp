@@ -433,6 +433,22 @@ class Builder {
     std::shared_ptr<Document> manifest_;
 };
 
+// A copy of `expected` with one member of one JSON entry changed (the edit that a test makes).
+inline Entries with_member(const Entries &expected, const std::string &entry, const char *member, const std::string &value,
+                    const char *array = nullptr, std::uint32_t array_id = 0, const char *id_member = nullptr) {
+    Entries out = expected;
+    Spec &s = out[entry];
+    s.doc = copy_of(*s.doc);
+    Value *target = s.doc.get();
+    if (array != nullptr)
+        for (Value::ValueIterator i = (*s.doc)[array].Begin(); i != (*s.doc)[array].End(); ++i)
+            if ((*i)[id_member].GetUint() == array_id)
+                target = &*i;
+    (*target)[member].SetString(value.c_str(), static_cast<rapidjson::SizeType>(value.size()), s.doc->GetAllocator());
+    s.bytes = to_bytes(dump(*s.doc));
+    return out;
+}
+
 // ---- files ----
 
 static const char kMatrixModified[] = "2026-11-17T09:30:00.5Z";
@@ -458,12 +474,32 @@ inline void save_editor(loomora_editor *e, const std::string &path, const char *
     REQUIRE(rc == 0);
 }
 
+// The issues of a report, one per line: severity, code, entry, message.
+inline std::string report_lines(const loomora_report *r) {
+    std::string out;
+    if (r == nullptr)
+        return out;
+    for (std::int64_t i = 0; i < loomora_report_count(r) && i < 20; ++i) {
+        std::int32_t sev = 0, kind = 0;
+        std::uint32_t id = 0;
+        loomora_report_issue(r, static_cast<std::size_t>(i), &sev, &kind, &id);
+        out += std::string("\n  ") + (sev == 2 ? "error" : "warning");
+        for (int field = 1; field <= 3; ++field) {
+            Bytes text(300);
+            const std::int64_t n = loomora_report_text(r, static_cast<std::size_t>(i), field, &text[0], text.size());
+            out += " | " + std::string(text.begin(), text.begin() + (n > 0 && n <= 300 ? n : 0));
+        }
+    }
+    return out;
+}
+
 // A project open for reading.
 class Opened {
   public:
     explicit Opened(const std::string &path) : p_(nullptr) {
         loomora_report *report = nullptr;
         const std::int32_t rc = loomora_project_open_path(path.c_str(), nullptr, nullptr, &p_, &report);
+        INFO("open " << path << ": " << rc << report_lines(report));
         free_report(report);
         REQUIRE(rc == 0);
         REQUIRE(p_ != nullptr);
