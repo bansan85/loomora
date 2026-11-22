@@ -15,9 +15,14 @@ Usage:
                                                          project and its variants, written by
                                                          tools/gen_field_matrix.py --build: the source of
                                                          export-profiles) and, with --refgen, refgen/
-                                                         (the outputs of the host program loomora_refgen)
+                                                         (the outputs of the host program loomora_refgen) and pictures/ (a small JPEG with
+                         EXIF orientation 6, generated here: see picture_jpeg)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
                                                          against the real outputs of loomora_refgen in DIR
+  python tools/gen_ui_scenarios.py --check-upright FILE  check the picture that the Images part of roundtrip-matrix
+                                                         imported (pictures/exif-orientation-6.jpg) in a saved
+                                                         project FILE: stored upright, no metadata anywhere
+                                                         (the expect_file check "image-upright")
 
 The scenario list follows the corpus: every `valid-*` and `warning-*` file of tools/gen_invalid_corpus.py
 is opened by open-valid, every `invalid-*` and `hostile-*` file is refused by open-invalid with the code
@@ -30,6 +35,13 @@ The expected content of a corpus file is read back from the file itself with the
 (manifest, JSON entries), independently of the backend; the one of a refgen reference is the table
 REFGEN below, which `--refgen-dir` checks against the real files.
 
+The picture of the Images part (T051) is a 32 x 16 px grayscale JPEG, white on its left half and black on its
+right half, whose EXIF orientation is 6 (rotate 90 degrees clockwise to display): shown upright it is 16 px wide
+and 32 px high, white on top and black below. It also carries a camera make, a software name and a GPS latitude,
+the metadata that must never reach a project file (FR-010). The JPEG is written here with the standard library
+(a baseline encoder for flat 8 x 8 blocks) and checked by --check (structure, EXIF, decoded blocks), so that no
+binary is committed. --check-upright is the independent checker of the saved project: standard library only.
+
 Standard library only. Nothing generated is committed except the two scenario files.
 Exit status: 0 on success, 1 on a failed check, 2 on a usage error.
 """
@@ -39,9 +51,11 @@ import json
 import os
 import re
 import stat
+import struct
 import subprocess
 import sys
 import zipfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -61,6 +75,9 @@ ERROR_FIXTURES = ("errors/locked.loomora", "errors/readonly.loomora")
 
 # The fixtures of matrix/ (export-profiles.json): the files of tools/gen_field_matrix.py --build.
 MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
+
+# The fixtures of pictures/ (roundtrip-matrix.json, Images part): written by picture_jpeg().
+PICTURE_FIXTURES = ("pictures/exif-orientation-6.jpg",)
 
 CORPUS_KINDS = ("valid", "warning", "invalid", "hostile", "large", "truncate")
 
@@ -165,6 +182,402 @@ def check_refgen_dir(path):
             if got[key] != want[key]:
                 raise Fail("%s: %s is %r, the table of this tool says %r" % (file, key, got[key], want[key]))
     return len(refgen_names())
+
+
+# ---- the picture with an EXIF orientation (T051) -------------------------------------------------
+STORED_W, STORED_H = 32, 16           # the pixels as the file stores them
+UPRIGHT_W, UPRIGHT_H = 16, 32         # the picture once the orientation 6 is applied
+WHITE, BLACK = 240, 16                # left half and right half of the stored picture
+METADATA_MARKERS = (b"LoomoraCam", b"TestCamFW", b"Exif\x00\x00")   # none may reach a project file
+
+# Standard luminance DC table of ITU T.81 (K.3.3.1); the AC table of the picture holds only the end of block
+# and the zero run symbols, because every block is flat (no AC coefficient).
+_DC_BITS = [0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]
+_DC_VALS = list(range(12))
+_AC_BITS = [0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+_AC_VALS = [0x00, 0xF0]
+
+
+def _huffman_codes(bits, vals):
+    """symbol -> (code, length), the canonical codes of a JPEG table."""
+    codes, code, k = {}, 0, 0
+    for length in range(1, 17):
+        for _ in range(bits[length - 1]):
+            codes[vals[k]] = (code, length)
+            code += 1
+            k += 1
+        code <<= 1
+    return codes
+
+
+def _exif_segment():
+    """The APP1 payload: a little-endian TIFF with Make, Orientation 6, Software and a GPS latitude."""
+    make, software = b"LoomoraCam\x00", b"TestCamFW\x00"
+    ifd0 = 8
+    n0 = 4
+    data0 = ifd0 + 2 + n0 * 12 + 4
+    make_at, soft_at = data0, data0 + len(make)
+    gps_at = soft_at + len(software)
+    if gps_at % 2:
+        gps_at += 1
+    data_gps = gps_at + 2 + 2 * 12 + 4
+
+    def entry(tag, typ, count, value):
+        return struct.pack("<HHII", tag, typ, count, value)
+
+    tiff = b"II" + struct.pack("<HI", 42, ifd0)
+    tiff += struct.pack("<H", n0)
+    tiff += entry(0x010F, 2, len(make), make_at)                      # Make
+    tiff += entry(0x0112, 3, 1, 6)                                    # Orientation (SHORT, value in place)
+    tiff += entry(0x0131, 2, len(software), soft_at)                  # Software
+    tiff += entry(0x8825, 4, 1, gps_at)                               # GPSInfo pointer
+    tiff += struct.pack("<I", 0)
+    tiff += make + software
+    tiff += b"\x00" * (gps_at - len(tiff))
+    tiff += struct.pack("<H", 2)
+    tiff += entry(0x0001, 2, 2, 0x4E)                                 # GPSLatitudeRef "N\0"
+    tiff += entry(0x0002, 5, 3, data_gps)                             # GPSLatitude, 3 RATIONALs
+    tiff += struct.pack("<I", 0)
+    tiff += struct.pack("<6I", 48, 1, 51, 1, 0, 1)
+    return b"Exif\x00\x00" + tiff
+
+
+def _segment(marker, payload):
+    return b"\xff" + bytes(bytearray([marker])) + struct.pack(">H", len(payload) + 2) + payload
+
+
+def picture_jpeg():
+    """A baseline grayscale JPEG, STORED_W x STORED_H px, white left half and black right half, with an EXIF
+    segment of orientation 6, a camera make, a software name and a GPS latitude. Every 8 x 8 block is flat, so
+    it holds a DC coefficient only (quantizer 8: the coefficient is the pixel value minus 128)."""
+    dc, ac = _huffman_codes(_DC_BITS, _DC_VALS), _huffman_codes(_AC_BITS, _AC_VALS)
+    bits = []
+
+    def put(code, length):
+        bits.extend(((code >> i) & 1) for i in range(length - 1, -1, -1))
+
+    previous = 0
+    for _row in range(STORED_H // 8):
+        for col in range(STORED_W // 8):
+            level = (WHITE if col * 8 < STORED_W // 2 else BLACK) - 128
+            diff = level - previous
+            previous = level
+            size = abs(diff).bit_length()
+            put(*dc[size])
+            if size:
+                put(diff if diff > 0 else diff + (1 << size) - 1, size)
+            put(*ac[0x00])
+    while len(bits) % 8:
+        bits.append(1)
+    scan = bytearray()
+    for i in range(0, len(bits), 8):
+        byte = 0
+        for b in bits[i:i + 8]:
+            byte = (byte << 1) | b
+        scan.append(byte)
+        if byte == 0xFF:
+            scan.append(0)
+    out = b"\xff\xd8" + _segment(0xE1, _exif_segment())
+    out += _segment(0xDB, b"\x00" + b"\x08" * 64)
+    out += _segment(0xC0, struct.pack(">BHHB", 8, STORED_H, STORED_W, 1) + b"\x01\x11\x00")
+    out += _segment(0xC4, b"\x00" + bytes(bytearray(_DC_BITS)) + bytes(bytearray(_DC_VALS)))
+    out += _segment(0xC4, b"\x10" + bytes(bytearray(_AC_BITS)) + bytes(bytearray(_AC_VALS)))
+    out += _segment(0xDA, b"\x01\x01\x00\x00\x3f\x00")
+    return out + bytes(scan) + b"\xff\xd9"
+
+
+def jpeg_segments(data):
+    """[(marker, payload)] up to the start of scan, then ("scan", entropy bytes) and the end marker."""
+    if data[:2] != b"\xff\xd8":
+        raise Fail("not a JPEG: no start of image")
+    pos, out = 2, []
+    while pos < len(data):
+        if data[pos] != 0xFF:
+            raise Fail("JPEG: no marker at offset %d" % pos)
+        marker = data[pos + 1]
+        if marker == 0xD9:
+            out.append((marker, b""))
+            return out
+        length = struct.unpack(">H", data[pos + 2:pos + 4])[0]
+        payload = data[pos + 4:pos + 2 + length]
+        if len(payload) != length - 2:
+            raise Fail("JPEG: the segment %02X is cut" % marker)
+        out.append((marker, payload))
+        pos += 2 + length
+        if marker == 0xDA:
+            end = data.rfind(b"\xff\xd9")
+            out.append(("scan", data[pos:end]))
+            pos = end
+    raise Fail("JPEG: no end of image")
+
+
+def jpeg_size(data):
+    """(width, height) of the first start of frame."""
+    for marker, payload in jpeg_segments(data):
+        if marker in (0xC0, 0xC1, 0xC2):
+            height, width = struct.unpack(">HH", payload[1:5])
+            return width, height
+    raise Fail("JPEG: no start of frame")
+
+
+def jpeg_orientation(data):
+    """The EXIF orientation of the JPEG, None when it has no EXIF segment or no orientation."""
+    for marker, payload in jpeg_segments(data):
+        if marker == 0xE1 and payload[:6] == b"Exif\x00\x00":
+            tiff = payload[6:]
+            end = "<" if tiff[:2] == b"II" else ">"
+            ifd = struct.unpack(end + "I", tiff[4:8])[0]
+            for k in range(struct.unpack(end + "H", tiff[ifd:ifd + 2])[0]):
+                tag, _typ, _count, value = struct.unpack(end + "HHI4s", tiff[ifd + 2 + 12 * k:ifd + 14 + 12 * k])
+                if tag == 0x0112:
+                    return struct.unpack(end + "H", value[:2])[0]
+    return None
+
+
+def decode_flat_blocks(data):
+    """The pixel value of each 8 x 8 block of a picture_jpeg() file (rows of blocks), decoded from its
+    entropy-coded data with the tables the file declares: the check that the JPEG is what it says."""
+    segments = jpeg_segments(data)
+    scan = [p for m, p in segments if m == "scan"][0]
+    raw, i = bytearray(), 0
+    while i < len(scan):
+        raw.append(scan[i])
+        i += 2 if scan[i] == 0xFF and i + 1 < len(scan) and scan[i + 1] == 0 else 1
+    stream = "".join("{0:08b}".format(b) for b in raw)
+    tables = {}
+    for m, payload in segments:
+        if m == 0xC4:
+            counts, vals = list(bytearray(payload[1:17])), list(bytearray(payload[17:]))
+            tables[payload[0]] = dict((format(c, "0%db" % n), v) for v, (c, n) in _huffman_codes(counts, vals).items())
+    width, height = jpeg_size(data)
+    quant = list(bytearray([p for m, p in segments if m == 0xDB][0][1:]))[0]
+    state = {"pos": 0}
+
+    def read(table):
+        for n in range(1, 17):
+            word = stream[state["pos"]:state["pos"] + n]
+            if word in table:
+                state["pos"] += n
+                return table[word]
+        raise Fail("JPEG: no Huffman code at bit %d" % state["pos"])
+
+    previous, blocks = 0, []
+    for _row in range(height // 8):
+        line = []
+        for _col in range(width // 8):
+            size = read(tables[0x00])
+            diff = 0
+            if size:
+                value = int(stream[state["pos"]:state["pos"] + size], 2)
+                state["pos"] += size
+                diff = value if value >> (size - 1) else value - (1 << size) + 1
+            previous += diff
+            if read(tables[0x10]) != 0x00:
+                raise Fail("JPEG: a block has an AC coefficient")
+            line.append(previous * quant // 8 + 128)
+        blocks.append(line)
+    return blocks
+
+
+def check_picture():
+    """The generated picture is the one the Images part imports: structure, EXIF, decoded blocks."""
+    data = picture_jpeg()
+    if jpeg_size(data) != (STORED_W, STORED_H):
+        raise Fail("the picture is %dx%d px, not %dx%d" % (jpeg_size(data) + (STORED_W, STORED_H)))
+    if jpeg_orientation(data) != 6:
+        raise Fail("the picture has the EXIF orientation %r, not 6" % (jpeg_orientation(data),))
+    for marker in METADATA_MARKERS:
+        if marker not in data:
+            raise Fail("the picture does not carry the metadata %r" % (marker,))
+    blocks = decode_flat_blocks(data)
+    want = [[WHITE if c * 8 < STORED_W // 2 else BLACK for c in range(STORED_W // 8)] for _ in range(STORED_H // 8)]
+    if blocks != want:
+        raise Fail("the blocks of the picture decode to %r, not %r" % (blocks, want))
+    return len(data)
+
+
+# ---- the independent checker of the stored picture (expect_file check "image-upright") -----------
+def png_pixels(data):
+    """(width, height, luma(x, y)) of an 8-bit non-interlaced PNG, standard library only."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise Fail("not a PNG file")
+    pos, idat, palette, header = 8, b"", None, None
+    while pos < len(data):
+        length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + length]
+        if kind == b"IHDR":
+            header = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            idat += body
+        elif kind == b"PLTE":
+            palette = body
+        elif kind in (b"eXIf", b"tEXt", b"zTXt", b"iTXt"):
+            raise Fail("the PNG holds a %s chunk (metadata)" % kind.decode("ascii"))
+        pos += 12 + length
+    width, height, depth, ctype, _c, _f, interlace = header
+    channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ctype)
+    if depth != 8 or interlace != 0 or channels is None:
+        raise Fail("PNG: bit depth %d, colour type %d, interlace %d are not read by this checker"
+                   % (depth, ctype, interlace))
+    raw, stride, rows, prev = zlib.decompress(idat), width * channels, [], bytearray(width * channels)
+    for y in range(height):
+        ftype = raw[y * (stride + 1)]
+        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - channels] if i >= channels else 0
+            b = prev[i]
+            c = prev[i - channels] if i >= channels else 0
+            if ftype == 1:
+                line[i] = (line[i] + a) & 255
+            elif ftype == 2:
+                line[i] = (line[i] + b) & 255
+            elif ftype == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif ftype == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+            elif ftype != 0:
+                raise Fail("PNG: unknown filter %d" % ftype)
+        rows.append(line)
+        prev = line
+
+    def luma(x, y):
+        px = rows[y][x * channels:(x + 1) * channels]
+        if ctype == 3:
+            index = px[0] * 3
+            px = palette[index:index + 3]
+        return sum(px[:3]) // 3 if ctype in (2, 3, 6) else px[0]
+    return width, height, luma
+
+
+def band(luma, width, y0, y1):
+    """Mean luminance of the rows y0..y1 (excluded) over the middle half of the width."""
+    values = [luma(x, y) for y in range(y0, y1) for x in range(width // 4, width - width // 4)]
+    return sum(values) // len(values)
+
+
+def upright_problems(part, name, data):
+    """What is wrong with one stored picture (a list of texts, empty when it is upright and clean)."""
+    problems = []
+    for marker in METADATA_MARKERS:
+        if marker in data:
+            problems.append("%s holds the metadata %r" % (name, marker))
+    if data[:2] == b"\xff\xd8":
+        try:
+            width, height = jpeg_size(data)
+            if (width, height) != (UPRIGHT_W, UPRIGHT_H):
+                problems.append("%s is a %dx%d JPEG, expected the upright %dx%d"
+                                % (name, width, height, UPRIGHT_W, UPRIGHT_H))
+            if jpeg_orientation(data) is not None:
+                problems.append("%s keeps an EXIF orientation" % name)
+        except (Fail, struct.error, IndexError) as e:
+            problems.append("%s: %s" % (name, e))
+        return problems
+    try:
+        width, height, luma = png_pixels(data)
+    except (Fail, struct.error, zlib.error, IndexError) as e:
+        return problems + ["%s (%s): %s" % (name, part, e)]
+    if width * 2 != height:
+        return problems + ["%s (%s) is %dx%d px, expected the upright 1:2 portrait (%dx%d at full size)"
+                           % (name, part, width, height, UPRIGHT_W, UPRIGHT_H)]
+    top, bottom = band(luma, width, 0, height // 4), band(luma, width, height - height // 4, height)
+    if top < 190 or bottom > 70:
+        problems.append("%s (%s) is not white on top and black below (top %d, bottom %d)" % (name, part, top, bottom))
+    return problems
+
+
+def check_upright_bytes(data, label="the project"):
+    """check_upright on the bytes of a project file. Returns the number of pictures checked."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipfile, OSError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+    names = z.namelist()
+    problems, count = [], 0
+    for name in names:
+        content = z.read(name)
+        for marker in METADATA_MARKERS:
+            if marker in content:
+                problems.append("%s holds the metadata %r" % (name, marker))
+    for name in names:
+        if not re.fullmatch(r"images/\d+/image\.json", name):
+            continue
+        count += 1
+        meta = json.loads(z.read(name).decode("utf-8"))
+        if (meta.get("width_px"), meta.get("height_px")) != (UPRIGHT_W, UPRIGHT_H) or meta.get("shape") != "portrait":
+            problems.append("%s says %rx%r px, shape %r, expected %dx%d portrait"
+                            % (name, meta.get("width_px"), meta.get("height_px"), meta.get("shape"), UPRIGHT_W, UPRIGHT_H))
+        for part in ("source", "target", "thumbnail"):
+            ref = meta.get(part)
+            if ref is None:
+                continue
+            if ref.get("entry") not in names:
+                problems.append("%s lists the %s entry %s that the file does not hold" % (name, part, ref.get("entry")))
+                continue
+            problems += upright_problems(part, ref["entry"], z.read(ref["entry"]))
+    if count == 0:
+        problems.append("the project holds no image")
+    if problems:
+        raise Fail("; ".join(problems))
+    return count
+
+
+def check_upright(path):
+    """The Images part of roundtrip-matrix imported pictures/exif-orientation-6.jpg into a project: every image
+    of the saved file is stored upright (image.json size, target, thumbnail and a PNG source decoded; a JPEG
+    source by its size and a missing orientation), and no entry of the file holds metadata."""
+    with open(path, "rb") as f:
+        return check_upright_bytes(f.read(), path)
+
+
+def png_file(width, height, rows):
+    """A PNG (8-bit RGBA) of the given pixel rows, for the self-test of the checker."""
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + b"".join(bytes(bytearray([v, v, v, 255])) for v in row) for row in rows)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+
+
+def check_checker():
+    """The checker of the stored picture accepts an upright project and refuses a sideways one, an upside-down
+    one and one that holds metadata (so that a regression of the application cannot go unseen)."""
+    def project(rows, width, height, extra=None, source=None):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            image = {"width_px": width, "height_px": height, "shape": "portrait" if height > width else "landscape",
+                     "target": {"entry": "images/1/target.png"}, "thumbnail": {"entry": "images/1/thumb.png"}}
+            if source is not None:
+                image["source"] = {"entry": "images/1/source.jpg"}
+                z.writestr("images/1/source.jpg", source)
+            z.writestr("images/1/image.json", json.dumps(image))
+            png = png_file(width, height, rows)
+            z.writestr("images/1/target.png", png)
+            z.writestr("images/1/thumb.png", png)
+            if extra:
+                z.writestr("x-test/notes.bin", extra)
+        return out.getvalue()
+
+    def upright(width, height, flip=False):
+        return [[WHITE if (y < height // 2) != flip else BLACK for _ in range(width)] for y in range(height)]
+
+    check_upright_bytes(project(upright(UPRIGHT_W, UPRIGHT_H), UPRIGHT_W, UPRIGHT_H), "the upright project")
+    sideways = [[WHITE if x < STORED_W // 2 else BLACK for x in range(STORED_W)] for _ in range(STORED_H)]
+    cases = [
+        ("a sideways picture", project(sideways, STORED_W, STORED_H)),
+        ("an upside-down picture", project(upright(UPRIGHT_W, UPRIGHT_H, True), UPRIGHT_W, UPRIGHT_H)),
+        ("a stored EXIF segment", project(upright(UPRIGHT_W, UPRIGHT_H), UPRIGHT_W, UPRIGHT_H, source=picture_jpeg())),
+        ("a camera make in another entry", project(upright(UPRIGHT_W, UPRIGHT_H), UPRIGHT_W, UPRIGHT_H,
+                                                    extra=b"LoomoraCam")),
+    ]
+    for label, data in cases:
+        try:
+            check_upright_bytes(data, label)
+        except Fail:
+            continue
+        raise Fail("the upright checker accepts %s" % label)
+    return len(cases) + 1
 
 
 # ---- scenario text -------------------------------------------------------------------------------
@@ -295,7 +708,7 @@ def check_fixture_names(cases):
     """Every fixture that a committed scenario lists must still be produced."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
-    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES)
+    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(PICTURE_FIXTURES)
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -305,7 +718,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES and MATRIX_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES and PICTURE_FIXTURES do not produce"
                            % (fname, path))
     return checked
 
@@ -322,6 +735,9 @@ def do_check():
             raise Fail("%s differs from the generated scenario: run python tools/gen_ui_scenarios.py" % path)
         print("ok %s: %d files, identical to the generated scenario" % (fname, count))
     print("ok %d fixture names listed by the committed scenarios exist" % check_fixture_names(corpus_cases()))
+    print("ok the EXIF picture is a %d byte JPEG (%dx%d px, orientation 6, metadata, flat blocks decoded)"
+          % (check_picture(), STORED_W, STORED_H))
+    print("ok the upright checker accepts 1 project and refuses %d kinds of bad one" % (check_checker() - 1))
 
 
 def do_write():
@@ -354,6 +770,12 @@ def do_fixtures(outdir, refgen_exe):
             raise Fail("gen_field_matrix.py --build does not write %s" % rel)
     print("wrote %d field matrix projects into %s" % (len(written), os.path.join(outdir, "matrix")))
     print("wrote %d corpus files and %d error fixtures into %s" % (len(wanted), len(ERROR_FIXTURES), outdir))
+    for rel in PICTURE_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(picture_jpeg())
+    print("wrote %d picture into %s" % (len(PICTURE_FIXTURES), os.path.join(outdir, "pictures")))
     if refgen_exe:
         refdir = os.path.join(outdir, "refgen")
         os.makedirs(refdir, exist_ok=True)
@@ -375,11 +797,15 @@ def main(argv=None):
                         help="write the fixtures into DIR (default tests/ui/fixtures)")
     parser.add_argument("--refgen", metavar="EXE", help="with --fixtures: the host program loomora_refgen, run to write refgen/")
     parser.add_argument("--refgen-dir", metavar="DIR", help="check the expected content of the references against the outputs in DIR")
+    parser.add_argument("--check-upright", metavar="FILE",
+                        help="check that every picture of the saved project FILE is stored upright and that no entry holds metadata")
     args = parser.parse_args(argv)
     if args.refgen and args.fixtures is None:
         parser.error("--refgen goes with --fixtures")
     try:
-        if args.refgen_dir:
+        if args.check_upright:
+            print("ok %s: %d picture(s) stored upright, no metadata" % (args.check_upright, check_upright(args.check_upright)))
+        elif args.refgen_dir:
             print("ok %d refgen references match the table of this tool" % check_refgen_dir(args.refgen_dir))
         elif args.fixtures is not None:
             do_fixtures(args.fixtures, args.refgen)
