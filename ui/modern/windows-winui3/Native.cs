@@ -435,4 +435,31 @@ internal static unsafe partial class Native
             return written == needed ? Encoding.UTF8.GetString(line) : null;
         }
     }
+
+    // Image operations (spec 004, loomora_image.h): pixel maths on RGBA8 buffers (4 bytes per pixel, straight
+    // alpha, row by row, top to bottom). Each returns the byte length of its result, or a negative error code;
+    // with out null and cap 0 it only measures (and reports the size of the result).
+    [LibraryImport(Library, EntryPoint = "loomora_image_adjust")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ImageAdjust(byte* rgba, int width, int height, double brightness,
+                                             double contrast, double gamma, double blur, int threshold,
+                                             uint flags, byte* output, nuint capacity, byte* scratch,
+                                             nuint scratchCapacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_image_crop_rotate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ImageCropRotate(byte* rgba, int width, int height, uint flags,
+                                                 double rotation, int cropX, int cropY, int cropWidth,
+                                                 int cropHeight, int* outputWidth, int* outputHeight,
+                                                 byte* output, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_image_thumbnail")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ImageThumbnail(byte* rgba, int width, int height, int maxSide,
+                                                int* outputWidth, int* outputHeight, byte* output,
+                                                nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_image_detect")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ImageDetect(byte* rgba, int width, int height, out int type, out int mode);
 }

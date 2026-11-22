@@ -20,6 +20,11 @@ extern "C" int loomora_header_cpp98_check(void) {
     int32_t minor = 0;
     uint8_t random16[16];
     char uuid[37];
+    uint8_t pixel[4] = {255, 255, 255, 255};
+    int32_t image_type = 0;
+    int32_t image_mode = 0;
+    int32_t image_width = 0;
+    int32_t image_height = 0;
     for (int i = 0; i < 16; ++i)
         random16[i] = static_cast<uint8_t>(i);
     (void)project;
@@ -33,5 +38,19 @@ extern "C" int loomora_header_cpp98_check(void) {
         return 2;
     if (loomora_uuid4_from_random(random16, uuid) != 0)
         return 3;
+    // The image operations: declared, callable, and the null pointer refused.
+    if (LOOMORA_IMAGE_ADJ_INVERT != 4 || LOOMORA_IMAGE_MASK_CIRCLE != 4)
+        return 5;
+    if (loomora_image_adjust(pixel, 1, 1, 0.0, 0.0, 1.0, 0.0, 128, 0u, 0, 0, 0, 0) != 4)
+        return 6;
+    if (loomora_image_adjust(0, 1, 1, 0.0, 0.0, 1.0, 0.0, 128, 0u, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 7;
+    if (loomora_image_crop_rotate(pixel, 1, 1, 0u, 90.0, 0, 0, 0, 0, &image_width, &image_height, 0, 0) != 4)
+        return 8;
+    if (loomora_image_thumbnail(pixel, 1, 1, 256, &image_width, &image_height, 0, 0) != 4)
+        return 9;
+    if (loomora_image_detect(pixel, 1, 1, &image_type, &image_mode) != 0 ||
+        image_type != LOOMORA_IMAGE_TYPE_SOLID_SHAPES || image_mode != LOOMORA_IMAGE_MODE_GRAY)
+        return 10;
     return loomora_abi_version() == 1u ? 0 : 4;
 }
