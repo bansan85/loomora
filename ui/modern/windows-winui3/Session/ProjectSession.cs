@@ -23,6 +23,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
@@ -57,6 +58,14 @@ internal enum UnsavedChoice
     Save,
     Discard,
     Cancel,
+}
+
+// The profile of an export (loomora_project_export_path): Full keeps everything and stays editable, Light
+// drops the sources and the processing data and cannot be edited.
+internal enum ExportProfile
+{
+    Full,
+    Light,
 }
 
 // The operation the session is running (Open or Validate a file), for the progress dialog: what it is
@@ -139,6 +148,8 @@ internal sealed class ProjectSession : IDisposable
 
     private const string LeftAsIs = "The current project is unchanged.";
     private const string PreviousFileIntact = "The previous file, if there was one, was left intact.";
+    private const string ExportLeftAsIs =
+        "The open project is unchanged and no export file was written; a file already at that place was left intact.";
     private const string ChangesKept = " The unsaved changes are still in the project.";
 
     private static readonly int[] Kinds =
@@ -494,6 +505,76 @@ internal sealed class ProjectSession : IDisposable
         }
     }
 
+    // Export: a copy of the saved project written to `path` with a profile and a subset of results
+    // (resultIds null: every result; an empty list is refused, it would export nothing). loomora_project_export_path
+    // on a worker thread with the UI clock, progress and cancellation (Operation, CancelOperation or the token).
+    // It reads the saved file and writes another one: the open project, its path and its dirty state never
+    // change, and a refused, failed or cancelled export leaves the session as it was (the file is replaced
+    // atomically, so an older file at `path` stays intact). The result's Issues are the warnings of the
+    // backend report after a success and the cause after a failure. A full export from a light project is
+    // refused by the backend (its message is the reason). A project with unsaved changes or no file yet is
+    // refused: the export is made from the saved file and would leave the changes out.
+    public async Task<SessionResult> ExportAsync(string path, ExportProfile profile,
+                                                 IReadOnlyList<uint>? resultIds = null,
+                                                 Action<ulong, ulong>? progress = null,
+                                                 CancellationToken cancel = default)
+    {
+        if (!HasProject)
+            return Refused("There is no project to export.", ExportLeftAsIs);
+        if (string.IsNullOrWhiteSpace(path))
+            return Refused("No destination file was given.", ExportLeftAsIs);
+        if (resultIds != null && resultIds.Count == 0)
+            return Refused("No result is selected.", ExportLeftAsIs);
+        SessionResult? refused = RefuseWhenBusy(ExportLeftAsIs);
+        if (refused != null)
+            return refused;
+        if (reader == 0 || IsDirty)
+            return Refused("The project has changes that are not saved yet, and an export is made from the saved file. " +
+                           "Save the project first.", ExportLeftAsIs);
+        if (IsSameFile(path, Path))
+            return Refused("The destination is the file of the open project. Choose another file.", ExportLeftAsIs);
+        string target = path;
+        string modifiedAt = Clock.UtcTimestamp();
+        nint readerHandle = reader;
+        uint[]? ids = resultIds?.ToArray();
+        int backendProfile = profile == ExportProfile.Light ? Native.ProfileLight : Native.ProfileFull;
+        busy = true;
+        RaiseChanged();
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        BeginOperation("Exporting", target, source);
+        try
+        {
+            ProjectBackend.ExportOutcome outcome = await RunWorker(
+                () => ProjectBackend.Export(readerHandle, target, backendProfile, ids, modifiedAt,
+                                            MakeBridge(TrackProgress(progress), source.Token)),
+                code => new ProjectBackend.ExportOutcome(code, new List<SessionIssue>()));
+            if (outcome.Code != 0)
+                return Failure(outcome.Code, outcome.Issues, ExportLeftAsIs);
+            return SessionResult.Ok(outcome.Issues);
+        }
+        finally
+        {
+            EndOperation();
+            busy = false;
+            RaiseChanged();
+        }
+    }
+
+    private static bool IsSameFile(string path, string? open)
+    {
+        if (open == null)
+            return false;
+        try
+        {
+            return string.Equals(System.IO.Path.GetFullPath(path), System.IO.Path.GetFullPath(open),
+                                 StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is ArgumentException || e is NotSupportedException || e is IOException)
+        {
+            return false;
+        }
+    }
+
     // Close: releases both handles and returns to NoProject. The unsaved-changes prompt (save,
     // discard, cancel) is the caller's: it asks when HasUnsavedChanges, then calls this. Refused
     // while an operation is running (a save in progress is never abandoned half way).
@@ -791,6 +872,7 @@ internal static unsafe class ProjectBackend
     internal sealed record OpenOutcome(int Code, Snapshot? Snapshot, List<SessionIssue> Issues);
     internal sealed record ValidateOutcome(int Code, List<SessionIssue> Issues);
     internal sealed record EditorOutcome(int Code, nint Editor, List<SessionIssue> Issues);
+    internal sealed record ExportOutcome(int Code, List<SessionIssue> Issues);
     internal sealed record SaveOutcome(int Code, Snapshot? Snapshot, List<SessionIssue> Issues);
 
     private static readonly int[] Kinds =
@@ -904,6 +986,36 @@ internal static unsafe class ProjectBackend
             return new SaveOutcome(0, null, issues);
         }
         return new SaveOutcome(0, Describe(project), issues);
+    }
+
+    // Writes the export (the backend replaces the file atomically). ids null: every result.
+    internal static ExportOutcome Export(nint reader, string path, int profile, uint[]? ids, string modifiedAt,
+                                         Bridge bridge)
+    {
+        int rc;
+        nint report;
+        fixed (uint* pointer = ids)
+            rc = Native.ProjectExportPath(reader, path, profile, ids == null ? null : pointer,
+                                          ids == null ? 0 : (nuint)ids.Length, modifiedAt, 0, bridge.Pointer, 0,
+                                          out report);
+        bridge.KeepAlive();
+        List<SessionIssue> issues = TakeReport(report);
+        if (rc == Native.ErrIo && FolderMissing(path))
+            rc = ProjectSession.ErrFolderNotFound;
+        return new ExportOutcome(rc, issues);
+    }
+
+    private static bool FolderMissing(string path)
+    {
+        try
+        {
+            string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            return folder != null && !Directory.Exists(folder);
+        }
+        catch (Exception e) when (e is IOException || e is ArgumentException || e is NotSupportedException)
+        {
+            return false;
+        }
     }
 
     internal static int CreateEditor(byte[] random16, string title, string createdAt, out nint editor)
