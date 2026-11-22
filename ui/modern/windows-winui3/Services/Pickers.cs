@@ -1,7 +1,15 @@
-// Selection helpers for the prototype pages: a picker keeps its current choice when the sample value is absent.
+// Pickers of the UI. Select keeps the current choice of a ComboBox when the value is absent (used by
+// the prototype pages). The file and folder pickers take the handle of the window that owns them
+// (a WinUI 3 picker needs it) and return the chosen path, or null when the user cancels.
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Controls;
+using Windows.Storage;
+using Windows.Storage.Pickers;
+using WinRT.Interop;
 
-namespace Loomora.WinUI.Prototype;
+namespace Loomora.WinUI.Services;
 
 internal static class Pickers
 {
@@ -17,5 +25,47 @@ internal static class Pickers
                 return;
             }
         }
+    }
+
+    // Open picker for one file; extensions are like ".loomora" (none means every file).
+    public static async Task<string?> PickOpenFileAsync(nint windowHandle, IEnumerable<string> extensions)
+    {
+        FileOpenPicker picker = new() { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+        InitializeWithWindow.Initialize(picker, windowHandle);
+        bool any = false;
+        foreach (string extension in extensions)
+        {
+            picker.FileTypeFilter.Add(extension);
+            any = true;
+        }
+        if (!any)
+            picker.FileTypeFilter.Add("*");
+        StorageFile? file = await picker.PickSingleFileAsync();
+        return file?.Path;
+    }
+
+    // Save picker; `fileTypeName` is the label of the type, `extension` is like ".loomora".
+    public static async Task<string?> PickSaveFileAsync(nint windowHandle, string suggestedName,
+                                                        string fileTypeName, string extension)
+    {
+        FileSavePicker picker = new()
+        {
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            SuggestedFileName = suggestedName,
+        };
+        picker.FileTypeChoices.Add(fileTypeName, new List<string> { extension });
+        InitializeWithWindow.Initialize(picker, windowHandle);
+        StorageFile? file = await picker.PickSaveFileAsync();
+        return file?.Path;
+    }
+
+    // Folder picker.
+    public static async Task<string?> PickFolderAsync(nint windowHandle)
+    {
+        FolderPicker picker = new() { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+        picker.FileTypeFilter.Add("*");
+        InitializeWithWindow.Initialize(picker, windowHandle);
+        StorageFolder? folder = await picker.PickSingleFolderAsync();
+        return folder?.Path;
     }
 }
