@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "c_api_project_editor_handle.hpp"
 #include "c_api_project_handles.hpp"
 #include "format/io/file.hpp"
 #include "format/item_json.hpp"
@@ -24,15 +25,6 @@
 static_assert(sizeof(loomora_nail) == 88, "loomora_nail is 88 bytes");
 static_assert(sizeof(loomora_step) == 12, "loomora_step is 12 bytes");
 static_assert(sizeof(loomora_mesh_info) == 24, "loomora_mesh_info is 24 bytes");
-
-// The editor handle: the staged project.
-struct loomora_editor {
-    loomora::format::ProjectEditor editor;
-
-    loomora_editor(const std::string &project_id, const std::string &title, const std::string &created_at)
-        : editor(project_id, title, created_at) {}
-    explicit loomora_editor(std::shared_ptr<const loomora::format::ProjectReader> base) : editor(base) {}
-};
 
 namespace {
 
