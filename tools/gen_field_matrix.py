@@ -30,8 +30,17 @@ Usage:
 
 Options: --schemas DIR (default: docs/implementation/specs/002-loomora-file-format/contracts/schemas of the
 repository, the docs submodule), --matrix FILE (default: core/tests/format/field_matrix.json), --variant NAME
-(for --check, default "matrix"), --ignore KIND.FIELD (for --check, repeatable: a field the producer sets on
+(for --check, default "matrix"), --kind KIND (for --check, see below), --ignore KIND.FIELD (for --check, repeatable: a field the producer sets on
 its own, for example manifest.modified_at).
+
+--kind KIND restricts --check to the entries of one kind, the way a scenario that exercises one page of the
+editor compares the files it produced: the matrix entries of other kinds are not required and the archive
+entries of other kinds are not reported. The kinds are project (mimetype and manifest.json: the project fields;
+the manifest members that summarize the other entries, `counts`, `next_id`, `order`, `required_features` and
+`entries`, are not compared, and the size and hash of every entry the manifest lists are still checked),
+frames (also spelled supports), layouts, nails, images, spools, results, jobs and extensions (the `x-` entries
+other than jobs). Inside the kind the comparison keeps its strictness: a missing entry, an unexpected entry or
+a different field fails and is named `kind.field`. Without --kind the whole project is compared.
 
 --check reads the archive with zipfile, json and hashlib only. A failure names the entry and `kind.field`
 (array positions as [i]); the sizes of the entries a JSON member points to (`source.size`, `thumbnail.size`)
@@ -1500,16 +1509,19 @@ def png_dims(data):
     return None
 
 
-def check_manifest_entries(got, expected, arc, fails):
+def check_manifest_entries(got, expected, arc, fails, scoped=False):
+    """With scoped (--kind), the list of entries is not compared with the matrix (the entries of the other
+    kinds are out of the comparison): the size and the hash of each entry that is listed and present are."""
     want = set(n for n in expected if n not in ("mimetype", "manifest.json"))
     have = got.get("entries")
     if not isinstance(have, dict):
         fails.append(("manifest.entries", "missing or not an object"))
         return
-    for n in sorted(want - set(have)):
-        fails.append(("manifest.entries", "does not list %s" % n))
-    for n in sorted(set(have) - want):
-        fails.append(("manifest.entries", "lists unexpected entry %s" % n))
+    if not scoped:
+        for n in sorted(want - set(have)):
+            fails.append(("manifest.entries", "does not list %s" % n))
+        for n in sorted(set(have) - want):
+            fails.append(("manifest.entries", "lists unexpected entry %s" % n))
     for n, info in have.items():
         if n not in arc.names() or not isinstance(info, dict):
             continue
@@ -1541,10 +1553,45 @@ def readable_matrix():
     return _READABLE[0]
 
 
-def check_archive(path, matrix, variant, ignore):
+SCOPES = ("project", "frames", "layouts", "nails", "images", "spools", "results", "jobs", "extensions")
+SCOPE_ALIASES = {"supports": "frames", "support": "frames", "frame": "frames", "layout": "layouts", "nail": "nails",
+                 "image": "images", "spool": "spools", "result": "results", "manifest": "project",
+                 "extension": "extensions"}
+# the manifest members that summarize the other entries: not compared by --kind project
+SUMMARY_MEMBERS = ("counts", "next_id", "order", "required_features")
+
+
+def scope_name(kind):
+    """The canonical kind name of --kind, None when it is not one."""
+    kind = SCOPE_ALIASES.get(kind, kind)
+    return kind if kind in SCOPES else None
+
+
+def scope_of(name):
+    """The kind an archive entry belongs to (see --kind)."""
+    if name in ("mimetype", "manifest.json"):
+        return "project"
+    if name == "spools.json":
+        return "spools"
+    if name == "x-loomora/jobs.json":
+        return "jobs"
+    if name.endswith("/nails.json"):
+        return "nails"
+    if re.match(r"^frames/\d+/layouts/", name):
+        return "layouts"
+    if name.startswith("frames/"):
+        return "frames"
+    if name.startswith("images/"):
+        return "images"
+    if name.startswith("results/"):
+        return "results"
+    return "extensions"
+
+
+def check_archive(path, matrix, variant, ignore, scope=None):
     """List of (where, what) differences between a produced file and the matrix. A file that holds an item of
     identifier 4294967295 (matrix-max-id.loomora) is compared with the matrix as it is, every other file with
-    readable_matrix()."""
+    readable_matrix(). With a scope (a canonical kind name of --kind) only the entries of that kind are compared."""
     try:
         arc = Archive(path)
     except (zipfile.BadZipfile, IOError, OSError) as exc:
@@ -1555,10 +1602,14 @@ def check_archive(path, matrix, variant, ignore):
         expected = apply_variant(matrix, variant)         # the matrix as it is: matrix-max-id.loomora
     else:
         expected = apply_variant(readable_matrix(), variant)
-    if not names or names[0] != "mimetype":
-        fails.append(("mimetype", "is not the first entry"))
-    elif arc.infos[0].compress_type != zipfile.ZIP_STORED:
-        fails.append(("mimetype", "is compressed"))
+    if scope is not None:
+        expected = OrderedDict((n, s) for n, s in expected.items() if scope_of(n) == scope)
+        names = [n for n in names if scope_of(n) == scope]
+    if scope in (None, "project"):
+        if not names or names[0] != "mimetype":
+            fails.append(("mimetype", "is not the first entry"))
+        elif arc.infos[0].compress_type != zipfile.ZIP_STORED:
+            fails.append(("mimetype", "is compressed"))
     for n in expected:
         if n not in names:
             fails.append((n, "missing entry"))
@@ -1579,9 +1630,12 @@ def check_archive(path, matrix, variant, ignore):
                 fails.append((name, "not valid UTF-8 JSON: %s" % exc))
                 continue
             kind = entry_kind(name) or ("settings" if name.endswith("/settings.json") else "entry")
-            compare_json(spec["json"], got, "", kind, ctx, local, ignore, ("entries",) if name == "manifest.json" else ())
+            skip = ()
+            if name == "manifest.json":
+                skip = ("entries",) + (SUMMARY_MEMBERS if scope == "project" else ())
+            compare_json(spec["json"], got, "", kind, ctx, local, ignore, skip)
             if name == "manifest.json" and isinstance(got, dict):
-                check_manifest_entries(got, expected, arc, local)
+                check_manifest_entries(got, expected, arc, local, scope is not None)
         elif mode == "thumbnail":
             dims = png_dims(data)
             if dims is None:
@@ -1607,6 +1661,12 @@ def run_check(args):
     if args.variant != "matrix" and args.variant not in matrix.get("variants", {}):
         print("error: unknown variant %r (see --list-variants)" % args.variant, file=sys.stderr)
         return 2
+    scope = None
+    if args.kind is not None:
+        scope = scope_name(args.kind)
+        if scope is None:
+            print("error: unknown kind %r (one of: %s)" % (args.kind, ", ".join(SCOPES)), file=sys.stderr)
+            return 2
     target = args.check
     if os.path.isdir(target):
         files = sorted(os.path.join(target, f) for f in os.listdir(target) if f.endswith(".loomora"))
@@ -1621,16 +1681,17 @@ def run_check(args):
     ignore = set(args.ignore or [])
     status = 0
     for path in files:
-        fails = check_archive(path, matrix, args.variant, ignore)
+        fails = check_archive(path, matrix, args.variant, ignore, scope)
         if fails:
             status = 1
-            print("FAIL %s (variant %s): %d difference(s)" % (path, args.variant, len(fails)))
+            print("FAIL %s (variant %s%s): %d difference(s)"
+                  % (path, args.variant, ", kind " + scope if scope else "", len(fails)))
             for where, what in fails[:50]:
                 print("  %s: %s" % (where, what))
             if len(fails) > 50:
                 print("  ... and %d more" % (len(fails) - 50))
         else:
-            print("ok   %s (variant %s)" % (path, args.variant))
+            print("ok   %s (variant %s%s)" % (path, args.variant, ", kind " + scope if scope else ""))
     return status
 
 
@@ -1695,6 +1756,8 @@ def parse_args(argv=None):
     p.add_argument("--list-variants", dest="list_variants", action="store_true", help="print the variant names")
     p.add_argument("--build", metavar="DIR", help="write matrix.loomora and one <variant>.loomora per variant into DIR")
     p.add_argument("--variant", default="matrix", help="variant to compare with (--check), default: matrix")
+    p.add_argument("--kind", metavar="KIND",
+                   help="compare only the entries of this kind (--check): %s" % ", ".join(SCOPES))
     p.add_argument("--ignore", action="append", metavar="KIND.FIELD", help="field not compared (--check), repeatable")
     p.add_argument("--schemas", default=DEFAULT_SCHEMAS,
                    help="folder of the spec 002 schemas (default: the docs submodule)")
