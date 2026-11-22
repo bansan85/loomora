@@ -65,6 +65,10 @@ internal static partial class Program
             int early = UiTestMode.Prepare();
             if (early >= 0)
                 return early;
+            // Started by a person or by run_ui_tests.py: the supervisor runs the scenario and starts
+            // the application itself as a child process (UiTestSupervisor.cs); no runtime, no window.
+            if (!UiTestOptions.IsSegment)
+                return UiTest.UiTestSupervisor.Run();
         }
         else
         {

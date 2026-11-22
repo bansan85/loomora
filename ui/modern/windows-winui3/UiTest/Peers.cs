@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.UiTest;
@@ -58,13 +59,41 @@ internal static class Peers
         return peer;
     }
 
-    private static T? Pattern<T>(AutomationPeer peer, PatternInterface kind) where T : class =>
-        peer.GetPattern(kind) as T;
+    // The pattern provider of a kind. The peer of some controls (a text box) answers null to
+    // GetPattern when it is created this way but is itself the provider: it is tried as such.
+    private static T? Pattern<T>(AutomationPeer peer, PatternInterface kind) where T : class
+    {
+        object? pattern = peer.GetPattern(kind);
+        if (pattern == null && kind == PatternInterface.Value && peer is TextBoxAutomationPeer)
+            pattern = peer;
+        return pattern as T;
+    }
 
     internal static bool IsEnabled(FrameworkElement element) => PeerOf(element).IsEnabled();
 
     // The accessible name a screen reader reads (FR-040: every working control has one).
     internal static string Name(FrameworkElement element) => PeerOf(element).GetName();
+
+    // For a failure message: what the control and its peer are.
+    internal static string Describe(FrameworkElement element)
+    {
+        AutomationPeer peer = PeerOf(element);
+        var patterns = new List<string>();
+        foreach (PatternInterface kind in Enum.GetValues<PatternInterface>())
+        {
+            try
+            {
+                if (peer.GetPattern(kind) != null)
+                    patterns.Add(kind.ToString());
+            }
+            catch (Exception)
+            {
+                // a pattern the peer cannot answer is not listed
+            }
+        }
+        return element.GetType().Name + " with peer " + peer.GetType().Name + " (patterns: " +
+               string.Join(", ", patterns) + "; peer is a value provider: " + (peer is IValueProvider) + ", range: " + (peer is IRangeValueProvider) + ")";
+    }
 
     internal static string HelpText(FrameworkElement element) => PeerOf(element).GetHelpText();
 
@@ -87,6 +116,16 @@ internal static class Peers
     // Type into a text box or set an editable value.
     internal static void SetValue(FrameworkElement element, string value)
     {
+        if (element is TextBox box && Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) == null)
+        {
+            // The peer of a text box gives no value provider in this runtime: the text is typed the
+            // way the control takes typing (its own Text, which raises TextChanged).
+            EnabledPeer(element);
+            if (box.IsReadOnly)
+                throw new PeerException("the value is read-only");
+            box.Text = value;
+            return;
+        }
         IValueProvider provider = Pattern<IValueProvider>(EnabledPeer(element), PatternInterface.Value)
                                   ?? throw new PeerException("the control has no value peer");
         if (provider.IsReadOnly)
@@ -143,7 +182,8 @@ internal static class Peers
 
     // A value peer that accepts typing (a combo box that is not editable has one that does not).
     internal static bool CanSetValue(FrameworkElement element) =>
-        Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) is { IsReadOnly: false };
+        Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) is { IsReadOnly: false } ||
+        (element is TextBox { IsReadOnly: false } && Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) == null);
 
     internal static bool SupportsSelectionItem(FrameworkElement element) =>
         Pattern<ISelectionItemProvider>(PeerOf(element), PatternInterface.SelectionItem) != null;
@@ -153,9 +193,13 @@ internal static class Peers
     // and otherwise the accessible name.
     internal static string Read(FrameworkElement element)
     {
+        if (element is InfoBar)
+            return string.Join(" ", Texts(element)); // the Message (and Title) the bar shows
         AutomationPeer peer = PeerOf(element);
         if (Pattern<IValueProvider>(peer, PatternInterface.Value) is { } value)
             return value.Value;
+        if (element is TextBox box)
+            return box.Text;
         if (Pattern<IToggleProvider>(peer, PatternInterface.Toggle) is { } toggle)
             return Bool(toggle.ToggleState == ToggleState.On);
         if (Pattern<ISelectionItemProvider>(peer, PatternInterface.SelectionItem) is { } item)
@@ -174,6 +218,60 @@ internal static class Peers
             return string.Empty;
         }
         return peer.GetName();
+    }
+
+    // The text of every TextBlock shown under `root`, in tree order; collapsed subtrees and empty
+    // texts are left out. The cells of a list row and the message of an InfoBar are read this way.
+    internal static List<string> Texts(DependencyObject root)
+    {
+        var into = new List<string>();
+        CollectTexts(root, into);
+        return into;
+    }
+
+    private static void CollectTexts(DependencyObject node, List<string> into)
+    {
+        if (node is TextBlock block)
+        {
+            // Icon glyphs (private use area characters) are drawings, not text.
+            string text = StripGlyphs(block.Text);
+            if (text.Length != 0 && block.Visibility == Visibility.Visible)
+                into.Add(text);
+            return;
+        }
+        int count = VisualTreeHelper.GetChildrenCount(node);
+        for (int i = 0; i < count; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(node, i);
+            if (child is UIElement { Visibility: Visibility.Collapsed })
+                continue;
+            CollectTexts(child, into);
+        }
+    }
+
+    private static string StripGlyphs(string text)
+    {
+        var kept = new System.Text.StringBuilder(text.Length);
+        foreach (char c in text)
+            if (c < '' || c > '')
+                kept.Append(c);
+        return kept.ToString().Trim();
+    }
+
+    // Every Button under `root` (a dialog), in tree order, with the text it shows.
+    internal static void CollectButtons(DependencyObject root, List<Button> into, ref bool isDialog)
+    {
+        if (root is ContentDialog)
+            isDialog = true;
+        if (root is Button button)
+        {
+            into.Add(button);
+            if (button.Name is "PrimaryButton" or "SecondaryButton" or "CloseButton")
+                isDialog = true;
+        }
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+            CollectButtons(VisualTreeHelper.GetChild(root, i), into, ref isDialog);
     }
 
     private static string Bool(bool on) => on ? "true" : "false";

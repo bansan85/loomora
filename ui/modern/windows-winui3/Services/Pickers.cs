@@ -30,6 +30,8 @@ internal static class Pickers
     // Open picker for one file; extensions are like ".loomora" (none means every file).
     public static async Task<string?> PickOpenFileAsync(nint windowHandle, IEnumerable<string> extensions)
     {
+        if (UiTest.PickerHook.Intercept("open file", out string? scripted)) // --ui-test: answered by a `pick` step
+            return scripted;
         FileOpenPicker picker = new() { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
         InitializeWithWindow.Initialize(picker, windowHandle);
         bool any = false;
@@ -48,6 +50,8 @@ internal static class Pickers
     public static async Task<string?> PickSaveFileAsync(nint windowHandle, string suggestedName,
                                                         string fileTypeName, string extension)
     {
+        if (UiTest.PickerHook.Intercept("save file", out string? scripted))
+            return scripted;
         FileSavePicker picker = new()
         {
             SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
@@ -62,6 +66,8 @@ internal static class Pickers
     // Folder picker.
     public static async Task<string?> PickFolderAsync(nint windowHandle)
     {
+        if (UiTest.PickerHook.Intercept("folder", out string? scripted))
+            return scripted;
         FolderPicker picker = new() { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
         picker.FileTypeFilter.Add("*");
         InitializeWithWindow.Initialize(picker, windowHandle);

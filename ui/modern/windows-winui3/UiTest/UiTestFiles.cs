@@ -1,0 +1,309 @@
+// The steps of a scenario that act on files, run by the supervisor (never by the application
+// process): the fixtures copied into the work directory, `lock` / `unlock` (a file held with
+// exclusive access, from the supervisor, so it stays held across a restart of the application),
+// `expect_file` and `expect_no_file`.
+//
+// expect_file checks: "validate" (the backend validates the file, as --validate-project does),
+// "matrix:<kind>" (python tools/gen_field_matrix.py --check <file> --variant <case>, run from the
+// repository root, passes on exit status 0) and "same-bytes" (the file still has the bytes and the
+// modification time of its fixture). Without "check" the file must exist.
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Loomora.WinUI.UiTest;
+
+internal sealed class UiTestFiles
+{
+    private readonly string _scenario;
+    private readonly ResultLines _lines;
+    private readonly string _work;
+    private readonly string _repository;
+    private readonly string _fixtures;
+    private readonly Dictionary<string, FileStream> _locks = new Dictionary<string, FileStream>(StringComparer.OrdinalIgnoreCase);
+    // work-relative target of each fixture copied -> its source
+    private readonly Dictionary<string, string> _sources = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    internal UiTestFiles(string scenario, ResultLines lines, string work, string repository, string fixtures)
+    {
+        _scenario = scenario;
+        _lines = lines;
+        _work = Path.GetFullPath(work);
+        _repository = repository;
+        _fixtures = fixtures;
+    }
+
+    internal bool Handles(string kind) =>
+        kind is "lock" or "unlock" or "expect_file" or "expect_no_file";
+
+    // The path of a step: relative to the work directory.
+    private string Resolve(string path) => Path.GetFullPath(Path.Combine(_work, path));
+
+    private string Relative(string full) => Path.GetRelativePath(_work, full).Replace('\\', '/');
+
+    // `files`: each entry is a path under tests/ui/fixtures/, copied to the same relative path of
+    // the work directory; {"from": ..., "to": ...} copies it to another relative path.
+    internal void CopyFixtures(JsonElement root)
+    {
+        if (!root.TryGetProperty("files", out JsonElement files))
+            return;
+        int index = 0;
+        foreach (JsonElement file in files.EnumerateArray())
+        {
+            index++;
+            string step = "files-" + index;
+            string from = string.Empty;
+            try
+            {
+                from = file.ValueKind == JsonValueKind.String ? file.GetString()! : file.GetProperty("from").GetString()!;
+                string to = file.ValueKind == JsonValueKind.String ? from : file.GetProperty("to").GetString()!;
+                string source = Path.Combine(_fixtures, from);
+                string target = Path.GetFullPath(Path.Combine(_work, to));
+                if (!target.StartsWith(_work + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("the target is outside the work directory");
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(source, target, true);
+                _sources[Relative(target)] = source;
+                _lines.Pass(_scenario, step, "copied fixture " + from + " to the work directory");
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                      e is KeyNotFoundException || e is InvalidOperationException)
+            {
+                _lines.Fail(_scenario, step, "file.copy: expected fixture " + from + " copied, read " + e.Message);
+            }
+        }
+    }
+
+    internal void ReleaseLocks()
+    {
+        foreach (FileStream held in _locks.Values)
+            held.Dispose();
+        _locks.Clear();
+    }
+
+    internal void Run(string kind, JsonElement step, string label)
+    {
+        try
+        {
+            switch (kind)
+            {
+                case "lock":
+                    Lock(step.GetProperty("lock").GetString()!, label);
+                    break;
+                case "unlock":
+                    Unlock(step.GetProperty("unlock").GetString()!, label);
+                    break;
+                case "expect_no_file":
+                    ExpectNoFile(step.GetProperty("expect_no_file").GetString()!, label);
+                    break;
+                default:
+                    ExpectFile(step, label);
+                    break;
+            }
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is KeyNotFoundException ||
+                                  e is InvalidOperationException || e is Win32Exception ||
+                                  e is ArgumentException)
+        {
+            _lines.Fail(_scenario, label, kind + ": expected a well-formed step that can run, read " + e.Message);
+        }
+    }
+
+    // Holds the file with exclusive access until `unlock` or the end of the run; the file is
+    // created empty when it is absent.
+    private void Lock(string path, string label)
+    {
+        string full = Resolve(path);
+        if (_locks.ContainsKey(full))
+        {
+            _lines.FailExpected(_scenario, label, path, "a file not locked yet", "already locked");
+            return;
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        _locks[full] = new FileStream(full, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        _lines.Pass(_scenario, label, "locked " + path + " with exclusive access");
+    }
+
+    private void Unlock(string path, string label)
+    {
+        string full = Resolve(path);
+        if (!_locks.Remove(full, out FileStream? held))
+        {
+            _lines.FailExpected(_scenario, label, path, "a locked file", "not locked");
+            return;
+        }
+        held.Dispose();
+        _lines.Pass(_scenario, label, "unlocked " + path);
+    }
+
+    // No file of the work directory (at any depth) has a name that matches the pattern (`*` and `?`;
+    // a pattern with a slash is matched against the path relative to the work directory).
+    private void ExpectNoFile(string pattern, string label)
+    {
+        string expression = "^" + Regex.Escape(pattern.Replace('\\', '/')).Replace("\\*", ".*").Replace("\\?", ".") + "$";
+        var matcher = new Regex(expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        bool byPath = pattern.Contains('/') || pattern.Contains('\\');
+        var found = new List<string>();
+        if (Directory.Exists(_work))
+        {
+            foreach (string file in Directory.EnumerateFiles(_work, "*", SearchOption.AllDirectories))
+            {
+                string relative = Relative(file);
+                if (matcher.IsMatch(byPath ? relative : Path.GetFileName(file)))
+                    found.Add(relative);
+            }
+        }
+        if (found.Count == 0)
+            _lines.Pass(_scenario, label, "no file matches " + pattern);
+        else
+            _lines.FailExpected(_scenario, label, pattern, "no matching file", string.Join(", ", found));
+    }
+
+    private void ExpectFile(JsonElement step, string label)
+    {
+        string path = step.GetProperty("expect_file").GetString()!;
+        string full = Resolve(path);
+        if (!File.Exists(full))
+        {
+            _lines.FailExpected(_scenario, label, path, "the file present", "missing");
+            return;
+        }
+        string check = step.TryGetProperty("check", out JsonElement checkElement)
+            ? checkElement.GetString() ?? string.Empty
+            : string.Empty;
+        string variant = step.TryGetProperty("case", out JsonElement caseElement)
+            ? caseElement.GetString() ?? string.Empty
+            : string.Empty;
+        if (check.Length == 0)
+            _lines.Pass(_scenario, label, path + " exists");
+        else if (check == "validate")
+            Validate(path, full, label);
+        else if (check == "same-bytes")
+            SameBytes(path, full, label);
+        else if (check.StartsWith("matrix:", StringComparison.Ordinal) && check.Length > "matrix:".Length)
+            Matrix(path, full, check.Substring("matrix:".Length), variant, label,
+                   ScenarioRunner.TimeoutOf(step, 30000));
+        else
+            _lines.FailExpected(_scenario, label, path, "check validate, matrix:<kind> or same-bytes",
+                                "check " + check);
+    }
+
+    // The backend validates the file: the summary line of `loomora validate --quiet`.
+    private void Validate(string path, string full, string label)
+    {
+        int status = ProjectProbe.Run(ProjectProbe.Validate, full, out string line);
+        if (status == 0)
+            _lines.Pass(_scenario, label, path + " is valid (" + line + ")");
+        else
+            _lines.FailExpected(_scenario, label, path, "a valid project", line.Length != 0 ? line : "status " + status);
+    }
+
+    // Unchanged since the fixture was copied: the same bytes and the same modification time.
+    private void SameBytes(string path, string full, string label)
+    {
+        if (!_sources.TryGetValue(Relative(full), out string? source))
+        {
+            _lines.FailExpected(_scenario, label, path, "a file listed in the scenario's files", "not a fixture");
+            return;
+        }
+        var problems = new List<string>();
+        if (!File.ReadAllBytes(full).AsSpan().SequenceEqual(File.ReadAllBytes(source)))
+            problems.Add("the bytes differ");
+        if (File.GetLastWriteTimeUtc(full) != File.GetLastWriteTimeUtc(source))
+            problems.Add("the modification time differs");
+        if (problems.Count == 0)
+            _lines.Pass(_scenario, label, path + " has the bytes and the modification time of its fixture");
+        else
+            _lines.FailExpected(_scenario, label, path, "the bytes and modification time of its fixture",
+                                string.Join(", ", problems));
+    }
+
+    // The independent checker compares the whole archive with the matrix variant `variant` (the
+    // base matrix when none is given); `kind` names the part of the matrix the scenario covers.
+    private void Matrix(string path, string full, string kind, string variant, string label, int timeoutMs)
+    {
+        var arguments = new List<string> { Path.Combine("tools", "gen_field_matrix.py"), "--check", full };
+        if (variant.Length != 0)
+        {
+            arguments.Add("--variant");
+            arguments.Add(variant);
+        }
+        string what = path + " against matrix " + kind + (variant.Length != 0 ? " (" + variant + ")" : string.Empty);
+        int status;
+        string output;
+        try
+        {
+            status = RunPython(arguments, timeoutMs, out output);
+        }
+        catch (Win32Exception e)
+        {
+            _lines.FailExpected(_scenario, label, path, "python to run the independent checker", e.Message);
+            return;
+        }
+        if (status == 0)
+            _lines.Pass(_scenario, label, what);
+        else
+            _lines.FailExpected(_scenario, label, path, "exit status 0 of gen_field_matrix.py --check",
+                                "status " + status + ": " + Summarize(output));
+    }
+
+    private static string Summarize(string output)
+    {
+        string[] rows = output.Replace("\r", string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(" | ", rows.Take(4).Select(r => r.Trim())) + (rows.Length > 4 ? " | ..." : string.Empty);
+    }
+
+    // `python` from the path; the launcher `py -3` when there is no `python`.
+    private int RunPython(List<string> arguments, int timeoutMs, out string output)
+    {
+        try
+        {
+            return Run("python", arguments, timeoutMs, out output);
+        }
+        catch (Win32Exception)
+        {
+            var launcher = new List<string> { "-3" };
+            launcher.AddRange(arguments);
+            return Run("py", launcher, timeoutMs, out output);
+        }
+    }
+
+    private int Run(string program, List<string> arguments, int timeoutMs, out string output)
+    {
+        var info = new ProcessStartInfo(program)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            CreateNoWindow = true,
+            WorkingDirectory = _repository,
+        };
+        foreach (string argument in arguments)
+            info.ArgumentList.Add(argument);
+        using var process = Process.Start(info)!;
+        var text = new StringBuilder();
+        process.OutputDataReceived += (sender, e) => { if (e.Data != null) lock (text) text.AppendLine(e.Data); };
+        process.ErrorDataReceived += (sender, e) => { if (e.Data != null) lock (text) text.AppendLine(e.Data); };
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        if (!process.WaitForExit(timeoutMs))
+        {
+            process.Kill(true);
+            process.WaitForExit();
+            output = "timed out after " + timeoutMs + " ms";
+            return -1;
+        }
+        process.WaitForExit();
+        lock (text)
+            output = text.ToString();
+        return process.ExitCode;
+    }
+}
