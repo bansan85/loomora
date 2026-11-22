@@ -60,7 +60,7 @@ def pic_gradient(w, h):
 
 
 def pic_translucent(w, h):
-    return picture(w, h, lambda x, y: (200 - 20 * x, 30 * y + 10, 120, 0 if (x + y) % 3 == 0 else 100 + 20 * x))
+    return picture(w, h, lambda x, y: (200 - 20 * x, 30 * y + 10, 120, 0 if (x + y) % 3 == 0 else 100 + 15 * x))
 
 
 def detect_picture(name):

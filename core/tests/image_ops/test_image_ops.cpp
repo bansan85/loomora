@@ -416,10 +416,10 @@ TEST_CASE("image_ops.buffer_convention", "[image_ops]") {
 
     // thumbnail.
     ow = oh = 0;
-    CHECK(loomora_image_thumbnail(p, 4, 3, 2, &ow, &oh, nullptr, 0) == 24);
+    CHECK(loomora_image_thumbnail(p, 4, 3, 2, &ow, &oh, nullptr, 0) == 16);
     CHECK(ow == 2);
     CHECK(oh == 2);
-    CHECK(loomora_image_thumbnail(p, 4, 3, 2, nullptr, nullptr, o, 23) == 24);
+    CHECK(loomora_image_thumbnail(p, 4, 3, 2, nullptr, nullptr, o, 15) == 16);
     CHECK(loomora_image_thumbnail(nullptr, 4, 3, 2, nullptr, nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_thumbnail(p, 4, 3, 0, nullptr, nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_image_thumbnail(p, 4, 3, 4097, nullptr, nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
