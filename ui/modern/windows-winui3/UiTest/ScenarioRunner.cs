@@ -314,11 +314,13 @@ internal sealed partial class ScenarioRunner
             Button? wanted = buttons.Find(b => b.Content is string text && text == name);
             if (wanted == null)
             {
-                _answers.Dequeue();
                 var names = new List<string>();
                 foreach (Button b in buttons)
                     if (b.Content is string text && text.Length != 0)
                         names.Add(Quote(text));
+                if (names.Count == 0)
+                    return; // a dialog still opening or already closing shows no button text: looked at again
+                _answers.Dequeue();
                 _lines.FailExpected(Name, label, "answer", "a dialog button " + Quote(name),
                                     "buttons " + string.Join(", ", names));
                 return;
