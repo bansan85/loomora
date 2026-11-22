@@ -233,6 +233,9 @@ void build_plan(const ProjectEditor &e, std::vector<Planned> &plan) {
     }
     for (std::size_t i = 0; i < e.unknown_entries().size(); ++i)
         add_archive(plan, e.unknown_entries()[i], e.unknown_entries()[i]);
+    for (std::map<std::string, std::vector<std::uint8_t> >::const_iterator it = e.extensions().begin();
+         it != e.extensions().end(); ++it)
+        add_blob(plan, it->first, it->second);
 }
 
 void collect_warnings(const ProjectEditor &e, std::uint64_t total_bytes, Report *report) {
