@@ -8,6 +8,7 @@
   ],
   "steps": [
     {"go": "shell.nav-project"},
+    {"invoke": "project.save-as-options-section"},
     {"set": "project.full-profile-radio", "value": true},
     {"set": "project.all-results-radio", "value": true},
     {"invoke": "project.new-project-button"},
