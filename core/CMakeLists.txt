@@ -12,7 +12,7 @@ list(APPEND LOOMORA_SOURCES ${LOOMORA_FORMAT_SOURCES})
 
 # The functional UI modules (spec 004): every .cpp of src/shape/, src/nails_io/, src/image_ops/,
 # src/exports/, src/workshop/ and src/jobs/ (any depth) and every src/c_api_{shape,nails,image,
-# export,workshop}*.cpp is picked up by glob (CONFIGURE_DEPENDS), so a new file needs no edit
+# export,workshop,jobs}*.cpp is picked up by glob (CONFIGURE_DEPENDS), so a new file needs no edit
 # here. A folder without a .cpp yet is an empty glob and builds.
 file(GLOB_RECURSE LOOMORA_MODULE_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/shape/*.cpp"
@@ -25,7 +25,8 @@ file(GLOB_RECURSE LOOMORA_MODULE_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_nails*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_image*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_export*.cpp"
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_workshop*.cpp")
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_workshop*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_jobs*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_MODULE_SOURCES})
 
 # Internal headers are included as "format/report.hpp", "internal/config.hpp"; RapidJSON is a

@@ -2,7 +2,8 @@
 // compute parameters. Set, replace and remove; names that are not x-<namespace>/<path> refused with
 // LOOMORA_ERR_INVALID; the entry survives a save, a reopen for edit and a save again; dropped from a light
 // export and kept by a full one; setting it removes no result. Everything goes through the public C API.
-// The loomora_jobs_validate cases (dangling ids, out-of-range numbers) belong to T016, not to this file.
+// The loomora_jobs_validate cases (T016: the frozen schema of ADR 0025, ranges, closed token lists, edge /
+// density / mesh rules, pruned ids, unknown members kept) follow, on the same public C API.
 #include <catch2/catch.hpp>
 
 #include <cstdint>
@@ -225,4 +226,471 @@ TEST_CASE("jobs: setting the entry removes no result", "[jobs]") {
     REQUIRE(set(e, kName, nullptr) == 0);
     CHECK(state_of(e) == before);
     loomora_editor_close(e);
+}
+
+// ---- loomora_jobs_validate (T016, ADR 0025) -------------------------------------------------------------
+
+namespace {
+
+// What loomora_jobs_validate gave back: the status (length of the normalised JSON or a negative code), the
+// normalised text and the issues of the report as "severity|code|kind|id|message" lines.
+struct Validated {
+    int64_t status;
+    std::string json;
+    std::vector<std::string> issues;
+    std::size_t warnings;
+    std::size_t errors;
+    Validated() : status(0), warnings(0), errors(0) {}
+    bool mentions(const std::string &text) const {
+        for (std::size_t i = 0; i < issues.size(); ++i)
+            if (issues[i].find(text) != std::string::npos)
+                return true;
+        return false;
+    }
+};
+
+std::string report_text(const loomora_report *r, std::size_t i, int32_t field) {
+    const int64_t n = loomora_report_text(r, i, field, nullptr, 0);
+    REQUIRE(n >= 0);
+    std::string s(static_cast<std::size_t>(n), '\0');
+    if (n > 0)
+        REQUIRE(loomora_report_text(r, i, field, reinterpret_cast<std::uint8_t *>(&s[0]), s.size()) == n);
+    return s;
+}
+
+Validated validate(const loomora_editor *e, const std::string &text) {
+    Validated v;
+    loomora_report *r = nullptr;
+    v.status = loomora_jobs_validate(text.c_str(), e, nullptr, 0, &r);
+    if (v.status >= 0) {
+        std::string out(static_cast<std::size_t>(v.status), '\0');
+        loomora_report *r2 = nullptr;
+        REQUIRE(loomora_jobs_validate(text.c_str(), e, reinterpret_cast<std::uint8_t *>(&out[0]), out.size(), &r2) ==
+                v.status);
+        v.json = out;
+        loomora_report_free(r2);
+    }
+    REQUIRE(r != nullptr);
+    const int64_t n = loomora_report_count(r);
+    for (int64_t i = 0; i < n; ++i) {
+        int32_t severity = 0, kind = 0;
+        std::uint32_t id = 0;
+        REQUIRE(loomora_report_issue(r, static_cast<std::size_t>(i), &severity, &kind, &id) == 0);
+        (severity == 1 ? v.warnings : v.errors) += 1;
+        v.issues.push_back(std::to_string(severity) + "|" + report_text(r, static_cast<std::size_t>(i), 1) + "|" +
+                           std::to_string(kind) + "|" + std::to_string(id) + "|" +
+                           report_text(r, static_cast<std::size_t>(i), 3));
+    }
+    loomora_report_free(r);
+    return v;
+}
+
+std::string replaced(std::string text, const std::string &from, const std::string &to) {
+    const std::size_t at = text.find(from);
+    REQUIRE(at != std::string::npos);
+    text.replace(at, from.size(), to);
+    return text;
+}
+
+const char kEdge[] = ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}";
+const char kDensity[] = ",\"density\":{\"method\":\"blue_noise\",\"percent\":40}";
+const char kMesh[] = ",\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":10}";
+
+// A complete valid document over the items of build_small: every member of the schema, placement "edge".
+struct Doc {
+    multi_project::Ids ids;
+    loomora_editor *e;
+    Doc() : e(nullptr) { REQUIRE(multi_project::build_small(&e, &ids) == 0); }
+    ~Doc() { loomora_editor_close(e); }
+    std::string frame() const { return std::to_string(ids.frame_a); }
+    std::string layout() const { return std::to_string(ids.layout_a1); }
+    std::string image() const { return std::to_string(ids.image[0]); }
+    std::string valid() const {
+        return "{\"version\":1,\"network\":{\"mode\":\"local\"},\"layouts\":{\"" + layout() +
+               "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2}},\"images\":{\"" + image() +
+               "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,\"threshold\":128,"
+               "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"photograph\","
+               "\"mode\":\"gray\"}}},\"compute_nails\":{\"frame\":" + frame() + ",\"layout\":" + layout() +
+               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + "},\"compute_path\":{\"mode\":\"greedy\","
+               "\"fill_pattern\":\"none\",\"nail_count\":200,\"line_count\":3000,\"transparency\":0.2,"
+               "\"string_diameter_mm\":0.5,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
+               "\"strategy\":\"sequential\"}}";
+    }
+    // `valid()` with the first occurrence of `from` replaced by `to`.
+    std::string with(const std::string &from, const std::string &to) const { return replaced(valid(), from, to); }
+    // `valid()` with the placement and the edge object replaced.
+    std::string placed(const char *placement, const std::string &objects) const {
+        return replaced(with("\"placement\":\"edge\"", std::string("\"placement\":\"") + placement + "\""), kEdge,
+                        objects);
+    }
+    // Checks that `text` is refused with LOOMORA_ERR_INVALID_ITEM and that the error names `field`.
+    void refuse(const std::string &text, const std::string &field) const {
+        INFO("expected a refusal naming '" << field << "' for " << text);
+        const Validated v = validate(e, text);
+        CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(v.errors >= 1);
+        CHECK(v.mentions(field));
+    }
+    void accept(const std::string &text) const {
+        INFO("expected acceptance of " << text);
+        const Validated v = validate(e, text);
+        CHECK(v.status >= 0);
+        CHECK(v.errors == 0);
+    }
+};
+
+} // namespace
+
+TEST_CASE("jobs_validate: a valid document is accepted and normalised without change", "[jobs]") {
+    Doc d;
+    const Validated v = validate(d.e, d.valid());
+    REQUIRE(v.status == static_cast<int64_t>(d.valid().size()));
+    CHECK(v.json == d.valid());
+    CHECK(v.issues.empty());
+    d.accept("{\"version\":1}"); // every member except version is optional
+    d.accept("{\"version\":1,\"network\":{\"mode\":\"local\"}}");
+}
+
+TEST_CASE("jobs_validate: the result is variable-size and the editor is left untouched", "[jobs]") {
+    Doc d;
+    const std::string text = d.valid();
+    const std::string before = state_of(d.e);
+    std::vector<std::uint8_t> buf(text.size() + 8, 0xAA);
+    // Too small: the length needed is returned and nothing is written.
+    CHECK(loomora_jobs_validate(text.c_str(), d.e, &buf[0], text.size() - 1, nullptr) ==
+          static_cast<int64_t>(text.size()));
+    CHECK(buf[0] == 0xAA);
+    // Exactly enough: written, no NUL.
+    CHECK(loomora_jobs_validate(text.c_str(), d.e, &buf[0], text.size(), nullptr) == static_cast<int64_t>(text.size()));
+    CHECK(std::string(buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(text.size())) == text);
+    CHECK(buf[text.size()] == 0xAA);
+    // Arguments.
+    CHECK(loomora_jobs_validate(nullptr, d.e, nullptr, 0, nullptr) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_jobs_validate(text.c_str(), nullptr, nullptr, 0, nullptr) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_jobs_validate(text.c_str(), d.e, nullptr, text.size(), nullptr) == LOOMORA_ERR_INVALID);
+    // Validation stores nothing.
+    CHECK(state_of(d.e) == before);
+    const Opened s(save_memory(d.e));
+    CHECK_FALSE(s.has(kName));
+}
+
+TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
+    Doc d;
+    d.refuse("", "");
+    d.refuse("[]", "");
+    d.refuse("{}", "version");
+    d.refuse("{\"version\":2}", "version");
+    d.refuse("{\"version\":\"1\"}", "version");
+    d.refuse("{\"version\":1.5}", "version");
+    d.refuse("{\"version\":1,\"network\":{}}", "network.mode");
+    d.refuse("{\"version\":1,\"network\":[]}", "network");
+    d.refuse("{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"nail_diameter_mm\":2}}}", "min_distance_mm");
+    d.refuse("{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"min_distance_mm\":5}}}", "nail_diameter_mm");
+    d.refuse("{\"version\":1,\"images\":{\"" + d.image() + "\":{}}}", "adjustments");
+    d.refuse(d.with("\"frame\":" + d.frame() + ",", ""), "compute_nails.frame");
+    d.refuse(d.with("\"layout\":" + d.layout() + ",\"image\"", "\"image\""), "compute_nails.layout");
+    d.refuse(d.with("\"image\":" + d.image() + ",\"placement\"", "\"placement\""), "compute_nails.image");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"x\":1"), "compute_nails.placement");
+    const char *const members[] = {"\"mode\":\"greedy\",",         "\"fill_pattern\":\"none\",",
+                                   "\"nail_count\":200,",          "\"line_count\":3000,",
+                                   "\"transparency\":0.2,",        "\"string_diameter_mm\":0.5,",
+                                   "\"contrast\":0,",              "\"resolution\":\"standard\",",
+                                   "\"engine\":\"auto\","};
+    const char *const names[] = {"mode",         "fill_pattern", "nail_count", "line_count", "transparency",
+                                 "string_diameter_mm", "contrast", "resolution", "engine"};
+    for (int i = 0; i < 9; ++i)
+        d.refuse(d.with(members[i], ""), std::string("compute_path.") + names[i]);
+    d.refuse(d.with(",\"strategy\":\"sequential\"", ""), "compute_path.strategy");
+}
+
+TEST_CASE("jobs_validate: network.mode accepts only local", "[jobs]") {
+    Doc d;
+    d.refuse(d.with("\"local\"", "\"remote\""), "network.mode");
+    d.refuse(d.with("\"local\"", "\"Local\""), "network.mode");
+    d.refuse(d.with("\"local\"", "\"\""), "network.mode");
+    d.refuse(d.with("\"local\"", "1"), "network.mode");
+    d.refuse(d.with("\"local\"", "null"), "network.mode");
+}
+
+TEST_CASE("jobs_validate: engine and strategy are closed lists", "[jobs]") {
+    Doc d;
+    const char *const engines[] = {"auto", "cpu", "gpu"};
+    for (int i = 0; i < 3; ++i)
+        d.accept(d.with("\"engine\":\"auto\"", std::string("\"engine\":\"") + engines[i] + "\""));
+    const char *const bad_engines[] = {"\"CPU\"", "\"npu\"", "\"\"", "\"cpu \"", "1", "true", "null"};
+    for (int i = 0; i < 7; ++i)
+        d.refuse(d.with("\"engine\":\"auto\"", std::string("\"engine\":") + bad_engines[i]), "compute_path.engine");
+    d.accept(d.with("\"sequential\"", "\"interleaved\""));
+    const char *const bad_strategies[] = {"\"parallel\"", "\"Sequential\"", "\"\"", "0", "null"};
+    for (int i = 0; i < 5; ++i)
+        d.refuse(d.with("\"strategy\":\"sequential\"", std::string("\"strategy\":") + bad_strategies[i]),
+                 "compute_path.strategy");
+}
+
+TEST_CASE("jobs_validate: every other token list is closed", "[jobs]") {
+    Doc d;
+    struct Row {
+        const char *key;     // `"name":` as in the valid document
+        const char *current; // its value there
+        const char *field;   // the field a refusal names
+        const char *good[5];
+        const char *bad[3];
+    };
+    const Row rows[] = {
+        {"\"type\":", "\"photograph\"", "adjustments.type", {"solid_shapes", "photograph", nullptr, nullptr, nullptr},
+         {"photo", "Photograph", "free"}},
+        {"\"mode\":", "\"gray\"", "adjustments.mode", {"gray", "color", nullptr, nullptr, nullptr},
+         {"grey", "colour", "zzzz"}},
+        {"\"invert_mode\":", "\"auto\"", "adjustments.invert_mode", {"auto", "manual", nullptr, nullptr, nullptr},
+         {"on", "Auto", ""}},
+        {"\"mode\":", "\"greedy\"", "compute_path.mode", {"greedy", "least_squares", "metaheuristic", nullptr, nullptr},
+         {"genetic", "Greedy", "a"}},
+        {"\"fill_pattern\":", "\"none\"", "compute_path.fill_pattern",
+         {"none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path"}, {"dots", "polygonal patterns", "a"}},
+        {"\"resolution\":", "\"standard\"", "compute_path.resolution",
+         {"standard", "high_quality", "low_memory", nullptr, nullptr}, {"ultra", "High_Quality", "1px"}},
+    };
+    for (std::size_t r = 0; r < sizeof rows / sizeof rows[0]; ++r) {
+        const std::string from = std::string(rows[r].key) + rows[r].current;
+        // "mode" is two fields: the second row of it is the one of compute_path, found after the first.
+        const bool path_mode = std::string(rows[r].field) == "compute_path.mode";
+        auto swap = [&](const std::string &value) {
+            const std::string text = d.valid();
+            const std::size_t at = text.find(from, path_mode ? text.find("\"compute_path\"") : 0);
+            REQUIRE(at != std::string::npos);
+            return text.substr(0, at) + rows[r].key + value + text.substr(at + from.size());
+        };
+        for (int g = 0; g < 5 && rows[r].good[g] != nullptr; ++g)
+            d.accept(swap(std::string("\"") + rows[r].good[g] + "\""));
+        for (int b = 0; b < 3; ++b)
+            d.refuse(swap(std::string("\"") + rows[r].bad[b] + "\""), rows[r].field);
+        d.refuse(swap("5"), rows[r].field);
+        d.refuse(swap("null"), rows[r].field);
+    }
+    // placement: each value of the closed list (the objects it needs are in the placement test), no other.
+    d.accept(d.placed("outline", ""));
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"random\""), "compute_nails.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":\"Edge\""), "compute_nails.placement");
+    d.refuse(d.with("\"placement\":\"edge\"", "\"placement\":3"), "compute_nails.placement");
+}
+
+TEST_CASE("jobs_validate: a number out of its range is refused and never repaired", "[jobs]") {
+    Doc d;
+    struct Row {
+        const char *key;
+        const char *current;
+        const char *field;
+        const char *good[3];
+        const char *bad[4];
+    };
+    const Row rows[] = {
+        {"\"min_distance_mm\":", "5", "min_distance_mm", {"0", "1000", "0.25"}, {"-1", "1000.1", "-0.001", "1001"}},
+        {"\"nail_diameter_mm\":", "2", "nail_diameter_mm", {"0.001", "100", "2"}, {"0", "-1", "100.1", "101"}},
+        {"\"brightness\":", "10", "adjustments.brightness", {"-100", "100", "0"}, {"-100.5", "101", "1000", "-101"}},
+        {"\"contrast\":", "-5", "adjustments.contrast", {"-100", "100", "7.5"}, {"-100.01", "100.5", "255", "-200"}},
+        {"\"gamma\":", "1.5", "adjustments.gamma", {"0.1", "3", "1"}, {"0.09", "0", "3.01", "10"}},
+        {"\"blur\":", "2", "adjustments.blur", {"0", "10", "0.5"}, {"-0.1", "10.5", "11", "100"}},
+        {"\"threshold\":", "128", "adjustments.threshold", {"0", "255", "1"}, {"-1", "256", "12.5", "300"}},
+        {"\"transparency\":", "0.2", "compute_path.transparency", {"0.001", "1", "0.5"}, {"0", "-0.1", "1.01", "2"}},
+        {"\"string_diameter_mm\":", "0.5", "compute_path.string_diameter_mm", {"0.01", "100", "1"},
+         {"0", "-1", "100.1", "500"}},
+        {"\"contrast\":", "0", "compute_path.contrast", {"-100", "100", "30.5"}, {"-101", "100.1", "1000", "-100.1"}},
+        {"\"nail_count\":", "200", "compute_path.nail_count", {"3", "100000", "200"}, {"2", "0", "100001", "-5"}},
+        {"\"line_count\":", "3000", "compute_path.line_count", {"1", "100000", "3000"},
+         {"0", "-1", "100001", "10000000"}},
+    };
+    for (std::size_t r = 0; r < sizeof rows / sizeof rows[0]; ++r) {
+        const std::string from = std::string(rows[r].key) + rows[r].current;
+        for (int g = 0; g < 3; ++g)
+            d.accept(d.with(from, rows[r].key + std::string(rows[r].good[g])));
+        for (int b = 0; b < 4; ++b)
+            d.refuse(d.with(from, rows[r].key + std::string(rows[r].bad[b])), rows[r].field);
+    }
+    // An id is an integer from 0 to 4294967295 (an id that names no item is pruned: see the pruning test).
+    const char *const bad_ids[] = {"-1", "4294967296", "1.5", "99999999999", "\"1\"", "null"};
+    const char *const id_members[] = {"frame", "layout", "image"};
+    for (int m = 0; m < 3; ++m)
+        for (int i = 0; i < 6; ++i) {
+            const std::string text = d.valid();
+            const std::string key = std::string("\"") + id_members[m] + "\":";
+            const std::size_t at = text.find(key, text.find("\"compute_nails\"")) + key.size();
+            const std::size_t end = text.find_first_of(",}", at);
+            d.refuse(text.substr(0, at) + bad_ids[i] + text.substr(end), std::string("compute_nails.") + id_members[m]);
+        }
+    // A wrong type is refused too.
+    d.refuse(d.with("\"gamma\":1.5", "\"gamma\":\"1.5\""), "adjustments.gamma");
+    d.refuse(d.with("\"gamma\":1.5", "\"gamma\":null"), "adjustments.gamma");
+    d.refuse(d.with("\"grayscale\":true", "\"grayscale\":1"), "adjustments.grayscale");
+    d.refuse(d.with("\"invert\":false", "\"invert\":\"false\""), "adjustments.invert");
+}
+
+TEST_CASE("jobs_validate: a number that is not finite is refused", "[jobs]") {
+    Doc d;
+    d.refuse(d.with("\"gamma\":1.5", "\"gamma\":1e999"), "");
+    d.refuse(d.with("\"gamma\":1.5", "\"gamma\":-1e999"), "");
+    d.refuse(d.with("\"gamma\":1.5", "\"gamma\":NaN"), "");
+    d.refuse(d.with("\"gamma\":1.5", "\"gamma\":Infinity"), "");
+    d.refuse(d.with("\"min_distance_mm\":5", "\"min_distance_mm\":-Infinity"), "");
+    d.refuse(d.with("\"transparency\":0.2", "\"transparency\":1e400"), "");
+}
+
+TEST_CASE("jobs_validate: edge, density and mesh follow the placement", "[jobs]") {
+    Doc d;
+    const std::string edge = kEdge, density = kDensity, mesh = kMesh;
+    // Each placement takes exactly its own object.
+    d.accept(d.placed("outline", ""));
+    d.accept(d.placed("edge", edge));
+    d.accept(d.placed("density", density));
+    d.accept(d.placed("mesh", mesh));
+    // A missing object, or an object for another placement, is refused.
+    d.refuse(d.placed("edge", ""), "compute_nails.edge");
+    d.refuse(d.placed("density", ""), "compute_nails.density");
+    d.refuse(d.placed("mesh", ""), "compute_nails.mesh");
+    d.refuse(d.placed("outline", edge), "compute_nails.edge");
+    d.refuse(d.placed("outline", density), "compute_nails.density");
+    d.refuse(d.placed("outline", mesh), "compute_nails.mesh");
+    d.refuse(d.placed("edge", edge + density), "compute_nails.density");
+    d.refuse(d.placed("density", density + mesh), "compute_nails.mesh");
+    d.refuse(d.placed("mesh", edge + mesh), "compute_nails.edge");
+    d.refuse(d.with(edge, ",\"edge\":5"), "compute_nails.edge");
+    // edge members.
+    d.refuse(d.with("\"detector\":\"canny\"", "\"detector\":\"laplace\""), "compute_nails.edge.detector");
+    d.accept(d.with("\"detector\":\"canny\"", "\"detector\":\"sobel\""));
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":-1"), "compute_nails.edge.low_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":256"), "compute_nails.edge.low_threshold");
+    d.refuse(d.with("\"low_threshold\":50", "\"low_threshold\":50.5"), "compute_nails.edge.low_threshold");
+    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":256"), "compute_nails.edge.high_threshold");
+    d.refuse(d.with("\"high_threshold\":150", "\"high_threshold\":49"), "compute_nails.edge.high_threshold");
+    d.accept(d.with("\"high_threshold\":150", "\"high_threshold\":50")); // equal is allowed
+    d.accept(d.with("\"low_threshold\":50", "\"low_threshold\":0"));
+    d.refuse(d.with("\"low_threshold\":50,", ""), "compute_nails.edge.low_threshold");
+    d.refuse(d.with("\"detector\":\"canny\",", ""), "compute_nails.edge.detector");
+    d.refuse(d.with("\"high_threshold\":150}", "\"high_threshold\":150,\"extra\":1}"), "compute_nails.edge.extra");
+    // density members.
+    const char *const methods[] = {"blue_noise", "voronoi_halftoning", "poisson_disk_sampling"};
+    for (int i = 0; i < 3; ++i)
+        d.accept(d.placed("density", replaced(density, "blue_noise", methods[i])));
+    d.refuse(d.placed("density", replaced(density, "blue_noise", "white_noise")), "compute_nails.density.method");
+    d.accept(d.placed("density", replaced(density, "40", "0")));
+    d.accept(d.placed("density", replaced(density, "40", "100")));
+    d.refuse(d.placed("density", replaced(density, "40", "100.5")), "compute_nails.density.percent");
+    d.refuse(d.placed("density", replaced(density, "40", "-1")), "compute_nails.density.percent");
+    d.refuse(d.placed("density", replaced(density, ",\"percent\":40", "")), "compute_nails.density.percent");
+    d.refuse(d.placed("density", replaced(density, "}", ",\"levels\":3}")), "compute_nails.density.levels");
+    // mesh members.
+    d.accept(d.placed("mesh", replaced(mesh, "adaptive_grid", "delaunay_triangulation")));
+    d.refuse(d.placed("mesh", replaced(mesh, "adaptive_grid", "quad")), "compute_nails.mesh.method");
+    d.accept(d.placed("mesh", replaced(mesh, "10", "1")));
+    d.accept(d.placed("mesh", replaced(mesh, "10", "100")));
+    d.refuse(d.placed("mesh", replaced(mesh, "10", "0.99")), "compute_nails.mesh.grid_spacing_mm");
+    d.refuse(d.placed("mesh", replaced(mesh, "10", "100.1")), "compute_nails.mesh.grid_spacing_mm");
+    d.refuse(d.placed("mesh", replaced(mesh, ",\"grid_spacing_mm\":10", "")), "compute_nails.mesh.grid_spacing_mm");
+    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"subdivisions\":2}")), "compute_nails.mesh.subdivisions");
+}
+
+TEST_CASE("jobs_validate: an id that names no item is pruned with a warning", "[jobs]") {
+    Doc d;
+    const std::string gone = "4000";
+    // A layouts entry.
+    {
+        const std::string text = d.with("\"layouts\":{\"" + d.layout() + "\":{",
+                                        "\"layouts\":{\"" + gone + "\":{\"min_distance_mm\":1,\"nail_diameter_mm\":1},\"" +
+                                            d.layout() + "\":{");
+        const Validated v = validate(d.e, text);
+        REQUIRE(v.status >= 0);
+        CHECK(v.json == d.valid()); // the entry is gone, the rest is unchanged
+        CHECK(v.errors == 0);
+        CHECK(v.warnings == 1);
+        CHECK(v.mentions("jobs.pruned"));
+        CHECK(v.mentions("layouts." + gone));
+    }
+    // An images entry.
+    {
+        const std::string text = d.with("\"images\":{\"" + d.image() + "\":{",
+                                        "\"images\":{\"" + gone + "\":{\"adjustments\":{}},\"" + d.image() + "\":{");
+        const Validated v = validate(d.e, text);
+        REQUIRE(v.status >= 0);
+        CHECK(v.json == d.valid());
+        CHECK(v.errors == 0);
+        CHECK(v.warnings == 1);
+        CHECK(v.mentions("images." + gone));
+    }
+    // compute_nails with a dangling frame, layout or image loses the whole object: its ids are all required,
+    // so it cannot be used without one of them.
+    const char *const members[] = {"frame", "layout", "image"};
+    for (int i = 0; i < 3; ++i) {
+        std::string text = d.valid();
+        const std::string key = std::string("\"") + members[i] + "\":";
+        const std::size_t at = text.find(key, text.find("\"compute_nails\"")) + key.size();
+        const std::size_t end = text.find_first_of(",}", at);
+        text = text.substr(0, at) + gone + text.substr(end);
+        const Validated v = validate(d.e, text);
+        INFO(members[i]);
+        REQUIRE(v.status >= 0);
+        CHECK(v.errors == 0);
+        CHECK(v.warnings == 1);
+        CHECK(v.mentions(std::string("compute_nails.") + members[i]));
+        CHECK(v.json.find("compute_nails") == std::string::npos);
+        CHECK(v.json.find("compute_path") != std::string::npos);
+    }
+    // id 0 never names an item.
+    {
+        const Validated v = validate(d.e, d.with("\"frame\":" + d.frame(), "\"frame\":0"));
+        REQUIRE(v.status >= 0);
+        CHECK(v.warnings == 1);
+    }
+    // A key that is not decimal digits is refused, not pruned.
+    d.refuse(d.with("\"layouts\":{\"" + d.layout() + "\"", "\"layouts\":{\"a" + d.layout() + "\""), "layouts.a");
+    d.refuse(d.with("\"images\":{\"" + d.image() + "\"", "\"images\":{\"-" + d.image() + "\""), "images.-");
+    // Keys that are not canonical decimal integers are refused: sign, leading zero, whitespace.
+    const char *const bad_keys[] = {"007", "+7", "-1", "7 ", " 7", "00", "7a", "4294967296", ""};
+    for (std::size_t i = 0; i < sizeof bad_keys / sizeof bad_keys[0]; ++i) {
+        const std::string k = bad_keys[i];
+        d.refuse(d.with("\"layouts\":{\"" + d.layout() + "\"", "\"layouts\":{\"" + k + "\""), "layouts." + k);
+        d.refuse(d.with("\"images\":{\"" + d.image() + "\"", "\"images\":{\"" + k + "\""), "images." + k);
+    }
+    d.accept(d.with("\"layouts\":{\"" + d.layout() + "\"", "\"layouts\":{\"0\"")); // "0" itself is canonical (pruned)
+    // A refusal wins over a pruning: the whole document is checked first.
+    d.refuse(d.with("\"layouts\":{\"" + d.layout() + "\":{",
+                    "\"layouts\":{\"" + gone + "\":{\"min_distance_mm\":-1,\"nail_diameter_mm\":1},\"" + d.layout() +
+                        "\":{"),
+             "min_distance_mm");
+}
+
+TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling", "[jobs]") {
+    Doc d;
+    REQUIRE(validate(d.e, d.valid()).warnings == 0);
+    REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.ids.image[0], 1) == 0);
+    const Validated v = validate(d.e, d.valid());
+    REQUIRE(v.status >= 0);
+    CHECK(v.warnings == 2); // images.<id> and compute_nails.image
+    CHECK(v.json.find("\"images\"") != std::string::npos);
+    CHECK(v.json.find("compute_nails") == std::string::npos);
+}
+
+TEST_CASE("jobs_validate: unknown members are kept", "[jobs]") {
+    Doc d;
+    const std::string extra = "{\"a\":[1,2.5,\"x\",null,true],\"b\":{\"c\":1}}";
+    const std::string texts[] = {
+        d.with("{\"version\":1,", "{\"version\":1,\"x_future\":" + extra + ","),
+        d.with("\"mode\":\"local\"", "\"mode\":\"local\",\"later\":1"),
+        d.with("\"nail_diameter_mm\":2", "\"nail_diameter_mm\":2,\"note\":\"n\""),
+        d.with("\"gamma\":1.5", "\"gamma\":1.5,\"sharpen\":3"),
+        d.with("\"engine\":\"auto\"", "\"engine\":\"auto\",\"device\":\"x\""),
+        d.with("\"placement\":\"edge\"", "\"placement\":\"edge\",\"hint\":false"),
+        d.with("\"" + d.image() + "\":{\"adjustments\"", "\"" + d.image() + "\":{\"label\":\"a\",\"adjustments\""),
+    };
+    for (std::size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
+        INFO("variant " << i);
+        const Validated v = validate(d.e, texts[i]);
+        REQUIRE(v.status >= 0);
+        CHECK(v.errors == 0);
+        CHECK(v.warnings == 0);
+        CHECK(v.json == texts[i]);
+    }
+    // They survive the whole path: validate, store, save, reopen.
+    const Validated v = validate(d.e, texts[0]);
+    REQUIRE(set(d.e, kName, v.json.c_str()) == 0);
+    const Opened s(save_memory(d.e));
+    CHECK(s.text(kName) == texts[0]);
 }
