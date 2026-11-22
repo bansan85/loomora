@@ -265,6 +265,22 @@ LOOMORA_API int32_t loomora_editor_frame_set_attached_source(loomora_editor *e, 
 LOOMORA_API int32_t loomora_editor_set_extension(loomora_editor *e, const char *name, const uint8_t *data,
                                                  size_t len);
 
+/* Validates and normalises the text of x-loomora/jobs.json (the compute parameters; ADR 0025) against the items
+   of `e` (read only: nothing is staged, use loomora_editor_set_extension to store the result). `json` is a
+   NUL-terminated UTF-8 JSON object. Variable-size result: returns the length of the normalised JSON (compact,
+   members in their input order, unknown members kept) and writes it to buf only when cap is at least that length
+   (no NUL is written), or returns a negative LOOMORA_ERR_*. A frame, layout or image id that names no item of
+   `e` is pruned (a layouts or images entry removed; the whole compute_nails object when one of its ids is
+   dangling) and each pruning is a warning of *report (code "jobs.pruned", with the item kind and id). Nothing is
+   clamped or repaired: a syntax error, a value that is not finite, of the wrong type, out of range or not in a
+   closed list, a missing required member, or a placement that does not match its edge, density or mesh object is
+   refused with LOOMORA_ERR_INVALID_ITEM, and the message of the error issue of *report names the field (for
+   example "compute_path.resolution"). A NULL json or e, or a NULL buf with a sufficient cap, is
+   LOOMORA_ERR_INVALID. *report (if not NULL) is set on success and on a refusal; free it with
+   loomora_report_free. */
+LOOMORA_API int64_t loomora_jobs_validate(const char *json, const loomora_editor *e, uint8_t *buf, size_t cap,
+                                          loomora_report **report);
+
 /* Replace = same identifier, new content. A change of a field results depend on (the "Which changes count"
    table of the data model) removes the dependent results, in the same call, only when confirm_dependents is
    non-zero; otherwise LOOMORA_ERR_HAS_DEPENDENTS and nothing changes (loomora_editor_dependents lists them).
