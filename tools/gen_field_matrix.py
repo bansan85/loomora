@@ -18,6 +18,11 @@ Usage:
   python tools/gen_field_matrix.py --check FILE_OR_DIR   compare a produced .loomora (or every .loomora of
                                                       a folder) with the expected content, field by field
   python tools/gen_field_matrix.py --list-variants    print the variant names
+  python tools/gen_field_matrix.py --build DIR        write the matrix as .loomora files into DIR: matrix.loomora
+                                                      and one <variant>.loomora per variant, plus
+                                                      matrix-max-id.loomora (the reference files of the C++
+                                                      tests: written by Python, with identifiers 0 and a largest
+                                                      one the editor cannot allocate; see build_files)
 
 Options: --schemas DIR (default: docs/implementation/specs/002-loomora-file-format/contracts/schemas of the
 repository, the docs submodule), --matrix FILE (default: core/tests/format/field_matrix.json), --variant NAME
@@ -1595,6 +1600,52 @@ def run_check(args):
 
 # ---- main --------------------------------------------------------------------------------------------------------
 
+def write_loomora(path, entries):
+    """Writes one project (name -> spec, as assemble() returns it) with zipfile only: the mimetype first and
+    stored, the other entries deflated, fixed timestamps, so the same matrix gives the same bytes."""
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, spec in entries.items():
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            info.compress_type = zipfile.ZIP_STORED if name == "mimetype" else zipfile.ZIP_DEFLATED
+            zf.writestr(info, materialize(spec))
+
+
+def build_files(directory):
+    """<variant>.loomora (matrix.loomora and one per variant) and matrix-max-id.loomora, whole projects (the matrix
+    file itself holds the differences only). Needs no schema.
+
+    The reader rejects next_id 4294967296 (it reads a manifest `next_id` as a u32, the schema allows up to
+    4294967296), which a project holding an item of identifier 4294967295 needs: so every <variant>.loomora uses
+    4294967294 for the matrix identifier 4294967295 (and next_id 4294967295, the "no identifier left" value), and
+    matrix-max-id.loomora is the base matrix as it is, with 4294967295 (the test field_matrix.id_max)."""
+    if not os.path.isdir(directory):
+        os.makedirs(directory)
+    written = []
+    jobs = jobs_doc("typical")
+    cases = [("matrix", dict(manifest_case="typical", jobs=jobs))]
+    for name, kw in VARIANTS:
+        kw = dict(kw)
+        if "jobs" in kw:
+            kw["jobs"] = jobs_doc(kw["jobs"])
+        cases.append((name, kw))
+    saved = FIXED_IDS["max"]
+    try:
+        for max_id, only_matrix, suffix in ((U32 - 1, False, ""), (U32, True, "-max-id")):
+            FIXED_IDS["max"] = max_id
+            model = build_model()
+            for name, kw in cases:
+                if only_matrix and name != "matrix":
+                    continue
+                path = os.path.join(directory, name + suffix + ".loomora")
+                write_loomora(path, assemble(model, **kw))
+                written.append(path)
+    finally:
+        FIXED_IDS["max"] = saved
+    return written
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
         prog="gen_field_matrix.py",
@@ -1606,6 +1657,7 @@ def parse_args(argv=None):
     p.add_argument("--check", metavar="FILE_OR_DIR",
                    help="compare a produced .loomora (or every .loomora of a folder) with the matrix")
     p.add_argument("--list-variants", dest="list_variants", action="store_true", help="print the variant names")
+    p.add_argument("--build", metavar="DIR", help="write matrix.loomora and one <variant>.loomora per variant into DIR")
     p.add_argument("--variant", default="matrix", help="variant to compare with (--check), default: matrix")
     p.add_argument("--ignore", action="append", metavar="KIND.FIELD", help="field not compared (--check), repeatable")
     p.add_argument("--schemas", default=DEFAULT_SCHEMAS,
@@ -1620,14 +1672,19 @@ def main(argv=None):
         args = parse_args(argv)
     except SystemExit as exc:
         return 0 if exc.code in (0, None) else 2
-    if sum([bool(args.write), bool(args.check_schemas), bool(args.check), bool(args.list_variants)]) != 1:
-        print("error: give exactly one of --write, --check-schemas, --check, --list-variants (see --help)",
+    if sum([bool(args.write), bool(args.check_schemas), bool(args.check), bool(args.list_variants),
+            bool(args.build)]) != 1:
+        print("error: give exactly one of --write, --check-schemas, --check, --list-variants, --build (see --help)",
               file=sys.stderr)
         return 2
     if args.list_variants:
         print("matrix")
         for name, _kw in VARIANTS:
             print(name)
+        return 0
+    if args.build:
+        for path in build_files(args.build):
+            print("wrote %s" % path)
         return 0
     if args.check:
         return run_check(args)
