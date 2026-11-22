@@ -274,7 +274,8 @@ TEST_CASE("json writer: negative zero is written as 0", "[json]") {
 }
 
 TEST_CASE("json writer: NaN and Infinity are refused", "[json]") {
-    const double zero = 0.0;
+    // volatile: MSVC folds a constant division by zero at compile time (C2124).
+    volatile double zero = 0.0;
     CHECK_THROWS_AS(write_double(zero / zero), FormatError);
     CHECK_THROWS_AS(write_double(1.0 / zero), FormatError);
     CHECK_THROWS_AS(write_double(-1.0 / zero), FormatError);
