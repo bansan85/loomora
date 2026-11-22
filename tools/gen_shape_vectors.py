@@ -408,7 +408,7 @@ def main(argv=None):
             current = f.read()
     except IOError:
         current = None
-    if current != text:
+    if current is None or current.replace("\r\n", "\n") != text:  # a checkout may convert line ends
         print("FAIL %s is out of date: run python tools/gen_shape_vectors.py --write" % args.output,
               file=sys.stderr)
         return 1
