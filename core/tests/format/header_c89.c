@@ -30,6 +30,7 @@ int loomora_header_c89_check(void) {
     int32_t severity = 0;
     int32_t item_kind = 0;
     uint32_t item_id = 0;
+    size_t shape_count = 0;
 
     for (i = 0; i < 16; i++)
         random16[i] = (uint8_t)i;
@@ -97,6 +98,13 @@ int loomora_header_c89_check(void) {
         return 11;
     if (loomora_report_issue(0, 0, &severity, &item_kind, &item_id) != LOOMORA_ERR_INVALID)
         return 12;
+    /* The shape block (spec 004): declared and callable as C89; a NULL text is LOOMORA_ERR_INVALID. */
+    if (loomora_shape_resolve(0, 0, 0, &shape_count) != LOOMORA_ERR_INVALID)
+        return 13;
+    if (loomora_shape_validate(0, &report) != LOOMORA_ERR_INVALID)
+        return 14;
+    if (loomora_shape_frame_json(0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 15;
     loomora_project_close(0);
     loomora_report_free(0);
     return loomora_abi_version() == 1u ? 0 : 5;
