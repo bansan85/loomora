@@ -225,6 +225,18 @@ if(TARGET loomora_tests)
   # The expected content of the field matrix written by tools/gen_field_matrix.py (spec 004, T010).
   target_compile_definitions(loomora_tests PRIVATE
     FMT_FIELD_MATRIX="${CMAKE_CURRENT_SOURCE_DIR}/format/field_matrix.json")
+  # The matrix as .loomora files written by Python (tools/gen_field_matrix.py --build), generated into the build
+  # directory like the corpus (spec 004, T012): the reference files of format/test_field_matrix_files.cpp.
+  set(FMT_FIELD_MATRIX_DIR "${CMAKE_CURRENT_BINARY_DIR}/field-matrix")
+  add_custom_command(
+    OUTPUT "${FMT_FIELD_MATRIX_DIR}/matrix.loomora"
+    COMMAND "${Python3_EXECUTABLE}" "${LOOMORA_TOOLS_DIR}/gen_field_matrix.py" --build "${FMT_FIELD_MATRIX_DIR}"
+    DEPENDS "${LOOMORA_TOOLS_DIR}/gen_field_matrix.py"
+    COMMENT "Generating the field matrix .loomora files"
+    VERBATIM)
+  add_custom_target(loomora_field_matrix DEPENDS "${FMT_FIELD_MATRIX_DIR}/matrix.loomora")
+  add_dependencies(loomora_tests loomora_field_matrix)
+  target_compile_definitions(loomora_tests PRIVATE FMT_FIELD_MATRIX_DIR="${FMT_FIELD_MATRIX_DIR}")
 endif()
 # --- end of reader corpus ---------------------------------------------------------------------
 # --- loomora_bench_format: the SC-005 measurement of the reader (spec 002, T074). Host only, never built by default ---

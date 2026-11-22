@@ -316,22 +316,6 @@ void export_to(const loomora_project *p, const std::string &path, int profile, c
     REQUIRE(rc == 0);
 }
 
-// A copy of `expected` with one member of one JSON entry changed (the edit that a test makes).
-Entries with_member(const Entries &expected, const std::string &entry, const char *member, const std::string &value,
-                    const char *array = nullptr, std::uint32_t array_id = 0, const char *id_member = nullptr) {
-    Entries out = expected;
-    Spec &s = out[entry];
-    s.doc = copy_of(*s.doc);
-    Value *target = s.doc.get();
-    if (array != nullptr)
-        for (Value::ValueIterator i = (*s.doc)[array].Begin(); i != (*s.doc)[array].End(); ++i)
-            if ((*i)[id_member].GetUint() == array_id)
-                target = &*i;
-    (*target)[member].SetString(value.c_str(), static_cast<rapidjson::SizeType>(value.size()), s.doc->GetAllocator());
-    s.bytes = to_bytes(dump(*s.doc));
-    return out;
-}
-
 } // namespace
 
 TEST_CASE("field_matrix.roundtrip", "[field_matrix]") {
