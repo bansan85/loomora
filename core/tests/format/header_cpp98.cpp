@@ -1,6 +1,12 @@
 // Compiled as C++98 (-std=c++98 -pedantic-errors, see core/tests/CMakeLists.txt) to prove that the
 // public header is valid C++98. No standard library header: the header must stand alone.
 #include "loomora.h"
+// The spec 004 headers are included by loomora.h; including them again proves their guards
+#include "loomora_shape.h"
+#include "loomora_nails.h"
+#include "loomora_image.h"
+#include "loomora_export.h"
+#include "loomora_workshop.h"
 
 extern "C" int loomora_header_cpp98_check(void);
 

@@ -1,6 +1,12 @@
 /* Compiled as C89 (-std=c90 -pedantic-errors, see core/tests/CMakeLists.txt) to prove that the
    public header is valid C89: only comments of this style, declarations before statements. */
 #include "loomora.h"
+/* The spec 004 headers are included by loomora.h; including them again proves their guards */
+#include "loomora_shape.h"
+#include "loomora_nails.h"
+#include "loomora_image.h"
+#include "loomora_export.h"
+#include "loomora_workshop.h"
 
 int loomora_header_c89_check(void);
 
