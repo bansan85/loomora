@@ -222,6 +222,9 @@ if(TARGET loomora_tests)
   # The expected content of `multi` written by tools/gen_reference.py (T054).
   target_compile_definitions(loomora_tests PRIVATE
     FMT_MULTI_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/format/multi.expected.json")
+  # The expected content of the field matrix written by tools/gen_field_matrix.py (spec 004, T010).
+  target_compile_definitions(loomora_tests PRIVATE
+    FMT_FIELD_MATRIX="${CMAKE_CURRENT_SOURCE_DIR}/format/field_matrix.json")
 endif()
 # --- end of reader corpus ---------------------------------------------------------------------
 # --- loomora_bench_format: the SC-005 measurement of the reader (spec 002, T074). Host only, never built by default ---
