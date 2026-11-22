@@ -110,9 +110,19 @@ internal static class Peers
     // Press a button. Refused, with the reason, when the control is disabled or has no invoke peer.
     internal static void Invoke(FrameworkElement element)
     {
-        IInvokeProvider provider = Pattern<IInvokeProvider>(EnabledPeer(element), PatternInterface.Invoke)
-                                   ?? throw new PeerException("the control has no invoke peer");
-        provider.Invoke();
+        AutomationPeer peer = EnabledPeer(element);
+        if (Pattern<IInvokeProvider>(peer, PatternInterface.Invoke) is { } provider)
+        {
+            provider.Invoke();
+            return;
+        }
+        // An expander has no invoke peer: invoking it flips it open or closed.
+        IExpandCollapseProvider expander = Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse)
+                                           ?? throw new PeerException("the control has no invoke peer");
+        if (expander.ExpandCollapseState == ExpandCollapseState.Collapsed)
+            expander.Expand();
+        else
+            expander.Collapse();
     }
 
     // Type into a text box or set an editable value: the value peer (a text box: through the UI
