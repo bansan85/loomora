@@ -7,7 +7,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
-                <TextBlock Text="Place the nails of a layout on a support: choose the support, the image when the placement needs one, where the nails go, and how many."
+                <TextBlock Text="Place the nails of a nail layout on a support: choose the support and the layout, where the nails go, and how many."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
@@ -19,10 +19,10 @@
                       AutomationProperties.Name="Support"
                       AutomationProperties.HelpText="The support the nails are placed on." />
 
-            <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
+            <ComboBox x:Name="NailLayoutBox" Header="Nail layout" MinWidth="240" HorizontalAlignment="Stretch"
                       DisplayMemberPath="Name"
-                      AutomationProperties.Name="Image"
-                      AutomationProperties.HelpText="The picture used by the image-based placements. Not used by the even placement." />
+                      AutomationProperties.Name="Nail layout"
+                      AutomationProperties.HelpText="The nail layout whose nails are computed." />
 
             <RadioButtons x:Name="PlacementRadios" Header="Placement" SelectedIndex="0"
                           AutomationProperties.Name="Placement"
@@ -43,7 +43,14 @@
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <Border Width="36" Height="36" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
                             <Canvas Width="36" Height="36">
-                                <Path x:Name="PlacementIcon1" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                                <Path x:Name="PlacementIcon1" StrokeThickness="0">
+                                    <Path.Fill>
+                                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                            <GradientStop Color="{ThemeResource SystemBaseLowColor}" Offset="0" />
+                                            <GradientStop Color="{ThemeResource SystemAccentColor}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Path.Fill>
+                                </Path>
                             </Canvas>
                         </Border>
                         <TextBlock Text="Along the strong edges of the image" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -54,7 +61,14 @@
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <Border Width="36" Height="36" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
                             <Canvas Width="36" Height="36">
-                                <Path x:Name="PlacementIcon2" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                                <Path x:Name="PlacementIcon2" StrokeThickness="0">
+                                    <Path.Fill>
+                                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                            <GradientStop Color="{ThemeResource SystemBaseLowColor}" Offset="0" />
+                                            <GradientStop Color="{ThemeResource SystemAccentColor}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Path.Fill>
+                                </Path>
                             </Canvas>
                         </Border>
                         <TextBlock Text="Denser where the image is darker" VerticalAlignment="Center" TextWrapping="Wrap" />
@@ -73,12 +87,13 @@
                 </RadioButton>
             </RadioButtons>
 
-            <!-- Parameters of the chosen placement only. The even placement has none beyond the number of nails. -->
-            <StackPanel x:Name="EvenlyPanel" Spacing="8">
-                <TextBlock Text="Circles: the nails are at the angles 2 * pi * i / N. Rectangles: they are spaced regularly along each side."
-                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
-            </StackPanel>
+            <!-- The image is used by the image-based placements only: it is hidden for the even placement. -->
+            <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
+                      DisplayMemberPath="Name"
+                      AutomationProperties.Name="Image"
+                      AutomationProperties.HelpText="The picture used by the image-based placements." />
 
+            <!-- Parameters of the chosen placement only. The even placement has none beyond the number of nails. -->
             <StackPanel x:Name="EdgesPanel" Spacing="20" Visibility="Collapsed">
                 <ComboBox x:Name="EdgeDetectorBox" Header="Edge detector" SelectedIndex="0" MinWidth="240"
                           HorizontalAlignment="Left"
@@ -139,35 +154,32 @@
                 <CheckBox x:Name="InnerCheck" Content="Inner edges (exclusion zones)"
                           AutomationProperties.Name="Inner edges (exclusion zones)"
                           AutomationProperties.HelpText="Nails are kept out of the exclusion zones of the layout." />
+                <!-- Disabled for the outline and the strong edges placements, which stay on the outline. -->
                 <CheckBox x:Name="InteriorCheck" Content="Interior"
                           AutomationProperties.Name="Interior" />
             </StackPanel>
 
-            <!-- The slider goes from 100 to 500; the field beside it takes any whole number of nails. -->
+            <!-- Logarithmic: the slider goes from 5 to 100000 nails on a log scale; the field takes the same range. -->
             <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Slider x:Name="NailCountSlider" Header="Number of nails" Minimum="100" Maximum="500" Value="200"
-                        StepFrequency="10" ValueChanged="NailCountSlider_ValueChanged"
+                <Slider x:Name="NailCountSlider" Header="Number of nails" Minimum="0" Maximum="1000" Value="0"
+                        StepFrequency="1" ValueChanged="NailCountSlider_ValueChanged"
                         AutomationProperties.Name="Number of nails (slider)"
-                        AutomationProperties.HelpText="From 100 to 500 nails. The field beside it gives any other number." />
-                <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="200" Minimum="1" Maximum="1000000"
+                        AutomationProperties.HelpText="Logarithmic scale, from 5 to 100000 nails." />
+                <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="200" Minimum="5" Maximum="100000"
                            SpinButtonPlacementMode="Compact" Width="150"
                            ValueChanged="NailCountBox_ValueChanged"
                            AutomationProperties.Name="Number of nails"
-                           AutomationProperties.HelpText="Any whole number of nails, from 1." />
+                           AutomationProperties.HelpText="Any whole number of nails, from 5 to 100000." />
             </Grid>
 
             <StackPanel Spacing="8">
-                <ComboBox x:Name="LayoutBox" Header="Write into layout" MinWidth="240" HorizontalAlignment="Left"
-                          SelectionChanged="LayoutBox_SelectionChanged"
-                          AutomationProperties.Name="Write into layout"
-                          AutomationProperties.HelpText="The nail layout that receives the nails, or a new layout." />
-                <TextBox x:Name="NewLayoutNameBox" Header="New layout name" MaxWidth="360" HorizontalAlignment="Left"
-                         Visibility="Collapsed"
-                         AutomationProperties.Name="New layout name" />
+                <TextBox x:Name="ComputedNailsBox" Header="Computed nails" Text="Computed nails" MaxWidth="360" HorizontalAlignment="Left"
+                         AutomationProperties.Name="Computed nails"
+                         AutomationProperties.HelpText="The name of the nails this computation creates, for the nail layout chosen above." />
             </StackPanel>
 
             <Button Content="Generate nails" Tag="window" Click="Generate_Click"

@@ -138,7 +138,7 @@
                                            AutomationProperties.Name="Zoom on the current nail" />
                     </StackPanel>
                 </StackPanel>
-                <TextBlock Text="Red: the current nail. Line: the thread from the previous nail. Arrow: the way the thread goes."
+                <TextBlock Text="Red: the current nail. Line: the thread from the previous nail. Arc with an arrow: the way the thread wraps around the current nail."
                            Style="{StaticResource Hint}" TextWrapping="Wrap" />
 
                 <StackPanel Spacing="4">
