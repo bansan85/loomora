@@ -444,4 +444,14 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
 | TextBlock `DetailsHint` | `shape.details-hint-text` | Text | Shape details |
 
-Total: 318 ids on 15 files.
+## Unsaved prompt (`unsaved.`)
+
+Source: `ui/modern/windows-winui3/Session/UnsavedPrompt.cs`. The ContentDialog shown before New, Open, Close, the window close and the quit when the project has unsaved changes. Its buttons are parts of the dialog template; they are named when the dialog opens. The ids are written without the kind suffix: `save`, `discard` and `cancel` are the names of the three answers the scenarios use. Escape closes the dialog like Cancel.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button (primary) "Save" | `unsaved.save` | Button | Save |
+| Button (secondary) "Discard" | `unsaved.discard` | Button | Discard |
+| Button (close) "Cancel" | `unsaved.cancel` | Button | Cancel |
+
+Total: 321 ids on 16 files.
