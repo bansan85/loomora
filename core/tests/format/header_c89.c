@@ -36,6 +36,8 @@ int loomora_header_c89_check(void) {
     int32_t item_kind = 0;
     uint32_t item_id = 0;
     size_t shape_count = 0;
+    loomora_nail_list *nail_list = 0;
+    loomora_nail nails_out[1];
 
     for (i = 0; i < 16; i++)
         random16[i] = (uint8_t)i;
@@ -126,6 +128,18 @@ int loomora_header_c89_check(void) {
     if (loomora_image_detect(pixel, 1, 1, &image_type, &image_mode) != 0 ||
         image_type != LOOMORA_IMAGE_TYPE_SOLID_SHAPES || image_mode != LOOMORA_IMAGE_MODE_GRAY)
         return 21;
+    /* The nail list block (spec 004): every function declared, null arguments refused. */
+    if (loomora_nails_import(LOOMORA_NAILS_CSV, 0, 0, 0, 0, &report) != LOOMORA_ERR_INVALID)
+        return 22;
+    if (loomora_nails_import(LOOMORA_NAILS_DXF, 0, 1, 0, &nail_list, 0) != LOOMORA_ERR_INVALID)
+        return 23;
+    if (loomora_nails_validate(0, 1, 0, 0.0, &report) != LOOMORA_ERR_INVALID)
+        return 24;
+    if (loomora_nail_list_count(0) != LOOMORA_ERR_INVALID ||
+        loomora_nail_list_read(0, 0, 1, nails_out) != LOOMORA_ERR_INVALID ||
+        loomora_nail_list_label(0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 25;
+    loomora_nail_list_free(0);
     loomora_project_close(0);
     loomora_report_free(0);
     return loomora_abi_version() == 1u ? 0 : 5;
