@@ -1,0 +1,447 @@
+# Automation ids of the WinUI 3 pages
+
+The automation ids (`AutomationProperties.AutomationId`) are the contract of the UI tests (`--ui-test`, spec 004, research D11 and `contracts/ui-test-mode.md`): the runner finds a control by its id, never by its position or text. An id is unique in the application, stable (it is never renamed without updating the scenarios) and written `<page>.<control>`: lowercase words separated by hyphens, the last word naming the kind of control.
+
+| Suffix | Control |
+|--------|---------|
+| `-button`, `-menu-button`, `-menu-item` | Button, drop-down button, menu item |
+| `-radio`, `-group` | One radio button, the group of radio buttons that holds it |
+| `-combo`, `-box`, `-number`, `-check`, `-toggle`, `-slider` | Combo box, text box, number box, check box, toggle switch, slider |
+| `-list`, `-section`, `-notice`, `-progress` | List, expander, info bar, progress bar |
+| `-text` | Read-only text a test reads back |
+| `-canvas`, `-icon`, `-picture`, `-panel` | Drawing, icon, nail picture, hosted user control |
+
+The pages cached by the navigation frame are not in the visual tree while hidden, so a test only finds the ids of the page it is on, plus the `shell.` ids.
+
+Not covered by this list, on purpose:
+
+- the items of a list (rows built from a `DataTemplate`) and the entries of a combo box: a test reads or chooses them through the id of the list or combo box (`expect_list`, `set`);
+- layout panels, even named ones, and decorative drawings;
+- controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
+
+The accessible name is the text the control already shows when no explicit `AutomationProperties.Name` was needed. Where a control had none, it was added (marked "added" below). Texts read back by a test have no name of their own: their text is their name.
+
+## Shell window (`shell.`)
+
+Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notice bar, navigation pane, page title and the frame that hosts the pages.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar `NoticeBar` | `shell.notice-bar` | Group | Notices (added) |
+| NavigationView `Nav` | `shell.nav` | Tree | Pages (added) |
+| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Project |
+| NavigationViewItemHeader | `shell.nav-header-inputs` | Text | Inputs |
+| NavigationViewItem "Images" | `shell.nav-images` | ListItem | Images |
+| NavigationViewItem "Supports" | `shell.nav-supports` | ListItem | Supports |
+| NavigationViewItem "Nail layouts" | `shell.nav-layouts` | ListItem | Nail layouts |
+| NavigationViewItem "Spools" | `shell.nav-spools` | ListItem | Spools |
+| NavigationViewItemHeader | `shell.nav-header-computation` | Text | Computation |
+| NavigationViewItem "Network" | `shell.nav-network` | ListItem | Network |
+| NavigationViewItem "Compute nails" | `shell.nav-compute-nails` | ListItem | Compute nails |
+| NavigationViewItem "Compute path" | `shell.nav-compute` | ListItem | Compute path |
+| NavigationViewItemHeader | `shell.nav-header-realisation` | Text | Realisation |
+| NavigationViewItem "Workshop" | `shell.nav-workshop` | ListItem | Workshop |
+| NavigationViewItem "Nail positioning" | `shell.nav-positioning` | ListItem | Nail positioning |
+| NavigationViewItem "Path export" | `shell.nav-path-export` | ListItem | Path export |
+| NavigationViewItem "Transfer" | `shell.nav-transfer` | ListItem | Transfer |
+| NavigationViewItem "Settings" | `shell.nav-settings` | ListItem | Settings |
+| Frame `ContentFrame` | `shell.content-frame` | Pane | Page content (added) |
+| TextBlock | `shell.page-title` | Text | Title of the page shown (data-bound) |
+
+## Project (`project.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar "Sample data notice" | `project.sample-data-notice` | Group | Sample data notice |
+| InfoBar `UnsavedBar` | `project.unsaved-changes-notice` | Group | Unsaved changes notice |
+| Button "New project" | `project.new-project-button` | Button | New project |
+| Button "Open project" | `project.open-project-button` | Button | Open project |
+| ListView `RecentList` | `project.recent-list` | List | Recent projects |
+| ItemsControl `ErrorsList` | `project.errors-list` | List | Validation errors (added) |
+| TextBlock `ErrorsNone` | `project.errors-none-text` | Text | None |
+| ItemsControl `WarningsList` | `project.warnings-list` | List | Validation warnings (added) |
+| TextBlock `WarningsNone` | `project.warnings-none-text` | Text | None |
+| ItemsControl `NotesList` | `project.notes-list` | List | Validation notes (added) |
+| TextBlock `NotesNone` | `project.notes-none-text` | Text | None |
+| Button "Close report" | `project.close-report-button` | Button | Close report |
+| TextBox `TitleBox` | `project.title-box` | Edit | Project title |
+| TextBlock `SummaryText` | `project.summary-text` | Text | text shown |
+| Button "Save" | `project.save-button` | Button | Save |
+| Button "Save as" | `project.save-as-button` | Button | Save as |
+| InfoBar `SavedBar` | `project.saved-notice` | Group | Saved notice |
+| Expander "Save as options" | `project.save-as-options-section` | Group | Save as options |
+| RadioButtons "Save as profile" | `project.save-as-profile-group` | Group | Save as profile |
+| RadioButton "Full profile" | `project.full-profile-radio` | RadioButton | Full profile |
+| RadioButton "Light profile" | `project.light-profile-radio` | RadioButton | Light profile |
+| RadioButtons "Results to save" | `project.results-to-save-group` | Group | Results to save |
+| RadioButton "All results" | `project.all-results-radio` | RadioButton | All results (added) |
+| RadioButton "Selected results" | `project.selected-results-radio` | RadioButton | Selected results (added) |
+| CheckBox `Result1Check` | `project.result1-check` | CheckBox | Include Result 1 |
+
+## Images (`images.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar "Sample data notice" | `images.sample-data-notice` | Group | Sample data notice |
+| ListView `ImageList` | `images.image-list` | List | Images of the project |
+| Button "Import image" | `images.import-image-button` | Button | Import image |
+| Button `RemoveImageButton` | `images.remove-image-button` | Button | Remove image |
+
+## Supports (`supports.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
+| TextBlock `EditorTitle` | `supports.editor-title-text` | Text | text shown |
+| Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged |
+| TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for a free silhouette: it is imported from an SVG file. |
+| InfoBar "Sample data notice" | `supports.sample-data-notice` | Group | Sample data notice |
+| ListView `SupportList` | `supports.support-list` | List | Supports of the project |
+| Button "Add support" | `supports.add-support-button` | Button | Add support |
+| TextBox `NameBox` | `supports.name-box` | Edit | Support name |
+| RadioButtons `KindRadios` | `supports.kind-group` | Group | Support kind |
+| RadioButton "2D, flat" | `supports.2d-flat-radio` | RadioButton | 2D, flat |
+| RadioButton "3D, planned" | `supports.3d-planned-radio` | RadioButton | 3D, planned |
+| InfoBar `PlannedBar` | `supports.planned-notice` | Group | Planned notice |
+| ShapeConfigPanel `SupportShape` | `supports.support-shape-panel` | Group | Support shape (added) |
+| Button "Choose SVG file" | `supports.choose-svg-file-button` | Button | Choose SVG file |
+| TextBlock `SvgNameText` | `supports.svg-name-text` | Text | Chosen SVG file |
+| RadioButtons "Support type" | `supports.support-type-group` | Group | Support type |
+| RadioButtons "Nail side" | `supports.nail-side-group` | Group | Nail side |
+| Button "Import mesh" | `supports.import-mesh-button` | Button | Import mesh |
+| Expander "Exclusion zones" | `supports.exclusion-zones-section` | Group | Exclusion zones |
+| ListView `ZoneList` | `supports.zone-list` | List | Exclusion zones of the support |
+| TextBlock `NoZonesText` | `supports.no-zones-text` | Text | No exclusion zone yet. |
+| Button "Add zone" | `supports.add-zone-button` | Button | Add zone |
+| Button "Remove zone" | `supports.remove-zone-button` | Button | Remove zone |
+| ComboBox `ZoneSupportBox` | `supports.zone-support-combo` | ComboBox | Zone support |
+| NumberBox `ZoneXBox` | `supports.zone-x-number` | Spinner/Edit | Zone X (mm) |
+| NumberBox `ZoneYBox` | `supports.zone-y-number` | Spinner/Edit | Zone Y (mm) |
+| Button `SaveButton` | `supports.save-support-button` | Button | Save support |
+| Button `RemoveButton` | `supports.remove-support-button` | Button | Remove support |
+
+## Nail layouts (`layouts.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button "Back to the nail layouts" | `layouts.back-to-the-nail-layouts-button` | Button | Back to the nail layouts |
+| TextBlock `EditorTitle` | `layouts.editor-title-text` | Text | text shown |
+| InfoBar "Sample data notice" | `layouts.sample-data-notice` | Group | Sample data notice |
+| ListView `LayoutList` | `layouts.layout-list` | List | Nail layouts of the project |
+| DropDownButton "Add layout" | `layouts.add-layout-menu-button` | Button | Add layout |
+| MenuFlyoutItem "Layout" | `layouts.layout-menu-item` | MenuItem | Layout |
+| MenuFlyoutItem "Import table" | `layouts.import-table-menu-item` | MenuItem | Import table |
+| MenuFlyoutItem "Import vector image" | `layouts.import-vector-image-menu-item` | MenuItem | Import vector image |
+| Button `RemoveLayoutButton` | `layouts.remove-layout-button` | Button | Remove layout |
+| TextBox `NameBox` | `layouts.name-box` | Edit | Layout name |
+| Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
+| TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
+| ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (added) |
+| Button "Choose SVG outline" | `layouts.choose-svg-outline-button` | Button | Choose SVG outline |
+| TextBlock `OutlineFileText` | `layouts.outline-file-text` | Text | No file chosen |
+| Button "Choose CSV nails" | `layouts.choose-csv-nails-button` | Button | Choose CSV nails |
+| TextBlock `NailsFileText` | `layouts.nails-file-text` | Text | No file chosen |
+| Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider) |
+| NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Number of nails |
+| NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
+| Expander "Advanced options" | `layouts.advanced-options-section` | Group | Advanced options |
+| TextBox "Minimum distance (mm)" | `layouts.minimum-distance-box` | Edit | Minimum distance (mm) |
+| TextBlock `NoNailsText` | `layouts.no-nails-text` | Text | No nails yet. Add a nail, or import a table. |
+| ListView `NailTable` | `layouts.nail-table-list` | List | Nails of the layout |
+| Button "Add nail" | `layouts.add-nail-button` | Button | Add nail |
+| Button `SaveButton` | `layouts.save-layout-button` | Button | Save layout |
+
+## Spools (`spools.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
+| TextBlock `EditorTitle` | `spools.editor-title-text` | Text | text shown |
+| InfoBar "Sample data notice" | `spools.sample-data-notice` | Group | Sample data notice |
+| ListView `SpoolList` | `spools.spool-list` | List | Spools |
+| Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
+| Button `RemoveSpoolButton` | `spools.remove-spool-button` | Button | Remove spool |
+| TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
+| Button `ColourButton` | `spools.colour-button` | Button | Colour |
+| TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
+| SpoolIcon `SpoolPreview` | `spools.colour-preview` | Image | Colour preview |
+| NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
+| NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
+| Button `SaveButton` | `spools.save-spool-button` | Button | Save spool |
+
+## Network (`network.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/NetworkPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar "Sample data notice" | `network.sample-data-notice` | Group | Sample data notice |
+| RadioButtons `LocationRadios` | `network.location-group` | Group | Computation location |
+| RadioButton "This device" | `network.this-device-radio` | RadioButton | This device |
+| RadioButton "A remote server" | `network.a-remote-server-radio` | RadioButton | A remote server |
+| TextBox "Server address" | `network.server-address-box` | Edit | Server address |
+| Button "Connect" | `network.connect-button` | Button | Connect |
+| Button "Disconnect" | `network.disconnect-button` | Button | Disconnect |
+| ToggleSwitch "Remote TLS" | `network.remote-tls-toggle` | Toggle | Remote TLS |
+
+## Compute nails (`nails.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar "Sample data notice" | `nails.sample-data-notice` | Group | Sample data notice |
+| ComboBox `SupportBox` | `nails.support-combo` | ComboBox | Support |
+| ComboBox `NailLayoutBox` | `nails.nail-layout-combo` | ComboBox | Nail layout |
+| RadioButtons `PlacementRadios` | `nails.placement-group` | Group | Placement |
+| RadioButton "Evenly along the outline" | `nails.placement-outline-radio` | RadioButton | Evenly along the outline |
+| RadioButton "Along the strong edges of the image" | `nails.placement-edges-radio` | RadioButton | Along the strong edges of the image |
+| RadioButton "Denser where the image is darker" | `nails.placement-density-radio` | RadioButton | Denser where the image is darker |
+| RadioButton "In a structured inner mesh" | `nails.placement-mesh-radio` | RadioButton | In a structured inner mesh |
+| ComboBox `ImageBox` | `nails.image-combo` | ComboBox | Image |
+| ComboBox `EdgeDetectorBox` | `nails.edge-detector-combo` | ComboBox | Edge detector |
+| NumberBox `LowThresholdBox` | `nails.low-threshold-number` | Spinner/Edit | Low threshold |
+| NumberBox `HighThresholdBox` | `nails.high-threshold-number` | Spinner/Edit | High threshold |
+| ComboBox `DensityMethodBox` | `nails.density-method-combo` | ComboBox | Density method |
+| NumberBox `DensityBox` | `nails.density-number` | Spinner/Edit | Density (%) |
+| ComboBox `MeshBox` | `nails.mesh-combo` | ComboBox | Mesh |
+| NumberBox `GridSpacingBox` | `nails.grid-spacing-number` | Spinner/Edit | Grid spacing (mm) |
+| CheckBox `OuterCheck` | `nails.outer-check` | CheckBox | Outer edge |
+| CheckBox `InnerCheck` | `nails.inner-check` | CheckBox | Inner edges (exclusion zones) |
+| CheckBox `InteriorCheck` | `nails.interior-check` | CheckBox | Interior |
+| Slider `NailCountSlider` | `nails.nail-count-slider` | Slider | Number of nails (slider) |
+| NumberBox `NailCountBox` | `nails.nail-count-number` | Spinner/Edit | Number of nails |
+| TextBox `ComputedNailsBox` | `nails.computed-nails-box` | Edit | Computed nails |
+| Button "Generate nails" | `nails.generate-nails-button` | Button | Generate nails |
+
+## Compute path (`compute.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar "Sample data notice" | `compute.sample-data-notice` | Group | Sample data notice |
+| TextBox `ResultNameBox` | `compute.result-name-box` | Edit | Name of the result |
+| ComboBox `ImageBox` | `compute.image-combo` | ComboBox | Image of the job |
+| Button `EditJobButton` | `compute.edit-image-for-this-job-button` | Button | Edit image for this job |
+| ComboBox `SupportBox` | `compute.support-combo` | ComboBox | Support of the job |
+| ComboBox `LayoutBox` | `compute.layout-combo` | ComboBox | Nail layout of the job |
+| ListView `SpoolPicker` | `compute.spool-list` | List | Spools of the job |
+| TextBlock `JobText` | `compute.job-text` | Text | Job summary |
+| TextBlock `ReadyText` | `compute.ready-text` | Text | Readiness |
+| Button `StartButton` | `compute.start-computation-button` | Button | Start computation |
+| Button "Stop" | `compute.stop-button` | Button | Stop |
+| Button `SaveResultButton` | `compute.save-result-button` | Button | Save result |
+| TextBlock `SourceText` | `compute.source-text` | Text | text shown |
+| Slider `LayerSlider` | `compute.layer-slider` | Slider | Layer |
+| TextBlock `LayerText` | `compute.layer-text` | Text | text shown |
+| ProgressBar `ComputeProgress` | `compute.compute-progress` | ProgressBar | Computation progress |
+| ProgressBar `ResidualGauge` | `compute.residual-gauge` | ProgressBar | Residual contrast gauge |
+| TextBlock `ResidualText` | `compute.residual-text` | Text | Residual contrast |
+| RadioButtons `PictureTypeRadios` | `compute.picture-type-group` | Group | Picture type |
+| RadioButton "Solid shapes" | `compute.solid-shapes-radio` | RadioButton | Solid shapes |
+| RadioButton "Photograph" | `compute.photograph-radio` | RadioButton | Photograph |
+| Expander `FillPanel` | `compute.fill-pattern-section` | Group | Fill pattern |
+| RadioButtons `FillPatternRadios` | `compute.fill-pattern-group` | Group | Fill pattern |
+| RadioButton "Hatching" | `compute.hatching-radio` | RadioButton | Hatching |
+| RadioButton "Triangulation" | `compute.triangulation-radio` | RadioButton | Triangulation |
+| RadioButton "Polygonal patterns" | `compute.polygonal-patterns-radio` | RadioButton | Polygonal patterns |
+| RadioButton "Eulerian path" | `compute.eulerian-path-radio` | RadioButton | Eulerian path |
+| NumberBox `HatchAngleBox` | `compute.hatch-angle-number` | Spinner/Edit | Hatching angle |
+| NumberBox `HatchStepBox` | `compute.hatch-step-number` | Spinner/Edit | Hatching step |
+| ComboBox `PolygonShapeBox` | `compute.polygon-shape-combo` | ComboBox | Polygon shape |
+| NumberBox `CellSizeBox` | `compute.cell-size-number` | Spinner/Edit | Cell size (mm) |
+| TextBlock `TriangulationHint` | `compute.triangulation-hint-text` | Text | Fills the shapes with triangles. No extra parameter. |
+| TextBlock `EulerianHint` | `compute.eulerian-hint-text` | Text | One continuous line through the whole shape. No extra parameter. |
+| Expander `PhotoPanel` | `compute.algorithm-section` | Group | Algorithm |
+| ComboBox `AlgorithmBox` | `compute.algorithm-combo` | ComboBox | Algorithm |
+| Expander `AlgorithmParamsPanel` | `compute.algorithm-parameters-section` | Group | Algorithm parameters |
+| TextBlock `GreedyParamsHint` | `compute.greedy-params-hint-text` | Text | Greedy has no extra parameter. |
+| NumberBox "Regularisation lambda" | `compute.regularisation-lambda-number` | Spinner/Edit | Regularisation lambda |
+| CheckBox "Non-negative least squares" | `compute.non-negative-least-squares-check` | CheckBox | Non-negative least squares |
+| RadioButtons "Metaheuristic variant" | `compute.metaheuristic-variant-group` | Group | Metaheuristic variant |
+| RadioButton "Genetic algorithm" | `compute.genetic-algorithm-radio` | RadioButton | Genetic algorithm (added) |
+| RadioButton "Simulated annealing" | `compute.simulated-annealing-radio` | RadioButton | Simulated annealing (added) |
+| NumberBox "Iterations" | `compute.iterations-number` | Spinner/Edit | Iterations |
+| NumberBox `SeedBox` | `compute.seed-number` | Spinner/Edit | Seed |
+| TextBlock `NailsText` | `compute.nails-text` | Text | Nails of the job |
+| Expander "Weaving and limits" | `compute.weaving-and-limits-section` | Group | Weaving and limits |
+| NumberBox `LinesBox` | `compute.lines-number` | Spinner/Edit | Number of lines |
+| NumberBox "Maximum string length (m)" | `compute.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |
+| NumberBox "Error threshold (%)" | `compute.error-threshold-number` | Spinner/Edit | Error threshold (%) |
+| RadioButtons `WeavingRadios` | `compute.weaving-group` | Group | Weaving strategy |
+| RadioButton `SequentialRadio` | `compute.sequential-radio` | RadioButton | Sequential |
+| RadioButton `InterleavedRadio` | `compute.interleaved-radio` | RadioButton | Interleaved |
+| TextBlock `WeavingHint` | `compute.weaving-hint-text` | Text | Interleaved needs at least two spools. With one spool, the weaving is sequential. |
+| CheckBox `CompareCheck` | `compute.compare-check` | CheckBox | Compare sequential and interleaved |
+| Expander "Quality and engine" | `compute.quality-and-engine-section` | Group | Quality and engine |
+| ComboBox `ResolutionBox` | `compute.resolution-combo` | ComboBox | Resolution |
+| ComboBox `EngineBox` | `compute.engine-combo` | ComboBox | Engine |
+| TextBlock `EngineText` | `compute.engine-text` | Text | Engine used |
+
+## Workshop (`workshop.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar "Sample data notice" | `workshop.sample-data-notice` | Group | Sample data notice |
+| ListView `InProgressList` | `workshop.in-progress-list` | List | Paths in progress |
+| ListView `AvailableList` | `workshop.available-list` | List | Available results |
+| Button `BackButton` | `workshop.back-button` | Button | Back to the paths |
+| TextBlock `PathTitle` | `workshop.path-title-text` | Text | text shown |
+| TextBlock `CurrentNailText` | `workshop.current-nail-text` | Text | text shown |
+| TextBlock `NextNailText` | `workshop.next-nail-text` | Text | text shown |
+| NailPicture `WholePicture` | `workshop.whole-picture` | Image | Whole support with the current nail |
+| TextBlock `ZoomCaption` | `workshop.zoom-caption-text` | Text | text shown |
+| NailPicture `ZoomPicture` | `workshop.zoom-picture` | Image | Zoom on the current nail |
+| ProgressBar `StepProgress` | `workshop.step-progress` | ProgressBar | Workshop progress |
+| TextBlock `StepText` | `workshop.step-text` | Text | text shown |
+| ProgressBar `LengthProgress` | `workshop.length-progress` | ProgressBar | Length of string consumed |
+| TextBlock `LengthText` | `workshop.length-text` | Text | text shown |
+| Button `PreviousButton` | `workshop.previous-nail-button` | Button | Previous nail |
+| Button `NextButton` | `workshop.next-nail-button` | Button | Next nail |
+| Button `RepeatButton` | `workshop.repeat-button` | Button | Repeat |
+| Button `LostButton` | `workshop.lost-button` | Button | I am lost |
+| TextBlock `RepeatText` | `workshop.repeat-text` | Text | text shown |
+| Button `AddBookmarkButton` | `workshop.add-bookmark-button` | Button | Add bookmark at the current step |
+| TextBlock `BookmarkStatus` | `workshop.bookmark-status-text` | Text | text shown |
+| TextBlock `NoBookmarksText` | `workshop.no-bookmarks-text` | Text | No bookmark yet. |
+| ListView `BookmarkList` | `workshop.bookmark-list` | List | Bookmarks |
+| Expander "Mode and pace" | `workshop.mode-and-pace-section` | Group | Mode and pace |
+| RadioButtons `ModeButtons` | `workshop.mode-group` | Group | Mode |
+| RadioButton "Manual mode" | `workshop.manual-mode-radio` | RadioButton | Manual mode |
+| RadioButton "Automatic mode" | `workshop.automatic-mode-radio` | RadioButton | Automatic mode |
+| RadioButton `VoiceRadio` | `workshop.voice-mode-radio` | RadioButton | Voice mode |
+| TextBlock `VoiceReasonText` | `workshop.voice-reason-text` | Text | text shown |
+| TextBlock `ModeText` | `workshop.mode-text` | Text | Mode: manual. Press Next nail or Space to advance. |
+| Slider `PaceSlider` | `workshop.pace-slider` | Slider | Pace in seconds per nail |
+| ToggleSwitch `PulseSwitch` | `workshop.pulse-toggle` | Toggle | Visual pulse on each nail |
+
+## Nail positioning (`positioning.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar "Sample data notice" | `positioning.sample-data-notice` | Group | Sample data notice |
+| Button "Nail template" | `positioning.nail-template-button` | Button | Nail template |
+| Button "Nail files" | `positioning.nail-files-button` | Button | Nail files |
+| Button "Augmented reality" | `positioning.augmented-reality-button` | Button | Augmented reality |
+| Button "Back to Nail positioning" | `positioning.template-back-button` | Button | Back to Nail positioning |
+| RadioButtons `OutputRadios` | `positioning.output-group` | Group | Template output |
+| RadioButton "PDF file" | `positioning.pdf-file-radio` | RadioButton | PDF file |
+| RadioButton "Local printer" | `positioning.local-printer-radio` | RadioButton | Local printer |
+| ComboBox `PrinterBox` | `positioning.printer-combo` | ComboBox | Printer |
+| ComboBox "Tiling paper size" | `positioning.tiling-paper-size-combo` | ComboBox | Tiling paper size |
+| TextBox "Overlap in millimetres" | `positioning.overlap-in-millimetres-box` | Edit | Overlap in millimetres |
+| CheckBox "Registration marks" | `positioning.registration-marks-check` | CheckBox | Registration marks |
+| Button `TemplateButton` | `positioning.template-export-button` | Button | Export PDF… |
+| Button "Back to Nail positioning" | `positioning.nail-files-back-button` | Button | Back to Nail positioning |
+| RadioButtons `NailFileRadios` | `positioning.nail-file-group` | Group | Nail file |
+| RadioButton "CSV" | `positioning.csv-radio` | RadioButton | CSV |
+| RadioButton "JSON" | `positioning.json-radio` | RadioButton | JSON |
+| RadioButton "DXF" | `positioning.dxf-radio` | RadioButton | DXF |
+| RadioButton "SVG" | `positioning.svg-radio` | RadioButton | SVG |
+| RadioButton "Drilling G-code" | `positioning.drilling-g-code-radio` | RadioButton | Drilling G-code |
+| TextBox `NailFeedBox` | `positioning.nail-feed-box` | Edit | Feed rate |
+| Button "Export nail file" | `positioning.export-nail-file-button` | Button | Export nail file |
+| Button "Back to Nail positioning" | `positioning.ar-back-button` | Button | Back to Nail positioning |
+| InfoBar "Planned notice" | `positioning.planned-notice` | Group | Planned notice |
+| TextBox "Marker side, millimetres" | `positioning.marker-side-millimetres-box` | Edit | Marker side, millimetres |
+| TextBox "Marker sheet margin, millimetres" | `positioning.marker-sheet-margin-millimetres-box` | Edit | Marker sheet margin, millimetres |
+| TextBox "Placement tolerance, millimetres" | `positioning.placement-tolerance-millimetres-box` | Edit | Placement tolerance, millimetres |
+| Button "Export marker sheet" | `positioning.export-marker-sheet-button` | Button | Export marker sheet |
+| Button "Start placement session" | `positioning.start-placement-session-button` | Button | Start placement session |
+
+## Path export (`path-export.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/PathExportPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar "Sample data notice" | `path-export.sample-data-notice` | Group | Sample data notice |
+| ComboBox `PathBox` | `path-export.path-combo` | ComboBox | Path to export |
+| Button "Text or CSV list" | `path-export.text-or-csv-list-button` | Button | Text or CSV list |
+| Button "Illustrated data sheet" | `path-export.illustrated-data-sheet-button` | Button | Illustrated data sheet |
+| TextBox "Safety margin in percent" | `path-export.safety-margin-in-percent-box` | Edit | Safety margin in percent |
+| RadioButtons `MachineFileRadios` | `path-export.machine-file-group` | Group | Machine file |
+| RadioButton "Weaving G-code" | `path-export.weaving-g-code-radio` | RadioButton | Weaving G-code |
+| RadioButton "Structured SVG" | `path-export.structured-svg-radio` | RadioButton | Structured SVG |
+| RadioButton "Machine JSON" | `path-export.machine-json-radio` | RadioButton | Machine JSON |
+| RadioButton "Machine CSV" | `path-export.machine-csv-radio` | RadioButton | Machine CSV |
+| TextBox `FeedRateBox` | `path-export.feed-rate-box` | Edit | Feed rate |
+| Button "Export machine file" | `path-export.export-machine-file-button` | Button | Export machine file |
+
+## Transfer (`transfer.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/TransferPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| InfoBar "Sample data notice" | `transfer.sample-data-notice` | Group | Sample data notice |
+| RadioButtons `ProfileRadios` | `transfer.profile-group` | Group | Export profile |
+| ListView `ResultList` | `transfer.result-list` | List | Results to send |
+| TextBlock `QrText` | `transfer.qr-text` | Text | QR code placeholder |
+| TextBlock `ResultsText` | `transfer.results-text` | Text | Results in the pairing |
+| ListView `ConnectedList` | `transfer.connected-list` | List | Connected devices |
+| Expander "Bluetooth" | `transfer.bluetooth-section` | Group | Bluetooth |
+| Button "Scan for Bluetooth devices" | `transfer.scan-for-bluetooth-devices-button` | Button | Scan for Bluetooth devices |
+| ListView `BluetoothList` | `transfer.bluetooth-list` | List | Bluetooth devices |
+| Button `SendButton` | `transfer.send-selected-results-button` | Button | Send selected results |
+| ProgressBar "Bluetooth transfer progress" | `transfer.bluetooth-transfer-progress` | ProgressBar | Bluetooth transfer progress |
+
+## Settings (`settings.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml`.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| ComboBox "Language" | `settings.language-combo` | ComboBox | Language |
+| RadioButtons "Theme" | `settings.theme-group` | Group | Theme |
+| RadioButton "Follow Windows (default)" | `settings.follow-windows-radio` | RadioButton | Follow Windows (default) |
+| RadioButton "Light theme" | `settings.light-theme-radio` | RadioButton | Light theme |
+| RadioButton "Dark theme" | `settings.dark-theme-radio` | RadioButton | Dark theme |
+| Expander "Workshop" | `settings.workshop-section` | Group | Workshop |
+| RadioButtons "Winding direction" | `settings.winding-direction-group` | Group | Winding direction |
+| RadioButton "Relative to travel" | `settings.relative-to-travel-radio` | RadioButton | Relative to travel |
+| RadioButton "Dial" | `settings.dial-radio` | RadioButton | Dial |
+| RadioButton "Technical: CW or CCW" | `settings.technical-cw-or-ccw-radio` | RadioButton | Technical: CW or CCW |
+| ToggleSwitch "Pace beep" | `settings.pace-beep-toggle` | Toggle | Pace beep |
+| ToggleSwitch "Visual pulse on each step" | `settings.visual-pulse-on-each-step-toggle` | Toggle | Visual pulse on each step |
+| ToggleSwitch "Voice" | `settings.voice-toggle` | Toggle | Voice |
+| Expander "Keyboard shortcuts" | `settings.keyboard-shortcuts-section` | Group | Keyboard shortcuts |
+| Expander "Features not available here" | `settings.features-not-available-here-section` | Group | Features not available here |
+
+## Shape configuration panel (`shape.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user control hosted by the Supports page (`supports.support-shape-panel`) and the Nail layouts page (`layouts.nail-shape-panel`). Its ids keep the `shape.` prefix on both pages; only one page is in the visual tree at a time, so they stay unique.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape |
+| TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | Free silhouette hint |
+| NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm) |
+| NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm) |
+| NumberBox `SidesBox` | `shape.sides-number` | Spinner/Edit | Sides |
+| NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
+| NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |
+| NumberBox `PetalsBox` | `shape.petals-number` | Spinner/Edit | Petals k |
+| ComboBox `CurveBox` | `shape.curve-combo` | ComboBox | Curve |
+| NumberBox `CrescentBox` | `shape.crescent-number` | Spinner/Edit | Inner circle radius (%) |
+| NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
+| NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |
+| NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
+| TextBlock `DetailsHint` | `shape.details-hint-text` | Text | Shape details |
+
+Total: 318 ids on 15 files.

@@ -64,7 +64,8 @@
             </StackPanel>
 
             <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project" MaxWidth="960" HorizontalAlignment="Left" />
+                     Message="Sample data, not your project" MaxWidth="960" HorizontalAlignment="Left"
+                     AutomationProperties.AutomationId="compute.sample-data-notice" />
 
             <!-- Wide: the job and its preview on the left, the parameters on the right. Narrow: one below the other. -->
             <Grid x:Name="Columns" ColumnSpacing="32" RowSpacing="28" MaxWidth="960" HorizontalAlignment="Left">
@@ -85,22 +86,26 @@
                         <TextBox x:Name="ResultNameBox" Header="Name" PlaceholderText="Name of the result"
                                  MinWidth="240" HorizontalAlignment="Stretch" TextChanged="ResultName_TextChanged"
                                  AutomationProperties.Name="Name of the result"
-                                 AutomationProperties.HelpText="The name the saved result gets. Save result needs one." />
+                                 AutomationProperties.HelpText="The name the saved result gets. Save result needs one."
+                                 AutomationProperties.AutomationId="compute.result-name-box" />
 
                         <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
                                   ItemTemplate="{StaticResource ImageItemTemplate}" PlaceholderText="Choose an image"
                                   SelectionChanged="ImageBox_SelectionChanged"
-                                  AutomationProperties.Name="Image of the job" />
+                                  AutomationProperties.Name="Image of the job"
+                                  AutomationProperties.AutomationId="compute.image-combo" />
                         <Button x:Name="EditJobButton" Content="Edit image for this job…" Tag="window"
                                 HorizontalAlignment="Left" Click="EditJob_Click"
                                 AutomationProperties.Name="Edit image for this job"
-                                AutomationProperties.HelpText="Fits the image to the support and adjusts it. The imported image does not change." />
+                                AutomationProperties.HelpText="Fits the image to the support and adjusts it. The imported image does not change."
+                                AutomationProperties.AutomationId="compute.edit-image-for-this-job-button" />
 
                         <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Stretch"
                                   DisplayMemberPath="Name"
                                   SelectionChanged="SupportBox_SelectionChanged"
                                   AutomationProperties.Name="Support of the job"
-                                  AutomationProperties.HelpText="The nail layout is placed on this support." />
+                                  AutomationProperties.HelpText="The nail layout is placed on this support."
+                                  AutomationProperties.AutomationId="compute.support-combo" />
 
                         <!-- Fixed height: the box shows a 48 px thumbnail when closed and a shorter text when open, which moved the controls below. -->
                         <ComboBox x:Name="LayoutBox" Header="Nail layout" MinWidth="240" Height="88" HorizontalAlignment="Stretch"
@@ -108,7 +113,8 @@
                                   PlaceholderText="Choose a nail layout"
                                   SelectionChanged="LayoutBox_SelectionChanged"
                                   AutomationProperties.Name="Nail layout of the job"
-                                  AutomationProperties.HelpText="The nails of the layout are placed on the support above." />
+                                  AutomationProperties.HelpText="The nails of the layout are placed on the support above."
+                                  AutomationProperties.AutomationId="compute.layout-combo" />
 
                         <StackPanel Spacing="8">
                             <TextBlock Text="Spools" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -116,25 +122,31 @@
                                       ItemTemplate="{StaticResource SpoolPickTemplate}"
                                       SelectionChanged="SpoolPicker_SelectionChanged"
                                       AutomationProperties.Name="Spools of the job"
-                                      AutomationProperties.HelpText="Select the spools the strings are woven with.">
+                                      AutomationProperties.HelpText="Select the spools the strings are woven with."
+                                      AutomationProperties.AutomationId="compute.spool-list">
                                 <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                             </ListView>
                         </StackPanel>
 
                         <TextBlock x:Name="JobText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Job summary" AutomationProperties.LiveSetting="Polite" />
+                                   AutomationProperties.Name="Job summary" AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="compute.job-text" />
                         <TextBlock x:Name="ReadyText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Readiness" AutomationProperties.LiveSetting="Polite" />
+                                   AutomationProperties.Name="Readiness" AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="compute.ready-text" />
                     </StackPanel>
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="StartButton" Content="Start computation" Style="{StaticResource AccentButtonStyle}"
                                 IsEnabled="False" AutomationProperties.Name="Start computation"
-                                AutomationProperties.HelpText="Available when the image, the nail layout and at least one spool are chosen." />
-                        <Button Content="Stop" AutomationProperties.Name="Stop" />
+                                AutomationProperties.HelpText="Available when the image, the nail layout and at least one spool are chosen."
+                                AutomationProperties.AutomationId="compute.start-computation-button" />
+                        <Button Content="Stop" AutomationProperties.Name="Stop"
+                            AutomationProperties.AutomationId="compute.stop-button" />
                         <Button x:Name="SaveResultButton" Content="Save result" IsEnabled="False"
                                 AutomationProperties.Name="Save result"
-                                AutomationProperties.HelpText="Available when the result has a name." />
+                                AutomationProperties.HelpText="Available when the result has a name."
+                                AutomationProperties.AutomationId="compute.save-result-button" />
                     </StackPanel>
 
                     <Grid ColumnSpacing="12">
@@ -146,7 +158,8 @@
                                 AutomationProperties.Name="Source tile">
                             <StackPanel Spacing="4">
                                 <TextBlock Text="Source" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock x:Name="SourceText" Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                <TextBlock x:Name="SourceText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                    AutomationProperties.AutomationId="compute.source-text" />
                             </StackPanel>
                         </Border>
                         <Border Grid.Column="1" Style="{StaticResource Card}" MinHeight="120"
@@ -163,8 +176,10 @@
                         <Slider x:Name="LayerSlider" Header="Layer" Minimum="0" Maximum="3000" Value="0" StepFrequency="1"
                                 ValueChanged="LayerSlider_ValueChanged"
                                 AutomationProperties.Name="Layer"
-                                AutomationProperties.HelpText="Shows the weaving up to this line, from 0 to the total number of lines." />
-                        <TextBlock x:Name="LayerText" Style="{StaticResource Hint}" />
+                                AutomationProperties.HelpText="Shows the weaving up to this line, from 0 to the total number of lines."
+                                AutomationProperties.AutomationId="compute.layer-slider" />
+                        <TextBlock x:Name="LayerText" Style="{StaticResource Hint}"
+                            AutomationProperties.AutomationId="compute.layer-text" />
                     </StackPanel>
 
                     <!-- One preview, or the two orders side by side when they are compared. The drawings are placeholders. -->
@@ -204,16 +219,19 @@
                     </Grid>
 
                     <ProgressBar x:Name="ComputeProgress" Minimum="0" Maximum="100" Value="0"
-                                 AutomationProperties.Name="Computation progress" />
+                                 AutomationProperties.Name="Computation progress"
+                                 AutomationProperties.AutomationId="compute.compute-progress" />
 
                     <!-- Residual contrast gauge: how far the picture is from the target. -->
                     <StackPanel Spacing="6">
                         <ProgressBar x:Name="ResidualGauge" Minimum="0" Maximum="100" Value="0"
-                                     AutomationProperties.Name="Residual contrast gauge" />
+                                     AutomationProperties.Name="Residual contrast gauge"
+                                     AutomationProperties.AutomationId="compute.residual-gauge" />
                         <TextBlock x:Name="ResidualText" Text="Residual contrast: not computed"
                                    Style="{ThemeResource BodyTextBlockStyle}"
                                    AutomationProperties.Name="Residual contrast"
-                                   AutomationProperties.LiveSetting="Polite" />
+                                   AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="compute.residual-text" />
                     </StackPanel>
                 </StackPanel>
 
@@ -222,8 +240,10 @@
                     <RadioButtons x:Name="PictureTypeRadios" Header="Picture type" SelectedIndex="0"
                                   SelectionChanged="PictureType_SelectionChanged"
                                   AutomationProperties.Name="Picture type"
-                                  AutomationProperties.HelpText="Suggested from the image when it is imported. You can change it.">
-                        <RadioButton AutomationProperties.Name="Solid shapes">
+                                  AutomationProperties.HelpText="Suggested from the image when it is imported. You can change it."
+                                  AutomationProperties.AutomationId="compute.picture-type-group">
+                        <RadioButton AutomationProperties.Name="Solid shapes"
+                            AutomationProperties.AutomationId="compute.solid-shapes-radio">
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                     <Path Fill="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="0"
@@ -236,7 +256,8 @@
                                 </StackPanel>
                             </StackPanel>
                         </RadioButton>
-                        <RadioButton AutomationProperties.Name="Photograph">
+                        <RadioButton AutomationProperties.Name="Photograph"
+                            AutomationProperties.AutomationId="compute.photograph-radio">
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <Border Width="40" Height="40" CornerRadius="4">
                                     <Border.Background>
@@ -258,13 +279,16 @@
 
                     <!-- Solid shapes: the fill pattern. The patterns exclude each other, so one choice. -->
                     <Expander x:Name="FillPanel" Header="Fill pattern" IsExpanded="True" HorizontalAlignment="Stretch"
-                              AutomationProperties.Name="Fill pattern">
+                              AutomationProperties.Name="Fill pattern"
+                              AutomationProperties.AutomationId="compute.fill-pattern-section">
                         <StackPanel Spacing="16">
                             <RadioButtons x:Name="FillPatternRadios" SelectedIndex="0"
                                           SelectionChanged="FillPattern_SelectionChanged"
                                           AutomationProperties.Name="Fill pattern"
-                                          AutomationProperties.HelpText="One pattern fills the solid shapes.">
-                                <RadioButton AutomationProperties.Name="Hatching">
+                                          AutomationProperties.HelpText="One pattern fills the solid shapes."
+                                          AutomationProperties.AutomationId="compute.fill-pattern-group">
+                                <RadioButton AutomationProperties.Name="Hatching"
+                                    AutomationProperties.AutomationId="compute.hatching-radio">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                             <Path Style="{StaticResource ThumbStyle}"
@@ -273,7 +297,8 @@
                                         <TextBlock Text="Hatching" VerticalAlignment="Center" Style="{ThemeResource BodyTextBlockStyle}" />
                                     </StackPanel>
                                 </RadioButton>
-                                <RadioButton AutomationProperties.Name="Triangulation">
+                                <RadioButton AutomationProperties.Name="Triangulation"
+                                    AutomationProperties.AutomationId="compute.triangulation-radio">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                             <Path Style="{StaticResource ThumbStyle}"
@@ -282,7 +307,8 @@
                                         <TextBlock Text="Triangulation" VerticalAlignment="Center" Style="{ThemeResource BodyTextBlockStyle}" />
                                     </StackPanel>
                                 </RadioButton>
-                                <RadioButton AutomationProperties.Name="Polygonal patterns">
+                                <RadioButton AutomationProperties.Name="Polygonal patterns"
+                                    AutomationProperties.AutomationId="compute.polygonal-patterns-radio">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                             <Path Style="{StaticResource ThumbStyle}"
@@ -291,7 +317,8 @@
                                         <TextBlock Text="Polygonal patterns" VerticalAlignment="Center" Style="{ThemeResource BodyTextBlockStyle}" />
                                     </StackPanel>
                                 </RadioButton>
-                                <RadioButton AutomationProperties.Name="Eulerian path">
+                                <RadioButton AutomationProperties.Name="Eulerian path"
+                                    AutomationProperties.AutomationId="compute.eulerian-path-radio">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                             <Path Style="{StaticResource ThumbStyle}"
@@ -304,35 +331,43 @@
                             <StackPanel x:Name="HatchPanel" Spacing="16">
                                 <NumberBox x:Name="HatchAngleBox" Header="Hatching angle (degrees)" Value="45"
                                            Minimum="0" Maximum="180" SpinButtonPlacementMode="Compact"
-                                           AutomationProperties.Name="Hatching angle" />
+                                           AutomationProperties.Name="Hatching angle"
+                                           AutomationProperties.AutomationId="compute.hatch-angle-number" />
                                 <NumberBox x:Name="HatchStepBox" Header="Hatching step (mm)" Value="5"
                                            Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact"
-                                           AutomationProperties.Name="Hatching step" />
+                                           AutomationProperties.Name="Hatching step"
+                                           AutomationProperties.AutomationId="compute.hatch-step-number" />
                                 <StackPanel x:Name="PolygonPanel" Spacing="16" Visibility="Collapsed">
                                     <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" SelectedIndex="0"
-                                              HorizontalAlignment="Stretch" AutomationProperties.Name="Polygon shape">
+                                              HorizontalAlignment="Stretch" AutomationProperties.Name="Polygon shape"
+                                              AutomationProperties.AutomationId="compute.polygon-shape-combo">
                                         <ComboBoxItem Content="Squares" />
                                         <ComboBoxItem Content="Diamonds" />
                                         <ComboBoxItem Content="Honeycomb" />
                                     </ComboBox>
                                     <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Value="10" Minimum="1" Maximum="100"
-                                               SpinButtonPlacementMode="Compact" AutomationProperties.Name="Cell size (mm)" />
+                                               SpinButtonPlacementMode="Compact" AutomationProperties.Name="Cell size (mm)"
+                                               AutomationProperties.AutomationId="compute.cell-size-number" />
                                 </StackPanel>
                                 <TextBlock x:Name="TriangulationHint" Text="Fills the shapes with triangles. No extra parameter."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                           AutomationProperties.AutomationId="compute.triangulation-hint-text" />
                                 <TextBlock x:Name="EulerianHint" Text="One continuous line through the whole shape. No extra parameter."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                           AutomationProperties.AutomationId="compute.eulerian-hint-text" />
                             </StackPanel>
                         </StackPanel>
                     </Expander>
 
                     <!-- Photograph: the algorithm. Greedy is the default; the other two are chosen here. -->
                     <Expander x:Name="PhotoPanel" Header="Algorithm" IsExpanded="True" HorizontalAlignment="Stretch"
-                              Visibility="Collapsed" AutomationProperties.Name="Algorithm">
+                              Visibility="Collapsed" AutomationProperties.Name="Algorithm"
+                              AutomationProperties.AutomationId="compute.algorithm-section">
                         <ComboBox x:Name="AlgorithmBox" SelectedIndex="0" HorizontalAlignment="Stretch"
                                   SelectionChanged="AlgorithmBox_SelectionChanged"
                                   AutomationProperties.Name="Algorithm"
-                                  AutomationProperties.HelpText="Greedy is the default.">
+                                  AutomationProperties.HelpText="Greedy is the default."
+                                  AutomationProperties.AutomationId="compute.algorithm-combo">
                             <ComboBoxItem AutomationProperties.Name="Greedy">
                                 <StackPanel Orientation="Horizontal" Spacing="12">
                                     <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
@@ -377,56 +412,72 @@
 
                     <!-- Photograph: the parameters of the chosen algorithm. The seed fixes the random choices, so a run can be repeated (§13). -->
                     <Expander x:Name="AlgorithmParamsPanel" Header="Algorithm parameters" HorizontalAlignment="Stretch"
-                              Visibility="Collapsed" AutomationProperties.Name="Algorithm parameters">
+                              Visibility="Collapsed" AutomationProperties.Name="Algorithm parameters"
+                              AutomationProperties.AutomationId="compute.algorithm-parameters-section">
                         <StackPanel Spacing="16">
                             <TextBlock x:Name="GreedyParamsHint" Text="Greedy has no extra parameter."
-                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="compute.greedy-params-hint-text" />
                             <StackPanel x:Name="LeastSquaresParams" Spacing="16" Visibility="Collapsed">
                                 <NumberBox Header="Regularisation λ" Value="0.1" Minimum="0" Maximum="1000" SmallChange="0.01"
                                            SpinButtonPlacementMode="Compact" ValueChanged="Lambda_ValueChanged"
                                            AutomationProperties.Name="Regularisation lambda"
-                                           AutomationProperties.HelpText="Keeps the solution smooth. Zero means no regularisation." />
+                                           AutomationProperties.HelpText="Keeps the solution smooth. Zero means no regularisation."
+                                           AutomationProperties.AutomationId="compute.regularisation-lambda-number" />
                                 <CheckBox Content="Non-negative (NNLS)" AutomationProperties.Name="Non-negative least squares"
-                                          AutomationProperties.HelpText="Every string weight is zero or more." />
+                                          AutomationProperties.HelpText="Every string weight is zero or more."
+                                          AutomationProperties.AutomationId="compute.non-negative-least-squares-check" />
                             </StackPanel>
                             <StackPanel x:Name="MetaheuristicParams" Spacing="16" Visibility="Collapsed">
-                                <RadioButtons Header="Variant" SelectedIndex="0" AutomationProperties.Name="Metaheuristic variant">
-                                    <RadioButton Content="Genetic algorithm" />
-                                    <RadioButton Content="Simulated annealing" />
+                                <RadioButtons Header="Variant" SelectedIndex="0" AutomationProperties.Name="Metaheuristic variant"
+                                    AutomationProperties.AutomationId="compute.metaheuristic-variant-group">
+                                    <RadioButton Content="Genetic algorithm"
+                                        AutomationProperties.AutomationId="compute.genetic-algorithm-radio" AutomationProperties.Name="Genetic algorithm" />
+                                    <RadioButton Content="Simulated annealing"
+                                        AutomationProperties.AutomationId="compute.simulated-annealing-radio" AutomationProperties.Name="Simulated annealing" />
                                 </RadioButtons>
                                 <NumberBox Header="Iterations" Value="10000" Minimum="1" Maximum="1000000"
-                                           SpinButtonPlacementMode="Compact" AutomationProperties.Name="Iterations" />
+                                           SpinButtonPlacementMode="Compact" AutomationProperties.Name="Iterations"
+                                           AutomationProperties.AutomationId="compute.iterations-number" />
                             </StackPanel>
                             <NumberBox x:Name="SeedBox" Header="Seed" Value="42" Minimum="0" Maximum="2147483647"
                                        SpinButtonPlacementMode="Compact" AutomationProperties.Name="Seed"
-                                       AutomationProperties.HelpText="A fixed seed gives the same result on every run." />
+                                       AutomationProperties.HelpText="A fixed seed gives the same result on every run."
+                                       AutomationProperties.AutomationId="compute.seed-number" />
                         </StackPanel>
                     </Expander>
 
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                AutomationProperties.Name="Nails of the job"
-                               AutomationProperties.HelpText="The number of nails comes from the nail layout." />
+                               AutomationProperties.HelpText="The number of nails comes from the nail layout."
+                               AutomationProperties.AutomationId="compute.nails-text" />
 
                     <Expander Header="Weaving and limits" HorizontalAlignment="Stretch"
-                              AutomationProperties.Name="Weaving and limits">
+                              AutomationProperties.Name="Weaving and limits"
+                              AutomationProperties.AutomationId="compute.weaving-and-limits-section">
                         <StackPanel Spacing="24">
                             <NumberBox x:Name="LinesBox" Header="Number of lines" Value="3000" Minimum="1" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
                                        ValueChanged="LinesBox_ValueChanged"
                                        AutomationProperties.Name="Number of lines"
-                                       AutomationProperties.HelpText="Typically 2,000 to 5,000 lines." />
+                                       AutomationProperties.HelpText="Typically 2,000 to 5,000 lines."
+                                       AutomationProperties.AutomationId="compute.lines-number" />
                             <NumberBox Header="Maximum string length (m)" Value="300" Minimum="1" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
                                        AutomationProperties.Name="Maximum string length (m)"
-                                       AutomationProperties.HelpText="Weaving stops when this length of string is used." />
+                                       AutomationProperties.HelpText="Weaving stops when this length of string is used."
+                                       AutomationProperties.AutomationId="compute.maximum-string-length-number" />
                             <NumberBox Header="Error threshold (%)" Value="1" Minimum="0" Maximum="100" SmallChange="0.1"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
                                        AutomationProperties.Name="Error threshold (%)"
-                                       AutomationProperties.HelpText="Weaving stops when the residual error falls below this value (stop criterion)." />
+                                       AutomationProperties.HelpText="Weaving stops when the residual error falls below this value (stop criterion)."
+                                       AutomationProperties.AutomationId="compute.error-threshold-number" />
                             <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0"
                                           AutomationProperties.Name="Weaving strategy"
-                                          AutomationProperties.HelpText="Chooses the order in which the spools are woven.">
-                                <RadioButton x:Name="SequentialRadio" AutomationProperties.Name="Sequential">
+                                          AutomationProperties.HelpText="Chooses the order in which the spools are woven."
+                                          AutomationProperties.AutomationId="compute.weaving-group">
+                                <RadioButton x:Name="SequentialRadio" AutomationProperties.Name="Sequential"
+                                    AutomationProperties.AutomationId="compute.sequential-radio">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
                                         <!-- Sequential: four blue strokes across the full width, then four red strokes across the full height. -->
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
@@ -448,7 +499,8 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </RadioButton>
-                                <RadioButton x:Name="InterleavedRadio" AutomationProperties.Name="Interleaved">
+                                <RadioButton x:Name="InterleavedRadio" AutomationProperties.Name="Interleaved"
+                                    AutomationProperties.AutomationId="compute.interleaved-radio">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
                                         <!-- Interleaved: eight strokes at random places, each blue or red at random. -->
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
@@ -472,32 +524,38 @@
                                 </RadioButton>
                             </RadioButtons>
                             <TextBlock x:Name="WeavingHint" Text="Interleaved needs at least two spools. With one spool, the weaving is sequential."
-                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="compute.weaving-hint-text" />
                             <CheckBox x:Name="CompareCheck" Content="Compare sequential and interleaved"
                                       Click="CompareCheck_Click"
                                       AutomationProperties.Name="Compare sequential and interleaved"
-                                      AutomationProperties.HelpText="Computes both orders, to compare them." />
+                                      AutomationProperties.HelpText="Computes both orders, to compare them."
+                                      AutomationProperties.AutomationId="compute.compare-check" />
                         </StackPanel>
                     </Expander>
 
                     <Expander Header="Quality and engine" HorizontalAlignment="Stretch"
-                              AutomationProperties.Name="Quality and engine">
+                              AutomationProperties.Name="Quality and engine"
+                              AutomationProperties.AutomationId="compute.quality-and-engine-section">
                         <StackPanel Spacing="20">
                             <ComboBox x:Name="ResolutionBox" Header="Resolution" HorizontalAlignment="Stretch"
-                                      SelectedIndex="0" AutomationProperties.Name="Resolution">
+                                      SelectedIndex="0" AutomationProperties.Name="Resolution"
+                                      AutomationProperties.AutomationId="compute.resolution-combo">
                                 <ComboBoxItem Content="1 px per string" />
                                 <ComboBoxItem Content="2 px, high quality" />
                                 <ComboBoxItem Content="0.5 px, low memory" />
                             </ComboBox>
                             <ComboBox x:Name="EngineBox" Header="Engine" HorizontalAlignment="Stretch"
                                       SelectedIndex="0" SelectionChanged="EngineBox_SelectionChanged"
-                                      AutomationProperties.Name="Engine">
+                                      AutomationProperties.Name="Engine"
+                                      AutomationProperties.AutomationId="compute.engine-combo">
                                 <ComboBoxItem Content="Automatic" />
                                 <ComboBoxItem Content="CPU" />
                                 <ComboBoxItem Content="GPU" />
                             </ComboBox>
                             <TextBlock x:Name="EngineText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
-                                       AutomationProperties.Name="Engine used" AutomationProperties.LiveSetting="Polite" />
+                                       AutomationProperties.Name="Engine used" AutomationProperties.LiveSetting="Polite"
+                                       AutomationProperties.AutomationId="compute.engine-text" />
                         </StackPanel>
                     </Expander>
                 </StackPanel>

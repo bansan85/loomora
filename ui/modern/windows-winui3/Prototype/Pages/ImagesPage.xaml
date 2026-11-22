@@ -33,12 +33,14 @@
             </StackPanel>
 
             <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project" />
+                     Message="Sample data, not your project"
+                     AutomationProperties.AutomationId="images.sample-data-notice" />
 
             <ListView x:Name="ImageList" SelectionMode="Single"
                       ItemTemplate="{StaticResource ImageItemTemplate}"
                       AutomationProperties.Name="Images of the project"
-                      AutomationProperties.HelpText="The pictures the computations can use.">
+                      AutomationProperties.HelpText="The pictures the computations can use."
+                      AutomationProperties.AutomationId="images.image-list">
                 <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
             </ListView>
 
@@ -46,10 +48,12 @@
                 <Button Content="Import image…" Style="{StaticResource AccentButtonStyle}" Tag="window"
                         Click="ImportImage_Click"
                         AutomationProperties.Name="Import image"
-                        AutomationProperties.HelpText="Opens the editor first. The picture joins the project once you confirm." />
+                        AutomationProperties.HelpText="Opens the editor first. The picture joins the project once you confirm."
+                        AutomationProperties.AutomationId="images.import-image-button" />
                 <Button x:Name="RemoveImageButton" Content="Remove image" Tag="window" IsEnabled="False"
                         Click="RemoveImage_Click" AutomationProperties.Name="Remove image"
-                        AutomationProperties.HelpText="Removes the selected image. Asks for confirmation when results use it." />
+                        AutomationProperties.HelpText="Removes the selected image. Asks for confirmation when results use it."
+                        AutomationProperties.AutomationId="images.remove-image-button" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
