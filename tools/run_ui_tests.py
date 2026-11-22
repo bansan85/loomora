@@ -11,17 +11,21 @@ Usage:
   --exe PATH        the UI executable that runs the scenarios in test mode
                     (default: build/windows-modern/net10-x64/Loomora.WinUI.exe)
   --timeout S       seconds allowed to one scenario (default 60)
+  --fixtures DIR    the folder of the fixtures the scenarios list in "files" (default: tests/ui/fixtures)
   --log-dir DIR     where the logs go (default: build/windows-modern/ui-tests): per scenario
                     <name>.log (standard output and standard error of the run), <name>.report.txt
                     (the report file written by the executable) and <name>/work (its work directory)
 
 For each scenario the executable is started as
   Loomora.WinUI.exe --ui-test <scenario.json> --workdir <log-dir>/<name>/work --report <log-dir>/<name>.report.txt
+                    --repo <repository> --fixtures <fixtures>
 and its result lines are printed as they are (contracts/ui-test-mode.md):
   PASS <scenario>/<step> <what was checked>
   FAIL <scenario>/<step> <kind>.<field>: expected <x>, read <y>
   SKIP <scenario>/<step> <reason>
   summary: <n> checks, <p> passed, <f> failed, <s> skipped
+The work directory is emptied first (each run starts from nothing), and so is the private
+application data folder the program keeps next to it (<log-dir>/<name>/work-appdata).
 A scenario that could not be run properly adds a line of its own: a FAIL line when the program
 timed out, crashed or contradicted itself, a SKIP line when it reported no desktop.
 
@@ -32,11 +36,13 @@ run, or when a scenario reported a skip or an error (no interactive desktop, unr
 """
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 
 REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_SCENARIOS = os.path.join(REPOSITORY, "tests", "ui", "scenarios")
+DEFAULT_FIXTURES = os.path.join(REPOSITORY, "tests", "ui", "fixtures")
 DEFAULT_EXE = os.path.join(REPOSITORY, "build", "windows-modern", "net10-x64", "Loomora.WinUI.exe")
 DEFAULT_LOG_DIR = os.path.join(REPOSITORY, "build", "windows-modern", "ui-tests")
 
@@ -55,6 +61,8 @@ def parse_args(argv=None):
     parser.add_argument("--exe", default=DEFAULT_EXE,
                         help="the UI executable that runs the scenarios in test mode")
     parser.add_argument("--timeout", type=int, default=60, help="seconds allowed to one scenario")
+    parser.add_argument("--fixtures", default=DEFAULT_FIXTURES,
+                        help="the fixtures folder of the scenarios' files (default: tests/ui/fixtures)")
     parser.add_argument("--log-dir", dest="log_dir", default=DEFAULT_LOG_DIR,
                         help="where the logs go (default: build/windows-modern/ui-tests)")
     return parser.parse_args(argv)
@@ -86,15 +94,18 @@ def result_lines(text):
             if line.startswith(("PASS ", "FAIL ", "SKIP ", "summary: "))]
 
 
-def run_scenario(exe, name, path, log_dir, timeout):
+def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES):
     """Runs one scenario; returns (status, lines to print). The status is PASS, FAIL or SKIP."""
     work = os.path.join(log_dir, name, "work")
     report = os.path.join(log_dir, name + ".report.txt")
     log = os.path.join(log_dir, name + ".log")
+    for folder in (work, work + "-appdata"):
+        shutil.rmtree(folder, ignore_errors=True)  # a run starts from an empty work directory
     os.makedirs(work, exist_ok=True)
     if os.path.exists(report):
         os.remove(report)  # a stale report must not pass for this run
-    command = [exe, "--ui-test", path, "--workdir", work, "--report", report]
+    command = [exe, "--ui-test", path, "--workdir", work, "--report", report,
+               "--repo", REPOSITORY, "--fixtures", fixtures]
     extra = []
     try:
         done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
@@ -149,6 +160,8 @@ def worst(statuses):
 
 
 def main(argv=None):
+    if hasattr(sys.stdout, "reconfigure"):  # result lines carry non-ASCII text (the matrix text cases)
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = parse_args(argv)
     if args.timeout <= 0:
         print("run_ui_tests: --timeout must be positive", file=sys.stderr)
@@ -167,7 +180,7 @@ def main(argv=None):
 
     statuses = []
     for name, path in scenarios:
-        status, lines = run_scenario(args.exe, name, path, args.log_dir, args.timeout)
+        status, lines = run_scenario(args.exe, name, path, args.log_dir, args.timeout, args.fixtures)
         for line in lines:
             print(line)
         statuses.append(status)
