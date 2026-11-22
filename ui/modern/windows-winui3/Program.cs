@@ -53,7 +53,18 @@ internal static partial class Program
     }
 
     // The key of the single instance of the application (Windows App SDK AppInstance).
-    private const string InstanceKey = "fr.bansan.loomora.main";
+    // A UI test run (LOOMORA_UI_TEST_APPDATA set) gets a key of its own, derived from its folder, so it
+    // never redirects to or from a real session or another run.
+    private static string InstanceKey()
+    {
+        const string key = "fr.bansan.loomora.main";
+        string? folder = AppData.TestFolder;
+        if (folder == null)
+            return key;
+        string full = Path.GetFullPath(folder).TrimEnd('\\', '/').ToUpperInvariant();
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(full));
+        return key + "." + Convert.ToHexString(hash, 0, 8);
+    }
 
     // Single instance (FR-014): the first instance registers the key and receives the activations that
     // the next launches redirect to it; a later launch forwards its command line to it and ends. Returns
@@ -63,7 +74,7 @@ internal static partial class Program
     {
         try
         {
-            AppInstance main = AppInstance.FindOrRegisterForKey(InstanceKey);
+            AppInstance main = AppInstance.FindOrRegisterForKey(InstanceKey());
             if (main.IsCurrent)
             {
                 main.Activated += (sender, e) => Activation.OnRedirected(e);
