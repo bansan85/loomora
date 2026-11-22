@@ -30,6 +30,11 @@ internal sealed partial class ScenarioRunner
     internal const int CloseTimeoutMs = 10000;
     private const int AnswerSettleMs = 2000;
 
+    // A dialog just answered takes a moment to finish closing; the command that showed it ignores any
+    // request until then (one command at a time), so the next step waits this long after an answer.
+    private const int DialogClosingMs = 600;
+    private DateTime _lastAnswer = DateTime.MinValue;
+
     private static readonly string[] StepKinds =
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
@@ -321,6 +326,7 @@ internal sealed partial class ScenarioRunner
             if (!Peers.IsEnabled(wanted))
                 return; // not usable yet (the dialog is still opening): looked at again
             _answers.Dequeue();
+            _lastAnswer = DateTime.UtcNow;
             try
             {
                 Peers.Invoke(wanted);
@@ -341,6 +347,9 @@ internal sealed partial class ScenarioRunner
         DateTime end = DateTime.UtcNow.AddMilliseconds(AnswerSettleMs);
         while (_answers.Count != 0 && DateTime.UtcNow < end)
             await Task.Delay(50);
+        TimeSpan closing = _lastAnswer.AddMilliseconds(DialogClosingMs) - DateTime.UtcNow;
+        if (closing > TimeSpan.Zero)
+            await Task.Delay(closing);
         await IdleAsync();
     }
 
