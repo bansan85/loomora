@@ -64,7 +64,7 @@ Backend `core/` (headers `core/include/`, modules `core/src/<module>/`, tests `c
 - [X] T015 Declare in `core/include/loomora_project.h` and implement in `core/src/c_api_project_extension.cpp` and `core/src/format/project_editor.cpp` `loomora_editor_set_extension(e, name, data, len)` (name must match `x-<namespace>/<path>`, validated like any entry name; NULL data removes; kept and copied on rewrite; dropped from light exports) so T013 passes
 - [ ] T016 [P] Implement `core/src/jobs/jobs.cpp` and `core/src/c_api_jobs.cpp`: `loomora_jobs_validate(json, editor, &report)` with the ranges of data-model.md (finite numbers; `network.mode` only `"local"`; `engine` in `auto|cpu|gpu`; `strategy` in `sequential|interleaved`; ids must exist else pruned with a warning); returns normalised JSON as a variable-size result; unknown members kept
 - [X] T017 [P] Implement `loomora_editor_items_json` in `core/src/c_api_project_edit.cpp` (JSON array in display order, variable-size result)
-- [ ] T018 Add every new exported name to `core/loomora.exp`, `core/loomora.map` and the Windows export list the build uses (check `core/CMakeLists.txt` for the `.def`), then run `python tools/check_std.py` and the C header tests (`core/tests/format/header_c89.c`, `header_cpp98.cpp`) extended with the new headers
+- [X] T018 Add every new exported name to `core/loomora.exp`, `core/loomora.map` and the Windows export list the build uses (check `core/CMakeLists.txt` for the `.def`), then run `python tools/check_std.py` and the C header tests (`core/tests/format/header_c89.c`, `header_cpp98.cpp`) extended with the new headers
 
 ### UI foundations
 
