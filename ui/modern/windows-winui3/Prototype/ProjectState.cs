@@ -16,6 +16,8 @@ internal static class ProjectState
     {
         // A change of the real session (dirty flag, title) refreshes the shell like a change of the flag.
         Session.Changed += (sender, e) => Changed?.Invoke(null, EventArgs.Empty);
+        // The progress dialog of Open, Validate and Save, with Cancel, on whatever page is shown.
+        OperationProgress.Attach(Session);
     }
 
     // The real project of the application; the unsaved-changes prompt (Session/UnsavedPrompt.cs) works on it.

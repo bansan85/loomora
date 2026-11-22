@@ -183,9 +183,10 @@ internal sealed class ProjectSession : IDisposable
 
     private bool dirtyBeforeSave;
 
-    // The running Open or Validate (null when none), for the progress dialog; OperationChanged is raised
-    // when it starts, advances and ends, on the UI context. LastReport is the report of the last Open or
-    // Validate (null before any); ReportChanged is raised when it is replaced.
+    // The running Open, Validate, Save or first-edit read (null when none), for the progress dialog
+    // (Session/OperationProgress.cs); OperationChanged is raised when it starts, advances and ends, on the
+    // UI context. LastReport is the report of the last Open or Validate (null before any); ReportChanged
+    // is raised when it is replaced.
     public SessionOperation? Operation { get; private set; }
     public SessionReport? LastReport { get; private set; }
     public event EventHandler? OperationChanged;
@@ -339,10 +340,12 @@ internal sealed class ProjectSession : IDisposable
         string path = Path!; // a project with no editor has been opened from a file
         busy = true;
         RaiseChanged();
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        BeginOperation("Preparing", path, source); // reading the file for the first edit can last: shown with Cancel
         try
         {
             ProjectBackend.EditorOutcome outcome = await RunWorker(
-                () => ProjectBackend.OpenEditor(path, MakeBridge(progress, cancel)),
+                () => ProjectBackend.OpenEditor(path, MakeBridge(TrackProgress(progress), source.Token)),
                 code => new ProjectBackend.EditorOutcome(code, 0, new List<SessionIssue>()));
             if (outcome.Code != 0)
                 return Failure(outcome.Code, outcome.Issues, LeftAsIs);
@@ -351,6 +354,7 @@ internal sealed class ProjectSession : IDisposable
         }
         finally
         {
+            EndOperation();
             busy = false;
             RaiseChanged();
         }
@@ -447,10 +451,13 @@ internal sealed class ProjectSession : IDisposable
         busy = true;
         RaiseChanged();
         bool saved = false;
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        BeginOperation("Saving", target, source);
         try
         {
             ProjectBackend.SaveOutcome outcome = await RunWorker(
-                () => ProjectBackend.Save(editorHandle, target, modifiedAt, MakeBridge(progress, cancel)),
+                () => ProjectBackend.Save(editorHandle, target, modifiedAt,
+                                          MakeBridge(TrackProgress(progress), source.Token)),
                 code => new ProjectBackend.SaveOutcome(code, null, new List<SessionIssue>()));
             if (outcome.Code != 0)
                 return Failure(outcome.Code, outcome.Issues,
@@ -479,6 +486,7 @@ internal sealed class ProjectSession : IDisposable
         }
         finally
         {
+            EndOperation();
             State = saved ? SessionState.Open : before;
             dirtyBeforeSave = false;
             busy = false;
@@ -912,9 +920,12 @@ internal static unsafe class ProjectBackend
             Native.EditorClose(editor);
     }
 
+    // Taken with the lock of the block sources, so that a block is never read from a closing reader.
     internal static void CloseReader(nint reader)
     {
-        if (reader != 0)
+        if (reader == 0)
+            return;
+        lock (BlockSources.ReaderLock)
             Native.ProjectClose(reader);
     }
 
