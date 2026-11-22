@@ -4,8 +4,10 @@
 // `expect_file` and `expect_no_file`.
 //
 // expect_file checks: "validate" (the backend validates the file, as --validate-project does),
-// "matrix:<kind>" (python tools/gen_field_matrix.py --check <file> --variant <case>, run from the
-// repository root, passes on exit status 0) and "same-bytes" (the file still has the bytes and the
+// "matrix:<kind>" (python tools/gen_field_matrix.py --check <file> --variant <case> --kind <kind>,
+// run from the repository root, passes on exit status 0: only the entries of that kind are compared;
+// the optional "ignore" array of the step adds one --ignore <kind.field> per field the application sets
+// on its own) and "same-bytes" (the file still has the bytes and the
 // modification time of its fixture). Without "check" the file must exist.
 using System;
 using System.Collections.Generic;
@@ -184,6 +186,11 @@ internal sealed class UiTestFiles
         string variant = step.TryGetProperty("case", out JsonElement caseElement)
             ? caseElement.GetString() ?? string.Empty
             : string.Empty;
+        var ignore = new List<string>();
+        if (step.TryGetProperty("ignore", out JsonElement ignoreElement) && ignoreElement.ValueKind == JsonValueKind.Array)
+            foreach (JsonElement field in ignoreElement.EnumerateArray())
+                if (field.GetString() is { Length: > 0 } name)
+                    ignore.Add(name);
         if (check.Length == 0)
             _lines.Pass(_scenario, label, path + " exists");
         else if (check == "validate")
@@ -191,7 +198,7 @@ internal sealed class UiTestFiles
         else if (check == "same-bytes")
             SameBytes(path, full, label);
         else if (check.StartsWith("matrix:", StringComparison.Ordinal) && check.Length > "matrix:".Length)
-            Matrix(path, full, check.Substring("matrix:".Length), variant, label,
+            Matrix(path, full, check.Substring("matrix:".Length), variant, ignore, label,
                    ScenarioRunner.TimeoutOf(step, 30000));
         else
             _lines.FailExpected(_scenario, label, path, "check validate, matrix:<kind> or same-bytes",
@@ -228,15 +235,24 @@ internal sealed class UiTestFiles
                                 string.Join(", ", problems));
     }
 
-    // The independent checker compares the whole archive with the matrix variant `variant` (the
-    // base matrix when none is given); `kind` names the part of the matrix the scenario covers.
-    private void Matrix(string path, string full, string kind, string variant, string label, int timeoutMs)
+    // The independent checker compares the entries of `kind` of the archive with the matrix variant
+    // `variant` (the base matrix when none is given): the part of the matrix the scenario covers.
+    private void Matrix(string path, string full, string kind, string variant, List<string> ignore, string label,
+                        int timeoutMs)
     {
-        var arguments = new List<string> { Path.Combine("tools", "gen_field_matrix.py"), "--check", full };
+        var arguments = new List<string>
+        {
+            Path.Combine("tools", "gen_field_matrix.py"), "--check", full, "--kind", kind,
+        };
         if (variant.Length != 0)
         {
             arguments.Add("--variant");
             arguments.Add(variant);
+        }
+        foreach (string field in ignore)
+        {
+            arguments.Add("--ignore");
+            arguments.Add(field);
         }
         string what = path + " against matrix " + kind + (variant.Length != 0 ? " (" + variant + ")" : string.Empty);
         int status;
