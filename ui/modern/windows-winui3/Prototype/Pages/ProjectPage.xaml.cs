@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
@@ -25,11 +23,6 @@ public sealed partial class ProjectPage : Page
     private bool _titleWorking;
     private string? _pendingTitle;
 
-    // The progress dialog of the running Open or Validate (shown only when it lasts), and its parts.
-    private ContentDialog? _progressDialog;
-    private ProgressBar? _progressBar;
-    private TextBlock? _progressText;
-    private SessionOperation? _progressFor;
     private bool _validating;
 
     private static ProjectSession Session => ProjectState.Session;
@@ -39,7 +32,6 @@ public sealed partial class ProjectPage : Page
         InitializeComponent();
         RecentList.ItemsSource = SampleData.RecentProjects;
         ProjectState.Changed += ProjectState_Changed;
-        Session.OperationChanged += Session_OperationChanged;
         Session.ReportChanged += Session_ReportChanged;
         RefreshProjectState();
         ShowReport();
@@ -267,93 +259,6 @@ public sealed partial class ProjectPage : Page
     {
         list.ItemsSource = items;
         none.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    // ---- progress and Cancel of the running Open or Validate ----
-
-    private static readonly TimeSpan ProgressDelay = TimeSpan.FromMilliseconds(400);
-
-    // The dialog appears only when the operation lasts (a small file opens at once, with no flicker), shows
-    // the progress when the backend gives a total, and its Cancel stops the operation: the session is left
-    // as it was. It closes by itself when the operation ends.
-    private void Session_OperationChanged(object? sender, EventArgs e)
-    {
-        SessionOperation? operation = Session.Operation;
-        if (operation == null)
-        {
-            _progressFor = null;
-            _progressDialog?.Hide();
-            return;
-        }
-        if (!ReferenceEquals(_progressFor, operation))
-        {
-            _progressFor = operation;
-            _ = ShowProgressAsync(operation);
-            return;
-        }
-        UpdateProgress(operation);
-    }
-
-    private async Task ShowProgressAsync(SessionOperation operation)
-    {
-        await Task.Delay(ProgressDelay);
-        if (!ReferenceEquals(Session.Operation, operation) || _progressDialog != null)
-            return;
-        XamlRoot? root = (ShellWindow.Current?.Content as FrameworkElement)?.XamlRoot;
-        if (root == null)
-            return;
-        _progressText = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        _progressBar = new ProgressBar { IsIndeterminate = true, Minimum = 0, Maximum = 100 };
-        AutomationProperties.SetAutomationId(_progressBar, "progress.operation-progress");
-        AutomationProperties.SetName(_progressBar, operation.Name + " the file");
-        ContentDialog dialog = new ContentDialog
-        {
-            XamlRoot = root,
-            Title = operation.Name + " the file",
-            Content = new StackPanel { Spacing = 12, Children = { _progressText, _progressBar } },
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Close,
-        };
-        dialog.Opened += (s, args) => UnsavedPrompt.Name(dialog, "CloseButton", "progress.cancel-button", "Cancel");
-        UpdateProgress(operation);
-        _progressDialog = dialog;
-        try
-        {
-            await dialog.ShowAsync();
-            // Closed with Cancel or Escape while the operation still runs: stop it. When the operation
-            // itself ended, the session has no operation any more and nothing is asked.
-            if (ReferenceEquals(Session.Operation, operation))
-                Session.CancelOperation();
-        }
-        catch (Exception ex) when (ex is COMException || ex is InvalidOperationException)
-        {
-            // Another dialog is open: the operation runs without one and ends by itself.
-        }
-        finally
-        {
-            _progressDialog = null;
-            _progressBar = null;
-            _progressText = null;
-        }
-    }
-
-    private void UpdateProgress(SessionOperation operation)
-    {
-        if (_progressText == null || _progressBar == null)
-            return;
-        string name = "\"" + Path.GetFileName(operation.Path) + "\"";
-        if (operation.CancelRequested)
-        {
-            _progressText.Text = "Cancelling. The current project stays as it is.";
-            return;
-        }
-        _progressText.Text = operation.Name + " " + name + "...";
-        if (operation.Total > 0)
-        {
-            _progressBar.IsIndeterminate = false;
-            _progressBar.Value = Math.Min(100.0, 100.0 * operation.Done / operation.Total);
-            _progressText.Text += " " + ((int)_progressBar.Value).ToString(CultureInfo.InvariantCulture) + "%";
-        }
     }
 
     private void CloseReport_Click(object sender, RoutedEventArgs e)
