@@ -1,0 +1,741 @@
+// The one object that holds the open project and calls the backend for the pages (principle II:
+// a page never calls Native directly and holds no rule of the project).
+// Source: specs/004-winui3-functional-ui/data-model.md "Session", contracts/ui-session.md,
+// research.md D4 (open for use, editor created lazily) and D5 (time, random bytes, threads).
+//
+// State machine: NoProject -> Open(read-only | editable) -> Dirty -> Saving -> Open;
+// Open | Dirty -> Closing -> NoProject. A refused or failed operation, a cancelled one, and a file
+// that does not open leave the previous state exactly as it was: every long call builds its result
+// on a worker thread into private objects, and the session is only changed afterwards, in one step,
+// on the caller's thread.
+//
+// Threads: the members are called from one thread, the UI thread. A long call runs on a worker
+// thread with the backend progress and cancel callback; the progress is posted back to the
+// SynchronizationContext captured when the session was made (called directly when there is none,
+// as in a console test), and the awaiting caller continues on its own context. The session
+// depends on no window or control, so its transitions can be exercised without a window.
+//
+// Two handles: the reader (loomora_project_open_path: validation report, never writes next to the
+// file) and the editor (loomora_editor_open_path, loomora_editor_create), created lazily for a
+// full project when the person first edits. The reader shows the file as it was last opened or
+// saved; once an editor exists, the item lists come from the editor, which holds the staged edits.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Loomora.WinUI.Services;
+
+namespace Loomora.WinUI.Session;
+
+internal enum SessionState
+{
+    NoProject,
+    Open,    // an unmodified project; IsReadOnly tells a light copy from an editable one
+    Dirty,   // unsaved changes (a new project that has not been saved yet counts as such)
+    Saving,
+    Closing, // transient: the handles are being released
+}
+
+// One line of a backend report (loomora_report_*): severity 1 warning, 2 error; ItemKind 0 for the
+// project or a LOOMORA_KIND_* value.
+internal sealed record SessionIssue(int Severity, int ItemKind, uint ItemId, string Code, string Entry,
+                                    string Message)
+{
+    public bool IsError => Severity == 2;
+}
+
+// The outcome of a session operation. On failure Reason says why and Unchanged what was left as it
+// was (the error display of contracts/ui-session.md); Issues holds the backend report (the
+// warnings after a success, the cause after a failure).
+internal sealed class SessionResult
+{
+    public bool Succeeded { get; init; }
+    public bool Cancelled { get; init; }
+    public int Code { get; init; }
+    public string Reason { get; init; } = string.Empty;
+    public string Unchanged { get; init; } = string.Empty;
+    public IReadOnlyList<SessionIssue> Issues { get; init; } = Array.Empty<SessionIssue>();
+
+    internal static SessionResult Ok(IReadOnlyList<SessionIssue>? issues = null) =>
+        new SessionResult { Succeeded = true, Issues = issues ?? Array.Empty<SessionIssue>() };
+
+    internal static SessionResult Fail(int code, string reason, string unchanged,
+                                       IReadOnlyList<SessionIssue>? issues = null) =>
+        new SessionResult
+        {
+            Code = code,
+            Reason = reason,
+            Unchanged = unchanged,
+            Cancelled = code == Native.ErrCancelled,
+            Issues = issues ?? Array.Empty<SessionIssue>(),
+        };
+}
+
+internal sealed class ProjectSession : IDisposable
+{
+    // Codes of loomora_project.h that Native.cs does not name; used for the reason texts only.
+    private const int ErrNotAProject = -11;        // LOOMORA_ERR_NOT_A_PROJECT
+    private const int ErrCorrupt = -12;            // LOOMORA_ERR_CORRUPT
+    private const int ErrUnsupportedVersion = -13; // LOOMORA_ERR_UNSUPPORTED_VERSION
+    private const int ErrUnsupportedFeature = -14; // LOOMORA_ERR_UNSUPPORTED_FEATURE
+    private const int ErrBomb = -15;               // LOOMORA_ERR_BOMB
+    // Not a backend code: another operation is running or the operation does not apply in this state.
+    internal const int ErrRefused = int.MinValue + 1;
+
+    private const string LeftAsIs = "The current project was left unchanged.";
+    private const string PreviousFileIntact = "The previous file was left intact.";
+
+    private static readonly int[] Kinds =
+        { Native.KindFrame, Native.KindLayout, Native.KindImage, Native.KindSpool, Native.KindResult };
+
+    private readonly SynchronizationContext? ui = SynchronizationContext.Current;
+    private readonly Dictionary<string, uint> selection = new Dictionary<string, uint>();
+    private readonly Dictionary<int, IReadOnlyList<uint>> items = new Dictionary<int, IReadOnlyList<uint>>();
+    private nint reader;
+    private nint editor;
+    private bool busy;
+
+    // Raised after every change of the state, the dirty flag, the title, the lists or the handles,
+    // on the thread that made the change.
+    public event EventHandler? Changed;
+
+    public SessionState State { get; private set; } = SessionState.NoProject;
+    public string? Path { get; private set; }
+    public string Title { get; private set; } = string.Empty;
+    public string? ProjectId { get; private set; }
+    public bool IsLight { get; private set; }
+
+    public bool HasProject => State != SessionState.NoProject && State != SessionState.Closing;
+    public bool IsDirty => State == SessionState.Dirty || (State == SessionState.Saving && dirtyBeforeSave);
+    public bool HasUnsavedChanges => IsDirty;
+    public bool IsReadOnly => HasProject && IsLight;
+    public bool IsBusy => busy;
+    public bool HasEditor => editor != 0;
+
+    // Why the project cannot be edited; null when it can (or when no project is open).
+    public string? ReadOnlyReason => IsReadOnly ? CodeText(Native.ErrReadOnlyProject) : null;
+
+    // The handles for the pages' reads; 0 when absent (no reader for a new project that has never
+    // been saved; no editor before the first edit). Valid until the session changes project.
+    public nint ReaderHandle => reader;
+    public nint EditorHandle => editor;
+
+    private bool dirtyBeforeSave;
+
+    // Identifiers of one kind (Native.Kind*), in display order; empty for an unknown kind.
+    public IReadOnlyList<uint> Items(int kind) =>
+        items.TryGetValue(kind, out IReadOnlyList<uint>? list) ? list : Array.Empty<uint>();
+
+    // The current selection of a page (by page name), or null.
+    public uint? GetSelection(string page) => selection.TryGetValue(page, out uint id) ? id : null;
+
+    public void SetSelection(string page, uint? id)
+    {
+        if (id.HasValue)
+            selection[page] = id.Value;
+        else
+            selection.Remove(page);
+        RaiseChanged();
+    }
+
+    // ---- transitions ----
+
+    // New: an empty full project in memory (loomora_editor_create), id from 16 OS random bytes, time
+    // from the UI clock. It is Dirty until saved. The caller asked about unsaved changes first.
+    public SessionResult New(string title)
+    {
+        SessionResult? refused = RefuseWhenBusy(LeftAsIs);
+        if (refused != null)
+            return refused;
+        int rc = ProjectBackend.CreateEditor(RandomBytes.Get16(), title, Clock.UtcTimestamp(),
+                                             out nint created);
+        if (rc != 0)
+            return Failure(rc, null, LeftAsIs);
+        ReleaseHandles();
+        editor = created;
+        Path = null;
+        Title = title;
+        ProjectId = null;
+        IsLight = false;
+        selection.Clear();
+        State = SessionState.Dirty;
+        RefreshItems();
+        RaiseChanged();
+        return SessionResult.Ok();
+    }
+
+    // Open: loomora_project_open_path on a worker thread (no write next to the file). A refused,
+    // failed or cancelled open changes nothing.
+    public async Task<SessionResult> OpenAsync(string path, Action<ulong, ulong>? progress = null,
+                                               CancellationToken cancel = default)
+    {
+        SessionResult? refused = RefuseWhenBusy(LeftAsIs);
+        if (refused != null)
+            return refused;
+        busy = true;
+        RaiseChanged();
+        try
+        {
+            ProjectBackend.OpenOutcome outcome = await RunWorker(
+                () => ProjectBackend.OpenReader(path, MakeBridge(progress, cancel)),
+                code => new ProjectBackend.OpenOutcome(code, null, new List<SessionIssue>()));
+            if (outcome.Code != 0 || outcome.Snapshot == null)
+                return Failure(outcome.Code, outcome.Issues, LeftAsIs);
+            ReleaseHandles();
+            reader = outcome.Snapshot.Reader;
+            Path = path;
+            Title = outcome.Snapshot.Title;
+            ProjectId = outcome.Snapshot.ProjectId;
+            IsLight = outcome.Snapshot.IsLight;
+            selection.Clear();
+            State = SessionState.Open;
+            Adopt(outcome.Snapshot.Items);
+            return SessionResult.Ok(outcome.Issues);
+        }
+        finally
+        {
+            busy = false;
+            RaiseChanged();
+        }
+    }
+
+    // Validate a file: report only; the current project (state, handles) is untouched. The result
+    // succeeds when the file has no error; its Issues are the whole report.
+    public async Task<SessionResult> ValidateAsync(string path, Action<ulong, ulong>? progress = null,
+                                                   CancellationToken cancel = default)
+    {
+        ProjectBackend.ValidateOutcome outcome = await RunWorker(
+            () => ProjectBackend.Validate(path, MakeBridge(progress, cancel)),
+            code => new ProjectBackend.ValidateOutcome(code, new List<SessionIssue>()));
+        bool hasError = outcome.Issues.Exists(i => i.IsError);
+        if (outcome.Code == 0 && !hasError)
+            return SessionResult.Ok(outcome.Issues);
+        return SessionResult.Fail(outcome.Code != 0 ? outcome.Code : Native.ErrInvalid,
+                                  ReasonOf(outcome.Code, outcome.Issues), "The file was not changed.",
+                                  outcome.Issues);
+    }
+
+    // The editor of a full project, created on the first edit (research D4): loomora_editor_open_path
+    // on a worker thread. A light project is refused with LOOMORA_ERR_READ_ONLY_PROJECT, whose text
+    // is the reason to show. Already there (or a new project): succeeds at once.
+    public async Task<SessionResult> EnsureEditorAsync(Action<ulong, ulong>? progress = null,
+                                                       CancellationToken cancel = default)
+    {
+        if (editor != 0)
+            return SessionResult.Ok();
+        if (!HasProject)
+            return Refused("There is no project to edit.", LeftAsIs);
+        if (IsLight)
+            return Failure(Native.ErrReadOnlyProject, null, LeftAsIs);
+        SessionResult? refused = RefuseWhenBusy(LeftAsIs);
+        if (refused != null)
+            return refused;
+        string path = Path!; // a project with no editor has been opened from a file
+        busy = true;
+        RaiseChanged();
+        try
+        {
+            ProjectBackend.EditorOutcome outcome = await RunWorker(
+                () => ProjectBackend.OpenEditor(path, MakeBridge(progress, cancel)),
+                code => new ProjectBackend.EditorOutcome(code, 0, new List<SessionIssue>()));
+            if (outcome.Code != 0)
+                return Failure(outcome.Code, outcome.Issues, LeftAsIs);
+            editor = outcome.Editor;
+            return SessionResult.Ok(outcome.Issues);
+        }
+        finally
+        {
+            busy = false;
+            RaiseChanged();
+        }
+    }
+
+    // Records that an edit of the editor succeeded: the project becomes Dirty and the item lists are
+    // read again from the editor. Called by the code that made the edit, never for a failed call.
+    public void NotifyEdited()
+    {
+        if (editor == 0 || !HasProject || State == SessionState.Saving)
+            return;
+        State = SessionState.Dirty;
+        RefreshItems();
+        RaiseChanged();
+    }
+
+    // Sets the title through the backend (creates the editor first when needed).
+    public async Task<SessionResult> SetTitleAsync(string title)
+    {
+        SessionResult ensured = await EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            return ensured;
+        if (busy)
+            return Refused("Another operation is in progress.", LeftAsIs);
+        int rc = ProjectBackend.SetTitle(editor, title);
+        if (rc != 0)
+            return Failure(rc, null, LeftAsIs);
+        Title = title;
+        NotifyEdited();
+        return SessionResult.Ok();
+    }
+
+    // Save (path null: to the file the project was opened from or last saved to; only when there are
+    // changes) or Save as (a path). loomora_editor_save_path on a worker thread with the UI clock;
+    // atomic: after a failure or a cancellation the previous file is intact and the project is as
+    // it was. A light project cannot be saved (it has no editor): the reason is the editor's.
+    public async Task<SessionResult> SaveAsync(string? path = null, Action<ulong, ulong>? progress = null,
+                                               CancellationToken cancel = default)
+    {
+        if (!HasProject)
+            return Refused("There is no project to save.", PreviousFileIntact);
+        if (IsLight)
+            return Failure(Native.ErrReadOnlyProject, null, PreviousFileIntact);
+        if (path == null)
+        {
+            if (Path == null)
+                return Refused("The project has no file name yet; use Save as.", PreviousFileIntact);
+            if (State != SessionState.Dirty)
+                return Refused("There are no changes to save.", PreviousFileIntact);
+            path = Path;
+        }
+        SessionResult? refused = RefuseWhenBusy(PreviousFileIntact);
+        if (refused != null)
+            return refused;
+        if (editor == 0) // Save as of a project opened for use: the editor is needed
+        {
+            SessionResult ensured = await EnsureEditorAsync(progress, cancel);
+            if (!ensured.Succeeded)
+                return ensured;
+            // the session may have changed while the editor was being opened
+            refused = RefuseWhenBusy(PreviousFileIntact);
+            if (refused != null)
+                return refused;
+            if (!HasProject)
+                return Refused("There is no project to save.", PreviousFileIntact);
+        }
+        SessionState before = State;
+        string target = path;
+        string modifiedAt = Clock.UtcTimestamp();
+        nint editorHandle = editor;
+        dirtyBeforeSave = before == SessionState.Dirty;
+        State = SessionState.Saving;
+        busy = true;
+        RaiseChanged();
+        bool saved = false;
+        try
+        {
+            ProjectBackend.SaveOutcome outcome = await RunWorker(
+                () => ProjectBackend.Save(editorHandle, target, modifiedAt, MakeBridge(progress, cancel)),
+                code => new ProjectBackend.SaveOutcome(code, null, new List<SessionIssue>()));
+            if (outcome.Code != 0)
+                return Failure(outcome.Code, outcome.Issues, PreviousFileIntact);
+            saved = true;
+            // The saved file is now the project: read it again so the reader shows what was saved.
+            // When that read fails, the old reader (the file as it was before) is kept and the
+            // failure is reported as a warning: the save itself succeeded.
+            List<SessionIssue> issues = outcome.Issues;
+            if (outcome.Snapshot != null)
+            {
+                ProjectBackend.CloseReader(reader);
+                reader = outcome.Snapshot.Reader;
+                Title = outcome.Snapshot.Title;
+                ProjectId = outcome.Snapshot.ProjectId;
+                IsLight = outcome.Snapshot.IsLight;
+            }
+            else
+            {
+                issues.Add(new SessionIssue(1, 0, 0, "reader.stale", target,
+                    "The project was saved, but the saved file could not be read again to refresh the view."));
+            }
+            Path = target;
+            RefreshItems();
+            return SessionResult.Ok(issues);
+        }
+        finally
+        {
+            State = saved ? SessionState.Open : before;
+            dirtyBeforeSave = false;
+            busy = false;
+            RaiseChanged();
+        }
+    }
+
+    // Close: releases both handles and returns to NoProject. The unsaved-changes prompt (save,
+    // discard, cancel) is the caller's: it asks when HasUnsavedChanges, then calls this. Refused
+    // while an operation is running (a save in progress is never abandoned half way).
+    public bool Close()
+    {
+        if (busy || State == SessionState.Saving)
+            return false;
+        if (State == SessionState.NoProject)
+            return true;
+        State = SessionState.Closing;
+        RaiseChanged();
+        ReleaseHandles();
+        Path = null;
+        Title = string.Empty;
+        ProjectId = null;
+        IsLight = false;
+        selection.Clear();
+        items.Clear();
+        State = SessionState.NoProject;
+        RaiseChanged();
+        return true;
+    }
+
+    public void Dispose() => Close();
+
+    // ---- internals ----
+
+    private void ReleaseHandles()
+    {
+        ProjectBackend.CloseEditor(editor);
+        ProjectBackend.CloseReader(reader);
+        editor = 0;
+        reader = 0;
+    }
+
+    private void Adopt(IReadOnlyList<uint>[] lists)
+    {
+        items.Clear();
+        for (int i = 0; i < Kinds.Length; i++)
+            items[Kinds[i]] = lists[i];
+    }
+
+    // The lists come from the editor when there is one (it holds the staged edits), else the reader.
+    private void RefreshItems()
+    {
+        var lists = new IReadOnlyList<uint>[Kinds.Length];
+        for (int i = 0; i < Kinds.Length; i++)
+            lists[i] = editor != 0 ? ProjectBackend.EditorIds(editor, Kinds[i])
+                                   : ProjectBackend.ReaderIds(reader, Kinds[i]);
+        Adopt(lists);
+    }
+
+    private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    private SessionResult? RefuseWhenBusy(string unchanged)
+    {
+        if (busy || State == SessionState.Saving || State == SessionState.Closing)
+            return Refused("Another operation is in progress.", unchanged);
+        return null;
+    }
+
+    private static SessionResult Refused(string reason, string unchanged) =>
+        SessionResult.Fail(ErrRefused, reason, unchanged);
+
+    private static SessionResult Failure(int code, List<SessionIssue>? issues, string unchanged) =>
+        SessionResult.Fail(code, ReasonOf(code, issues), unchanged, issues);
+
+    // The reason of a failure: the first error of the report, else the text of the code.
+    private static string ReasonOf(int code, List<SessionIssue>? issues)
+    {
+        SessionIssue? first = issues?.Find(i => i.IsError && i.Message.Length > 0);
+        return first != null ? first.Message : CodeText(code);
+    }
+
+    internal static string CodeText(int code)
+    {
+        switch (code)
+        {
+            case Native.ErrIo: return "The file could not be read or written.";
+            case ErrNotAProject: return "This file is not a Loomora project.";
+            case ErrCorrupt: return "The project file is damaged.";
+            case ErrUnsupportedVersion: return "This project was made by a newer version of Loomora.";
+            case ErrUnsupportedFeature: return "This project needs a feature this version does not have.";
+            case ErrBomb: return "The file was refused: it expands far beyond its size.";
+            case Native.ErrNoMemory: return "There is not enough memory for this operation.";
+            case Native.ErrReadOnlyProject: return "This project is a light copy and cannot be edited.";
+            case Native.ErrCancelled: return "The operation was cancelled.";
+            case Native.ErrTooLargeForPlatform: return "The file is too large for this platform.";
+            case Native.ErrInvalidItem: return "The item is not valid.";
+            case Native.ErrNotFound: return "The item or entry was not found.";
+            default:
+                return "The operation failed (error " + code.ToString(CultureInfo.InvariantCulture) + ").";
+        }
+    }
+
+    // Progress and cancel for one backend call: progress is posted to the UI context; the callback
+    // answers "stop" as soon as the token is cancelled.
+    private ProjectBackend.Bridge MakeBridge(Action<ulong, ulong>? progress, CancellationToken cancel)
+    {
+        Action<ulong, ulong>? post = null;
+        if (progress != null)
+        {
+            SynchronizationContext? context = ui;
+            post = (done, total) =>
+            {
+                if (context != null)
+                    context.Post(_ => progress(done, total), null);
+                else
+                    progress(done, total);
+            };
+        }
+        return new ProjectBackend.Bridge(post, cancel);
+    }
+
+    // Runs a backend call on a worker thread. A native or marshalling exception becomes a failure
+    // (LOOMORA_ERR_INTERNAL) instead of escaping into the UI.
+    private static Task<T> RunWorker<T>(Func<T> work, Func<int, T> onException) =>
+        Task.Run(() =>
+        {
+            try
+            {
+                return work();
+            }
+            catch (Exception e) when (e is DllNotFoundException || e is BadImageFormatException ||
+                                      e is EntryPointNotFoundException || e is OutOfMemoryException ||
+                                      e is IOException)
+            {
+                return onException(Native.ErrInternal);
+            }
+        });
+}
+
+// The calls into Native.cs of the session: unsafe code kept out of the async methods above. Every
+// method here is plain and synchronous; none touches the session object.
+internal static unsafe class ProjectBackend
+{
+    private delegate long ByteReader(byte* buffer, nuint capacity);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int ProgressCallback(nint user, ulong done, ulong total);
+
+    // The native progress callback of one call (loomora_progress_fn): reports, and returns non-zero
+    // to cancel. The delegate stays alive as long as the bridge.
+    internal sealed class Bridge
+    {
+        private readonly Action<ulong, ulong>? report;
+        private readonly CancellationToken cancel;
+        private readonly ProgressCallback callback;
+
+        internal Bridge(Action<ulong, ulong>? report, CancellationToken cancel)
+        {
+            this.report = report;
+            this.cancel = cancel;
+            callback = Invoke;
+            Pointer = Marshal.GetFunctionPointerForDelegate(callback);
+        }
+
+        internal nint Pointer { get; }
+
+        private int Invoke(nint user, ulong done, ulong total)
+        {
+            try
+            {
+                report?.Invoke(done, total);
+                return cancel.IsCancellationRequested ? 1 : 0;
+            }
+            catch (Exception)
+            {
+                return cancel.IsCancellationRequested ? 1 : 0; // never let an exception cross into C
+            }
+        }
+
+        internal void KeepAlive() => GC.KeepAlive(callback);
+    }
+
+    // A project read into private objects, installed in the session only when the whole call worked.
+    internal sealed class Snapshot
+    {
+        internal nint Reader;
+        internal string Title = string.Empty;
+        internal string? ProjectId;
+        internal bool IsLight;
+        internal IReadOnlyList<uint>[] Items = Array.Empty<IReadOnlyList<uint>>();
+    }
+
+    internal sealed record OpenOutcome(int Code, Snapshot? Snapshot, List<SessionIssue> Issues);
+    internal sealed record ValidateOutcome(int Code, List<SessionIssue> Issues);
+    internal sealed record EditorOutcome(int Code, nint Editor, List<SessionIssue> Issues);
+    internal sealed record SaveOutcome(int Code, Snapshot? Snapshot, List<SessionIssue> Issues);
+
+    private static readonly int[] Kinds =
+        { Native.KindFrame, Native.KindLayout, Native.KindImage, Native.KindSpool, Native.KindResult };
+
+    internal static OpenOutcome OpenReader(string path, Bridge bridge)
+    {
+        int rc = Native.ProjectOpenPath(path, bridge.Pointer, 0, out nint project, out nint report);
+        bridge.KeepAlive();
+        List<SessionIssue> issues = TakeReport(report);
+        if (rc != 0)
+        {
+            if (project != 0)
+                Native.ProjectClose(project);
+            return new OpenOutcome(rc, null, issues);
+        }
+        return new OpenOutcome(0, Describe(project), issues);
+    }
+
+    internal static ValidateOutcome Validate(string path, Bridge bridge)
+    {
+        int rc = Native.ValidatePath(path, bridge.Pointer, 0, out nint report);
+        bridge.KeepAlive();
+        return new ValidateOutcome(rc, TakeReport(report));
+    }
+
+    internal static EditorOutcome OpenEditor(string path, Bridge bridge)
+    {
+        int rc = Native.EditorOpenPath(path, bridge.Pointer, 0, out nint editor, out nint report);
+        bridge.KeepAlive();
+        List<SessionIssue> issues = TakeReport(report);
+        if (rc != 0 && editor != 0)
+        {
+            Native.EditorClose(editor);
+            editor = 0;
+        }
+        return new EditorOutcome(rc, editor, issues);
+    }
+
+    // Saves, then reads the saved file again (null snapshot when that second step fails: the save
+    // itself has worked, and the caller keeps its old reader).
+    internal static SaveOutcome Save(nint editor, string path, string modifiedAt, Bridge bridge)
+    {
+        int rc = Native.EditorSavePath(editor, path, modifiedAt, 0, bridge.Pointer, 0, out nint report);
+        bridge.KeepAlive();
+        List<SessionIssue> issues = TakeReport(report);
+        if (rc != 0)
+            return new SaveOutcome(rc, null, issues);
+        int readRc = Native.ProjectOpenPath(path, 0, 0, out nint project, out nint readReport);
+        if (readReport != 0)
+            Native.ReportFree(readReport);
+        if (readRc != 0)
+        {
+            if (project != 0)
+                Native.ProjectClose(project);
+            return new SaveOutcome(0, null, issues);
+        }
+        return new SaveOutcome(0, Describe(project), issues);
+    }
+
+    internal static int CreateEditor(byte[] random16, string title, string createdAt, out nint editor)
+    {
+        fixed (byte* random = random16)
+            return Native.EditorCreate(random, title, createdAt, out editor);
+    }
+
+    internal static int SetTitle(nint editor, string title) => Native.EditorSetTitle(editor, title);
+
+    internal static void CloseEditor(nint editor)
+    {
+        if (editor != 0)
+            Native.EditorClose(editor);
+    }
+
+    internal static void CloseReader(nint reader)
+    {
+        if (reader != 0)
+            Native.ProjectClose(reader);
+    }
+
+    internal static IReadOnlyList<uint> ReaderIds(nint reader, int kind)
+    {
+        if (reader == 0)
+            return Array.Empty<uint>();
+        long count = Native.ProjectIds(reader, kind, null, 0);
+        if (count <= 0)
+            return Array.Empty<uint>();
+        var ids = new uint[count];
+        fixed (uint* pointer = ids)
+        {
+            long written = Native.ProjectIds(reader, kind, pointer, (nuint)ids.Length);
+            if (written != count)
+                return Array.Empty<uint>();
+        }
+        return ids;
+    }
+
+    // The identifiers of a kind from the editor's items JSON, in display order.
+    internal static IReadOnlyList<uint> EditorIds(nint editor, int kind)
+    {
+        byte[]? json = ReadBytes((buffer, capacity) => Native.EditorItemsJson(editor, kind, buffer, capacity));
+        var ids = new List<uint>();
+        if (json == null)
+            return ids;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                return ids;
+            foreach (JsonElement item in document.RootElement.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("id", out JsonElement id) &&
+                    id.TryGetUInt32(out uint value))
+                    ids.Add(value);
+        }
+        catch (JsonException)
+        {
+            // an unreadable list is shown as empty, never as an exception
+        }
+        return ids;
+    }
+
+    // The manifest fields and the item lists of an open reader (which the snapshot then owns).
+    private static Snapshot Describe(nint project)
+    {
+        var snapshot = new Snapshot { Reader = project, IsLight = Native.ProjectIsLight(project) == 1 };
+        byte[]? manifest = ReadBytes((buffer, capacity) => Native.ProjectManifest(project, buffer, capacity));
+        if (manifest != null)
+        {
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(manifest);
+                JsonElement root = document.RootElement;
+                if (root.TryGetProperty("title", out JsonElement title) && title.ValueKind == JsonValueKind.String)
+                    snapshot.Title = title.GetString() ?? string.Empty;
+                if (root.TryGetProperty("project_id", out JsonElement id) && id.ValueKind == JsonValueKind.String)
+                    snapshot.ProjectId = id.GetString();
+            }
+            catch (JsonException)
+            {
+                // the title stays empty
+            }
+        }
+        snapshot.Items = new IReadOnlyList<uint>[Kinds.Length];
+        for (int i = 0; i < Kinds.Length; i++)
+            snapshot.Items[i] = ReaderIds(project, Kinds[i]);
+        return snapshot;
+    }
+
+    // Reads the lines of a report (then frees it): field 1 code, 2 entry path, 3 message.
+    private static List<SessionIssue> TakeReport(nint report)
+    {
+        var issues = new List<SessionIssue>();
+        if (report == 0)
+            return issues;
+        long count = Native.ReportCount(report);
+        for (long i = 0; i < count; i++)
+        {
+            if (Native.ReportIssue(report, (nuint)i, out int severity, out int kind, out uint id) != 0)
+                continue;
+            issues.Add(new SessionIssue(severity, kind, id, ReportText(report, i, 1), ReportText(report, i, 2),
+                                        ReportText(report, i, 3)));
+        }
+        Native.ReportFree(report);
+        return issues;
+    }
+
+    private static string ReportText(nint report, long index, int field)
+    {
+        byte[]? bytes = ReadBytes((buffer, capacity) =>
+            Native.ReportText(report, (nuint)index, field, buffer, capacity));
+        return bytes == null ? string.Empty : System.Text.Encoding.UTF8.GetString(bytes);
+    }
+
+    // The two-call convention of the C API: the length needed, then the bytes. Null on an error.
+    private static byte[]? ReadBytes(ByteReader read)
+    {
+        long needed = read(null, 0);
+        if (needed < 0)
+            return null;
+        var bytes = new byte[needed];
+        if (needed == 0)
+            return bytes;
+        fixed (byte* pointer = bytes)
+        {
+            long written = read(pointer, (nuint)bytes.Length);
+            return written == needed ? bytes : null;
+        }
+    }
+}
