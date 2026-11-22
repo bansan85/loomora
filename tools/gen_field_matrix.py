@@ -42,6 +42,12 @@ frames (also spelled supports), layouts, nails, images, spools, results, jobs an
 other than jobs). Inside the kind the comparison keeps its strictness: a missing entry, an unexpected entry or
 a different field fails and is named `kind.field`. Without --kind the whole project is compared.
 
+--results ID[,ID...] (with --kind results) restricts the results kind to the listed result identifiers, the way a
+scenario compares the file of an export of some results only: the entries of those results (result.json,
+sequence.bin, thumb.png, settings.json) are compared with the matrix as strictly as without it, and an entry of
+any other result in the file is reported as unexpected. The steps of a result are its sequence.bin: there is no
+separate kind for them. An identifier that is not a result of the matrix exits with status 2.
+
 --check reads the archive with zipfile, json and hashlib only. A failure names the entry and `kind.field`
 (array positions as [i]); the sizes of the entries a JSON member points to (`source.size`, `thumbnail.size`)
 are compared with the size of the entry in the archive, and the `entries` of the manifest with the content
@@ -1588,10 +1594,17 @@ def scope_of(name):
     return "extensions"
 
 
-def check_archive(path, matrix, variant, ignore, scope=None):
+def result_id_of(name):
+    """The result identifier of an entry results/<id>/..., None for any other entry."""
+    m = re.match(r"^results/(\d+)/", name)
+    return int(m.group(1)) if m else None
+
+
+def check_archive(path, matrix, variant, ignore, scope=None, results=None):
     """List of (where, what) differences between a produced file and the matrix. A file that holds an item of
     identifier 4294967295 (matrix-max-id.loomora) is compared with the matrix as it is, every other file with
-    readable_matrix(). With a scope (a canonical kind name of --kind) only the entries of that kind are compared."""
+    readable_matrix(). With a scope (a canonical kind name of --kind) only the entries of that kind are compared;
+    with `results` (a set of identifiers, scope results) only those results are expected and the file may hold no other."""
     try:
         arc = Archive(path)
     except (zipfile.BadZipfile, IOError, OSError) as exc:
@@ -1605,6 +1618,8 @@ def check_archive(path, matrix, variant, ignore, scope=None):
     if scope is not None:
         expected = OrderedDict((n, s) for n, s in expected.items() if scope_of(n) == scope)
         names = [n for n in names if scope_of(n) == scope]
+        if results is not None:
+            expected = OrderedDict((n, s) for n, s in expected.items() if result_id_of(n) in results)
     if scope in (None, "project"):
         if not names or names[0] != "mimetype":
             fails.append(("mimetype", "is not the first entry"))
@@ -1667,6 +1682,25 @@ def run_check(args):
         if scope is None:
             print("error: unknown kind %r (one of: %s)" % (args.kind, ", ".join(SCOPES)), file=sys.stderr)
             return 2
+    results = None
+    if args.results is not None:
+        if scope != "results":
+            print("error: --results goes with --kind results", file=sys.stderr)
+            return 2
+        try:
+            results = set(int(t) for t in args.results.split(","))
+        except ValueError:
+            print("error: --results takes result identifiers separated by commas, got %r" % args.results, file=sys.stderr)
+            return 2
+        known = set()
+        for source in (matrix, readable_matrix()):
+            known.update(result_id_of(n) for n in apply_variant(source, args.variant))
+        unknown = sorted(results - known)
+        if unknown:
+            print("error: not a result of the matrix: %s (known: %s)"
+                  % (", ".join(str(i) for i in unknown), ", ".join(str(i) for i in sorted(i for i in known if i is not None))),
+                  file=sys.stderr)
+            return 2
     target = args.check
     if os.path.isdir(target):
         files = sorted(os.path.join(target, f) for f in os.listdir(target) if f.endswith(".loomora"))
@@ -1681,7 +1715,7 @@ def run_check(args):
     ignore = set(args.ignore or [])
     status = 0
     for path in files:
-        fails = check_archive(path, matrix, args.variant, ignore, scope)
+        fails = check_archive(path, matrix, args.variant, ignore, scope, results)
         if fails:
             status = 1
             print("FAIL %s (variant %s%s): %d difference(s)"
@@ -1758,6 +1792,8 @@ def parse_args(argv=None):
     p.add_argument("--variant", default="matrix", help="variant to compare with (--check), default: matrix")
     p.add_argument("--kind", metavar="KIND",
                    help="compare only the entries of this kind (--check): %s" % ", ".join(SCOPES))
+    p.add_argument("--results", metavar="ID[,ID...]",
+                   help="with --kind results: compare only these results, the file may hold no other (--check)")
     p.add_argument("--ignore", action="append", metavar="KIND.FIELD", help="field not compared (--check), repeatable")
     p.add_argument("--schemas", default=DEFAULT_SCHEMAS,
                    help="folder of the spec 002 schemas (default: the docs submodule)")
