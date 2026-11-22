@@ -430,13 +430,26 @@ internal sealed partial class ScenarioRunner
         _lines.Pass(Name, label, "invoked " + id);
     }
 
-    // Compares the control with the value; "contains": true asks for the value as a substring. The
-    // control is read again for a short while (a notice appears after the work that raised it).
+    // Compares the control with "value", or, with "contains": "<text>" instead of "value" (the form of
+    // contracts/ui-test-mode.md), looks for the text as a substring ("contains": true with "value" does
+    // the same). The control is read again for a short while (a notice appears after the work that
+    // raised it).
     private async Task ExpectAsync(JsonElement step, string label, int timeout)
     {
         string id = step.GetProperty("expect").GetString()!;
-        string expected = Peers.Text(step.GetProperty("value"));
-        bool contains = step.TryGetProperty("contains", out JsonElement flag) && flag.ValueKind == JsonValueKind.True;
+        bool contains = false;
+        JsonElement wanted;
+        if (step.TryGetProperty("contains", out JsonElement flag) && flag.ValueKind == JsonValueKind.String)
+        {
+            contains = true;
+            wanted = flag;
+        }
+        else
+        {
+            contains = flag.ValueKind == JsonValueKind.True;
+            wanted = step.GetProperty("value");
+        }
+        string expected = Peers.Text(wanted);
         FrameworkElement? element = await FindAsync(id, timeout);
         if (element == null)
         {
