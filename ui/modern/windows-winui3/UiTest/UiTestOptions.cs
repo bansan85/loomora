@@ -9,7 +9,8 @@ namespace Loomora.WinUI.UiTest;
 internal static partial class UiTestOptions
 {
     private const string UsageText =
-        "usage: Loomora.WinUI.exe --ui-test <scenario.json> [--workdir <dir>] [--report <file>]";
+        "usage: Loomora.WinUI.exe --ui-test <scenario.json> [--workdir <dir>] [--report <file>] " +
+        "[--repo <dir>] [--fixtures <dir>]";
 
     // Test switch: makes the desktop test report "no interactive desktop" (used to run the skip
     // path on a host that has one). Any non-empty value.
@@ -39,6 +40,17 @@ internal static partial class UiTestOptions
     internal static string ScenarioPath { get; private set; } = string.Empty;
     internal static string? WorkDirectory { get; private set; }
     internal static string? ReportPath { get; private set; }
+
+    // The repository root (tools/gen_field_matrix.py is run from there) and the folder of the
+    // fixtures the scenarios list in `files`. Derived from the scenario file when not given.
+    internal static string? RepositoryPath { get; private set; }
+    internal static string? FixturesPath { get; private set; }
+
+    // Internal: the supervisor starts the application as a child that runs the steps from
+    // `SegmentFirst` (1-based) to the end and talks to its parent over standard input and output.
+    internal static int SegmentFirst { get; private set; }
+    internal static int ParentProcessId { get; private set; }
+    internal static bool IsSegment => SegmentFirst > 0;
 
     internal static string Usage => UsageText;
 
@@ -71,6 +83,32 @@ internal static partial class UiTestOptions
                     else
                         ReportPath = args[++i];
                     break;
+                case "--repo":
+                    if (RepositoryPath != null || i + 1 >= args.Length)
+                        BadUsage = true;
+                    else
+                        RepositoryPath = args[++i];
+                    break;
+                case "--fixtures":
+                    if (FixturesPath != null || i + 1 >= args.Length)
+                        BadUsage = true;
+                    else
+                        FixturesPath = args[++i];
+                    break;
+                case "--ui-segment":
+                    if (SegmentFirst != 0 || i + 1 >= args.Length ||
+                        !int.TryParse(args[++i], out int first) || first < 1)
+                        BadUsage = true;
+                    else
+                        SegmentFirst = first;
+                    break;
+                case "--ui-parent":
+                    if (ParentProcessId != 0 || i + 1 >= args.Length ||
+                        !int.TryParse(args[++i], out int parent) || parent < 1)
+                        BadUsage = true;
+                    else
+                        ParentProcessId = parent;
+                    break;
                 default:
                     sawOther = true; // a probe option, or an unknown one: both are refused below
                     break;
@@ -78,8 +116,9 @@ internal static partial class UiTestOptions
         }
         if (!Enabled)
         {
-            // --workdir and --report only belong to this mode.
-            BadUsage = WorkDirectory != null || ReportPath != null;
+            // --workdir, --report and the other options only belong to this mode.
+            BadUsage = WorkDirectory != null || ReportPath != null || RepositoryPath != null ||
+                       FixturesPath != null || SegmentFirst != 0 || ParentProcessId != 0;
             return;
         }
         if (sawOther || ScenarioPath.Length == 0)

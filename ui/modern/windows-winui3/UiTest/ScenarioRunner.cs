@@ -1,50 +1,68 @@
-// Runs one scenario (contracts/ui-test-mode.md) against the main window, in the process, on the
-// UI thread: finds each control by automation id, acts through the peers, waits for idle, reads
-// the value back through the same peers, and writes one result line per check.
+// Runs the window steps of one scenario (contracts/ui-test-mode.md) against the main window, in the
+// process, on the UI thread: finds each control by automation id, acts through the peers, waits
+// for idle, reads the value back through the same peers, and writes one result line per check.
 //
-// Skeleton (T026): argument handling, scenario loading, the step loop, the common steps (go, set,
-// invoke, expect, expect_disabled) and the result lines. The steps that need the session, the
-// dialogs or the produced files (pick, answer, expect_list, expect_file, restart) report SKIP
-// until their tasks wire them. Automation ids of the navigation items are "nav.<page>".
+// The application process runs a segment of the scenario: the steps from `first` to the end. What
+// needs another process is a host call to the supervisor (UiTestSupervisor.cs): the file steps
+// (lock, unlock, expect_file, expect_no_file) and the close of the application itself (close,
+// restart), which the supervisor judges from outside by watching the process exit.
+//
+// Dialogs: `answer` arms a button name; a monitor looks at the open popups of the window and
+// presses that button of the next ContentDialog that shows. `pick` arms the answer of the next
+// file or folder picker (PickerHook). An armed answer nothing used is a FAIL line.
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.UiTest;
 
-internal sealed class ScenarioRunner
+internal sealed partial class ScenarioRunner
 {
     internal const int DefaultTimeoutMs = 5000;
-    private const string NavigationPrefix = "nav.";
+    internal const int CloseTimeoutMs = 10000;
+    private const int AnswerSettleMs = 2000;
 
     private static readonly string[] StepKinds =
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
-        "expect_file", "restart"
+        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close"
     };
 
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool PostMessage(nint window, uint message, nuint wParam, nint lParam);
+
+    private const uint WmSysCommand = 0x0112;
+    private const nuint ScClose = 0xF060;
+
     private readonly JsonDocument _document;
-    private readonly string _scenarioFolder;
     private readonly Window _window;
     private readonly ResultLines _lines;
     private readonly string _workDirectory;
+    private readonly int _first;
+    private readonly HostLink _host;
+    private readonly Queue<(string Label, string Button)> _answers = new Queue<(string, string)>();
 
     internal string Name { get; }
 
-    private ScenarioRunner(JsonDocument document, string name, string scenarioFolder, Window window,
-                           ResultLines lines, string workDirectory)
+    private ScenarioRunner(JsonDocument document, string name, Window window, ResultLines lines,
+                           string workDirectory, int first, HostLink host)
     {
         _document = document;
         Name = name;
-        _scenarioFolder = scenarioFolder;
         _window = window;
         _lines = lines;
         _workDirectory = workDirectory;
+        _first = first;
+        _host = host;
     }
 
     // A scenario that was read and has the right shape: a name, a `files` list and a `steps` list.
@@ -99,57 +117,16 @@ internal sealed class ScenarioRunner
         }
     }
 
-    internal static ScenarioRunner Create(Loaded scenario, Window window, ResultLines lines, string workDirectory) =>
-        new ScenarioRunner(scenario.Document, scenario.Name, scenario.Folder, window, lines, workDirectory);
+    internal static ScenarioRunner Create(Loaded scenario, Window window, ResultLines lines,
+                                          string workDirectory, int first, HostLink host) =>
+        new ScenarioRunner(scenario.Document, scenario.Name, window, lines, workDirectory, first, host);
 
-    // Runs every step, in order. A failed step does not stop the run: the later steps still report.
-    internal async Task RunAsync()
-    {
-        JsonElement root = _document.RootElement;
-        CopyFiles(root);
-        int index = 0;
-        foreach (JsonElement step in root.GetProperty("steps").EnumerateArray())
-        {
-            index++;
-            await RunStepAsync(step, index);
-        }
-    }
+    // The label of a step in the result lines: its number in the scenario and its kind.
+    internal static string StepLabel(int index, string kind) =>
+        index.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + "-" +
+        (kind.Length != 0 ? kind : "unknown");
 
-    private void CopyFiles(JsonElement root)
-    {
-        if (!root.TryGetProperty("files", out JsonElement files))
-            return;
-        Directory.CreateDirectory(_workDirectory);
-        int index = 0;
-        foreach (JsonElement file in files.EnumerateArray())
-        {
-            index++;
-            string step = "files-" + index;
-            string from = string.Empty;
-            try
-            {
-                from = file.ValueKind == JsonValueKind.String ? file.GetString()! : file.GetProperty("from").GetString()!;
-                string to = file.ValueKind == JsonValueKind.String
-                    ? Path.GetFileName(from)
-                    : file.GetProperty("to").GetString()!;
-                string source = Path.Combine(_scenarioFolder, from);
-                string target = Path.GetFullPath(Path.Combine(_workDirectory, to));
-                string workRoot = Path.GetFullPath(_workDirectory + Path.DirectorySeparatorChar);
-                if (!target.StartsWith(workRoot, StringComparison.OrdinalIgnoreCase))
-                    throw new IOException("the target is outside the work directory");
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(source, target, true);
-                _lines.Pass(Name, step, "copied " + from + " to the work directory");
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
-                                      e is KeyNotFoundException || e is InvalidOperationException)
-            {
-                _lines.Fail(Name, step, "file.copy: expected " + from + " copied, read " + e.Message);
-            }
-        }
-    }
-
-    private static string KindOf(JsonElement step)
+    internal static string KindOf(JsonElement step)
     {
         if (step.ValueKind == JsonValueKind.Object)
         {
@@ -162,21 +139,52 @@ internal sealed class ScenarioRunner
         return string.Empty;
     }
 
+    internal static string KindList => string.Join(", ", StepKinds);
+
+    internal static int TimeoutOf(JsonElement step, int fallback)
+    {
+        if (step.TryGetProperty("timeout_ms", out JsonElement timeoutElement) &&
+            timeoutElement.ValueKind == JsonValueKind.Number && timeoutElement.TryGetInt32(out int given) && given > 0)
+            return given;
+        return fallback;
+    }
+
+    // Runs the steps from the first of the segment, in order. A failed step does not stop the run:
+    // the later steps still report.
+    internal async Task RunAsync()
+    {
+        _ = MonitorDialogsAsync();
+        int index = 0;
+        foreach (JsonElement step in _document.RootElement.GetProperty("steps").EnumerateArray())
+        {
+            index++;
+            if (index < _first)
+                continue;
+            await RunStepAsync(step, index);
+        }
+    }
+
+    // The answers and picks that nothing used, as FAIL lines (end of the segment, window closed).
+    internal void FlushUnused()
+    {
+        while (_answers.Count > 0)
+        {
+            (string label, string button) = _answers.Dequeue();
+            _lines.FailExpected(Name, label, "answer", "a dialog to press " + Quote(button), "no dialog");
+        }
+        PickerHook.FlushUnused();
+    }
+
     private async Task RunStepAsync(JsonElement step, int index)
     {
         string kind = KindOf(step);
-        string label = index.ToString("00", System.Globalization.CultureInfo.InvariantCulture) + "-" +
-                       (kind.Length != 0 ? kind : "unknown");
+        string label = StepLabel(index, kind);
         if (kind.Length == 0)
         {
-            _lines.Fail(Name, label, "step.kind: expected one of go, set, invoke, pick, answer, expect, " +
-                                     "expect_disabled, expect_list, expect_file, restart, read " + step.GetRawText());
+            _lines.Fail(Name, label, "step.kind: expected one of " + KindList + ", read " + step.GetRawText());
             return;
         }
-        int timeout = DefaultTimeoutMs;
-        if (step.TryGetProperty("timeout_ms", out JsonElement timeoutElement) &&
-            timeoutElement.ValueKind == JsonValueKind.Number && timeoutElement.TryGetInt32(out int given) && given > 0)
-            timeout = given;
+        int timeout = TimeoutOf(step, DefaultTimeoutMs);
 
         try
         {
@@ -184,12 +192,26 @@ internal sealed class ScenarioRunner
             {
                 case "go":
                     await GoAsync(step, label, timeout);
+                    await SettleAnswersAsync();
                     break;
                 case "set":
                     await SetAsync(step, label, timeout);
+                    await SettleAnswersAsync();
                     break;
                 case "invoke":
                     await InvokeAsync(step, label, timeout);
+                    await SettleAnswersAsync();
+                    break;
+                case "pick":
+                    {
+                        JsonElement path = step.GetProperty("pick");
+                        PickerHook.Arm(label, path.ValueKind == JsonValueKind.Null
+                                                  ? null
+                                                  : Path.GetFullPath(Path.Combine(_workDirectory, path.GetString()!)));
+                        break;
+                    }
+                case "answer":
+                    _answers.Enqueue((label, step.GetProperty("answer").GetString()!));
                     break;
                 case "expect":
                     await ExpectAsync(step, label, timeout);
@@ -197,8 +219,15 @@ internal sealed class ScenarioRunner
                 case "expect_disabled":
                     await ExpectDisabledAsync(step, label, timeout);
                     break;
-                default:
-                    _lines.Skip(Name, label, kind + " is not implemented in the runner skeleton yet");
+                case "expect_list":
+                    await ExpectListAsync(step, label, timeout);
+                    break;
+                case "close":
+                case "restart":
+                    await CloseAsync(index, label);
+                    break;
+                default: // lock, unlock, expect_file, expect_no_file
+                    await HostAsync(index, label);
                     break;
             }
         }
@@ -212,18 +241,103 @@ internal sealed class ScenarioRunner
         }
     }
 
+    // The supervisor does the step and answers when it is done.
+    private async Task HostAsync(int index, string label)
+    {
+        if (!await _host.CallAsync(index, label))
+            _lines.Fail(Name, label, "host: expected the supervisor to answer, read no answer");
+    }
+
+    // Asks the main window to close the way its close button does (the system close command, so the
+    // window's own closing handler and its unsaved-changes prompt run), then hands over to the
+    // supervisor, which watches whether the process exits. An armed `answer` responds to a prompt.
+    private async Task CloseAsync(int index, string label)
+    {
+        nint handle = WinRT.Interop.WindowNative.GetWindowHandle(_window);
+        PostMessage(handle, WmSysCommand, ScClose, 0);
+        await HostAsync(index, label);
+    }
+
+    // ---- dialogs ----
+
+    // Looks at the open popups of the window and presses the armed button of the next dialog.
+    private async Task MonitorDialogsAsync()
+    {
+        while (true)
+        {
+            await Task.Delay(50);
+            if (_answers.Count != 0)
+                TryAnswer();
+        }
+    }
+
+    private void TryAnswer()
+    {
+        XamlRoot? root = _window.Content?.XamlRoot;
+        if (root == null)
+            return;
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(root))
+        {
+            if (popup.Child == null)
+                continue;
+            var buttons = new List<Button>();
+            bool isDialog = false;
+            Peers.CollectButtons(popup.Child, buttons, ref isDialog);
+            if (!isDialog)
+                continue;
+            (string label, string name) = _answers.Peek();
+            Button? wanted = buttons.Find(b => b.Content is string text && text == name);
+            if (wanted == null)
+            {
+                _answers.Dequeue();
+                var names = new List<string>();
+                foreach (Button b in buttons)
+                    if (b.Content is string text && text.Length != 0)
+                        names.Add(Quote(text));
+                _lines.FailExpected(Name, label, "answer", "a dialog button " + Quote(name),
+                                    "buttons " + string.Join(", ", names));
+                return;
+            }
+            if (!Peers.IsEnabled(wanted))
+                return; // not usable yet (the dialog is still opening): looked at again
+            _answers.Dequeue();
+            try
+            {
+                Peers.Invoke(wanted);
+                _lines.Pass(Name, label, "the dialog was answered with " + Quote(name));
+            }
+            catch (PeerException e)
+            {
+                _lines.FailExpected(Name, label, "answer", "the button " + Quote(name) + " pressed", e.Message);
+            }
+            return;
+        }
+    }
+
+    // After an action that may open a dialog: waits (a little) until the armed answers are used, so
+    // the next step sees the window as the answer left it.
+    private async Task SettleAnswersAsync()
+    {
+        DateTime end = DateTime.UtcNow.AddMilliseconds(AnswerSettleMs);
+        while (_answers.Count != 0 && DateTime.UtcNow < end)
+            await Task.Delay(50);
+        await IdleAsync();
+    }
+
+    // ---- the window steps ----
+
     private async Task GoAsync(JsonElement step, string label, int timeout)
     {
-        string page = step.GetProperty("go").GetString()!;
-        FrameworkElement? item = await FindAsync(NavigationPrefix + page, timeout);
+        string id = step.GetProperty("go").GetString()!;
+        FrameworkElement? item = await FindAsync(id, timeout);
         if (item == null)
         {
-            NotFound(label, NavigationPrefix + page, timeout);
+            NotFound(label, id, timeout);
             return;
         }
         if (!Peers.IsEnabled(item))
         {
-            _lines.FailExpected(Name, label, "nav." + page, "an available item", "unavailable");
+            _lines.FailExpected(Name, label, id, "an available item", "unavailable");
             return;
         }
         if (Peers.SupportsSelectionItem(item))
@@ -231,7 +345,7 @@ internal sealed class ScenarioRunner
         else
             Peers.Invoke(item);
         await IdleAsync();
-        _lines.Pass(Name, label, "went to " + page);
+        _lines.Pass(Name, label, "went to " + id);
     }
 
     private async Task SetAsync(JsonElement step, string label, int timeout)
@@ -260,7 +374,14 @@ internal sealed class ScenarioRunner
         }
         else
         {
-            Peers.SelectByName(element, Peers.Text(value)); // a combo box or a list
+            try
+            {
+                Peers.SelectByName(element, Peers.Text(value)); // a combo box or a list
+            }
+            catch (PeerException e)
+            {
+                throw new PeerException(e.Message + "; the control is " + Peers.Describe(element));
+            }
         }
         await IdleAsync();
         _lines.Pass(Name, label, "set " + id + " to " + Peers.Text(value));
@@ -280,22 +401,114 @@ internal sealed class ScenarioRunner
         _lines.Pass(Name, label, "invoked " + id);
     }
 
+    // Compares the control with the value; "contains": true asks for the value as a substring. The
+    // control is read again for a short while (a notice appears after the work that raised it).
     private async Task ExpectAsync(JsonElement step, string label, int timeout)
     {
         string id = step.GetProperty("expect").GetString()!;
         string expected = Peers.Text(step.GetProperty("value"));
+        bool contains = step.TryGetProperty("contains", out JsonElement flag) && flag.ValueKind == JsonValueKind.True;
         FrameworkElement? element = await FindAsync(id, timeout);
         if (element == null)
         {
             NotFound(label, id, timeout);
             return;
         }
+        DateTime end = DateTime.UtcNow.AddMilliseconds(Math.Min(timeout, 2000));
         string read = Peers.Read(element);
-        if (read == expected)
-            _lines.Pass(Name, label, id + " reads " + Quote(expected));
+        while (!Matches(read, expected, contains) && DateTime.UtcNow < end)
+        {
+            await Task.Delay(50);
+            read = Peers.Read(element);
+        }
+        if (Matches(read, expected, contains))
+            _lines.Pass(Name, label, id + (contains ? " contains " : " reads ") + Quote(expected));
         else
-            _lines.FailExpected(Name, label, id, Quote(expected), Quote(read));
+            _lines.FailExpected(Name, label, id, (contains ? "text containing " : "") + Quote(expected),
+                                Quote(read));
     }
+
+    private static bool Matches(string read, string expected, bool contains) =>
+        contains ? read.Contains(expected, StringComparison.Ordinal) : read == expected;
+
+    // The rows of a list in order, cell by cell. A row is an array of cells, or a text compared with
+    // the cells of the row joined by one space. Empty cells are left out on both sides.
+    private async Task ExpectListAsync(JsonElement step, string label, int timeout)
+    {
+        string id = step.GetProperty("expect_list").GetString()!;
+        JsonElement rows = step.GetProperty("rows");
+        FrameworkElement? element = await FindAsync(id, timeout);
+        if (element == null)
+        {
+            NotFound(label, id, timeout);
+            return;
+        }
+        if (element is not ItemsControl list)
+        {
+            _lines.FailExpected(Name, label, id, "a list", element.GetType().Name);
+            return;
+        }
+        DateTime end = DateTime.UtcNow.AddMilliseconds(Math.Min(timeout, 3000));
+        string problem;
+        while (true)
+        {
+            problem = await CompareRowsAsync(list, rows);
+            if (problem.Length == 0 || DateTime.UtcNow >= end)
+                break;
+            await Task.Delay(100);
+        }
+        if (problem.Length == 0)
+            _lines.Pass(Name, label, id + " shows " + rows.GetArrayLength() + " rows as expected");
+        else
+            _lines.Fail(Name, label, id + ": " + problem);
+    }
+
+    // The empty string when the rows match, else what differs ("expected x, read y").
+    private async Task<string> CompareRowsAsync(ItemsControl list, JsonElement rows)
+    {
+        int wanted = rows.GetArrayLength();
+        if (list.Items.Count != wanted)
+            return "expected " + wanted + " rows, read " + list.Items.Count;
+        int i = 0;
+        foreach (JsonElement row in rows.EnumerateArray())
+        {
+            DependencyObject? container = list.ContainerFromIndex(i);
+            if (container == null && list is ListViewBase view)
+            {
+                view.ScrollIntoView(list.Items[i]); // a row outside the window has no container yet
+                await IdleAsync();
+                container = list.ContainerFromIndex(i);
+            }
+            if (container == null)
+                return "expected row " + (i + 1) + " to be shown, read no row";
+            List<string> cells = Peers.Texts(container);
+            string expectedText;
+            string readText;
+            if (row.ValueKind == JsonValueKind.Array)
+            {
+                var expectedCells = new List<string>();
+                foreach (JsonElement cell in row.EnumerateArray())
+                {
+                    string text = Peers.Text(cell);
+                    if (text.Length != 0)
+                        expectedCells.Add(text);
+                }
+                expectedText = Format(expectedCells);
+                readText = Format(cells);
+            }
+            else
+            {
+                expectedText = Quote(Peers.Text(row));
+                readText = Quote(string.Join(" ", cells));
+            }
+            if (expectedText != readText)
+                return "row " + (i + 1) + ": expected " + expectedText + ", read " + readText;
+            i++;
+        }
+        return string.Empty;
+    }
+
+    private static string Format(List<string> cells) => "[" + string.Join(", ", cells.ConvertAll(Quote)) + "]";
 
     // Disabled, named, with the reason in the help text, and an invoke is refused.
     private async Task ExpectDisabledAsync(JsonElement step, string label, int timeout)
