@@ -496,7 +496,7 @@ class Lister {
   public:
     Lister(format::Report &report, format::Severity severity, const char *summary_code, std::size_t cap,
            const char *what)
-        : report_(report), severity_(severity), code_(summary_code), cap_(cap), what_(what), listed_(0),
+        : report_(report), severity_(severity), code_(summary_code), cap_(cap), listed_(0), what_(what),
           full_(false) {}
     // Adds the issue; the one after the cap is replaced by a line saying the rest is not listed.
     void add(const char *code, std::uint32_t id, const std::string &message) {
