@@ -20,6 +20,7 @@ extern "C" int loomora_header_cpp98_check(void) {
     int32_t minor = 0;
     uint8_t random16[16];
     char uuid[37];
+    loomora_nail_list *nail_list = 0;
     for (int i = 0; i < 16; ++i)
         random16[i] = static_cast<uint8_t>(i);
     (void)project;
@@ -33,5 +34,11 @@ extern "C" int loomora_header_cpp98_check(void) {
         return 2;
     if (loomora_uuid4_from_random(random16, uuid) != 0)
         return 3;
+    if (loomora_nails_import(LOOMORA_NAILS_JSON, 0, 0, 0, &nail_list, 0) != LOOMORA_ERR_INVALID_ITEM)
+        return 5; // an empty buffer is an empty file: refused, no list
+    if (nail_list != 0 || LOOMORA_NAILS_CSV != 1 || LOOMORA_NAILS_DXF != 5)
+        return 6;
+    if (loomora_nail_list_count(0) != LOOMORA_ERR_INVALID)
+        return 7;
     return loomora_abi_version() == 1u ? 0 : 4;
 }

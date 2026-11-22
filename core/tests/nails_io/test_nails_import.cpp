@@ -312,7 +312,7 @@ TEST_CASE("nails_io.error_duplicate_id", "[nails_io]") {
                      "nails.duplicate_id", 3);
     const std::string ids = "1001\nLOOMORA\n1071\n9\n";
     expect_one_error(import_bytes(LOOMORA_NAILS_DXF, dxf(dxf_point("1", "2", ids) + dxf_point("3", "4", ids))),
-                     "nails.duplicate_id", 17);
+                     "nails.duplicate_id", 15);
     // The message names the first line.
     const Imported r = import_bytes(LOOMORA_NAILS_CSV, fixture("duplicate_id.csv"));
     REQUIRE(r.errors().size() == 1);
@@ -532,7 +532,7 @@ TEST_CASE("nails_io.large_csv_100000_rows", "[nails_io]") {
     for (size_t i = 0; i < n; ++i) {
         const int x = static_cast<int>(i % 300) - 150;
         const int y = static_cast<int>((i / 300) % 201) - 100;
-        std::snprintf(row, sizeof row, "%u,n\xC3\xA9%u,%d.25,%d,2,boundary\n", static_cast<unsigned>(i),
+        std::snprintf(row, sizeof row, "%u,n\xC3\xA9%u,%d,%d,2,boundary\n", static_cast<unsigned>(i),
                       static_cast<unsigned>(i), x, y);
         csv += row;
     }

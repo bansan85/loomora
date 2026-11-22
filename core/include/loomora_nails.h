@@ -49,8 +49,8 @@ typedef struct loomora_nail_list loomora_nail_list;
    format, a NULL data with len > 0 or a frame_json that is not a frame, LOOMORA_ERR_NO_MEMORY when
    memory runs out.
    Issues: severity 2 = error; text field 1 is the code, 2 the entry (empty), 3 the message, which
-   starts with "line <n>: "; item_id is the 1-based line number n (a DXF entity: the line of its
-   group code 0). Codes: nails.empty (no nail), nails.syntax, nails.column (missing column or value,
+   starts with "line <n>: "; item_id is the 1-based line number n (DXF: the line of the value the
+   error is about, or of the group code 0 of the entity when the entity as a whole is at fault). Codes: nails.empty (no nail), nails.syntax, nails.column (missing column or value,
    wrong number of fields), nails.number (not a number), nails.not_finite (NaN, infinity or out of
    range), nails.value (diameter, kind or label not allowed), nails.unit (a unit other than mm),
    nails.encoding (not UTF-8), nails.duplicate_id, nails.outside_frame, nails.svg_transform,
