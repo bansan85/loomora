@@ -36,6 +36,7 @@ namespace format {
 
 // ---- writing ----------------------------------------------------------------------------------
 std::string spools_json(const std::vector<model::Spool> &spools); // {"spools":[...]}
+std::string spool_json(const model::Spool &spool);                // one element of that array
 std::string frame_json(const model::Frame &frame);
 std::string layout_json(const model::Layout &layout);
 std::string image_json(const model::Image &image);
