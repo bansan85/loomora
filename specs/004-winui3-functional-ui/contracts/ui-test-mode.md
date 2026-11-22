@@ -35,8 +35,10 @@ JSON with `name`, `files` (optional: fixtures) and `steps`; the runner ignores t
 | `{"unlock": "<path>"}` | release a file held by `lock` |
 | `{"close": true}` | close the main window as its close button does; an armed `answer` responds to the prompt if one appears; the step passes only when the process exits within the timeout. With `"stays": true` it passes only when the process is still running after the timeout (a Cancel answer keeps the session) |
 | `{"expect_no_file": "<pattern>"}` | no file in the work directory matches the glob (for example `*.tmp-*`, the temporary file `<target>.tmp-<random>` of a save) |
+| `{"launch": "<path>"}` | start a second instance of the application with the file as its command-line argument, as the shell does for a double-click or "Open with"; passes when the second process exits within the timeout while the first is still running (the first opens the file as Open does; an armed `answer` responds to its prompt) |
+| `{"drop": "<path>"}` | drop the file on the main window as a file drag and drop does; same behaviour as Open |
 
-Paths of `pick`, `expect_file`, `lock`, `unlock` and `expect_no_file` are relative to the work directory, which is created empty for each run. The `files` key lists fixtures copied from `tests/ui/fixtures/` into the work directory at the same relative path; a scenario lists one only when a step opens a file that no earlier step creates (the scenarios create their own project files with Save as). A scenario never copies itself into the work directory.
+Paths of `pick`, `expect_file`, `lock`, `unlock`, `launch`, `drop` and `expect_no_file` are relative to the work directory, which is created empty for each run. The `files` key lists fixtures copied from `tests/ui/fixtures/` into the work directory at the same relative path; a scenario lists one only when a step opens a file that no earlier step creates (the scenarios create their own project files with Save as). A scenario never copies itself into the work directory.
 
 Automation ids are stable and documented per page in the scenario helper (`<page>.<control>`, for example `layouts.nail.label`). Every working control must have one and an accessible name (a missing one fails the scenario `a11y-names`).
 
