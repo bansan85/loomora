@@ -33,7 +33,7 @@ internal sealed partial class ScenarioRunner
     private static readonly string[] StepKinds =
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
-        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close"
+        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop"
     };
 
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
@@ -63,6 +63,7 @@ internal sealed partial class ScenarioRunner
         _workDirectory = workDirectory;
         _first = first;
         _host = host;
+        UiaClient.WindowHandle = WinRT.Interop.WindowNative.GetWindowHandle(window);
     }
 
     // A scenario that was read and has the right shape: a name, a `files` list and a `steps` list.
@@ -226,6 +227,14 @@ internal sealed partial class ScenarioRunner
                 case "restart":
                     await CloseAsync(index, label);
                     break;
+                case "launch":
+                    await HostAsync(index, label); // the supervisor starts the second instance
+                    await SettleAnswersAsync();
+                    break;
+                case "drop":
+                    DropFile(step, label);
+                    await SettleAnswersAsync();
+                    break;
                 default: // lock, unlock, expect_file, expect_no_file
                     await HostAsync(index, label);
                     break;
@@ -239,6 +248,17 @@ internal sealed partial class ScenarioRunner
         {
             _lines.Fail(Name, label, kind + ": expected a well-formed step, read " + e.Message);
         }
+    }
+
+    // Drops the file on the main window as a file drag and drop does (UiTest/FileDrop.cs).
+    private void DropFile(JsonElement step, string label)
+    {
+        string given = step.GetProperty("drop").GetString()!;
+        string path = Path.GetFullPath(Path.Combine(_workDirectory, given));
+        if (!File.Exists(path))
+            throw new PeerException("the file " + given + " does not exist in the work directory");
+        FileDrop.Drop(WinRT.Interop.WindowNative.GetWindowHandle(_window), path);
+        _lines.Pass(Name, label, "dropped " + given + " on the main window");
     }
 
     // The supervisor does the step and answers when it is done.
@@ -370,13 +390,13 @@ internal sealed partial class ScenarioRunner
         }
         else if (Peers.CanSetValue(element))
         {
-            Peers.SetValue(element, Peers.Text(value));
+            await Peers.SetValueAsync(element, Peers.Text(value));
         }
         else
         {
             try
             {
-                Peers.SelectByName(element, Peers.Text(value)); // a combo box or a list
+                await Peers.SelectByNameAsync(element, Peers.Text(value)); // a combo box or a list
             }
             catch (PeerException e)
             {
@@ -415,11 +435,11 @@ internal sealed partial class ScenarioRunner
             return;
         }
         DateTime end = DateTime.UtcNow.AddMilliseconds(Math.Min(timeout, 2000));
-        string read = Peers.Read(element);
+        string read = await Peers.ReadAsync(element);
         while (!Matches(read, expected, contains) && DateTime.UtcNow < end)
         {
             await Task.Delay(50);
-            read = Peers.Read(element);
+            read = await Peers.ReadAsync(element);
         }
         if (Matches(read, expected, contains))
             _lines.Pass(Name, label, id + (contains ? " contains " : " reads ") + Quote(expected));

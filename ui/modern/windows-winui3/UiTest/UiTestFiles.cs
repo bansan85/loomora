@@ -68,7 +68,11 @@ internal sealed class UiTestFiles
                 if (!target.StartsWith(_work + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     throw new IOException("the target is outside the work directory");
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                if (File.Exists(target))
+                    File.SetAttributes(target, FileAttributes.Normal); // a read-only target would refuse the copy
                 File.Copy(source, target, true);
+                // The attributes of the fixture are kept: errors/readonly.loomora stays read-only.
+                File.SetAttributes(target, File.GetAttributes(source));
                 _sources[Relative(target)] = source;
                 _lines.Pass(_scenario, step, "copied fixture " + from + " to the work directory");
             }

@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -59,15 +60,16 @@ internal static class Peers
         return peer;
     }
 
-    // The pattern provider of a kind. The peer of some controls (a text box) answers null to
-    // GetPattern when it is created this way but is itself the provider: it is tried as such.
-    private static T? Pattern<T>(AutomationPeer peer, PatternInterface kind) where T : class
-    {
-        object? pattern = peer.GetPattern(kind);
-        if (pattern == null && kind == PatternInterface.Value && peer is TextBoxAutomationPeer)
-            pattern = peer;
-        return pattern as T;
-    }
+    // The pattern provider of a kind, as the peer gives it.
+    // A peer that implements the provider interface itself (a combo box peer is a value provider
+    // although GetPattern(Value) answers null) is the provider.
+    private static T? Pattern<T>(AutomationPeer peer, PatternInterface kind) where T : class =>
+        peer.GetPattern(kind) as T ?? (kind == PatternInterface.Value ? peer as T : null);
+
+    // A text box has no managed value provider in this runtime (see UiaClient.cs): its Value pattern
+    // is the one the UI Automation client API shows for the same control.
+    private static bool UsesUiaValue(FrameworkElement element) =>
+        element is TextBox && Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) == null;
 
     internal static bool IsEnabled(FrameworkElement element) => PeerOf(element).IsEnabled();
 
@@ -113,24 +115,31 @@ internal static class Peers
         provider.Invoke();
     }
 
-    // Type into a text box or set an editable value.
-    internal static void SetValue(FrameworkElement element, string value)
+    // Type into a text box or set an editable value: the value peer (a text box: through the UI
+    // Automation client), or the range-value peer of a number box (the value is a number).
+    internal static async Task SetValueAsync(FrameworkElement element, string value)
     {
-        if (element is TextBox box && Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) == null)
+        AutomationPeer peer = EnabledPeer(element);
+        if (UsesUiaValue(element))
         {
-            // The peer of a text box gives no value provider in this runtime: the text is typed the
-            // way the control takes typing (its own Text, which raises TextChanged).
-            EnabledPeer(element);
-            if (box.IsReadOnly)
-                throw new PeerException("the value is read-only");
-            box.Text = value;
+            await UiaClient.SetAsync(AutomationProperties.GetAutomationId(element), value);
             return;
         }
-        IValueProvider provider = Pattern<IValueProvider>(EnabledPeer(element), PatternInterface.Value)
-                                  ?? throw new PeerException("the control has no value peer");
-        if (provider.IsReadOnly)
+        if (Pattern<IValueProvider>(peer, PatternInterface.Value) is { } provider)
+        {
+            if (provider.IsReadOnly)
+                throw new PeerException("the value is read-only");
+            provider.SetValue(value);
+            return;
+        }
+        IRangeValueProvider range = Pattern<IRangeValueProvider>(peer, PatternInterface.RangeValue)
+                                    ?? throw new PeerException("the control has no value peer");
+        if (range.IsReadOnly)
             throw new PeerException("the value is read-only");
-        provider.SetValue(value);
+        if (!double.TryParse(value, System.Globalization.NumberStyles.Float,
+                             System.Globalization.CultureInfo.InvariantCulture, out double number))
+            throw new PeerException("\"" + value + "\" is not a number");
+        range.SetValue(number);
     }
 
     // Bring a toggle to the wanted state (an indeterminate state is not asked for).
@@ -154,52 +163,85 @@ internal static class Peers
         provider.Select();
     }
 
-    // Choose the item of a selection container (combo box, list) whose name is `itemName`.
-    internal static void SelectByName(FrameworkElement container, string itemName)
+    // Choose the item of a selection container (combo box, list) whose name is `itemName`. The items
+    // of a closed combo box have no peers yet: the box is expanded through its expand-collapse peer,
+    // the item is chosen, and the box is collapsed again.
+    internal static async Task SelectByNameAsync(FrameworkElement container, string itemName)
     {
         AutomationPeer peer = EnabledPeer(container);
-        IList<AutomationPeer>? children = peer.GetChildren();
+        IExpandCollapseProvider? expander = null;
+        try
+        {
+            ISelectionItemProvider? item = FindItem(peer, itemName);
+            if (item == null && Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse) is { } expandable)
+            {
+                expander = expandable;
+                expandable.Expand();
+                for (int i = 0; i < 40 && item == null; i++)
+                {
+                    await Task.Delay(50);
+                    item = FindItem(peer, itemName);
+                }
+            }
+            if (item == null)
+                throw new PeerException("no item named \"" + itemName + "\"");
+            item.Select();
+        }
+        finally
+        {
+            expander?.Collapse();
+        }
+    }
+
+    // The item peer named `itemName` among the children of the container peer (a combo box lists
+    // them once it is expanded).
+    private static ISelectionItemProvider? FindItem(AutomationPeer container, string itemName)
+    {
+        IList<AutomationPeer>? children = container.GetChildren();
         if (children != null)
         {
             foreach (AutomationPeer child in children)
             {
                 if (child.GetName() == itemName &&
                     Pattern<ISelectionItemProvider>(child, PatternInterface.SelectionItem) is { } item)
-                {
-                    item.Select();
-                    return;
-                }
+                    return item;
             }
         }
-        throw new PeerException("no item named \"" + itemName + "\"");
+        return null;
     }
 
     internal static bool SupportsToggle(FrameworkElement element) =>
         Pattern<IToggleProvider>(PeerOf(element), PatternInterface.Toggle) != null;
 
-    internal static bool SupportsValue(FrameworkElement element) =>
-        Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) != null;
-
-    // A value peer that accepts typing (a combo box that is not editable has one that does not).
-    internal static bool CanSetValue(FrameworkElement element) =>
-        Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) is { IsReadOnly: false } ||
-        (element is TextBox { IsReadOnly: false } && Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) == null);
+    // A value peer that accepts typing (a combo box that is not editable has one that does not):
+    // a text box, a number box, an editable combo box. A read-only one is refused when it is set.
+    internal static bool CanSetValue(FrameworkElement element)
+    {
+        if (UsesUiaValue(element))
+            return true;
+        AutomationPeer peer = PeerOf(element);
+        return Pattern<IValueProvider>(peer, PatternInterface.Value) is { IsReadOnly: false } ||
+               Pattern<IRangeValueProvider>(peer, PatternInterface.RangeValue) != null;
+    }
 
     internal static bool SupportsSelectionItem(FrameworkElement element) =>
         Pattern<ISelectionItemProvider>(PeerOf(element), PatternInterface.SelectionItem) != null;
 
-    // Reads a control back as text: the value of a value peer, "true" / "false" for a toggle or a
+    // Reads a control back as text: the value of a value peer (a text box: through the UI Automation
+    // client; a number box: its range value), "true" / "false" for a toggle or a
     // selection item, the name of the selected item of a selection container (empty if none),
     // and otherwise the accessible name.
-    internal static string Read(FrameworkElement element)
+    internal static async Task<string> ReadAsync(FrameworkElement element)
     {
         if (element is InfoBar)
             return string.Join(" ", Texts(element)); // the Message (and Title) the bar shows
         AutomationPeer peer = PeerOf(element);
+        if (UsesUiaValue(element))
+            return await UiaClient.ReadAsync(AutomationProperties.GetAutomationId(element));
         if (Pattern<IValueProvider>(peer, PatternInterface.Value) is { } value)
             return value.Value;
-        if (element is TextBox box)
-            return box.Text;
+        if (Pattern<IRangeValueProvider>(peer, PatternInterface.RangeValue) is { } range)
+            return range.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         if (Pattern<IToggleProvider>(peer, PatternInterface.Toggle) is { } toggle)
             return Bool(toggle.ToggleState == ToggleState.On);
         if (Pattern<ISelectionItemProvider>(peer, PatternInterface.SelectionItem) is { } item)

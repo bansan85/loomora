@@ -123,6 +123,7 @@ internal static class UiTestSupervisor
             StandardErrorEncoding = Utf8,
             CreateNoWindow = true,
         };
+        info.Environment[UiTestMode.AppDataVariable] = UiTestMode.ApplicationDataFolder();
         info.ArgumentList.Add("--ui-test");
         info.ArgumentList.Add(UiTestOptions.ScenarioPath);
         info.ArgumentList.Add("--workdir");
@@ -209,6 +210,12 @@ internal static class UiTestSupervisor
                 int step = int.Parse(parts[1], CultureInfo.InvariantCulture); // 1-based
                 JsonElement element = steps[step - 1];
                 string kind = ScenarioRunner.KindOf(element);
+                if (kind == "launch")
+                {
+                    Launch(scenario, lines, child, element, parts[2]);
+                    Ack(child);
+                    continue;
+                }
                 if (kind != "close" && kind != "restart")
                 {
                     files.Run(kind, element, parts[2]);
@@ -234,6 +241,58 @@ internal static class UiTestSupervisor
         finally
         {
             Kill(child);
+        }
+    }
+
+    // launch: a second instance of the application is started with the file as its command-line
+    // argument, as the shell does for a double-click. It must hand the file over to the first
+    // instance and exit within the timeout, while the first one is still running. The first instance
+    // opens the file (an armed `answer` responds to its prompt); the steps after this one look at it.
+    private static void Launch(ScenarioRunner.Loaded scenario, ResultLines lines, Child first,
+                               JsonElement step, string label)
+    {
+        string given = step.GetProperty("launch").GetString()!;
+        string path = Path.GetFullPath(Path.Combine(UiTestMode.WorkDirectory(), given));
+        int timeout = ScenarioRunner.TimeoutOf(step, ScenarioRunner.DefaultTimeoutMs);
+        var info = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+        info.Environment[UiTestMode.AppDataVariable] = UiTestMode.ApplicationDataFolder();
+        info.ArgumentList.Add(path);
+        Process second;
+        try
+        {
+            second = Process.Start(info)!;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException)
+        {
+            lines.FailExpected(scenario.Name, label, "launch", "a second instance started", e.Message);
+            return;
+        }
+        using (second)
+        {
+            if (!second.WaitForExit(timeout))
+            {
+                try
+                {
+                    second.Kill(true);
+                }
+                catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
+                {
+                    // already gone
+                }
+                lines.FailExpected(scenario.Name, label, "launch",
+                                   "the second instance handed " + given + " over and exited within " + timeout + " ms",
+                                   "still running (it opened its own window instead of redirecting)");
+                return;
+            }
+            if (first.Process.HasExited)
+            {
+                lines.FailExpected(scenario.Name, label, "launch", "the first instance still running",
+                                   "exited with status " + first.Process.ExitCode.ToString(CultureInfo.InvariantCulture));
+                return;
+            }
+            lines.Pass(scenario.Name, label, "the second instance was started with " + given + " and exited with status " +
+                                             second.ExitCode.ToString(CultureInfo.InvariantCulture) +
+                                             "; the first instance is still running");
         }
     }
 
