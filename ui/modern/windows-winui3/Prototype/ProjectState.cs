@@ -1,65 +1,65 @@
-// The state of the project shown by the prototype: its title and whether it has unsaved changes.
-// Nothing is read from or written to a file: Save only clears the dirty flag.
+// The state of the project shown by the pages: the title and whether there are unsaved changes. The real
+// project is Session (spec 004); the pages move onto it page by page, and the prototype flag below only
+// covers the pages that are not on it yet. Nothing is read from or written to a file by that flag.
 using System;
 using System.Threading.Tasks;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype;
 
 internal static class ProjectState
 {
-    private static string _title = "Untitled project";
+    private static bool _prototypeDirty;
+
+    static ProjectState()
+    {
+        // A change of the real session (dirty flag, title) refreshes the shell like a change of the flag.
+        Session.Changed += (sender, e) => Changed?.Invoke(null, EventArgs.Empty);
+        // The progress dialog of Open, Validate and Save, with Cancel, on whatever page is shown.
+        OperationProgress.Attach(Session);
+    }
+
+    // The real project of the application; the unsaved-changes prompt (Session/UnsavedPrompt.cs) works on it.
+    public static ProjectSession Session { get; } = new ProjectSession();
 
     // Raised when the title or the dirty flag changes, so that the shell can refresh its title and its badge.
     public static event EventHandler? Changed;
 
-    public static string Title
-    {
-        get => _title;
-        set
-        {
-            if (value == _title)
-                return;
-            _title = value;
-            Changed?.Invoke(null, EventArgs.Empty);
-        }
-    }
+    // The title of the open project; "Untitled project" while there is none or its title is empty.
+    public static string Title =>
+        Session.HasProject && Session.Title.Length > 0 ? Session.Title : ProjectCommands.NewProjectTitle;
 
-    public static bool IsDirty { get; private set; }
+    // Unsaved changes: those of the real session, or those of the prototype pages that are not on it yet.
+    public static bool IsDirty => Session.IsDirty || _prototypeDirty;
 
     public static void MarkDirty()
     {
-        IsDirty = true;
+        _prototypeDirty = true;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    // Called after Save: the project has no unsaved change left.
+    // Called after Save: the prototype pages have no unsaved change left.
     public static void MarkClean()
     {
-        IsDirty = false;
+        _prototypeDirty = false;
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    // Asks before an action that would lose unsaved changes. Save and Discard return true (the caller decides what
-    // to do with the changes); Cancel returns false. Without unsaved changes nothing is asked.
+    // Transitional: the check run by the window close (Prototype/ShellWindow.xaml.cs), the one caller left.
+    // The Project page and the shortcuts use Session/UnsavedPrompt.cs through Session/ProjectCommands.cs.
+    // It stays while pages that are not on the session (Images, Supports, Nail layouts, Spools, Compute
+    // nails, Workshop) still set the prototype flag. For the real session, true only when Save succeeded
+    // or Discard was chosen (a failed save or a Cancel stops the action and keeps the project). For the
+    // prototype flag, true for Save and Discard and false for Cancel. Nothing is asked without unsaved changes.
     public static async Task<bool> ConfirmDiscardAsync(XamlRoot root)
     {
-        if (!IsDirty)
+        await Session.WaitIdleAsync();
+        if (Session.IsDirty)
+            return (await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded;
+        if (!_prototypeDirty)
             return true;
-
-        ContentDialog dialog = new ContentDialog
-        {
-            XamlRoot = root,
-            Title = "Unsaved changes",
-            Content = "The project \"" + _title + "\" has changes that are not saved.",
-            PrimaryButtonText = "Save",
-            SecondaryButtonText = "Discard",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        ContentDialogResult result = await dialog.ShowAsync();
-        return result == ContentDialogResult.Primary || result == ContentDialogResult.Secondary;
+        return await UnsavedPrompt.AskAsync(root, Title) != UnsavedChoice.Cancel;
     }
 
     // Asks before a change that deletes the results computed from it. Nothing is asked when no result depends on it.

@@ -42,6 +42,11 @@
                      AutomationProperties.Name="Unsaved changes notice"
                      AutomationProperties.AutomationId="project.unsaved-changes-notice" />
 
+            <InfoBar x:Name="ReadOnlyBar" Severity="Informational" IsOpen="False" IsClosable="False"
+                     Title="Read-only project"
+                     AutomationProperties.Name="Read-only notice"
+                     AutomationProperties.AutomationId="project.read-only-notice" />
+
             <!-- Start: a new project, or a project file from this device or received from another one. -->
             <StackPanel Spacing="16">
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -57,6 +62,11 @@
                             AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
                             ToolTipService.ToolTip="Open project (Ctrl+O)"
                             AutomationProperties.AutomationId="project.open-project-button" />
+                    <Button x:Name="ValidateButton" Content="Validate a file…" Tag="window" Click="ValidateFile_Click"
+                            AutomationProperties.Name="Validate a file"
+                            AutomationProperties.HelpText="Checks a project file and shows its report without opening it."
+                            ToolTipService.ToolTip="Validate a file"
+                            AutomationProperties.AutomationId="project.validate-file-button" />
                 </StackPanel>
 
                 <StackPanel Spacing="8">
@@ -73,7 +83,7 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Validation report: hidden until a project is opened. Sample data only: nothing is checked. -->
+            <!-- Report of the last Open or Validate a file: hidden until one has run. Errors, warnings and notes come from the backend report. -->
             <Border x:Name="ReportPanel" Visibility="Collapsed" Padding="16" CornerRadius="4"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
@@ -81,6 +91,8 @@
                 <StackPanel Spacing="12">
                     <TextBlock Text="Validation report" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
+                    <TextBlock x:Name="ReportSource" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="project.report-source-text" />
 
                     <TextBlock Text="Errors" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level3" />
@@ -120,19 +132,19 @@
                            TextWrapping="Wrap"
                            AutomationProperties.AutomationId="project.summary-text" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                    <Button x:Name="SaveButton" Content="Save" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             Click="Save_Click"
                             AutomationProperties.Name="Save"
                             AutomationProperties.AcceleratorKey="Ctrl+S"
                             ToolTipService.ToolTip="Save (Ctrl+S)"
                             AutomationProperties.AutomationId="project.save-button" />
-                    <Button Content="Save as…" Tag="window" Click="Save_Click"
+                    <Button x:Name="SaveAsButton" Content="Save as…" Tag="window" Click="SaveAs_Click"
                             AutomationProperties.Name="Save as"
                             AutomationProperties.HelpText="Saves a copy of the project with the profile and results set in the options below."
                             AutomationProperties.AutomationId="project.save-as-button" />
                 </StackPanel>
                 <InfoBar x:Name="SavedBar" Severity="Informational" IsOpen="False" IsClosable="True"
-                         Message="Saved (prototype: nothing is written)"
+                         Message="Project saved"
                          AutomationProperties.Name="Saved notice"
                          AutomationProperties.AutomationId="project.saved-notice" />
 

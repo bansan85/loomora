@@ -51,6 +51,48 @@ internal sealed record SessionIssue(int Severity, int ItemKind, uint ItemId, str
 // The outcome of a session operation. On failure Reason says why and Unchanged what was left as it
 // was (the error display of contracts/ui-session.md); Issues holds the backend report (the
 // warnings after a success, the cause after a failure).
+// The answer of the person to the unsaved-changes prompt.
+internal enum UnsavedChoice
+{
+    Save,
+    Discard,
+    Cancel,
+}
+
+// The operation the session is running (Open or Validate a file), for the progress dialog: what it is
+// doing, on which file, how far it is, and how to cancel it. Total is 0 while it is not known.
+internal sealed class SessionOperation
+{
+    private readonly CancellationTokenSource cancel;
+
+    internal SessionOperation(string name, string path, CancellationTokenSource cancel)
+    {
+        Name = name;
+        Path = path;
+        this.cancel = cancel;
+    }
+
+    public string Name { get; }
+    public string Path { get; }
+    public ulong Done { get; internal set; }
+    public ulong Total { get; internal set; }
+    public bool CancelRequested => cancel.IsCancellationRequested;
+
+    public void Cancel() => cancel.Cancel();
+}
+
+// The report of the last Open or Validate: what was checked, the outcome, and the backend report
+// (warnings after a success, the cause after a failure). It stays until the next Open or Validate.
+internal sealed class SessionReport
+{
+    public bool IsValidation { get; init; }
+    public string Path { get; init; } = string.Empty;
+    public bool Succeeded { get; init; }
+    public string Reason { get; init; } = string.Empty;
+    public IReadOnlyList<SessionIssue> Issues { get; init; } = Array.Empty<SessionIssue>();
+    public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
+}
+
 internal sealed class SessionResult
 {
     public bool Succeeded { get; init; }
@@ -85,9 +127,19 @@ internal sealed class ProjectSession : IDisposable
     private const int ErrBomb = -15;               // LOOMORA_ERR_BOMB
     // Not a backend code: another operation is running or the operation does not apply in this state.
     internal const int ErrRefused = int.MinValue + 1;
+    // Not backend codes either: the cause of an I/O failure, found by looking at the file system after the
+    // backend answered LOOMORA_ERR_IO (the backend has one code for them all).
+    internal const int ErrFileNotFound = int.MinValue + 2;
+    internal const int ErrFolderNotFound = int.MinValue + 3;
+    internal const int ErrFileInUse = int.MinValue + 4;
 
-    private const string LeftAsIs = "The current project was left unchanged.";
-    private const string PreviousFileIntact = "The previous file was left intact.";
+    // Why Save does nothing for a file that has the read-only attribute (the project itself can be edited).
+    internal const string FileReadOnlyReason =
+        "This file is read-only. Use Save as to keep your changes in another file.";
+
+    private const string LeftAsIs = "The current project is unchanged.";
+    private const string PreviousFileIntact = "The previous file, if there was one, was left intact.";
+    private const string ChangesKept = " The unsaved changes are still in the project.";
 
     private static readonly int[] Kinds =
         { Native.KindFrame, Native.KindLayout, Native.KindImage, Native.KindSpool, Native.KindResult };
@@ -114,6 +166,11 @@ internal sealed class ProjectSession : IDisposable
     public bool HasUnsavedChanges => IsDirty;
     public bool IsReadOnly => HasProject && IsLight;
     public bool IsBusy => busy;
+
+    // True when the file of the project has the read-only attribute: the project opens and can be edited,
+    // but Save cannot write to that file (Save as can write another one). Read when asked, so it follows the
+    // file.
+    public bool IsFileReadOnly => ProjectBackend.IsReadOnlyFile(Path);
     public bool HasEditor => editor != 0;
 
     // Why the project cannot be edited; null when it can (or when no project is open).
@@ -125,6 +182,18 @@ internal sealed class ProjectSession : IDisposable
     public nint EditorHandle => editor;
 
     private bool dirtyBeforeSave;
+
+    // The running Open, Validate, Save or first-edit read (null when none), for the progress dialog
+    // (Session/OperationProgress.cs); OperationChanged is raised when it starts, advances and ends, on the
+    // UI context. LastReport is the report of the last Open or Validate (null before any); ReportChanged
+    // is raised when it is replaced.
+    public SessionOperation? Operation { get; private set; }
+    public SessionReport? LastReport { get; private set; }
+    public event EventHandler? OperationChanged;
+    public event EventHandler? ReportChanged;
+
+    // Asks the running Open or Validate to stop; the session is left as it was.
+    public void CancelOperation() => Operation?.Cancel();
 
     // Identifiers of one kind (Native.Kind*), in display order; empty for an unknown kind.
     public IReadOnlyList<uint> Items(int kind) =>
@@ -168,8 +237,9 @@ internal sealed class ProjectSession : IDisposable
         return SessionResult.Ok();
     }
 
-    // Open: loomora_project_open_path on a worker thread (no write next to the file). A refused,
-    // failed or cancelled open changes nothing.
+    // Open: loomora_project_open_path on a worker thread (no write next to the file), with progress and
+    // cancellation (Operation and CancelOperation, or the token given). A refused, failed or cancelled
+    // open changes nothing but LastReport, which says why; a successful one reports its warnings.
     public async Task<SessionResult> OpenAsync(string path, Action<ulong, ulong>? progress = null,
                                                CancellationToken cancel = default)
     {
@@ -178,13 +248,19 @@ internal sealed class ProjectSession : IDisposable
             return refused;
         busy = true;
         RaiseChanged();
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        BeginOperation("Opening", path, source);
         try
         {
             ProjectBackend.OpenOutcome outcome = await RunWorker(
-                () => ProjectBackend.OpenReader(path, MakeBridge(progress, cancel)),
+                () => ProjectBackend.OpenReader(path, MakeBridge(TrackProgress(progress), source.Token)),
                 code => new ProjectBackend.OpenOutcome(code, null, new List<SessionIssue>()));
             if (outcome.Code != 0 || outcome.Snapshot == null)
-                return Failure(outcome.Code, outcome.Issues, LeftAsIs);
+            {
+                SessionResult failure = Failure(outcome.Code, outcome.Issues, LeftAsIs);
+                Report(false, path, failure, Array.Empty<string>());
+                return failure;
+            }
             ReleaseHandles();
             reader = outcome.Snapshot.Reader;
             Path = path;
@@ -194,29 +270,56 @@ internal sealed class ProjectSession : IDisposable
             selection.Clear();
             State = SessionState.Open;
             Adopt(outcome.Snapshot.Items);
-            return SessionResult.Ok(outcome.Issues);
+            SessionResult opened = SessionResult.Ok(outcome.Issues);
+            Report(false, path, opened, new[]
+            {
+                IsLight ? "Profile: light. " + CodeText(Native.ErrReadOnlyProject)
+                        : "Profile: full, it can be edited.",
+                IsFileReadOnly ? "The file is read-only: " + FileReadOnlyReason : "The file can be saved in place.",
+            });
+            return opened;
         }
         finally
         {
+            EndOperation();
             busy = false;
             RaiseChanged();
         }
     }
 
-    // Validate a file: report only; the current project (state, handles) is untouched. The result
-    // succeeds when the file has no error; its Issues are the whole report.
+    // Validate a file: report only (LastReport); the current project (state, handles) is untouched and
+    // the file is not opened. The result succeeds when the file has no error; its Issues are the whole
+    // report. Progress and cancellation as for Open.
     public async Task<SessionResult> ValidateAsync(string path, Action<ulong, ulong>? progress = null,
                                                    CancellationToken cancel = default)
     {
-        ProjectBackend.ValidateOutcome outcome = await RunWorker(
-            () => ProjectBackend.Validate(path, MakeBridge(progress, cancel)),
-            code => new ProjectBackend.ValidateOutcome(code, new List<SessionIssue>()));
-        bool hasError = outcome.Issues.Exists(i => i.IsError);
-        if (outcome.Code == 0 && !hasError)
-            return SessionResult.Ok(outcome.Issues);
-        return SessionResult.Fail(outcome.Code != 0 ? outcome.Code : Native.ErrInvalid,
-                                  ReasonOf(outcome.Code, outcome.Issues), "The file was not changed.",
-                                  outcome.Issues);
+        SessionResult? refused = RefuseWhenBusy("The file was not changed.");
+        if (refused != null)
+            return refused;
+        busy = true;
+        RaiseChanged();
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        BeginOperation("Validating", path, source);
+        try
+        {
+            ProjectBackend.ValidateOutcome outcome = await RunWorker(
+                () => ProjectBackend.Validate(path, MakeBridge(TrackProgress(progress), source.Token)),
+                code => new ProjectBackend.ValidateOutcome(code, new List<SessionIssue>()));
+            bool hasError = outcome.Issues.Exists(i => i.IsError);
+            SessionResult result = outcome.Code == 0 && !hasError
+                ? SessionResult.Ok(outcome.Issues)
+                : SessionResult.Fail(outcome.Code != 0 ? outcome.Code : Native.ErrInvalid,
+                                     ReasonOf(outcome.Code, outcome.Issues), "The file was not changed.",
+                                     outcome.Issues);
+            Report(true, path, result, Array.Empty<string>());
+            return result;
+        }
+        finally
+        {
+            EndOperation();
+            busy = false;
+            RaiseChanged();
+        }
     }
 
     // The editor of a full project, created on the first edit (research D4): loomora_editor_open_path
@@ -237,10 +340,12 @@ internal sealed class ProjectSession : IDisposable
         string path = Path!; // a project with no editor has been opened from a file
         busy = true;
         RaiseChanged();
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        BeginOperation("Preparing", path, source); // reading the file for the first edit can last: shown with Cancel
         try
         {
             ProjectBackend.EditorOutcome outcome = await RunWorker(
-                () => ProjectBackend.OpenEditor(path, MakeBridge(progress, cancel)),
+                () => ProjectBackend.OpenEditor(path, MakeBridge(TrackProgress(progress), source.Token)),
                 code => new ProjectBackend.EditorOutcome(code, 0, new List<SessionIssue>()));
             if (outcome.Code != 0)
                 return Failure(outcome.Code, outcome.Issues, LeftAsIs);
@@ -249,6 +354,7 @@ internal sealed class ProjectSession : IDisposable
         }
         finally
         {
+            EndOperation();
             busy = false;
             RaiseChanged();
         }
@@ -281,6 +387,25 @@ internal sealed class ProjectSession : IDisposable
         return SessionResult.Ok();
     }
 
+    // Runs one editor call (a loomora_editor_* function taking the editor handle and returning a
+    // backend status) on the UI thread: the editor is created first when needed, a light project is
+    // refused with its reason, and the project becomes Dirty only when the call succeeded (the dirty
+    // flag is set by every editor call that works, never by one that fails). The call itself stays
+    // with the code that knows its arguments; the session owns the handle and the state.
+    public async Task<SessionResult> EditAsync(Func<nint, int> call)
+    {
+        SessionResult ensured = await EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            return ensured;
+        if (busy || State == SessionState.Saving || State == SessionState.Closing)
+            return Refused("Another operation is in progress.", LeftAsIs);
+        int rc = call(editor);
+        if (rc != 0)
+            return Failure(rc, null, LeftAsIs);
+        NotifyEdited();
+        return SessionResult.Ok();
+    }
+
     // Save (path null: to the file the project was opened from or last saved to; only when there are
     // changes) or Save as (a path). loomora_editor_save_path on a worker thread with the UI clock;
     // atomic: after a failure or a cancellation the previous file is intact and the project is as
@@ -296,6 +421,8 @@ internal sealed class ProjectSession : IDisposable
         {
             if (Path == null)
                 return Refused("The project has no file name yet; use Save as.", PreviousFileIntact);
+            if (IsFileReadOnly)
+                return Refused(FileReadOnlyReason, PreviousFileIntact + ChangesKept);
             if (State != SessionState.Dirty)
                 return Refused("There are no changes to save.", PreviousFileIntact);
             path = Path;
@@ -324,13 +451,17 @@ internal sealed class ProjectSession : IDisposable
         busy = true;
         RaiseChanged();
         bool saved = false;
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        BeginOperation("Saving", target, source);
         try
         {
             ProjectBackend.SaveOutcome outcome = await RunWorker(
-                () => ProjectBackend.Save(editorHandle, target, modifiedAt, MakeBridge(progress, cancel)),
+                () => ProjectBackend.Save(editorHandle, target, modifiedAt,
+                                          MakeBridge(TrackProgress(progress), source.Token)),
                 code => new ProjectBackend.SaveOutcome(code, null, new List<SessionIssue>()));
             if (outcome.Code != 0)
-                return Failure(outcome.Code, outcome.Issues, PreviousFileIntact);
+                return Failure(outcome.Code, outcome.Issues,
+                               before == SessionState.Dirty ? PreviousFileIntact + ChangesKept : PreviousFileIntact);
             saved = true;
             // The saved file is now the project: read it again so the reader shows what was saved.
             // When that read fails, the old reader (the file as it was before) is kept and the
@@ -355,6 +486,7 @@ internal sealed class ProjectSession : IDisposable
         }
         finally
         {
+            EndOperation();
             State = saved ? SessionState.Open : before;
             dirtyBeforeSave = false;
             busy = false;
@@ -384,6 +516,65 @@ internal sealed class ProjectSession : IDisposable
         RaiseChanged();
         return true;
     }
+
+    // The unsaved-changes check that New, Open, Close, the window close and the quit run first. A
+    // running operation is waited for (a save in progress is never abandoned); a project with no
+    // unsaved change goes on at once, without asking. Otherwise `ask` shows the prompt (the UI owns
+    // the dialog; the session depends on no window):
+    //   Discard: the result succeeds and the caller goes on; the session itself is not touched, the
+    //            action that follows (New, Open, Close, quit) replaces or releases the project, so a
+    //            follow-up that is refused still finds the project as it was.
+    //   Save:    SaveAsync runs (`saveAs` instead when the project has no file name yet: it shows the
+    //            Save as picker and saves); the result succeeds only when the save succeeded. A save
+    //            that fails or is cancelled returns its own failure, the project stays Dirty and the
+    //            caller does not go on.
+    //   Cancel:  the result is a cancellation: the caller stops and the project is as it was.
+    // The caller goes on only when the result Succeeded.
+    public async Task<SessionResult> ResolveUnsavedAsync(Func<Task<UnsavedChoice>> ask,
+                                                         Func<Task<SessionResult>>? saveAs = null)
+    {
+        await WaitIdleAsync();
+        if (!IsDirty)
+            return SessionResult.Ok();
+        UnsavedChoice choice = await ask();
+        if (choice == UnsavedChoice.Discard)
+            return SessionResult.Ok();
+        if (choice == UnsavedChoice.Cancel)
+            return SessionResult.Fail(Native.ErrCancelled, "The action was cancelled.", LeftAsIs);
+        if (!IsDirty) // the state changed while the prompt was shown: nothing is left to save
+            return SessionResult.Ok();
+        if (Path != null && !IsFileReadOnly)
+            return await SaveAsync();
+        if (saveAs != null)
+            return await saveAs();
+        return Refused("The project has no file name yet; use Save as.", PreviousFileIntact + ChangesKept);
+    }
+
+    // Completes when no operation is running (and no save is in progress), at once when none is.
+    public async Task WaitIdleAsync()
+    {
+        while (IsRunning)
+        {
+            var idle = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            EventHandler onChanged = (sender, e) =>
+            {
+                if (!IsRunning)
+                    idle.TrySetResult(true);
+            };
+            Changed += onChanged;
+            try
+            {
+                if (IsRunning)
+                    await idle.Task;
+            }
+            finally
+            {
+                Changed -= onChanged;
+            }
+        }
+    }
+
+    private bool IsRunning => busy || State == SessionState.Saving;
 
     public void Dispose() => Close();
 
@@ -416,6 +607,51 @@ internal sealed class ProjectSession : IDisposable
 
     private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
 
+    private void BeginOperation(string name, string path, CancellationTokenSource source)
+    {
+        Operation = new SessionOperation(name, path, source);
+        OperationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void EndOperation()
+    {
+        Operation = null;
+        OperationChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    // The progress of the running operation: kept in Operation, then passed on to the caller's own
+    // callback. Called on the UI context (the bridge posts it there).
+    private Action<ulong, ulong> TrackProgress(Action<ulong, ulong>? progress) =>
+        (done, total) =>
+        {
+            SessionOperation? operation = Operation;
+            if (operation != null)
+            {
+                operation.Done = done;
+                operation.Total = total;
+                OperationChanged?.Invoke(this, EventArgs.Empty);
+            }
+            progress?.Invoke(done, total);
+        };
+
+    // Keeps the report of an Open or a Validate. A cancellation keeps the previous report: nothing was
+    // learned about the file.
+    private void Report(bool validation, string path, SessionResult result, IReadOnlyList<string> notes)
+    {
+        if (result.Cancelled)
+            return;
+        LastReport = new SessionReport
+        {
+            IsValidation = validation,
+            Path = path,
+            Succeeded = result.Succeeded,
+            Reason = result.Reason,
+            Issues = result.Issues,
+            Notes = notes,
+        };
+        ReportChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     private SessionResult? RefuseWhenBusy(string unchanged)
     {
         if (busy || State == SessionState.Saving || State == SessionState.Closing)
@@ -432,6 +668,8 @@ internal sealed class ProjectSession : IDisposable
     // The reason of a failure: the first error of the report, else the text of the code.
     private static string ReasonOf(int code, List<SessionIssue>? issues)
     {
+        if (code == ErrFileNotFound || code == ErrFolderNotFound || code == ErrFileInUse)
+            return CodeText(code); // found by looking at the file system: clearer than the backend's I/O line
         SessionIssue? first = issues?.Find(i => i.IsError && i.Message.Length > 0);
         return first != null ? first.Message : CodeText(code);
     }
@@ -441,6 +679,9 @@ internal sealed class ProjectSession : IDisposable
         switch (code)
         {
             case Native.ErrIo: return "The file could not be read or written.";
+            case ErrFileNotFound: return "The file was not found.";
+            case ErrFolderNotFound: return "The drive or folder was not found.";
+            case ErrFileInUse: return "The file is in use by another program.";
             case ErrNotAProject: return "This file is not a Loomora project.";
             case ErrCorrupt: return "The project file is damaged.";
             case ErrUnsupportedVersion: return "This project was made by a newer version of Loomora.";
@@ -564,16 +805,71 @@ internal static unsafe class ProjectBackend
         {
             if (project != 0)
                 Native.ProjectClose(project);
-            return new OpenOutcome(rc, null, issues);
+            return new OpenOutcome(DiagnoseIo(rc, path), null, issues);
         }
         return new OpenOutcome(0, Describe(project), issues);
+    }
+
+    // The backend answers LOOMORA_ERR_IO for a missing file, a missing folder or drive, and a file another
+    // program holds: this looks at the file system to tell them apart (the file is only tested for reading
+    // and shared reading, never written). Any other code, and an I/O failure with no such cause, is kept.
+    internal static int DiagnoseIo(int rc, string path)
+    {
+        if (rc != Native.ErrIo)
+            return rc;
+        try
+        {
+            string? folder = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (folder != null && !Directory.Exists(folder))
+                return ProjectSession.ErrFolderNotFound;
+            if (!File.Exists(path))
+                return ProjectSession.ErrFileNotFound;
+            using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+            {
+            }
+        }
+        catch (FileNotFoundException)
+        {
+            return ProjectSession.ErrFileNotFound;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return ProjectSession.ErrFolderNotFound;
+        }
+        catch (IOException e) when ((e.HResult & 0xFFFF) == 32 || (e.HResult & 0xFFFF) == 33)
+        {
+            return ProjectSession.ErrFileInUse; // ERROR_SHARING_VIOLATION or ERROR_LOCK_VIOLATION
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                  e is ArgumentException || e is NotSupportedException)
+        {
+            // no clearer cause: the backend's code stands
+        }
+        return rc;
+    }
+
+    internal static bool IsReadOnlyFile(string? path)
+    {
+        if (path == null)
+            return false;
+        try
+        {
+            FileInfo info = new FileInfo(path);
+            return info.Exists && info.IsReadOnly;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                  e is ArgumentException || e is NotSupportedException)
+        {
+            return false;
+        }
     }
 
     internal static ValidateOutcome Validate(string path, Bridge bridge)
     {
         int rc = Native.ValidatePath(path, bridge.Pointer, 0, out nint report);
         bridge.KeepAlive();
-        return new ValidateOutcome(rc, TakeReport(report));
+        List<SessionIssue> issues = TakeReport(report);
+        return new ValidateOutcome(DiagnoseIo(rc, path), issues);
     }
 
     internal static EditorOutcome OpenEditor(string path, Bridge bridge)
@@ -624,9 +920,12 @@ internal static unsafe class ProjectBackend
             Native.EditorClose(editor);
     }
 
+    // Taken with the lock of the block sources, so that a block is never read from a closing reader.
     internal static void CloseReader(nint reader)
     {
-        if (reader != 0)
+        if (reader == 0)
+            return;
+        lock (BlockSources.ReaderLock)
             Native.ProjectClose(reader);
     }
 
