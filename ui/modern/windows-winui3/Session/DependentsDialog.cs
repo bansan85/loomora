@@ -1,0 +1,81 @@
+// The dependents dialog (FR-017): a ContentDialog that lists the items a change or a removal takes with
+// it (the layouts and the results that depend on the item) and asks "Remove the results" or "Cancel".
+// The rules (when to ask, what happens on each answer) are ProjectSession.EditWithDependentsAsync; this
+// file only shows the dialog. Pages call EditAsync below, never the dialog directly.
+// Source: specs/004-winui3-functional-ui/tasks.md T059, data-model.md "Session".
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Loomora.WinUI.Session;
+
+internal static class DependentsDialog
+{
+    // The ids (tests/ui/automation-ids.md, "Dependents dialog").
+    internal const string ConfirmId = "dependents.confirm-button";
+    internal const string CancelId = "dependents.cancel-button";
+    internal const string ListId = "dependents.results-list";
+
+    // A ContentDialog cannot be shown twice at once: a second request while the dialog is open is a Cancel.
+    private static bool open;
+
+    // Runs `call` (the editor call, which gets the editor handle and confirm_dependents) on the session
+    // with the confirmation: nothing is asked when no result depends on the change. `description` is the
+    // change in words, for example "Removing the frame \"Heart\"". A result that is Cancelled was
+    // refused by the person: nothing changed and nothing is to be reported.
+    internal static Task<SessionResult> EditAsync(XamlRoot root, ProjectSession session, Func<nint, int, int> call,
+                                                  int kind, uint id, DependentsChange change, string description) =>
+        session.EditWithDependentsAsync(call, kind, id, change, items => AskAsync(root, description, items));
+
+    // Shows the dialog; true when the person chose "Remove the results". Escape counts as Cancel.
+    internal static async Task<bool> AskAsync(XamlRoot root, string description, IReadOnlyList<DependentItem> items)
+    {
+        if (open)
+            return false;
+        var list = new StackPanel { Spacing = 4 };
+        AutomationProperties.SetAutomationId(list, ListId);
+        AutomationProperties.SetName(list, "Results that will be removed");
+        foreach (DependentItem item in items)
+            list.Children.Add(new TextBlock { Text = ItemText(item), TextWrapping = TextWrapping.Wrap });
+        var body = new StackPanel { Spacing = 12 };
+        body.Children.Add(new TextBlock
+        {
+            Text = description + ". These will be removed with it:",
+            TextWrapping = TextWrapping.Wrap,
+        });
+        body.Children.Add(new ScrollViewer { MaxHeight = 240, Content = list });
+
+        ContentDialog dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Title = "Remove the dependent results?",
+            Content = body,
+            PrimaryButtonText = "Remove the results",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        dialog.Opened += (sender, args) =>
+        {
+            UnsavedPrompt.Name(dialog, "PrimaryButton", ConfirmId, "Remove the results");
+            UnsavedPrompt.Name(dialog, "CloseButton", CancelId, "Cancel");
+        };
+        open = true;
+        try
+        {
+            return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        }
+        finally
+        {
+            open = false;
+        }
+    }
+
+    internal static string ItemText(DependentItem item) =>
+        item.Name.Length > 0
+            ? item.KindText + " \"" + item.Name + "\""
+            : item.KindText + " " + item.Id.ToString(CultureInfo.InvariantCulture);
+}
