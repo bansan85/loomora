@@ -1,6 +1,7 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
 using System;
 using System.Collections.Generic;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -39,10 +40,11 @@ public sealed partial class ShellWindow : Window
         Current = this;
         _ = LoadSpoolIconAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
-        AddAccelerator(VirtualKey.N, "New project");
-        AddAccelerator(VirtualKey.O, "Open project");
-        AddAccelerator(VirtualKey.S, "Save project");
-        AddAccelerator(VirtualKey.P, "Print");
+        // New, Open and Save are the commands of Session/ProjectCommands.cs, the same as the buttons of the Project page.
+        AddAccelerator(VirtualKey.N, () => _ = ProjectCommands.NewAsync());
+        AddAccelerator(VirtualKey.O, () => _ = ProjectCommands.OpenAsync());
+        AddAccelerator(VirtualKey.S, () => _ = ProjectCommands.SaveAsync());
+        AddAccelerator(VirtualKey.P, () => Notify("\"Print\". " + Notice.Disclaimer));
         Nav.SelectedItem = ProjectItem;
         ProjectState.Changed += ProjectState_Changed;
         AppWindow.Closing += AppWindow_Closing;
@@ -139,7 +141,7 @@ public sealed partial class ShellWindow : Window
         ThemeChanged?.Invoke(theme);
     }
 
-    private void AddAccelerator(VirtualKey key, string name)
+    private void AddAccelerator(VirtualKey key, Action action)
     {
         KeyboardAccelerator accelerator = new KeyboardAccelerator
         {
@@ -148,7 +150,7 @@ public sealed partial class ShellWindow : Window
         };
         accelerator.Invoked += (sender, args) =>
         {
-            Notify("\"" + name + "\". " + Notice.Disclaimer);
+            action();
             args.Handled = true;
         };
         RootGrid.KeyboardAccelerators.Add(accelerator);
