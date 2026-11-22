@@ -34,11 +34,13 @@
 
             <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
                      Message="Sample data, not your project"
-                     AutomationProperties.Name="Sample data notice" />
+                     AutomationProperties.Name="Sample data notice"
+                     AutomationProperties.AutomationId="project.sample-data-notice" />
 
             <InfoBar x:Name="UnsavedBar" Severity="Warning" IsOpen="False" IsClosable="False"
                      Message="Unsaved changes"
-                     AutomationProperties.Name="Unsaved changes notice" />
+                     AutomationProperties.Name="Unsaved changes notice"
+                     AutomationProperties.AutomationId="project.unsaved-changes-notice" />
 
             <!-- Start: a new project, or a project file from this device or received from another one. -->
             <StackPanel Spacing="16">
@@ -47,12 +49,14 @@
                             Click="NewProject_Click"
                             AutomationProperties.Name="New project"
                             AutomationProperties.AcceleratorKey="Ctrl+N"
-                            ToolTipService.ToolTip="New project (Ctrl+N)" />
+                            ToolTipService.ToolTip="New project (Ctrl+N)"
+                            AutomationProperties.AutomationId="project.new-project-button" />
                     <Button Content="Open project…" Tag="window" Click="OpenProject_Click"
                             AutomationProperties.Name="Open project"
                             AutomationProperties.AcceleratorKey="Ctrl+O"
                             AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
-                            ToolTipService.ToolTip="Open project (Ctrl+O)" />
+                            ToolTipService.ToolTip="Open project (Ctrl+O)"
+                            AutomationProperties.AutomationId="project.open-project-button" />
                 </StackPanel>
 
                 <StackPanel Spacing="8">
@@ -62,7 +66,8 @@
                               ItemClick="RecentList_ItemClick"
                               ItemTemplate="{StaticResource RecentItemTemplate}"
                               AutomationProperties.Name="Recent projects"
-                              AutomationProperties.HelpText="Select a project to open it.">
+                              AutomationProperties.HelpText="Select a project to open it."
+                              AutomationProperties.AutomationId="project.recent-list">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
                 </StackPanel>
@@ -79,21 +84,28 @@
 
                     <TextBlock Text="Errors" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level3" />
-                    <ItemsControl x:Name="ErrorsList" ItemTemplate="{StaticResource ReportItemTemplate}" />
-                    <TextBlock x:Name="ErrorsNone" Text="None" Style="{StaticResource Lead}" />
+                    <ItemsControl x:Name="ErrorsList" ItemTemplate="{StaticResource ReportItemTemplate}"
+                        AutomationProperties.AutomationId="project.errors-list" AutomationProperties.Name="Validation errors" />
+                    <TextBlock x:Name="ErrorsNone" Text="None" Style="{StaticResource Lead}"
+                        AutomationProperties.AutomationId="project.errors-none-text" />
 
                     <TextBlock Text="Warnings" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level3" />
-                    <ItemsControl x:Name="WarningsList" ItemTemplate="{StaticResource ReportItemTemplate}" />
-                    <TextBlock x:Name="WarningsNone" Text="None" Style="{StaticResource Lead}" />
+                    <ItemsControl x:Name="WarningsList" ItemTemplate="{StaticResource ReportItemTemplate}"
+                        AutomationProperties.AutomationId="project.warnings-list" AutomationProperties.Name="Validation warnings" />
+                    <TextBlock x:Name="WarningsNone" Text="None" Style="{StaticResource Lead}"
+                        AutomationProperties.AutomationId="project.warnings-none-text" />
 
                     <TextBlock Text="Notes" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level3" />
-                    <ItemsControl x:Name="NotesList" ItemTemplate="{StaticResource ReportItemTemplate}" />
-                    <TextBlock x:Name="NotesNone" Text="None" Style="{StaticResource Lead}" />
+                    <ItemsControl x:Name="NotesList" ItemTemplate="{StaticResource ReportItemTemplate}"
+                        AutomationProperties.AutomationId="project.notes-list" AutomationProperties.Name="Validation notes" />
+                    <TextBlock x:Name="NotesNone" Text="None" Style="{StaticResource Lead}"
+                        AutomationProperties.AutomationId="project.notes-none-text" />
 
                     <Button Content="Close report" Tag="window" Click="CloseReport_Click"
-                            HorizontalAlignment="Left" AutomationProperties.Name="Close report" />
+                            HorizontalAlignment="Left" AutomationProperties.Name="Close report"
+                            AutomationProperties.AutomationId="project.close-report-button" />
                 </StackPanel>
             </Border>
 
@@ -102,43 +114,56 @@
                 <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
                 <TextBox x:Name="TitleBox" Header="Project title" AutomationProperties.Name="Project title"
-                         MaxWidth="480" HorizontalAlignment="Left" TextChanged="TitleBox_TextChanged" />
+                         MaxWidth="480" HorizontalAlignment="Left" TextChanged="TitleBox_TextChanged"
+                         AutomationProperties.AutomationId="project.title-box" />
                 <TextBlock x:Name="SummaryText" Style="{ThemeResource BodyTextBlockStyle}"
-                           TextWrapping="Wrap" />
+                           TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="project.summary-text" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Content="Save" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             Click="Save_Click"
                             AutomationProperties.Name="Save"
                             AutomationProperties.AcceleratorKey="Ctrl+S"
-                            ToolTipService.ToolTip="Save (Ctrl+S)" />
+                            ToolTipService.ToolTip="Save (Ctrl+S)"
+                            AutomationProperties.AutomationId="project.save-button" />
                     <Button Content="Save as…" Tag="window" Click="Save_Click"
                             AutomationProperties.Name="Save as"
-                            AutomationProperties.HelpText="Saves a copy of the project with the profile and results set in the options below." />
+                            AutomationProperties.HelpText="Saves a copy of the project with the profile and results set in the options below."
+                            AutomationProperties.AutomationId="project.save-as-button" />
                 </StackPanel>
                 <InfoBar x:Name="SavedBar" Severity="Informational" IsOpen="False" IsClosable="True"
                          Message="Saved (prototype: nothing is written)"
-                         AutomationProperties.Name="Saved notice" />
+                         AutomationProperties.Name="Saved notice"
+                         AutomationProperties.AutomationId="project.saved-notice" />
 
                 <Expander Header="Save as options" HorizontalAlignment="Stretch"
-                          AutomationProperties.Name="Save as options">
+                          AutomationProperties.Name="Save as options"
+                          AutomationProperties.AutomationId="project.save-as-options-section">
                     <StackPanel Spacing="28">
                         <RadioButtons Header="Profile" SelectedIndex="0"
-                                      AutomationProperties.Name="Save as profile">
+                                      AutomationProperties.Name="Save as profile"
+                                      AutomationProperties.AutomationId="project.save-as-profile-group">
                             <RadioButton Content="Full: everything, editable"
-                                         AutomationProperties.Name="Full profile" />
+                                         AutomationProperties.Name="Full profile"
+                                         AutomationProperties.AutomationId="project.full-profile-radio" />
                             <RadioButton Content="Light: read-only, for phones and small devices"
-                                         AutomationProperties.Name="Light profile" />
+                                         AutomationProperties.Name="Light profile"
+                                         AutomationProperties.AutomationId="project.light-profile-radio" />
                         </RadioButtons>
 
                         <StackPanel Spacing="12">
                             <RadioButtons Header="Results" SelectedIndex="0"
-                                          AutomationProperties.Name="Results to save">
-                                <RadioButton Content="All results" Checked="AllResults_Checked" />
-                                <RadioButton Content="Selected results" Checked="SelectedResults_Checked" />
+                                          AutomationProperties.Name="Results to save"
+                                          AutomationProperties.AutomationId="project.results-to-save-group">
+                                <RadioButton Content="All results" Checked="AllResults_Checked"
+                                    AutomationProperties.AutomationId="project.all-results-radio" AutomationProperties.Name="All results" />
+                                <RadioButton Content="Selected results" Checked="SelectedResults_Checked"
+                                    AutomationProperties.AutomationId="project.selected-results-radio" AutomationProperties.Name="Selected results" />
                             </RadioButtons>
                             <CheckBox x:Name="Result1Check" Content="Result 1: circle, 200 nails, 3000 lines"
                                       AutomationProperties.Name="Include Result 1"
-                                      IsChecked="True" IsEnabled="False" />
+                                      IsChecked="True" IsEnabled="False"
+                                      AutomationProperties.AutomationId="project.result1-check" />
                         </StackPanel>
                     </StackPanel>
                 </Expander>
