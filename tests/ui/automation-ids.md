@@ -462,6 +462,16 @@ Source: `ui/modern/windows-winui3/Session/UnsavedPrompt.cs`. The ContentDialog s
 | Button (secondary) "Discard" | `unsaved.discard` | Button | Discard |
 | Button (close) "Cancel" | `unsaved.cancel` | Button | Cancel |
 
+## Dependents dialog (`dependents.`)
+
+Source: `ui/modern/windows-winui3/Session/DependentsDialog.cs`. The ContentDialog shown by `ProjectSession.EditWithDependentsAsync` before a change or a removal that would also remove the layouts and results that depend on the item (the backend decides: a change of a name, a label or `available_length_mm` removes nothing and shows no dialog). It lists the dependent layouts and results by name. The buttons are parts of the dialog template, named when the dialog opens. Cancel (or Escape) changes nothing; "Remove the results" runs the change with `confirm_dependents` set.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button (primary) "Remove the results" | `dependents.confirm-button` | Button | Remove the results |
+| Button (close) "Cancel" | `dependents.cancel-button` | Button | Cancel |
+| StackPanel of the items | `dependents.results-list` | Group | Results that will be removed |
+
 ## Progress dialog (`progress.`)
 
 Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml.cs`. The ContentDialog shown while an Open or a Validate a file lasts more than 400 ms (a quick one shows none). Its Cancel button is a part of the dialog template, named when the dialog opens; it stops the operation and the project is left as it was. Escape closes the dialog like Cancel. The bar is determinate when the backend gives a total.
@@ -471,4 +481,4 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml.cs`. The Cont
 | ProgressBar | `progress.operation-progress` | ProgressBar | Opening the file, or Validating the file |
 | Button (close) "Cancel" | `progress.cancel-button` | Button | Cancel |
 
-Total: 326 ids on 17 files.
+Total: 329 ids on 18 files.
