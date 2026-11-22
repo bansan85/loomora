@@ -1,4 +1,5 @@
 using System;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -39,6 +40,10 @@ public sealed partial class ImageEditorWindow : Window
     private bool _grabBottom;
     private Point _dragStart;
     private ImageEdit _dragEdit = ImageEdit.None;
+
+    // The cursor shape last set on the stage, so that the cursor object is created only when it changes.
+    private InputSystemCursorShape _cursorShape = InputSystemCursorShape.Arrow;
+    private bool _cursorSet;
 
     internal ImageEditorWindow(ImageEditorMode mode, string imageName, SupportRow? support, ImageEdit start,
         Action<ImageEdit> apply)
@@ -204,13 +209,18 @@ public sealed partial class ImageEditorWindow : Window
     {
         if (_mode != ImageEditorMode.Import)
             return;
-        if (!_dragging)
-            return;
         Point p = e.GetCurrentPoint(Stage).Position;
+        if (!_dragging)
+        {
+            EdgesAt(p, out bool left, out bool right, out bool top, out bool bottom);
+            SetCursor(CursorFor(left, right, top, bottom));
+            return;
+        }
 
         double dx = p.X - _dragStart.X;
         double dy = p.Y - _dragStart.Y;
         ImageEdit start = _dragEdit;
+        SetCursor(CursorFor(_grabLeft, _grabRight, _grabTop, _grabBottom));
         if (_resizing)
         {
             double frameLeft = start.FrameLeft;
@@ -240,6 +250,30 @@ public sealed partial class ImageEditorWindow : Window
             Apply(start with { PanX = start.PanX + dx, PanY = start.PanY + dy });
         }
         e.Handled = true;
+    }
+
+    // The resize cursor for the edges the pointer is on: a corner gets a diagonal one, an edge a straight one.
+    private static InputSystemCursorShape CursorFor(bool left, bool right, bool top, bool bottom)
+    {
+        if ((left && top) || (right && bottom))
+            return InputSystemCursorShape.SizeNorthwestSoutheast;
+        if ((right && top) || (left && bottom))
+            return InputSystemCursorShape.SizeNortheastSouthwest;
+        if (left || right)
+            return InputSystemCursorShape.SizeWestEast;
+        if (top || bottom)
+            return InputSystemCursorShape.SizeNorthSouth;
+        return InputSystemCursorShape.Arrow;
+    }
+
+    // Sets the stage cursor only when its shape changes.
+    private void SetCursor(InputSystemCursorShape shape)
+    {
+        if (_cursorSet && shape == _cursorShape)
+            return;
+        _cursorShape = shape;
+        _cursorSet = true;
+        Stage.StageCursor = InputSystemCursor.Create(shape);
     }
 
     private void Stage_PointerReleased(object sender, PointerRoutedEventArgs e)
