@@ -16,6 +16,9 @@ public sealed partial class ComputePage : Page
     // Edit of the image for this job only. It resets when the image or the layout changes.
     private ImageEdit _jobEdit = ImageEdit.None;
 
+    // Regularisation lambda: its spin step is the SmallChange of the field (0.01), redone in decimal (see SpinStep).
+    private readonly SpinStep _lambdaStep = new SpinStep(0.01m, 0.1);
+
     public ComputePage()
     {
         InitializeComponent();
@@ -198,6 +201,11 @@ public sealed partial class ComputePage : Page
         double total = double.IsNaN(LinesBox.Value) ? 0 : Math.Max(0, Math.Round(LinesBox.Value));
         LayerSlider.Maximum = total;
         LayerText.Text = "Layer " + Math.Round(LayerSlider.Value) + " of " + total + ", nothing is computed.";
+    }
+
+    private void Lambda_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        _lambdaStep.Changed(sender);
     }
 
     // Comparing shows the sequential and the interleaved previews side by side.

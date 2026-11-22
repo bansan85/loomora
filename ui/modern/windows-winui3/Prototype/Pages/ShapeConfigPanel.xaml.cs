@@ -12,9 +12,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
     private const string FreeSilhouette = "Free silhouette";
     private const double DefaultSize = 200;
 
-    // The last exponent value, to tell a spin step from a typed value. The step is the SmallChange of the field (0.1).
-    private const decimal ExponentStep = 0.1m;
-    private double _exponent = 1;
+    // Exponent m: its spin step is the SmallChange of the field (0.1), redone in decimal (see SpinStep).
+    private readonly SpinStep _exponentStep = new SpinStep(0.1m, 1);
 
     // True while SetSpec fills the fields: the change is then raised once, at the end.
     private bool _loading;
@@ -66,7 +65,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         CrescentBox.Value = d.CrescentPercent;
         OffsetBox.Value = d.OffsetPercent;
         CornerBox.Value = d.CornerPercent;
-        _exponent = d.Exponent;
+        _exponentStep.Set(d.Exponent);
         ExponentBox.Value = d.Exponent;
         _loading = false;
         Refresh();
@@ -87,30 +86,9 @@ internal sealed partial class ShapeConfigPanel : UserControl
         Refresh();
     }
 
-    // The spin buttons add the step as a single-precision number: 1 + (float)0.1 gives 1.100000001490116. A spin
-    // step is redone in decimal arithmetic (1.1 + 0.1 = 1.2); a typed value is kept as it is.
     private void Exponent_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        double value = sender.Value;
-        if (double.IsNaN(value))
-        {
-            Refresh();
-            return;
-        }
-
-        double step = (float)ExponentStep;
-        double delta = value - _exponent;
-        if (Math.Abs(Math.Abs(delta) - step) < 1e-12)
-        {
-            decimal next = (decimal)_exponent + (delta > 0 ? ExponentStep : -ExponentStep);
-            _exponent = (double)next;
-            sender.Value = _exponent;
-            // Setting the value here does not raise ValueChanged again, so the change is raised now.
-            Refresh();
-            return;
-        }
-
-        _exponent = value;
+        _exponentStep.Changed(sender);
         Refresh();
     }
 

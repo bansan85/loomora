@@ -17,7 +17,9 @@
             <RadioButtons x:Name="LocationRadios" Header="Computation runs on" SelectedIndex="0"
                           AutomationProperties.Name="Computation location">
                 <RadioButton Content="This device" AutomationProperties.Name="This device" />
-                <RadioButton Content="A remote server" AutomationProperties.Name="A remote server" />
+                <!-- Planned for a later version: disabled, with the remote settings below kept hidden. -->
+                <RadioButton Content="A remote server" IsEnabled="False" AutomationProperties.Name="A remote server"
+                             AutomationProperties.HelpText="Planned for a later version." />
             </RadioButtons>
 
             <!-- Only a remote server takes an address and a connection. -->

@@ -14,8 +14,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Canvas Width="48" Height="48">
-                    <Polygon Points="{Binding Outline}" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                             StrokeThickness="1.5" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                    <Path Data="{Binding Thumbnail}" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
                 </Canvas>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />

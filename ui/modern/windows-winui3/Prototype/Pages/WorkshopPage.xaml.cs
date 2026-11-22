@@ -225,10 +225,13 @@ public sealed partial class WorkshopPage : Page
 
         NailRow current = WorkshopSample.NailById(NailAt(_step));
         NailRow previous = WorkshopSample.NailById(NailAt(_step - 1));
+        NailRow next = WorkshopSample.NailById(NailAt(_step + 1));
         WholePicture.Current = current;
         WholePicture.Previous = previous;
+        WholePicture.Next = next;
         ZoomPicture.Current = current;
         ZoomPicture.Previous = previous;
+        ZoomPicture.Next = next;
         ZoomCaption.Text = "Zoom on nail " + NailAt(_step);
         StepProgress.Maximum = _path.Steps;
         StepProgress.Value = _step;
