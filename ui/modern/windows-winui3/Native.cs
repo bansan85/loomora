@@ -479,4 +479,42 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "loomora_image_detect")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int ImageDetect(byte* rgba, int width, int height, out int type, out int mode);
+
+    // ---- Nail table import and validation (loomora_nails.h, spec 004) ---------------------------
+    internal const int NailsCsv = 1;
+    internal const int NailsTsv = 2;
+    internal const int NailsJson = 3;
+    internal const int NailsSvg = 4;
+    internal const int NailsDxf = 5;
+
+    // Returns 0 (list holds the nails), LOOMORA_ERR_INVALID_ITEM (report lists the errors with their line
+    // numbers, no nail is returned) or another negative code. Free the list with NailListFree, the report
+    // with ReportFree.
+    [LibraryImport(Library, EntryPoint = "loomora_nails_import")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int NailsImport(int format, byte* data, nuint length,
+                                            [MarshalAs(UnmanagedType.LPUTF8Str)] string? frameJson,
+                                            out nint list, out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nails_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int NailsValidate(LoomoraNail* nails, nuint count,
+                                              [MarshalAs(UnmanagedType.LPUTF8Str)] string? frameJson,
+                                              double minDistance, out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nail_list_count")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long NailListCount(nint list);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nail_list_read")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long NailListRead(nint list, ulong first, nuint count, LoomoraNail* output);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nail_list_label")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long NailListLabel(nint list, ulong index, byte* buffer, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nail_list_free")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial void NailListFree(nint list);
 }

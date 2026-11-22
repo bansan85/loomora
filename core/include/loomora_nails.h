@@ -1,12 +1,87 @@
-/* Loomora backend: public C API, nail list import and export functions of the functional UI (spec 004). Empty until the story tasks fill it.
-   Included at the end of loomora.h; do not include it first (it relies on LOOMORA_API and the
-   LOOMORA_ERR_* codes defined there). Valid as C89 and C++98. */
+/* Loomora backend: public C API, nail list functions of the functional UI (spec 004): import and
+   validation (the export side is added by its own task).
+   Included at the end of loomora.h; do not include it first (it relies on LOOMORA_API, the
+   LOOMORA_ERR_* codes and the loomora_nail and loomora_report types defined there). Valid as C89
+   and C++98.
+
+   The import reads a caller buffer (the UI reads the file; the library never opens a path), so a
+   100,000-row table is parsed without a copy into managed memory: the result is an opaque list the
+   caller reads back in blocks, as it reads the nails of a layout. Coordinates and diameters are in
+   millimetres, the origin is the centre of the frame (as in nails.json). */
 #ifndef LOOMORA_NAILS_H
 #define LOOMORA_NAILS_H
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+/* Formats of loomora_nails_import.
+   CSV (comma) and TSV (tab): a header line, then one nail per line. Header columns (case
+   insensitive, any order): x (or x_mm) and y (or y_mm) are required; id, label, diameter (or
+   diameter_mm) and kind are optional; other columns are ignored. CSV fields may be quoted ("" is a
+   quote). A missing id column numbers the nails 0, 1, 2 in file order.
+   JSON: an array of objects, or an object with a "nails" array (the nails.json shape), members x, y
+   (required), id, label, diameter, kind. SVG: one nail per <circle> (cx, cy, optional r = half the
+   diameter, optional id "nail-<n>", data-label, data-kind); user units are millimetres, a transform
+   is refused. DXF (ASCII): one nail per POINT or CIRCLE of the ENTITIES section (group codes 10, 20,
+   and 40 = radius); the layer names boundary, exclusion_boundary and interior set the kind; the
+   application data "LOOMORA" (1001) with an integer (1071) and a string (1000) carry the id and
+   the label; $INSUNITS other than unitless or millimetres is refused. */
+#define LOOMORA_NAILS_CSV 1
+#define LOOMORA_NAILS_TSV 2
+#define LOOMORA_NAILS_JSON 3
+#define LOOMORA_NAILS_SVG 4
+#define LOOMORA_NAILS_DXF 5
+
+/* Opaque list of imported nails, freed with loomora_nail_list_free. */
+typedef struct loomora_nail_list loomora_nail_list;
+
+/* Imports `len` bytes at `data` (UTF-8, a leading byte order mark is skipped) as `format`.
+   `frame_json` (may be NULL: no frame check) is the text of a frame.json; the nails must lie inside
+   its outline polyline (or inside its width_mm x height_mm rectangle centred on the origin when
+   there is no polyline); a point within 0.01 mm of the outline counts as inside. A nail without a
+   diameter gets 2 mm, without a kind "boundary" (loomora_nail.kind 1; "exclusion_boundary" is 2 and
+   "interior" is 3). A label is at most 64 bytes of UTF-8, kept byte for byte.
+   All or nothing: on success returns 0, *nails_out is the list (at least one nail) and *report (if
+   not NULL) holds the warnings; when any issue is an error returns LOOMORA_ERR_INVALID_ITEM,
+   *nails_out is NULL and *report lists the errors (at most 100, then the import stops). Free the
+   report with loomora_report_free. Returns LOOMORA_ERR_INVALID for a NULL nails_out, an unknown
+   format, a NULL data with len > 0 or a frame_json that is not a frame, LOOMORA_ERR_NO_MEMORY when
+   memory runs out.
+   Issues: severity 2 = error; text field 1 is the code, 2 the entry (empty), 3 the message, which
+   starts with "line <n>: "; item_id is the 1-based line number n (DXF: the line of the value the
+   error is about, or of the group code 0 of the entity when the entity as a whole is at fault). Codes: nails.empty (no nail), nails.syntax, nails.column (missing column or value,
+   wrong number of fields), nails.number (not a number), nails.not_finite (NaN, infinity or out of
+   range), nails.value (diameter, kind or label not allowed), nails.unit (a unit other than mm),
+   nails.encoding (not UTF-8), nails.duplicate_id, nails.outside_frame, nails.svg_transform,
+   nails.too_many_errors. */
+LOOMORA_API int32_t loomora_nails_import(int32_t format, const uint8_t *data, size_t len,
+                                         const char *frame_json, loomora_nail_list **nails_out,
+                                         loomora_report **report);
+
+/* Checks `count` nails. Errors: a coordinate or diameter that is not finite, a diameter not greater
+   than 0, a kind outside 1 to 3, a duplicate identifier, a nail outside the frame (`frame_json` as
+   above, may be NULL). Warning: two nails closer than `min_distance` mm (0 or less: not checked).
+   Returns 0 when there is no error (*report, if not NULL, holds the warnings) or
+   LOOMORA_ERR_INVALID_ITEM (*report lists the errors then the warnings); LOOMORA_ERR_INVALID for a
+   NULL nails with count > 0 or a frame_json that is not a frame. At most 100 issues of each
+   severity are listed. Issues: item_id is the identifier of the nail; codes nails.not_finite,
+   nails.value, nails.duplicate_id, nails.outside_frame, nails.min_distance. */
+LOOMORA_API int32_t loomora_nails_validate(const loomora_nail *nails, size_t count,
+                                           const char *frame_json, double min_distance,
+                                           loomora_report **report);
+
+/* Reading an imported list. */
+LOOMORA_API int64_t loomora_nail_list_count(const loomora_nail_list *list);
+/* Copies `count` nails from `first` into out (fewer at the end) and returns the number written, or
+   a negative error. Bit 1 of flags is set when the nail has a label. */
+LOOMORA_API int64_t loomora_nail_list_read(const loomora_nail_list *list, uint64_t first,
+                                           size_t count, loomora_nail *out);
+/* The label of the nail at `index` (UTF-8, no NUL): the length needed, 0 when it has none; bytes are
+   written only when cap is at least that length. */
+LOOMORA_API int64_t loomora_nail_list_label(const loomora_nail_list *list, uint64_t index,
+                                            uint8_t *buf, size_t cap);
+LOOMORA_API void loomora_nail_list_free(loomora_nail_list *list);
 
 #ifdef __cplusplus
 }

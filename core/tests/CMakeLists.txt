@@ -144,6 +144,9 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     target_link_options(loomora_tests PRIVATE ${LOOMORA_SANITIZE_FLAGS})
   endif()
   add_test(NAME loomora_tests COMMAND loomora_tests)
+  # The nail table fixtures of nails_io/test_nails_import.cpp (spec 004, T050).
+  target_compile_definitions(loomora_tests PRIVATE
+    NAILS_IO_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/nails_io/fixtures")
 else()
   message(STATUS "Catch2 submodule not checked out (git submodule update --init): "
                  "loomora_tests is not defined")

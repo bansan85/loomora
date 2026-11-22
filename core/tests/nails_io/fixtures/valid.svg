@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 300 300">
+  <circle id="nail-0" cx="100" cy="0" r="1" data-label="East" data-kind="boundary"/>
+  <circle id="nail-1" cx="0" cy="100" r="1.5" data-label="Zoë" data-kind="interior"/>
+  <circle id="nail-2" cx="-100.5" cy="0" r="1" data-label="日本" data-kind="boundary"/>
+  <circle id="nail-3" cx="0" cy="-100" r="1.25" data-kind="exclusion_boundary"/>
+</svg>
