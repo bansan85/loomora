@@ -13,7 +13,10 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class ProjectPage : Page
 {
-    private const string SaveAsHelp = "Saves a copy of the project with the profile and results set in the options below.";
+    private const string SaveAsHelp = "Saves the project to a file of your choice, which becomes its file.";
+    private const string ExportHelp = "Writes a copy of the saved project to a file of your choice, with the options above.";
+    private const string FullDisabledHelp = "A light project has no sources or processing data, so it can only be " +
+                                            "exported with the light profile.";
     private const string ValidateHelp = "Checks a project file and shows its report without opening it.";
     private const string SaveHelp = "Writes the changes to the project file; asks for a file name the first time.";
 
@@ -24,6 +27,16 @@ public sealed partial class ProjectPage : Page
     private string? _pendingTitle;
 
     private bool _validating;
+
+    // Export options: the profile the person chose (a light project always exports as light), whether only the
+    // checked results are exported, and the rows of the result list with the results the person checked.
+    private ExportProfile _profile = ExportProfile.Full;
+    private bool _selectedOnly;
+    private bool _exportSync;
+    private readonly HashSet<uint> _checkedResults = new HashSet<uint>();
+    private List<uint> _rowIds = new List<uint>();
+    private string? _rowsKey;
+    private string? _rowsProject;
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -74,6 +87,117 @@ public sealed partial class ProjectPage : Page
         string? saveAsReason = ProjectCommands.SaveAsDisabledReason();
         SaveAsButton.IsEnabled = saveAsReason == null;
         AutomationProperties.SetHelpText(SaveAsButton, saveAsReason ?? SaveAsHelp);
+
+        RefreshExport();
+    }
+
+    // The export options follow the open project: a light project cannot be exported as full (the radio is
+    // disabled with the reason), the result list is the one of the project, and Export is disabled with the
+    // reason while the project has no saved file, has unsaved changes or the session is busy.
+    private void RefreshExport()
+    {
+        bool light = Session.IsReadOnly;
+        FullRadio.IsEnabled = !light;
+        AutomationProperties.SetHelpText(FullRadio, light ? FullDisabledHelp : string.Empty);
+        int wanted = light || _profile == ExportProfile.Light ? 1 : 0;
+        if (ProfileGroup.SelectedIndex != wanted)
+        {
+            _exportSync = true;
+            try
+            {
+                ProfileGroup.SelectedIndex = wanted;
+            }
+            finally
+            {
+                _exportSync = false;
+            }
+        }
+
+        RefreshResultRows();
+
+        string? reason = ProjectCommands.ExportDisabledReason();
+        ExportButton.IsEnabled = reason == null;
+        AutomationProperties.SetHelpText(ExportButton, reason ?? ExportHelp);
+        ExportHint.Text = reason ?? string.Empty;
+    }
+
+    // One check box per result of the open project, with the id the matrix names it by in its automation id
+    // (project.result<N>-check) and the number of lines read through the reader. Rebuilt only when the project
+    // or its results change, so a check is kept while the person edits the title.
+    private void RefreshResultRows()
+    {
+        IReadOnlyList<uint> ids = Session.HasProject ? Session.Items(Native.KindResult) : Array.Empty<uint>();
+        string project = Session.HasProject ? Session.ProjectId ?? Session.Path ?? string.Empty : string.Empty;
+        string key = project + "|" + string.Join(",", ids);
+        if (key != _rowsKey)
+        {
+            _rowsKey = key;
+            if (project != _rowsProject)
+            {
+                _rowsProject = project;
+                _checkedResults.Clear();
+            }
+            _checkedResults.IntersectWith(ids);
+            _rowIds = ids.ToList();
+            ResultRows.Children.Clear();
+            foreach (uint id in _rowIds)
+                ResultRows.Children.Add(MakeResultRow(id));
+        }
+        ResultRows.Visibility = _selectedOnly && _rowIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoResultsText.Visibility = _selectedOnly && _rowIds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private CheckBox MakeResultRow(uint id)
+    {
+        string label = "Result " + id;
+        long lines = Session.ReaderHandle == 0 ? -1 : Native.ResultStepCount(Session.ReaderHandle, id);
+        string content = lines < 0 ? label : label + ": " + Count((int)Math.Min(lines, int.MaxValue), "line");
+        var box = new CheckBox { Content = content, IsChecked = _checkedResults.Contains(id) };
+        AutomationProperties.SetName(box, "Include " + label);
+        AutomationProperties.SetAutomationId(box, "project.result" + id + "-check");
+        box.Checked += (sender, e) => _checkedResults.Add(id);
+        box.Unchecked += (sender, e) => _checkedResults.Remove(id);
+        return box;
+    }
+
+    private void FullProfile_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_exportSync)
+            _profile = ExportProfile.Full;
+    }
+
+    private void LightProfile_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_exportSync)
+            _profile = ExportProfile.Light;
+    }
+
+    // Export: the destination picker, then the session export with the profile and the results of the options.
+    // Selected results with no result checked goes to the session as an empty list, which it refuses (the message
+    // is shown in the notice bar like any other refusal). The warnings of a successful export are listed in the
+    // report area.
+    private async void Export_Click(object sender, RoutedEventArgs e)
+    {
+        ExportProfile profile = Session.IsReadOnly ? ExportProfile.Light : _profile;
+        IReadOnlyList<uint>? ids = _selectedOnly ? _rowIds.Where(_checkedResults.Contains).ToList() : null;
+        ProjectCommands.ExportRun? run = await ProjectCommands.ExportAsync(profile, ids);
+        if (run != null && run.Result.Succeeded)
+            ShowExportReport(run);
+    }
+
+    // The report area after a successful export: where it went and with what, and the backend warnings.
+    private void ShowExportReport(ProjectCommands.ExportRun run)
+    {
+        List<string> warnings = run.Result.Issues.Where(issue => !issue.IsError).Select(IssueText).ToList();
+        ReportTitle.Text = "Export report";
+        ReportSource.Text = "Export to \"" + Path.GetFileName(run.Path) + "\" with the " +
+                            (run.Profile == ExportProfile.Light ? "light" : "full") + " profile and " +
+                            Count(run.ResultCount, "result") + ": no error, " + Count(warnings.Count, "warning") + ".";
+        FillList(ErrorsList, ErrorsNone, new List<string>());
+        FillList(WarningsList, WarningsNone, warnings);
+        FillList(NotesList, NotesNone, new List<string>());
+        ReportPanel.Visibility = Visibility.Visible;
+        ReportPanel.StartBringIntoView();
     }
 
     // Puts the session title in the box without it counting as an edit of the person.
@@ -210,6 +334,7 @@ public sealed partial class ProjectPage : Page
             ReportPanel.Visibility = Visibility.Collapsed;
             return;
         }
+        ReportTitle.Text = "Validation report";
         List<string> errors = report.Issues.Where(issue => issue.IsError).Select(IssueText).ToList();
         if (!report.Succeeded && errors.Count == 0 && report.Reason.Length > 0)
             errors.Add(report.Reason);
@@ -294,12 +419,14 @@ public sealed partial class ProjectPage : Page
 
     private void AllResults_Checked(object sender, RoutedEventArgs e)
     {
-        Result1Check.IsEnabled = false;
+        _selectedOnly = false;
+        RefreshResultRows();
     }
 
     private void SelectedResults_Checked(object sender, RoutedEventArgs e)
     {
-        Result1Check.IsEnabled = true;
+        _selectedOnly = true;
+        RefreshResultRows();
     }
 
 }
