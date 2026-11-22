@@ -11,10 +11,25 @@ internal static class AppData
 {
     private static string? root;
 
-    // Default: %LOCALAPPDATA%\Loomora. Tests (--ui-test) set a private work directory.
+    // Set by the UI test runner for every instance of a run: the folder to use as the data folder, and
+    // the base of the single-instance key (Program.cs), so a test run never meets a real session.
+    internal const string TestFolderVariable = "LOOMORA_UI_TEST_APPDATA";
+
+    // The folder of the test run, or null when the variable is not set (normal behaviour).
+    internal static string? TestFolder
+    {
+        get
+        {
+            string? folder = Environment.GetEnvironmentVariable(TestFolderVariable);
+            return string.IsNullOrEmpty(folder) ? null : folder;
+        }
+    }
+
+    // Default: %LOCALAPPDATA%\Loomora, or the folder of LOOMORA_UI_TEST_APPDATA when it is set.
+    // Tests (--ui-test) may also set a private work directory.
     public static string Root
     {
-        get => root ??= Path.Combine(
+        get => root ??= TestFolder ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Loomora");
         set => root = value;
     }
