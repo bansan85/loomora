@@ -1,0 +1,594 @@
+// T069 (spec 004, User Story 5): the exports of a stored result, `exports.*`, through the PUBLIC C API only.
+//
+// Every instruction and machine file is read back by the parser of this file and compared with the stored
+// sequence of the result (loomora_result_read_steps), its spools (the result item) and the labels of its layout
+// (loomora_layout_nail_label), step by step: nail id, label, spool, rotation, type and level, in weaving order.
+// The PDF template is checked by tools/pdf_check.py (standard library, independent of the library).
+//
+// The grammars below are the ones these tests fix for the writers of core/src/exports/ (T073 to T075). A file
+// that does not follow them fails here.
+//
+//   Text list (loomora_export_instructions, kTextList): one line per step, "key=value" fields separated by
+//       spaces: step=1 nail=12 label=L12 spool=2 dir=CW type=start level=0   (label=- when the nail has none)
+//   CSV list (loomora_export_instructions, kCsvList): a header line, then one row per step; the columns are
+//       found by their names: step,nail,label,spool,dir,type,level   (empty label when the nail has none)
+//   Weaving G-code (loomora_export_machine, kGcode): the same key=value fields in a line of each step (a line
+//       holding a "step=" token); the motion words of the other lines are not checked.
+//   Structured SVG (loomora_export_machine, kSvg): the same key=value fields in an XML comment of each step
+//       (a line holding a "step=" token).
+//   Machine JSON (loomora_export_machine, kJson): an array; element k is step k+1, with the members step,
+//       from_nail, from_side, to_nail, to_side, spool_id, type, level and label (null when none). from_nail and
+//       from_side are the nail and the rotation of the previous record of the same spool, null for the first
+//       record of a spool. The members of requirements §8.3 are all there; type and label are added.
+//   Machine CSV (loomora_export_machine, kMachineCsv): a header naming the members of the machine JSON, then
+//       one row per step; an empty from_nail, from_side or label cell is null (none).
+//
+//   spool: the spool identifier (not its index in the selection of the result); dir and side: CW or CCW
+//   (rotation 0 or 1); type: segment (0), start (1) or end (2); label: the layout label of the nail, "" when none.
+//
+// Format selectors: the values below are fixed by these tests for T074 and T075; they are not in the header.
+//
+// PDF template (loomora_export_pdf_template): the options fix a 1:1 scale, A4, a 5 mm overlap, no glue margin
+// and registration marks. The drawing is the 200 nails of the layout with their 2 mm diameters: a 402 mm square.
+// Each tile advances by the page side minus the overlap, so A4 needs ceil((402 - 5) / (210 - 5)) = 2 tiles
+// across and ceil((402 - 5) / (297 - 5)) = 2 tiles down, in either orientation: 4 pages.
+#include <catch2/catch.hpp>
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include <rapidjson/document.h>
+
+#include "../../include/loomora.h"
+#include "../basic_project.hpp"
+#include "../format/fs_test_util.hpp"
+
+// The PDF checker: the Python of the build and tools/pdf_check.py (core/tests/CMakeLists.txt).
+#ifndef EXPORTS_PYTHON
+#define EXPORTS_PYTHON "python"
+#endif
+#ifndef EXPORTS_PDF_CHECK
+#define EXPORTS_PDF_CHECK "tools/pdf_check.py"
+#endif
+
+// The export calls of loomora_export.h (contracts/c-api-additions.md). They are declared here until the header
+// carries them (T073): this file is the first client of these signatures, and it links once
+// core/src/c_api_export.cpp defines them.
+extern "C" {
+LOOMORA_API int32_t loomora_export_pdf_template(const loomora_project *p, uint32_t result, const char *options_json,
+                                                loomora_sink_fn sink, void *user, loomora_progress_fn cb);
+LOOMORA_API int32_t loomora_export_instructions(const loomora_project *p, uint32_t result, int32_t format,
+                                                const char *options_json, loomora_sink_fn sink, void *user,
+                                                loomora_progress_fn cb);
+LOOMORA_API int32_t loomora_export_machine(const loomora_project *p, uint32_t result, int32_t format,
+                                           const char *options_json, loomora_sink_fn sink, void *user,
+                                           loomora_progress_fn cb);
+}
+
+namespace {
+
+typedef basic_project::Bytes Bytes;
+
+// Format selectors (see the comment at the top of the file).
+const int32_t kTextList = 1;   // loomora_export_instructions: text list
+const int32_t kCsvList = 2;    // loomora_export_instructions: CSV list
+const int32_t kGcode = 1;      // loomora_export_machine: weaving G-code
+const int32_t kSvg = 2;        // loomora_export_machine: structured SVG
+const int32_t kJson = 3;       // loomora_export_machine: machine JSON
+const int32_t kMachineCsv = 4; // loomora_export_machine: machine CSV
+
+const uint32_t kSpools = 3;
+const uint32_t kSpoolIds[kSpools] = {2, 3, 1}; // the spool selection of the result, in this order
+const uint32_t kSteps = 90;
+const uint64_t kBigSteps = 5000000;
+const size_t kMaxChunk = static_cast<size_t>(1) << 20; // a sink piece above 1 MiB would mean a buffered file
+
+// One record of a sequence, as the export states it (or as the stored sequence gives it).
+struct Rec {
+    unsigned long step;
+    unsigned long nail;
+    std::string label;
+    unsigned long spool;
+    std::string dir;
+    std::string type;
+    unsigned long level;
+    bool has_from;
+    unsigned long from_nail;
+    std::string from_dir;
+
+    Rec() : step(0), nail(0), spool(0), level(0), has_from(false), from_nail(0) {}
+};
+
+int32_t collect(void *user, const uint8_t *data, size_t len) {
+    Bytes *out = static_cast<Bytes *>(user);
+    out->insert(out->end(), data, data + len);
+    return 0;
+}
+
+std::string as_text(const Bytes &bytes) { return std::string(bytes.begin(), bytes.end()); }
+
+std::string label_of(uint32_t nail) { return nail % 5 == 0 ? "L" + std::to_string(nail) : std::string(); }
+
+std::string dir_name(uint8_t rotation) { return rotation != 0 ? "CCW" : "CW"; }
+
+std::string type_name(uint8_t type) { return type == 0 ? "segment" : type == 1 ? "start" : "end"; }
+
+unsigned long number(const std::string &text) {
+    REQUIRE(!text.empty());
+    REQUIRE(text.find_first_not_of("0123456789") == std::string::npos);
+    return std::strtoul(text.c_str(), nullptr, 10);
+}
+
+// The steps of the project as the stored sequence gives them: 2 spools with ids 1 to 3, 200 nails, a result
+// with levels. Steps 1 to 3 are the starts of the three spools, steps N-2 to N the ends; the others go round.
+std::vector<loomora_step> make_steps(uint32_t count) {
+    std::vector<loomora_step> list(count);
+    for (uint32_t i = 0; i < count; ++i) {
+        loomora_step s = loomora_step();
+        const bool first = i < kSpools;
+        const bool last = i >= count - kSpools;
+        s.spool_index = first ? i : last ? i - (count - kSpools) : (i * 5u + 1u) % kSpools;
+        s.nail = (i * 7u + s.spool_index * 13u) % basic_project::kNailCount;
+        s.rotation = static_cast<std::uint8_t>(i & 1u);
+        s.type = static_cast<std::uint8_t>(first ? 1 : last ? 2 : 0);
+        s.level = static_cast<std::uint8_t>(i % 3u);
+        list[i] = s;
+    }
+    return list;
+}
+
+struct Fixture {
+    uint32_t layout;
+    uint32_t result;
+
+    Fixture() : layout(0), result(0) {}
+};
+
+int32_t add_steps_result(loomora_editor *e, uint32_t frame, uint32_t layout, uint32_t image, uint32_t count,
+                         uint32_t *id) {
+    std::string spools;
+    for (uint32_t k = 0; k < kSpools; ++k)
+        spools += std::string(k ? "," : "") + "{\"spool\":" + basic_project::num(kSpoolIds[k]) +
+                  ",\"length_mm\":" + basic_project::num(1000 + 10 * k) + "}";
+    const std::string json = "{\"name\":\"Path\",\"created_at\":\"" + std::string(basic_project::kResultCreatedAt) +
+                             "\",\"frame\":" + basic_project::num(frame) + ",\"layout\":" +
+                             basic_project::num(layout) + ",\"images\":[{\"image\":" + basic_project::num(image) +
+                             "}],\"spools\":[" + spools + "],\"levels\":true}";
+    const std::vector<loomora_step> list = make_steps(count);
+    const Bytes thumb = basic_project::make_png(4, 4, 200);
+    return loomora_editor_add_result(e, json.c_str(), &list[0], list.size(), &thumb[0], thumb.size(),
+                                     "{\"algorithm\":\"greedy\",\"seed\":1}", id);
+}
+
+// Builds the project (3 spools, one 2D frame with its layout of 200 nails and labels on the nails 0, 5, 10,
+// ..., one picture, one result of `steps` steps) and returns its saved bytes.
+Bytes build_and_save(uint32_t steps, Fixture *fx) {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e, "Exports") == 0);
+    REQUIRE(basic_project::add_spools(e, kSpools) == 0);
+    uint32_t frame = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &fx->layout) == 0);
+    for (uint32_t nail = 0; nail < basic_project::kNailCount; nail += 5)
+        REQUIRE(loomora_editor_layout_set_label(e, fx->layout, nail, label_of(nail).c_str()) == 0);
+    uint32_t image = 0;
+    REQUIRE(basic_project::add_image(e, &image) == 0);
+    REQUIRE(add_steps_result(e, frame, fx->layout, image, steps, &fx->result) == 0);
+    Bytes out;
+    loomora_report *report = nullptr;
+    REQUIRE(loomora_editor_save_stream(e, basic_project::kModifiedAt, 0, collect, &out, &report) == 0);
+    if (report != nullptr)
+        loomora_report_free(report);
+    loomora_editor_close(e);
+    return out;
+}
+
+// A saved project opened for use. The memory variant does not copy, so the bytes live as long as the handle.
+class Opened {
+  public:
+    explicit Opened(const Bytes &bytes) : data_(bytes), p_(nullptr) {
+        loomora_report *report = nullptr;
+        REQUIRE(loomora_project_open_memory(data_.data(), data_.size(), nullptr, nullptr, &p_, &report) == 0);
+        REQUIRE(p_ != nullptr);
+        if (report != nullptr)
+            loomora_report_free(report);
+    }
+    ~Opened() { loomora_project_close(p_); }
+    const loomora_project *get() const { return p_; }
+
+  private:
+    Opened(const Opened &);
+    Opened &operator=(const Opened &);
+    Bytes data_;
+    loomora_project *p_;
+};
+
+std::vector<loomora_step> stored_steps(const loomora_project *p, uint32_t result) {
+    const int64_t count = loomora_result_step_count(p, result);
+    REQUIRE(count > 0);
+    std::vector<loomora_step> steps(static_cast<size_t>(count));
+    REQUIRE(loomora_result_read_steps(p, result, 0, steps.size(), &steps[0]) == count);
+    return steps;
+}
+
+std::string stored_label(const loomora_project *p, uint32_t layout, uint32_t nail) {
+    uint8_t buf[256];
+    const int64_t n = loomora_layout_nail_label(p, layout, nail, buf, sizeof buf);
+    REQUIRE(n >= 0);
+    REQUIRE(n < static_cast<int64_t>(sizeof buf));
+    return std::string(buf, buf + n);
+}
+
+// The spool identifiers of the stored result, in the order of its selection (the result item, "spools").
+std::vector<uint32_t> stored_spool_ids(const loomora_project *p, uint32_t result) {
+    std::vector<uint8_t> buf(65536);
+    const int64_t n = loomora_project_item_json(p, LOOMORA_KIND_RESULT, result, &buf[0], buf.size());
+    REQUIRE(n > 0);
+    REQUIRE(static_cast<size_t>(n) <= buf.size());
+    const std::string text(buf.begin(), buf.begin() + n);
+    rapidjson::Document doc;
+    doc.Parse(text.c_str());
+    REQUIRE(!doc.HasParseError());
+    REQUIRE(doc.HasMember("spools"));
+    REQUIRE(doc["spools"].IsArray());
+    std::vector<uint32_t> ids;
+    for (rapidjson::SizeType i = 0; i < doc["spools"].Size(); ++i) {
+        REQUIRE(doc["spools"][i].HasMember("spool"));
+        ids.push_back(doc["spools"][i]["spool"].GetUint());
+    }
+    return ids;
+}
+
+// The sequence the stored result holds, with its labels and spool identifiers, step by step. The from fields are
+// the previous record of the same spool (machine formats only).
+std::vector<Rec> expected_sequence(const loomora_project *p, const Fixture &fx, const std::vector<loomora_step> &steps) {
+    const std::vector<uint32_t> spools = stored_spool_ids(p, fx.result);
+    std::vector<Rec> out;
+    std::map<uint32_t, size_t> previous; // spool index -> index of its last record
+    for (size_t i = 0; i < steps.size(); ++i) {
+        const loomora_step &s = steps[i];
+        Rec r;
+        r.step = i + 1;
+        r.nail = s.nail;
+        r.label = stored_label(p, fx.layout, s.nail);
+        r.spool = spools.at(s.spool_index);
+        r.dir = dir_name(s.rotation);
+        r.type = type_name(s.type);
+        r.level = s.level;
+        const std::map<uint32_t, size_t>::const_iterator it = previous.find(s.spool_index);
+        r.has_from = it != previous.end();
+        if (r.has_from) {
+            r.from_nail = steps[it->second].nail;
+            r.from_dir = dir_name(steps[it->second].rotation);
+        }
+        previous[s.spool_index] = i;
+        out.push_back(r);
+    }
+    return out;
+}
+
+// "key=value" tokens of a line; a token without '=' is ignored.
+std::map<std::string, std::string> key_values(const std::string &line) {
+    std::map<std::string, std::string> out;
+    std::istringstream words(line);
+    std::string word;
+    while (words >> word) {
+        const size_t eq = word.find('=');
+        if (eq != std::string::npos)
+            out[word.substr(0, eq)] = word.substr(eq + 1);
+    }
+    return out;
+}
+
+std::string field(const std::map<std::string, std::string> &kv, const std::string &key) {
+    const std::map<std::string, std::string>::const_iterator it = kv.find(key);
+    REQUIRE(it != kv.end());
+    return it->second;
+}
+
+Rec rec_from_kv(const std::map<std::string, std::string> &kv) {
+    Rec r;
+    r.step = number(field(kv, "step"));
+    r.nail = number(field(kv, "nail"));
+    r.label = field(kv, "label") == "-" ? std::string() : field(kv, "label");
+    r.spool = number(field(kv, "spool"));
+    r.dir = field(kv, "dir");
+    r.type = field(kv, "type");
+    r.level = number(field(kv, "level"));
+    return r;
+}
+
+// Text list, G-code and structured SVG: every line holding a "step=" token is one record, in file order.
+std::vector<Rec> records_in_lines(const std::string &text) {
+    std::vector<Rec> out;
+    std::istringstream lines(text);
+    std::string line;
+    while (std::getline(lines, line)) {
+        const std::map<std::string, std::string> kv = key_values(line);
+        if (kv.count("step") != 0)
+            out.push_back(rec_from_kv(kv));
+    }
+    return out;
+}
+
+std::vector<std::string> split_commas(const std::string &line) {
+    std::vector<std::string> cells;
+    size_t start = 0;
+    for (;;) {
+        const size_t comma = line.find(',', start);
+        if (comma == std::string::npos) {
+            cells.push_back(line.substr(start));
+            break;
+        }
+        cells.push_back(line.substr(start, comma - start));
+        start = comma + 1;
+    }
+    return cells;
+}
+
+// A CSV text: the header names give the columns, every other line is a row.
+struct Table {
+    std::map<std::string, size_t> column;
+    std::vector<std::vector<std::string> > rows;
+};
+
+Table read_table(const std::string &text) {
+    Table t;
+    std::istringstream lines(text);
+    std::string line;
+    bool header = true;
+    while (std::getline(lines, line)) {
+        if (!line.empty() && line[line.size() - 1] == '\r')
+            line.erase(line.size() - 1);
+        if (line.empty())
+            continue;
+        const std::vector<std::string> cells = split_commas(line);
+        if (header) {
+            for (size_t i = 0; i < cells.size(); ++i)
+                t.column[cells[i]] = i;
+            header = false;
+        } else {
+            REQUIRE(cells.size() == t.column.size());
+            t.rows.push_back(cells);
+        }
+    }
+    REQUIRE(!header);
+    return t;
+}
+
+std::string cell(const Table &t, const std::vector<std::string> &row, const std::string &name) {
+    const std::map<std::string, size_t>::const_iterator it = t.column.find(name);
+    REQUIRE(it != t.column.end());
+    return row[it->second];
+}
+
+std::vector<Rec> records_from_csv_list(const Table &t) {
+    std::vector<Rec> out;
+    for (size_t i = 0; i < t.rows.size(); ++i) {
+        const std::vector<std::string> &row = t.rows[i];
+        Rec r;
+        r.step = number(cell(t, row, "step"));
+        r.nail = number(cell(t, row, "nail"));
+        r.label = cell(t, row, "label");
+        r.spool = number(cell(t, row, "spool"));
+        r.dir = cell(t, row, "dir");
+        r.type = cell(t, row, "type");
+        r.level = number(cell(t, row, "level"));
+        out.push_back(r);
+    }
+    return out;
+}
+
+std::vector<Rec> records_from_machine_csv(const Table &t) {
+    std::vector<Rec> out;
+    for (size_t i = 0; i < t.rows.size(); ++i) {
+        const std::vector<std::string> &row = t.rows[i];
+        Rec r;
+        r.step = number(cell(t, row, "step"));
+        r.nail = number(cell(t, row, "to_nail"));
+        r.label = cell(t, row, "label");
+        r.spool = number(cell(t, row, "spool_id"));
+        r.dir = cell(t, row, "to_side");
+        r.type = cell(t, row, "type");
+        r.level = number(cell(t, row, "level"));
+        const std::string from = cell(t, row, "from_nail");
+        r.has_from = !from.empty();
+        if (r.has_from) {
+            r.from_nail = number(from);
+            r.from_dir = cell(t, row, "from_side");
+        }
+        out.push_back(r);
+    }
+    return out;
+}
+
+std::string member_string(const rapidjson::Value &v, const char *name) {
+    REQUIRE(v.HasMember(name));
+    if (v[name].IsNull())
+        return std::string();
+    REQUIRE(v[name].IsString());
+    return v[name].GetString();
+}
+
+unsigned long member_uint(const rapidjson::Value &v, const char *name) {
+    REQUIRE(v.HasMember(name));
+    REQUIRE(v[name].IsUint64());
+    return static_cast<unsigned long>(v[name].GetUint64());
+}
+
+std::vector<Rec> records_from_machine_json(const std::string &text) {
+    rapidjson::Document doc;
+    doc.Parse(text.c_str());
+    REQUIRE(!doc.HasParseError());
+    REQUIRE(doc.IsArray());
+    std::vector<Rec> out;
+    for (rapidjson::SizeType i = 0; i < doc.Size(); ++i) {
+        const rapidjson::Value &v = doc[i];
+        REQUIRE(v.IsObject());
+        Rec r;
+        r.step = member_uint(v, "step");
+        r.nail = member_uint(v, "to_nail");
+        r.label = member_string(v, "label");
+        r.spool = member_uint(v, "spool_id");
+        r.dir = member_string(v, "to_side");
+        r.type = member_string(v, "type");
+        r.level = member_uint(v, "level");
+        REQUIRE(v.HasMember("from_nail"));
+        r.has_from = !v["from_nail"].IsNull();
+        if (r.has_from) {
+            r.from_nail = member_uint(v, "from_nail");
+            r.from_dir = member_string(v, "from_side");
+        }
+        out.push_back(r);
+    }
+    return out;
+}
+
+// machine: the from fields are compared too (they are part of the machine formats).
+bool same(const Rec &want, const Rec &got, bool machine) {
+    if (want.step != got.step || want.nail != got.nail || want.label != got.label || want.spool != got.spool ||
+        want.dir != got.dir || want.type != got.type || want.level != got.level)
+        return false;
+    if (!machine)
+        return true;
+    if (want.has_from != got.has_from)
+        return false;
+    return !want.has_from || (want.from_nail == got.from_nail && want.from_dir == got.from_dir);
+}
+
+std::string describe(const Rec &r) {
+    std::ostringstream out;
+    out << "step " << r.step << " nail " << r.nail << " label '" << r.label << "' spool " << r.spool << " dir "
+        << r.dir << " type " << r.type << " level " << r.level;
+    if (r.has_from)
+        out << " from " << r.from_nail << " " << r.from_dir;
+    else
+        out << " from none";
+    return out.str();
+}
+
+// Compares the read-back records with the stored sequence, one step after the other: the first difference stops
+// the test and is printed with the expected and the read record.
+void check_sequence(const std::vector<Rec> &want, const std::vector<Rec> &got, bool machine) {
+    REQUIRE(want.size() == kSteps);
+    REQUIRE(got.size() == want.size());
+    for (size_t k = 0; k < want.size(); ++k) {
+        INFO("expected " << describe(want[k]) << "\n     read " << describe(got[k]));
+        REQUIRE(same(want[k], got[k], machine));
+    }
+}
+
+struct CountingSink {
+    uint64_t bytes;
+    uint64_t calls;
+    uint64_t newlines;
+    size_t max_chunk;
+
+    CountingSink() : bytes(0), calls(0), newlines(0), max_chunk(0) {}
+};
+
+int32_t count_sink(void *user, const uint8_t *data, size_t len) {
+    CountingSink *s = static_cast<CountingSink *>(user);
+    s->bytes += len;
+    s->calls += 1;
+    if (len > s->max_chunk)
+        s->max_chunk = len;
+    for (size_t i = 0; i < len; ++i) {
+        if (data[i] == '\n')
+            s->newlines += 1;
+    }
+    return 0;
+}
+
+} // namespace
+
+TEST_CASE("exports.text_list_matches_sequence", "[exports]") {
+    Fixture fx;
+    Opened project(build_and_save(kSteps, &fx));
+    const std::vector<Rec> want = expected_sequence(project.get(), fx, stored_steps(project.get(), fx.result));
+    Bytes out;
+    REQUIRE(loomora_export_instructions(project.get(), fx.result, kTextList, "{}", collect, &out, nullptr) == 0);
+    check_sequence(want, records_in_lines(as_text(out)), false);
+}
+
+TEST_CASE("exports.csv_list_matches_sequence", "[exports]") {
+    Fixture fx;
+    Opened project(build_and_save(kSteps, &fx));
+    const std::vector<Rec> want = expected_sequence(project.get(), fx, stored_steps(project.get(), fx.result));
+    Bytes out;
+    REQUIRE(loomora_export_instructions(project.get(), fx.result, kCsvList, "{}", collect, &out, nullptr) == 0);
+    check_sequence(want, records_from_csv_list(read_table(as_text(out))), false);
+}
+
+TEST_CASE("exports.gcode_matches_sequence", "[exports]") {
+    Fixture fx;
+    Opened project(build_and_save(kSteps, &fx));
+    const std::vector<Rec> want = expected_sequence(project.get(), fx, stored_steps(project.get(), fx.result));
+    Bytes out;
+    REQUIRE(loomora_export_machine(project.get(), fx.result, kGcode, "{}", collect, &out, nullptr) == 0);
+    check_sequence(want, records_in_lines(as_text(out)), false);
+}
+
+TEST_CASE("exports.svg_matches_sequence", "[exports]") {
+    Fixture fx;
+    Opened project(build_and_save(kSteps, &fx));
+    const std::vector<Rec> want = expected_sequence(project.get(), fx, stored_steps(project.get(), fx.result));
+    Bytes out;
+    REQUIRE(loomora_export_machine(project.get(), fx.result, kSvg, "{}", collect, &out, nullptr) == 0);
+    check_sequence(want, records_in_lines(as_text(out)), false);
+}
+
+TEST_CASE("exports.machine_json_matches_sequence", "[exports]") {
+    Fixture fx;
+    Opened project(build_and_save(kSteps, &fx));
+    const std::vector<Rec> want = expected_sequence(project.get(), fx, stored_steps(project.get(), fx.result));
+    Bytes out;
+    REQUIRE(loomora_export_machine(project.get(), fx.result, kJson, "{}", collect, &out, nullptr) == 0);
+    check_sequence(want, records_from_machine_json(as_text(out)), true);
+}
+
+TEST_CASE("exports.machine_csv_matches_sequence", "[exports]") {
+    Fixture fx;
+    Opened project(build_and_save(kSteps, &fx));
+    const std::vector<Rec> want = expected_sequence(project.get(), fx, stored_steps(project.get(), fx.result));
+    Bytes out;
+    REQUIRE(loomora_export_machine(project.get(), fx.result, kMachineCsv, "{}", collect, &out, nullptr) == 0);
+    check_sequence(want, records_from_machine_csv(read_table(as_text(out))), true);
+}
+
+TEST_CASE("exports.pdf_template_passes_pdf_check", "[exports]") {
+    Fixture fx;
+    Opened project(build_and_save(kSteps, &fx));
+    const char *options = "{\"page_size\":\"A4\",\"scale_percent\":100,\"enlarge\":false,\"overlap_mm\":5,"
+                          "\"margin_mm\":0,\"registration_marks\":true}";
+    Bytes pdf;
+    REQUIRE(loomora_export_pdf_template(project.get(), fx.result, options, collect, &pdf, nullptr) == 0);
+    REQUIRE(!pdf.empty());
+    const std::string path = "exports_pdf_" + std::to_string(fstest::process_id()) + ".pdf";
+    REQUIRE(fstest::write_file(path, pdf));
+    std::string cmd = std::string("\"") + EXPORTS_PYTHON + "\" \"" + EXPORTS_PDF_CHECK +
+                      "\" --pages 4 --page-size A4 --overlap-mm 5 --min-marks-per-page 1 \"" + path + "\"";
+#ifdef _WIN32
+    cmd = "\"" + cmd + "\""; // cmd.exe keeps the quotes of the program path
+#endif
+    INFO("pdf_check command: " << cmd);
+    CHECK(std::system(cmd.c_str()) == 0);
+    fstest::remove_file(path);
+}
+
+// The 5,000,000-step result goes to the sink in pieces: its output is never held in one buffer. The content of
+// every format is checked on the small results above (the same writers); here the count of lines is checked.
+TEST_CASE("exports.streams_5m_steps_in_bounded_chunks", "[exports]") {
+    Fixture fx;
+    Opened project(build_and_save(static_cast<uint32_t>(kBigSteps), &fx));
+    REQUIRE(loomora_result_step_count(project.get(), fx.result) == static_cast<int64_t>(kBigSteps));
+    CountingSink sink;
+    REQUIRE(loomora_export_machine(project.get(), fx.result, kMachineCsv, "{}", count_sink, &sink, nullptr) == 0);
+    CHECK(sink.newlines == kBigSteps + 1); // the header, then one line per step
+    CHECK(sink.max_chunk <= kMaxChunk);
+    CHECK(sink.calls > 1);
+}
