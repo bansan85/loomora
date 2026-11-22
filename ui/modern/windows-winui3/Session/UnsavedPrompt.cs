@@ -96,7 +96,7 @@ internal static class UnsavedPrompt
         return await session.SaveAsync(path);
     }
 
-    private static string SuggestedFileName(string title)
+    internal static string SuggestedFileName(string title)
     {
         string name = string.IsNullOrWhiteSpace(title) ? "Untitled project" : title.Trim();
         foreach (char invalid in Path.GetInvalidFileNameChars())
