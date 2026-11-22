@@ -17,20 +17,28 @@ Exit status: 0 all passed (skips allowed and counted), 1 a failure, 2 usage or n
 
 ## Scenario file
 
-JSON with `name`, `files` (inputs copied into the work directory: pictures, nail tables, `.loomora` references and corpus files) and `steps`. A step is one of:
+JSON with `name`, `files` (optional: fixtures) and `steps`; the runner ignores the descriptive keys `description` and `assumptions`. A step is one of:
 
 | Step | Effect |
 |---|---|
-| `{"go": "<page>"}` | select a navigation item (fails when the item is unavailable) |
+| `{"go": "<automation id>"}` | select a navigation item by its id as written in `tests/ui/automation-ids.md` (for example `shell.nav-project`, `shell.nav-images`); fails when the item is unavailable |
 | `{"set": "<automation id>", "value": v}` | type into a text box, choose in a combo box, toggle, select a radio |
 | `{"invoke": "<automation id>"}` | press a button through its invoke peer; fails if disabled |
-| `{"pick": "<path>"}` | answer the next file or folder picker with this path |
-| `{"answer": "<dialog button>"}` | answer the next dialog |
-| `{"expect": "<automation id>", "value": v}` | read the control back and compare |
+| `{"expect": "<automation id>", "value": v}` | read the control back and compare; on an InfoBar the value read is its Message text (`"contains": "<text>"` instead of `value` compares a part of the text) |
 | `{"expect_disabled": "<automation id>", "reason": "..."}` | disabled, named, reason in the help text, and an invoke is refused |
+| `{"pick": "<path>"}` | answer the next file or folder picker with this path, relative to the work directory |
+| `{"answer": "<dialog button>"}` | answer the next dialog |
 | `{"expect_list": "<automation id>", "rows": [...]}` | rows in order, cell by cell |
-| `{"expect_file": "<path>", "check": "validate" \| "matrix:<name>" \| "same-bytes"}` | check the produced file (validate with the backend; compare with the independent expected content; unchanged bytes and modification time) |
-| `{"restart": true}` | close the session and start a fresh one on the same application data folder |
+| `{"expect_file": "<path>", "check": "validate" \| "matrix:<name>" \| "same-bytes", "case": "<variant>"}` | check the produced file (validate with the backend; compare with the independent expected content; unchanged bytes and modification time); `case` is the variant name of the field matrix the file is compared with (for example `text-emoji`) and goes with `matrix:<name>` |
+| `{"restart": true}` | close the session as `close` does (an armed `answer` responds to a prompt) and start a fresh one on the same application data folder; when the process has already exited, only start the fresh one |
+| `{"lock": "<path>"}` | hold the file in the work directory with exclusive access (created empty when absent) until `unlock <path>` or the end of the run |
+| `{"unlock": "<path>"}` | release a file held by `lock` |
+| `{"close": true}` | close the main window as its close button does; an armed `answer` responds to the prompt if one appears; the step passes only when the process exits within the timeout. With `"stays": true` it passes only when the process is still running after the timeout (a Cancel answer keeps the session) |
+| `{"expect_no_file": "<pattern>"}` | no file in the work directory matches the glob (for example `*.tmp-*`, the temporary file `<target>.tmp-<random>` of a save) |
+| `{"launch": "<path>"}` | start a second instance of the application with the file as its command-line argument, as the shell does for a double-click or "Open with"; passes when the second process exits within the timeout while the first is still running (the first opens the file as Open does; an armed `answer` responds to its prompt) |
+| `{"drop": "<path>"}` | drop the file on the main window as a file drag and drop does; same behaviour as Open |
+
+Paths of `pick`, `expect_file`, `lock`, `unlock`, `launch`, `drop` and `expect_no_file` are relative to the work directory, which is created empty for each run. The `files` key lists fixtures copied from `tests/ui/fixtures/` into the work directory at the same relative path; a scenario lists one only when a step opens a file that no earlier step creates (the scenarios create their own project files with Save as). A scenario never copies itself into the work directory.
 
 Automation ids are stable and documented per page in the scenario helper (`<page>.<control>`, for example `layouts.nail.label`). Every working control must have one and an accessible name (a missing one fails the scenario `a11y-names`).
 
@@ -44,7 +52,7 @@ Automation ids are stable and documented per page in the scenario helper (`<page
 | `light-readonly` | light project: editing controls disabled with a reason; workshop and exports work |
 | `export-profiles` | full / light × all / subset; each export validated and compared |
 | `dependents` | change or remove an input; the list of results is shown; cancel changes nothing; confirm deletes |
-| `unsaved` | prompts on New, Open, Close, quit; cancel keeps the project |
+| `unsaved` | prompts on New, Open and window close (`close`); cancel keeps the project and the session; a close while a save runs |
 | `atomic-save` | a save that fails (locked target) leaves the previous file complete |
 | `workshop-progress` | step, quit, reopen, resume; the project file bytes and modification time unchanged; progress in the application data folder |
 | `exports-content` | PDF template, instructions, machine and nail files match the result (counts, order, labels) |
