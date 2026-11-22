@@ -5,6 +5,7 @@
 // project for edit) are in the second half of this file, on the same loomora_editor handle.
 #include "../include/loomora.h"
 
+#include <cstring>
 #include <map>
 #include <memory>
 #include <new>
@@ -170,6 +171,34 @@ int32_t save_with_report(loomora_report **report, Fn fn) {
 }
 
 std::string text_of(const char *s) { return std::string(s); }
+
+// The JSON of the item `id` of `kind`: the old bytes of an item kept as it was in the opened archive,
+// else the JSON the writer would produce for what is staged.
+std::string staged_item_json(const loomora_editor *e, int kind, uint32_t id) {
+    using namespace loomora::format;
+    const ProjectEditor &ed = e->editor;
+    if (kind == LOOMORA_KIND_FRAME) {
+        const StagedFrame &s = ed.frames().find(id)->second;
+        if (!s.json_kept)
+            return frame_json(s.frame);
+    } else if (kind == LOOMORA_KIND_LAYOUT) {
+        const StagedLayout &s = ed.layouts().find(id)->second;
+        if (!s.json_kept)
+            return layout_json(s.layout);
+    } else if (kind == LOOMORA_KIND_IMAGE) {
+        const StagedImage &s = ed.images().find(id)->second;
+        if (!s.json_kept)
+            return image_json(s.image);
+    } else if (kind == LOOMORA_KIND_RESULT) {
+        const StagedResult &s = ed.results().find(id)->second;
+        if (!s.json_kept)
+            return result_json(s.result);
+    } else if (!ed.spools_kept()) {
+        return spool_json(ed.spools().find(id)->second);
+    }
+    const std::vector<uint8_t> old = ed.base()->read_item_json(kind, id);
+    return std::string(old.begin(), old.end());
+}
 
 } // namespace
 
@@ -501,6 +530,36 @@ int32_t loomora_editor_set_order(loomora_editor *e, int32_t kind, const uint32_t
     try {
         e->editor.set_order(kind, std::vector<uint32_t>(ids, ids + n));
         return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int64_t loomora_editor_items_json(const loomora_editor *e, int32_t kind, uint8_t *buf, size_t cap) {
+    if (LOOMORA_UNLIKELY(e == nullptr))
+        return LOOMORA_ERR_INVALID;
+    if (kind < LOOMORA_KIND_FRAME || kind > LOOMORA_KIND_RESULT)
+        return LOOMORA_ERR_NOT_FOUND;
+    try {
+        const loomora::format::model::IdLists &order = e->editor.manifest().order;
+        const std::vector<uint32_t> &ids = kind == LOOMORA_KIND_FRAME   ? order.frames
+                                           : kind == LOOMORA_KIND_LAYOUT ? order.layouts
+                                           : kind == LOOMORA_KIND_IMAGE  ? order.images
+                                           : kind == LOOMORA_KIND_SPOOL  ? order.spools
+                                                                         : order.results;
+        std::string out = "[";
+        for (size_t i = 0; i < ids.size(); ++i) {
+            if (i != 0)
+                out += ',';
+            out += staged_item_json(e, kind, ids[i]);
+        }
+        out += ']';
+        if (out.size() <= cap) {
+            if (buf == nullptr)
+                return LOOMORA_ERR_INVALID;
+            std::memcpy(buf, out.data(), out.size());
+        }
+        return static_cast<int64_t>(out.size());
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }

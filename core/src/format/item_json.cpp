@@ -174,6 +174,13 @@ std::string spools_json(const std::vector<model::Spool> &spools) {
     return out;
 }
 
+std::string spool_json(const model::Spool &s) {
+    std::string out;
+    JsonWriter w(out);
+    write_spool(w, s);
+    return out;
+}
+
 std::string frame_json(const model::Frame &f) {
     std::string out;
     JsonWriter w(out);

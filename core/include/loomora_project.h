@@ -294,6 +294,12 @@ LOOMORA_API int64_t loomora_editor_dependents(const loomora_editor *e, int32_t k
                                               int32_t operation, uint32_t *pairs, size_t cap_pairs);
 /* The display order of a kind: `ids` is a permutation of the identifiers of the kind. */
 LOOMORA_API int32_t loomora_editor_set_order(loomora_editor *e, int32_t kind, const uint32_t *ids, size_t n);
+/* All the items of a kind, in display order, as one JSON array of the per-item JSON of
+   loomora_project_item_json (an item kept from the opened file keeps its old bytes). Variable-size result:
+   the total length needed (>= 2, "[]" when there is no item) or a negative error (LOOMORA_ERR_INVALID for a
+   NULL editor or a NULL buf with a sufficient cap, LOOMORA_ERR_NOT_FOUND for an unknown kind); bytes are
+   written only when cap is at least that length. No NUL is written. */
+LOOMORA_API int64_t loomora_editor_items_json(const loomora_editor *e, int32_t kind, uint8_t *buf, size_t cap);
 
 /* ---- end of editor: 3D, edit, dependents ---- */
 
