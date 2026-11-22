@@ -87,7 +87,8 @@ internal sealed class ProjectSession : IDisposable
     internal const int ErrRefused = int.MinValue + 1;
 
     private const string LeftAsIs = "The current project was left unchanged.";
-    private const string PreviousFileIntact = "The previous file was left intact.";
+    private const string PreviousFileIntact = "The previous file, if there was one, was left intact.";
+    private const string ChangesKept = " The unsaved changes are still in the project.";
 
     private static readonly int[] Kinds =
         { Native.KindFrame, Native.KindLayout, Native.KindImage, Native.KindSpool, Native.KindResult };
@@ -281,6 +282,25 @@ internal sealed class ProjectSession : IDisposable
         return SessionResult.Ok();
     }
 
+    // Runs one editor call (a loomora_editor_* function taking the editor handle and returning a
+    // backend status) on the UI thread: the editor is created first when needed, a light project is
+    // refused with its reason, and the project becomes Dirty only when the call succeeded (the dirty
+    // flag is set by every editor call that works, never by one that fails). The call itself stays
+    // with the code that knows its arguments; the session owns the handle and the state.
+    public async Task<SessionResult> EditAsync(Func<nint, int> call)
+    {
+        SessionResult ensured = await EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            return ensured;
+        if (busy || State == SessionState.Saving || State == SessionState.Closing)
+            return Refused("Another operation is in progress.", LeftAsIs);
+        int rc = call(editor);
+        if (rc != 0)
+            return Failure(rc, null, LeftAsIs);
+        NotifyEdited();
+        return SessionResult.Ok();
+    }
+
     // Save (path null: to the file the project was opened from or last saved to; only when there are
     // changes) or Save as (a path). loomora_editor_save_path on a worker thread with the UI clock;
     // atomic: after a failure or a cancellation the previous file is intact and the project is as
@@ -330,7 +350,8 @@ internal sealed class ProjectSession : IDisposable
                 () => ProjectBackend.Save(editorHandle, target, modifiedAt, MakeBridge(progress, cancel)),
                 code => new ProjectBackend.SaveOutcome(code, null, new List<SessionIssue>()));
             if (outcome.Code != 0)
-                return Failure(outcome.Code, outcome.Issues, PreviousFileIntact);
+                return Failure(outcome.Code, outcome.Issues,
+                               before == SessionState.Dirty ? PreviousFileIntact + ChangesKept : PreviousFileIntact);
             saved = true;
             // The saved file is now the project: read it again so the reader shows what was saved.
             // When that read fails, the old reader (the file as it was before) is kept and the
