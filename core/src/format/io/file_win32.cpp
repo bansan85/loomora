@@ -677,6 +677,14 @@ std::unique_ptr<Source> open_file_source(const std::string &utf8_path) {
     }
 }
 
+bool path_exists(const std::string &utf8_path) {
+    try {
+        return GetFileAttributesW(to_native(utf8_path).c_str()) != INVALID_FILE_ATTRIBUTES;
+    } catch (const FormatError &) {
+        return false;
+    }
+}
+
 std::unique_ptr<Sink> create_file_sink(const std::string &utf8_target_path) {
     const std::wstring wpath = to_native(utf8_target_path);
     // A symbolic link is followed: the real file is replaced, in its own directory, and the link stays.

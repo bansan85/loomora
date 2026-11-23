@@ -1087,7 +1087,7 @@ internal static unsafe class ProjectBackend
         return new ExportOutcome(rc, issues);
     }
 
-    private static bool FolderMissing(string path)
+    internal static bool FolderMissing(string path)
     {
         try
         {

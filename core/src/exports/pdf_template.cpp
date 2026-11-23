@@ -1,0 +1,281 @@
+// The tiled template (pdf_template.hpp) over the PDF writer (pdf_writer.hpp).
+//
+// Geometry, in millimetres of paper. The drawing is the bounding box of the frame at the scale, its
+// bottom left corner at (0, 0). A tile is a window of the page's printable area (the page less a margin
+// of 10 mm on every side) and the windows advance by the window size less the overlap, so two
+// neighbouring tiles share `overlap` millimetres. The number of tiles along an axis is the smallest one
+// whose windows cover the drawing: one when the drawing fits the window, else
+// ceil((extent - overlap) / (window - overlap)), at least 2.
+//
+// Example (the one of the test of this module): a 300 x 200 mm frame at 100 % on A4 (210 x 297 mm,
+// window 190 x 277 mm), overlap 10 mm. Along x, 300 > 190 and the step is 190 - 10 = 180 mm, so
+// ceil((300 - 10) / 180) = ceil(1.61) = 2 columns; along y, 200 <= 277 gives one row. Two pages.
+#include "pdf_template.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+#include "../../include/loomora.h"
+#include "format/report.hpp"
+
+namespace loomora {
+namespace exports {
+
+namespace {
+
+using loomora::format::FormatError;
+
+const double kMarginMm = 10.0;          // no tile is printed closer than this to the edge of the paper
+const double kMarkArmMm = 3.0;          // a registration mark is a cross of two arms of this length
+const double kCaptionBaselineMm = 5.0; // the caption sits in the bottom margin
+const double kCaptionSizePt = 7.0;
+const double kLineWidthPt = 0.5;
+const double kPointsPerMm = 72.0 / 25.4;
+const std::uint64_t kMaxPages = 10000;
+const double kEpsilon = 1e-9; // absorbs the rounding of the quotient of the tile count
+
+struct PageSize {
+    double width_mm;
+    double height_mm;
+};
+
+PageSize page_size(int page) {
+    PageSize size = {210.0, 297.0}; // A4, portrait
+    if (page == kPageA3) {
+        size.width_mm = 297.0;
+        size.height_mm = 420.0;
+    }
+    return size;
+}
+
+// The geometry of the tiling, computed once from the options.
+struct Plan {
+    std::uint64_t columns;
+    std::uint64_t rows;
+    double page_width_mm;
+    double page_height_mm;
+    double window_width_mm;  // the printable part of a tile
+    double window_height_mm;
+    double step_x_mm;        // distance between the origins of two tiles, on the drawing
+    double step_y_mm;
+    double extent_width_mm;  // the drawing at the scale
+    double extent_height_mm;
+    double scale;            // scale_percent / 100
+};
+
+[[noreturn]] void refuse(const std::string &message) { throw FormatError(LOOMORA_ERR_INVALID, message); }
+
+// The number of tiles along one axis (see the comment at the top of the file). Never below 1, and a
+// fractional quotient is rounded up after a tolerance, so an exact multiple does not gain a tile.
+double tiles_along(double extent, double window, double overlap) {
+    if (extent <= window)
+        return 1.0;
+    const double step = window - overlap;
+    return std::max(2.0, std::ceil((extent - overlap) / step - kEpsilon));
+}
+
+Plan make_plan(const TemplateOptions &options) {
+    if (!(std::isfinite(options.width_mm) && options.width_mm > 0))
+        refuse("width_mm must be a positive number");
+    if (!(std::isfinite(options.height_mm) && options.height_mm > 0))
+        refuse("height_mm must be a positive number");
+    if (!(options.scale_percent > 0 && options.scale_percent <= 1000))
+        refuse("scale_percent must be above 0 and at most 1000");
+    if (options.page != kPageA4 && options.page != kPageA3)
+        refuse("page must be LOOMORA_PAGE_A4 or LOOMORA_PAGE_A3");
+
+    const PageSize size = page_size(options.page);
+    Plan plan;
+    plan.page_width_mm = size.width_mm;
+    plan.page_height_mm = size.height_mm;
+    plan.window_width_mm = size.width_mm - 2 * kMarginMm;
+    plan.window_height_mm = size.height_mm - 2 * kMarginMm;
+    if (!(options.overlap_mm >= 0 && options.overlap_mm < plan.window_width_mm &&
+          options.overlap_mm < plan.window_height_mm))
+        refuse("overlap_mm must be 0 or more and less than the printable width and height of the page");
+    plan.step_x_mm = plan.window_width_mm - options.overlap_mm;
+    plan.step_y_mm = plan.window_height_mm - options.overlap_mm;
+    plan.scale = options.scale_percent / 100.0;
+    plan.extent_width_mm = options.width_mm * plan.scale;
+    plan.extent_height_mm = options.height_mm * plan.scale;
+
+    // Counted as doubles first: a huge drawing must not overflow the integer conversion.
+    const double columns = tiles_along(plan.extent_width_mm, plan.window_width_mm, options.overlap_mm);
+    const double rows = tiles_along(plan.extent_height_mm, plan.window_height_mm, options.overlap_mm);
+    if (columns * rows > static_cast<double>(kMaxPages))
+        refuse("the template would take more than 10000 pages: use a smaller drawing or scale");
+    plan.columns = static_cast<std::uint64_t>(columns);
+    plan.rows = static_cast<std::uint64_t>(rows);
+    return plan;
+}
+
+// A nail in drawing coordinates (paper millimetres at the scale).
+struct DrawnNail {
+    double x;
+    double y;
+    double radius;
+};
+
+double to_points(double mm) { return mm * kPointsPerMm; }
+
+// The caption of a tile: the scale, the overlap and the position of the tile.
+std::string caption_of(const TemplateOptions &options, std::uint64_t index, std::uint64_t total,
+                       std::uint64_t column, std::uint64_t row) {
+    std::string text;
+    text += "Loomora template, scale ";
+    append_number(text, options.scale_percent);
+    text += " %, ";
+    text += options.page == kPageA3 ? "A3" : "A4";
+    text += ", overlap ";
+    append_number(text, options.overlap_mm);
+    text += " mm, tile ";
+    append_integer(text, index + 1);
+    text += " of ";
+    append_integer(text, total);
+    text += " (column ";
+    append_integer(text, column + 1);
+    text += ", row ";
+    append_integer(text, row + 1);
+    text += ")";
+    return text;
+}
+
+// The content stream of one tile: the drawing clipped to the window, the registration marks and the
+// caption. The drawing point (u, v) lands at (margin + u - origin_x, margin + v - origin_y) on the page.
+Content tile_content(const Plan &plan, const TemplateOptions &options, const std::vector<DrawnNail> &nails,
+                     std::uint64_t column, std::uint64_t row, std::uint64_t index, std::uint64_t total) {
+    const double origin_x = static_cast<double>(column) * plan.step_x_mm;
+    const double origin_y = static_cast<double>(row) * plan.step_y_mm;
+    const double margin = kMarginMm;
+    const double right = margin + plan.window_width_mm;
+    const double top = margin + plan.window_height_mm;
+    Content content;
+
+    // The drawing, clipped to the window so that nothing lands in the margin.
+    content.save_state();
+    content.clip_rect(to_points(margin), to_points(margin), to_points(plan.window_width_mm),
+                      to_points(plan.window_height_mm));
+    content.line_width(kLineWidthPt);
+    const double ex = plan.extent_width_mm;
+    const double ey = plan.extent_height_mm;
+    const double outline[4][4] = {{0, 0, ex, 0}, {ex, 0, ex, ey}, {ex, ey, 0, ey}, {0, ey, 0, 0}};
+    for (int i = 0; i < 4; ++i)
+        content.line(to_points(margin + outline[i][0] - origin_x), to_points(margin + outline[i][1] - origin_y),
+                     to_points(margin + outline[i][2] - origin_x), to_points(margin + outline[i][3] - origin_y));
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        const DrawnNail &nail = nails[i];
+        // Skipped unless the circle meets the window: most nails of a large template are on other tiles.
+        if (nail.x + nail.radius < origin_x || nail.x - nail.radius > origin_x + plan.window_width_mm ||
+            nail.y + nail.radius < origin_y || nail.y - nail.radius > origin_y + plan.window_height_mm)
+            continue;
+        content.circle(to_points(margin + nail.x - origin_x), to_points(margin + nail.y - origin_y),
+                       to_points(nail.radius));
+    }
+    content.restore_state();
+
+    // Registration marks at the four corners of the window, drawn outside the clip.
+    const double corners[4][2] = {{margin, margin}, {right, margin}, {margin, top}, {right, top}};
+    for (int i = 0; i < 4; ++i) {
+        const double cx = corners[i][0];
+        const double cy = corners[i][1];
+        content.line(to_points(cx - kMarkArmMm), to_points(cy), to_points(cx + kMarkArmMm), to_points(cy));
+        content.line(to_points(cx), to_points(cy - kMarkArmMm), to_points(cx), to_points(cy + kMarkArmMm));
+    }
+
+    const std::string text = caption_of(options, index, total, column, row);
+    content.text(to_points(margin), to_points(kCaptionBaselineMm), kCaptionSizePt, text);
+    return content;
+}
+
+std::string reference(std::uint32_t num) {
+    std::string text;
+    append_integer(text, num);
+    text += " 0 R";
+    return text;
+}
+
+} // namespace
+
+void write_pdf_template(const TemplateOptions &options, const std::vector<TemplateNail> &nails, ByteSink &sink,
+                        const TemplateProgress &progress) {
+    const Plan plan = make_plan(options);
+
+    std::vector<DrawnNail> drawn;
+    drawn.reserve(nails.size());
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        const TemplateNail &nail = nails[i];
+        if (!(std::isfinite(nail.x) && std::isfinite(nail.y) && std::isfinite(nail.diameter) && nail.diameter >= 0)) {
+            std::string message = "nail ";
+            append_integer(message, i);
+            message += ": x and y must be finite and the diameter a number of 0 or more";
+            throw FormatError(LOOMORA_ERR_INVALID_ITEM, message);
+        }
+        DrawnNail d;
+        d.x = (nail.x + options.width_mm / 2) * plan.scale;
+        d.y = (nail.y + options.height_mm / 2) * plan.scale;
+        d.radius = nail.diameter * plan.scale / 2;
+        drawn.push_back(d);
+    }
+
+    // Object numbers are fixed by the order of creation: 1 catalog, 2 page tree, 3 font, then the
+    // content stream and the page of each tile, in tile order.
+    PdfWriter writer(sink);
+    const std::uint32_t catalog = writer.reserve();
+    const std::uint32_t pages = writer.reserve();
+    const std::uint32_t font = writer.reserve();
+    writer.object(font, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+    {
+        std::string body = "<< /Type /Catalog /Pages ";
+        body += reference(pages);
+        body += " >>";
+        writer.object(catalog, body);
+    }
+
+    std::string media_box = "[0 0 ";
+    append_number(media_box, to_points(plan.page_width_mm));
+    media_box += ' ';
+    append_number(media_box, to_points(plan.page_height_mm));
+    media_box += ']';
+
+    const std::uint64_t total = plan.columns * plan.rows;
+    std::vector<std::uint32_t> kids;
+    kids.reserve(static_cast<std::size_t>(total));
+    for (std::uint64_t row = 0; row < plan.rows; ++row) {
+        for (std::uint64_t column = 0; column < plan.columns; ++column) {
+            const std::uint64_t index = row * plan.columns + column;
+            const Content content = tile_content(plan, options, drawn, column, row, index, total);
+            const std::uint32_t content_num = writer.reserve();
+            writer.flate_stream(content_num, content.bytes());
+            const std::uint32_t page_num = writer.reserve();
+            std::string body = "<< /Type /Page /Parent ";
+            body += reference(pages);
+            body += " /MediaBox ";
+            body += media_box;
+            body += " /Contents ";
+            body += reference(content_num);
+            body += " /Resources << /Font << /F1 ";
+            body += reference(font);
+            body += " >> >> >>";
+            writer.object(page_num, body);
+            kids.push_back(page_num);
+            if (progress && !progress(index + 1, total))
+                throw FormatError(LOOMORA_ERR_CANCELLED, "the progress callback stopped the export");
+        }
+    }
+
+    std::string body = "<< /Type /Pages /Kids [";
+    for (std::size_t i = 0; i < kids.size(); ++i) {
+        if (i != 0)
+            body += ' ';
+        body += reference(kids[i]);
+    }
+    body += "] /Count ";
+    append_integer(body, kids.size());
+    body += " >>";
+    writer.object(pages, body);
+    writer.finish(catalog);
+}
+
+} // namespace exports
+} // namespace loomora

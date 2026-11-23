@@ -31,6 +31,11 @@ std::unique_ptr<Source> open_file_source(const std::string &utf8_path);
 // cannot be created.
 std::unique_ptr<Sink> create_file_sink(const std::string &utf8_target_path);
 
+// True when `utf8_path` names an existing file or folder (a symbolic link is followed). Never
+// throws: an empty or malformed path names nothing. Used to tell a missing file from one that
+// cannot be read (open_file_source reports both as LOOMORA_ERR_IO).
+bool path_exists(const std::string &utf8_path);
+
 } // namespace format
 } // namespace loomora
 
