@@ -1,7 +1,7 @@
 // The instructions of a stored result (instructions.hpp) over the project reader and the PDF
 // writer.
 //
-// The lists read the sequence in blocks of kBlockSteps and hand the text to the sink in pieces of
+// The lists read the sequence in blocks of kStepBlock and hand the text to the sink in pieces of
 // about kFlushBytes. The data sheet is built in memory first (its pages are small: one line per
 // used nail, the drawing of the layout), so a refused or corrupt result writes nothing; then the
 // pages go to the PDF writer.
@@ -27,6 +27,7 @@
 #include "format/model/layout.hpp"
 #include "format/project_reader.hpp"
 #include "format/report.hpp"
+#include "step_stream.hpp"
 
 namespace loomora {
 namespace exports {
@@ -37,8 +38,6 @@ using format::FormatError;
 using format::ProjectReader;
 using format::SequenceStep;
 
-const std::uint64_t kBlockSteps = 4096;     // steps read from the sequence at a time
-const std::size_t kFlushBytes = 64 * 1024;  // text handed to the sink at a time
 const std::uint64_t kMaxSheetPages = 10000; // the bound of the PDF template too
 const double kDefaultMarginPercent = 10.0;
 const double kPointsPerMm = 72.0 / 25.4;
@@ -62,7 +61,6 @@ const std::size_t kMaxLabelChars = 16;
 const std::size_t kMaxProjectChars = 90;
 const std::size_t kMaxResultChars = 80;
 
-[[noreturn]] void fail(int code, const std::string &message) { throw FormatError(code, message); }
 
 double to_points(double mm) { return mm * kPointsPerMm; }
 
@@ -81,85 +79,6 @@ std::string decimal_of(double value) {
 std::string cut(const std::string &text, std::size_t max) {
     return text.size() <= max ? text : text.substr(0, max);
 }
-
-// A text kept on one line of the text list: control characters become spaces.
-std::string one_line(const std::string &text) {
-    std::string out = text;
-    for (std::size_t i = 0; i < out.size(); ++i) {
-        const unsigned char c = static_cast<unsigned char>(out[i]);
-        if (c < 0x20 || c == 0x7F)
-            out[i] = ' ';
-    }
-    return out;
-}
-
-const char *type_name(format::StepType type) {
-    return type == format::kStepStart ? "start" : type == format::kStepEnd ? "end" : "segment";
-}
-
-const char *dir_name(bool ccw) { return ccw ? "CCW" : "CW"; }
-
-// The position in the spool selection of the result of a step, checked (the validator checks it
-// too).
-std::size_t checked_spool(const format::ResultRecord &record, const SequenceStep &step) {
-    if (step.spool_index >= record.result.spools.size())
-        fail(LOOMORA_ERR_CORRUPT, "a step refers to a spool that the result does not select");
-    return step.spool_index;
-}
-
-// The text of the sink: the bytes are handed over in pieces of about kFlushBytes. A refusal by the
-// sink cancels the export.
-class Output {
-  public:
-    explicit Output(ByteSink &sink) : sink_(sink) {}
-
-    void add(const std::string &text) {
-        buf_ += text;
-        if (buf_.size() >= kFlushBytes)
-            flush();
-    }
-
-    void flush() {
-        if (buf_.empty())
-            return;
-        if (!sink_.write(buf_.data(), buf_.size()))
-            fail(LOOMORA_ERR_CANCELLED, "the sink stopped the export");
-        buf_.clear();
-    }
-
-  private:
-    ByteSink &sink_;
-    std::string buf_;
-};
-
-// The steps of a result, read in blocks in weaving order.
-class StepBlocks {
-  public:
-    StepBlocks(const ProjectReader &reader, std::uint32_t result, std::uint64_t total)
-        : reader_(reader), result_(result), total_(total), done_(0) {}
-
-    // Replaces `block` with the next steps; false at the end of the sequence.
-    bool next(std::vector<SequenceStep> &block) {
-        if (done_ >= total_)
-            return false;
-        const std::uint64_t left = total_ - done_;
-        const std::size_t want = static_cast<std::size_t>(left < kBlockSteps ? left : kBlockSteps);
-        reader_.read_steps(result_, done_, want, block);
-        if (block.empty())
-            fail(LOOMORA_ERR_CORRUPT, "the sequence of the result is shorter than its step count");
-        done_ += block.size();
-        return true;
-    }
-
-    // The steps read so far.
-    std::uint64_t done() const { return done_; }
-
-  private:
-    const ProjectReader &reader_;
-    std::uint32_t result_;
-    std::uint64_t total_;
-    std::uint64_t done_;
-};
 
 // The label of a nail of the layout, looked up once per nail (the reader's lookup reads the block
 // of nails that holds the identifier).
@@ -210,22 +129,6 @@ void text_line(std::string &out, std::uint64_t step, const SequenceStep &s, std:
     out += " level=";
     append_integer(out, s.level);
     out += '\n';
-}
-
-// A CSV field (RFC 4180): quoted when it holds a comma, a quote or a line break, the quotes
-// doubled.
-void csv_field(std::string &out, const std::string &text) {
-    if (text.find_first_of(",\"\r\n") == std::string::npos) {
-        out += text;
-        return;
-    }
-    out += '"';
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        if (text[i] == '"')
-            out += '"';
-        out += text[i];
-    }
-    out += '"';
 }
 
 // One row of the CSV list, in the columns of its header: step,nail,label,spool,dir,type,level.
