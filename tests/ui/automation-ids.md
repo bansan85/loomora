@@ -140,7 +140,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the nail layouts" | `layouts.back-to-the-nail-layouts-button` | Button | Back to the nail layouts |
 | TextBlock `EditorTitle` | `layouts.editor-title-text` | Text | text shown |
-| InfoBar "Sample data notice" | `layouts.sample-data-notice` | Group | Sample data notice |
+| InfoBar `StatusBar` | `layouts.status-bar` | Group | Nail layouts status |
 | ListView `LayoutList` | `layouts.layout-list` | List | Nail layouts of the project |
 | DropDownButton "Add layout" | `layouts.add-layout-menu-button` | Button | Add layout |
 | MenuFlyoutItem "Layout" | `layouts.layout-menu-item` | MenuItem | Layout |
@@ -148,13 +148,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | MenuFlyoutItem "Import vector image" | `layouts.import-vector-image-menu-item` | MenuItem | Import vector image |
 | Button `RemoveLayoutButton` | `layouts.remove-layout-button` | Button | Remove layout |
 | TextBox `NameBox` | `layouts.name-box` | Edit | Layout name |
+| ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (added) |
-| Button "Choose SVG outline" | `layouts.choose-svg-outline-button` | Button | Choose SVG outline |
-| TextBlock `OutlineFileText` | `layouts.outline-file-text` | Text | No file chosen |
-| Button "Choose CSV nails" | `layouts.choose-csv-nails-button` | Button | Choose CSV nails |
-| TextBlock `NailsFileText` | `layouts.nails-file-text` | Text | No file chosen |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider) |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
@@ -164,6 +161,18 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | ListView `NailTable` | `layouts.nail-table-list` | List | Nails of the layout |
 | Button "Add nail" | `layouts.add-nail-button` | Button | Add nail |
 | Button `SaveButton` | `layouts.save-layout-button` | Button | Save layout |
+
+The import dialog of "Import table" and "Import vector image" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| ComboBox | `layouts.import-frame-combo` | ComboBox | Support of the imported layout |
+| Button "Choose table file" / "Choose vector file" | `layouts.import-file-button` | Button | Choose table file |
+| TextBlock | `layouts.import-file-text` | Text | name of the picked file, or No file chosen |
+| TextBlock | `layouts.import-summary-text` | Text | text shown |
+| StackPanel of the errors | `layouts.import-issues-list` | Group | Errors of the file |
+| Button (primary) "Import" | `layouts.import-confirm-button` | Button | Import |
+| Button (close) "Cancel" | `layouts.import-cancel-button` | Button | Cancel |
 
 ## Spools (`spools.`)
 
