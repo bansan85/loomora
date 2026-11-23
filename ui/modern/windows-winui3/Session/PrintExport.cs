@@ -27,9 +27,9 @@ internal enum NailFileFormat
     GCode = 6,
 }
 
-// The choices of the template on the page: A3 paper (false: A4) and the overlap of two tiles in millimetres (NaN when
-// the text is not a number: the backend then refuses it). The scale is 100 %: the page has no scale control.
-internal sealed record TemplateSettings(bool A3Paper, double OverlapMm);
+// The choices of the template on the page: A3 paper (false: A4), the overlap of two tiles and the print margin, in
+// millimetres (the backend refuses a NaN or an out-of-range value). The scale is 100 %: the page has no scale control.
+internal sealed record TemplateSettings(bool A3Paper, double OverlapMm, double MarginMm);
 
 // The layout whose nails a template or a nail file is made from: the layout of a result on a 2D support, with the
 // bounding box of its frame in millimetres (the template is centred on it).
@@ -113,7 +113,7 @@ internal static class NailExports
             case Native.ErrInvalidItem:
                 return "The layout has no nail, or one of its nails cannot be exported.";
             case Native.ErrInvalid:
-                return "The export options are not valid: check the overlap, the feed rate and the paper size.";
+                return "The export options are not valid: check the margin, the overlap, the feed rate and the paper size.";
             default:
                 return ProjectSession.CodeText(code);
         }
@@ -264,6 +264,7 @@ internal static unsafe class NailBackend
                     ScalePercent = FullScalePercent,
                     Page = settings.A3Paper ? PageA3 : PageA4,
                     OverlapMm = settings.OverlapMm,
+                    MarginMm = settings.MarginMm,
                 };
                 code = Native.ExportPdfTemplate(&options, set.Pointer, (nuint)set.Count, sinkPointer, 0, bridge.Pointer);
                 bridge.KeepAlive();
