@@ -118,6 +118,7 @@ public sealed partial class SupportsPage : Page
     {
         string? reason = ReadOnly.Apply(AddSupportButton, Session);
         ReadOnly.Apply(NameBox, Session);
+        ReadOnly.Apply(KindRadios, Session);
         ReadOnly.Apply(SupportShape, Session);
         ReadOnly.Apply(ChooseSvgButton, Session);
         ReadOnly.Apply(AddZoneButton, Session);

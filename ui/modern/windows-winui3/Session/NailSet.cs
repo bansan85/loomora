@@ -26,7 +26,7 @@ internal sealed class NailEditRow : IBlockRow
     private string label;
 
     internal NailEditRow(NailSet? owner, int index, uint id, double x, double y, string label, bool isLoaded,
-                         bool isEditable)
+                         bool isEditable, string editHelp = "")
     {
         this.owner = owner;
         Index = index;
@@ -36,12 +36,16 @@ internal sealed class NailEditRow : IBlockRow
         this.label = label;
         IsLoaded = isLoaded;
         IsEditable = isEditable && isLoaded;
+        EditHelp = IsEditable ? string.Empty : editHelp;
     }
 
     public int Index { get; }
     public uint Id { get; }
     public bool IsLoaded { get; }
     public bool IsEditable { get; }
+
+    // The help text of the row's controls: the reason the row cannot be edited (a light project), else none.
+    public string EditHelp { get; }
 
     public string IdText => IsLoaded ? Id.ToString(CultureInfo.InvariantCulture) : "…";
 
@@ -220,7 +224,7 @@ internal sealed unsafe class NailSet : IDisposable
     }
 
     // Rows first .. first + count - 1, or null when the set was disposed or the range is outside it.
-    internal NailEditRow[]? ReadRows(int first, int rows, bool editable)
+    internal NailEditRow[]? ReadRows(int first, int rows, bool editable, string editHelp = "")
     {
         lock (sync)
         {
@@ -232,7 +236,7 @@ internal sealed unsafe class NailSet : IDisposable
                 Native.LoomoraNail nail = items[first + i];
                 labels.TryGetValue(nail.Id, out string? label);
                 result[i] = new NailEditRow(this, first + i, nail.Id, nail.X, nail.Y, label ?? string.Empty, true,
-                                            editable);
+                                            editable, editHelp);
             }
             return result;
         }

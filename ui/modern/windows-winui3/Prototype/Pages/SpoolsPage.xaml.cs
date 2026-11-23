@@ -254,8 +254,9 @@ public sealed partial class SpoolsPage : Page
             _syncing = false;
         }
         ReadOnly.Apply(WeavingRadios, Session);
-        InterleavedRadio.IsEnabled = !Session.IsReadOnly && (several || interleaved);
-        AutomationProperties.SetHelpText(InterleavedRadio, several || interleaved ? string.Empty : InterleavedHelp);
+        bool canInterleave = several || interleaved;
+        ReadOnly.Apply(SequentialRadio, Session);
+        ReadOnly.Apply(InterleavedRadio, Session, canInterleave ? string.Empty : InterleavedHelp, canInterleave);
         WeavingHint.Visibility = several ? Visibility.Collapsed : Visibility.Visible;
     }
 
