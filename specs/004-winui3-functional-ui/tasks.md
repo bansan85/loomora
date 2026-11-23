@@ -182,8 +182,8 @@ Backend `core/` (headers `core/include/`, modules `core/src/<module>/`, tests `c
 - [X] T063 [US4] Bind `Prototype/Pages/LayoutsPage.xaml(.cs)` and `NailPicture.xaml(.cs)`: number, minimum distance and diameter (in `jobs.json` `layouts`), add, move, relabel, remove and list nails in blocks (`replace_layout_nails`, `layout_set_label`); layouts of a 3D frame are listed read-only
 - [X] T064 [US4] Nail table import in `Prototype/Pages/LayoutsPage.xaml(.cs)`: pick a CSV, TSV, JSON, SVG or DXF file, import through `loomora_nails_import` and `loomora_nails_validate`; an error shows the line and its reason and imports nothing
 - [x] T065 [US4] Bind `Prototype/Pages/SpoolsPage.xaml(.cs)` and `PaletteMapper.cs`: add, edit, reorder, remove spools, palettes CMYK, grayscale, custom up to 12 colours; every colour keeps a text name; weaving strategy saved in `jobs.json`
-- [ ] T066 [US4] Remove the logic that moved to the backend: `ShapeOutline.cs`, the geometry parts of `SupportZones.cs`, the image maths of `ImageEdit.cs`; keep presentation only; run `python tools/check_ui_logic.py`
-- [ ] T067 [US4] Make the Images, Supports, Nail layouts and Spools pages read-only for a light project through `Session/ReadOnly.cs` (T041): every editing control disabled with the reason as help text
+- [X] T066 [US4] Remove the logic that moved to the backend: `ShapeOutline.cs`, the geometry parts of `SupportZones.cs`, the image maths of `ImageEdit.cs`; keep presentation only; run `python tools/check_ui_logic.py`
+- [X] T067 [US4] Make the Images, Supports, Nail layouts and Spools pages read-only for a light project through `Session/ReadOnly.cs` (T041): every editing control disabled with the reason as help text
 
 **Checkpoint**: the four pages edit the real project; changes survive save and reopen; dependents are confirmed.
 
