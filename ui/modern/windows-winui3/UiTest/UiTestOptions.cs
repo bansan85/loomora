@@ -95,6 +95,17 @@ internal static partial class UiTestOptions
                     else
                         FixturesPath = args[++i];
                     break;
+#if LOOMORA_UI_TEST_DOUBLE
+                case LossyDouble.Option:
+                    if (LossyDouble.Field != null || i + 1 >= args.Length || !LossyDouble.IsKnown(args[i + 1]))
+                    {
+                        BadUsage = true;
+                        i++;
+                    }
+                    else
+                        LossyDouble.Field = args[++i];
+                    break;
+#endif
                 case "--ui-segment":
                     if (SegmentFirst != 0 || i + 1 >= args.Length ||
                         !int.TryParse(args[++i], out int first) || first < 1)
@@ -119,6 +130,9 @@ internal static partial class UiTestOptions
             // --workdir, --report and the other options only belong to this mode.
             BadUsage = WorkDirectory != null || ReportPath != null || RepositoryPath != null ||
                        FixturesPath != null || SegmentFirst != 0 || ParentProcessId != 0;
+#if LOOMORA_UI_TEST_DOUBLE
+            BadUsage |= LossyDouble.Field != null;
+#endif
             return;
         }
         if (sawOther || ScenarioPath.Length == 0)

@@ -128,6 +128,13 @@ internal static class UiTestSupervisor
         info.ArgumentList.Add(UiTestOptions.ScenarioPath);
         info.ArgumentList.Add("--workdir");
         info.ArgumentList.Add(UiTestMode.WorkDirectory());
+#if LOOMORA_UI_TEST_DOUBLE
+        if (LossyDouble.Field != null)
+        {
+            info.ArgumentList.Add(LossyDouble.Option);
+            info.ArgumentList.Add(LossyDouble.Field);
+        }
+#endif
         info.ArgumentList.Add("--ui-segment");
         info.ArgumentList.Add(first.ToString(CultureInfo.InvariantCulture));
         info.ArgumentList.Add("--ui-parent");
