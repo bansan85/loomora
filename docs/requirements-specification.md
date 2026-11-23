@@ -428,7 +428,7 @@ The rendering differs significantly between the two: the user must be able to **
 ### 8.1 PDF nail template **[P0]**
 - **1:1** scale (actual size), vector, with a centering crosshair and legible (oriented) numbering for each nail, alignment marks.
 - Customizable **scale factor**: zoom in % or forced target dimension; enlargement or not.
-- **Tiled printing (tiling)**: automatic splitting across several A4 / A3 sheets with overlap / glue margins and cross-shaped registration marks.
+- **Tiled printing (tiling)**: automatic splitting across several A4 / A3 sheets with overlap, and a print margin identical on the four edges (0 to 50 mm, default 5 mm) and cross-shaped registration marks.
 - **Direct printing** to the system printers: Windows spooler, macOS/CUPS, Android Print, AirPrint.
 - **AR marker sheet** **[P2]**: the four fiducial markers of the augmented-reality placement, 1:1, with their coordinates (§8.4.2).
 

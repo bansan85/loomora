@@ -114,6 +114,11 @@
                 <TextBox x:Name="OverlapBox" Header="Overlap (mm)" Text="5" Width="200" HorizontalAlignment="Left"
                          AutomationProperties.Name="Overlap in millimetres"
                          AutomationProperties.AutomationId="positioning.overlap-in-millimetres-box" />
+                <NumberBox x:Name="MarginBox" Header="Margin (mm)" Value="5" Minimum="0" Maximum="50" Width="200"
+                           HorizontalAlignment="Left"
+                           AutomationProperties.Name="Print margin in millimetres"
+                           AutomationProperties.HelpText="The same margin on the four edges of each page: 0 to 50 millimetres."
+                           AutomationProperties.AutomationId="positioning.margin-box" />
                 <StackPanel Spacing="8">
                     <CheckBox x:Name="RegistrationMarksCheck" Content="Registration marks" AutomationProperties.Name="Registration marks"
                               AutomationProperties.HelpText="Adds marks to align the tiles when they are glued together."

@@ -553,13 +553,14 @@ internal static unsafe partial class Native
         internal fixed byte UpdatedAt[40];
     }
 
-    // loomora_pdf_template_options: 40 bytes. All lengths are millimetres.
+    // loomora_pdf_template_options: 48 bytes. All lengths are millimetres.
     [StructLayout(LayoutKind.Sequential)]
     internal struct LoomoraPdfTemplateOptions
     {
         internal double WidthMm, HeightMm, ScalePercent;
         internal int Page;
         internal double OverlapMm;
+        internal double MarginMm;
     }
 
     [LibraryImport(Library, EntryPoint = "loomora_workshop_open")]
