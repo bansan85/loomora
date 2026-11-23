@@ -9,6 +9,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -109,7 +110,9 @@ internal static class ResultRowSource
         ProjectSession session = ProjectState.Session;
         var rename = new MenuFlyoutItem { Text = "Rename" };
         rename.Click += async (sender, args) => await RunAsync(() => RenameAsync(session, anchor.XamlRoot, row));
+        AutomationProperties.SetAutomationId(rename, "result-menu.rename-menu-item");
         var delete = new MenuFlyoutItem { Text = "Delete" };
+        AutomationProperties.SetAutomationId(delete, "result-menu.delete-menu-item");
         delete.Click += async (sender, args) => await RunAsync(() => DeleteAsync(session, anchor.XamlRoot, row));
 
         var flyout = new MenuFlyout();

@@ -8,8 +8,10 @@
 // run from the repository root, passes on exit status 0: only the entries of that kind are compared;
 // the optional "ignore" array of the step adds one --ignore <kind.field> per field the application sets
 // on its own; the optional "results" array of result identifiers adds --results <id,id,...>, the
-// results the kind results is restricted to) and "same-bytes" (the file still has the bytes and the
-// modification time of its fixture). Without "check" the file must exist.
+// results the kind results is restricted to), "image-upright" (python tools/gen_ui_scenarios.py
+// --check-upright <file>: every picture of the project is stored upright and no entry holds metadata)
+// and "same-bytes" (the file still has the bytes and the modification time of its fixture). Without
+// "check" the file must exist.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -203,11 +205,13 @@ internal sealed class UiTestFiles
             Validate(path, full, label);
         else if (check == "same-bytes")
             SameBytes(path, full, label);
+        else if (check == "image-upright")
+            ImageUpright(path, full, label, ScenarioRunner.TimeoutOf(step, 30000));
         else if (check.StartsWith("matrix:", StringComparison.Ordinal) && check.Length > "matrix:".Length)
             Matrix(path, full, check.Substring("matrix:".Length), variant, ignore, results, label,
                    ScenarioRunner.TimeoutOf(step, 30000));
         else
-            _lines.FailExpected(_scenario, label, path, "check validate, matrix:<kind> or same-bytes",
+            _lines.FailExpected(_scenario, label, path, "check validate, matrix:<kind>, image-upright or same-bytes",
                                 "check " + check);
     }
 
@@ -282,6 +286,28 @@ internal sealed class UiTestFiles
             _lines.Pass(_scenario, label, what);
         else
             _lines.FailExpected(_scenario, label, path, "exit status 0 of gen_field_matrix.py --check",
+                                "status " + status + ": " + Summarize(output));
+    }
+
+    // The independent checker of the pictures of a saved project (tools/gen_ui_scenarios.py --check-upright).
+    private void ImageUpright(string path, string full, string label, int timeoutMs)
+    {
+        var arguments = new List<string> { Path.Combine("tools", "gen_ui_scenarios.py"), "--check-upright", full };
+        int status;
+        string output;
+        try
+        {
+            status = RunPython(arguments, timeoutMs, out output);
+        }
+        catch (Win32Exception e)
+        {
+            _lines.FailExpected(_scenario, label, path, "python to run the independent checker", e.Message);
+            return;
+        }
+        if (status == 0)
+            _lines.Pass(_scenario, label, path + " holds upright pictures and no metadata");
+        else
+            _lines.FailExpected(_scenario, label, path, "exit status 0 of gen_ui_scenarios.py --check-upright",
                                 "status " + status + ": " + Summarize(output));
     }
 
