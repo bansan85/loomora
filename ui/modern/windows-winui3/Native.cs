@@ -392,6 +392,13 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorSetOrder(nint editor, int kind, uint* ids, nuint count);
 
+    // The text of x-loomora/jobs.json checked against the items of the editor (ADR 0025): the length of the
+    // normalised JSON (written when capacity suffices), or a negative error with the report naming the field.
+    [LibraryImport(Library, EntryPoint = "loomora_jobs_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long JobsValidate([MarshalAs(UnmanagedType.LPUTF8Str)] string json, nint editor,
+                                              byte* buffer, nuint capacity, out nint report);
+
     [LibraryImport(Library, EntryPoint = "loomora_editor_items_json")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long EditorItemsJson(nint editor, int kind, byte* buffer, nuint capacity);
