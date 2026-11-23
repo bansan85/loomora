@@ -25,7 +25,7 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
-                <RadioButtons Header="Theme" SelectedIndex="0" AutomationProperties.Name="Theme"
+                <RadioButtons x:Name="ThemeGroup" Header="Theme" SelectedIndex="0" AutomationProperties.Name="Theme"
                               AutomationProperties.HelpText="Follow Windows uses the light or dark mode of Windows."
                               SelectionChanged="ThemeChoice_SelectionChanged"
                               AutomationProperties.AutomationId="settings.theme-group">
@@ -58,7 +58,8 @@
             <Expander Header="Workshop" HorizontalAlignment="Stretch" AutomationProperties.Name="Workshop"
                 AutomationProperties.AutomationId="settings.workshop-section">
                 <StackPanel Spacing="24">
-                    <RadioButtons Header="Winding direction" SelectedIndex="0"
+                    <RadioButtons x:Name="WindingGroup" Header="Winding direction" SelectedIndex="0"
+                                  SelectionChanged="WindingChoice_SelectionChanged"
                                   AutomationProperties.Name="Winding direction"
                                   AutomationProperties.HelpText="The convention used to name the direction of winding."
                                   AutomationProperties.AutomationId="settings.winding-direction-group">
@@ -70,10 +71,12 @@
                             AutomationProperties.AutomationId="settings.technical-cw-or-ccw-radio" />
                     </RadioButtons>
                     <StackPanel Spacing="12">
-                        <ToggleSwitch Header="Pace beep" OnContent="On" OffContent="Off"
+                        <ToggleSwitch x:Name="PaceBeepToggle" Header="Pace beep" OnContent="On" OffContent="Off"
+                                      Toggled="PaceBeepToggle_Toggled"
                                       AutomationProperties.Name="Pace beep"
                                       AutomationProperties.AutomationId="settings.pace-beep-toggle" />
-                        <ToggleSwitch Header="Visual pulse on each step" OnContent="On" OffContent="Off"
+                        <ToggleSwitch x:Name="VisualPulseToggle" Header="Visual pulse on each step" OnContent="On" OffContent="Off"
+                                      Toggled="VisualPulseToggle_Toggled"
                                       AutomationProperties.Name="Visual pulse on each step"
                                       AutomationProperties.AutomationId="settings.visual-pulse-on-each-step-toggle" />
                         <!-- Disabled: the reason is read from Session/Unavailable.cs (settings.voice) in code-behind. -->
