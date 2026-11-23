@@ -12,6 +12,9 @@ Usage:
                     (default: build/windows-modern/net10-x64/Loomora.WinUI.exe)
   --timeout S       seconds allowed to one scenario (default 60)
   --fixtures DIR    the folder of the fixtures the scenarios list in "files" (default: tests/ui/fixtures)
+  --double-exe PATH the executable of the test-double build (python tools/build.py windows modern --ui-test-double),
+                    which runs the scenarios that need the double: the lossy-double scenario (default:
+                    build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe)
   --log-dir DIR     where the logs go (default: build/windows-modern/ui-tests): per scenario
                     <name>.log (standard output and standard error of the run), <name>.report.txt
                     (the report file written by the executable) and <name>/work (its work directory)
@@ -24,6 +27,16 @@ and its result lines are printed as they are (contracts/ui-test-mode.md):
   FAIL <scenario>/<step> <kind>.<field>: expected <x>, read <y>
   SKIP <scenario>/<step> <reason>
   summary: <n> checks, <p> passed, <f> failed, <s> skipped
+A scenario file with the key "lossy_double" ({"scenario": <name>, "fields": [<kind.field>, ...]}, tests/ui/scenarios/
+lossy-double.json, FR-043) is not run as it is: the named scenario is run once per field on the test-double
+build with `--lossy <field>` (the double drops that field on every save), after one run of it as it is (the
+baseline), and the line
+  PASS lossy-double/<field> roundtrip-matrix failed and named the field
+is printed when that run has a FAIL line, new compared with the baseline, that names the field, FAIL
+lossy-double/<field> when it added no FAIL line, never named the field, or when the double could not drop the
+field (a FAIL line with LOSSY-DOUBLE-ERROR). Without the
+test-double executable the scenario is a SKIP line with the reason, never a pass. The list of fields is the one
+place to extend when a field is added to the matrix scenarios.
 When a scenario lists a fixture (`files`) that the fixtures folder lacks, python tools/gen_ui_scenarios.py
 --fixtures <folder> --refgen <loomora_refgen of the build> writes them first (not committed).
 The work directory is emptied first (each run starts from nothing), and so is the private
@@ -40,6 +53,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -50,6 +64,8 @@ DEFAULT_SCENARIOS = os.path.join(REPOSITORY, "tests", "ui", "scenarios")
 DEFAULT_FIXTURES = os.path.join(REPOSITORY, "tests", "ui", "fixtures")
 DEFAULT_EXE = os.path.join(REPOSITORY, "build", "windows-modern", "net10-x64", "Loomora.WinUI.exe")
 DEFAULT_LOG_DIR = os.path.join(REPOSITORY, "build", "windows-modern", "ui-tests")
+DEFAULT_DOUBLE_EXE = os.path.join(REPOSITORY, "build", "windows-modern-testdouble", "net10-x64", "Loomora.WinUI.exe")
+LOSSY_ERROR_MARKER = "LOSSY-DOUBLE-ERROR"  # UiTest/LossyDouble.cs
 FIXTURE_GENERATOR = os.path.join(REPOSITORY, "tools", "gen_ui_scenarios.py")
 
 PASS, FAIL, SKIP = 0, 1, 2
@@ -66,6 +82,8 @@ def parse_args(argv=None):
                         help="the scenarios folder (default: tests/ui/scenarios)")
     parser.add_argument("--exe", default=DEFAULT_EXE,
                         help="the UI executable that runs the scenarios in test mode")
+    parser.add_argument("--double-exe", dest="double_exe", default=DEFAULT_DOUBLE_EXE,
+                        help="the executable of the test-double build, for the lossy-double scenario")
     parser.add_argument("--timeout", type=int, default=60, help="seconds allowed to one scenario")
     parser.add_argument("--fixtures", default=DEFAULT_FIXTURES,
                         help="the fixtures folder of the scenarios' files (default: tests/ui/fixtures)")
@@ -151,8 +169,26 @@ def result_lines(text):
             if line.startswith(("PASS ", "FAIL ", "SKIP ", "summary: "))]
 
 
-def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES):
-    """Runs one scenario; returns (status, lines to print). The status is PASS, FAIL or SKIP."""
+def run_with_timeout(command, timeout):
+    """subprocess.run with a timeout that ends the whole process tree: the executable starts the application as a
+    child that holds the output pipes, so killing the executable alone would leave this call waiting for it."""
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        out, err = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            process.kill()
+        out, err = process.communicate()
+        raise subprocess.TimeoutExpired(command, timeout, output=out, stderr=err)
+    return subprocess.CompletedProcess(command, process.returncode, out, err)
+
+
+def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES, extra_args=()):
+    """Runs one scenario; returns (status, lines to print). The status is PASS, FAIL or SKIP. `name` names the
+    log files and the work directory; `extra_args` are added to the command line (--lossy <field>)."""
     work = os.path.join(log_dir, name, "work")
     report = os.path.join(log_dir, name + ".report.txt")
     log = os.path.join(log_dir, name + ".log")
@@ -162,10 +198,10 @@ def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES):
     if os.path.exists(report):
         os.remove(report)  # a stale report must not pass for this run
     command = [exe, "--ui-test", path, "--workdir", work, "--report", report,
-               "--repo", REPOSITORY, "--fixtures", fixtures]
+               "--repo", REPOSITORY, "--fixtures", fixtures] + list(extra_args)
     extra = []
     try:
-        done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+        done = run_with_timeout(command, timeout)
         code, out, err = done.returncode, decode(done.stdout), decode(done.stderr)
     except subprocess.TimeoutExpired as e:
         code, out, err = None, decode(e.stdout or b""), decode(e.stderr or b"")
@@ -207,6 +243,99 @@ def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES):
     return status, lines + extra
 
 
+def lossy_double_spec(path):
+    """(scenario name, [fields]) of a lossy-double scenario file, None when the file is another scenario, or
+    an error text as the third item."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            spec = json.load(f).get("lossy_double")
+    except (OSError, ValueError, AttributeError):
+        return None, None, None
+    if spec is None:
+        return None, None, None
+    if not isinstance(spec, dict):
+        return None, None, "lossy_double needs a scenario name and a list of kind.field names"
+    scenario, fields = spec.get("scenario"), spec.get("fields")
+    if (not isinstance(scenario, str) or not isinstance(fields, list) or not fields
+            or not all(isinstance(x, str) and "." in x for x in fields)):
+        return None, None, "lossy_double needs a scenario name and a list of kind.field names"
+    return scenario, fields, None
+
+
+def names_field(line, field):
+    """True when the result line names the field; a `*` of the field (every member of an object) stands for any
+    member name in the line (jobs.layouts.*.min_distance_mm reads jobs.layouts.<id>.min_distance_mm). The checker
+    names a spool field after the entry that holds all the spools: spool.name is read as spools.spools[].name or
+    spools.spools[<index>].name (an empty `[]` stands for any position)."""
+    spellings = [field]
+    if field.startswith("spool."):
+        spellings.append("spools.spools[]." + field[len("spool."):])
+    for spelling in spellings:
+        pattern = r"[^\s.|]+".join(re.escape(part) for part in spelling.split("*"))
+        pattern = pattern.replace(re.escape("[]"), r"\[\d*\]")
+        if re.search(pattern, line):
+            return True
+    return False
+
+
+def run_lossy_double(name, path, args, scenarios_dir):
+    """The lossy-double scenario: the named scenario runs on the test-double build once as it is (the baseline) and
+    once per field with the double dropping that field. Each field must make it fail more than the baseline does,
+    with a new FAIL line that names the field (a baseline that is red for other reasons proves nothing about a
+    field it already names). Returns (status, lines)."""
+    scenario, fields, error = lossy_double_spec(path)
+    if error:
+        return FAIL, ["FAIL %s/spec %s" % (name, error)]
+    target = os.path.join(scenarios_dir, scenario + ".json")
+    if not os.path.isfile(target):
+        return FAIL, ["FAIL %s/spec the scenario %s does not exist" % (name, scenario)]
+    if not os.path.isfile(args.double_exe):
+        return SKIP, ["SKIP %s/launch the test-double build %s does not exist "
+                      "(python tools/build.py windows modern --ui-test-double builds it)" % (name, args.double_exe)]
+
+    def failures_of(out):
+        # the work folder of a run carries its name: the same failure of two runs is the same line
+        folder = re.compile(re.escape(args.log_dir) + r"[\\/]" + re.escape(name) + r"-[^\\/]+")
+        return [folder.sub("<run>", line) for line in out if line.startswith("FAIL ")]
+
+    base_status, base_out = run_scenario(args.double_exe, name + "-baseline", target, args.log_dir, args.timeout,
+                                         args.fixtures)
+    if base_status == SKIP:
+        return SKIP, [line for line in base_out if line.startswith("SKIP ")] + [
+            "SKIP %s/baseline %s did not run on the test-double build" % (name, scenario)]
+    baseline = failures_of(base_out)
+    lines = ["PASS %s/baseline %s ran on the test-double build without the loss (%d FAIL line(s) of its own)"
+             % (name, scenario, len(baseline))]
+    statuses = [PASS]
+    for field in fields:
+        safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in field)
+        status, out = run_scenario(args.double_exe, "%s-%s" % (name, safe), target, args.log_dir, args.timeout,
+                                   args.fixtures, ["--lossy", field])
+        failures = failures_of(out)
+        new = [line for line in failures if line not in baseline]
+        label = "%s/%s" % (name, field)
+        if status == SKIP:
+            statuses.append(SKIP)
+            lines.extend(line for line in out if line.startswith("SKIP "))
+            lines.append("SKIP %s %s did not run on the test-double build" % (label, scenario))
+        elif any(LOSSY_ERROR_MARKER in line for line in failures):
+            statuses.append(FAIL)
+            lines.append("FAIL %s the double could not drop the field: %s" % (
+                label, next(line for line in failures if LOSSY_ERROR_MARKER in line)))
+        elif not new:
+            statuses.append(FAIL)
+            lines.append("FAIL %s: expected %s to fail with a new FAIL line, read %d FAIL line(s), all of the baseline"
+                         % (label, scenario, len(failures)))
+        elif not any(names_field(line, field) for line in new):
+            statuses.append(FAIL)
+            lines.append("FAIL %s: expected a new FAIL line of %s naming the field, read %d new FAIL line(s) that do "
+                         "not" % (label, scenario, len(new)))
+        else:
+            statuses.append(PASS)
+            lines.append("PASS %s %s failed and named the field (%d new FAIL line(s))" % (label, scenario, len(new)))
+    return worst(statuses), lines
+
+
 def worst(statuses):
     """A failure is worse than a skip, a skip is worse than a pass."""
     if FAIL in statuses:
@@ -220,6 +349,8 @@ def main(argv=None):
     if hasattr(sys.stdout, "reconfigure"):  # result lines carry non-ASCII text (the matrix text cases)
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     args = parse_args(argv)
+    for name in ("exe", "double_exe", "log_dir", "fixtures", "scenarios_dir"):
+        setattr(args, name, os.path.abspath(getattr(args, name)))
     if args.timeout <= 0:
         print("run_ui_tests: --timeout must be positive", file=sys.stderr)
         return 2
@@ -230,17 +361,26 @@ def main(argv=None):
     if not scenarios:
         print("SKIP run_ui_tests: no scenario to run in %s" % args.scenarios_dir)
         return 2
-    if not os.path.isfile(args.exe):
+    plain = [name for name, path in scenarios if lossy_double_spec(path) == (None, None, None)]
+    if plain and not os.path.isfile(args.exe):  # the lossy-double scenario runs on the test-double build
         print("SKIP run_ui_tests: the UI executable %s does not exist "
               "(python tools/build.py windows modern builds it)" % args.exe)
         return 2
 
-    warning = ensure_fixtures(scenarios, args.fixtures)
+    needed = list(scenarios)  # the lossy-double scenario runs another scenario, which needs its fixtures
+    for _name, path in scenarios:
+        target = lossy_double_spec(path)[0]
+        if target:
+            needed.append((target, os.path.join(args.scenarios_dir, target + ".json")))
+    warning = ensure_fixtures(needed, args.fixtures)
     if warning:
         print("run_ui_tests: warning: " + warning, file=sys.stderr)
     statuses = []
     for name, path in scenarios:
-        status, lines = run_scenario(args.exe, name, path, args.log_dir, args.timeout, args.fixtures)
+        if lossy_double_spec(path) != (None, None, None):
+            status, lines = run_lossy_double(name, path, args, args.scenarios_dir)
+        else:
+            status, lines = run_scenario(args.exe, name, path, args.log_dir, args.timeout, args.fixtures)
         for line in lines:
             print(line)
         statuses.append(status)

@@ -13,6 +13,8 @@ SKIP <scenario>/<step> <reason>
 summary: <n> checks, <p> passed, <f> failed, <s> skipped
 ```
 
+Option of the test-double build only: `--lossy <kind.field>` (with `--ui-test`) makes `ProjectSession` drop that field from the project on every save (`kind.field` as `tools/gen_field_matrix.py` names a field: `manifest.title`, `spool.diameter_mm`, `jobs.layouts.*.min_distance_mm`; `*` stands for every member of an object). The option exists only in the build made by `python tools/build.py windows modern --ui-test-double` (MSBuild property `LoomoraUiTestDouble=true`, symbol `LOOMORA_UI_TEST_DOUBLE`, output `build/windows-modern-testdouble/`); the default and published builds refuse it as an unknown option (status 2) and contain neither the option nor the class behind it, which `python tools/check_ui_double.py` checks. A field the double cannot drop prints a `FAIL <scenario>/lossy-double LOSSY-DOUBLE-ERROR <kind.field>: <reason>` line.
+
 Exit status: 0 all passed (skips allowed and counted), 1 a failure, 2 usage or no interactive desktop (the line says so; `verify.py` reports it as a skip with the reason, never as a pass).
 
 ## Scenario file
@@ -62,6 +64,7 @@ Automation ids are stable and documented per page in the scenario helper (`<page
 | `usual-project-timing` | open, save and export of the usual project (200 nails, 3,000 steps, 3 images) are each under 3 s on the reference test bench |
 | `validate-file` | the "Validate a file" command reports a valid, a warning-only and an invalid file without replacing the current project |
 | `file-activation` | a second launch with a path and a file drop open the file in the running instance |
+| `lossy-double` | the test of the test (FR-043, SC-009): a scenario file with no steps, `{"lossy_double": {"scenario": "roundtrip-matrix", "fields": ["<kind.field>", ...]}}`, run by `tools/run_ui_tests.py` and not by the application: for each field the named scenario runs on the test-double build with `--lossy <field>` and must fail with a FAIL line that names the field (`PASS lossy-double/<field> ...`); a run that passes, that fails without naming the field, or that the double could not apply, is a FAIL line; without the test-double build the scenario is a SKIP with the reason. The `fields` list is the one place to extend when a scenario covers a new field |
 | `fallbacks` | WebP and print availability checks disable only their own control, with the reason, when the system lacks the capability (simulated by a test switch of the test-double build) |
 | `settings` | each setting applied, kept across `restart`, absent from every project file |
 | `a11y-names` | every control has a name; status changes are announced (live region events counted) |
