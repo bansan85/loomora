@@ -16,6 +16,33 @@
             <TextBlock Text="{Binding}" TextWrapping="Wrap" />
         </DataTemplate>
 
+        <!-- A result: its thumbnail (48 px), its name and facts, and the menu that renames or deletes it. -->
+        <DataTemplate x:Key="ResultRowTemplate">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{Binding Facts}" Style="{StaticResource Hint}" />
+                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" Visibility="{Binding SummaryVisibility}" />
+                </StackPanel>
+                <Button Grid.Column="2" Tag="window" Click="ResultActions_Click" VerticalAlignment="Center"
+                        IsEnabled="{Binding CanEdit}"
+                        ToolTipService.ToolTip="{Binding EditHelp}"
+                        AutomationProperties.Name="{Binding ActionsName}"
+                        AutomationProperties.HelpText="{Binding EditHelp}"
+                        AutomationProperties.AutomationId="{Binding ActionsId}">
+                    <SymbolIcon Symbol="More" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+
         <!-- Recent project: a 48 px thumbnail of its drawing (a placeholder, since no picture file is read in this prototype). -->
         <DataTemplate x:Key="RecentItemTemplate">
             <StackPanel Orientation="Horizontal" Spacing="12">
@@ -147,6 +174,17 @@
                          Message="Project saved"
                          AutomationProperties.Name="Saved notice"
                          AutomationProperties.AutomationId="project.saved-notice" />
+
+                <!-- The results of the project: a row shows its thumbnail, name and facts; its menu renames or deletes it. -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Results" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level2" />
+                    <ListView x:Name="ResultsList" SelectionMode="None" ItemTemplate="{StaticResource ResultRowTemplate}"
+                              AutomationProperties.Name="Results of the project"
+                              AutomationProperties.AutomationId="project.results-list">
+                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                    </ListView>
+                </StackPanel>
 
                 <!-- Export: a copy of the saved project with a profile and a subset of results (Session.ExportAsync). -->
                 <Expander Header="Export options" HorizontalAlignment="Stretch"

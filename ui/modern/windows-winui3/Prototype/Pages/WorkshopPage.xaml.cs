@@ -17,11 +17,13 @@ public sealed partial class WorkshopPage : Page
     private const bool VoiceAvailable = false;
     private const string VoiceReason = "Speech recognition is not available on this system: manual or automatic mode is used.";
 
-    // The results of the workshop: copies of the sample paths. Renamed and deleted here only (SampleData is not changed).
-    private readonly List<WorkshopResult> _results = new List<WorkshopResult>();
+    // The results of the project as rows (thumbnail, name, facts, menu), and the path the page keeps for each result
+    // once it is opened (its step and bookmarks; the player is still the prototype's until it is bound).
+    private readonly Dictionary<uint, WorkshopResult> _paths = new Dictionary<uint, WorkshopResult>();
 
     // The result open in the player, and the nail step reached in it. No result is open at start.
     private WorkshopResult? _path;
+    private uint _pathId;
     private int _step;
 
     // Only one dialog at a time: a second ShowAsync would fail.
@@ -47,11 +49,12 @@ public sealed partial class WorkshopPage : Page
         AddAccelerator(VirtualKey.Space, NextStep);
         AddAccelerator(VirtualKey.Right, NextStep);
         AddAccelerator(VirtualKey.Left, PreviousStep);
-        for (int index = 0; index < SampleData.PathRows.Count; index++)
-            _results.Add(new WorkshopResult(SampleData.PathRows[index], WorkshopSample.IsInterleaved(index)));
-        RefreshLists();
+        RefreshResults();
         ShowPaths();
+        ProjectState.Changed += ProjectState_Changed;
     }
+
+    private void ProjectState_Changed(object? sender, EventArgs e) => RefreshResults();
 
     private void AddAccelerator(VirtualKey key, System.Action action)
     {
@@ -64,28 +67,49 @@ public sealed partial class WorkshopPage : Page
         KeyboardAccelerators.Add(accelerator);
     }
 
-    // Lists the results in progress (a step reached) and all the results that can be started.
-    private void RefreshLists()
+    // Lists the results of the project, the results on a 3D frame left out (they are not offered to the workshop):
+    // the results in progress (a step reached in this session) and all the results that can be started. A path
+    // whose result was removed from the project is closed.
+    private async void RefreshResults()
     {
-        InProgressList.ItemsSource = _results.Where(result => result.Step > 0).ToList();
-        AvailableList.ItemsSource = _results.ToList();
+        List<ResultRow> rows = await ResultRowSource.LoadAsync(ProjectState.Session, "workshop", forWorkshop: true);
+        foreach (uint id in _paths.Keys.Where(id => rows.All(row => row.Id != id)).ToList())
+            _paths.Remove(id);
+        foreach (ResultRow row in rows)
+            row.Step = _paths.TryGetValue(row.Id, out WorkshopResult? kept) ? kept.Step : 0;
+        if (_path != null && rows.All(row => row.Id != _pathId))
+        {
+            _path = null;
+            ShowPaths();
+        }
+        InProgressList.ItemsSource = rows.Where(row => row.Step > 0).ToList();
+        AvailableList.ItemsSource = rows;
     }
 
     private void Continue_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is WorkshopResult result)
-            OpenPath(result, result.Step);
+        if ((sender as FrameworkElement)?.DataContext is ResultRow row)
+            OpenPath(row, row.Step);
     }
 
     private void StartNew_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is WorkshopResult result)
-            OpenPath(result, 1);
+        if ((sender as FrameworkElement)?.DataContext is ResultRow row)
+            OpenPath(row, 1);
     }
 
-    private void OpenPath(WorkshopResult path, int step)
+    // Opens the player on a result. Its path is made on the first open and kept by the page after that.
+    private void OpenPath(ResultRow row, int step)
     {
+        if (!_paths.TryGetValue(row.Id, out WorkshopResult? path))
+        {
+            path = new WorkshopResult(new PathRow(row.Name, row.Facts, (int)row.Record.Steps, 0),
+                                      row.Record.SpoolCount > 1);
+            _paths[row.Id] = path;
+        }
+        path.Name = row.Name;
         _path = path;
+        _pathId = row.Id;
         _step = step;
         RepeatText.Text = string.Empty;
         BookmarkStatus.Text = string.Empty;
@@ -134,25 +158,15 @@ public sealed partial class WorkshopPage : Page
         if (_path != null)
             _path.Step = _step;
         _path = null;
-        RefreshLists();
+        RefreshResults();
         ShowPaths();
     }
 
-    // Rename and Delete of a result: a menu on its row.
+    // Rename and Delete of a result: the menu of its row (Prototype/ResultRowSource.cs).
     private void ResultActions_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || button.DataContext is not WorkshopResult result)
-            return;
-
-        MenuFlyoutItem rename = new MenuFlyoutItem { Text = "Rename" };
-        rename.Click += async (s, args) => await Exclusive(() => RenameAsync(result));
-        MenuFlyoutItem delete = new MenuFlyoutItem { Text = "Delete" };
-        delete.Click += async (s, args) => await Exclusive(() => DeleteAsync(result));
-
-        MenuFlyout flyout = new MenuFlyout();
-        flyout.Items.Add(rename);
-        flyout.Items.Add(delete);
-        flyout.ShowAt(button);
+        if (sender is FrameworkElement { DataContext: ResultRow row } element)
+            ResultRowSource.ShowMenu(element, row);
     }
 
     // Runs a dialog flow unless another dialog of this page is already open.
@@ -169,34 +183,6 @@ public sealed partial class WorkshopPage : Page
         {
             _dialogOpen = false;
         }
-    }
-
-    private async Task RenameAsync(WorkshopResult result)
-    {
-        string? name = await WorkshopDialogs.RenameAsync(XamlRoot, result.Name);
-        if (name == null || name == result.Name)
-            return;
-        result.Name = name;
-        RefreshLists();
-        if (_path == result)
-            UpdatePlayer();
-        ProjectState.MarkDirty();
-    }
-
-    private async Task DeleteAsync(WorkshopResult result)
-    {
-        bool accepted = await Notice.ConfirmAsync(XamlRoot, "Delete this result?",
-            "\"" + result.Name + "\" is removed from the workshop list. No file is changed in this prototype.", "Delete");
-        if (!accepted)
-            return;
-        _results.Remove(result);
-        if (_path == result)
-        {
-            _path = null;
-            ShowPaths();
-        }
-        RefreshLists();
-        ProjectState.MarkDirty();
     }
 
     private void ShowPaths()
