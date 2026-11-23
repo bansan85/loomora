@@ -1,5 +1,6 @@
 // The nail list functions of the C API (loomora_nails.h): import of a nail table from a buffer, validation of
-// a list of nails, and the read-back of an imported list. No exception crosses the boundary.
+// a list of nails, the read-back of an imported list, and the export of a list of nails to a text. No
+// exception crosses the boundary.
 #include "../include/loomora.h"
 
 #include <cstring>
@@ -10,6 +11,7 @@
 #include "c_api_project_handles.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
+#include "nails_io/nails_export.hpp"
 #include "nails_io/nails_io.hpp"
 
 using loomora::nails_io::Frame;
@@ -153,6 +155,40 @@ int64_t loomora_nail_list_label(const loomora_nail_list *list, uint64_t index, u
 
 void loomora_nail_list_free(loomora_nail_list *list) {
     delete list;
+}
+
+int64_t loomora_nails_export(int32_t format, const loomora_nail *nails, const char *const *labels, size_t count,
+                             double feed_mm_min, uint8_t *buf, size_t cap) {
+    if (LOOMORA_UNLIKELY(format < LOOMORA_NAILS_EXPORT_CSV || format > LOOMORA_NAILS_EXPORT_GCODE ||
+                         (nails == nullptr && count != 0)))
+        return LOOMORA_ERR_INVALID;
+    try {
+        std::vector<Nail> list;
+        list.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            Nail n;
+            n.id = nails[i].id;
+            n.kind = nails[i].kind;
+            n.x = nails[i].x;
+            n.y = nails[i].y;
+            n.diameter = nails[i].diameter;
+            if (labels != nullptr && labels[i] != nullptr)
+                n.label = labels[i];
+            list.push_back(n);
+        }
+        std::string text;
+        loomora::nails_io::export_nails(static_cast<loomora::nails_io::ExportFormat>(format), list, feed_mm_min,
+                                        text);
+        const size_t len = text.size();
+        if (len > cap)
+            return static_cast<int64_t>(len);
+        if (buf == nullptr)
+            return LOOMORA_ERR_INVALID;
+        std::memcpy(buf, text.data(), len);
+        return static_cast<int64_t>(len);
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
 }
 
 } // extern "C"
