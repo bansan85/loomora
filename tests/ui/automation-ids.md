@@ -506,6 +506,16 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
 | TextBlock `DetailsHint` | `shape.details-hint-text` | Text | Shape details |
 
+## Result menu and rename dialog (`result-menu.`)
+
+Source: `ui/modern/windows-winui3/Prototype/ResultRowSource.cs` (the menu a result row opens with its `project.result<N>-actions-button` or `workshop.result<N>-actions-button`) and `WorkshopDialogs.cs` (the rename dialog). Created in code: the menu items exist while the menu is open, the box while the rename dialog is open. A test sets the box first, then answers the dialog with `answer` "Rename".
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| MenuFlyoutItem "Rename" | `result-menu.rename-menu-item` | MenuItem | Rename |
+| MenuFlyoutItem "Delete" | `result-menu.delete-menu-item` | MenuItem | Delete (its confirmation is a dialog: `answer` "Delete") |
+| TextBox in the rename dialog | `result-menu.new-name-box` | Edit | New name of the result |
+
 ## Unsaved prompt (`unsaved.`)
 
 Source: `ui/modern/windows-winui3/Session/UnsavedPrompt.cs`. The ContentDialog shown before New, Open, Close, the window close and the quit when the project has unsaved changes. Its buttons are parts of the dialog template; they are named when the dialog opens. The ids are written without the kind suffix: `save`, `discard` and `cancel` are the names of the three answers the scenarios use. Escape closes the dialog like Cancel.
