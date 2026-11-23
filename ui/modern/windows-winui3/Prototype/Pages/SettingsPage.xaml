@@ -13,15 +13,15 @@
             </StackPanel>
 
             <StackPanel Spacing="4">
-                <ComboBox Header="Language" SelectedIndex="0" MinWidth="240"
+                <!-- Disabled: the reason is read from Session/Unavailable.cs (settings.language) in code-behind. -->
+                <ComboBox x:Name="LanguageCombo" Header="Language" SelectedIndex="0" MinWidth="240" IsEnabled="False"
                           AutomationProperties.Name="Language"
-                          AutomationProperties.HelpText="Display only in this prototype."
                           AutomationProperties.AutomationId="settings.language-combo">
                     <ComboBoxItem Content="English" AutomationProperties.Name="English" />
                     <ComboBoxItem Content="French" AutomationProperties.Name="French" />
                 </ComboBox>
-                <TextBlock Text="Display only in this prototype." Style="{StaticResource Hint}"
-                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="LanguageReasonText" Style="{StaticResource Hint}"
+                           AutomationProperties.AutomationId="settings.language-reason-text" />
             </StackPanel>
 
             <StackPanel Spacing="4">
@@ -76,9 +76,14 @@
                         <ToggleSwitch Header="Visual pulse on each step" OnContent="On" OffContent="Off"
                                       AutomationProperties.Name="Visual pulse on each step"
                                       AutomationProperties.AutomationId="settings.visual-pulse-on-each-step-toggle" />
-                        <ToggleSwitch Header="Voice" OnContent="On" OffContent="Off"
-                                      AutomationProperties.Name="Voice"
-                                      AutomationProperties.AutomationId="settings.voice-toggle" />
+                        <!-- Disabled: the reason is read from Session/Unavailable.cs (settings.voice) in code-behind. -->
+                        <StackPanel Spacing="4">
+                            <ToggleSwitch x:Name="VoiceToggle" Header="Voice" OnContent="On" OffContent="Off" IsEnabled="False"
+                                          AutomationProperties.Name="Voice"
+                                          AutomationProperties.AutomationId="settings.voice-toggle" />
+                            <TextBlock x:Name="VoiceReasonText" Style="{StaticResource Hint}"
+                                       AutomationProperties.AutomationId="settings.voice-reason-text" />
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </Expander>
@@ -95,32 +100,16 @@
                 </StackPanel>
             </Expander>
 
-            <Expander Header="Features not available here" HorizontalAlignment="Stretch"
-                      AutomationProperties.Name="Features not available here"
-                      AutomationProperties.AutomationId="settings.features-not-available-here-section">
-                <StackPanel Spacing="12">
-                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                        <Run FontWeight="SemiBold" Text="Augmented reality placement: " />
-                        <Run Text="needs a camera and camera permission." />
-                    </TextBlock>
-                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                        <Run FontWeight="SemiBold" Text="3D support: " />
-                        <Run Text="planned for a later version." />
-                    </TextBlock>
-                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                        <Run FontWeight="SemiBold" Text="Remote encryption: " />
-                        <Run Text="not connected in this prototype." />
-                    </TextBlock>
-                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                        <Run FontWeight="SemiBold" Text="Bluetooth transfer: " />
-                        <Run Text="not connected in this prototype." />
-                    </TextBlock>
-                    <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
-                        <Run FontWeight="SemiBold" Text="Speech recognition: " />
-                        <Run Text="uses the system speech service, and is off when it is missing." />
-                    </TextBlock>
-                </StackPanel>
-            </Expander>
+            <!-- Rows are built in code-behind from Session/Unavailable.cs, the one table of the disabled features. -->
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="UnavailableHeading" Text="Features not available here"
+                           Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level2"
+                           AutomationProperties.AutomationId="settings.unavailable-heading" />
+                <ListView x:Name="UnavailableList" SelectionMode="None" IsItemClickEnabled="False"
+                          AutomationProperties.Name="Features not available here"
+                          AutomationProperties.AutomationId="settings.unavailable-features-list" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>
