@@ -83,6 +83,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 | RadioButton "Selected results" | `project.selected-results-radio` | RadioButton | Selected results (added) |
 | TextBlock `NoResultsText` | `project.no-results-text` | Text | The project has no result to export. (shown with Selected results when the project has none) |
 | CheckBox (one per result, built by the page) | `project.result<N>-check`, N the result id as the matrix names it (`project.result1-check`, `project.result7-check`) | CheckBox | Include Result <N> (shown with Selected results; its content is "Result <N>: <M> lines") |
+| ListView `ResultsList` | `project.results-list` | List | Results of the project (one row per result: thumbnail, name, facts; a result on a 3D frame carries "3D, planned") |
+| Button (one per row, in the template) | `project.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (opens Rename and Delete; disabled with the reason as help text for a light project and for a result on a 3D frame) |
 | Button `ExportButton` | `project.export-button` | Button | Export (disabled, with the reason as help text, while the project has no saved file, has unsaved changes or the session is busy) |
 | TextBlock `ExportHint` | `project.export-hint-text` | Text | the reason Export is disabled (empty when it can run) |
 
@@ -361,6 +363,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 | TextBlock `ModeText` | `workshop.mode-text` | Text | Mode: manual. Press Next nail or Space to advance. |
 | Slider `PaceSlider` | `workshop.pace-slider` | Slider | Pace in seconds per nail |
 | ToggleSwitch `PulseSwitch` | `workshop.pulse-toggle` | Toggle | Visual pulse on each nail |
+| Button (one per row, in the template) | `workshop.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (same menu and states as on the Project page; the results on a 3D frame are not listed here) |
 
 ## Nail positioning (`positioning.`)
 

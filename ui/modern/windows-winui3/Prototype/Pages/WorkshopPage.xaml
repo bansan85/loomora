@@ -13,7 +13,7 @@
             <Setter Property="Padding" Value="16,12" />
         </Style>
 
-        <!-- A path in progress: its progress is a thin thread line across the row. -->
+        <!-- A path in progress: its thumbnail, its name, and its progress as a thin thread line across the row. -->
         <DataTemplate x:Key="InProgressTemplate">
             <Grid ColumnSpacing="4">
                 <Grid.ColumnDefinitions>
@@ -24,27 +24,34 @@
                         AutomationProperties.Name="Continue this path">
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="6">
+                        <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                            <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                            <ProgressBar Minimum="0" Maximum="{Binding Steps}" Value="{Binding Step}" Height="3"
+                            <ProgressBar Minimum="0" Maximum="{Binding MaxValue}" Value="{Binding Value}" Height="3"
                                          AutomationProperties.Name="Progress of the path" />
                             <TextBlock Text="{Binding Progress}" Style="{StaticResource Hint}" />
                         </StackPanel>
-                        <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
+                        <SymbolIcon Grid.Column="2" Symbol="Forward" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
                 <Button Grid.Column="1" Tag="window" Click="ResultActions_Click" VerticalAlignment="Center"
-                        ToolTipService.ToolTip="Rename or delete this result"
-                        AutomationProperties.Name="Rename or delete this result">
+                        IsEnabled="{Binding CanEdit}"
+                        ToolTipService.ToolTip="{Binding EditHelp}"
+                        AutomationProperties.Name="{Binding ActionsName}"
+                        AutomationProperties.HelpText="{Binding EditHelp}"
+                        AutomationProperties.AutomationId="{Binding ActionsId}">
                     <SymbolIcon Symbol="More" />
                 </Button>
             </Grid>
         </DataTemplate>
 
-        <!-- An available result: it can be followed from its first nail. -->
+        <!-- An available result: its thumbnail and facts; it can be followed from its first nail. -->
         <DataTemplate x:Key="AvailableTemplate">
             <Grid ColumnSpacing="4">
                 <Grid.ColumnDefinitions>
@@ -55,19 +62,26 @@
                         AutomationProperties.Name="Start a new path from this result">
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2">
+                        <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                            <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                            <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
+                            <TextBlock Text="{Binding Facts}" Style="{StaticResource Hint}" />
                         </StackPanel>
-                        <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
+                        <SymbolIcon Grid.Column="2" Symbol="Forward" VerticalAlignment="Center" />
                     </Grid>
                 </Button>
                 <Button Grid.Column="1" Tag="window" Click="ResultActions_Click" VerticalAlignment="Center"
-                        ToolTipService.ToolTip="Rename or delete this result"
-                        AutomationProperties.Name="Rename or delete this result">
+                        IsEnabled="{Binding CanEdit}"
+                        ToolTipService.ToolTip="{Binding EditHelp}"
+                        AutomationProperties.Name="{Binding ActionsName}"
+                        AutomationProperties.HelpText="{Binding EditHelp}"
+                        AutomationProperties.AutomationId="{Binding ActionsId}">
                     <SymbolIcon Symbol="More" />
                 </Button>
             </Grid>
