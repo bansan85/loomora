@@ -17,7 +17,8 @@ Usage:
                                                          export-profiles) and, with --refgen, refgen/
                                                          (the outputs of the host program loomora_refgen) and pictures/ (a small JPEG with
                          EXIF orientation 6, generated here: see picture_jpeg), and workshop/ (long-result.loomora,
-                         see long_result_bytes)
+                         see long_result_bytes), and large/ and usual/ (the performance projects of
+                         tools/gen_large_project.py: large-project.json, usual-project-timing.json)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
                                                          against the real outputs of loomora_refgen in DIR
   python tools/gen_ui_scenarios.py --check-upright FILE  check the picture that the Images part of roundtrip-matrix
@@ -85,6 +86,10 @@ PICTURE_FIXTURES = ("pictures/exif-orientation-6.jpg",)
 WORKSHOP_FIXTURES = ("workshop/long-result.loomora",)
 LONG_RESULT = "Long result"
 LONG_STEPS = 1200
+
+# The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
+# (about 14 MB and 1 MB; the large one takes about 10 s to write).
+PERF_FIXTURES = (("large/large-project.loomora", "large"), ("usual/usual-project.loomora", "usual"))
 
 CORPUS_KINDS = ("valid", "warning", "invalid", "hostile", "large", "truncate")
 
@@ -820,7 +825,7 @@ def check_fixture_names(cases):
     """Every fixture that a committed scenario lists must still be produced."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
-    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(PICTURE_FIXTURES) | set(WORKSHOP_FIXTURES)
+    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(PICTURE_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -830,7 +835,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES and WORKSHOP_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES and PERF_FIXTURES do not produce"
                            % (fname, path))
     return checked
 
@@ -898,6 +903,12 @@ def do_fixtures(outdir, refgen_exe):
         with open(path, "wb") as f:
             f.write(data)
     print("wrote %d workshop project into %s" % (len(WORKSHOP_FIXTURES), os.path.join(outdir, "workshop")))
+    import gen_large_project as glp
+    for rel, kind in PERF_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        glp.write_project(path, kind)
+        glp.check_project(path, kind)
+    print("wrote %d performance projects into %s" % (len(PERF_FIXTURES), outdir))
     if refgen_exe:
         refdir = os.path.join(outdir, "refgen")
         os.makedirs(refdir, exist_ok=True)
