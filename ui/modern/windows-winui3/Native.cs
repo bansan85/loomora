@@ -480,6 +480,15 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int ImageDetect(byte* rgba, int width, int height, out int type, out int mode);
 
+    // The compute parameters (x-loomora/jobs.json, ADR 0025): validates and normalises the text against the items of
+    // the editor, which is only read. Returns the length of the normalised JSON, written to buffer when capacity is
+    // enough (a call with a null buffer and capacity 0 measures it), or a negative code. report names the refused
+    // field; free it with ReportFree.
+    [LibraryImport(Library, EntryPoint = "loomora_jobs_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long JobsValidate([MarshalAs(UnmanagedType.LPUTF8Str)] string json, nint editor,
+                                              byte* buffer, nuint capacity, out nint report);
+
     // ---- Nail table import and validation (loomora_nails.h, spec 004) ---------------------------
     internal const int NailsCsv = 1;
     internal const int NailsTsv = 2;
