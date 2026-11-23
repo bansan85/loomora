@@ -151,6 +151,11 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # written by tools/gen_workshop_vectors.py.
   target_compile_definitions(loomora_tests PRIVATE
     WORKSHOP_VECTORS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/workshop")
+  # The PDF checker run by exports/test_exports.cpp (spec 004, T069): the Python of the build and the
+  # standard-library tool tools/pdf_check.py.
+  target_compile_definitions(loomora_tests PRIVATE
+    EXPORTS_PYTHON="${Python3_EXECUTABLE}"
+    EXPORTS_PDF_CHECK="${PROJECT_SOURCE_DIR}/tools/pdf_check.py")
 else()
   message(STATUS "Catch2 submodule not checked out (git submodule update --init): "
                  "loomora_tests is not defined")
