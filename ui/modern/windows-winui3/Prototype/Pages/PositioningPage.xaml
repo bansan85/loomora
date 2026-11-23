@@ -96,7 +96,7 @@
                               AutomationProperties.AutomationId="positioning.output-group">
                     <RadioButton Content="PDF file" AutomationProperties.Name="PDF file"
                         AutomationProperties.AutomationId="positioning.pdf-file-radio" />
-                    <RadioButton Content="Local printer" AutomationProperties.Name="Local printer"
+                    <RadioButton x:Name="LocalPrinterRadio" Content="Local printer" AutomationProperties.Name="Local printer"
                         AutomationProperties.AutomationId="positioning.local-printer-radio" />
                 </RadioButtons>
 
@@ -104,18 +104,18 @@
                           Visibility="Collapsed" AutomationProperties.Name="Printer"
                           AutomationProperties.AutomationId="positioning.printer-combo" />
 
-                <ComboBox Header="Tiling" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
+                <ComboBox x:Name="TilingBox" Header="Tiling" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
                           AutomationProperties.Name="Tiling paper size"
                           AutomationProperties.HelpText="Paper size of each tile of the template."
                           AutomationProperties.AutomationId="positioning.tiling-paper-size-combo">
                     <ComboBoxItem Content="A4" />
                     <ComboBoxItem Content="A3" />
                 </ComboBox>
-                <TextBox Header="Overlap (mm)" Text="5" Width="200" HorizontalAlignment="Left"
+                <TextBox x:Name="OverlapBox" Header="Overlap (mm)" Text="5" Width="200" HorizontalAlignment="Left"
                          AutomationProperties.Name="Overlap in millimetres"
                          AutomationProperties.AutomationId="positioning.overlap-in-millimetres-box" />
                 <StackPanel Spacing="8">
-                    <CheckBox Content="Registration marks" AutomationProperties.Name="Registration marks"
+                    <CheckBox x:Name="RegistrationMarksCheck" Content="Registration marks" AutomationProperties.Name="Registration marks"
                               AutomationProperties.HelpText="Adds marks to align the tiles when they are glued together."
                               AutomationProperties.AutomationId="positioning.registration-marks-check" />
                     <StackPanel Orientation="Horizontal" Spacing="16" Margin="30,0,0,0">
@@ -132,7 +132,7 @@
                 </StackPanel>
 
                 <Button x:Name="TemplateButton" Content="Export PDF…" Style="{StaticResource AccentButtonStyle}"
-                        HorizontalAlignment="Left"
+                        HorizontalAlignment="Left" Tag="window" Click="TemplateButton_Click"
                         AutomationProperties.AutomationId="positioning.template-export-button" />
             </StackPanel>
 
@@ -172,7 +172,8 @@
                          AutomationProperties.HelpText="Speed of the head in the drilling G-code."
                          AutomationProperties.AutomationId="positioning.nail-feed-box" />
 
-                <Button Content="Export nail file…" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
+                <Button x:Name="ExportNailButton" Content="Export nail file…" Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Left" Tag="window" Click="ExportNailButton_Click"
                         AutomationProperties.Name="Export nail file"
                         AutomationProperties.HelpText="Exports the nail file chosen above."
                         AutomationProperties.AutomationId="positioning.export-nail-file-button" />
