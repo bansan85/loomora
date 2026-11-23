@@ -126,6 +126,8 @@ internal static unsafe partial class Native
     internal const int ErrHasDependents = -20;   // LOOMORA_ERR_HAS_DEPENDENTS
     internal const int ErrInvalidItem = -21;     // LOOMORA_ERR_INVALID_ITEM
     internal const int ErrReadOnlyProject = -17; // LOOMORA_ERR_READ_ONLY_PROJECT
+    internal const int ErrCorrupt = -12;         // LOOMORA_ERR_CORRUPT (also a damaged or foreign progress record)
+    internal const int ErrAmbiguous = -23;       // LOOMORA_ERR_AMBIGUOUS (loomora_workshop_unweave, loomora_workshop.h)
 
     internal const int KindFrame = 1;  // LOOMORA_KIND_FRAME
     internal const int KindLayout = 2; // LOOMORA_KIND_LAYOUT
@@ -526,4 +528,91 @@ internal static unsafe partial class Native
     [LibraryImport(Library, EntryPoint = "loomora_nail_list_free")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial void NailListFree(nint list);
+
+    // ---- workshop, progress and exports (loomora_workshop.h, loomora_export.h, loomora_nails_export of
+    // loomora_nails.h, spec 004): declarations only. Handles are opaque nint; the sink and progress
+    // callbacks are native function pointers (nint), as in the project block above.
+
+    // loomora_workshop_step: 40 bytes.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraWorkshopStep
+    {
+        internal ulong Step, Steps;
+        internal uint Nail, NextNail, SpoolIndex;
+        internal byte Rotation;
+        internal nuint LineLen;
+    }
+
+    // loomora_progress: step, bookmark count, 256 bookmarks, then updated_at (40 bytes, NUL-terminated).
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraProgress
+    {
+        internal ulong Step;
+        internal uint BookmarkCount;
+        internal fixed ulong Bookmarks[256];
+        internal fixed byte UpdatedAt[40];
+    }
+
+    // loomora_pdf_template_options: 40 bytes. All lengths are millimetres.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraPdfTemplateOptions
+    {
+        internal double WidthMm, HeightMm, ScalePercent;
+        internal int Page;
+        internal double OverlapMm;
+    }
+
+    [LibraryImport(Library, EntryPoint = "loomora_workshop_open")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int WorkshopOpen(nint project, uint result, out nint workshop);
+
+    [LibraryImport(Library, EntryPoint = "loomora_workshop_close")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial void WorkshopClose(nint workshop);
+
+    [LibraryImport(Library, EntryPoint = "loomora_workshop_describe")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int WorkshopDescribe(nint workshop, ulong step, int convention,
+                                                 LoomoraWorkshopStep* output, byte* line, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_workshop_unweave")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int WorkshopUnweave(nint workshop, ulong currentStep, uint* nails, nuint count,
+                                                ulong* found);
+
+    [LibraryImport(Library, EntryPoint = "loomora_progress_save")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ProgressSave([MarshalAs(UnmanagedType.LPUTF8Str)] string dir,
+                                             [MarshalAs(UnmanagedType.LPUTF8Str)] string projectId,
+                                             uint resultId, LoomoraProgress* state,
+                                             [MarshalAs(UnmanagedType.LPUTF8Str)] string updatedAt);
+
+    [LibraryImport(Library, EntryPoint = "loomora_progress_load")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ProgressLoad([MarshalAs(UnmanagedType.LPUTF8Str)] string dir,
+                                             [MarshalAs(UnmanagedType.LPUTF8Str)] string projectId,
+                                             uint resultId, LoomoraProgress* state);
+
+    [LibraryImport(Library, EntryPoint = "loomora_export_pdf_template")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ExportPdfTemplate(LoomoraPdfTemplateOptions* options, LoomoraNail* nails,
+                                                  nuint count, nint sink, nint user, nint progress);
+
+    [LibraryImport(Library, EntryPoint = "loomora_export_instructions")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ExportInstructions(nint project, uint result, int format,
+                                                   [MarshalAs(UnmanagedType.LPUTF8Str)] string optionsJson,
+                                                   nint sink, nint user, nint progress);
+
+    [LibraryImport(Library, EntryPoint = "loomora_export_machine")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ExportMachine(nint project, uint result, int format,
+                                              [MarshalAs(UnmanagedType.LPUTF8Str)] string optionsJson,
+                                              nint sink, nint user, nint progress);
+
+    // labels: NULL, or one NUL-terminated UTF-8 pointer per nail (the caller builds the array).
+    [LibraryImport(Library, EntryPoint = "loomora_nails_export")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long NailsExport(int format, LoomoraNail* nails, byte** labels, nuint count,
+                                             double feedMmMin, byte* buffer, nuint capacity);
 }

@@ -67,5 +67,16 @@ extern "C" int loomora_header_cpp98_check(void) {
         return 15;
     if (loomora_nail_list_count(0) != LOOMORA_ERR_INVALID)
         return 16;
+    // The export block (spec 004): declared and callable as C++98; a NULL nails array with a count is refused.
+    if (loomora_nails_export(LOOMORA_NAILS_EXPORT_GCODE, 0, 0, 1, 1.0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 17;
+    // The instructions export (spec 004, T074): declared and callable as C++98; a NULL project is
+    // LOOMORA_ERR_INVALID.
+    if (loomora_export_instructions(0, 0, LOOMORA_INSTRUCTIONS_TEXT_LIST, "{}", sink, 0, progress) !=
+        LOOMORA_ERR_INVALID)
+        return 18;
+    // The machine files (spec 004, T075): declared and callable as C++98; a NULL project is LOOMORA_ERR_INVALID.
+    if (loomora_export_machine(0, 0, LOOMORA_MACHINE_GCODE, "{}", sink, 0, progress) != LOOMORA_ERR_INVALID)
+        return 19;
     return loomora_abi_version() == 1u ? 0 : 4;
 }
