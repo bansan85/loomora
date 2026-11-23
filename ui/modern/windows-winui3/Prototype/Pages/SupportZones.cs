@@ -1,63 +1,69 @@
-// The supports of the supports page, with their exclusion zones. They are kept in the page's own model: the sample
-// rows of SampleData (SupportRow) are read by the other pages and stay fixed. An exclusion zone is a support of the
-// list, placed at a position in mm from the centre of the support that owns the zone.
+// The supports of the supports page, read from the frames of the session, with their exclusion zones.
+// A support is a frame of the project: its shape (the parameters the shape module takes) and its zones. An
+// exclusion zone of the file format is a shape placed at a position in mm from the centre of the frame, not a
+// reference to another support: a zone takes the shape of a support when it is bound to it, and keeps it alone.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// A support: its identity, its name, its kind (2D, or 3D planned), its shape, the name of its SVG file (free silhouette
-// only) and its exclusion zones. The identity does not change when the support is saved, so that the zones of the
-// other supports still name it.
-internal sealed record SupportItem(string Id, string Name, bool Is3D, ShapeSpec Spec, string? SvgName,
-    IReadOnlyList<ZoneItem> Zones)
+// A support: its identifier in the project (0 for one that is not stored yet), its name, its kind (2D, or 3D
+// planned: kept unchanged and listed read-only), its shape, the polyline of a free silhouette (null for the other
+// shapes), its exclusion zones, the JSON the frame was read from (so that a change of the name alone keeps every
+// other member), its background and the resolved outline as stored (flat x, y pairs in mm, for the list thumbnail).
+internal sealed record SupportItem(uint Id, string Name, bool Is3D, ShapeSpec Spec, double[]? Polyline,
+    IReadOnlyList<ZoneItem> Zones, string Json, string Background, double[] StoredOutline)
 {
-    public string Summary => (Is3D ? "3D, planned" : "2D") + ", " + Spec.Shape + ", "
-        + SupportText.Number(Spec.WidthMm) + " × " + SupportText.Number(Spec.HeightMm) + " mm";
+    // The label a 3D frame carries in the list; a 2D row shows its name only.
+    public string Summary => Is3D ? "3D, planned" : string.Empty;
 
-    // Outline for the list thumbnail (48 px). A free silhouette has none here.
-    public PointCollection? Outline => ShapeOutline.Points(Spec.Shape, Spec.WidthMm, Spec.HeightMm, 48, Spec.Details);
+    public Visibility SummaryVisibility => Is3D ? Visibility.Visible : Visibility.Collapsed;
 
-    // The support of a sample row: its default shape details and no zone.
-    public static SupportItem From(SupportRow row)
-    {
-        return new SupportItem(Guid.NewGuid().ToString("N"), row.Name, row.Is3D,
-            new ShapeSpec(row.Shape, row.WidthMm, row.HeightMm, new ShapeDetails()), null, Array.Empty<ZoneItem>());
-    }
+    // The name a screen reader reads for the row.
+    public string RowName => Is3D ? (Name.Length > 0 ? Name + ", " : string.Empty) + "3D, planned" : Name;
+
+    // The text assistive technology and the UI tests read for a row of the list (the item is not a control).
+    public override string ToString() => RowName;
+
+    // Outline for the list thumbnail (48 px), from the stored polyline. A 3D frame has no preview.
+    public PointCollection? Outline => Is3D ? null : SupportPoints.Fit(StoredOutline, 48);
 }
 
-// An exclusion zone of a support: another support of the list (SupportId), centred at X, Y mm from the centre of the
-// owning support (X to the right, Y downwards, as the screen). The name and the shape are those of the other support,
-// copied when the zone is bound to it, so that the list can show them.
+// An exclusion zone of a support: a shape (and the polyline of a free silhouette), centred at X, Y mm from the centre
+// of the owning support (X to the right, Y downwards, as the screen). SupportId is the support whose shape it was
+// copied from, when there is one that still has the same shape.
 internal sealed class ZoneItem : INotifyPropertyChanged
 {
-    private string? _supportId;
-    private string _name;
+    private uint _supportId;
     private ShapeSpec _spec;
+    private double[]? _polyline;
     private double _x;
     private double _y;
 
-    public ZoneItem(string? supportId, string name, ShapeSpec spec, double x, double y)
+    public ZoneItem(uint supportId, ShapeSpec spec, double[]? polyline, double x, double y)
     {
         _supportId = supportId;
-        _name = name;
         _spec = spec;
+        _polyline = polyline;
         _x = x;
         _y = y;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    // The support the zone excludes; null only for a zone whose support was removed from the list.
-    public string? SupportId => _supportId;
+    // The support the shape was copied from; 0 when none.
+    public uint SupportId => _supportId;
 
-    public string Name => _name;
-
-    // The shape and the size of the excluded support.
     public ShapeSpec Spec => _spec;
+
+    public double[]? Polyline => _polyline;
+
+    public string Name => _spec.Shape;
 
     public double X
     {
@@ -79,22 +85,23 @@ internal sealed class ZoneItem : INotifyPropertyChanged
         }
     }
 
-    // "Round frame, centre at X 0 mm, Y 0 mm".
-    public string Summary => _name + ", centre at X " + SupportText.Number(_x) + " mm, Y " + SupportText.Number(_y) + " mm";
+    // "Circle, 80 × 80 mm, centre at X 100 mm, Y 100 mm".
+    public string Summary => _spec.Shape + ", " + SupportText.Number(_spec.WidthMm) + " × " + SupportText.Number(_spec.HeightMm)
+        + " mm, centre at X " + SupportText.Number(_x) + " mm, Y " + SupportText.Number(_y) + " mm";
 
-    // Binds the zone to a support of the list: its name and its shape follow it. The position is kept.
+    // Copies the shape of a support into the zone. The position is kept.
     public void Bind(SupportItem support)
     {
         _supportId = support.Id;
-        _name = support.Name;
         _spec = support.Spec;
+        _polyline = support.Polyline;
         Raise(nameof(Name), nameof(Spec), nameof(Summary));
     }
 
     // A copy for the editor: the editor works on copies, and the support keeps its own zones until it is saved.
     public ZoneItem Copy()
     {
-        return new ZoneItem(_supportId, _name, _spec, _x, _y);
+        return new ZoneItem(_supportId, _spec, _polyline, _x, _y);
     }
 
     private void Raise(params string[] properties)
@@ -104,14 +111,41 @@ internal sealed class ZoneItem : INotifyPropertyChanged
     }
 }
 
-// The results computed from a support. SampleData does not link a result to a support (a PathRow only holds a summary
-// text), so no result depends on a support yet: the count is 0 and nothing is asked before a change. A result that
-// records the support it was computed from is counted here.
-internal static class SupportResults
+// The polylines the backend resolves (flat x, y pairs in mm, origin at the centre) as polygons of the preview.
+internal static class SupportPoints
 {
-    public static int CountUsing(SupportItem support)
+    // The polyline drawn in a square of the given side, with its proportions, centred.
+    public static PointCollection? Fit(double[] polyline, double size)
     {
-        return 0;
+        if (polyline.Length < 6)
+            return null;
+        Rect box = Bounds(polyline);
+        double extent = Math.Max(box.Width, box.Height);
+        if (extent <= 0)
+            return null;
+        return Place(polyline, 0, 0, size / extent, size / 2);
+    }
+
+    // The polyline moved by (dx, dy) mm, at `scale` pixels per mm, around the pixel (centre, centre).
+    public static PointCollection Place(double[] polyline, double dx, double dy, double scale, double centre)
+    {
+        PointCollection points = new PointCollection();
+        for (int i = 0; i + 1 < polyline.Length; i += 2)
+            points.Add(new Point(centre + (polyline[i] + dx) * scale, centre + (polyline[i + 1] + dy) * scale));
+        return points;
+    }
+
+    public static Rect Bounds(double[] polyline)
+    {
+        double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
+        for (int i = 0; i + 1 < polyline.Length; i += 2)
+        {
+            minX = Math.Min(minX, polyline[i]);
+            maxX = Math.Max(maxX, polyline[i]);
+            minY = Math.Min(minY, polyline[i + 1]);
+            maxY = Math.Max(maxY, polyline[i + 1]);
+        }
+        return polyline.Length < 2 ? new Rect() : new Rect(minX, minY, maxX - minX, maxY - minY);
     }
 }
 

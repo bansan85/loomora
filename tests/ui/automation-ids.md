@@ -123,6 +123,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | RadioButton "2D, flat" | `supports.2d-flat-radio` | RadioButton | 2D, flat |
 | RadioButton "3D, planned" | `supports.3d-planned-radio` | RadioButton | 3D, planned |
 | InfoBar `PlannedBar` | `supports.planned-notice` | Group | Planned notice |
+| InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
+| InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |
 | ShapeConfigPanel `SupportShape` | `supports.support-shape-panel` | Group | Support shape (added) |
 | Button "Choose SVG file" | `supports.choose-svg-file-button` | Button | Choose SVG file |
 | TextBlock `SvgNameText` | `supports.svg-name-text` | Text | Chosen SVG file |
