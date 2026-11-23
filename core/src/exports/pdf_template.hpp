@@ -1,6 +1,7 @@
 // The tiled PDF template of the nail positioning page (spec 004, research D8): the bounding box of a frame
 // and its nails, drawn at a scale on portrait A4 or A3 pages that overlap, with registration marks at the
-// corners of every tile. One page per tile, the rows from the bottom, the tiles of a row from the left.
+// corners of every tile and overlap bands along the shared edges. One page per tile, the rows from the
+// bottom, the tiles of a row from the left.
 #ifndef LOOMORA_EXPORTS_PDF_TEMPLATE_HPP
 #define LOOMORA_EXPORTS_PDF_TEMPLATE_HPP
 

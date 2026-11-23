@@ -30,6 +30,8 @@ const double kMarkArmMm = 3.0;          // a registration mark is a cross of two
 const double kCaptionBaselineMm = 5.0; // the caption sits at the bottom edge of the page
 const double kCaptionSizePt = 7.0;
 const double kLineWidthPt = 0.5;
+const double kBandDashPt = 3.0; // the overlap bands are dashed: 3 points drawn, 2 points blank
+const double kBandGapPt = 2.0;
 const double kPointsPerMm = 72.0 / 25.4;
 const std::uint64_t kMaxPages = 10000;
 const double kEpsilon = 1e-9; // absorbs the rounding of the quotient of the tile count
@@ -118,6 +120,12 @@ struct DrawnNail {
 
 double to_points(double mm) { return mm * kPointsPerMm; }
 
+// One overlap band: the dashed outline of the rectangle (x, y, width, height), in millimetres of the page.
+void overlap_band(Content &content, double x, double y, double width, double height) {
+    content.comment("overlap band");
+    content.stroke_rect(to_points(x), to_points(y), to_points(width), to_points(height));
+}
+
 // The caption of a tile: the scale, the overlap and the position of the tile.
 std::string caption_of(const TemplateOptions &options, std::uint64_t index, std::uint64_t total,
                        std::uint64_t column, std::uint64_t row) {
@@ -168,15 +176,29 @@ Content tile_content(const Plan &plan, const TemplateOptions &options, const std
             continue;
         content.circle(to_points(nail.x - origin_x), to_points(nail.y - origin_y), to_points(nail.radius));
     }
+
+    // The overlap bands: a dashed outline over the overlap zone along each edge shared with a neighbouring
+    // tile. The zone on the left and at the bottom is the first `overlap` millimetres of the page, the one on
+    // the right and at the top the last ones (the same drawing as the neighbour's). None when the overlap is 0.
+    const double overlap = options.overlap_mm;
+    if (overlap > 0) {
+        content.dash(kBandDashPt, kBandGapPt);
+        if (column > 0)
+            overlap_band(content, 0.0, 0.0, overlap, plan.window_height_mm);
+        if (column + 1 < plan.columns)
+            overlap_band(content, right - overlap, 0.0, overlap, plan.window_height_mm);
+        if (row > 0)
+            overlap_band(content, 0.0, 0.0, plan.window_width_mm, overlap);
+        if (row + 1 < plan.rows)
+            overlap_band(content, 0.0, top - overlap, plan.window_width_mm, overlap);
+    }
     content.restore_state();
 
-    // Registration marks at the four corners of the window, drawn outside the clip.
+    // Registration marks at the four corners of the window, drawn outside the clip: one stroke each.
     const double corners[4][2] = {{0.0, 0.0}, {right, 0.0}, {0.0, top}, {right, top}};
     for (int i = 0; i < 4; ++i) {
-        const double cx = corners[i][0];
-        const double cy = corners[i][1];
-        content.line(to_points(cx - kMarkArmMm), to_points(cy), to_points(cx + kMarkArmMm), to_points(cy));
-        content.line(to_points(cx), to_points(cy - kMarkArmMm), to_points(cx), to_points(cy + kMarkArmMm));
+        content.comment("registration mark");
+        content.cross(to_points(corners[i][0]), to_points(corners[i][1]), to_points(kMarkArmMm));
     }
 
     const std::string text = caption_of(options, index, total, column, row);

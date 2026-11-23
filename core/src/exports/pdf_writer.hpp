@@ -43,6 +43,15 @@ class Content {
     void line(double x1, double y1, double x2, double y2);
     // One stroked circle, drawn as four Bezier arcs (the usual kappa approximation).
     void circle(double cx, double cy, double radius);
+    // A comment line of the content stream: "% text".
+    void comment(const std::string &text);
+    // The dash pattern of the strokes that follow: `on` then `off` points, phase 0 ([on off] 0 d).
+    void dash(double on, double off);
+    // One stroked rectangle outline (re S).
+    void stroke_rect(double x, double y, double width, double height);
+    // A registration mark: a cross of two segments, horizontal then vertical, both arms `arm` points long
+    // from the centre (cx, cy), drawn in one stroke (m l m l S).
+    void cross(double cx, double cy, double arm);
     // A text string in Helvetica. Characters outside printable ASCII are written as '?': the standard
     // font has no other glyph without an encoding table.
     void text(double x, double y, double size, const std::string &ascii);
