@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Prototype.Pages;
+using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype;
 
@@ -70,5 +71,20 @@ internal static class Navigation
     public static Type? PageTypeOf(string? tag)
     {
         return Find(tag)?.PageType;
+    }
+
+    // The sections shown in the navigation but not available in this version, with the id of their feature
+    // in Session/Unavailable.cs (which holds the reason). Such a section is disabled and never navigated to.
+    private static readonly IReadOnlyDictionary<string, string> UnavailableSections = new Dictionary<string, string>
+    {
+        { "transfer", "transfer" },
+    };
+
+    // The reason a section is not available, or null when it is available.
+    public static string? UnavailableReasonOf(string? tag)
+    {
+        if (tag == null || !UnavailableSections.TryGetValue(tag, out string? featureId))
+            return null;
+        return Unavailable.Find(featureId)?.Reason;
     }
 }
