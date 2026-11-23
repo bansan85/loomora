@@ -106,6 +106,8 @@ public sealed partial class SettingsPage : Page
         Grid.SetColumn(reason, 1);
         row.Children.Add(location);
         row.Children.Add(reason);
+        // The name of the row for a screen reader: the location and the reason, read as one.
+        AutomationProperties.SetName(row, feature.Location + ". " + feature.Reason);
         return row;
     }
 
