@@ -8,7 +8,7 @@ The automation ids (`AutomationProperties.AutomationId`) are the contract of the
 | `-radio`, `-group` | One radio button, the group of radio buttons that holds it |
 | `-combo`, `-box`, `-number`, `-check`, `-toggle`, `-slider` | Combo box, text box, number box, check box, toggle switch, slider |
 | `-list`, `-section`, `-notice`, `-progress` | List, expander, info bar, progress bar |
-| `-text` | Read-only text a test reads back |
+| `-text`, `-heading` | Read-only text a test reads back, a section heading |
 | `-canvas`, `-icon`, `-picture`, `-panel` | Drawing, icon, nail picture, hosted user control |
 
 The pages cached by the navigation frame are not in the visual tree while hidden, so a test only finds the ids of the page it is on, plus the `shell.` ids.
@@ -462,7 +462,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox "Language" | `settings.language-combo` | ComboBox | Language |
+| ComboBox "Language" | `settings.language-combo` | ComboBox | Language (disabled, its reason is the help text) |
+| TextBlock `LanguageReasonText` | `settings.language-reason-text` | Text | the reason Language is disabled |
 | RadioButtons "Theme" | `settings.theme-group` | Group | Theme |
 | RadioButton "Follow Windows (default)" | `settings.follow-windows-radio` | RadioButton | Follow Windows (default) |
 | RadioButton "Light theme" | `settings.light-theme-radio` | RadioButton | Light theme |
@@ -476,9 +477,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml`.
 | RadioButton "Technical: CW or CCW" | `settings.technical-cw-or-ccw-radio` | RadioButton | Technical: CW or CCW |
 | ToggleSwitch "Pace beep" | `settings.pace-beep-toggle` | Toggle | Pace beep |
 | ToggleSwitch "Visual pulse on each step" | `settings.visual-pulse-on-each-step-toggle` | Toggle | Visual pulse on each step |
-| ToggleSwitch "Voice" | `settings.voice-toggle` | Toggle | Voice |
+| ToggleSwitch "Voice" | `settings.voice-toggle` | Toggle | Voice (disabled, its reason is the help text) |
+| TextBlock `VoiceReasonText` | `settings.voice-reason-text` | Text | the reason Voice is disabled |
 | Expander "Keyboard shortcuts" | `settings.keyboard-shortcuts-section` | Group | Keyboard shortcuts |
-| Expander "Features not available here" | `settings.features-not-available-here-section` | Group | Features not available here |
+| TextBlock `UnavailableHeading` | `settings.unavailable-heading` | Text | Features not available here |
+| ListView `UnavailableList` | `settings.unavailable-features-list` | List | Features not available here (one row per feature of `Session/Unavailable.cs`, two cells: its location, then its reason) |
 
 ## Shape configuration panel (`shape.`)
 
