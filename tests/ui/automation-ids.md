@@ -62,6 +62,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 | InfoBar `ReadOnlyBar` | `project.read-only-notice` | Group | Read-only notice |
 | TextBlock `ReportSource` | `project.report-source-text` | Text | text shown (what the report is about and how it ended) |
 | ListView `RecentList` | `project.recent-list` | List | Recent projects |
+| InfoBar `MissingRecentBar` | `project.missing-recent-notice` | Group | Missing recent project notice (added; shown when a recent project's file is not found) |
+| Button "Remove from list" | `project.remove-from-list-button` | Button | Remove from list (added; in the missing recent project notice) |
 | ItemsControl `ErrorsList` | `project.errors-list` | List | Validation errors (added) |
 | TextBlock `ErrorsNone` | `project.errors-none-text` | Text | None |
 | ItemsControl `WarningsList` | `project.warnings-list` | List | Validation warnings (added) |
