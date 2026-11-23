@@ -2,8 +2,9 @@
 // the staged copy this class keeps while an editor is open (the editor cannot read an entry back), else from
 // the reader, and written through loomora_editor_set_extension after loomora_jobs_validate has checked and
 // normalised it against the items of the editor. A member this class does not edit is kept as it is. This
-// file only handles the weaving strategy (compute_path.strategy, saved by the Spools page); the other pages
-// that save their own part of the entry go through the same read, validate and set steps.
+// file handles the weaving strategy (compute_path.strategy, saved by the Spools page) and the network mode
+// (network.mode, saved by the Network page); the other pages that save their own part of the entry go through
+// the same read, validate and set steps.
 // Source: docs/implementation/adr/0025-compute-parameters-extension-entry.md, tasks.md T065.
 using System;
 using System.Runtime.InteropServices;
@@ -20,6 +21,8 @@ internal static partial class JobsEntry
     internal const string EntryName = "x-loomora/jobs.json";
     internal const string Sequential = "sequential";
     internal const string Interleaved = "interleaved";
+    // The network mode: "local" is the only one the project accepts (network.mode, ADR 0025).
+    internal const string LocalNetwork = "local";
 
     // compute_path has no optional member: a project that never saved a compute page gets these values (the
     // defaults of the compute page) for the members the person did not choose, so that the entry is valid.
@@ -84,6 +87,51 @@ internal static partial class JobsEntry
                 return Native.ErrInvalidItem;
             }
             Merge(root, strategy);
+            return Store(editor, root.ToJsonString(), out problem);
+        });
+        return (result, problem);
+    }
+
+    // The network mode of the project ("local", the only one accepted), or null when the entry does not hold one yet.
+    public static string? NetworkMode(ProjectSession session)
+    {
+        try
+        {
+            if (Parse(CurrentText(session)) is JsonObject root && root["network"] is JsonObject network &&
+                network["mode"] is JsonValue value && value.TryGetValue(out string? mode))
+                return mode;
+        }
+        catch (JsonException)
+        {
+            // an unreadable entry holds no network mode
+        }
+        return null;
+    }
+
+    // Saves the network mode in network.mode (only "local" is accepted, ADR 0025); the other members of network are
+    // kept. The same steps as SetStrategyAsync.
+    public static async Task<(SessionResult Result, string? Problem)> SetNetworkModeAsync(ProjectSession session,
+                                                                                          string mode)
+    {
+        Watch(session);
+        string? problem = null;
+        SessionResult result = await session.EditAsync(editor =>
+        {
+            JsonObject root;
+            try
+            {
+                root = Parse(CurrentText(session)) as JsonObject ?? new JsonObject();
+            }
+            catch (JsonException)
+            {
+                problem = "The saved parameters of the project (" + EntryName + ") cannot be read.";
+                return Native.ErrInvalidItem;
+            }
+            root["version"] = 1;
+            if (root["network"] is JsonObject network)
+                network["mode"] = mode;
+            else
+                root["network"] = new JsonObject { ["mode"] = mode };
             return Store(editor, root.ToJsonString(), out problem);
         });
         return (result, problem);
