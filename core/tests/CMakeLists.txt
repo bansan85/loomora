@@ -147,6 +147,11 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # The nail table fixtures of nails_io/test_nails_import.cpp (spec 004, T050).
   target_compile_definitions(loomora_tests PRIVATE
     NAILS_IO_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/nails_io/fixtures")
+  # The PDF checker run by exports/test_exports.cpp (spec 004, T069): the Python of the build and the
+  # standard-library tool tools/pdf_check.py.
+  target_compile_definitions(loomora_tests PRIVATE
+    EXPORTS_PYTHON="${Python3_EXECUTABLE}"
+    EXPORTS_PDF_CHECK="${PROJECT_SOURCE_DIR}/tools/pdf_check.py")
 else()
   message(STATUS "Catch2 submodule not checked out (git submodule update --init): "
                  "loomora_tests is not defined")
