@@ -42,6 +42,7 @@
  "_loomora_nail_list_read",
  "_loomora_nail_list_label",
  "_loomora_nail_list_free",
+ "_loomora_nails_export",
  "_loomora_project_open_path",
  "_loomora_project_open_memory",
  "_loomora_project_close",
