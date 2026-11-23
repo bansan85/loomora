@@ -552,6 +552,12 @@ internal sealed partial class ProjectSession : IDisposable
         BeginOperation("Saving", target, source);
         try
         {
+#if LOOMORA_UI_TEST_DOUBLE
+            // The lossy double of the UI battery (UiTest/LossyDouble.cs): the saved file loses one field.
+            string? lossy = UiTest.LossyDouble.Apply(this, editorHandle);
+            if (lossy != null)
+                return Refused("The lossy double could not drop its field: " + lossy, PreviousFileIntact);
+#endif
             ProjectBackend.SaveOutcome outcome = await RunWorker(
                 () => ProjectBackend.Save(editorHandle, target, modifiedAt,
                                           MakeBridge(TrackProgress(progress), source.Token)),
