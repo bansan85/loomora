@@ -254,7 +254,7 @@
                                 AutomationProperties.Name="Pace in seconds per nail"
                                 AutomationProperties.AutomationId="workshop.pace-slider" />
                         <ToggleSwitch x:Name="PulseSwitch" Header="Visual pulse on each nail"
-                                      OnContent="On" OffContent="Off"
+                                      OnContent="On" OffContent="Off" Toggled="PulseSwitch_Toggled"
                                       AutomationProperties.Name="Visual pulse on each nail"
                                       AutomationProperties.AutomationId="workshop.pulse-toggle" />
                     </StackPanel>

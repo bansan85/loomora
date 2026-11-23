@@ -1,6 +1,7 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Windowing;
@@ -41,6 +42,8 @@ public sealed partial class ShellWindow : Window
     {
         InitializeComponent();
         Current = this;
+        // The stored theme is set before the window is shown (the window is activated after its construction).
+        ApplyTheme(ThemeOf(Settings.Current.Theme));
         SetUnavailableText();
         _ = LoadSpoolIconAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
@@ -149,11 +152,36 @@ public sealed partial class ShellWindow : Window
         return null;
     }
 
+    // Applies a theme to this window and to every open secondary window (ThemeChanged).
     public void ApplyTheme(ElementTheme theme)
     {
         Theme = theme;
         RootGrid.RequestedTheme = theme;
         ThemeChanged?.Invoke(theme);
+    }
+
+    // The WinUI theme of a theme token of settings.json: "light" and "dark" are fixed, "system" follows Windows.
+    public static ElementTheme ThemeOf(string token) => token switch
+    {
+        "light" => ElementTheme.Light,
+        "dark" => ElementTheme.Dark,
+        _ => ElementTheme.Default,
+    };
+
+    // Writes the settings at once. A failure is an error notice: the file keeps its last values, and the new value
+    // stays in use until the application closes.
+    public static void SaveSettings()
+    {
+        try
+        {
+            Settings.Current.Save();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Notice.Error("Save of the settings", "The settings file cannot be written.",
+                         "The settings file is unchanged, and the new value applies until the application closes.",
+                         "Check that the application data folder can be written, then change the setting again.");
+        }
     }
 
     private void AddAccelerator(VirtualKey key, Action action)
