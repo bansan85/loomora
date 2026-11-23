@@ -60,7 +60,7 @@
                             <SymbolIcon Grid.Column="1" Symbol="Forward" VerticalAlignment="Center" />
                         </Grid>
                     </Button>
-                    <Button Style="{StaticResource Row}" Tag="window" Click="OpenAr_Click"
+                    <Button x:Name="AugmentedRealityButton" Style="{StaticResource Row}" Tag="window"
                             AutomationProperties.Name="Augmented reality"
                             AutomationProperties.AutomationId="positioning.augmented-reality-button">
                         <Grid ColumnSpacing="12">
@@ -184,9 +184,11 @@
                         AutomationProperties.AutomationId="positioning.export-nail-file-button" />
             </StackPanel>
 
-            <!-- Augmented reality: only the marker mode, which is the one that can work without a camera. -->
-            <StackPanel x:Name="ArPanel" Spacing="24" Visibility="Collapsed">
-                <Button Tag="window" Click="Back_Click" HorizontalAlignment="Left"
+            <!-- Augmented reality (T088): unavailable in this version. The group is shown with the overview, and each of its
+                 controls is disabled with its reason (Session/Unavailable.cs, code-behind): a panel has no IsEnabled, so the
+                 group is disabled through its controls. Only the marker mode would work without a camera. -->
+            <StackPanel x:Name="ArPanel" Spacing="24">
+                <Button x:Name="ArBackButton" Tag="window" Click="Back_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to Nail positioning"
                         ToolTipService.ToolTip="Back to Nail positioning"
                         AutomationProperties.AutomationId="positioning.ar-back-button">
@@ -206,25 +208,24 @@
                          AutomationProperties.AutomationId="positioning.planned-notice" />
 
                 <StackPanel Orientation="Horizontal" Spacing="16">
-                    <TextBox Header="Side (mm)" Text="40" Width="160"
+                    <TextBox x:Name="ArSideBox" Header="Side (mm)" Text="40" Width="160"
                              AutomationProperties.Name="Marker side, millimetres"
                              AutomationProperties.AutomationId="positioning.marker-side-millimetres-box" />
-                    <TextBox Header="Margin (mm)" Text="30" Width="160"
+                    <TextBox x:Name="ArMarginBox" Header="Margin (mm)" Text="30" Width="160"
                              AutomationProperties.Name="Marker sheet margin, millimetres"
                              AutomationProperties.AutomationId="positioning.marker-sheet-margin-millimetres-box" />
-                    <TextBox Header="Tolerance (mm)" Text="1" Width="160"
+                    <TextBox x:Name="ArToleranceBox" Header="Tolerance (mm)" Text="1" Width="160"
                              AutomationProperties.Name="Placement tolerance, millimetres"
                              AutomationProperties.AutomationId="positioning.placement-tolerance-millimetres-box" />
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Export marker sheet…" AutomationProperties.Name="Export marker sheet"
-                            AutomationProperties.HelpText="Exports the sheet of four markers for printing."
+                    <Button x:Name="ExportMarkerSheetButton" Content="Export marker sheet…"
+                            AutomationProperties.Name="Export marker sheet"
                             AutomationProperties.AutomationId="positioning.export-marker-sheet-button" />
-                    <Button Content="Start placement session" Style="{StaticResource AccentButtonStyle}" Tag="window"
-                            Click="StartSession_Click"
+                    <Button x:Name="StartPlacementButton" Content="Start placement session"
+                            Style="{StaticResource AccentButtonStyle}" Tag="window"
                             AutomationProperties.Name="Start placement session"
-                            AutomationProperties.HelpText="Opens the placement session in its own window."
                             AutomationProperties.AutomationId="positioning.start-placement-session-button" />
                 </StackPanel>
             </StackPanel>
