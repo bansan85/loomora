@@ -126,6 +126,8 @@ internal static unsafe partial class Native
     internal const int ErrHasDependents = -20;   // LOOMORA_ERR_HAS_DEPENDENTS
     internal const int ErrInvalidItem = -21;     // LOOMORA_ERR_INVALID_ITEM
     internal const int ErrReadOnlyProject = -17; // LOOMORA_ERR_READ_ONLY_PROJECT
+    internal const int ErrCorrupt = -12;         // LOOMORA_ERR_CORRUPT (also a damaged or foreign progress record)
+    internal const int ErrAmbiguous = -23;       // LOOMORA_ERR_AMBIGUOUS (loomora_workshop_unweave, loomora_workshop.h)
 
     internal const int KindFrame = 1;  // LOOMORA_KIND_FRAME
     internal const int KindLayout = 2; // LOOMORA_KIND_LAYOUT

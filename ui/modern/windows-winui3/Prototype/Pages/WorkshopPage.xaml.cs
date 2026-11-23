@@ -36,10 +36,10 @@ public sealed partial class WorkshopPage : Page
     private int _step;
     private int _steps;
 
-    // The step reached in each result in this session (the in-progress list) and the bookmarks of each result. Kept in
-    // memory: the progress store (T080) keeps them across a restart.
-    private readonly Dictionary<uint, int> _reached = new Dictionary<uint, int>();
-    private readonly Dictionary<uint, List<int>> _bookmarks = new Dictionary<uint, List<int>>();
+    // The bookmarks of the open result (ascending steps), kept in its progress record (WorkshopProgress). The open
+    // token changes at each open or close, so a late open does not replace the result that is open now.
+    private List<int> _marks = new List<int>();
+    private int _openToken;
 
     // Automatic mode: one step per pace. The visual pulse flashes the current nail on each audio cue (a step, a repeat).
     private readonly DispatcherTimer _paceTimer = new DispatcherTimer();
@@ -90,18 +90,20 @@ public sealed partial class WorkshopPage : Page
     }
 
     // Lists the results of the project, the results on a 3D frame left out (they are not offered to the workshop):
-    // the results in progress (a step reached in this session) and all the results that can be started. The open
-    // result is closed when the project no longer holds it, or when another project is open.
+    // the results in progress (a step saved in their progress record) and all the results that can be started. The
+    // open result is closed when the project no longer holds it, or when another project is open.
     private async void RefreshResults()
     {
         List<ResultRow> rows = await ResultRowSource.LoadAsync(ProjectState.Session, "workshop", forWorkshop: true);
-        foreach (uint id in _reached.Keys.Where(id => rows.All(row => row.Id != id)).ToList())
-            _reached.Remove(id);
-        foreach (uint id in _bookmarks.Keys.Where(id => rows.All(row => row.Id != id)).ToList())
-            _bookmarks.Remove(id);
+        string? projectId = ProjectState.Session.ProjectId;
         foreach (ResultRow row in rows)
-            row.Step = _reached.TryGetValue(row.Id, out int reached) ? reached : 0;
-        if (_open != null && (rows.All(row => row.Id != _open.Id) || ProjectState.Session.ProjectId != _openProject))
+        {
+            // The step of a result is the one saved in its progress record (loomora_progress_load); no record, or a
+            // refused one, is a result not started. The record is read after the saves asked before it.
+            WorkshopProgressRecord saved = await WorkshopProgress.LoadAsync(projectId, row.Id);
+            row.Step = saved.Found && IsStep(saved.Step, row) ? (int)saved.Step : 0;
+        }
+        if (_open != null && (rows.All(row => row.Id != _open.Id) || projectId != _openProject))
         {
             CloseOpen();
             ShowPaths();
@@ -110,20 +112,22 @@ public sealed partial class WorkshopPage : Page
         AvailableList.ItemsSource = rows;
     }
 
-    private void Continue_Click(object sender, RoutedEventArgs e)
+    private async void Continue_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is ResultRow row)
-            OpenPlayer(row, row.Step);
+            await OpenPlayerAsync(row);
     }
 
-    private void StartNew_Click(object sender, RoutedEventArgs e)
+    private async void StartNew_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is ResultRow row)
-            OpenPlayer(row, 1);
+            await OpenPlayerAsync(row);
     }
 
-    // Opens the player on a result at a step: the steps are described by the backend from a reader of the result.
-    private void OpenPlayer(ResultRow row, int step)
+    // Opens the player on a result. Its progress record is loaded (loomora_progress_load) and the result resumes at the
+    // step saved there, with its bookmarks; no record starts at step 1. A refused record (damaged, foreign, or outside
+    // the result) starts at step 1 with a notice, and nothing is written: the record is replaced at the first step change.
+    private async Task OpenPlayerAsync(ResultRow row)
     {
         WorkshopReader? reader = WorkshopReader.Open(ProjectState.Session.ReaderHandle, row.Id);
         if (reader == null)
@@ -134,10 +138,34 @@ public sealed partial class WorkshopPage : Page
             return;
         }
         CloseOpen();
+        int token = _openToken;
+        string? projectId = ProjectState.Session.ProjectId;
         _reader = reader;
         _open = row;
-        _openProject = ProjectState.Session.ProjectId;
-        _step = step;
+        _openProject = projectId;
+
+        WorkshopProgressRecord saved = await WorkshopProgress.LoadAsync(projectId, row.Id);
+        if (token != _openToken)
+            return; // another open or close came first: CloseOpen released this reader
+
+        int start = 1;
+        _marks = new List<int>();
+        if (saved.Found)
+        {
+            if (!IsStep(saved.Step, row) || saved.Bookmarks.Any(mark => !IsStep(mark, row)))
+                RefuseProgress(row, Native.ErrCorrupt);
+            else
+            {
+                start = (int)saved.Step;
+                _marks = saved.Bookmarks.Select(mark => (int)mark).OrderBy(mark => mark).ToList();
+            }
+        }
+        else if (saved.Code != Native.ErrNotFound)
+        {
+            RefuseProgress(row, saved.Code);
+        }
+
+        _step = start;
         RepeatText.Text = string.Empty;
         BookmarkStatus.Text = string.Empty;
         ShowPlayer();
@@ -146,9 +174,30 @@ public sealed partial class WorkshopPage : Page
         UpdateMode();
     }
 
-    // Closes the open result: the timers stop, the reader is released and the step reached stays in _reached.
+    // A progress record that cannot be used: the notice gives the reason of its code. The C API exports no message
+    // text for it, so the reason is the one of the code.
+    private static void RefuseProgress(ResultRow row, int code)
+    {
+        Notice.Error("Resume of the progress of \"" + row.Name + "\" in the workshop", LoadReason(code),
+                     "The project is unchanged, and the progress record is kept until the first step changes it.",
+                     "The workshop starts at step 1: move on with Next nail or Space.");
+    }
+
+    private static string LoadReason(int code) => code switch
+    {
+        Native.ErrCorrupt => "The progress record is damaged, is not a progress record, or belongs to another project or result.",
+        Native.ErrIo => "The progress record cannot be read.",
+        _ => "The backend refuses the progress record (code " + code + ").",
+    };
+
+    // A step of the result (1 to its steps).
+    private static bool IsStep(ulong step, ResultRow row) => step >= 1 && step <= (ulong)row.Record.Steps;
+
+    // Closes the open result: the timers stop and the reader is released. The step is in the progress record, which
+    // is saved at each step change, so nothing is lost on close. A pending open is cancelled by the token.
     private void CloseOpen()
     {
+        _openToken++;
         _paceTimer.Stop();
         _pulseTimer.Stop();
         CurrentNailText.ClearValue(TextBlock.ForegroundProperty);
@@ -156,6 +205,26 @@ public sealed partial class WorkshopPage : Page
         _reader = null;
         _open = null;
         _current = null;
+        _marks = new List<int>();
+    }
+
+    // Saves the progress of the open result (its step and its bookmarks) through loomora_progress_save, on a worker
+    // thread. The values are taken now; a failure is a notice, and the window keeps its step.
+    private async void SaveProgress()
+    {
+        ResultRow? open = _open;
+        if (open == null)
+            return;
+        int rc = await WorkshopProgress.SaveAsync(_openProject, open.Id, (ulong)_step,
+                                                  _marks.Select(mark => (ulong)mark).ToList());
+        if (rc != 0)
+        {
+            Notice.Error("Save of the progress of \"" + open.Name + "\" in the workshop",
+                         rc == Native.ErrIo ? "The progress record cannot be written."
+                                            : "The backend refuses the progress record (code " + rc + ").",
+                         "The project is unchanged, and the step stays in this window.",
+                         "Check that the application data folder can be written, then move on again.");
+        }
     }
 
     // Bookmarks of the open result, as a list: one click moves to the step.
@@ -163,7 +232,7 @@ public sealed partial class WorkshopPage : Page
     {
         if (_open == null || _reader == null)
             return;
-        List<WorkshopBookmarkItem> items = BookmarksOf(_open.Id).Select(step => new WorkshopBookmarkItem(step, BookmarkText(step))).ToList();
+        List<WorkshopBookmarkItem> items = _marks.Select(step => new WorkshopBookmarkItem(step, BookmarkText(step))).ToList();
         BookmarkList.ItemsSource = items;
         NoBookmarksText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -175,31 +244,26 @@ public sealed partial class WorkshopPage : Page
         return "Step " + step + (described == null ? string.Empty : ", nail " + described.Nail);
     }
 
-    private List<int> BookmarksOf(uint id)
-    {
-        if (!_bookmarks.TryGetValue(id, out List<int>? marks))
-        {
-            marks = new List<int>();
-            _bookmarks[id] = marks;
-        }
-        return marks;
-    }
-
-    // Stores the current step. A step is bookmarked once.
+    // Stores the current step as a bookmark, in the progress record. A step is bookmarked once.
     private void AddBookmark_Click(object sender, RoutedEventArgs e)
     {
         if (_open == null)
             return;
-        List<int> marks = BookmarksOf(_open.Id);
-        if (marks.Contains(_step))
+        if (_marks.Contains(_step))
         {
             BookmarkStatus.Text = "Step " + _step + " is already bookmarked.";
             return;
         }
-        marks.Add(_step);
-        marks.Sort();
+        if (_marks.Count >= WorkshopProgress.MaxBookmarks)
+        {
+            BookmarkStatus.Text = "The progress record keeps at most " + WorkshopProgress.MaxBookmarks + " bookmarks.";
+            return;
+        }
+        _marks.Add(_step);
+        _marks.Sort();
         BookmarkStatus.Text = "Bookmark added at step " + _step + ".";
         RefreshBookmarks();
+        SaveProgress();
     }
 
     private void BookmarkList_ItemClick(object sender, ItemClickEventArgs e)
@@ -209,6 +273,7 @@ public sealed partial class WorkshopPage : Page
         _step = bookmark.Step;
         BookmarkStatus.Text = "Moved to the bookmark at step " + _step + ".";
         UpdatePlayer();
+        SaveProgress();
         Cue();
     }
 
@@ -270,7 +335,6 @@ public sealed partial class WorkshopPage : Page
         }
         _current = current;
         _steps = (int)current.Steps;
-        _reached[_open.Id] = _step;
 
         PathTitle.Text = _open.Name + ", " + _open.Facts;
         CurrentNailText.Text = "Nail " + current.Nail;
@@ -325,12 +389,14 @@ public sealed partial class WorkshopPage : Page
         CurrentNailText.ClearValue(TextBlock.ForegroundProperty);
     }
 
+    // A step change is saved in the progress record of the result (SaveProgress), on a worker thread.
     private void NextStep()
     {
         if (_open == null || _step >= _steps)
             return;
         _step++;
         UpdatePlayer();
+        SaveProgress();
         Cue();
     }
 
@@ -340,6 +406,7 @@ public sealed partial class WorkshopPage : Page
             return;
         _step--;
         UpdatePlayer();
+        SaveProgress();
         Cue();
     }
 
@@ -356,21 +423,24 @@ public sealed partial class WorkshopPage : Page
         Cue();
     }
 
-    // Unweaving (§10.3): the wizard finds the position, then the user resumes at the safe step. Still the prototype's
-    // wizard until the unweaving is bound (T080); a resume step outside the result is refused.
+    // Unweaving (§10.3), the "I am lost" wizard over loomora_workshop_unweave: the position found is the step resumed at,
+    // and that step is saved like any step change. The spools are the project's, listed for an interleaved result.
     private async void LostButton_Click(object sender, RoutedEventArgs e)
     {
         ResultRow? open = _open;
-        if (open == null)
+        WorkshopReader? reader = _reader;
+        if (open == null || reader == null)
             return;
         await Exclusive(async () =>
         {
-            int? resume = await WorkshopDialogs.UnweaveAsync(XamlRoot, _step, open.Record.SpoolCount > 1, SampleData.Spools);
-            if (resume is int step && step >= 1 && step <= _steps)
+            int? resume = await WorkshopDialogs.UnweaveAsync(XamlRoot, reader, _step, open.Record.SpoolCount > 1,
+                                                             SpoolItems.Read(ProjectState.Session));
+            if (resume is int step && step >= 1 && step <= _steps && _open == open)
             {
                 _step = step;
                 RepeatText.Text = "Resumed at step " + step + ".";
                 UpdatePlayer();
+                SaveProgress();
                 Cue();
             }
         });
