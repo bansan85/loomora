@@ -194,6 +194,56 @@ void check_marks(const std::string &pdf, double inset_mm) {
     }
 }
 
+// A box in points: [x0, x1] x [y0, y1].
+struct Box {
+    double x0, y0, x1, y1;
+};
+
+bool boxes_overlap(const Box &a, const Box &b) {
+    return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+}
+
+// The caption of a page, read from its text operators ("BT /F1 size Tf x y Td (literal) Tj ET"), with a
+// conservative box: a Helvetica advance is at most one em, so one em per byte of the literal (escapes included)
+// contains the text; the box runs from a quarter em below the baseline to one em above it.
+struct Caption {
+    double x;        // origin of the text, points
+    double baseline; // points
+    Box box;
+};
+
+Caption caption_of_page(const std::string &content) {
+    const size_t td = content.find(" Td\n");
+    REQUIRE(td != std::string::npos);
+    const size_t line = content.rfind('\n', td - 1) + 1; // start of the "x y Td" line
+    Caption caption;
+    char *after = nullptr;
+    caption.x = std::strtod(content.c_str() + line, &after);
+    caption.baseline = std::strtod(after, nullptr);
+    const size_t font = content.find("/F1 ");
+    REQUIRE(font != std::string::npos);
+    const double size = std::strtod(content.c_str() + font + 4, nullptr);
+    const size_t open = td + 4; // the literal starts after " Td\n"
+    REQUIRE(content[open] == '(');
+    const size_t close = content.find(") Tj", open);
+    REQUIRE(close != std::string::npos);
+    const double bytes = static_cast<double>(close - open - 1);
+    caption.box = Box{caption.x, caption.baseline - 0.25 * size, caption.x + bytes * size, caption.baseline + size};
+    return caption;
+}
+
+// The box of each registration mark of a page: the horizontal arm spans [x1, x2], the vertical arm [y3, y4].
+std::vector<Box> mark_boxes(const std::string &content) {
+    const std::string comment = "% registration mark\n";
+    std::vector<Box> boxes;
+    for (size_t at = content.find(comment); at != std::string::npos; at = content.find(comment, at + 1)) {
+        const std::vector<double> c = numbers_of_cross(content.c_str() + at + comment.size());
+        REQUIRE(c.size() == 8);
+        boxes.push_back(Box{c[0], c[5], c[2], c[7]});
+    }
+    return boxes;
+}
+
 const loomora_pdf_template_options kA4 = options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0);
 
 } // namespace
@@ -379,5 +429,29 @@ TEST_CASE("exports.pdf_margin_range_is_0_to_50_mm", "[exports]") {
     } catch (const loomora::format::FormatError &error) {
         REQUIRE(error.code() == LOOMORA_ERR_INVALID);
         REQUIRE(std::string(error.what()).find("margin_mm") != std::string::npos);
+    }
+}
+
+TEST_CASE("exports.pdf_caption_clear_of_registration_marks", "[exports]") {
+    // A4, margin 5 mm, the 300 x 200 mm frame at 100 %, overlap 10 mm (two pages). Points: 1 mm = 2.835 pt.
+    // Caption origin: x = the margin, 5 mm = 14.173 pt. Baseline: the top arm of the bottom marks (inset 5 mm + arm
+    // 3 mm = 8 mm) plus the gap of 2 mm = 10 mm = 28.346 pt. The literal is 79 characters with 2 escaped
+    // parentheses: 81 bytes, so the box (one em = 7 pt per byte) is x in [5, 5 + 81 x 7 pt] = [5, 205.0] mm; and
+    // y in [10 - 0.25 x 7 pt, 10 + 7 pt] = [9.38, 12.47] mm.
+    // Marks (centre +- 3 mm): bottom left, centre (5, 5): x [2, 8], y [2, 8] mm; bottom right, centre (205, 5):
+    // x [202, 208], y [2, 8] mm; top left, centre (5, 292): y [289, 295] mm; top right, centre (205, 292): y [289, 295].
+    // The caption box lies above the bottom marks (9.38 > 8) and below the top marks (12.47 < 289): no intersection.
+    const std::string pdf = render(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0), grid_nails());
+    const std::vector<std::string> streams = content_streams(pdf);
+    REQUIRE(streams.size() == 2);
+    const double mm = 72.0 / 25.4;
+    for (const std::string &content : streams) {
+        const Caption caption = caption_of_page(content);
+        REQUIRE(std::fabs(caption.x - 5.0 * mm) < 0.01);
+        REQUIRE(std::fabs(caption.baseline - 10.0 * mm) < 0.01);
+        const std::vector<Box> marks = mark_boxes(content);
+        REQUIRE(marks.size() == 4);
+        for (const Box &mark : marks)
+            REQUIRE(!boxes_overlap(caption.box, mark));
     }
 }

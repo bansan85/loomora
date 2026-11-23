@@ -28,7 +28,7 @@ namespace {
 using loomora::format::FormatError;
 
 const double kMarkArmMm = 3.0;          // a registration mark is a cross of two arms of this length
-const double kCaptionBaselineMm = 5.0; // the caption sits at the bottom edge of the page
+const double kCaptionGapMm = 2.0; // the caption baseline sits this far above the top arm of the bottom marks
 const double kCaptionSizePt = 7.0;
 const double kLineWidthPt = 0.5;
 const double kBandDashPt = 3.0; // the overlap bands are dashed: 3 points drawn, 2 points blank
@@ -223,8 +223,11 @@ Content tile_content(const Plan &plan, const TemplateOptions &options, const std
         content.cross(to_points(corners[i][0]), to_points(corners[i][1]), to_points(kMarkArmMm));
     }
 
+    // The caption starts at the margin, above the bottom marks: its baseline is the top arm of the marks plus a
+    // gap, so no glyph meets a mark whatever the margin. Without a margin the baseline is 5 mm, as before.
     const std::string text = caption_of(options, index, total, column, row);
-    content.text(0.0, to_points(kCaptionBaselineMm), kCaptionSizePt, text);
+    const double caption_baseline = inset + kMarkArmMm + kCaptionGapMm;
+    content.text(to_points(plan.margin_mm), to_points(caption_baseline), kCaptionSizePt, text);
     return content;
 }
 
