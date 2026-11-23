@@ -194,13 +194,25 @@ internal static class Peers
                 }
             }
             if (item == null)
-                throw new PeerException("no item named \"" + itemName + "\"");
+                throw new PeerException("no item named \"" + itemName + "\" (items: " + ItemNames(peer) + ")");
             item.Select();
         }
         finally
         {
             expander?.Collapse();
         }
+    }
+
+    private static string ItemNames(AutomationPeer container)
+    {
+        var names = new List<string>();
+        IList<AutomationPeer>? children = container.GetChildren();
+        if (children != null)
+        {
+            foreach (AutomationPeer child in children)
+                names.Add("\"" + child.GetName() + "\"");
+        }
+        return names.Count == 0 ? "none" : string.Join(", ", names);
     }
 
     // The item peer named `itemName` among the children of the container peer (a combo box lists
