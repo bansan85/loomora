@@ -8,14 +8,70 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class SettingsPage : Page
 {
+    // True while the controls are set from the settings, so that their events do not change them (also while XAML loads,
+    // when the first radio button of a group is selected).
+    private bool _loading = true;
+
     public SettingsPage()
     {
         InitializeComponent();
         Notice.WireAll(this);
         ShowUnavailable();
-        // The registration is only read when the page is shown; it is written by the button alone.
-        Loaded += (sender, e) => ShowRegistration();
+        // The registration is only read when the page is shown; it is written by the button alone. The settings are read
+        // when the page is shown too: they may have been changed on another page (the workshop pulse switch).
+        Loaded += (sender, e) =>
+        {
+            ShowRegistration();
+            ShowSettings();
+        };
     }
+
+    // Sets the controls from the settings in use (Settings.Current).
+    private void ShowSettings()
+    {
+        _loading = true;
+        try
+        {
+            ThemeGroup.SelectedIndex = ThemeIndex(Settings.Current.Theme);
+            WindingGroup.SelectedIndex = WindingIndex(Settings.Current.Winding);
+            PaceBeepToggle.IsOn = Settings.Current.PaceBeep;
+            VisualPulseToggle.IsOn = Settings.Current.VisualPulse;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    // The radio index of a theme token: 0 follows Windows (default), 1 light, 2 dark.
+    private static int ThemeIndex(string token) => token switch
+    {
+        "light" => 1,
+        "dark" => 2,
+        _ => 0,
+    };
+
+    private static string ThemeToken(int index) => index switch
+    {
+        1 => "light",
+        2 => "dark",
+        _ => "system",
+    };
+
+    // The radio index of a winding token: 0 relative to travel (default), 1 dial, 2 technical CW / CCW.
+    private static int WindingIndex(string token) => token switch
+    {
+        "dial" => 1,
+        "technical" => 2,
+        _ => 0,
+    };
+
+    private static string WindingToken(int index) => index switch
+    {
+        1 => "dial",
+        2 => "technical",
+        _ => "travel",
+    };
 
     // Voice and Language are disabled, with the reason of the one table. Their values are not stored.
     // The list of Features not available here holds one row per feature, in the table's order.
@@ -70,15 +126,41 @@ public sealed partial class SettingsPage : Page
             ShellWindow.Current?.Notify("The .loomora files are registered for the current user.");
     }
 
-    // Index 0 follows Windows (default), 1 light, 2 dark. Applies to the main window at once.
+    // The theme is saved at once, and applied to every open window at once.
     private void ThemeChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        ElementTheme theme = ((RadioButtons)sender).SelectedIndex switch
-        {
-            1 => ElementTheme.Light,
-            2 => ElementTheme.Dark,
-            _ => ElementTheme.Default,
-        };
-        ShellWindow.Current?.ApplyTheme(theme);
+        if (_loading)
+            return;
+        string token = ThemeToken(((RadioButtons)sender).SelectedIndex);
+        Settings.Current.SetTheme(token);
+        ShellWindow.SaveSettings();
+        ShellWindow.Current?.ApplyTheme(ShellWindow.ThemeOf(token));
+    }
+
+    // The winding convention is saved at once; the workshop reads it at each step it describes.
+    private void WindingChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+        Settings.Current.SetWinding(WindingToken(((RadioButtons)sender).SelectedIndex));
+        ShellWindow.SaveSettings();
+    }
+
+    // The pace beep is saved at once. It is read by the workshop only when a sound call exists (none yet).
+    private void PaceBeepToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+        Settings.Current.SetPaceBeep(PaceBeepToggle.IsOn);
+        ShellWindow.SaveSettings();
+    }
+
+    // The visual pulse is saved at once; the workshop flashes its current nail on each step when it is on.
+    private void VisualPulseToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loading)
+            return;
+        Settings.Current.SetVisualPulse(VisualPulseToggle.IsOn);
+        ShellWindow.SaveSettings();
     }
 }
