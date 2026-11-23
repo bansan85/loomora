@@ -399,6 +399,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 | ComboBox `PrinterBox` | `positioning.printer-combo` | ComboBox | Printer |
 | ComboBox "Tiling paper size" | `positioning.tiling-paper-size-combo` | ComboBox | Tiling paper size |
 | TextBox "Overlap in millimetres" | `positioning.overlap-in-millimetres-box` | Edit | Overlap in millimetres |
+| NumberBox `MarginBox` | `positioning.margin-box` | Spinner/Edit | Print margin in millimetres |
 | CheckBox "Registration marks" | `positioning.registration-marks-check` | CheckBox | Registration marks |
 | Button `TemplateButton` | `positioning.template-export-button` | Button | Export PDF… |
 | Button "Back to Nail positioning" | `positioning.nail-files-back-button` | Button | Back to Nail positioning |
