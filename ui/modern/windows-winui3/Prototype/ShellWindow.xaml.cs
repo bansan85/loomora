@@ -52,6 +52,9 @@ public sealed partial class ShellWindow : Window
         AddAccelerator(VirtualKey.O, () => _ = ProjectCommands.OpenAsync());
         AddAccelerator(VirtualKey.S, () => _ = ProjectCommands.SaveAsync());
         AddAccelerator(VirtualKey.P, () => Notify("\"Print\". " + Notice.Disclaimer));
+        // The status texts and info bars that are live regions raise the event a screen reader listens to.
+        LiveRegions.Watch(NoticeBar);
+        ContentFrame.Navigated += (sender, args) => LiveRegions.WatchWhenLoaded(args.Content);
         Nav.SelectedItem = ProjectItem;
         ProjectState.Changed += ProjectState_Changed;
         AppWindow.Closing += AppWindow_Closing;
