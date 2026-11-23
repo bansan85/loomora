@@ -21,7 +21,8 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button Style="{StaticResource Row}" Tag="window" Click="Continue_Click"
-                        AutomationProperties.Name="Continue this path">
+                        AutomationProperties.Name="{Binding ContinueName}"
+                        AutomationProperties.AutomationId="{Binding ContinueId}">
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -59,7 +60,8 @@
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Button Style="{StaticResource Row}" Tag="window" Click="StartNew_Click"
-                        AutomationProperties.Name="Start a new path from this result">
+                        AutomationProperties.Name="{Binding StartName}"
+                        AutomationProperties.AutomationId="{Binding StartId}">
                     <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -254,7 +256,7 @@
                                 AutomationProperties.Name="Pace in seconds per nail"
                                 AutomationProperties.AutomationId="workshop.pace-slider" />
                         <ToggleSwitch x:Name="PulseSwitch" Header="Visual pulse on each nail"
-                                      OnContent="On" OffContent="Off"
+                                      OnContent="On" OffContent="Off" Toggled="PulseSwitch_Toggled"
                                       AutomationProperties.Name="Visual pulse on each nail"
                                       AutomationProperties.AutomationId="workshop.pulse-toggle" />
                     </StackPanel>

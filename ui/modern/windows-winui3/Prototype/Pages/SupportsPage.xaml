@@ -76,7 +76,7 @@
             <!-- The refusal of the shape module (the field and the reason), shown while a value is not valid. -->
             <InfoBar x:Name="ProblemBar" Severity="Error" IsClosable="False" IsOpen="False" Title="Not valid"
                      MaxWidth="480" HorizontalAlignment="Left"
-                     AutomationProperties.Name="Shape problem"
+                     AutomationProperties.Name="Shape problem" AutomationProperties.LiveSetting="Assertive"
                      AutomationProperties.AutomationId="supports.shape-problem-notice" />
             <TextBlock x:Name="FreeShapeText" Visibility="Collapsed" Style="{StaticResource Hint}"
                        Text="No preview for a free silhouette: it is imported from an SVG file."
@@ -89,7 +89,7 @@
 
                 <!-- A light project is read-only: every editing control is disabled, with this reason as help text. -->
                 <InfoBar x:Name="ReadOnlyBar" Severity="Informational" IsClosable="False" IsOpen="False"
-                         AutomationProperties.Name="Read-only notice"
+                         AutomationProperties.Name="Read-only notice" AutomationProperties.LiveSetting="Polite"
                          AutomationProperties.AutomationId="supports.read-only-notice" />
 
                 <!-- The list of supports. A row opens its editor; Add support opens an empty one. -->
@@ -137,7 +137,7 @@
 
                     <InfoBar x:Name="PlannedBar" Severity="Informational" IsClosable="False" IsOpen="False"
                              Message="Planned for a later version. Nothing here is connected."
-                             AutomationProperties.Name="Planned notice"
+                             AutomationProperties.Name="Planned notice" AutomationProperties.LiveSetting="Polite"
                              AutomationProperties.AutomationId="supports.planned-notice" />
 
                     <StackPanel x:Name="Shape2DPanel" Spacing="24">

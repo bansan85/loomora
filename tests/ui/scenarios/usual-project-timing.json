@@ -1,0 +1,44 @@
+{
+  "name": "usual-project-timing",
+  "description": "The generated usual project (python tools/gen_large_project.py --kind usual: 200 nails, 3,000 steps, 3 pictures) is opened, saved and exported (Export on the Project page, full profile, all results); the runner times each of the three actions and fails the check above 3 s (SC-004). The measured times are in the result lines.",
+  "assumptions": [
+    "the file is a fixture: python tools/gen_ui_scenarios.py --fixtures writes tests/ui/fixtures/usual/usual-project.loomora (about 1 MB); it is not committed",
+    "a timer runs from the step that starts the action to the step that sees its end (the title read back for the open, the Project saved notice for the save, the Export report for the export): the time includes the polling of those steps (50 ms at most) and not the picker, which a pick step answers at once",
+    "the limit is 3000 ms on the machine that runs the scenario; the reference test bench of requirements section 15.1.2 is another machine, so a pass here says what this machine measures, not what the bench would",
+    "Save changes the title first (a project with no change is not saved); that first edit creates the editor on a worker thread (the file is read once more) and is timed on its own, with no limit, so that the time of the save itself is not mixed with it; Export is offered once the project is saved with no unsaved change",
+    "validate: the saved file and the exported file are read back by the backend"
+  ],
+  "files": [
+    "usual/usual-project.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "usual/usual-project.loomora"},
+    {"timer": "open"},
+    {"invoke": "project.open-project-button", "timeout_ms": 30000},
+    {"expect": "project.title-box", "value": "Usual project", "timeout_ms": 30000},
+    {"timer_stop": "open", "max_ms": 3000},
+    {"expect": "project.errors-none-text", "value": "None"},
+    {"go": "shell.nav-images"},
+    {"expect_list": "images.image-list", "rows": [["Picture 1", "640 × 480 px"], ["Picture 2", "640 × 480 px"], ["Picture 3", "640 × 480 px"]]},
+    {"go": "shell.nav-project"},
+    {"timer": "first-edit"},
+    {"set": "project.title-box", "value": "Usual project saved"},
+    {"expect": "project.unsaved-changes-notice", "contains": "Unsaved changes", "timeout_ms": 30000},
+    {"timer_stop": "first-edit"},
+    {"timer": "save"},
+    {"invoke": "project.save-button", "timeout_ms": 30000},
+    {"expect": "project.saved-notice", "contains": "Project saved", "timeout_ms": 30000},
+    {"timer_stop": "save", "max_ms": 3000},
+    {"expect_file": "usual/usual-project.loomora", "check": "validate"},
+    {"invoke": "project.save-as-options-section"},
+    {"set": "project.full-profile-radio", "value": true},
+    {"set": "project.all-results-radio", "value": true},
+    {"pick": "usual-export.loomora"},
+    {"timer": "export"},
+    {"invoke": "project.export-button", "timeout_ms": 30000},
+    {"expect": "project.report-source-text", "contains": "Export to", "timeout_ms": 30000},
+    {"timer_stop": "export", "max_ms": 3000},
+    {"expect_file": "usual-export.loomora", "check": "validate"}
+  ]
+}

@@ -1,8 +1,11 @@
 // The one table of the disabled features: each is shown disabled (not hidden), with its
 // reason as help text, and listed under Settings > Features not available here.
 // Source: specs/004-winui3-functional-ui/contracts/ui-session.md.
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Session;
 
@@ -33,4 +36,15 @@ internal static class Unavailable
     };
 
     public static UnavailableFeature? Find(string id) => All.FirstOrDefault(f => f.Id == id);
+
+    // Shows a control of the feature `id` disabled, never hidden: its reason is its help text and ends the accessible
+    // name the page gave the control. Called once per control, when its page is built.
+    public static void Apply(Control control, string id)
+    {
+        string reason = (Find(id) ?? throw new ArgumentException("Unknown unavailable feature: " + id, nameof(id))).Reason;
+        string name = AutomationProperties.GetName(control);
+        control.IsEnabled = false;
+        AutomationProperties.SetHelpText(control, reason);
+        AutomationProperties.SetName(control, name.Length == 0 ? reason : name + ". " + reason);
+    }
 }

@@ -49,6 +49,9 @@ internal sealed class NailEditRow : IBlockRow
 
     public string IdText => IsLoaded ? Id.ToString(CultureInfo.InvariantCulture) : "…";
 
+    // The name a screen reader gives the row of the nail table (the peer of a row is named after ToString()).
+    public override string ToString() => "Nail " + IdText;
+
     public double X
     {
         get => x;
