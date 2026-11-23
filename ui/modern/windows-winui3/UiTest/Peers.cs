@@ -193,6 +193,12 @@ internal static class Peers
                     item = FindItem(peer, itemName);
                 }
             }
+            // A list is refilled a moment after the page that edits its items saved one: wait for the row.
+            for (int i = 0; i < 40 && item == null && expander == null; i++)
+            {
+                await Task.Delay(50);
+                item = FindItem(peer, itemName);
+            }
             if (item == null)
                 throw new PeerException("no item named \"" + itemName + "\"");
             item.Select();
