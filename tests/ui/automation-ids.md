@@ -187,6 +187,15 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | ListView `SpoolList` | `spools.spool-list` | List | Spools |
 | Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
 | Button `RemoveSpoolButton` | `spools.remove-spool-button` | Button | Remove spool |
+| Button `MoveUpButton` | `spools.move-up-button` | Button | Move up (added) |
+| Button `MoveDownButton` | `spools.move-down-button` | Button | Move down (added) |
+| ComboBox `PaletteBox` | `spools.palette-box` | ComboBox | Palette (added) |
+| Button `ApplyPaletteButton` | `spools.apply-palette-button` | Button | Add palette colours (added) |
+| TextBlock `PaletteHint` | `spools.palette-hint-text` | Text | text shown |
+| RadioButtons `WeavingRadios` | `spools.weaving-group` | Group | Weaving strategy (added) |
+| RadioButton `SequentialRadio` | `spools.sequential-radio` | RadioButton | Sequential (added) |
+| RadioButton `InterleavedRadio` | `spools.interleaved-radio` | RadioButton | Interleaved (added) |
+| TextBlock `WeavingHint` | `spools.weaving-hint-text` | Text | text shown |
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
