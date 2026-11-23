@@ -131,6 +131,7 @@ Principles:
 | Linux, Ubuntu 24.04 and i686 (Legacy) | Glyph substitution | Core-font path, taken only when libXft and fontconfig are missing at build time or switched off at run time (not the path of the builds tried): a character the core font cannot draw is drawn as `?` |
 | Android 7.0 (Modern) | High contrast through `UiModeManager.getContrast()` | The call needs API 34; below it the standard Material 3 light or dark scheme is used |
 | Web, Firefox 10 (Legacy) | Peak memory | Firefox 10 has no `performance.memory` |
+| All platforms (Legacy and Modern UIs) | Turning off the registration marks of the PDF template (§8.1) | The C API has no option to turn them off in this version: the marks are always drawn, so the Positioning page's registration-marks checkbox is always checked and disabled, with this reason as its help text |
 
 ### 2.4 Compute engines: CPU and GPU **[P0]**
 Two interchangeable implementations behind a single interface, with automatic selection at startup according to the detected capabilities (the user can force an engine).
