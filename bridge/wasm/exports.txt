@@ -78,6 +78,7 @@
  "_loomora_image_detect",
 
  "_loomora_export_pdf_template",
+ "_loomora_export_instructions",
 
  "_loomora_web_alloc",
  "_loomora_web_free",
