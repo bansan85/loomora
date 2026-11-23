@@ -1,0 +1,6 @@
+[
+  {"id":0,"label":"East","x":100,"y":0,"diameter":2,"kind":"boundary"},
+  {"id":1,"label":"Zoë","x":0,"y":100,"diameter":3,"kind":"interior"},
+  {"id":2,"label":"日本","x":-100.5,"y":0,"diameter":2,"kind":"boundary"},
+  {"id":3,"x":0,"y":-100,"diameter":2.5,"kind":"exclusion_boundary"}
+]

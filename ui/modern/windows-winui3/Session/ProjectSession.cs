@@ -126,6 +126,20 @@ internal sealed class SessionResult
         };
 }
 
+// What a change or a removal asks the backend about (loomora_editor_dependents): the removal of the item,
+// or a change of one of its fields (the backend decides, from the new content, whether results depend on it).
+internal enum DependentsChange
+{
+    Remove,
+    Change,
+}
+
+// One item the backend would remove together with the change: a layout or a result, with its name.
+internal sealed record DependentItem(int Kind, uint Id, string Name)
+{
+    internal string KindText => Kind == Native.KindLayout ? "Layout" : Kind == Native.KindResult ? "Result" : "Item";
+}
+
 internal sealed class ProjectSession : IDisposable
 {
     // Codes of loomora_project.h that Native.cs does not name; used for the reason texts only.
@@ -415,6 +429,72 @@ internal sealed class ProjectSession : IDisposable
             return Failure(rc, null, LeftAsIs);
         NotifyEdited();
         return SessionResult.Ok();
+    }
+
+    // The dependents confirmation (FR-017): runs one editor call that changes or removes the item
+    // (kind, id) and removes the results that depend on it only after the person confirmed.
+    // `call` receives the editor handle and the confirm_dependents flag to pass (0 or 1).
+    //  - Remove: loomora_editor_dependents lists what the removal takes with it before anything is done;
+    //    when the list is empty the call runs at once with the flag 0.
+    //  - Change: loomora_editor_dependents(change) does not know the new content, so the call is made
+    //    first with the flag 0: the backend refuses it with LOOMORA_ERR_HAS_DEPENDENTS and changes nothing
+    //    only for a field results depend on (data-model.md of spec 002, "Which changes count"), so the
+    //    name, a label or available_length_mm never ask. The list is then read and asked.
+    // `confirm` shows the dialog (DependentsDialog.AskAsync) and answers true for "Remove the results";
+    // the session itself holds no window. A refusal leaves the session untouched and the result is
+    // Cancelled (nothing to report to the person). With the confirmation the call runs again with the
+    // flag 1, in the same backend call as the removal.
+    public async Task<SessionResult> EditWithDependentsAsync(Func<nint, int, int> call, int kind, uint id,
+                                                             DependentsChange change,
+                                                             Func<IReadOnlyList<DependentItem>, Task<bool>> confirm)
+    {
+        SessionResult ensured = await EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            return ensured;
+        SessionResult? refused = RefuseWhenBusy(LeftAsIs);
+        if (refused != null)
+            return refused;
+
+        int confirmFlag = 0;
+        if (change == DependentsChange.Remove)
+        {
+            int code = ProjectBackend.Dependents(editor, kind, id, Native.OpRemove, out List<DependentItem> list);
+            if (code != 0)
+                return Failure(code, null, LeftAsIs);
+            if (list.Count > 0)
+            {
+                SessionResult? declined = await AskDependentsAsync(list, confirm);
+                if (declined != null)
+                    return declined;
+                confirmFlag = 1;
+            }
+        }
+
+        int rc = call(editor, confirmFlag);
+        if (rc == Native.ErrHasDependents && confirmFlag == 0)
+        {
+            int code = ProjectBackend.Dependents(editor, kind, id, Native.OpChange, out List<DependentItem> list);
+            if (code != 0)
+                return Failure(code, null, LeftAsIs);
+            SessionResult? declined = await AskDependentsAsync(list, confirm);
+            if (declined != null)
+                return declined;
+            rc = call(editor, 1);
+        }
+        if (rc != 0)
+            return Failure(rc, null, LeftAsIs);
+        NotifyEdited();
+        return SessionResult.Ok();
+    }
+
+    // Asks through `confirm`; null when the person confirmed and the session can still be changed,
+    // else the result to return (Cancelled for a "Cancel", Refused when another operation started meanwhile).
+    private async Task<SessionResult?> AskDependentsAsync(IReadOnlyList<DependentItem> list,
+                                                          Func<IReadOnlyList<DependentItem>, Task<bool>> confirm)
+    {
+        if (!await confirm(list))
+            return SessionResult.Fail(Native.ErrCancelled, "The change was cancelled.", LeftAsIs);
+        return RefuseWhenBusy(LeftAsIs); // the project could have been closed or saved while the dialog was open
     }
 
     // Save (path null: to the file the project was opened from or last saved to; only when there are
@@ -1056,6 +1136,62 @@ internal static unsafe class ProjectBackend
                 return Array.Empty<uint>();
         }
         return ids;
+    }
+
+    // What `operation` on the item would remove (loomora_editor_dependents: layouts, then results), with
+    // their names from the editor. Returns 0 or a negative backend code (then `list` is empty).
+    internal static int Dependents(nint editor, int kind, uint id, int operation, out List<DependentItem> list)
+    {
+        list = new List<DependentItem>();
+        long count = Native.EditorDependents(editor, kind, id, operation, null, 0);
+        if (count < 0)
+            return (int)count;
+        if (count == 0)
+            return 0;
+        var pairs = new uint[count * 2];
+        fixed (uint* pointer = pairs)
+        {
+            long written = Native.EditorDependents(editor, kind, id, operation, pointer, (nuint)count);
+            if (written < 0)
+                return (int)written;
+            count = Math.Min(count, written);
+        }
+        var names = new Dictionary<int, Dictionary<uint, string>>();
+        for (int i = 0; i < count; i++)
+        {
+            int itemKind = (int)pairs[2 * i];
+            uint itemId = pairs[2 * i + 1];
+            if (!names.TryGetValue(itemKind, out Dictionary<uint, string>? ofKind))
+                names[itemKind] = ofKind = EditorNames(editor, itemKind);
+            list.Add(new DependentItem(itemKind, itemId,
+                                       ofKind.TryGetValue(itemId, out string? name) ? name : string.Empty));
+        }
+        return 0;
+    }
+
+    // The names of the items of a kind from the editor's items JSON, by identifier.
+    private static Dictionary<uint, string> EditorNames(nint editor, int kind)
+    {
+        var names = new Dictionary<uint, string>();
+        byte[]? json = ReadBytes((buffer, capacity) => Native.EditorItemsJson(editor, kind, buffer, capacity));
+        if (json == null)
+            return names;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                return names;
+            foreach (JsonElement item in document.RootElement.EnumerateArray())
+                if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("id", out JsonElement id) &&
+                    id.TryGetUInt32(out uint value) && item.TryGetProperty("name", out JsonElement name) &&
+                    name.ValueKind == JsonValueKind.String)
+                    names[value] = name.GetString() ?? string.Empty;
+        }
+        catch (JsonException)
+        {
+            // an unreadable list gives no names: the dialog then shows the kind and the identifier
+        }
+        return names;
     }
 
     // The identifiers of a kind from the editor's items JSON, in display order.

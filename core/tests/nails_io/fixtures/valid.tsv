@@ -1,0 +1,5 @@
+id	label	x	y	diameter	kind
+0	East	100	0	2	boundary
+1	Zoë	0	100	3	interior
+2	日本	-100.5	0	2	boundary
+3		0	-100	2.5	exclusion_boundary
