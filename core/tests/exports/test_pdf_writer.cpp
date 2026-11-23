@@ -154,10 +154,10 @@ TEST_CASE("exports.pdf_identical_bytes_on_two_runs", "[exports]") {
 }
 
 TEST_CASE("exports.pdf_page_count_300x200_a4_overlap_10", "[exports]") {
-    // A4 is 210 x 297 mm; the printable window is 190 x 277 mm (10 mm margins). The frame at 100 % is
-    // 300 x 200 mm. Along x the frame does not fit one window (300 > 190), the step between two tiles is
-    // 190 - 10 = 180 mm, so the columns are ceil((300 - 10) / 180) = ceil(1.61) = 2: the second tile starts
-    // at 180 mm and ends at 370 mm. Along y, 200 <= 277: one row. Two pages in all.
+    // A4 is 210 x 297 mm; the window of a tile is the whole page (no glue margin). The frame at 100 % is
+    // 300 x 200 mm. Along x the frame does not fit one window (300 > 210), the step between two tiles is
+    // 210 - 10 = 200 mm, so the columns are ceil((300 - 10) / 200) = ceil(1.45) = 2: the second tile starts
+    // at 200 mm and ends at 410 mm. Along y, 200 <= 297: one row. Two pages in all.
     const std::string pdf = render(kA4, grid_nails());
     REQUIRE(count_of(pdf, "/Type /Page /") == 2);
     REQUIRE(count_of(pdf, "/Type /Pages /") == 1);
@@ -167,9 +167,9 @@ TEST_CASE("exports.pdf_page_count_300x200_a4_overlap_10", "[exports]") {
 }
 
 TEST_CASE("exports.pdf_page_count_1000x200_a3_overlap_10", "[exports]") {
-    // A3 is 297 x 420 mm; the window is 277 x 400 mm. Step 277 - 10 = 267 mm. Columns:
-    // ceil((1000 - 10) / 267) = ceil(3.71) = 4 (three tiles end at 534 + 277 = 811 mm, short of 1000 mm).
-    // Rows: 200 <= 400, one. Four pages.
+    // A3 is 297 x 420 mm; the window is the whole page, 297 x 420 mm. Step 297 - 10 = 287 mm. Columns:
+    // ceil((1000 - 10) / 287) = ceil(3.45) = 4 (three tiles end at 574 + 297 = 871 mm, short of 1000 mm).
+    // Rows: 200 <= 420, one. Four pages.
     const std::string pdf = render(options(1000.0, 200.0, 100.0, LOOMORA_PAGE_A3, 10.0), grid_nails());
     REQUIRE(count_of(pdf, "/Type /Page /") == 4);
     REQUIRE(pdf.find("/MediaBox [0 0 841.89 1190.551]") != std::string::npos);
@@ -208,8 +208,8 @@ TEST_CASE("exports.pdf_refuses_bad_arguments", "[exports]") {
     REQUIRE(run(options(0.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0), none, out) == LOOMORA_ERR_INVALID);
     REQUIRE(run(options(std::numeric_limits<double>::infinity(), 200.0, 100.0, LOOMORA_PAGE_A4, 10.0), none, out) ==
             LOOMORA_ERR_INVALID);
-    // The overlap must stay below the printable width (190 mm on A4).
-    REQUIRE(run(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 190.0), none, out) == LOOMORA_ERR_INVALID);
+    // The overlap must stay below the width of the page (210 mm on A4).
+    REQUIRE(run(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 210.0), none, out) == LOOMORA_ERR_INVALID);
     REQUIRE(run(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, -1.0), none, out) == LOOMORA_ERR_INVALID);
     // A drawing far too large for the page count limit.
     REQUIRE(run(options(1.0e6, 1.0e6, 1000.0, LOOMORA_PAGE_A4, 0.0), none, out) == LOOMORA_ERR_INVALID);

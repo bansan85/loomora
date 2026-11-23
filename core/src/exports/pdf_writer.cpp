@@ -173,6 +173,50 @@ void Content::circle(double cx, double cy, double radius) {
     buf_ += "S\n";
 }
 
+void Content::comment(const std::string &text) {
+    buf_ += "% ";
+    buf_ += text;
+    buf_ += '\n';
+}
+
+void Content::dash(double on, double off) {
+    buf_ += '[';
+    append_number(buf_, on);
+    buf_ += ' ';
+    append_number(buf_, off);
+    buf_ += "] 0 d\n";
+}
+
+void Content::stroke_rect(double x, double y, double width, double height) {
+    append_number(buf_, x);
+    buf_ += ' ';
+    append_number(buf_, y);
+    buf_ += ' ';
+    append_number(buf_, width);
+    buf_ += ' ';
+    append_number(buf_, height);
+    buf_ += " re S\n";
+}
+
+void Content::cross(double cx, double cy, double arm) {
+    append_number(buf_, cx - arm);
+    buf_ += ' ';
+    append_number(buf_, cy);
+    buf_ += " m ";
+    append_number(buf_, cx + arm);
+    buf_ += ' ';
+    append_number(buf_, cy);
+    buf_ += " l ";
+    append_number(buf_, cx);
+    buf_ += ' ';
+    append_number(buf_, cy - arm);
+    buf_ += " m ";
+    append_number(buf_, cx);
+    buf_ += ' ';
+    append_number(buf_, cy + arm);
+    buf_ += " l S\n";
+}
+
 void Content::text(double x, double y, double size, const std::string &ascii) {
     buf_ += "BT\n/F1 ";
     append_number(buf_, size);
