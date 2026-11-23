@@ -140,7 +140,7 @@ internal sealed record DependentItem(int Kind, uint Id, string Name)
     internal string KindText => Kind == Native.KindLayout ? "Layout" : Kind == Native.KindResult ? "Result" : "Item";
 }
 
-internal sealed class ProjectSession : IDisposable
+internal sealed partial class ProjectSession : IDisposable
 {
     // Codes of loomora_project.h that Native.cs does not name; used for the reason texts only.
     private const int ErrNotAProject = -11;        // LOOMORA_ERR_NOT_A_PROJECT
@@ -562,6 +562,7 @@ internal sealed class ProjectSession : IDisposable
             {
                 ProjectBackend.CloseReader(reader);
                 reader = outcome.Snapshot.Reader;
+                ResetStaged(); // the reader shows what the editor staged
                 Title = outcome.Snapshot.Title;
                 ProjectId = outcome.Snapshot.ProjectId;
                 IsLight = outcome.Snapshot.IsLight;
@@ -747,6 +748,7 @@ internal sealed class ProjectSession : IDisposable
         ProjectBackend.CloseReader(reader);
         editor = 0;
         reader = 0;
+        ResetStaged();
     }
 
     private void Adopt(IReadOnlyList<uint>[] lists)
@@ -1246,7 +1248,7 @@ internal static unsafe class ProjectBackend
     }
 
     // Reads the lines of a report (then frees it): field 1 code, 2 entry path, 3 message.
-    private static List<SessionIssue> TakeReport(nint report)
+    internal static List<SessionIssue> TakeReport(nint report)
     {
         var issues = new List<SessionIssue>();
         if (report == 0)
