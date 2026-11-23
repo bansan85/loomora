@@ -147,6 +147,10 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # The nail table fixtures of nails_io/test_nails_import.cpp (spec 004, T050).
   target_compile_definitions(loomora_tests PRIVATE
     NAILS_IO_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/nails_io/fixtures")
+  # The expected workshop lines and unweaving results of workshop/test_workshop.cpp (spec 004, T068),
+  # written by tools/gen_workshop_vectors.py.
+  target_compile_definitions(loomora_tests PRIVATE
+    WORKSHOP_VECTORS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/workshop")
 else()
   message(STATUS "Catch2 submodule not checked out (git submodule update --init): "
                  "loomora_tests is not defined")
