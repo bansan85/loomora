@@ -67,5 +67,8 @@ extern "C" int loomora_header_cpp98_check(void) {
         return 15;
     if (loomora_nail_list_count(0) != LOOMORA_ERR_INVALID)
         return 16;
+    // The export block (spec 004): declared and callable as C++98; a NULL nails array with a count is refused.
+    if (loomora_nails_export(LOOMORA_NAILS_EXPORT_GCODE, 0, 0, 1, 1.0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 17;
     return loomora_abi_version() == 1u ? 0 : 4;
 }
