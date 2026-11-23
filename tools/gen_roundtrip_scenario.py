@@ -37,6 +37,7 @@ IGNORE_PROJECT = ["manifest.project_id", "manifest.created_at", "manifest.modifi
                   "manifest.extensions"]
 ORIENTATION_PICTURE = "pictures/exif-orientation-6.jpg"
 ORIENTATION_NAME = "exif-orientation-6"
+UPRIGHT_W, UPRIGHT_H = 16, 32       # the size of every picture once its orientation is applied
 
 
 def load_values(path=VALUES):
@@ -104,7 +105,10 @@ def part_images(values):
               {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
               {"expect": "project.title-box", "value": "Pictures", "timeout_ms": OPEN_MS},
               {"go": "shell.nav-images"}, {"expect_list": lst, "rows": rows}]
+    # the size the pictures have once the orientation is applied (the stored 32 x 16 px picture is 16 x 32 px upright)
+    images = [{"name": name, "width_px": UPRIGHT_W, "height_px": UPRIGHT_H} for _, name in pictures]
     steps += [{"expect_file": "project-pictures.loomora", "check": "validate"},
+              {"expect_file": "project-pictures.loomora", "check": "image-fields", "images": images},
               {"expect_file": "project-pictures.loomora", "check": "image-upright"}]
     return steps
 
@@ -312,7 +316,8 @@ ASSUMPTIONS = [
     "the star of the matrix (5 points, outer diameter 300 mm, inner diameter 120 mm) is typed as 5 points, 300 x 300 mm and an inner radius of 40 % of the outer radius; the resolved polyline of the heart and the star is compared with the independent values of the matrix, which the backend shape module must reproduce",
     "a spool length is typed in metres; the name '  padded  text  ' keeps its leading and trailing spaces in the controls of the editors",
     "no dialog is expected from the editors: no step edits a field that removes a result, so an unexpected dependents dialog leaves the next step on a blocked page and fails it",
-    "Images part: Import image reads the picture from the picker answer, then asks for the type and the mode of the picture in a dialog that the step answer accepts with its default values (Add to project; the type and the mode are fields of x-loomora/jobs.json and are not compared); the image is named after the file without its extension, which is why the pictures of the name variants are files named after the matrix names (tools/gen_ui_scenarios.py --fixtures writes them); the size of the pictures (16 x 32 px after the orientation is applied, for the 32 x 16 px stored picture) is read from the saved file by image-upright, the page has no control that shows it",
+    "Images part: Import image reads the picture from the picker answer, then asks for the type and the mode of the picture in a dialog that the step answer accepts with its default values (Add to project; the type and the mode are fields of x-loomora/jobs.json and are not compared); the image is named after the file without its extension, which is why the pictures of the name variants are files named after the matrix names (tools/gen_ui_scenarios.py --fixtures writes them); the size of the pictures (16 x 32 px after the orientation is applied, for the 32 x 16 px stored picture) is read from the saved file by image-fields and image-upright, the page has no control that shows it",
+    "image-fields is an expect_file check with an images member (the expected name, width_px and height_px of each image, in the order of the import): python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json> compares image.name, image.width_px and image.height_px of every image.json of the saved project with it and names each field that differs (image.name: expected ..., got ...), so that the lossy-double scenario can tell which field was lost; the values come from the names of the pictures of tests/ui/matrix-values.json and from the 16 x 32 px upright size",
     "image-upright is an expect_file check: python tools/gen_ui_scenarios.py --check-upright <file> decodes every picture of the saved project, expects image.json to say 16 x 32 px portrait, a target and a thumbnail that are white on top and black below, a source that is a PNG upright or a JPEG of 16 x 32 px with no orientation, and no EXIF, camera make, software or GPS bytes in any entry of the file",
     "Results part: the menu items and the box of the rename dialog have the ids result-menu.rename-menu-item, result-menu.delete-menu-item and result-menu.new-name-box; the box is set while the dialog is open and the dialog is then answered, the confirmation of Delete is answered after the menu item is invoked; the rename dialog trims the name and refuses an empty one, so the results named '  padded  text  ' and '' are not renamed; the results on a 3D support have a disabled menu",
     "the results kind is compared with the results that remain after the delete (the results member of expect_file, the identifier of the largest result being the 4294967294 of the written file)",
