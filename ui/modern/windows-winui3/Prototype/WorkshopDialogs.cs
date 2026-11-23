@@ -18,6 +18,7 @@ internal static class WorkshopDialogs
     {
         TextBox box = new TextBox { Text = current, MinWidth = 320 };
         AutomationProperties.SetName(box, "New name of the result");
+        AutomationProperties.SetAutomationId(box, "result-menu.new-name-box");
         ContentDialog dialog = new ContentDialog
         {
             XamlRoot = root,

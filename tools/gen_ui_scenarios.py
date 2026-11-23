@@ -81,6 +81,15 @@ MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
 
 # The fixtures of pictures/ (roundtrip-matrix.json, Images part): written by picture_jpeg().
 PICTURE_FIXTURES = ("pictures/exif-orientation-6.jpg",)
+# One more copy of that picture per name variant of the matrix: the application names an image after its file
+# (tests/ui/matrix-values.json, images.pictures).
+VALUES_FILE = os.path.join(ROOT, "tests", "ui", "matrix-values.json")
+
+
+def picture_fixture_names():
+    with open(VALUES_FILE, encoding="utf-8") as f:
+        values = json.load(f)
+    return PICTURE_FIXTURES + tuple(p["file"] for p in values["images"]["pictures"])
 
 # The fixtures of workshop/ (workshop-progress.json): written by long_result_bytes(), checked by check_workshop().
 WORKSHOP_FIXTURES = ("workshop/long-result.loomora",)
@@ -815,9 +824,17 @@ def gen_open_invalid(cases):
     return count, dumps_scenario("open-invalid", desc, assumptions, files, steps)
 
 
+def gen_roundtrip_matrix():
+    """roundtrip-matrix.json, from the values file tests/ui/matrix-values.json (tools/gen_roundtrip_scenario.py)."""
+    import gen_roundtrip_scenario as grs
+    description, assumptions, files, steps = grs.build()
+    return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps)
+
+
 def generate():
     cases = corpus_cases()
-    return {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases)}
+    return {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
+            "roundtrip-matrix.json": gen_roundtrip_matrix()}
 
 
 # ---- commands --------------------------------------------------------------------------------------
@@ -825,7 +842,7 @@ def check_fixture_names(cases):
     """Every fixture that a committed scenario lists must still be produced."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
-    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(PICTURE_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
+    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names()) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -889,12 +906,12 @@ def do_fixtures(outdir, refgen_exe):
             raise Fail("gen_field_matrix.py --build does not write %s" % rel)
     print("wrote %d field matrix projects into %s" % (len(written), os.path.join(outdir, "matrix")))
     print("wrote %d corpus files and %d error fixtures into %s" % (len(wanted), len(ERROR_FIXTURES), outdir))
-    for rel in PICTURE_FIXTURES:
+    for rel in picture_fixture_names():
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
             f.write(picture_jpeg())
-    print("wrote %d picture into %s" % (len(PICTURE_FIXTURES), os.path.join(outdir, "pictures")))
+    print("wrote %d pictures into %s" % (len(picture_fixture_names()), os.path.join(outdir, "pictures")))
     for rel in WORKSHOP_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)

@@ -40,7 +40,7 @@ internal sealed partial class ScenarioRunner
     private static readonly string[] StepKinds =
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
-        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop",
+        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
         "timer", "timer_stop", "heartbeat",
         "expect_named", "expect_live", "expect_announced", "expect_tab_order"
     };
@@ -237,6 +237,10 @@ internal sealed partial class ScenarioRunner
                                                   : Path.GetFullPath(Path.Combine(_workDirectory, path.GetString()!)));
                         break;
                     }
+                case "wait":
+                    // A pause for what the page does after an action returned (a save that refills a list).
+                    await Task.Delay(Math.Clamp(step.GetProperty("wait").GetInt32(), 0, 10000));
+                    break;
                 case "answer":
                     _answers.Enqueue((label, step.GetProperty("answer").GetString()!));
                     break;
@@ -694,6 +698,16 @@ internal sealed partial class ScenarioRunner
                 FrameworkElement? found = Peers.Find(root, id);
                 if (found != null)
                     return found;
+                // The items of a menu and the controls of a dialog live in an open popup, outside the tree of the page.
+                if (_window.Content.XamlRoot is XamlRoot xamlRoot)
+                {
+                    foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
+                    {
+                        found = popup.Child == null ? null : Peers.Find(popup.Child, id);
+                        if (found != null)
+                            return found;
+                    }
+                }
             }
             if (DateTime.UtcNow >= end)
                 return null;
