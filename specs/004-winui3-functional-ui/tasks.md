@@ -254,7 +254,7 @@ Backend `core/` (headers `core/include/`, modules `core/src/<module>/`, tests `c
 - [ ] T091 [P] [US7] Write `tests/ui/scenarios/settings.json`: change theme, winding convention, pace beep and visual pulse (the Voice option is disabled and not stored); `restart`; each is applied before the first window is shown; no setting appears in any project file; open two projects, check the recent list; select a missing recent project and get the message with "Remove from list"
 - [X] T092 [US7] Implement `Session/Settings.cs` and `Session/Recents.cs` over `AppData` (`settings.json` of data-model.md: `theme`, `winding`, `pace_beep`, `visual_pulse`, `recent` of at most 10 `{path, title, opened_at}`); defaults when missing or corrupt
 - [ ] T093 [US7] Bind `Prototype/Pages/SettingsPage.xaml(.cs)` and apply the theme to every open window at start and on change (`Prototype/ShellWindow.xaml.cs`); pass the winding convention to `loomora_workshop_describe`; the Language option is shown disabled with its reason (English only) and is not stored
-- [ ] T094 [US7] Show the recent projects on `Prototype/Pages/ProjectPage.xaml(.cs)`; a missing file shows the message and offers removal
+- [X] T094 [US7] Show the recent projects on `Prototype/Pages/ProjectPage.xaml(.cs)`; a missing file shows the message and offers removal
 
 **Checkpoint**: settings and recents survive a restart and never enter a project file.
 
