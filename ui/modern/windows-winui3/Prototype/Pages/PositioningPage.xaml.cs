@@ -12,8 +12,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 // The Nail positioning page (spec 004, T081): the nail template (a PDF file, or printed on a local printer) and the
 // nail files, bound to the open project through Session/PrintExport.cs and to the system through Services/Printing.cs.
-// The augmented reality group is not bound here (T088). The page holds no rule of the project: the nail source, the
-// refusals and the files come from the session.
+// The augmented reality group is unavailable in this version (T088): each of its controls is shown disabled with the
+// reason of the feature, and no control opens its view or the placement session window. The page holds no rule of the
+// project: the nail source, the refusals and the files come from the session.
 public sealed partial class PositioningPage : Page
 {
     // Index of "Local printer" in the output choice, and of "Drilling G-code" in the nail files: the only file that
@@ -57,6 +58,13 @@ public sealed partial class PositioningPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
+        Unavailable.Apply(AugmentedRealityButton, "positioning.ar");
+        Unavailable.Apply(ArBackButton, "positioning.ar");
+        Unavailable.Apply(ArSideBox, "positioning.ar");
+        Unavailable.Apply(ArMarginBox, "positioning.ar");
+        Unavailable.Apply(ArToleranceBox, "positioning.ar");
+        Unavailable.Apply(ExportMarkerSheetButton, "positioning.ar");
+        Unavailable.Apply(StartPlacementButton, "positioning.ar");
         PrinterBox.ItemsSource = _printers;
         if (_printers.Count > 0)
             PrinterBox.SelectedIndex = 0;
@@ -86,8 +94,6 @@ public sealed partial class PositioningPage : Page
 
     private void OpenNailFiles_Click(object sender, RoutedEventArgs e) => ShowOnly(NailFilesPanel);
 
-    private void OpenAr_Click(object sender, RoutedEventArgs e) => ShowOnly(ArPanel);
-
     private void Back_Click(object sender, RoutedEventArgs e) => ShowOnly(OverviewPanel);
 
     // One view at a time, as in a wizard: the chosen view replaces the overview.
@@ -96,7 +102,8 @@ public sealed partial class PositioningPage : Page
         OverviewPanel.Visibility = Visibility.Collapsed;
         TemplatePanel.Visibility = Visibility.Collapsed;
         NailFilesPanel.Visibility = Visibility.Collapsed;
-        ArPanel.Visibility = Visibility.Collapsed;
+        // The augmented reality group is shown with the overview (disabled), and hidden while another view is shown.
+        ArPanel.Visibility = shown == OverviewPanel ? Visibility.Visible : Visibility.Collapsed;
         shown.Visibility = Visibility.Visible;
     }
 
@@ -309,10 +316,4 @@ public sealed partial class PositioningPage : Page
 
     private static nint Handle() =>
         ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
-
-    // The placement session has its own window, which shows its own notices.
-    private void StartSession_Click(object sender, RoutedEventArgs e)
-    {
-        new ArSessionWindow().Activate();
-    }
 }

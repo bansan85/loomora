@@ -59,7 +59,8 @@
                     AutomationProperties.AutomationId="shell.nav-positioning" />
                 <NavigationViewItem Content="Path export" Tag="pathexport" Icon="Download"
                     AutomationProperties.AutomationId="shell.nav-path-export" />
-                <NavigationViewItem Content="Transfer" Tag="transfer" Icon="Send"
+                <!-- Not available in this version: disabled, so it cannot be selected; its reason is set in ShellWindow.xaml.cs. -->
+                <NavigationViewItem x:Name="TransferItem" Content="Transfer" Tag="transfer" Icon="Send" IsEnabled="False"
                     AutomationProperties.AutomationId="shell.nav-transfer" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
