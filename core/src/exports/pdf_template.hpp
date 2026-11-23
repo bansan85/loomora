@@ -23,7 +23,8 @@ struct TemplateOptions {
     double height_mm;
     double scale_percent; // 1 to 1000; 100 is the actual size
     int page;             // kPageA4 or kPageA3
-    double overlap_mm;    // on the paper, between neighbouring tiles: 0 up to the page size, not reached
+    double overlap_mm;    // on the paper, between neighbouring tiles: 0 up to the printable area, not reached
+    double margin_mm;     // on each edge of the page: 0 to 50; the tiles lie inside the page less this margin
 };
 
 struct TemplateNail {

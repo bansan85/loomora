@@ -49,6 +49,7 @@ int32_t loomora_export_pdf_template(const loomora_pdf_template_options *options,
         o.scale_percent = options->scale_percent;
         o.page = options->page;
         o.overlap_mm = options->overlap_mm;
+        o.margin_mm = options->margin_mm;
         std::vector<TemplateNail> list;
         list.reserve(count);
         for (size_t i = 0; i < count; ++i) {
