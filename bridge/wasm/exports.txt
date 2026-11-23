@@ -82,6 +82,13 @@
  "_loomora_export_instructions",
 "_loomora_export_machine",
 
+ "_loomora_workshop_open",
+ "_loomora_workshop_describe",
+ "_loomora_workshop_unweave",
+ "_loomora_workshop_close",
+ "_loomora_progress_save",
+ "_loomora_progress_load",
+
  "_loomora_web_alloc",
  "_loomora_web_free",
  "_loomora_web_export"
