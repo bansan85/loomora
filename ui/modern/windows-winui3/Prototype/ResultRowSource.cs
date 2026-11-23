@@ -26,7 +26,12 @@ internal sealed class ResultRow
         CanEdit = blocked == null;
         EditHelp = blocked ?? "Rename or delete this result.";
         ActionsId = idPrefix + ".result" + record.Id + "-actions-button";
+        ContinueId = idPrefix + ".result" + record.Id + "-continue-button";
+        StartId = idPrefix + ".result" + record.Id + "-start-button";
     }
+
+    // The name a screen reader gives the row of a list (the peer of a row is named after ToString()).
+    public override string ToString() => Name;
 
     public ResultRecord Record { get; }
 
@@ -50,6 +55,15 @@ internal sealed class ResultRow
     public string ActionsName => "Rename or delete " + Name;
 
     public string ActionsId { get; }
+
+    // The row button of the workshop lists that continues a path in progress, and the one that starts a path.
+    public string ContinueId { get; }
+
+    public string ContinueName => "Continue " + Name;
+
+    public string StartId { get; }
+
+    public string StartName => "Start a new path from " + Name;
 
     // The nail step reached in this session (the workshop keeps it; 0 when not started).
     public int Step { get; set; }
