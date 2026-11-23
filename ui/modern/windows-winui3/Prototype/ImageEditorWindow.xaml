@@ -8,7 +8,7 @@
     <!-- The picture moves under a fixed frame, as in a basic photo editor. Import: the frame is resized with the mouse
          (its edges) and the picture is dragged. Job: the frame is the support's shape. The preview is the picture processed
          by the backend (rotation, mirror, crop, adjustments); the icon stands for the picture until it is shown. -->
-    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
