@@ -2,6 +2,7 @@
 // project is Session (spec 004); the pages move onto it page by page, and the prototype flag below only
 // covers the pages that are not on it yet. Nothing is read from or written to a file by that flag.
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
@@ -63,12 +64,18 @@ internal static class ProjectState
     }
 
     // Asks before a change that deletes the results computed from it. Nothing is asked when no result depends on it.
+    // Transitional, for the pages that are not on the session yet: they know only a count, so the dialog of the
+    // session (Session/DependentsDialog.cs, the one EditWithDependentsAsync uses) lists "Result 1", "Result 2"...
+    // The pages bound to the session call DependentsDialog.EditAsync instead and this method goes away with the
+    // last of them.
     public static async Task<bool> ConfirmDependentResultsAsync(XamlRoot root, string change, int dependentResults)
     {
         if (dependentResults <= 0)
             return true;
 
-        string body = change + ". " + dependentResults + " result(s) were computed from it and will be deleted.";
-        return await Notice.ConfirmAsync(root, "Delete computed results?", body, "Delete results");
+        var items = new List<DependentItem>();
+        for (int i = 1; i <= dependentResults; i++)
+            items.Add(new DependentItem(Native.KindResult, (uint)i, string.Empty));
+        return await DependentsDialog.AskAsync(root, change, items);
     }
 }
