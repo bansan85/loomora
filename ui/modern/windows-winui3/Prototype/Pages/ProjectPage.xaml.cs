@@ -40,10 +40,14 @@ public sealed partial class ProjectPage : Page
 
     private static ProjectSession Session => ProjectState.Session;
 
+    // The recent project whose file was not found when it was clicked: the notice offers to remove it from the list.
+    private string? _missingRecent;
+
     public ProjectPage()
     {
         InitializeComponent();
-        RecentList.ItemsSource = SampleData.RecentProjects;
+        Session.RecentProjects.Changed += RecentProjects_Changed;
+        RefreshRecents();
         ProjectState.Changed += ProjectState_Changed;
         Session.ReportChanged += Session_ReportChanged;
         RefreshProjectState();
@@ -412,11 +416,66 @@ public sealed partial class ProjectPage : Page
         ReportPanel.Visibility = Visibility.Collapsed;
     }
 
-    // The recent list is still sample data (no path is kept yet): choosing a project opens nothing.
-    private void RecentList_ItemClick(object sender, ItemClickEventArgs e)
+    // ---- the recent projects ----
+
+    private void RecentProjects_Changed(object? sender, EventArgs e) => RefreshRecents();
+
+    // One row per recent project (Session/Recents.cs), the most recent first. The list is a ListView with SelectionMode
+    // None and ItemClick: no row is ever selected, so a click is the one action on a row, and ItemClick is the event that
+    // carries the clicked entry (SelectionChanged would need a selection). A new list is set at each change, so the
+    // ListView shows it.
+    private void RefreshRecents()
     {
-        string name = e.ClickedItem as string ?? "";
-        ShellWindow.Current?.Notify("\"Open " + name + "\". " + Notice.Disclaimer);
+        RecentList.ItemsSource = Session.RecentProjects.Entries.ToList();
+    }
+
+    // A click opens the project through the Open command (the unsaved prompt first). A file that is not there is not
+    // opened: the notice says so and offers to remove the entry from the list.
+    private async void RecentList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is not RecentEntry entry)
+            return;
+        if (!File.Exists(entry.Path))
+        {
+            ShowMissingRecent(entry.Path);
+            return;
+        }
+        HideMissingRecent();
+        await ProjectCommands.OpenRecentAsync(entry.Path);
+    }
+
+    private void ShowMissingRecent(string path)
+    {
+        _missingRecent = path;
+        MissingRecentBar.Message = "The file was not found: " + path + ". Remove it from the list, or choose another file.";
+        MissingRecentBar.IsOpen = true;
+    }
+
+    private void HideMissingRecent()
+    {
+        _missingRecent = null;
+        MissingRecentBar.IsOpen = false;
+    }
+
+    // Removes the missing project from the recent list and writes the list (settings.json, never the project file).
+    private void RemoveRecent_Click(object sender, RoutedEventArgs e)
+    {
+        string? path = _missingRecent;
+        if (path == null)
+            return;
+        Session.RecentProjects.Remove(path);
+        HideMissingRecent();
+        try
+        {
+            Session.RecentProjects.Save();
+        }
+        catch (Exception failure) when (failure is IOException || failure is UnauthorizedAccessException)
+        {
+            Notice.Error("Removal of \"" + Path.GetFileName(path) + "\" from the recent list",
+                         "The recent list could not be written to the data folder.",
+                         "The project file was not changed.",
+                         "Check that the data folder can be written. The list is written again with the next change.");
+        }
     }
 
     private async void Save_Click(object sender, RoutedEventArgs e)

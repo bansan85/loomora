@@ -83,13 +83,6 @@ internal static class SampleData
 {
     public const string Banner = "Sample data, not your project";
 
-    public static readonly IReadOnlyList<string> RecentProjects = new[]
-    {
-        "Sample project: portrait",
-        "Sample project: heart",
-        "Sample project: landscape",
-    };
-
     // The 200 nails of the sample round frame (200 mm): nail 1 on the right, then counter-clockwise on the
     // screen, evenly spaced on a circle of radius 100 mm centred at (100, 100). Used by the layouts, the AR session and the workshop.
     public static readonly IReadOnlyList<NailRow> Nails = Enumerable.Range(1, 200)

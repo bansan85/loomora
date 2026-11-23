@@ -175,7 +175,13 @@ internal static class ProjectCommands
 
     // Open: asks about unsaved changes, then the picker, then the session. A file that does not open leaves
     // the current project as it is.
-    public static async Task OpenAsync()
+    public static Task OpenAsync() => OpenFileAsync(null);
+
+    // Open of a project of the recent list: the same command, with the path of the row instead of the picker (so the
+    // unsaved prompt and the failure messages are the same). The caller has checked that the file exists.
+    public static Task OpenRecentAsync(string path) => OpenFileAsync(path);
+
+    private static async Task OpenFileAsync(string? recentPath)
     {
         if (running)
             return;
@@ -185,7 +191,9 @@ internal static class ProjectCommands
             XamlRoot? root = Root();
             if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
                 return;
-            string? path = await Pickers.PickOpenFileAsync(Handle(), new[] { ".loomora" });
+            string? path = recentPath;
+            if (path == null)
+                path = await Pickers.PickOpenFileAsync(Handle(), new[] { ".loomora" });
             if (path == null)
                 return;
             SessionResult result = await Session.OpenAsync(path);
