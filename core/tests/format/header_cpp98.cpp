@@ -72,5 +72,8 @@ extern "C" int loomora_header_cpp98_check(void) {
     if (loomora_export_instructions(0, 0, LOOMORA_INSTRUCTIONS_TEXT_LIST, "{}", sink, 0, progress) !=
         LOOMORA_ERR_INVALID)
         return 17;
+    // The machine files (spec 004, T075): declared and callable as C++98; a NULL project is LOOMORA_ERR_INVALID.
+    if (loomora_export_machine(0, 0, LOOMORA_MACHINE_GCODE, "{}", sink, 0, progress) != LOOMORA_ERR_INVALID)
+        return 18;
     return loomora_abi_version() == 1u ? 0 : 4;
 }

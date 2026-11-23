@@ -1,5 +1,5 @@
-/* Loomora backend: public C API, export functions of the functional UI (spec 004): the PDF template and the
-   manual instructions for now; the machine files are added by their own task.
+/* Loomora backend: public C API, export functions of the functional UI (spec 004): the PDF template, the
+   manual instructions and the machine files.
    Included at the end of loomora.h; do not include it first (it relies on LOOMORA_API, the LOOMORA_ERR_*
    codes, loomora_project, loomora_nail, loomora_sink_fn and loomora_progress_fn defined there). Valid as C89
    and C++98.
@@ -68,6 +68,37 @@ LOOMORA_API int32_t loomora_export_pdf_template(const loomora_pdf_template_optio
 LOOMORA_API int32_t loomora_export_instructions(const loomora_project *p, uint32_t result, int32_t format,
                                                 const char *options_json, loomora_sink_fn sink, void *user,
                                                 loomora_progress_fn cb);
+
+/* Formats of loomora_export_machine. The weaving G-code has, for each step, a G1 move to the nail (X and Y in mm,
+   the nail's position in the layout, origin at the centre of the frame) and the step fields in a comment of the
+   same line: G1 X12.5 Y-3 F1000 ; step=1 nail=12 label=L12 spool=2 dir=CW type=start level=0. The structured SVG
+   is an XML document at 1:1 (one unit is one millimetre, X from the smallest nail abscissa, Y downwards): an XML
+   comment per step with the step fields, in weaving order, then one group id="layer_spool_<spool>" per spool with
+   its path through the nails of that spool. In those comments a label that holds "%" or "--" is written with each
+   "%" as %25 and each "-" as %2D. The machine JSON is an array with one object per step, and the machine CSV has
+   the same members, one row per step: step, from_nail and from_side (the nail and the side of the previous step of
+   the same spool, null for its first step), to_nail and to_side (CW or CCW), spool_id, type (segment, start or
+   end), level and label (null when the nail has none). */
+#define LOOMORA_MACHINE_GCODE 1
+#define LOOMORA_MACHINE_SVG 2
+#define LOOMORA_MACHINE_JSON 3
+#define LOOMORA_MACHINE_CSV 4
+
+/* Writes the machine file of result `result` of the open project `p` in the format given. The members are rebuilt
+   from the stored sequence, step by step, in weaving order. `options_json` is a JSON object ("{}" gives the
+   defaults; NULL is refused): its member "feed_rate" (mm per minute, above 0 and at most 100000, default 1000) is
+   the F word of the G-code; other members are ignored. The file is streamed in pieces to the sink. `cb` (may be
+   NULL) is called after each block of steps with done = steps read and total = steps in all; the structured SVG
+   reads the sequence once for its steps and once more for each spool (its layer), so its total is the steps
+   times (1 + spools).
+   Returns 0; LOOMORA_ERR_INVALID for a NULL project, options or sink, an unknown format, options that are not a
+   JSON object or a feed rate out of range; LOOMORA_ERR_NOT_FOUND for an unknown result; LOOMORA_ERR_CORRUPT when the
+   stored sequence refers to a spool or a nail the result does not have; LOOMORA_ERR_CANCELLED when the sink or the
+   callback returns non-zero; LOOMORA_ERR_NO_MEMORY; LOOMORA_ERR_INTERNAL otherwise. The bytes already handed to
+   the sink are not taken back. */
+LOOMORA_API int32_t loomora_export_machine(const loomora_project *p, uint32_t result, int32_t format,
+                                           const char *options_json, loomora_sink_fn sink, void *user,
+                                           loomora_progress_fn cb);
 
 #ifdef __cplusplus
 }
