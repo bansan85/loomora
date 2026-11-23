@@ -284,9 +284,10 @@ public sealed partial class PositioningPage : Page
         }
     }
 
-    // The template settings the page chooses: the paper of the tiles and the overlap (the text as typed).
+    // The template settings the page chooses: the paper of the tiles, the overlap (the text as typed) and the print
+    // margin (the value of the number box, passed as it is: the backend refuses a value out of range).
     private TemplateSettings TemplateSettingsOf() =>
-        new TemplateSettings(TilingBox.SelectedIndex == A3Index, ParseNumber(OverlapBox.Text));
+        new TemplateSettings(TilingBox.SelectedIndex == A3Index, ParseNumber(OverlapBox.Text), MarginBox.Value);
 
     // A number as typed (invariant culture); NaN when it is not one, which the backend then refuses.
     private static double ParseNumber(string text) =>
