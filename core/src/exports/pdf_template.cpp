@@ -1,15 +1,15 @@
 // The tiled template (pdf_template.hpp) over the PDF writer (pdf_writer.hpp).
 //
 // Geometry, in millimetres of paper. The drawing is the bounding box of the frame at the scale, its
-// bottom left corner at (0, 0). A tile is a window of the page's printable area (the page less a margin
-// of 10 mm on every side) and the windows advance by the window size less the overlap, so two
+// bottom left corner at (0, 0). A tile is a window of the whole page (there is no glue margin: gluing is
+// done by the overlap only), and the windows advance by the window size less the overlap, so two
 // neighbouring tiles share `overlap` millimetres. The number of tiles along an axis is the smallest one
 // whose windows cover the drawing: one when the drawing fits the window, else
 // ceil((extent - overlap) / (window - overlap)), at least 2.
 //
 // Example (the one of the test of this module): a 300 x 200 mm frame at 100 % on A4 (210 x 297 mm,
-// window 190 x 277 mm), overlap 10 mm. Along x, 300 > 190 and the step is 190 - 10 = 180 mm, so
-// ceil((300 - 10) / 180) = ceil(1.61) = 2 columns; along y, 200 <= 277 gives one row. Two pages.
+// window 210 x 297 mm), overlap 10 mm. Along x, 300 > 210 and the step is 210 - 10 = 200 mm, so
+// ceil((300 - 10) / 200) = ceil(1.45) = 2 columns; along y, 200 <= 297 gives one row. Two pages.
 #include "pdf_template.hpp"
 
 #include <algorithm>
@@ -26,9 +26,8 @@ namespace {
 
 using loomora::format::FormatError;
 
-const double kMarginMm = 10.0;          // no tile is printed closer than this to the edge of the paper
 const double kMarkArmMm = 3.0;          // a registration mark is a cross of two arms of this length
-const double kCaptionBaselineMm = 5.0; // the caption sits in the bottom margin
+const double kCaptionBaselineMm = 5.0; // the caption sits at the bottom edge of the page
 const double kCaptionSizePt = 7.0;
 const double kLineWidthPt = 0.5;
 const double kPointsPerMm = 72.0 / 25.4;
@@ -55,7 +54,7 @@ struct Plan {
     std::uint64_t rows;
     double page_width_mm;
     double page_height_mm;
-    double window_width_mm;  // the printable part of a tile
+    double window_width_mm;  // the part of the page a tile shows: the whole page
     double window_height_mm;
     double step_x_mm;        // distance between the origins of two tiles, on the drawing
     double step_y_mm;
@@ -89,11 +88,11 @@ Plan make_plan(const TemplateOptions &options) {
     Plan plan;
     plan.page_width_mm = size.width_mm;
     plan.page_height_mm = size.height_mm;
-    plan.window_width_mm = size.width_mm - 2 * kMarginMm;
-    plan.window_height_mm = size.height_mm - 2 * kMarginMm;
+    plan.window_width_mm = size.width_mm;
+    plan.window_height_mm = size.height_mm;
     if (!(options.overlap_mm >= 0 && options.overlap_mm < plan.window_width_mm &&
           options.overlap_mm < plan.window_height_mm))
-        refuse("overlap_mm must be 0 or more and less than the printable width and height of the page");
+        refuse("overlap_mm must be 0 or more and less than the width and height of the page");
     plan.step_x_mm = plan.window_width_mm - options.overlap_mm;
     plan.step_y_mm = plan.window_height_mm - options.overlap_mm;
     plan.scale = options.scale_percent / 100.0;
@@ -142,40 +141,37 @@ std::string caption_of(const TemplateOptions &options, std::uint64_t index, std:
 }
 
 // The content stream of one tile: the drawing clipped to the window, the registration marks and the
-// caption. The drawing point (u, v) lands at (margin + u - origin_x, margin + v - origin_y) on the page.
+// caption. The drawing point (u, v) lands at (u - origin_x, v - origin_y) on the page.
 Content tile_content(const Plan &plan, const TemplateOptions &options, const std::vector<DrawnNail> &nails,
                      std::uint64_t column, std::uint64_t row, std::uint64_t index, std::uint64_t total) {
     const double origin_x = static_cast<double>(column) * plan.step_x_mm;
     const double origin_y = static_cast<double>(row) * plan.step_y_mm;
-    const double margin = kMarginMm;
-    const double right = margin + plan.window_width_mm;
-    const double top = margin + plan.window_height_mm;
+    const double right = plan.window_width_mm;
+    const double top = plan.window_height_mm;
     Content content;
 
-    // The drawing, clipped to the window so that nothing lands in the margin.
+    // The drawing, clipped to the window: the page.
     content.save_state();
-    content.clip_rect(to_points(margin), to_points(margin), to_points(plan.window_width_mm),
-                      to_points(plan.window_height_mm));
+    content.clip_rect(0.0, 0.0, to_points(plan.window_width_mm), to_points(plan.window_height_mm));
     content.line_width(kLineWidthPt);
     const double ex = plan.extent_width_mm;
     const double ey = plan.extent_height_mm;
     const double outline[4][4] = {{0, 0, ex, 0}, {ex, 0, ex, ey}, {ex, ey, 0, ey}, {0, ey, 0, 0}};
     for (int i = 0; i < 4; ++i)
-        content.line(to_points(margin + outline[i][0] - origin_x), to_points(margin + outline[i][1] - origin_y),
-                     to_points(margin + outline[i][2] - origin_x), to_points(margin + outline[i][3] - origin_y));
+        content.line(to_points(outline[i][0] - origin_x), to_points(outline[i][1] - origin_y),
+                     to_points(outline[i][2] - origin_x), to_points(outline[i][3] - origin_y));
     for (std::size_t i = 0; i < nails.size(); ++i) {
         const DrawnNail &nail = nails[i];
         // Skipped unless the circle meets the window: most nails of a large template are on other tiles.
         if (nail.x + nail.radius < origin_x || nail.x - nail.radius > origin_x + plan.window_width_mm ||
             nail.y + nail.radius < origin_y || nail.y - nail.radius > origin_y + plan.window_height_mm)
             continue;
-        content.circle(to_points(margin + nail.x - origin_x), to_points(margin + nail.y - origin_y),
-                       to_points(nail.radius));
+        content.circle(to_points(nail.x - origin_x), to_points(nail.y - origin_y), to_points(nail.radius));
     }
     content.restore_state();
 
     // Registration marks at the four corners of the window, drawn outside the clip.
-    const double corners[4][2] = {{margin, margin}, {right, margin}, {margin, top}, {right, top}};
+    const double corners[4][2] = {{0.0, 0.0}, {right, 0.0}, {0.0, top}, {right, top}};
     for (int i = 0; i < 4; ++i) {
         const double cx = corners[i][0];
         const double cy = corners[i][1];
@@ -184,7 +180,7 @@ Content tile_content(const Plan &plan, const TemplateOptions &options, const std
     }
 
     const std::string text = caption_of(options, index, total, column, row);
-    content.text(to_points(margin), to_points(kCaptionBaselineMm), kCaptionSizePt, text);
+    content.text(0.0, to_points(kCaptionBaselineMm), kCaptionSizePt, text);
     return content;
 }
 
