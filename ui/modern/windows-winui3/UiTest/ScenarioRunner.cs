@@ -12,6 +12,8 @@
 // file or folder picker (PickerHook). An armed answer nothing used is a FAIL line.
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -38,7 +40,8 @@ internal sealed partial class ScenarioRunner
     private static readonly string[] StepKinds =
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
-        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop"
+        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop",
+        "timer", "timer_stop", "heartbeat"
     };
 
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
@@ -55,6 +58,8 @@ internal sealed partial class ScenarioRunner
     private readonly int _first;
     private readonly HostLink _host;
     private readonly Queue<(string Label, string Button)> _answers = new Queue<(string, string)>();
+    private readonly Dictionary<string, Stopwatch> _timers = new Dictionary<string, Stopwatch>();
+    private Heartbeat? _heartbeat;
 
     internal string Name { get; }
 
@@ -240,6 +245,15 @@ internal sealed partial class ScenarioRunner
                     DropFile(step, label);
                     await SettleAnswersAsync();
                     break;
+                case "timer":
+                    StartTimer(step);
+                    break;
+                case "timer_stop":
+                    StopTimer(step, label);
+                    break;
+                case "heartbeat":
+                    HeartbeatStep(step, label);
+                    break;
                 default: // lock, unlock, expect_file, expect_no_file
                     await HostAsync(index, label);
                     break;
@@ -253,6 +267,60 @@ internal sealed partial class ScenarioRunner
         {
             _lines.Fail(Name, label, kind + ": expected a well-formed step, read " + e.Message);
         }
+    }
+
+    // ---- timing (SC-004) ----
+
+    // `{"timer": "<name>"}` starts (or restarts) a named stopwatch.
+    private void StartTimer(JsonElement step)
+    {
+        _timers[step.GetProperty("timer").GetString()!] = Stopwatch.StartNew();
+    }
+
+    // `{"timer_stop": "<name>", "max_ms": N}` stops it: PASS when it ran at most N ms (any time passes
+    // without max_ms), FAIL otherwise; the line gives the measured time either way.
+    private void StopTimer(JsonElement step, string label)
+    {
+        string name = step.GetProperty("timer_stop").GetString()!;
+        if (!_timers.Remove(name, out Stopwatch? watch))
+        {
+            _lines.FailExpected(Name, label, "timer." + name, "a timer started in this part of the scenario",
+                                "no such timer");
+            return;
+        }
+        long elapsed = watch.ElapsedMilliseconds;
+        string measured = elapsed.ToString(CultureInfo.InvariantCulture) + " ms";
+        if (!step.TryGetProperty("max_ms", out JsonElement limit) || !limit.TryGetInt32(out int max))
+            _lines.Pass(Name, label, "timer." + name + " took " + measured);
+        else if (elapsed <= max)
+            _lines.Pass(Name, label, "timer." + name + " took " + measured + " (limit " + max + " ms)");
+        else
+            _lines.FailExpected(Name, label, "timer." + name, "at most " + max + " ms", measured);
+    }
+
+    // `{"heartbeat": "start"}` begins to watch the UI thread, `{"heartbeat": "check", "max_ms": N}` ends it:
+    // FAIL when the longest time between two ticks of the dispatcher timer was above N ms (UiTest/Heartbeat.cs).
+    private void HeartbeatStep(JsonElement step, string label)
+    {
+        string action = step.GetProperty("heartbeat").GetString()!;
+        _heartbeat ??= new Heartbeat(_window.DispatcherQueue);
+        if (action == "start")
+        {
+            _heartbeat.Start();
+            return;
+        }
+        if (action != "check" || !_heartbeat.Running)
+        {
+            _lines.FailExpected(Name, label, "heartbeat", "start, then check", action + (action == "check" ? " without start" : ""));
+            return;
+        }
+        long longest = _heartbeat.Stop();
+        int max = step.TryGetProperty("max_ms", out JsonElement limit) && limit.TryGetInt32(out int given) ? given : 1000;
+        string measured = longest.ToString(CultureInfo.InvariantCulture) + " ms";
+        if (longest <= max)
+            _lines.Pass(Name, label, "the UI thread was never blocked more than " + max + " ms (longest gap " + measured + ")");
+        else
+            _lines.FailExpected(Name, label, "heartbeat", "the UI thread blocked at most " + max + " ms", measured);
     }
 
     // Drops the file on the main window as a file drag and drop does (UiTest/FileDrop.cs).
