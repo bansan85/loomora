@@ -21,6 +21,10 @@ Usage:
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
                                                          against the real outputs of loomora_refgen in DIR
+  python tools/gen_ui_scenarios.py --check-image-fields FILE --images JSON
+                                                         compare the image.name, image.width_px and
+                                                         image.height_px of the saved project FILE with the
+                                                         expected images (the expect_file check "image-fields")
   python tools/gen_ui_scenarios.py --check-upright FILE  check the picture that the Images part of roundtrip-matrix
                                                          imported (pictures/exif-orientation-6.jpg) in a saved
                                                          project FILE: stored upright, no metadata anywhere
@@ -544,6 +548,74 @@ def check_upright_bytes(data, label="the project"):
     return count
 
 
+def image_field_problems(data, expected, label="the project"):
+    """The differences between the image.json entries of a project (bytes) and the expected images, a list of
+    texts that each name the field (`image.name`, `image.width_px`, `image.height_px`), in the way the matrix
+    checker names them. `expected` is a list of {"name", "width_px", "height_px"} in the order the images were
+    imported, which is the order of their identifiers."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipfile, OSError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+    entries = sorted((int(m.group(1)), n) for n in z.namelist() for m in [re.fullmatch(r"images/(\d+)/image\.json", n)] if m)
+    if len(entries) != len(expected):
+        return ["image: expected %d images, got %d" % (len(expected), len(entries))]
+    problems = []
+    for (_, entry), want in zip(entries, expected):
+        meta = json.loads(z.read(entry).decode("utf-8"))
+        for field in ("name", "width_px", "height_px"):
+            if field not in meta:
+                problems.append("image.%s: %s is missing (expected %r)" % (field, entry, want[field]))
+            elif meta[field] != want[field] or type(meta[field]) is not type(want[field]):
+                problems.append("image.%s: %s expected %r, got %r" % (field, entry, want[field], meta[field]))
+    return problems
+
+
+def check_image_fields(path, expected):
+    """The Images part of roundtrip-matrix imported one picture per name of the matrix: every saved image.json
+    holds the name and the size in pixels the matrix expects (expect_file check "image-fields"). Returns the
+    number of images checked."""
+    with open(path, "rb") as f:
+        problems = image_field_problems(f.read(), expected, path)
+    if problems:
+        raise Fail("; ".join(problems))
+    return len(expected)
+
+
+def check_image_fields_checker():
+    """The checker of the image fields accepts a project that holds them and refuses one that lost the name or a
+    size, whatever the way (missing member, empty or other value)."""
+    expected = [{"name": u"Café", "width_px": UPRIGHT_W, "height_px": UPRIGHT_H},
+                {"name": u"  padded  ", "width_px": UPRIGHT_W, "height_px": UPRIGHT_H}]
+
+    def project(images):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for i, meta in enumerate(images):
+                z.writestr("images/%d/image.json" % i, json.dumps(meta))
+        return out.getvalue()
+
+    def good():
+        return [dict(e) for e in expected]
+
+    if image_field_problems(project(good()), expected):
+        raise Fail("the image fields checker refuses a project that holds the fields")
+    lost = []
+    for field in ("name", "width_px", "height_px"):
+        missing = good()
+        del missing[1][field]
+        other = good()
+        other[0][field] = u"" if field == "name" else 1
+        lost += [(field, "missing", missing), (field, "other", other)]
+    for field, how, images in lost:
+        problems = image_field_problems(project(images), expected)
+        if not any(p.startswith("image.%s:" % field) for p in problems):
+            raise Fail("the image fields checker does not name image.%s for a %s member" % (field, how))
+    if not image_field_problems(project(good()[:1]), expected):
+        raise Fail("the image fields checker accepts a project that lost an image")
+    return len(lost) + 2
+
+
 def check_upright(path):
     """The Images part of roundtrip-matrix imported pictures/exif-orientation-6.jpg into a project: every image
     of the saved file is stored upright (image.json size, target, thumbnail and a PNG source decoded; a JPEG
@@ -872,6 +944,7 @@ def do_check():
     print("ok the EXIF picture is a %d byte JPEG (%dx%d px, orientation 6, metadata, flat blocks decoded)"
           % (check_picture(), STORED_W, STORED_H))
     print("ok the upright checker accepts 1 project and refuses %d kinds of bad one" % (check_checker() - 1))
+    print("ok the image fields checker accepts 1 project and refuses %d kinds of bad one" % (check_image_fields_checker() - 1))
     print("ok %s holds the result %s of %d steps (zip, manifest, sequence.bin read record by record)"
           % (WORKSHOP_FIXTURES[0], LONG_RESULT, check_workshop(long_result_bytes())))
 
@@ -949,11 +1022,24 @@ def main(argv=None):
     parser.add_argument("--refgen-dir", metavar="DIR", help="check the expected content of the references against the outputs in DIR")
     parser.add_argument("--check-upright", metavar="FILE",
                         help="check that every picture of the saved project FILE is stored upright and that no entry holds metadata")
+    parser.add_argument("--check-image-fields", metavar="FILE",
+                        help="check that the saved project FILE holds the image.name, image.width_px and image.height_px of --images")
+    parser.add_argument("--images", metavar="JSON",
+                        help="with --check-image-fields: the expected images, a JSON list of {name, width_px, height_px}")
     args = parser.parse_args(argv)
+    if args.check_image_fields and args.images is None:
+        parser.error("--check-image-fields needs --images")
     if args.refgen and args.fixtures is None:
         parser.error("--refgen goes with --fixtures")
     try:
-        if args.check_upright:
+        if args.check_image_fields:
+            try:
+                expected = json.loads(args.images)
+            except ValueError as e:
+                parser.error("--images is not JSON: %s" % e)
+            print("ok %s: %d image(s) hold their name and size" % (args.check_image_fields,
+                                                                   check_image_fields(args.check_image_fields, expected)))
+        elif args.check_upright:
             print("ok %s: %d picture(s) stored upright, no metadata" % (args.check_upright, check_upright(args.check_upright)))
         elif args.refgen_dir:
             print("ok %d refgen references match the table of this tool" % check_refgen_dir(args.refgen_dir))
