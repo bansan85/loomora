@@ -1,15 +1,16 @@
 // The tiled template (pdf_template.hpp) over the PDF writer (pdf_writer.hpp).
 //
 // Geometry, in millimetres of paper. The drawing is the bounding box of the frame at the scale, its
-// bottom left corner at (0, 0). A tile is a window of the whole page (there is no glue margin: gluing is
-// done by the overlap only), and the windows advance by the window size less the overlap, so two
-// neighbouring tiles share `overlap` millimetres. The number of tiles along an axis is the smallest one
-// whose windows cover the drawing: one when the drawing fits the window, else
-// ceil((extent - overlap) / (window - overlap)), at least 2.
+// bottom left corner at (0, 0). A tile is a window of the page: the printable area, the page less the
+// print margin on each edge (there is no glue margin: gluing is done by the overlap only). The windows
+// advance by the window size less the overlap, so two neighbouring tiles share `overlap` millimetres. The
+// number of tiles along an axis is the smallest one whose windows cover the drawing: one when the drawing
+// fits the window, else ceil((extent - overlap) / (window - overlap)), at least 2.
 //
 // Example (the one of the test of this module): a 300 x 200 mm frame at 100 % on A4 (210 x 297 mm,
-// window 210 x 297 mm), overlap 10 mm. Along x, 300 > 210 and the step is 210 - 10 = 200 mm, so
-// ceil((300 - 10) / 200) = ceil(1.45) = 2 columns; along y, 200 <= 297 gives one row. Two pages.
+// window 210 x 297 mm without margin), overlap 10 mm. Along x, 300 > 210 and the step is 210 - 10 = 200 mm,
+// so ceil((300 - 10) / 200) = ceil(1.45) = 2 columns; along y, 200 <= 297 gives one row. Two pages.
+// With a margin of 5 mm the window is 200 x 287 mm: ceil((300 - 10) / 190) = 2 columns, still two pages.
 #include "pdf_template.hpp"
 
 #include <algorithm>
@@ -27,13 +28,15 @@ namespace {
 using loomora::format::FormatError;
 
 const double kMarkArmMm = 3.0;          // a registration mark is a cross of two arms of this length
-const double kCaptionBaselineMm = 5.0; // the caption sits at the bottom edge of the page
+const double kCaptionGapMm = 2.0;     // clearance between the caption and the overlap bands and the marks
+const double kCaptionLeadingMm = 3.5; // distance between the baselines of two lines of the caption
 const double kCaptionSizePt = 7.0;
 const double kLineWidthPt = 0.5;
 const double kBandDashPt = 3.0; // the overlap bands are dashed: 3 points drawn, 2 points blank
 const double kBandGapPt = 2.0;
 const double kPointsPerMm = 72.0 / 25.4;
 const std::uint64_t kMaxPages = 10000;
+const double kMaxMarginMm = 50.0; // the print margin, on each edge of the page
 const double kEpsilon = 1e-9; // absorbs the rounding of the quotient of the tile count
 
 struct PageSize {
@@ -56,7 +59,8 @@ struct Plan {
     std::uint64_t rows;
     double page_width_mm;
     double page_height_mm;
-    double window_width_mm;  // the part of the page a tile shows: the whole page
+    double margin_mm;        // the print margin on each edge of the page
+    double window_width_mm;  // the part of the page a tile shows: the printable area, the page less the margin
     double window_height_mm;
     double step_x_mm;        // distance between the origins of two tiles, on the drawing
     double step_y_mm;
@@ -90,11 +94,14 @@ Plan make_plan(const TemplateOptions &options) {
     Plan plan;
     plan.page_width_mm = size.width_mm;
     plan.page_height_mm = size.height_mm;
-    plan.window_width_mm = size.width_mm;
-    plan.window_height_mm = size.height_mm;
+    if (!(options.margin_mm >= 0 && options.margin_mm <= kMaxMarginMm))
+        refuse("margin_mm must be 0 up to 50 mm");
+    plan.margin_mm = options.margin_mm;
+    plan.window_width_mm = size.width_mm - 2 * options.margin_mm;
+    plan.window_height_mm = size.height_mm - 2 * options.margin_mm;
     if (!(options.overlap_mm >= 0 && options.overlap_mm < plan.window_width_mm &&
           options.overlap_mm < plan.window_height_mm))
-        refuse("overlap_mm must be 0 or more and less than the width and height of the page");
+        refuse("overlap_mm must be 0 or more and less than the width and height of the printable area");
     plan.step_x_mm = plan.window_width_mm - options.overlap_mm;
     plan.step_y_mm = plan.window_height_mm - options.overlap_mm;
     plan.scale = options.scale_percent / 100.0;
@@ -148,61 +155,130 @@ std::string caption_of(const TemplateOptions &options, std::uint64_t index, std:
     return text;
 }
 
-// The content stream of one tile: the drawing clipped to the window, the registration marks and the
-// caption. The drawing point (u, v) lands at (u - origin_x, v - origin_y) on the page.
+// The centre of a registration mark, in millimetres from the page edge. Without a margin the centre stays on the
+// page edge, as before. With a margin the centre is at least one arm from the edge, so the arms of the mark
+// stay on the page.
+double mark_inset(double margin_mm) { return margin_mm > 0 ? std::max(margin_mm, kMarkArmMm) : 0.0; }
+
+// The bytes of a text in the content stream: a parenthesis or a backslash is written with an escape.
+std::size_t literal_bytes(const std::string &text) {
+    std::size_t bytes = 0;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        bytes += (c == '(' || c == ')' || c == '\\') ? 2 : 1;
+    }
+    return bytes;
+}
+
+// Splits a caption into lines of at most `capacity` literal bytes, at the spaces. A line of `capacity` bytes is
+// at most `capacity` em of the caption size (a Helvetica advance is at most one em), so it fits its room.
+std::vector<std::string> wrap_caption(const std::string &text, std::size_t capacity) {
+    std::vector<std::string> lines;
+    std::string line;
+    std::size_t width = 0; // literal bytes of the line being built
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        std::size_t end = text.find(' ', start);
+        if (end == std::string::npos)
+            end = text.size();
+        const std::string word = text.substr(start, end - start);
+        const std::size_t cost = literal_bytes(word);
+        if (!line.empty() && width + 1 + cost > capacity) {
+            lines.push_back(line);
+            line.clear();
+            width = 0;
+        }
+        if (!line.empty()) {
+            line += ' ';
+            width += 1;
+        }
+        line += word;
+        width += cost;
+        start = end + 1;
+    }
+    if (!line.empty())
+        lines.push_back(line);
+    return lines;
+}
+
+// The content stream of one tile: the drawing clipped to the window (the printable area), the registration
+// marks and the caption. The drawing point (u, v) lands at (u - origin_x + margin, v - origin_y + margin) on
+// the page.
 Content tile_content(const Plan &plan, const TemplateOptions &options, const std::vector<DrawnNail> &nails,
                      std::uint64_t column, std::uint64_t row, std::uint64_t index, std::uint64_t total) {
     const double origin_x = static_cast<double>(column) * plan.step_x_mm;
     const double origin_y = static_cast<double>(row) * plan.step_y_mm;
-    const double right = plan.window_width_mm;
-    const double top = plan.window_height_mm;
+    const double shift_x = plan.margin_mm - origin_x; // drawing to page, along each axis
+    const double shift_y = plan.margin_mm - origin_y;
+    // The window on the page, in millimetres: from the margin to the page less the margin.
+    const double left = plan.margin_mm;
+    const double bottom = plan.margin_mm;
+    const double right = plan.page_width_mm - plan.margin_mm;
+    const double top = plan.page_height_mm - plan.margin_mm;
+    const double inset = mark_inset(plan.margin_mm);
     Content content;
 
-    // The drawing, clipped to the window: the page.
+    // The drawing, clipped to the window: the printable area.
     content.save_state();
-    content.clip_rect(0.0, 0.0, to_points(plan.window_width_mm), to_points(plan.window_height_mm));
+    content.clip_rect(to_points(left), to_points(bottom), to_points(plan.window_width_mm),
+                      to_points(plan.window_height_mm));
     content.line_width(kLineWidthPt);
     const double ex = plan.extent_width_mm;
     const double ey = plan.extent_height_mm;
     const double outline[4][4] = {{0, 0, ex, 0}, {ex, 0, ex, ey}, {ex, ey, 0, ey}, {0, ey, 0, 0}};
     for (int i = 0; i < 4; ++i)
-        content.line(to_points(outline[i][0] - origin_x), to_points(outline[i][1] - origin_y),
-                     to_points(outline[i][2] - origin_x), to_points(outline[i][3] - origin_y));
+        content.line(to_points(outline[i][0] + shift_x), to_points(outline[i][1] + shift_y),
+                     to_points(outline[i][2] + shift_x), to_points(outline[i][3] + shift_y));
     for (std::size_t i = 0; i < nails.size(); ++i) {
         const DrawnNail &nail = nails[i];
         // Skipped unless the circle meets the window: most nails of a large template are on other tiles.
         if (nail.x + nail.radius < origin_x || nail.x - nail.radius > origin_x + plan.window_width_mm ||
             nail.y + nail.radius < origin_y || nail.y - nail.radius > origin_y + plan.window_height_mm)
             continue;
-        content.circle(to_points(nail.x - origin_x), to_points(nail.y - origin_y), to_points(nail.radius));
+        content.circle(to_points(nail.x + shift_x), to_points(nail.y + shift_y), to_points(nail.radius));
     }
 
     // The overlap bands: a dashed outline over the overlap zone along each edge shared with a neighbouring
-    // tile. The zone on the left and at the bottom is the first `overlap` millimetres of the page, the one on
+    // tile. The zone on the left and at the bottom is the first `overlap` millimetres of the window, the one on
     // the right and at the top the last ones (the same drawing as the neighbour's). None when the overlap is 0.
     const double overlap = options.overlap_mm;
     if (overlap > 0) {
         content.dash(kBandDashPt, kBandGapPt);
         if (column > 0)
-            overlap_band(content, 0.0, 0.0, overlap, plan.window_height_mm);
+            overlap_band(content, left, bottom, overlap, plan.window_height_mm);
         if (column + 1 < plan.columns)
-            overlap_band(content, right - overlap, 0.0, overlap, plan.window_height_mm);
+            overlap_band(content, right - overlap, bottom, overlap, plan.window_height_mm);
         if (row > 0)
-            overlap_band(content, 0.0, 0.0, plan.window_width_mm, overlap);
+            overlap_band(content, left, bottom, plan.window_width_mm, overlap);
         if (row + 1 < plan.rows)
-            overlap_band(content, 0.0, top - overlap, plan.window_width_mm, overlap);
+            overlap_band(content, left, top - overlap, plan.window_width_mm, overlap);
     }
     content.restore_state();
 
     // Registration marks at the four corners of the window, drawn outside the clip: one stroke each.
-    const double corners[4][2] = {{0.0, 0.0}, {right, 0.0}, {0.0, top}, {right, top}};
+    const double corners[4][2] = {{inset, inset},
+                                  {plan.page_width_mm - inset, inset},
+                                  {inset, plan.page_height_mm - inset},
+                                  {plan.page_width_mm - inset, plan.page_height_mm - inset}};
     for (int i = 0; i < 4; ++i) {
         content.comment("registration mark");
         content.cross(to_points(corners[i][0]), to_points(corners[i][1]), to_points(kMarkArmMm));
     }
 
-    const std::string text = caption_of(options, index, total, column, row);
-    content.text(0.0, to_points(kCaptionBaselineMm), kCaptionSizePt, text);
+    // The caption is wrapped to the room inside the overlap bands and the marks, which lies between `clear` and
+    // the page less `clear` on each axis: `clear` reaches past every band (margin + overlap, from the page edge)
+    // and every mark (its centre + its arm), so no glyph box meets a band or a mark, whatever the margin. Lines
+    // start at the bottom left of the room, the first line on top. Width bound: one em of 7 pt per byte.
+    const double clear = std::max(plan.margin_mm + options.overlap_mm, inset + kMarkArmMm);
+    const double room_mm = plan.page_width_mm - 2 * clear - 2 * kCaptionGapMm;
+    const std::size_t capacity =
+        room_mm > 0 ? static_cast<std::size_t>(room_mm * kPointsPerMm / kCaptionSizePt) : 0;
+    const std::vector<std::string> lines = wrap_caption(caption_of(options, index, total, column, row), capacity);
+    const double origin_mm = clear + kCaptionGapMm;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const double baseline_mm = origin_mm + static_cast<double>(lines.size() - 1 - i) * kCaptionLeadingMm;
+        content.text(to_points(origin_mm), to_points(baseline_mm), kCaptionSizePt, lines[i]);
+    }
     return content;
 }
 
