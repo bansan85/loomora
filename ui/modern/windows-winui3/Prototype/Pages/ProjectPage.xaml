@@ -43,14 +43,17 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Recent project: a 48 px thumbnail of its drawing (a placeholder, since no picture file is read in this prototype). -->
+        <!-- Recent project (RecentEntry): a 48 px thumbnail of its drawing (a placeholder, since no picture file is read in this prototype), its title and its path. -->
         <DataTemplate x:Key="RecentItemTemplate">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                     <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
-                <TextBlock Text="{Binding}" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{Binding Path}" Style="{StaticResource Hint}" />
+                </StackPanel>
             </StackPanel>
         </DataTemplate>
     </Page.Resources>
@@ -66,12 +69,12 @@
 
             <InfoBar x:Name="UnsavedBar" Severity="Warning" IsOpen="False" IsClosable="False"
                      Message="Unsaved changes"
-                     AutomationProperties.Name="Unsaved changes notice"
+                     AutomationProperties.Name="Unsaved changes notice" AutomationProperties.LiveSetting="Polite"
                      AutomationProperties.AutomationId="project.unsaved-changes-notice" />
 
             <InfoBar x:Name="ReadOnlyBar" Severity="Informational" IsOpen="False" IsClosable="False"
                      Title="Read-only project"
-                     AutomationProperties.Name="Read-only notice"
+                     AutomationProperties.Name="Read-only notice" AutomationProperties.LiveSetting="Polite"
                      AutomationProperties.AutomationId="project.read-only-notice" />
 
             <!-- Start: a new project, or a project file from this device or received from another one. -->
@@ -99,6 +102,17 @@
                 <StackPanel Spacing="8">
                     <TextBlock Text="Recent projects" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
+                    <!-- Shown when a recent project was clicked and its file is not there: the removal is offered here. -->
+                    <InfoBar x:Name="MissingRecentBar" Severity="Warning" IsOpen="False" IsClosable="True"
+                             AutomationProperties.Name="Missing recent project notice" AutomationProperties.LiveSetting="Assertive"
+                             AutomationProperties.AutomationId="project.missing-recent-notice">
+                        <InfoBar.ActionButton>
+                            <Button x:Name="RemoveRecentButton" Content="Remove from list" Tag="window"
+                                    Click="RemoveRecent_Click"
+                                    AutomationProperties.Name="Remove from list"
+                                    AutomationProperties.AutomationId="project.remove-from-list-button" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
                     <ListView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
                               ItemClick="RecentList_ItemClick"
                               ItemTemplate="{StaticResource RecentItemTemplate}"
@@ -118,7 +132,7 @@
                 <StackPanel Spacing="12">
                     <TextBlock x:Name="ReportTitle" Text="Validation report" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="ReportSource" TextWrapping="Wrap"
+                    <TextBlock x:Name="ReportSource" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                                AutomationProperties.AutomationId="project.report-source-text" />
 
                     <TextBlock Text="Errors" Style="{ThemeResource BodyStrongTextBlockStyle}"
@@ -172,7 +186,7 @@
                 </StackPanel>
                 <InfoBar x:Name="SavedBar" Severity="Informational" IsOpen="False" IsClosable="True"
                          Message="Project saved"
-                         AutomationProperties.Name="Saved notice"
+                         AutomationProperties.Name="Saved notice" AutomationProperties.LiveSetting="Polite"
                          AutomationProperties.AutomationId="project.saved-notice" />
 
                 <!-- The results of the project: a row shows its thumbnail, name and facts; its menu renames or deletes it. -->

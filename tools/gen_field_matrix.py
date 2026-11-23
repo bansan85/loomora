@@ -21,6 +21,10 @@ Usage:
                                                       --build writes but matrix-max-id.loomora) is compared with
                                                       the matrix where that identifier is 4294967294, the one the
                                                       reader accepts (see readable_matrix)
+  python tools/gen_field_matrix.py --write-values     generate and write tests/ui/matrix-values.json, the values the
+                                                      UI scenario roundtrip-matrix types through the controls
+  python tools/gen_field_matrix.py --check-values     fail when tests/ui/matrix-values.json is out of date, or when
+                                                      a field of the matrix matches no UI rule (see build_values)
   python tools/gen_field_matrix.py --list-variants    print the variant names
   python tools/gen_field_matrix.py --build DIR        write the matrix as .loomora files into DIR: matrix.loomora
                                                       and one <variant>.loomora per variant, plus
@@ -28,7 +32,7 @@ Usage:
                                                       tests: written by Python, with identifiers 0 and a largest
                                                       one the editor cannot allocate; see build_files)
 
-Options: --schemas DIR (default: docs/implementation/specs/002-loomora-file-format/contracts/schemas of the
+Options: --values FILE (default: tests/ui/matrix-values.json, for --write-values and --check-values), --schemas DIR (default: docs/implementation/specs/002-loomora-file-format/contracts/schemas of the
 repository, the docs submodule), --matrix FILE (default: core/tests/format/field_matrix.json), --variant NAME
 (for --check, default "matrix"), --kind KIND (for --check, see below), --ignore KIND.FIELD (for --check, repeatable: a field the producer sets on
 its own, for example manifest.modified_at).
@@ -62,6 +66,7 @@ from __future__ import print_function
 import argparse
 import base64
 import copy
+import fnmatch
 import hashlib
 import json
 import math
@@ -79,6 +84,7 @@ ROOT = os.path.dirname(HERE)
 DEFAULT_SCHEMAS = os.path.join(ROOT, "docs", "implementation", "specs", "002-loomora-file-format", "contracts",
                                "schemas")
 DEFAULT_MATRIX = os.path.join(ROOT, "core", "tests", "format", "field_matrix.json")
+DEFAULT_VALUES = os.path.join(ROOT, "tests", "ui", "matrix-values.json")
 
 MATRIX_VERSION = 1
 MIMETYPE = b"application/vnd.loomora+zip"
@@ -1415,6 +1421,300 @@ def render(doc):
     return (dumps(doc) + "\n").encode("utf-8")
 
 
+# ---- the values of the UI scenario (spec 004, T095, T096) ---------------------------------------------------------
+
+# How the controls of the WinUI 3 application reach each field of the matrix. A rule is (fnmatch pattern of the
+# field, class, detail); the first rule that matches wins. The classes are
+#   typed        the scenario types the matrix value into the control `detail`, saves, restarts, reopens and reads it back
+#   read         the scenario reads the value back through the control `detail` (the field is derived, not typed)
+#   derived      the application derives the value (from the picture, the shape, the content); expect_file compares it
+#   unreachable  no control types it (the reason is the detail); expect_file still checks that the saved file kept it
+#   blocked      left out until an owner decision (the reason is the detail)
+UI_RULES = [
+    ("manifest.title", "typed", "project.title-box"),
+    ("manifest.profile", "unreachable", "chosen with the Save as options (scenario export-profiles)"),
+    ("manifest.editable", "derived", "follows the profile"),
+    ("manifest.extensions*", "unreachable", "kept as it is: the application has no control for the extension members"),
+    ("manifest.*", "derived", "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"),
+    ("frame.id", "derived", "allocated by the editor"),
+    ("frame.name", "typed", "supports.name-box"),
+    ("frame.kind", "unreachable", "fixed when the support is created; the 3D, planned kind is read-only"),
+    ("frame.dimensions.width_mm", "typed", "shape.width-number"),
+    ("frame.dimensions.height_mm", "typed", "shape.height-number"),
+    ("frame.dimensions.depth_mm", "unreachable", "3D, planned: read-only"),
+    ("frame.dimensions", "derived", "the two dimensions above"),
+    ("frame.background", "unreachable", "no control with an automation id for the background colour of a support"),
+    ("frame.outline.type", "typed", "shape.shape-combo"),
+    ("frame.outline.params", "typed", "shape.* number boxes (width, height, points, inner radius)"),
+    ("frame.outline.polyline*", "derived", "resolved by the backend shape module from the outline"),
+    ("frame.outline", "derived", "the outline members above"),
+    ("frame.exclusions*", "unreachable", "the zone controls take another support and a position, not the type and size of an exclusion"),
+    ("frame.surface", "unreachable", "3D, planned: read-only"),
+    ("frame.body", "unreachable", "3D, planned: read-only"),
+    ("frame.mesh*", "unreachable", "3D, planned: read-only"),
+    ("layout.id", "derived", "allocated by the editor"),
+    ("layout.name", "typed", "layouts.name-box"),
+    ("layout.frame", "read", "layouts.frame-combo"),
+    ("layout.nail_count", "read", "layouts.nail-count-number"),
+    ("nail.*", "unreachable", "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"),
+    ("image.id", "derived", "allocated by the editor"),
+    ("image.name", "typed", "images.import-image-button: the name is the file name without its extension"),
+    ("image.width_px", "derived", "read from the imported picture after its orientation is applied"),
+    ("image.height_px", "derived", "read from the imported picture after its orientation is applied"),
+    ("image.color_mode", "unreachable", "suggested by the backend; the image editor window has no control with an automation id"),
+    ("image.shape", "unreachable", "suggested by the backend; the image editor window has no control with an automation id"),
+    ("image.source*", "derived", "the imported file, stored as it is (check image-upright)"),
+    ("image.target*", "derived", "the upright picture the application writes (check image-upright)"),
+    ("image.thumbnail*", "derived", "the 256 px thumbnail the application writes (check image-upright)"),
+    ("spool.id", "derived", "allocated by the editor"),
+    ("spool.name", "typed", "spools.name-box"),
+    ("spool.color", "unreachable", "the colour button opens a colour picker: the runner types no colour"),
+    ("spool.opacity", "unreachable", "no control"),
+    ("spool.material", "unreachable", "no control"),
+    ("spool.domain", "unreachable", "no control"),
+    ("spool.diameter_mm", "typed", "spools.diameter-number"),
+    ("spool.available_length_mm", "typed", "spools.length-number (in metres)"),
+    ("result.name", "typed", "the Rename item of the menu of a result row (project.result<N>-actions-button)"),
+    ("result.id", "derived", "allocated by the editor"),
+    ("result.*", "unreachable", "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"),
+    ("jobs.*", "blocked", "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"),
+]
+
+# The case lists of the scenario. A case that no control can type has its reason in the SKIPPED table.
+UI_FRAME_CASES = ["typical", "absent", "text-combining", "text-emoji", "text-spaces", "outline-heart",
+                  "outline-star"]
+UI_FRAME_SKIPPED = OrderedDict([
+    ("min", "the name is empty: a list row cannot be selected by an empty name; 0.001 mm is under the minimum the controls take"),
+    ("max", "the support is an ellipse of 100000 x 60000 mm and the controls accept 10 to 2000 mm: Save refuses it, even to rename it"),
+    ("text-longest", "its name is the same 256 characters as the name of the max support, which a list selection by name always reaches first, and the max support cannot be renamed"),
+    ("outline-svg", "free silhouette from an SVG file: the controls pick a file, not the points of the matrix"),
+    ("outline-polygon", "free polygon: no control types the points of the matrix"),
+    ("3d-*", "3D, planned: listed read-only, no control edits it")])
+UI_LAYOUT_CASES = ["typical", "absent", "text-combining", "text-emoji", "text-spaces"]
+# A case whose name is the one of an earlier case of its list cannot be selected again by name once restored: the
+# scenario edits it (the earlier one is renamed first) but does not read it back through the controls.
+UI_LAYOUT_SKIPPED = OrderedDict([
+    ("max", "its support is one of two supports with the same 256-character name: after Save the list does not show the new name of the layout (observed), and the longest-name layout cannot be reached by name"),
+    ("text-longest", "its name is the one of the max layout, which a selection by name reaches first, and the max layout cannot be renamed"),
+    ("min", "the name is empty: a list row cannot be selected by an empty name"),
+    ("3d", "3D layout of a 3D, planned support: read-only")])
+UI_SPOOL_CASES = ["typical", "absent", "text-combining", "text-emoji", "text-spaces"]
+UI_SPOOL_SKIPPED = OrderedDict([
+    ("min", "the name is empty: a list row cannot be selected by an empty name"),
+    ("max", "the editor shows 2 mm and 10000 m (its largest values) for the 100 mm and 1000000 m of the matrix: Save would change values that results depend on"),
+    ("text-longest", "its name is the one of the max spool, which a selection by name reaches first, and the max spool cannot be edited")])
+UI_IMAGE_CASES = ["typical", "text-combining", "text-emoji", "text-spaces"]
+UI_IMAGE_SKIPPED = OrderedDict([
+    ("min", "the name is empty: a file name cannot be empty"),
+    ("max", "the name has 256 characters: a file name holds 255"),
+    ("absent", "same name as typical: only the optional members of the picture differ, which the import does not choose"),
+    ("text-longest", "the name has 256 characters: a file name holds 255")])
+UI_RESULT_RENAMED = ["typical", "max", "absent", "text-combining", "text-emoji", "text-longest", "levels"]
+UI_RESULT_SKIPPED = OrderedDict([
+    ("min", "the name is empty: the rename dialog refuses an empty name"),
+    ("text-spaces", "the rename dialog trims the name: the leading and trailing spaces of the matrix cannot be typed"),
+    ("view-*", "the result is on a 3D, planned support: its menu is disabled")])
+UI_RESULT_DELETED = "levels"
+
+# The settings of data-model.md (settings.json of the application data folder, never in a project file): every token
+# of every setting, in three rounds so that each value is set, kept across a restart and read back.
+UI_SETTINGS = OrderedDict([
+    ("theme", OrderedDict([("system", "settings.follow-windows-radio"), ("light", "settings.light-theme-radio"),
+                           ("dark", "settings.dark-theme-radio")])),
+    ("winding", OrderedDict([("travel", "settings.relative-to-travel-radio"), ("dial", "settings.dial-radio"),
+                             ("technical", "settings.technical-cw-or-ccw-radio")])),
+    ("pace_beep", "settings.pace-beep-toggle"),
+    ("visual_pulse", "settings.visual-pulse-on-each-step-toggle"),
+])
+UI_SETTINGS_ROUNDS = [
+    OrderedDict([("theme", "light"), ("winding", "technical"), ("pace_beep", True), ("visual_pulse", True)]),
+    OrderedDict([("theme", "dark"), ("winding", "dial"), ("pace_beep", False), ("visual_pulse", False)]),
+    OrderedDict([("theme", "system"), ("winding", "travel"), ("pace_beep", True), ("visual_pulse", False)]),
+]
+UI_SETTINGS_NOT_TYPED = OrderedDict([
+    ("recent", "filled by opening projects (scenario settings), not typed"),
+    ("language", "disabled in this version, English only"),
+    ("voice", "disabled in this version, always off")])
+
+# What the scenario leaves out until a decision of the owner.
+UI_BLOCKED = OrderedDict([
+    ("jobs", "every field of x-loomora/jobs.json (layouts nail diameter and minimum distance, image type and mode, "
+             "compute_nails, compute_path with the weaving strategy, network.mode): the token values of the matrix "
+             "wait for an owner decision, so the scenario types and compares none of them"),
+    ("compute-nails", "Compute nails: ADR 0025 amendment, T083, T086, T087"),
+    ("compute-path", "Compute path: ADR 0025 amendment, T083, T086, T087"),
+    ("network", "Network: its only project field is network.mode of jobs.json; the remote controls are disabled "
+                "(scenario disabled-features)")])
+
+
+def classify(field):
+    for pattern, cls, detail in UI_RULES:
+        if fnmatch.fnmatchcase(field, pattern):
+            return cls, detail
+    return None, None
+
+
+def _pct(inner, outer):
+    return num(inner * 100.0 / outer)
+
+
+def build_values(model, fields):
+    """The values file of the UI scenario: the matrix values of the fields the controls reach, per kind, and the
+    class of every field of the matrix. Raises MatrixError when a field matches no rule."""
+    coverage = OrderedDict()
+    missing = []
+    for field in fields:
+        cls, detail = classify(field)
+        if cls is None:
+            missing.append(field)
+            continue
+        coverage[field] = OrderedDict([("class", cls), ("detail", detail)])
+    if missing:
+        raise MatrixError("fields with no UI rule (add one to UI_RULES):\n  " + "\n  ".join(missing))
+    out = OrderedDict()
+    out["version"] = MATRIX_VERSION
+    out["generator"] = "tools/gen_field_matrix.py --write-values (do not edit by hand)"
+    out["matrix"] = "core/tests/format/field_matrix.json"
+    titles = OrderedDict()
+    for case in ["typical", "min", "max", "text-combining", "text-emoji", "text-spaces", "text-longest"]:
+        titles[case] = manifest_fields(case)["title"]
+    out["project"] = OrderedDict([("title-box", "project.title-box"), ("titles", titles)])
+
+    pictures = []
+    for case in UI_IMAGE_CASES:
+        doc = [e for e in model.images if e["case"] == case][0]["doc"]
+        # The picture file is named after the image: the application names the image after its file.
+        pictures.append(OrderedDict([("case", case), ("file", u"pictures/%s.jpg" % doc["name"]), ("name", doc["name"])]))
+    out["images"] = OrderedDict([("list", "images.image-list"), ("pictures", pictures), ("skipped", UI_IMAGE_SKIPPED)])
+
+    frames = []
+    for case in UI_FRAME_CASES:
+        doc = [e for e in model.frames if e["case"] == case][0]["doc"]
+        outline = doc["outline"]
+        controls = []
+        if outline["type"] == "heart":
+            controls = [("shape.shape-combo", "Heart", "frame.outline.type"),
+                        ("shape.width-number", doc["dimensions"]["width_mm"], "frame.dimensions.width_mm"),
+                        ("shape.height-number", doc["dimensions"]["height_mm"], "frame.dimensions.height_mm")]
+        elif outline["type"] == "star":
+            params = outline["params"]
+            controls = [("shape.shape-combo", "Star", "frame.outline.type"),
+                        ("shape.points-number", params["points"], "frame.outline.params"),
+                        ("shape.inner-number", _pct(params["inner_diameter_mm"], params["outer_diameter_mm"]),
+                         "frame.outline.params"),
+                        ("shape.width-number", params["outer_diameter_mm"], "frame.dimensions.width_mm"),
+                        ("shape.height-number", params["outer_diameter_mm"], "frame.dimensions.height_mm")]
+        elif outline["type"] == "rectangle":
+            controls = [("shape.shape-combo", "Rectangle", "frame.outline.type"),
+                        ("shape.width-number", doc["dimensions"]["width_mm"], "frame.dimensions.width_mm"),
+                        ("shape.height-number", doc["dimensions"]["height_mm"], "frame.dimensions.height_mm")]
+        item = OrderedDict([("case", case), ("id", doc["id"]), ("name", doc["name"])])
+        # The shape of a support that layouts or results use is only read back: changing it removes results.
+        item["shape_typed"] = outline["type"] in ("heart", "star")
+        item["controls"] = [OrderedDict([("id", c[0]), ("value", c[1]), ("field", c[2])]) for c in controls]
+        frames.append(item)
+    out["frames"] = OrderedDict([("list", "supports.support-list"), ("name-box", "supports.name-box"),
+                                 ("items", frames), ("skipped", UI_FRAME_SKIPPED)])
+
+    layouts = []
+    for case in UI_LAYOUT_CASES:
+        fe = [f for f in model.frames if any(l["case"] == case for l in f["layouts"])][0]
+        le = [l for l in fe["layouts"] if l["case"] == case][0]
+        item = OrderedDict([("case", case), ("id", le["id"]), ("name", le["doc"]["name"]),
+                            ("frame", fe["doc"]["name"]), ("nail_count", le["doc"]["nail_count"])])
+        item["read_back"] = le["doc"]["name"] not in [i["name"] for i in layouts]
+        layouts.append(item)
+    out["layouts"] = OrderedDict([("list", "layouts.layout-list"), ("name-box", "layouts.name-box"),
+                                  ("frame-combo", "layouts.frame-combo"), ("nail-count", "layouts.nail-count-number"),
+                                  ("items", layouts), ("skipped", UI_LAYOUT_SKIPPED)])
+
+    used = set()                               # the spools a result uses: changing their geometry removes results
+    for r in model.results:
+        for s in r["doc"]["spools"]:
+            used.add(s["spool"])
+    spools = []
+    for case in UI_SPOOL_CASES:
+        doc = model.spools[model.spool_cases.index(case)]
+        item = OrderedDict([("case", case), ("id", doc["id"]), ("name", doc["name"])])
+        item["read_back"] = doc["name"] not in [i["name"] for i in spools]
+        if doc["id"] not in used:
+            item["diameter_mm"] = doc["diameter_mm"]
+        if "available_length_mm" in doc and (doc["id"] not in used or case == "typical"):
+            item["length_m"] = num(doc["available_length_mm"] / 1000.0)
+        spools.append(item)
+    out["spools"] = OrderedDict([("list", "spools.spool-list"), ("name-box", "spools.name-box"),
+                                 ("diameter-number", "spools.diameter-number"), ("length-number", "spools.length-number"),
+                                 ("items", spools), ("skipped", UI_SPOOL_SKIPPED)])
+
+    results = []
+    for case in UI_RESULT_RENAMED:
+        doc = [e for e in model.results if e["case"] == case][0]["doc"]
+        results.append(OrderedDict([("case", case), ("id", doc["id"]), ("name", doc["name"])]))
+    deleted = [e for e in model.results if e["case"] == UI_RESULT_DELETED][0]["doc"]
+    rows = []
+    for e in model.results:
+        rows.append(OrderedDict([("id", e["id"]), ("name", e["doc"]["name"]), ("steps", e["doc"]["steps"]),
+                                 ("spools", len(e["doc"]["spools"])), ("three_d", e["case"].startswith("view-"))]))
+    out["results"] = OrderedDict([("list", "project.results-list"), ("all", [e["id"] for e in model.results]),
+                                  ("rows", rows),
+                                  ("renamed", results),
+                                  ("deleted", OrderedDict([("case", UI_RESULT_DELETED), ("id", deleted["id"]),
+                                                           ("name", deleted["name"])])),
+                                  ("skipped", UI_RESULT_SKIPPED)])
+    out["settings"] = OrderedDict([("rounds", [OrderedDict(r) for r in UI_SETTINGS_ROUNDS]),
+                                   ("controls", UI_SETTINGS), ("not-typed", UI_SETTINGS_NOT_TYPED)])
+    out["blocked"] = UI_BLOCKED
+    out["fields"] = coverage
+    return out
+
+
+def render_values(doc):
+    return (json.dumps(doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def values_document(matrix_path):
+    """The values document for the field list of the committed matrix file and a freshly built model."""
+    with open(matrix_path, "rb") as fh:
+        fields = json.loads(fh.read().decode("utf-8"), object_pairs_hook=OrderedDict)["fields"]
+    return build_values(build_model(), fields)
+
+
+def run_values(args):
+    try:
+        data = render_values(values_document(args.matrix))
+    except MatrixError as exc:
+        print("FAIL %s" % exc, file=sys.stderr)
+        return 1
+    except (IOError, OSError) as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return 2
+    if args.write_values:
+        parent = os.path.dirname(args.values)
+        if parent and not os.path.isdir(parent):
+            os.makedirs(parent)
+        with open(args.values, "wb") as fh:
+            fh.write(data)
+        print("wrote %s (%d bytes)" % (args.values, len(data)))
+        return 0
+    try:
+        with open(args.values, "rb") as fh:
+            current = fh.read().replace(b"\r\n", b"\n")
+    except (IOError, OSError):
+        print("FAIL %s does not exist: run --write-values" % args.values, file=sys.stderr)
+        return 1
+    if current != data:
+        print("FAIL %s is out of date: run python tools/gen_field_matrix.py --write-values" % args.values,
+              file=sys.stderr)
+        return 1
+    doc = json.loads(data.decode("utf-8"), object_pairs_hook=OrderedDict)
+    counts = OrderedDict()
+    for entry in doc["fields"].values():
+        counts[entry["class"]] = counts.get(entry["class"], 0) + 1
+    print("ok   %s is up to date; %d matrix fields classified (%s)"
+          % (args.values, len(doc["fields"]), ", ".join("%d %s" % (n, c) for c, n in sorted(counts.items()))))
+    return 0
+
+
 # ---- --check -----------------------------------------------------------------------------------------------------
 
 class Archive(object):
@@ -1787,6 +2087,11 @@ def parse_args(argv=None):
                    help="fail when a schema field has no matrix value or the matrix file is out of date")
     p.add_argument("--check", metavar="FILE_OR_DIR",
                    help="compare a produced .loomora (or every .loomora of a folder) with the matrix")
+    p.add_argument("--write-values", dest="write_values", action="store_true",
+                   help="generate the values file of the UI scenario roundtrip-matrix")
+    p.add_argument("--check-values", dest="check_values", action="store_true",
+                   help="fail when the values file is out of date or a matrix field matches no UI rule")
+    p.add_argument("--values", default=DEFAULT_VALUES, help="the values file (default: tests/ui/matrix-values.json)")
     p.add_argument("--list-variants", dest="list_variants", action="store_true", help="print the variant names")
     p.add_argument("--build", metavar="DIR", help="write matrix.loomora and one <variant>.loomora per variant into DIR")
     p.add_argument("--variant", default="matrix", help="variant to compare with (--check), default: matrix")
@@ -1808,8 +2113,9 @@ def main(argv=None):
     except SystemExit as exc:
         return 0 if exc.code in (0, None) else 2
     if sum([bool(args.write), bool(args.check_schemas), bool(args.check), bool(args.list_variants),
-            bool(args.build)]) != 1:
-        print("error: give exactly one of --write, --check-schemas, --check, --list-variants, --build (see --help)",
+            bool(args.build), bool(args.write_values), bool(args.check_values)]) != 1:
+        print("error: give exactly one of --write, --check-schemas, --check, --list-variants, --build, "
+              "--write-values, --check-values (see --help)",
               file=sys.stderr)
         return 2
     if args.list_variants:
@@ -1823,6 +2129,8 @@ def main(argv=None):
         return 0
     if args.check:
         return run_check(args)
+    if args.write_values or args.check_values:
+        return run_values(args)
     try:
         doc = build_document(args.schemas)
     except SchemaError as exc:

@@ -85,7 +85,7 @@
                                Style="{StaticResource Lead}" />
 
                     <!-- Says why the list is empty or read-only, and the outcome of an import. -->
-                    <InfoBar x:Name="StatusBar" AutomationProperties.Name="Nail layouts status" IsClosable="False"
+                    <InfoBar x:Name="StatusBar" AutomationProperties.Name="Nail layouts status" AutomationProperties.LiveSetting="Polite" IsClosable="False"
                              IsOpen="False" AutomationProperties.AutomationId="layouts.status-bar" />
 
                     <ListView x:Name="LayoutList" SelectionMode="Single" IsItemClickEnabled="True"

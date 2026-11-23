@@ -8,7 +8,7 @@ The automation ids (`AutomationProperties.AutomationId`) are the contract of the
 | `-radio`, `-group` | One radio button, the group of radio buttons that holds it |
 | `-combo`, `-box`, `-number`, `-check`, `-toggle`, `-slider` | Combo box, text box, number box, check box, toggle switch, slider |
 | `-list`, `-section`, `-notice`, `-progress` | List, expander, info bar, progress bar |
-| `-text` | Read-only text a test reads back |
+| `-text`, `-heading` | Read-only text a test reads back, a section heading |
 | `-canvas`, `-icon`, `-picture`, `-panel` | Drawing, icon, nail picture, hosted user control |
 
 The pages cached by the navigation frame are not in the visual tree while hidden, so a test only finds the ids of the page it is on, plus the `shell.` ids.
@@ -19,7 +19,11 @@ Not covered by this list, on purpose:
 - layout panels, even named ones, and decorative drawings;
 - controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
 
-The accessible name is the text the control already shows when no explicit `AutomationProperties.Name` was needed. Where a control had none, it was added (marked "added" below). Texts read back by a test have no name of their own: their text is their name.
+Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.unsaved-changes-notice`, `project.saved-notice`, `project.read-only-notice`, `project.missing-recent-notice` (Assertive), `project.report-source-text`, `layouts.status-bar`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
+
+The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the nail table reads `Nail <id>` (`NailEditRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
+
+The accessible name is the text the control already shows when no explicit `AutomationProperties.Name` was needed. Where a control had none, it was added (marked "added" below). Texts read back by a test have no name of their own: their text is their name. A control of a feature listed in `Session/Unavailable.cs` is shown disabled, with the reason of the feature as its help text and appended to its name (for example "Connect. Remote computation is not available in this version."); the names of the tables below are the names before that suffix.
 
 ## Shell window (`shell.`)
 
@@ -60,8 +64,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 | Button "Open project" | `project.open-project-button` | Button | Open project |
 | Button `ValidateButton` | `project.validate-file-button` | Button | Validate a file |
 | InfoBar `ReadOnlyBar` | `project.read-only-notice` | Group | Read-only notice |
-| TextBlock `ReportSource` | `project.report-source-text` | Text | text shown (what the report is about and how it ended) |
+| TextBlock `ReportSource` | `project.report-source-text` | Text | text shown (what the report is about and how it ended; announced politely) |
 | ListView `RecentList` | `project.recent-list` | List | Recent projects |
+| InfoBar `MissingRecentBar` | `project.missing-recent-notice` | Group | Missing recent project notice (added; shown when a recent project's file is not found) |
+| Button "Remove from list" | `project.remove-from-list-button` | Button | Remove from list (added; in the missing recent project notice) |
 | ItemsControl `ErrorsList` | `project.errors-list` | List | Validation errors (added) |
 | TextBlock `ErrorsNone` | `project.errors-none-text` | Text | None |
 | ItemsControl `WarningsList` | `project.warnings-list` | List | Validation warnings (added) |
@@ -365,6 +371,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 | TextBlock `ModeText` | `workshop.mode-text` | Text | Mode: manual. Press Next nail or Space to advance. |
 | Slider `PaceSlider` | `workshop.pace-slider` | Slider | Pace in seconds per nail |
 | ToggleSwitch `PulseSwitch` | `workshop.pulse-toggle` | Toggle | Visual pulse on each nail |
+| Button (one per row of the in progress list, in the template) | `workshop.result<N>-continue-button`, N the result id | Button | Continue <name> (added; opens the player on the path at the step saved in its progress record) |
+| Button (one per row of the available list, in the template) | `workshop.result<N>-start-button`, N the result id | Button | Start a new path from <name> (added; opens the player at step 1, or at the saved step when a progress record exists) |
 | Button (one per row, in the template) | `workshop.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (same menu and states as on the Project page; the results on a 3D frame are not listed here) |
 
 The "I am lost" wizard (`unweave.`) is a ContentDialog built in `ui/modern/windows-winui3/Prototype/WorkshopDialogs.cs`. It uses the `unweave.` prefix of the scenario `tests/ui/scenarios/workshop-progress.json`, not `workshop.lost-`. Its stages show one input at a time; the groups of the stages not shown are collapsed.
@@ -462,7 +470,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox "Language" | `settings.language-combo` | ComboBox | Language |
+| ComboBox "Language" | `settings.language-combo` | ComboBox | Language (disabled, its reason is the help text) |
+| TextBlock `LanguageReasonText` | `settings.language-reason-text` | Text | the reason Language is disabled |
 | RadioButtons "Theme" | `settings.theme-group` | Group | Theme |
 | RadioButton "Follow Windows (default)" | `settings.follow-windows-radio` | RadioButton | Follow Windows (default) |
 | RadioButton "Light theme" | `settings.light-theme-radio` | RadioButton | Light theme |
@@ -476,9 +485,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml`.
 | RadioButton "Technical: CW or CCW" | `settings.technical-cw-or-ccw-radio` | RadioButton | Technical: CW or CCW |
 | ToggleSwitch "Pace beep" | `settings.pace-beep-toggle` | Toggle | Pace beep |
 | ToggleSwitch "Visual pulse on each step" | `settings.visual-pulse-on-each-step-toggle` | Toggle | Visual pulse on each step |
-| ToggleSwitch "Voice" | `settings.voice-toggle` | Toggle | Voice |
+| ToggleSwitch "Voice" | `settings.voice-toggle` | Toggle | Voice (disabled, its reason is the help text) |
+| TextBlock `VoiceReasonText` | `settings.voice-reason-text` | Text | the reason Voice is disabled |
 | Expander "Keyboard shortcuts" | `settings.keyboard-shortcuts-section` | Group | Keyboard shortcuts |
-| Expander "Features not available here" | `settings.features-not-available-here-section` | Group | Features not available here |
+| TextBlock `UnavailableHeading` | `settings.unavailable-heading` | Text | Features not available here |
+| ListView `UnavailableList` | `settings.unavailable-features-list` | List | Features not available here (one row per feature of `Session/Unavailable.cs`, two cells: its location, then its reason) |
 
 ## Shape configuration panel (`shape.`)
 
@@ -500,6 +511,16 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
 | TextBlock `DetailsHint` | `shape.details-hint-text` | Text | Shape details |
+
+## Result menu and rename dialog (`result-menu.`)
+
+Source: `ui/modern/windows-winui3/Prototype/ResultRowSource.cs` (the menu a result row opens with its `project.result<N>-actions-button` or `workshop.result<N>-actions-button`) and `WorkshopDialogs.cs` (the rename dialog). Created in code: the menu items exist while the menu is open, the box while the rename dialog is open. A test sets the box first, then answers the dialog with `answer` "Rename".
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| MenuFlyoutItem "Rename" | `result-menu.rename-menu-item` | MenuItem | Rename |
+| MenuFlyoutItem "Delete" | `result-menu.delete-menu-item` | MenuItem | Delete (its confirmation is a dialog: `answer` "Delete") |
+| TextBox in the rename dialog | `result-menu.new-name-box` | Edit | New name of the result |
 
 ## Unsaved prompt (`unsaved.`)
 

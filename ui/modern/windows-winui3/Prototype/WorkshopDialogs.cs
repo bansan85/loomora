@@ -18,6 +18,7 @@ internal static class WorkshopDialogs
     {
         TextBox box = new TextBox { Text = current, MinWidth = 320 };
         AutomationProperties.SetName(box, "New name of the result");
+        AutomationProperties.SetAutomationId(box, "result-menu.new-name-box");
         ContentDialog dialog = new ContentDialog
         {
             XamlRoot = root,
@@ -36,11 +37,12 @@ internal static class WorkshopDialogs
 
     // The unweaving wizard (§10.3), one dialog that moves from stage to stage. The nails answered go to the backend
     // (loomora_workshop_unweave). Returns the step to resume at when the user chooses Resume here, null when cancelled.
-    // The spools are the spools of the project (SpoolItems), listed when the result is interleaved.
+    // The spools are the spools of the project (SpoolItems), listed when the result is interleaved. The convention is the
+    // winding convention of the settings (WindingConvention), used for the steps the candidates are read in.
     public static async Task<int?> UnweaveAsync(XamlRoot root, WorkshopReader reader, int currentStep, bool interleaved,
-                                                IReadOnlyList<SpoolRecord> spools)
+                                                IReadOnlyList<SpoolRecord> spools, int convention)
     {
-        UnweaveWizard wizard = new UnweaveWizard(reader, currentStep, interleaved && spools.Count > 0);
+        UnweaveWizard wizard = new UnweaveWizard(reader, currentStep, interleaved && spools.Count > 0, convention);
         UnweaveForm form = new UnweaveForm(wizard, spools);
         ContentDialog dialog = new ContentDialog
         {
@@ -109,14 +111,16 @@ internal static class WorkshopDialogs
 
         private readonly WorkshopReader _reader;
         private readonly int _current;
+        private readonly int _convention;
         private readonly List<uint> _nails = new List<uint>();
         private List<WorkshopStep> _candidates = new List<WorkshopStep>();
         private int? _spool;
 
-        public UnweaveWizard(WorkshopReader reader, int current, bool interleaved)
+        public UnweaveWizard(WorkshopReader reader, int current, bool interleaved, int convention)
         {
             _reader = reader;
             _current = current;
+            _convention = convention;
             Stage = interleaved ? WizardStage.Spool : WizardStage.Nail;
         }
 
@@ -171,7 +175,7 @@ internal static class WorkshopDialogs
         // whose spool is the one chosen). Returns an error message when none is left (the stage stays), null otherwise.
         public string? AnswerDirection(bool counterclockwise)
         {
-            _candidates = _reader.StepsMatching((ulong)_current, _nails, WindingConvention.Relative)
+            _candidates = _reader.StepsMatching((ulong)_current, _nails, _convention)
                 .Where(step => step.Counterclockwise == counterclockwise
                                && (_spool == null || step.SpoolIndex == (uint)_spool.Value))
                 .ToList();

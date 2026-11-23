@@ -17,6 +17,15 @@ internal static class WindingConvention
     public const int Dial = 1;
     public const int TechnicalCw = 2;
     public const int TechnicalCcw = 3;
+
+    // The convention of a winding token of settings.json (data-model.md). "technical" is the stored names CW / CCW, the
+    // one technical choice of the Settings page; any other token is relative to travel.
+    public static int FromToken(string token) => token switch
+    {
+        "dial" => Dial,
+        "technical" => TechnicalCw,
+        _ => Relative,
+    };
 }
 
 // One step described: its number (1-based) and the steps of the result, the nail of the step and of the next one

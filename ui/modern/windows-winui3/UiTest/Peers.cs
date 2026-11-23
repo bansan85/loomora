@@ -193,14 +193,32 @@ internal static class Peers
                     item = FindItem(peer, itemName);
                 }
             }
+            // A list is refilled a moment after the page that edits its items saved one: wait for the row.
+            for (int i = 0; i < 40 && item == null && expander == null; i++)
+            {
+                await Task.Delay(50);
+                item = FindItem(peer, itemName);
+            }
             if (item == null)
-                throw new PeerException("no item named \"" + itemName + "\"");
+                throw new PeerException("no item named \"" + itemName + "\" (items: " + ItemNames(peer) + ")");
             item.Select();
         }
         finally
         {
             expander?.Collapse();
         }
+    }
+
+    private static string ItemNames(AutomationPeer container)
+    {
+        var names = new List<string>();
+        IList<AutomationPeer>? children = container.GetChildren();
+        if (children != null)
+        {
+            foreach (AutomationPeer child in children)
+                names.Add("\"" + child.GetName() + "\"");
+        }
+        return names.Count == 0 ? "none" : string.Join(", ", names);
     }
 
     // The item peer named `itemName` among the children of the container peer (a combo box lists
