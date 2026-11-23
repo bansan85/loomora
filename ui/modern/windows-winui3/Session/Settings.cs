@@ -45,6 +45,10 @@ internal sealed class Settings
     private static readonly string[] Themes = { "system", "light", "dark" };
     private static readonly string[] Windings = { "travel", "dial", "technical" };
 
+    // The one instance of the application, read from settings.json at first use, so that every page and window shows
+    // and changes the same values.
+    private static Settings? current;
+
     private string theme;
     private string winding;
     private bool paceBeep;
@@ -70,6 +74,9 @@ internal sealed class Settings
     public bool PaceBeep => paceBeep;
 
     public bool VisualPulse => visualPulse;
+
+    // The settings in use: loaded at the first call. Pages and windows read and change this one instance.
+    public static Settings Current => current ??= Load();
 
     // Reads settings.json. A value that is not in its token list gets its default; a corrupt file gives all the defaults.
     public static Settings Load()

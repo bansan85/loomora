@@ -19,9 +19,8 @@ public sealed partial class WorkshopPage : Page
     private const bool VoiceAvailable = false;
     private const string VoiceReason = "Speech recognition is not available on this system: manual or automatic mode is used.";
 
-    // The winding convention of the step lines. The Settings page stores the choice (T093); until it does, the default
-    // of Settings applies: relative to travel.
-    private const int Convention = WindingConvention.Relative;
+    // The winding convention of the step lines, read from the settings at each call (the Settings page stores it).
+    private static int Convention => WindingConvention.FromToken(Settings.Current.Winding);
 
     // The indexes of ModeButtons.
     private const int AutomaticMode = 1;
@@ -74,6 +73,28 @@ public sealed partial class WorkshopPage : Page
         RefreshResults();
         ShowPaths();
         ProjectState.Changed += ProjectState_Changed;
+        Loaded += (sender, e) => ShowSettings();
+    }
+
+    // Shown each time the page is shown: the pulse switch takes the stored value, and an open result is described again,
+    // since the Settings page may have changed the winding convention.
+    private void ShowSettings()
+    {
+        PulseSwitch.IsOn = Settings.Current.VisualPulse;
+        if (_open != null)
+        {
+            UpdatePlayer();
+            RefreshBookmarks();
+        }
+    }
+
+    // The visual pulse is saved at once. A value equal to the stored one (set by ShowSettings) saves nothing.
+    private void PulseSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (PulseSwitch.IsOn == Settings.Current.VisualPulse)
+            return;
+        Settings.Current.SetVisualPulse(PulseSwitch.IsOn);
+        ShellWindow.SaveSettings();
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e) => RefreshResults();
@@ -368,10 +389,11 @@ public sealed partial class WorkshopPage : Page
     private static NailRow? SampleNail(uint id) =>
         id >= 1 && id <= SampleData.Nails.Count ? SampleData.Nails[(int)id - 1] : null;
 
-    // An audio cue of the player (a step, a repeat) is also shown when the visual pulse is on: the current nail flashes.
+    // A cue of the player (a step, a repeat) is shown when the visual pulse setting is on: the current nail flashes.
+    // The pace beep setting (Settings.PaceBeep) is stored but not played: no sound call exists in this prototype yet.
     private void Cue()
     {
-        if (PulseSwitch.IsOn)
+        if (Settings.Current.VisualPulse)
             Pulse();
     }
 
@@ -434,7 +456,7 @@ public sealed partial class WorkshopPage : Page
         await Exclusive(async () =>
         {
             int? resume = await WorkshopDialogs.UnweaveAsync(XamlRoot, reader, _step, open.Record.SpoolCount > 1,
-                                                             SpoolItems.Read(ProjectState.Session));
+                                                             SpoolItems.Read(ProjectState.Session), Convention);
             if (resume is int step && step >= 1 && step <= _steps && _open == open)
             {
                 _step = step;
