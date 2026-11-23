@@ -1,51 +1,616 @@
+// The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP picture (the picker
+// answer, then Services/Pictures.cs decodes it), shows the type and the mode that loomora_image_detect suggests
+// (the person accepts them or changes them), and adds the picture with loomora_editor_add_image: the source bytes,
+// the upright PNG as target and the 256 px PNG thumbnail. The type and the mode are stored in x-loomora/jobs.json
+// (ADR 0025, the images section). Remove asks through the dependents dialog. Every change goes through
+// ProjectSession.EditAsync or EditWithDependentsAsync; with no project, or a light one, the editing controls are
+// disabled with the reason as their help text.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Loomora.WinUI.Services;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
+// One picture of the project as the list shows it.
+internal sealed record ImageItem(uint Id, string Name, string Summary);
+
 public sealed partial class ImagesPage : Page
 {
+    // The jobs entry of the project (ADR 0025): its images section keeps the type and the mode of each picture.
+    private const string JobsEntry = "x-loomora/jobs.json";
+
+    // The detected type and mode (core/include/loomora_image.h, LOOMORA_IMAGE_TYPE_* and LOOMORA_IMAGE_MODE_*).
+    private const int TypeSolidShapes = 1;
+    private const int TypePhotograph = 2;
+    private const int ModeGray = 1;
+    private const int ModeColor = 2;
+
+    private const string ImportHelp =
+        "Chooses a picture (PNG, JPEG or WebP). It joins the project once you confirm its type and mode.";
+    private const string RemoveHelp = "Removes the selected image. Asks for confirmation when results use it.";
+    private const string NoProjectReason = "There is no project. Create or open a project first.";
+    private const string BusyReason = "Another operation is in progress.";
+    private const string NothingImported = "Nothing was imported and the project is unchanged.";
+
+    private static ProjectSession Session => ProjectState.Session;
+
+    // True while an import or a removal runs: the controls are disabled, so that one of them runs at a time.
+    private bool _working;
+
+    // The jobs entry of the open project, with the editor and the reader it belongs to (see JobsBase). Static: the
+    // navigation cache can recreate this page while the project stays open, and the copy must survive that. It is
+    // dropped as soon as the session changes its editor or its reader (the handler below).
+    private static JsonObject? _jobs;
+    private static nint _jobsEditor;
+    private static nint _jobsReader;
+
+    static ImagesPage()
+    {
+        ProjectState.Changed += (sender, e) =>
+        {
+            if (_jobs != null && (Session.EditorHandle != _jobsEditor || Session.ReaderHandle != _jobsReader))
+                _jobs = null;
+        };
+    }
+
     public ImagesPage()
     {
         InitializeComponent();
         Notice.WireAll(this);
-        ImageList.ItemsSource = SampleData.Images;
-        ImageList.SelectionChanged += (sender, e) => RemoveImageButton.IsEnabled = ImageList.SelectedItem != null;
+        ImageList.SelectionChanged += (sender, e) => ApplyState();
+        ProjectState.Changed += ProjectState_Changed;
+        Refresh(null);
     }
 
-    // Opens the editor before the import. Confirming adds the picture to the project for this session only.
-    private void ImportImage_Click(object sender, RoutedEventArgs e)
+    private void ProjectState_Changed(object? sender, EventArgs e) => Refresh(null);
+
+    // ---- the list ----
+
+    // Rebuilds the list from the session, keeping the selected picture (or selecting `select`).
+    private void Refresh(uint? select)
     {
-        string name = "Picture " + (SampleData.Images.Count + 1);
-        ImageEditorWindow editor = new ImageEditorWindow(ImageEditorMode.Import, name, null, ImageEdit.None,
-            edit => AddImage(name));
-        editor.Activate();
+        uint? keep = select ?? (ImageList.SelectedItem as ImageItem)?.Id;
+        ImageItem[] rows = Rows();
+        ImageList.ItemsSource = rows;
+        ImageList.SelectedItem = rows.FirstOrDefault(row => row.Id == keep);
+        ApplyState();
     }
 
-    // The sample keeps the detected type and size; no file is read in this prototype.
-    private static void AddImage(string name)
+    // The pictures of the project in the order of the session, each with the type and mode saved for it.
+    private ImageItem[] Rows()
     {
-        SampleData.Images.Add(new ImageRow(name, "Photo with shades", "2400 × 3000 px"));
-        ProjectState.MarkDirty();
-        ShellWindow.Current?.Notify("\"" + name + "\" is in the project for this session. " + Notice.Disclaimer);
+        if (!Session.HasProject)
+            return Array.Empty<ImageItem>();
+        JsonObject? jobs = JobsBase(out _);
+        Dictionary<uint, ImageFacts> facts = ReadImageFacts();
+        return Session.Items(Native.KindImage).Select(id =>
+        {
+            ImageFacts known = facts.TryGetValue(id, out ImageFacts? found) ? found : new ImageFacts(id, "Picture " + id, 0, 0);
+            return new ImageItem(id, known.Name, Summary(jobs, known));
+        }).ToArray();
     }
 
-    // Removes the selected image after the confirmation of the results that use it.
+    // "Photograph, Gray levels, 2400 × 3000 px": the type and the mode saved for the picture, then its size.
+    private static string Summary(JsonObject? jobs, ImageFacts facts)
+    {
+        var parts = new List<string>();
+        string? type = Token(jobs, facts.Id, "type");
+        string? mode = Token(jobs, facts.Id, "mode");
+        if (type != null)
+            parts.Add(TypeText(type));
+        if (mode != null)
+            parts.Add(ModeText(mode));
+        if (facts.Width > 0 && facts.Height > 0)
+            parts.Add(facts.Width.ToString(CultureInfo.InvariantCulture) + " × "
+                      + facts.Height.ToString(CultureInfo.InvariantCulture) + " px");
+        return string.Join(", ", parts);
+    }
+
+    // The editing controls: disabled, with the reason as help text, while there is no project, while another
+    // operation runs, or while the project is light (read-only, ReadOnly.Reason).
+    private void ApplyState()
+    {
+        string? reason = Blocked();
+        ImportImageButton.IsEnabled = reason == null;
+        string importHelp = Pictures.WebpReason is string webp ? ImportHelp + " " + webp : ImportHelp;
+        AutomationProperties.SetHelpText(ImportImageButton, reason ?? importHelp);
+        RemoveImageButton.IsEnabled = reason == null && ImageList.SelectedItem != null;
+        AutomationProperties.SetHelpText(RemoveImageButton, reason ?? RemoveHelp);
+    }
+
+    // Why an import or a removal cannot run now; null when it can.
+    private string? Blocked() =>
+        !Session.HasProject ? NoProjectReason
+        : _working || Session.IsBusy ? BusyReason
+        : ReadOnly.Reason(Session);
+
+    // ---- import ----
+
+    private async void ImportImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (Blocked() != null)
+            return;
+        _working = true;
+        Refresh(null);
+        uint? added = null;
+        try
+        {
+            added = await ImportAsync();
+        }
+        finally
+        {
+            _working = false;
+            Refresh(added);
+        }
+    }
+
+    // The import of one picture; returns the identifier of the picture added, or null when nothing was added.
+    private async Task<uint?> ImportAsync()
+    {
+        nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
+        string[] extensions = Pictures.WebpSupported
+            ? new[] { ".png", ".jpg", ".jpeg", ".webp" }
+            : new[] { ".png", ".jpg", ".jpeg" };
+        string? path = await Pickers.PickOpenFileAsync(handle, extensions);
+        if (path == null)
+            return null;
+
+        string file = Path.GetFileName(path);
+        string operation = "Import of \"" + file + "\"";
+        DecodedPicture picture;
+        try
+        {
+            picture = await Pictures.DecodeFileAsync(path);
+        }
+        catch (PictureException ex)
+        {
+            Notice.Error(operation, ex.Message, NothingImported, Pictures.WebpSupported
+                ? "Choose another picture." : "Choose a PNG or JPEG picture.");
+            return null;
+        }
+
+        (int Type, int Mode) detected;
+        try
+        {
+            detected = await Pictures.DetectAsync(picture.Image);
+        }
+        catch (PictureException ex)
+        {
+            Notice.Error(operation, ex.Message, NothingImported, "Choose another picture.");
+            return null;
+        }
+
+        (int Type, int Mode)? chosen = await AskTypeAndModeAsync(file, detected);
+        if (chosen == null)
+            return null;
+
+        // The jobs entry is read before the picture is added, so that an entry that cannot be read adds nothing.
+        JsonObject? before = JobsBase(out string? problem);
+        if (before == null)
+        {
+            Notice.Error(operation, problem ?? "The compute parameters cannot be read.", NothingImported,
+                "Fix the project file, then import again.");
+            return null;
+        }
+
+        byte[] target;
+        byte[] thumbnail;
+        try
+        {
+            target = await Pictures.EncodePngAsync(picture.Image);
+            thumbnail = await Pictures.MakeThumbnailPngAsync(picture.Image);
+        }
+        catch (PictureException ex)
+        {
+            Notice.Error(operation, ex.Message, NothingImported, "Choose another picture.");
+            return null;
+        }
+
+        string name = Path.GetFileNameWithoutExtension(path);
+        if (name.Length == 0)
+            name = "Picture";
+        string json = ImageJson(name, picture, chosen.Value);
+        uint id = 0;
+        SessionResult added = await Session.EditAsync(editor =>
+            AddImage(editor, json, picture.Source, target, thumbnail, out id));
+        if (!added.Succeeded)
+        {
+            Notice.Error(operation, added.Reason, added.Unchanged, "Try again.");
+            return null;
+        }
+
+        // The picture has its identifier now: its type and mode go to jobs.json with the pictures of the project.
+        string type = TypeToken(chosen.Value.Type);
+        string mode = ModeToken(chosen.Value.Mode);
+        JsonObject next = Pruned(before, Session.Items(Native.KindImage));
+        SetAdjustments(next, id, type, mode);
+        SessionResult stored = await StoreJobsAsync(next);
+        if (!stored.Succeeded)
+        {
+            // An import that cannot keep its type and mode adds nothing: the new picture is taken out again.
+            await Session.EditAsync(editor => Native.EditorRemoveItem(editor, Native.KindImage, id, 0));
+            Notice.Error(operation, stored.Reason, NothingImported, "Try again, or check the project file.");
+            return null;
+        }
+        ShellWindow.Current?.Notify("\"" + name + "\" is in the project as " + TypeText(type) + ", "
+                                    + ModeText(mode) + ". Save the project to keep it.");
+        return id;
+    }
+
+    // Shows the type and the mode the detection suggests and lets the person change them. Null when cancelled.
+    private async Task<(int Type, int Mode)?> AskTypeAndModeAsync(string file, (int Type, int Mode) detected)
+    {
+        var typeBox = new ComboBox { Header = "Picture type", MinWidth = 260 };
+        typeBox.Items.Add(new ComboBoxItem { Content = "Solid shapes", Tag = TypeSolidShapes });
+        typeBox.Items.Add(new ComboBoxItem { Content = "Photograph", Tag = TypePhotograph });
+        typeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
+        AutomationProperties.SetName(typeBox, "Picture type");
+
+        var modeBox = new ComboBox { Header = "Mode", MinWidth = 260 };
+        modeBox.Items.Add(new ComboBoxItem { Content = "Gray levels", Tag = ModeGray });
+        modeBox.Items.Add(new ComboBoxItem { Content = "Colour", Tag = ModeColor });
+        modeBox.SelectedIndex = detected.Mode == ModeGray ? 0 : 1;
+        AutomationProperties.SetName(modeBox, "Mode");
+
+        var body = new StackPanel { Spacing = 12 };
+        body.Children.Add(new TextBlock
+        {
+            Text = "Detected: " + TypeText(TypeToken(detected.Type)) + ", suggested mode: "
+                   + ModeText(ModeToken(detected.Mode)) + ". Accept them, or change the type or the mode.",
+            TextWrapping = TextWrapping.Wrap,
+        });
+        body.Children.Add(typeBox);
+        body.Children.Add(modeBox);
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Add \"" + file + "\" to the project",
+            Content = body,
+            PrimaryButtonText = "Add to project",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+            return null;
+        return ((int)((ComboBoxItem)typeBox.SelectedItem).Tag, (int)((ComboBoxItem)modeBox.SelectedItem).Tag);
+    }
+
+    // The item of loomora_editor_add_image (core/include/loomora_project.h): name, color mode, shape and dimensions.
+    // The colour mode of the picture follows the type and the mode the person chose: black and white for solid
+    // shapes in gray, gray for a photograph in gray, color in colour. The shape comes from the dimensions.
+    private static string ImageJson(string name, DecodedPicture picture, (int Type, int Mode) chosen)
+    {
+        int width = picture.Image.Width;
+        int height = picture.Image.Height;
+        string colorMode = chosen.Mode == ModeColor ? "color" : chosen.Type == TypeSolidShapes ? "bw" : "gray";
+        string shape = width > height ? "landscape" : width < height ? "portrait" : "square";
+        return new JsonObject
+        {
+            ["name"] = name,
+            ["color_mode"] = colorMode,
+            ["shape"] = shape,
+            ["width_px"] = width,
+            ["height_px"] = height,
+        }.ToJsonString();
+    }
+
+    private static unsafe int AddImage(nint editor, string json, byte[] source, byte[] target, byte[] thumbnail,
+                                       out uint id)
+    {
+        fixed (byte* sourcePointer = source)
+        fixed (byte* targetPointer = target)
+        fixed (byte* thumbnailPointer = thumbnail)
+            return Native.EditorAddImage(editor, json, sourcePointer, (nuint)source.Length, targetPointer,
+                                         (nuint)target.Length, thumbnailPointer, (nuint)thumbnail.Length, out id);
+    }
+
+    // ---- remove ----
+
+    // Removes the selected picture after the confirmation of the results that use it (the dependents dialog).
     private async void RemoveImage_Click(object sender, RoutedEventArgs e)
     {
-        if (ImageList.SelectedItem is not ImageRow image)
+        if (ImageList.SelectedItem is not ImageItem image || Blocked() != null)
             return;
-
-        bool accepted = await ProjectState.ConfirmDependentResultsAsync(XamlRoot,
-            "Remove \"" + image.Name + "\"", ResultsUsingImage(image));
-        if (!accepted)
-            return;
-
-        SampleData.Images.Remove(image);
-        ProjectState.MarkDirty();
+        _working = true;
+        Refresh(null);
+        try
+        {
+            await RemoveAsync(image);
+        }
+        finally
+        {
+            _working = false;
+            Refresh(null);
+        }
     }
 
-    // SampleData links no result to an image, so no computed result uses it yet.
-    private static int ResultsUsingImage(ImageRow image) => 0;
+    private async Task RemoveAsync(ImageItem image)
+    {
+        string operation = "Removal of \"" + image.Name + "\"";
+        SessionResult removed = await DependentsDialog.EditAsync(XamlRoot, Session,
+            (editor, confirm) => Native.EditorRemoveItem(editor, Native.KindImage, image.Id, confirm),
+            Native.KindImage, image.Id, DependentsChange.Remove, "Removing the image \"" + image.Name + "\"");
+        if (removed.Cancelled)
+            return;
+        if (!removed.Succeeded)
+        {
+            Notice.Error(operation, removed.Reason, removed.Unchanged, "Try again.");
+            return;
+        }
+
+        // The entry of the removed picture leaves jobs.json as well, so that the file does not keep it.
+        JsonObject? before = JobsBase(out string? problem);
+        if (before == null)
+        {
+            Notice.Error(operation, problem ?? "The compute parameters cannot be read.",
+                "The picture is removed from the project.", "Saving the project prunes its entry.");
+            return;
+        }
+        JsonObject next = Pruned(before, Session.Items(Native.KindImage));
+        if (next.ToJsonString() == before.ToJsonString())
+            return;
+        SessionResult stored = await StoreJobsAsync(next);
+        if (!stored.Succeeded)
+            Notice.Error(operation, stored.Reason, "The picture is removed from the project.",
+                "Saving the project prunes its entry.");
+    }
+
+    // ---- jobs.json (x-loomora/jobs.json, ADR 0025) ----
+
+    // The jobs entry this page writes from: the copy it last stored (or read) for the open project, else the entry of
+    // the file. The editor has no call that reads its staged entry back, so the copy is kept here.
+    private static JsonObject? JobsBase(out string? problem)
+    {
+        problem = null;
+        if (_jobs != null && _jobsEditor == Session.EditorHandle && _jobsReader == Session.ReaderHandle)
+            return _jobs;
+        JsonObject? jobs = ReadJobs(out problem);
+        if (jobs != null)
+            Remember(jobs);
+        return jobs;
+    }
+
+    // Keeps a copy of the entry for the editor and the reader that are open now.
+    private static void Remember(JsonObject jobs)
+    {
+        _jobs = jobs;
+        _jobsEditor = Session.EditorHandle;
+        _jobsReader = Session.ReaderHandle;
+    }
+
+    // The entry of the file (an empty one when the file has none); null with a problem when it cannot be read.
+    private static unsafe JsonObject? ReadJobs(out string? problem)
+    {
+        problem = null;
+        nint reader = Session.ReaderHandle;
+        if (reader == 0)
+            return NewJobs();
+        byte[]? bytes = ReadEntry(reader, out bool failed);
+        if (!failed && bytes == null)
+            return NewJobs();
+        if (!failed)
+        {
+            try
+            {
+                if (JsonNode.Parse(Encoding.UTF8.GetString(bytes!)) is JsonObject parsed)
+                    return parsed;
+            }
+            catch (JsonException)
+            {
+                // not JSON: the problem below
+            }
+        }
+        problem = "The compute parameters of the project file (" + JobsEntry + ") cannot be read.";
+        return null;
+    }
+
+    private static JsonObject NewJobs() => new JsonObject { ["version"] = 1 };
+
+    // The bytes of the extension entry of the file; null when the file has none (failed: when it cannot be read).
+    private static unsafe byte[]? ReadEntry(nint reader, out bool failed)
+    {
+        failed = false;
+        long size = Native.ProjectEntrySize(reader, JobsEntry);
+        if (size == Native.ErrNotFound)
+            return null;
+        if (size < 0)
+        {
+            failed = true;
+            return null;
+        }
+        var bytes = new byte[size];
+        if (size == 0)
+            return bytes;
+        fixed (byte* pointer = bytes)
+        {
+            if (Native.ProjectReadEntry(reader, JobsEntry, 0, pointer, (nuint)bytes.Length) != size)
+            {
+                failed = true;
+                return null;
+            }
+        }
+        return bytes;
+    }
+
+    // Stores a jobs entry in the editor (one edit: the session is Dirty only when it works). Nothing is staged when
+    // loomora_jobs_validate refuses the entry, and the refusal is the code of the result.
+    private async Task<SessionResult> StoreJobsAsync(JsonObject jobs)
+    {
+        string text = jobs.ToJsonString();
+        SessionResult result = await Session.EditAsync(editor => StoreJobs(editor, text));
+        if (result.Succeeded)
+            Remember(jobs);
+        return result;
+    }
+
+    // loomora_jobs_validate (the text is checked against the pictures of the editor and normalised), then
+    // loomora_editor_set_extension stores the normalised text.
+    private static unsafe int StoreJobs(nint editor, string text)
+    {
+        long size = Native.JobsValidate(text, editor, null, 0, out nint report);
+        if (report != 0)
+            Native.ReportFree(report);
+        if (size < 0)
+            return (int)size;
+
+        var normalised = new byte[size];
+        long written;
+        fixed (byte* buffer = normalised)
+        {
+            written = Native.JobsValidate(text, editor, buffer, (nuint)normalised.Length, out report);
+        }
+        if (report != 0)
+            Native.ReportFree(report);
+        if (written != size)
+            return written < 0 ? (int)written : Native.ErrInvalid;
+
+        fixed (byte* pointer = normalised)
+        {
+            return Native.EditorSetExtension(editor, JobsEntry, pointer, (nuint)normalised.Length);
+        }
+    }
+
+    // A copy of the jobs entry whose images are the pictures in `pictures` only: the entry of a removed picture
+    // goes, as the save would prune it.
+    private static JsonObject Pruned(JsonObject jobs, IEnumerable<uint> pictures)
+    {
+        JsonObject next = (JsonObject)jobs.DeepClone();
+        if (next["images"] is JsonObject images)
+        {
+            var keep = new HashSet<string>(pictures.Select(PictureKey));
+            foreach (string key in images.Select(pair => pair.Key).ToList())
+                if (!keep.Contains(key))
+                    images.Remove(key);
+        }
+        return next;
+    }
+
+    // Sets the adjustments (type and mode) of a picture in a copy of the jobs entry (its images section is created
+    // when it does not exist yet).
+    private static void SetAdjustments(JsonObject jobs, uint picture, string type, string mode)
+    {
+        JsonObject images = jobs["images"] as JsonObject ?? new JsonObject();
+        jobs["images"] = images;
+        images[PictureKey(picture)] = new JsonObject
+        {
+            ["adjustments"] = new JsonObject { ["type"] = type, ["mode"] = mode },
+        };
+    }
+
+    // The value of one adjustment of a picture in the jobs entry, or null when it is not saved.
+    private static string? Token(JsonObject? jobs, uint picture, string member)
+    {
+        if (jobs?["images"] is JsonObject images
+            && images[PictureKey(picture)] is JsonObject entry
+            && entry["adjustments"] is JsonObject adjustments
+            && adjustments[member] is JsonValue value
+            && value.TryGetValue(out string? token))
+            return token;
+        return null;
+    }
+
+    private static string PictureKey(uint id) => id.ToString(CultureInfo.InvariantCulture);
+
+    private static string TypeToken(int type) => type == TypeSolidShapes ? "solid_shapes" : "photograph";
+
+    private static string ModeToken(int mode) => mode == ModeGray ? "gray" : "color";
+
+    private static string TypeText(string token) => token == "solid_shapes" ? "Solid shapes" : "Photograph";
+
+    private static string ModeText(string token) => token == "gray" ? "Gray levels" : "Colour";
+
+    // ---- reading the pictures ----
+
+    private unsafe delegate long ReadFn(byte* buffer, nuint capacity);
+
+    // The name and the size of each picture: from the editor's items when the editor exists (it holds the staged
+    // changes), else from the file.
+    private static unsafe Dictionary<uint, ImageFacts> ReadImageFacts()
+    {
+        var facts = new Dictionary<uint, ImageFacts>();
+        nint editor = Session.EditorHandle;
+        nint reader = Session.ReaderHandle;
+        if (editor != 0)
+        {
+            AddFacts(ReadBytes((buffer, capacity) => Native.EditorItemsJson(editor, Native.KindImage, buffer, capacity)),
+                     facts);
+        }
+        else if (reader != 0)
+        {
+            foreach (uint id in Session.Items(Native.KindImage))
+                AddFacts(ReadBytes((buffer, capacity) =>
+                             Native.ProjectItemJson(reader, Native.KindImage, id, buffer, capacity)), facts);
+        }
+        return facts;
+    }
+
+    private static void AddFacts(byte[]? json, Dictionary<uint, ImageFacts> facts)
+    {
+        if (json == null)
+            return;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement item in root.EnumerateArray())
+                    AddFact(item, facts);
+            }
+            else
+            {
+                AddFact(root, facts);
+            }
+        }
+        catch (JsonException)
+        {
+            // An unreadable item gives no name and no size: the list then shows "Picture <id>".
+        }
+    }
+
+    private static void AddFact(JsonElement item, Dictionary<uint, ImageFacts> facts)
+    {
+        if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("id", out JsonElement id)
+            || !id.TryGetUInt32(out uint value))
+            return;
+        string name = item.TryGetProperty("name", out JsonElement nameElement)
+                      && nameElement.ValueKind == JsonValueKind.String
+            ? nameElement.GetString() ?? string.Empty
+            : string.Empty;
+        long width = item.TryGetProperty("width_px", out JsonElement widthElement)
+                     && widthElement.TryGetInt64(out long wide) ? wide : 0;
+        long height = item.TryGetProperty("height_px", out JsonElement heightElement)
+                      && heightElement.TryGetInt64(out long high) ? high : 0;
+        facts[value] = new ImageFacts(value, name.Length > 0 ? name : "Picture " + value, width, height);
+    }
+
+    // The two-call convention of the C API: the length needed, then the bytes. Null on an error.
+    private static unsafe byte[]? ReadBytes(ReadFn read)
+    {
+        long needed = read(null, 0);
+        if (needed < 0)
+            return null;
+        var bytes = new byte[needed];
+        if (needed == 0)
+            return bytes;
+        fixed (byte* pointer = bytes)
+        {
+            long written = read(pointer, (nuint)bytes.Length);
+            return written == needed ? bytes : null;
+        }
+    }
+
+    private sealed record ImageFacts(uint Id, string Name, long Width, long Height);
 }
