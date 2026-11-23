@@ -1,11 +1,16 @@
 using System;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading.Tasks;
 using Loomora.WinUI.Services;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
+using Windows.Storage.Streams;
 
 namespace Loomora.WinUI.Prototype;
 
@@ -29,6 +34,17 @@ public sealed partial class ImageEditorWindow : Window
     private readonly Action<ImageEdit> _apply;
     private ImageEdit _edit;
 
+    // The picture the window works on, and where it is stored (null: no picture, the edit is only applied). The
+    // picture is null until it is decoded.
+    private readonly ImageEditInput? _input;
+    private DecodedPicture? _picture;
+
+    // The number of the last preview asked for: a result that arrives after a newer one is dropped.
+    private int _previewVersion;
+
+    // True while the edit is stored, so that a second click does nothing.
+    private bool _storing;
+
     // True while the controls are set from an edit, so that their events do not change it (also while XAML loads).
     private bool _loading = true;
 
@@ -48,12 +64,21 @@ public sealed partial class ImageEditorWindow : Window
 
     internal ImageEditorWindow(ImageEditorMode mode, string imageName, SupportRow? support, ImageEdit start,
         Action<ImageEdit> apply)
+        : this(mode, imageName, support, start, apply, null)
+    {
+    }
+
+    // The input is the picture the window works on: a file, or an image stored in the open project (see
+    // ImageEditPipeline). Without one, the window shows the settings and only applies them.
+    internal ImageEditorWindow(ImageEditorMode mode, string imageName, SupportRow? support, ImageEdit start,
+        Action<ImageEdit> apply, ImageEditInput? input)
     {
         InitializeComponent();
         _mode = mode;
         _support = support;
         _apply = apply;
         _edit = start;
+        _input = input;
 
         bool job = mode == ImageEditorMode.Job;
         Title = (job ? "Edit for this job: " : "Edit before import: ") + imageName;
@@ -66,6 +91,8 @@ public sealed partial class ImageEditorWindow : Window
         ZoomSlider.Minimum = 50;
         LoadControls(_edit);
         Render();
+        if (input != null)
+            LoadPicture(input);
     }
 
     private void LoadControls(ImageEdit edit)
@@ -81,7 +108,7 @@ public sealed partial class ImageEditorWindow : Window
         ContrastSlider.Value = edit.Contrast;
         GammaSlider.Value = edit.Gamma;
         BlurSlider.Value = edit.Blur;
-        ThresholdSlider.Value = edit.Threshold;
+        ThresholdSlider.Value = edit.Threshold ?? 128;
         GrayscaleCheck.IsChecked = edit.Grayscale;
         InvertCheck.IsChecked = edit.Invert;
         _loading = false;
@@ -96,21 +123,88 @@ public sealed partial class ImageEditorWindow : Window
 
     private void Apply(ImageEdit next)
     {
+        bool processed = Processing(next) != Processing(_edit);
         _edit = next;
         Render();
+        if (processed)
+            RefreshPreview();
     }
 
-    // Places the picture and the frame on the stage. The picture moves under the fixed frame; the adjustments are not
-    // previewed (no picture is loaded). The stage centre is the origin of the frame and of the picture's move.
+    // The settings that change the picture the preview shows. The zoom, the pan and the frame belong to the stage:
+    // they move the picture on the stage without a new preview.
+    private static ImageEdit Processing(ImageEdit edit) => edit with
+    {
+        Zoom = 100, PanX = 0, PanY = 0, FrameLeft = 0, FrameTop = 0, FrameWidth = 0, FrameHeight = 0,
+        Centring = string.Empty,
+    };
+
+    // The support of a job (the crop of the preview); none for an import.
+    private SupportRow? JobSupport => _mode == ImageEditorMode.Job ? _support : null;
+
+    // Decodes the picture of the input, then shows it with the current settings.
+    private async void LoadPicture(ImageEditInput input)
+    {
+        try
+        {
+            _picture = await ImageEditPipeline.LoadSourceAsync(input);
+        }
+        catch (PictureException e)
+        {
+            ShowMessage(e.Message);
+            return;
+        }
+        RefreshPreview();
+    }
+
+    // Shows the picture processed with the current settings (ImageEditPipeline.PreviewAsync, on a worker thread).
+    private async void RefreshPreview()
+    {
+        if (_picture == null)
+            return;
+        int version = ++_previewVersion;
+        ImageEdit edit = _edit;
+        try
+        {
+            RgbaImage processed = await ImageEditPipeline.PreviewAsync(_picture.Image, edit, JobSupport);
+            byte[] png = await Pictures.MakeThumbnailPngAsync(processed, ImageEditPipeline.PreviewMaxSide);
+            if (version != _previewVersion)
+                return;
+            PreviewImage.Source = await ToBitmapAsync(png);
+            PreviewIcon.Visibility = Visibility.Collapsed;
+        }
+        catch (PictureException e)
+        {
+            ShowMessage(e.Message);
+        }
+    }
+
+    private static async Task<BitmapImage> ToBitmapAsync(byte[] png)
+    {
+        using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
+        await stream.WriteAsync(png.AsBuffer());
+        stream.Seek(0);
+        BitmapImage bitmap = new BitmapImage();
+        await bitmap.SetSourceAsync(stream);
+        return bitmap;
+    }
+
+    private void ShowMessage(string message)
+    {
+        StageCaption.Text = message;
+    }
+
+    // Places the picture and the frame on the stage. The picture moves under the fixed frame. The rotation and the
+    // mirror are in the picture itself (the preview is the processed picture), so the stage only zooms and moves it.
+    // The stage centre is the origin of the frame and of the picture's move.
     private void Render()
     {
         double cx = Stage.ActualWidth / 2;
         double cy = Stage.ActualHeight / 2;
 
         double zoom = _edit.Zoom / 100.0;
-        PictureScale.ScaleX = _edit.FlipHorizontal ? -zoom : zoom;
-        PictureScale.ScaleY = _edit.FlipVertical ? -zoom : zoom;
-        PictureRotate.Angle = _edit.Rotation;
+        PictureScale.ScaleX = zoom;
+        PictureScale.ScaleY = zoom;
+        PictureRotate.Angle = 0;
         PictureMove.X = _edit.PanX;
         PictureMove.Y = _edit.PanY;
         Canvas.SetLeft(Picture, cx - Picture.Width / 2);
@@ -348,8 +442,13 @@ public sealed partial class ImageEditorWindow : Window
             Contrast = ContrastSlider.Value,
             Gamma = GammaSlider.Value,
             Blur = BlurSlider.Value,
-            Threshold = ThresholdSlider.Value,
         });
+    }
+
+    // The threshold step is on once its slider has been moved: the schema has no on/off member for it (ADR 0025).
+    private void Threshold_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        Change(edit => edit with { Threshold = ThresholdSlider.Value });
     }
 
     private void Adjustment_Click(object sender, RoutedEventArgs e)
@@ -366,12 +465,71 @@ public sealed partial class ImageEditorWindow : Window
         _edit = ImageEdit.None;
         LoadControls(_edit);
         Render();
+        RefreshPreview();
     }
 
-    private void Primary_Click(object sender, RoutedEventArgs e)
+    private async void Primary_Click(object sender, RoutedEventArgs e)
     {
-        _apply(_edit);
-        Close();
+        if (_storing)
+            return;
+        _storing = true;
+        PrimaryButton.IsEnabled = false;
+        try
+        {
+            if (!await StoreAsync())
+                return;
+            _apply(_edit);
+            Close();
+        }
+        finally
+        {
+            _storing = false;
+            PrimaryButton.IsEnabled = true;
+        }
+    }
+
+    // Stores the edit when the picture is stored in the project: the target for an import, the adjustments for a job.
+    // A file (the page adds it) or no picture stores nothing. False keeps the window open with the reason shown.
+    private async Task<bool> StoreAsync()
+    {
+        if (_input == null || _input.Session == null || _input.ImageId == null)
+            return true;
+        ProjectSession session = _input.Session;
+        uint id = _input.ImageId.Value;
+        SessionResult result;
+        try
+        {
+            if (_mode == ImageEditorMode.Job)
+            {
+                result = await ImageEditPipeline.StoreAdjustmentsAsync(session, id, _edit);
+            }
+            else if (_picture == null)
+            {
+                ShowMessage("The picture is not loaded.");
+                return false;
+            }
+            else
+            {
+                RgbaImage target = await ImageEditPipeline.TargetAsync(_picture.Image, _edit);
+                XamlRoot root = Content?.XamlRoot ?? throw new InvalidOperationException("The window has no content.");
+                result = await ImageEditPipeline.StoreTargetAsync(root, session, id, target);
+            }
+        }
+        catch (PictureException e)
+        {
+            ShowMessage(e.Message);
+            return false;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            ShowMessage("The adjustments of this project could not be read: the project file is not valid JSON.");
+            return false;
+        }
+        if (result.Succeeded)
+            return true;
+        if (!result.Cancelled)
+            ShowMessage(result.Reason);
+        return false;
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)

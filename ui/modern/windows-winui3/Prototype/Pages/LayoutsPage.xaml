@@ -33,15 +33,19 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding Id}" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="0" Text="{Binding IdText}" VerticalAlignment="Center" />
                 <NumberBox Grid.Column="1" Value="{Binding X, Mode=TwoWay}" SpinButtonPlacementMode="Hidden"
-                           ValueChanged="Nail_ValueChanged" AutomationProperties.Name="Nail X (mm)" />
+                           IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail X (mm)"
+                           AutomationProperties.HelpText="{Binding EditHelp}" />
                 <NumberBox Grid.Column="2" Value="{Binding Y, Mode=TwoWay}" SpinButtonPlacementMode="Hidden"
-                           ValueChanged="Nail_ValueChanged" AutomationProperties.Name="Nail Y (mm)" />
+                           IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail Y (mm)"
+                           AutomationProperties.HelpText="{Binding EditHelp}" />
                 <TextBox Grid.Column="3" Text="{Binding Label, Mode=TwoWay}" PlaceholderText="Label"
-                         AutomationProperties.Name="Nail label" />
+                         IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail label"
+                         AutomationProperties.HelpText="{Binding EditHelp}" />
                 <Button Grid.Column="4" Content="Remove" Tag="window" Click="RemoveNail_Click"
-                        AutomationProperties.Name="Remove nail" />
+                        IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Remove nail"
+                        AutomationProperties.HelpText="{Binding EditHelp}" />
             </Grid>
         </DataTemplate>
     </Page.Resources>
@@ -80,9 +84,9 @@
                     <TextBlock Text="A nail layout is the set of nails placed on a nail path, the shape of the layout. A project holds several; the support is chosen when the paths are computed."
                                Style="{StaticResource Lead}" />
 
-                    <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                             Message="Sample data, not your project"
-                             AutomationProperties.AutomationId="layouts.sample-data-notice" />
+                    <!-- Says why the list is empty or read-only, and the outcome of an import. -->
+                    <InfoBar x:Name="StatusBar" AutomationProperties.Name="Nail layouts status" IsClosable="False"
+                             IsOpen="False" AutomationProperties.AutomationId="layouts.status-bar" />
 
                     <ListView x:Name="LayoutList" SelectionMode="Single" IsItemClickEnabled="True"
                               ItemTemplate="{StaticResource LayoutItemTemplate}"
@@ -95,19 +99,19 @@
                     </ListView>
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <DropDownButton Content="+" Style="{StaticResource AccentButtonStyle}"
+                        <DropDownButton x:Name="AddLayoutButton" Content="+" Style="{StaticResource AccentButtonStyle}"
                                         AutomationProperties.Name="Add layout"
                                         ToolTipService.ToolTip="Add layout"
                                         AutomationProperties.AutomationId="layouts.add-layout-menu-button">
                             <DropDownButton.Flyout>
                                 <MenuFlyout>
-                                    <MenuFlyoutItem Text="Layout" AutomationProperties.Name="Layout"
+                                    <MenuFlyoutItem x:Name="LayoutMenuItem" Text="Layout" AutomationProperties.Name="Layout"
                                                     Click="AddLayout_Click"
                                                     AutomationProperties.AutomationId="layouts.layout-menu-item" />
-                                    <MenuFlyoutItem Text="Import table…" AutomationProperties.Name="Import table"
+                                    <MenuFlyoutItem x:Name="ImportTableMenuItem" Text="Import table…" AutomationProperties.Name="Import table"
                                                     Click="ImportTable_Click"
                                                     AutomationProperties.AutomationId="layouts.import-table-menu-item" />
-                                    <MenuFlyoutItem Text="Import vector image…" AutomationProperties.Name="Import vector image"
+                                    <MenuFlyoutItem x:Name="ImportVectorMenuItem" Text="Import vector image…" AutomationProperties.Name="Import vector image"
                                                     Click="ImportVector_Click"
                                                     AutomationProperties.AutomationId="layouts.import-vector-image-menu-item" />
                                 </MenuFlyout>
@@ -127,6 +131,11 @@
                                  AutomationProperties.Name="Layout name"
                                  AutomationProperties.AutomationId="layouts.name-box" />
 
+                        <!-- The support of the layout: chosen for a new layout, fixed afterwards. -->
+                        <ComboBox x:Name="FrameBox" Header="Support" MinWidth="240" HorizontalAlignment="Left"
+                                  AutomationProperties.Name="Support of the layout"
+                                  AutomationProperties.AutomationId="layouts.frame-combo" />
+
                         <!-- Preview: the nail path of the layout, with its nails at their positions in the 200 mm frame. -->
                         <StackPanel Spacing="8">
                             <Border Width="240" Height="240" HorizontalAlignment="Left"
@@ -143,29 +152,9 @@
                                 AutomationProperties.AutomationId="layouts.preview-hint-text" />
                         </StackPanel>
 
-                        <!-- The shape of the nail path, in the 200 × 200 mm frame: its size comes from the frame. -->
+                        <!-- The shape of the nail path (used when nails are generated, which is not available in this version). -->
                         <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="False"
-                                                SpecChanged="NailShape_SpecChanged"
                                                 AutomationProperties.AutomationId="layouts.nail-shape-panel" AutomationProperties.Name="Nail shape" />
-
-                        <!-- Free silhouette only: the outline and the nails come from files (named only here). -->
-                        <StackPanel x:Name="FreeSilhouettePanel" Spacing="16" Visibility="Collapsed">
-                            <TextBlock Text="Prototype: the files are only named, not read." Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                            <StackPanel Spacing="8">
-                                <Button Content="Choose SVG outline…" Tag="window" Click="ChooseOutline_Click"
-                                        AutomationProperties.Name="Choose SVG outline"
-                                        AutomationProperties.AutomationId="layouts.choose-svg-outline-button" />
-                                <TextBlock x:Name="OutlineFileText" Text="No file chosen" Style="{StaticResource Hint}"
-                                    AutomationProperties.AutomationId="layouts.outline-file-text" />
-                            </StackPanel>
-                            <StackPanel Spacing="8">
-                                <Button Content="Choose CSV nails…" Tag="window" Click="ChooseNails_Click"
-                                        AutomationProperties.Name="Choose CSV nails"
-                                        AutomationProperties.AutomationId="layouts.choose-csv-nails-button" />
-                                <TextBlock x:Name="NailsFileText" Text="No file chosen" Style="{StaticResource Hint}"
-                                    AutomationProperties.AutomationId="layouts.nails-file-text" />
-                            </StackPanel>
-                        </StackPanel>
 
                         <!-- The slider goes from 100 to 500; the field beside it takes any number of nails. -->
                         <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
@@ -174,29 +163,27 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Slider x:Name="NailCountSlider" Header="Number of nails" StepFrequency="10"
-                                    ValueChanged="NailCountSlider_ValueChanged"
                                     AutomationProperties.Name="Number of nails (slider)"
                                     AutomationProperties.HelpText="From 100 to 500 nails. The field beside it gives any other number."
                                     AutomationProperties.AutomationId="layouts.nail-count-slider" />
-                            <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="200" Minimum="1" Maximum="1000000"
+                            <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="0" Minimum="0" Maximum="2147483647"
                                        SpinButtonPlacementMode="Compact" Width="150"
-                                       ValueChanged="NailCountBox_ValueChanged"
                                        AutomationProperties.Name="Number of nails"
-                                       AutomationProperties.HelpText="Any whole number of nails, from 1."
+                                       AutomationProperties.HelpText="The number of nails of the layout."
                                        AutomationProperties.AutomationId="layouts.nail-count-number" />
                         </Grid>
 
-                        <NumberBox x:Name="NailDiameterBox" Header="Nail diameter (mm)" Value="1.2" Minimum="0.1" Maximum="10"
+                        <NumberBox x:Name="NailDiameterBox" Header="Nail diameter (mm)" Value="1.2"
                                    SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
                                    AutomationProperties.Name="Nail diameter (mm)"
                                    AutomationProperties.HelpText="One diameter for all the nails of the layout. Its diameter is used by the drilling and the strings."
                                    AutomationProperties.AutomationId="layouts.nail-diameter-number" />
                     </StackPanel>
 
-                    <Expander Header="Advanced options" HorizontalAlignment="Stretch" AutomationProperties.Name="Advanced options"
+                    <Expander Header="Advanced options" IsExpanded="True" HorizontalAlignment="Stretch" AutomationProperties.Name="Advanced options"
                         AutomationProperties.AutomationId="layouts.advanced-options-section">
                         <StackPanel Spacing="20">
-                            <TextBox Header="Minimum distance (mm)" Text="2" Width="160" HorizontalAlignment="Left"
+                            <TextBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Text="2" Width="160" HorizontalAlignment="Left"
                                      AutomationProperties.Name="Minimum distance (mm)"
                                      AutomationProperties.HelpText="Smallest distance allowed between two nails."
                                      AutomationProperties.AutomationId="layouts.minimum-distance-box" />
@@ -206,7 +193,7 @@
                     <StackPanel Spacing="8">
                         <TextBlock Text="Nails of the layout" Style="{ThemeResource SubtitleTextBlockStyle}"
                                    AutomationProperties.HeadingLevel="Level2" />
-                        <TextBlock Text="Edit the positions and the labels. Positions are in mm from the top left corner of the 200 × 200 mm frame."
+                        <TextBlock Text="Edit the positions and the labels. Positions are in mm from the centre of the support, x to the right and y downwards."
                                    Style="{StaticResource Hint}" TextWrapping="Wrap" />
                         <TextBlock x:Name="NoNailsText" Text="No nails yet. Add a nail, or import a table."
                                    Style="{StaticResource Hint}" Margin="0,8,0,0"
@@ -231,7 +218,7 @@
                                   AutomationProperties.AutomationId="layouts.nail-table-list">
                             <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                         </ListView>
-                        <Button Content="Add nail" Tag="window" Click="AddNail_Click" HorizontalAlignment="Left"
+                        <Button x:Name="AddNailButton" Content="Add nail" Tag="window" Click="AddNail_Click" HorizontalAlignment="Left"
                                 AutomationProperties.Name="Add nail"
                                 AutomationProperties.AutomationId="layouts.add-nail-button" />
                     </StackPanel>

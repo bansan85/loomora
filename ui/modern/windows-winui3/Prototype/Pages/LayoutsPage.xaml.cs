@@ -1,124 +1,348 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Loomora.WinUI.Services;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
+// The nail layouts of the open project (spec 004, T063 and T064). The page shows the layouts of the session, edits
+// the name, the minimum distance, the nail diameter and the nails of one layout, and imports a nail table. It holds
+// no rule of the project: every read and change goes through Session/LayoutStore.cs (the backend decides what is
+// valid, and the dependents dialog asks before a change removes results).
+//
+// A layout is edited as a draft: the nails are a copy in unmanaged memory (NailSet) that the table shows in blocks
+// (BlockSource), and nothing reaches the project until Save. A layout of a 3D support is listed read-only.
 public sealed partial class LayoutsPage : Page
 {
     private const double PreviewSize = 240;
-    private const string DefaultShape = "Circle";
-    private const string DefaultPlacement = "Evenly along the outline";
-    private const double DefaultDiameter = 1.2;
-    private const string FreeSilhouette = "Free silhouette";
+    private const double ThumbnailSize = 48;
+    private const int PreviewDots = 2000;
+    private const string NewLayoutName = "New layout";
     private const string NoFile = "No file chosen";
-    private const string NotMapped = "Not mapped";
+    private const string NoProjectReason = "No project is open. Open or create one on the Project page.";
+    private const string NoSupportReason = "Add a support first: a layout belongs to a support.";
+    private const string ShapeDisabledHelp =
+        "The nail shape is used when nails are generated, which is not available in this version.";
+    private const string CountHelp = "The number of nails is the number of rows of the table. Add or remove nails to change it.";
 
-    // The sample table file: its formats, and its header and rows. Nothing is read from a file.
-    private static readonly string[] TableFormats = { "CSV", "TSV", "JSON" };
-    private static readonly string[] TableExtensions = { "csv", "tsv", "json" };
-    private static readonly string[] TableFields = { "Id", "X", "Y", "Label" };
-    private static readonly string[] SampleHeader = { "number", "x_mm", "y_mm", "name" };
-    private static readonly string[][] SampleRows =
-    {
-        new[] { "1", "100", "10", "top" },
-        new[] { "2", "190", "100", "right" },
-        new[] { "3", "100", "190", "bottom" },
-    };
+    private static ProjectSession Session => ProjectState.Session;
 
-    // The sample vector image: its formats, and the points a drilling import takes (in mm).
-    private static readonly string[] VectorFormats = { "SVG", "DXF" };
-    private static readonly string[] VectorExtensions = { "svg", "dxf" };
-    private static readonly (double X, double Y)[] SamplePoints = { (60, 60), (140, 60), (140, 140), (60, 140) };
+    private readonly LayoutStore _store = new LayoutStore(ProjectState.Session);
+    private IReadOnlyList<FrameInfo> _frames = Array.Empty<FrameInfo>();
+    private IReadOnlyList<LayoutInfo> _layouts = Array.Empty<LayoutInfo>();
+    private string _listKey = string.Empty;
 
-    // The layout the editor shows: a new layout is a placeholder until it is saved.
-    private LayoutRow? _editing;
+    // The editor: an existing layout (_editing) or a new one (null while _editorOpen), its draft nails and what the
+    // table shows of them.
+    private bool _editorOpen;
+    private LayoutInfo? _editing;
+    private NailSet? _nails;
+    private BlockSource<NailEditRow>? _source;
+    private Task _loading = Task.CompletedTask;
+    private int _openToken;
 
-    // The shape of each layout as the shape panel set it. A LayoutRow has no shape details, so the page keeps them
-    // for the session (keyed by the row itself, not by its values).
-    private readonly Dictionary<LayoutRow, ShapeSpec> _specs = new Dictionary<LayoutRow, ShapeSpec>(ReferenceEqualityComparer.Instance);
+    private bool _populating;
+    private bool _busy;
 
-    // True while the slider and the field of the nail count set each other.
-    private bool _syncingCount;
+    // Whether the rows of the table were built as editable, that is the read-only state at that time.
+    private bool _rowsEditable;
 
     public LayoutsPage()
     {
         InitializeComponent();
         Notice.WireAll(this);
-        LayoutList.ItemsSource = SampleData.LayoutRows;
 
         // Maximum first: the minimum of 100 is above a slider's default maximum of 10.
         NailCountSlider.Maximum = 500;
         NailCountSlider.Minimum = 100;
-        NailCountBox.Value = 200;
 
+        ProjectState.Changed += (sender, e) => OnSessionChanged();
+        Reload();
         ShowList();
+    }
+
+    // ---- the list ----
+
+    // The session changed: the list is read again only when the project, its read-only state, its handles or the
+    // identifiers of its layouts and supports changed (the editor of a change made here reads the list itself).
+    private void OnSessionChanged()
+    {
+        if (_busy)
+            return;
+        if (ListKey() != _listKey)
+            Reload();
+        else
+            ApplyState();
+    }
+
+    private string ListKey() =>
+        Session.HasProject
+            ? Session.IsReadOnly + "|" + Session.HandleGeneration + "|" + string.Join(",", Session.Items(Native.KindLayout)) +
+              "|" + string.Join(",", Session.Items(Native.KindFrame))
+            : string.Empty;
+
+    // Reads the supports and the layouts of the project again and shows them. An editor whose layout is gone, or
+    // whose project was replaced, is closed.
+    private void Reload()
+    {
+        _listKey = ListKey();
+        _frames = Session.HasProject ? _store.Frames() : Array.Empty<FrameInfo>();
+        _layouts = Session.HasProject ? _store.Layouts(_frames) : Array.Empty<LayoutInfo>();
+
+        _populating = true;
+        LayoutList.ItemsSource = _layouts.Select(layout => new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)))).ToList();
+        _populating = false;
+
+        if (_editorOpen && (_editing != null && !_layouts.Any(layout => layout.Id == _editing.Id) || !Session.HasProject))
+            ShowList();
+        else if (_editing != null)
+            _editing = _layouts.First(layout => layout.Id == _editing.Id); // the name and the count as the project has them now
+        ApplyState();
+    }
+
+    // The states of the controls: no project, a light (read-only) project, no support to put a layout on, and the
+    // selected layout (a 3D one cannot be removed). Each disabled control gives its reason as help text.
+    private void ApplyState()
+    {
+        string? reason = ReadOnly.Reason(Session);
+        bool hasProject = Session.HasProject;
+        bool hasFrame = _frames.Any(frame => !frame.Is3D);
+
+        string? addReason = !hasProject ? NoProjectReason : reason ?? (hasFrame ? null : NoSupportReason);
+        AddLayoutButton.IsEnabled = addReason == null;
+        AutomationProperties.SetHelpText(AddLayoutButton, addReason ?? "Adds a layout, or imports one from a nail table.");
+        foreach (MenuFlyoutItem item in new[] { LayoutMenuItem, ImportTableMenuItem, ImportVectorMenuItem })
+        {
+            item.IsEnabled = addReason == null;
+            AutomationProperties.SetHelpText(item, addReason ?? string.Empty);
+        }
+
+        LayoutInfo? selected = (LayoutList.SelectedItem as LayoutListRow)?.Info;
+        string? removeReason = reason ?? (selected is { Is3D: true } ? Unavailable.Find("support.3d")?.Reason : null);
+        RemoveLayoutButton.IsEnabled = selected != null && removeReason == null && hasProject;
+        AutomationProperties.SetHelpText(RemoveLayoutButton, removeReason ??
+            "Removes the layout selected in the list. Asks first when results were computed from it.");
+
+        // The editor.
+        ReadOnly.Apply(NameBox, Session);
+        ReadOnly.Apply(NailDiameterBox, Session, "One diameter for all the nails of the layout. Its diameter is used by the drilling and the strings.");
+        ReadOnly.Apply(MinDistanceBox, Session, "Smallest distance allowed between two nails.");
+        ReadOnly.Apply(AddNailButton, Session);
+        ReadOnly.Apply(SaveButton, Session);
+        ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
+
+        // Never editable in this version: the count follows the rows, and the nail shape is not used yet. A light
+        // project gives the reason as their help text.
+        ReadOnly.Apply(NailCountSlider, Session, CountHelp, otherwiseEnabled: false);
+        ReadOnly.Apply(NailCountBox, Session, CountHelp, otherwiseEnabled: false);
+        ReadOnly.Apply(NailShapePanel, Session, ShapeDisabledHelp, otherwiseEnabled: false);
+
+        // The rows of the table carry the read-only state they were built with: the table is rebuilt when it changed.
+        if (_nails != null && _rowsEditable == Session.IsReadOnly)
+            RebuildTable();
+
+        // The bar above the list.
+        if (!hasProject)
+            ShowStatus(InfoBarSeverity.Informational, NoProjectReason);
+        else if (reason != null)
+            ShowStatus(InfoBarSeverity.Informational, reason + " You can look at its layouts, but not change them.");
+        else if (!hasFrame)
+            ShowStatus(InfoBarSeverity.Informational, NoSupportReason);
+        else if (StatusBar.Severity == InfoBarSeverity.Informational && StatusBar.Tag as string == "state")
+            StatusBar.IsOpen = false;
+    }
+
+    private void ShowStatus(InfoBarSeverity severity, string message, bool state = true)
+    {
+        StatusBar.Severity = severity;
+        StatusBar.Message = message;
+        StatusBar.Tag = state ? "state" : "outcome";
+        StatusBar.IsOpen = true;
+    }
+
+    // A row opens its editor, as a click does: selecting it through the keyboard or automation is the same.
+    private void LayoutList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_populating)
+            return;
+        ApplyState();
+        if (LayoutList.SelectedItem is LayoutListRow row)
+            OpenRow(row);
     }
 
     private void LayoutList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is LayoutRow layout)
-            OpenEditor(layout);
+        if (e.ClickedItem is LayoutListRow row)
+            OpenRow(row);
     }
 
-    // The remove button acts on the selected layout of the list.
-    private void LayoutList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void OpenRow(LayoutListRow row)
     {
-        if (RemoveLayoutButton != null)
-            RemoveLayoutButton.IsEnabled = (sender as ListView)?.SelectedItem != null;
+        if (row.Info.Is3D)
+        {
+            // Read-only: listed with its label, no editor.
+            ShowStatus(InfoBarSeverity.Informational,
+                "The layout \"" + row.Info.Name + "\" is on a 3D support. " + Unavailable.Find("support.3d")?.Reason, false);
+            return;
+        }
+        if (_editorOpen && _editing != null && _editing.Id == row.Info.Id)
+            return;
+        OpenEditor(row.Info);
     }
 
     private void AddLayout_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
 
     private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
 
-    // Shows the shape, the nails and the settings of the layout, or those of a new layout (a circle, no nails).
-    private void OpenEditor(LayoutRow? layout)
+    // Removes the selected layout. The dependents dialog lists the results that go with it; Cancel changes nothing.
+    private async void RemoveLayout_Click(object sender, RoutedEventArgs e)
     {
-        LayoutRow editing = layout ?? new LayoutRow(
-            "New layout",
-            DefaultShape,
-            200,
-            DefaultPlacement,
-            DefaultDiameter,
-            new ObservableCollection<string>(),
-            new ObservableCollection<NailEntry>());
-        _editing = editing;
+        if (_busy || (LayoutList.SelectedItem as LayoutListRow)?.Info is not LayoutInfo layout || layout.Is3D)
+            return;
+        _busy = true;
+        try
+        {
+            SessionResult result = await _store.RemoveAsync(XamlRoot, layout);
+            if (!result.Succeeded && !result.Cancelled)
+                ReportFailure("Removing the layout \"" + layout.Name + "\"", result, "Try again once the cause is fixed.");
+        }
+        finally
+        {
+            _busy = false;
+        }
+        ShowList();
+        Reload();
+    }
 
-        // The details the panel set for this layout; before that, the defaults of its shape.
-        ShapeSpec spec = _specs.TryGetValue(editing, out ShapeSpec? known)
-            ? known
-            : new ShapeSpec(editing.Shape, LayoutRow.FrameMm, LayoutRow.FrameMm, new ShapeDetails());
+    // ---- the editor ----
 
-        EditorTitle.Text = editing.Name;
-        NameBox.Text = editing.Name;
-        NailShapePanel.SetSpec(spec);
-        NailCountBox.Value = editing.Count;
-        NailDiameterBox.Value = editing.DiameterMm;
-        NailTable.ItemsSource = editing.Nails;
-        NoNailsText.Visibility = editing.Nails.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    // Shows a layout of the project, or a new one (null: a name, a support to choose and no nails).
+    private void OpenEditor(LayoutInfo? layout)
+    {
+        CloseNails();
+        _editorOpen = true;
+        _editing = layout;
+        int token = ++_openToken;
+
+        IReadOnlyList<FrameInfo> supports = _frames.Where(frame => !frame.Is3D).ToList();
+        FrameBox.ItemsSource = supports;
+        FrameBox.SelectedItem = layout == null ? supports.FirstOrDefault() : supports.FirstOrDefault(frame => frame.Id == layout.Frame);
+
+        string name = layout?.Name ?? NewLayoutName;
+        EditorTitle.Text = name;
+        NameBox.Text = name;
+        LayoutParams shown = layout == null
+            ? new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false)
+            : _store.ParamsOf(layout.Id);
+        NailDiameterBox.Value = shown.NailDiameterMm;
+        MinDistanceBox.Text = shown.MinDistanceMm.ToString("R", CultureInfo.InvariantCulture);
         SaveButton.Content = layout == null ? "Add to project" : "Save";
-        OutlineFileText.Text = NoFile;
-        NailsFileText.Text = NoFile;
-        UpdateFreeSilhouette();
+        ShowCount(layout?.NailCount ?? 0);
+        NailTable.ItemsSource = null;
+        NoNailsText.Visibility = Visibility.Collapsed;
         RedrawPreview();
         ShowEditor();
+        ApplyState();
+
+        if (layout == null)
+        {
+            _nails = NailSet.Empty();
+            AttachNails(_nails);
+            _loading = Task.CompletedTask;
+        }
+        else
+        {
+            _loading = LoadNailsAsync(layout, token);
+        }
+    }
+
+    // The nails of the layout, read in ranges from the reader (or from what this session staged) off the UI thread.
+    private async Task LoadNailsAsync(LayoutInfo layout, int token)
+    {
+        NailSet? set = await _store.OpenNailsAsync(layout.Id);
+        if (token != _openToken)
+        {
+            set?.Dispose(); // another layout was opened, or the editor closed, meanwhile
+            return;
+        }
+        if (set == null)
+        {
+            Notice.Error("Reading the nails of the layout \"" + layout.Name + "\"",
+                "The nails could not be read.", "The layout was not changed.", "Open the layout again, or reopen the project.");
+            return;
+        }
+        _nails = set;
+        AttachNails(set);
+    }
+
+    private void AttachNails(NailSet set)
+    {
+        set.Edited += Nails_Edited;
+        RebuildTable();
+        ShowCount(set.Count);
+        RedrawPreview();
+    }
+
+    // The table follows the draft: a new source after nails were added or removed (a moved or relabelled nail is
+    // already shown by its row).
+    private void RebuildTable()
+    {
+        BlockSource<NailEditRow>? old = _source;
+        _source = null;
+        if (_nails == null)
+        {
+            NailTable.ItemsSource = null;
+            old?.Dispose();
+            return;
+        }
+        NailSet set = _nails;
+        bool editable = !Session.IsReadOnly;
+        string editHelp = ReadOnly.Reason(Session) ?? string.Empty;
+        _rowsEditable = editable;
+        _source = new BlockSource<NailEditRow>(set.Count, BlockSource<NailEditRow>.DefaultBlockSize,
+            (first, count) => set.ReadRows(first, count, editable, editHelp), NailEditRow.Placeholder);
+        NailTable.ItemsSource = _source;
+        old?.Dispose();
+        NoNailsText.Visibility = set.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Nails_Edited(object? sender, EventArgs e) => RedrawPreview();
+
+    // Closes the editor and frees the draft (the nails are in unmanaged memory).
+    private void CloseNails()
+    {
+        _openToken++;
+        if (_nails != null)
+            _nails.Edited -= Nails_Edited;
+        NailTable.ItemsSource = null;
+        _source?.Dispose();
+        _source = null;
+        _nails?.Dispose();
+        _nails = null;
     }
 
     // The list is the first view; the editor replaces it, with its bar fixed under the title.
     private void ShowList()
     {
+        CloseNails();
+        _editorOpen = false;
+        _editing = null;
         EditorBar.Visibility = Visibility.Collapsed;
         ListPanel.Visibility = Visibility.Visible;
         EditorPanel.Visibility = Visibility.Collapsed;
+        _populating = true;
+        LayoutList.SelectedItem = null;
+        _populating = false;
+        ApplyState();
     }
 
     private void ShowEditor()
@@ -128,296 +352,393 @@ public sealed partial class LayoutsPage : Page
         EditorPanel.Visibility = Visibility.Visible;
     }
 
-    // The slider and the field show the same number of nails. The slider stops at its ends; the field goes further.
-    private void NailCountSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    // The number of nails is the number of rows of the table: both controls only show it.
+    private void ShowCount(long count)
     {
-        if (_syncingCount || NailCountBox == null)
+        NailCountBox.Value = count;
+        NailCountSlider.Value = Math.Clamp(count, NailCountSlider.Minimum, NailCountSlider.Maximum);
+    }
+
+    private FrameInfo? CurrentFrame() => FrameBox.SelectedItem as FrameInfo;
+
+    // ---- nails ----
+
+    // A new nail at the first point of the outline of the support (a boundary nail inside the support by
+    // construction), else at its centre; the position is then edited in the table.
+    private async void AddNail_Click(object sender, RoutedEventArgs e)
+    {
+        await _loading;
+        if (_nails == null || Session.IsReadOnly)
             return;
-        _syncingCount = true;
-        NailCountBox.Value = Math.Round(e.NewValue);
-        _syncingCount = false;
-    }
-
-    private void NailCountBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
-    {
-        if (_syncingCount || NailCountSlider == null || double.IsNaN(args.NewValue))
-            return;
-        _syncingCount = true;
-        NailCountSlider.Value = Math.Clamp(args.NewValue, NailCountSlider.Minimum, NailCountSlider.Maximum);
-        _syncingCount = false;
-    }
-
-    private int NailCount()
-    {
-        return double.IsNaN(NailCountBox.Value) ? 200 : (int)Math.Round(NailCountBox.Value);
-    }
-
-    private double DiameterValue()
-    {
-        return double.IsNaN(NailDiameterBox.Value) ? DefaultDiameter : NailDiameterBox.Value;
-    }
-
-    // The panel changed (shape or details): the preview of the nail path follows it.
-    private void NailShape_SpecChanged(object sender, EventArgs e)
-    {
-        UpdateFreeSilhouette();
-        RedrawPreview();
-    }
-
-    // The outline and the nails of a free silhouette come from files: their placeholders show only for that shape.
-    private void UpdateFreeSilhouette()
-    {
-        if (FreeSilhouettePanel == null || NailShapePanel == null)
-            return;
-        FreeSilhouettePanel.Visibility = NailShapePanel.Shape == FreeSilhouette ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    // The files are only named here: the prototype reads no file.
-    private void ChooseOutline_Click(object sender, RoutedEventArgs e) => OutlineFileText.Text = "sample-outline.svg";
-
-    private void ChooseNails_Click(object sender, RoutedEventArgs e) => NailsFileText.Text = "sample-nails.csv";
-
-    // A nail value changed in the table: the preview follows it.
-    private void Nail_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
-    {
-        RedrawPreview();
-    }
-
-    // Saves the layout: a new one joins the list, an existing one is replaced by a row with the new values. Its nails
-    // and zones are the ones edited in place.
-    private void SaveLayout_Click(object sender, RoutedEventArgs e)
-    {
-        if (_editing is not LayoutRow editing)
-            return;
-        string name = string.IsNullOrWhiteSpace(NameBox.Text) ? "New layout" : NameBox.Text.Trim();
-        LayoutRow saved = new LayoutRow(name, NailShapePanel.Shape, NailCount(), editing.Placement, DiameterValue(),
-            editing.Zones, editing.Nails);
-
-        int index = IndexOfRow(editing);
-        _specs.Remove(editing);
-        _specs[saved] = NailShapePanel.Spec;
-        if (index < 0)
-            SampleData.LayoutRows.Add(saved);
-        else
-            SampleData.LayoutRows[index] = saved;
-        _editing = saved;
-
-        ProjectState.MarkDirty();
-        ShowList();
-    }
-
-    // Removes the layout selected in the list, after the confirmation of the results computed from it.
-    private async void RemoveLayout_Click(object sender, RoutedEventArgs e)
-    {
-        if (LayoutList.SelectedItem is not LayoutRow layout)
-            return;
-        bool accepted = await ProjectState.ConfirmDependentResultsAsync(XamlRoot,
-            "Removing the layout \"" + layout.Name + "\"", DependentResults(layout));
-        if (!accepted)
-            return;
-
-        // The list may have changed while the dialog was open.
-        int index = IndexOfRow(layout);
-        if (index < 0)
-            return;
-        SampleData.LayoutRows.RemoveAt(index);
-        _specs.Remove(layout);
-        ProjectState.MarkDirty();
-    }
-
-    // The results computed from a layout. SampleData links no result to a layout, so none depends on it.
-    private static int DependentResults(LayoutRow layout) => 0;
-
-    private static int IndexOfRow(LayoutRow row)
-    {
-        for (int i = 0; i < SampleData.LayoutRows.Count; i++)
-        {
-            if (ReferenceEquals(SampleData.LayoutRows[i], row))
-                return i;
-        }
-        return -1;
-    }
-
-    private void AddNail_Click(object sender, RoutedEventArgs e)
-    {
-        if (_editing is not LayoutRow layout)
-            return;
-        int id = layout.Nails.Count == 0 ? 1 : layout.Nails.Max(nail => nail.Id) + 1;
-        layout.Nails.Add(new NailEntry(id, 0, 0, string.Empty));
-        NoNailsText.Visibility = Visibility.Collapsed;
-        RedrawPreview();
+        FrameInfo? frame = CurrentFrame();
+        bool onOutline = frame != null && frame.Outline.Length >= 2;
+        double diameter = double.IsNaN(NailDiameterBox.Value) ? LayoutStore.DefaultNailDiameterMm : NailDiameterBox.Value;
+        _nails.Add(_nails.NextId(), onOutline ? frame!.Outline[0] : 0, onOutline ? frame!.Outline[1] : 0, diameter,
+                   onOutline ? 1u : 3u); // 1 boundary, 3 interior (loomora_nail.kind)
+        RebuildTable();
+        ShowCount(_nails.Count);
     }
 
     private void RemoveNail_Click(object sender, RoutedEventArgs e)
     {
-        if (_editing is not LayoutRow layout || (sender as FrameworkElement)?.DataContext is not NailEntry nail)
+        if (_nails == null || (sender as FrameworkElement)?.DataContext is not NailEditRow row || !row.IsEditable)
             return;
-        layout.Nails.Remove(nail);
-        NoNailsText.Visibility = layout.Nails.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        RedrawPreview();
-    }
-
-    // Import of a table: a file (named only), its format, and the column of the sample file that gives each field.
-    private async void ImportTable_Click(object sender, RoutedEventArgs e)
-    {
-        ComboBox format = Choice("Format", TableFormats, 0);
-        TextBlock fileName = new TextBlock { Text = NoFile };
-        List<ComboBox> columns = new List<ComboBox>();
-        for (int i = 0; i < TableFields.Length; i++)
-            columns.Add(Choice(TableFields[i], new[] { NotMapped }.Concat(SampleHeader), i + 1));
-
-        StackPanel content = new StackPanel { Spacing = 16 };
-        content.Children.Add(Hint("Prototype: the file is only named, not read. The sample rows are added on import."));
-        content.Children.Add(FilePicker("Choose table file…", () => "sample-nails." + TableExtensions[format.SelectedIndex], fileName));
-        content.Children.Add(format);
-        content.Children.Add(Hint("Sample file: " + string.Join(", ", SampleHeader) + " (" + SampleRows.Length + " rows)."));
-        foreach (ComboBox column in columns)
-            content.Children.Add(column);
-
-        if (!await Confirm("Import table", content, "Import"))
-            return;
-
-        int[] mapped = columns.Select(box => box.SelectedIndex - 1).ToArray();
-        List<(int? Id, double X, double Y, string Label)> rows = new List<(int? Id, double X, double Y, string Label)>();
-        foreach (string[] row in SampleRows)
+        if (_nails.Remove(row))
         {
-            int? id = null;
-            if (int.TryParse(Cell(row, mapped[0]), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
-                id = parsed;
-            double.TryParse(Cell(row, mapped[1]), NumberStyles.Float, CultureInfo.InvariantCulture, out double x);
-            double.TryParse(Cell(row, mapped[2]), NumberStyles.Float, CultureInfo.InvariantCulture, out double y);
-            rows.Add((id, x, y, Cell(row, mapped[3])));
+            RebuildTable();
+            ShowCount(_nails.Count);
         }
-        AddNails(rows);
     }
 
-    // Import of a vector image: a file (named only), its format, and the mode that places the nails.
-    private async void ImportVector_Click(object sender, RoutedEventArgs e)
+    // ---- save ----
+
+    // Adds the layout to the project, or saves the changes of an existing one. A change that removes results asks
+    // first; Cancel leaves the editor open with what was typed.
+    private async void SaveLayout_Click(object sender, RoutedEventArgs e)
     {
-        ComboBox format = Choice("Format", VectorFormats, 0);
-        TextBlock fileName = new TextBlock { Text = NoFile };
-        RadioButtons mode = new RadioButtons { Header = "Mode", SelectedIndex = 0 };
-        AutomationProperties.SetName(mode, "Mode");
-        mode.Items.Add("Contour: nails along the outline");
-        mode.Items.Add("Drilling points: one nail per point");
-
-        StackPanel content = new StackPanel { Spacing = 16 };
-        content.Children.Add(Hint("Prototype: the file is only named, not read. Sample nails are added on import."));
-        content.Children.Add(FilePicker("Choose vector file…", () => "sample-outline." + VectorExtensions[format.SelectedIndex], fileName));
-        content.Children.Add(format);
-        content.Children.Add(mode);
-
-        if (!await Confirm("Import vector image", content, "Import"))
+        if (_busy)
             return;
-
-        List<(int? Id, double X, double Y, string Label)> nails = mode.SelectedIndex == 0
-            ? ContourNails()
-            : SamplePoints.Select(point => ((int?)null, point.X, point.Y, string.Empty)).ToList();
-        AddNails(nails);
-    }
-
-    // Twelve nails on the outline of the sample shape, a circle of 80 mm radius centred in the frame.
-    private static List<(int? Id, double X, double Y, string Label)> ContourNails()
-    {
-        List<(int? Id, double X, double Y, string Label)> nails = new List<(int? Id, double X, double Y, string Label)>();
-        for (int i = 0; i < 12; i++)
+        _busy = true;
+        try
         {
-            double angle = 2 * Math.PI * i / 12;
-            nails.Add(((int?)null, Math.Round(100 + 80 * Math.Cos(angle), 1), Math.Round(100 + 80 * Math.Sin(angle), 1), string.Empty));
-        }
-        return nails;
-    }
-
-    // Adds nails to the table. An id of the file is kept when no nail has it yet; otherwise the next free id is taken.
-    private void AddNails(IEnumerable<(int? Id, double X, double Y, string Label)> nails)
-    {
-        if (_editing is not LayoutRow editing)
-            return;
-        HashSet<int> used = new HashSet<int>(editing.Nails.Select(nail => nail.Id));
-        int next = used.Count == 0 ? 1 : used.Max() + 1;
-        foreach ((int? wanted, double x, double y, string label) in nails)
-        {
-            int id;
-            if (wanted is int number && used.Add(number))
+            await _loading;
+            if (_nails == null)
+                return;
+            if (!TryNumber(MinDistanceBox.Text, out double minDistance))
             {
-                id = number;
+                Notice.Error("Saving the layout", "The minimum distance (mm) must be a number.",
+                             "The layout was not changed.", "Type a number, then save again.");
+                return;
             }
-            else
+            double diameter = NailDiameterBox.Value;
+            if (double.IsNaN(diameter))
             {
-                while (used.Contains(next))
-                    next++;
-                used.Add(next);
-                id = next++;
+                Notice.Error("Saving the layout", "The nail diameter (mm) must be a number.",
+                             "The layout was not changed.", "Type a number, then save again.");
+                return;
             }
-            editing.Nails.Add(new NailEntry(id, x, y, label));
+            FrameInfo? frame = CurrentFrame();
+            if (_editing == null && frame == null)
+            {
+                Notice.Error("Adding the layout", "No support is chosen.", "The layout was not added.",
+                             "Choose the support of the layout, then save again.");
+                return;
+            }
+            string name = _editing == null && string.IsNullOrWhiteSpace(NameBox.Text) ? NewLayoutName : NameBox.Text;
+            var edit = new LayoutEdit(_editing, _editing?.Frame ?? frame!.Id, name, _nails, minDistance, diameter);
+            SessionResult result = await _store.SaveAsync(XamlRoot, edit);
+            if (result.Cancelled)
+                return;
+            if (!result.Succeeded)
+            {
+                ReportFailure(_editing == null ? "Adding the layout" : "Saving the layout", result,
+                              "Correct the value the message names, then save again.");
+                Reload();
+                return;
+            }
         }
-        NoNailsText.Visibility = editing.Nails.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        RedrawPreview();
-    }
-
-    private async Task<bool> Confirm(string title, UIElement content, string primary)
-    {
-        ContentDialog dialog = new ContentDialog
+        finally
         {
-            XamlRoot = XamlRoot,
-            Title = title,
-            Content = content,
-            PrimaryButtonText = primary,
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+            _busy = false;
+        }
+        ShowList();
+        Reload();
     }
 
-    private static ComboBox Choice(string header, IEnumerable<string> items, int selected)
+    // ---- import ----
+
+    private void ImportTable_Click(object sender, RoutedEventArgs e) => _ = ImportAsync(false);
+
+    private void ImportVector_Click(object sender, RoutedEventArgs e) => _ = ImportAsync(true);
+
+    // Picks a nail table (CSV, TSV, JSON, SVG or DXF; a vector image is an SVG or a DXF), checks it and adds its
+    // nails as a new layout of the chosen support. The dialog stays open on an error and lists every error with its
+    // line and its reason: nothing is imported unless the whole file is valid.
+    private async Task ImportAsync(bool vector)
     {
-        ComboBox box = new ComboBox { Header = header, MinWidth = 240, HorizontalAlignment = HorizontalAlignment.Left };
-        AutomationProperties.SetName(box, header);
-        foreach (string item in items)
-            box.Items.Add(item);
-        box.SelectedIndex = selected;
-        return box;
+        List<FrameInfo> supports = _frames.Where(frame => !frame.Is3D).ToList();
+        if (_busy || supports.Count == 0 || Session.IsReadOnly)
+            return;
+        _busy = true;
+        try
+        {
+            ComboBox frameBox = new ComboBox { Header = "Support", MinWidth = 240, ItemsSource = supports, SelectedIndex = 0 };
+            AutomationProperties.SetName(frameBox, "Support of the imported layout");
+            AutomationProperties.SetAutomationId(frameBox, "layouts.import-frame-combo");
+            TextBlock fileText = new TextBlock { Text = NoFile };
+            AutomationProperties.SetAutomationId(fileText, "layouts.import-file-text");
+            string chooseText = vector ? "Choose vector file…" : "Choose table file…";
+            Button choose = new Button { Content = chooseText };
+            AutomationProperties.SetName(choose, chooseText);
+            AutomationProperties.SetAutomationId(choose, "layouts.import-file-button");
+            TextBlock summary = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+            AutomationProperties.SetAutomationId(summary, "layouts.import-summary-text");
+            StackPanel issues = new StackPanel { Spacing = 4 };
+            AutomationProperties.SetAutomationId(issues, "layouts.import-issues-list");
+            AutomationProperties.SetName(issues, "Errors of the file");
+
+            string? path = null;
+            choose.Click += async (s, a) =>
+            {
+                nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
+                string[] types = vector ? new[] { ".svg", ".dxf" } : new[] { ".csv", ".tsv", ".json", ".svg", ".dxf" };
+                string? picked = await Pickers.PickOpenFileAsync(handle, types);
+                if (picked == null)
+                    return;
+                path = picked;
+                fileText.Text = Path.GetFileName(picked);
+                summary.Visibility = Visibility.Collapsed;
+                issues.Children.Clear();
+            };
+
+            StackPanel content = new StackPanel { Spacing = 16 };
+            content.Children.Add(new TextBlock
+            {
+                Text = vector
+                    ? "Each circle of an SVG file or point of a DXF file becomes a nail. Units are millimetres."
+                    : "A CSV or TSV table needs a header with x and y (id, label, diameter and kind are optional). JSON, SVG and DXF files are read too. Units are millimetres.",
+                TextWrapping = TextWrapping.Wrap,
+                Opacity = 0.7,
+            });
+            content.Children.Add(frameBox);
+            StackPanel file = new StackPanel { Spacing = 8 };
+            file.Children.Add(choose);
+            file.Children.Add(fileText);
+            content.Children.Add(file);
+            content.Children.Add(summary);
+            content.Children.Add(new ScrollViewer { MaxHeight = 220, Content = issues });
+
+            ContentDialog dialog = new ContentDialog
+            {
+                XamlRoot = XamlRoot,
+                Title = vector ? "Import vector image" : "Import table",
+                Content = content,
+                PrimaryButtonText = "Import",
+                CloseButtonText = "Cancel",
+                DefaultButton = ContentDialogButton.Primary,
+            };
+            dialog.Opened += (s, a) =>
+            {
+                UnsavedPrompt.Name(dialog, "PrimaryButton", "layouts.import-confirm-button", "Import");
+                UnsavedPrompt.Name(dialog, "CloseButton", "layouts.import-cancel-button", "Cancel");
+            };
+
+            ImportOutcome? imported = null;
+            FrameInfo? target = null;
+            dialog.PrimaryButtonClick += async (s, args) =>
+            {
+                ContentDialogButtonClickDeferral deferral = args.GetDeferral();
+                try
+                {
+                    args.Cancel = true; // the dialog closes only when the file was read without an error
+                    issues.Children.Clear();
+                    if (path == null || frameBox.SelectedItem is not FrameInfo frame)
+                    {
+                        ShowSummary(summary, "Choose a file first.");
+                        return;
+                    }
+                    int format = LayoutStore.FormatOf(path);
+                    if (format == 0)
+                    {
+                        ShowSummary(summary, "This file type cannot be imported. Choose a CSV, TSV, JSON, SVG or DXF file.");
+                        return;
+                    }
+                    ShowSummary(summary, "Reading the file…");
+                    ImportOutcome outcome = await _store.ImportAsync(path, format, frame, LayoutStore.DefaultMinDistanceMm);
+                    if (!outcome.Succeeded)
+                    {
+                        int errors = outcome.Issues.Count(issue => issue.IsError);
+                        ShowSummary(summary, (errors > 0
+                            ? errors + (errors == 1 ? " error" : " errors") + " in the file. "
+                            : outcome.Reason + " ") + "Nothing was imported. Correct the file, choose it again, then import.");
+                        foreach (SessionIssue issue in outcome.Issues.Where(issue => issue.IsError))
+                            issues.Children.Add(new TextBlock { Text = issue.Message, TextWrapping = TextWrapping.Wrap });
+                        Notice.Error("Importing \"" + Path.GetFileName(path) + "\"", outcome.Reason,
+                                     "Nothing was imported and the project was not changed.", "Correct the file, then import it again.");
+                        return;
+                    }
+                    imported = outcome;
+                    target = frame;
+                    args.Cancel = false;
+                }
+                finally
+                {
+                    deferral.Complete();
+                }
+            };
+
+            ContentDialogResult answer = await dialog.ShowAsync();
+            if (answer != ContentDialogResult.Primary || imported?.Nails == null || target == null || path == null)
+            {
+                imported?.Nails?.Dispose();
+                return;
+            }
+            await AddImportedAsync(imported, target, Path.GetFileNameWithoutExtension(path));
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
-    // A file placeholder: the button names a sample file, and the text beside it shows the name. No file is read.
-    private static StackPanel FilePicker(string buttonText, Func<string> sampleName, TextBlock nameText)
+    private static void ShowSummary(TextBlock summary, string text)
     {
-        Button choose = new Button { Content = buttonText };
-        AutomationProperties.SetName(choose, buttonText);
-        choose.Click += (sender, args) => nameText.Text = sampleName();
-        StackPanel panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(choose);
-        panel.Children.Add(nameText);
-        return panel;
+        summary.Text = text;
+        summary.Visibility = Visibility.Visible;
     }
 
-    private static TextBlock Hint(string text)
+    // Adds the nails of a valid import as a layout named after the file; the warnings of the check are shown.
+    private async Task AddImportedAsync(ImportOutcome imported, FrameInfo frame, string name)
     {
-        return new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Opacity = 0.7 };
+        NailSet nails = imported.Nails!;
+        try
+        {
+            int count = nails.Count;
+            var edit = new LayoutEdit(null, frame.Id, name, nails, LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm);
+            SessionResult result = await _store.SaveAsync(XamlRoot, edit);
+            if (!result.Succeeded)
+            {
+                if (!result.Cancelled)
+                    ReportFailure("Importing \"" + name + "\"", result, "Correct the file, then import it again.");
+                return;
+            }
+            int warnings = imported.Issues.Count(issue => !issue.IsError);
+            string message = "Imported " + count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " nail" : " nails") +
+                " into the new layout \"" + name + "\"" +
+                (warnings == 0 ? "." : " with " + warnings + (warnings == 1 ? " warning: " : " warnings: ") +
+                 string.Join(" ", imported.Issues.Where(issue => !issue.IsError).Take(3).Select(issue => issue.Message)));
+            Reload();
+            ShowStatus(InfoBarSeverity.Success, message, false);
+            ShellWindow.Current?.Notify(message);
+        }
+        finally
+        {
+            nails.Dispose();
+        }
     }
 
-    private static string Cell(string[] row, int column)
+    // ---- messages ----
+
+    private static void ReportFailure(string operation, SessionResult result, string nextStep)
     {
-        return column >= 0 && column < row.Length ? row[column] : string.Empty;
+        string step = result.Code == ProjectSession.ErrRefused
+            ? "Wait for the other operation to finish, then try again."
+            : nextStep;
+        Notice.Error(operation, result.Reason, result.Unchanged, step);
     }
 
-    // Draws the nail path (dashed) and the nails on it, in the 200 × 200 mm frame. The support is not drawn here.
-    // The path takes the details of the panel: a regular polygon has the number of sides the panel gives.
+    // A number typed in the page: the invariant form first, then the form of the current culture.
+    private static bool TryNumber(string text, out double value) =>
+        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) ||
+        double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value);
+
+    // ---- the drawings ----
+
+    // The outline of the support of the layout (dashed) and its nails on it, in a square of PreviewSize px. At most
+    // PreviewDots nails are drawn, evenly spread.
     private void RedrawPreview()
     {
-        if (PreviewPath == null || NailShapePanel == null || PreviewNails == null || PreviewHint == null)
+        if (PreviewPath == null || PreviewNails == null || PreviewHint == null)
             return;
+        FrameInfo? frame = CurrentFrame();
+        double scale = Fit(frame, PreviewSize - 8);
+        double centre = PreviewSize / 2;
 
-        ShapeSpec spec = NailShapePanel.Spec;
-        ObservableCollection<NailEntry> nails = _editing?.Nails ?? new ObservableCollection<NailEntry>();
-        PointCollection? path = ShapeOutline.Points(spec.Shape, LayoutRow.FrameMm, LayoutRow.FrameMm, PreviewSize, spec.Details);
-        PreviewPath.Points = path ?? new PointCollection();
-        PreviewNails.Data = Previews.NailDots(LayoutRow.FrameMm, LayoutRow.FrameMm, nails, PreviewSize);
+        PreviewPath.Points = OutlinePoints(frame, scale, centre);
+        GeometryGroup dots = new GeometryGroup();
+        if (_nails != null)
+            foreach ((double x, double y) in _nails.Sample(PreviewDots))
+                dots.Children.Add(new EllipseGeometry { Center = new Point(centre + x * scale, centre + y * scale), RadiusX = 1.5, RadiusY = 1.5 });
+        PreviewNails.Data = dots;
 
-        PreviewHint.Text = path == null
-            ? "No preview for a free silhouette: it is imported from an SVG file."
-            : nails.Count == 0
+        long count = _nails?.Count ?? _editing?.NailCount ?? 0;
+        PreviewHint.Text = frame == null
+            ? "Choose a support to see its outline."
+            : count == 0
                 ? "No nails yet. Add nails in the table, or import them."
-                : nails.Count + " nails in the 200 × 200 mm frame.";
+                : count + " nails in the " + frame.WidthMm.ToString("0.##", CultureInfo.InvariantCulture) + " × " +
+                  frame.HeightMm.ToString("0.##", CultureInfo.InvariantCulture) + " mm support.";
     }
+
+    // The scale (px per mm) that fits the support in a square of `size` px.
+    private static double Fit(FrameInfo? frame, double size)
+    {
+        double extent = frame == null ? 200 : Math.Max(frame.WidthMm, frame.HeightMm);
+        if (extent <= 0 && frame != null)
+            extent = Math.Max(Extent(frame.Outline, 0), Extent(frame.Outline, 1));
+        if (extent <= 0)
+            extent = 200;
+        return size / extent;
+    }
+
+    private static double Extent(double[] outline, int axis)
+    {
+        if (outline.Length < 2)
+            return 0;
+        double min = double.MaxValue;
+        double max = double.MinValue;
+        for (int i = axis; i < outline.Length; i += 2)
+        {
+            min = Math.Min(min, outline[i]);
+            max = Math.Max(max, outline[i]);
+        }
+        return max - min;
+    }
+
+    // The outline (or, when the support has none, its rectangle) as points of a square of PreviewSize px.
+    private static PointCollection OutlinePoints(FrameInfo? frame, double scale, double centre)
+    {
+        var points = new PointCollection();
+        if (frame == null)
+            return points;
+        if (frame.Outline.Length >= 6)
+        {
+            for (int i = 0; i + 1 < frame.Outline.Length; i += 2)
+                points.Add(new Point(centre + frame.Outline[i] * scale, centre + frame.Outline[i + 1] * scale));
+            return points;
+        }
+        double w = frame.WidthMm / 2 * scale;
+        double h = frame.HeightMm / 2 * scale;
+        points.Add(new Point(centre - w, centre - h));
+        points.Add(new Point(centre + w, centre - h));
+        points.Add(new Point(centre + w, centre + h));
+        points.Add(new Point(centre - w, centre + h));
+        return points;
+    }
+
+    // The thumbnail of a layout in the list: the outline of its support in 48 px.
+    private static Geometry? Thumbnail(FrameInfo? frame)
+    {
+        if (frame == null)
+            return null;
+        double scale = Fit(frame, ThumbnailSize - 4);
+        PointCollection points = OutlinePoints(frame, scale, ThumbnailSize / 2);
+        if (points.Count < 3)
+            return null;
+        PathFigure figure = new PathFigure { StartPoint = points[0], IsClosed = true, IsFilled = true };
+        for (int i = 1; i < points.Count; i++)
+            figure.Segments.Add(new LineSegment { Point = points[i] });
+        return new PathGeometry { Figures = new PathFigureCollection { figure } };
+    }
+}
+
+// A layout as the list shows it: its name, "3D, planned" for a layout of a 3D support (nothing for the others), and
+// the outline of its support. ToString is the name, which is what assistive technology reads for the row.
+internal sealed class LayoutListRow
+{
+    internal LayoutListRow(LayoutInfo info, Geometry? thumbnail)
+    {
+        Info = info;
+        Thumbnail = thumbnail;
+    }
+
+    public LayoutInfo Info { get; }
+
+    public string Name => Info.Name;
+
+    public string Summary => Info.Is3D ? "3D, planned" : string.Empty;
+
+    public Geometry? Thumbnail { get; }
+
+    public override string ToString() => Name;
 }
