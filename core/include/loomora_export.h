@@ -1,7 +1,8 @@
-/* Loomora backend: public C API, export functions of the functional UI (spec 004): the PDF template for now;
-   the instructions and the machine files are added by their own tasks.
+/* Loomora backend: public C API, export functions of the functional UI (spec 004): the PDF template and the
+   manual instructions for now; the machine files are added by their own task.
    Included at the end of loomora.h; do not include it first (it relies on LOOMORA_API, the LOOMORA_ERR_*
-   codes, loomora_nail, loomora_sink_fn and loomora_progress_fn defined there). Valid as C89 and C++98.
+   codes, loomora_project, loomora_nail, loomora_sink_fn and loomora_progress_fn defined there). Valid as C89
+   and C++98.
 
    The exports write to a caller's sink: the bytes come in order, in pieces, and their concatenation is the
    whole document. A sink or progress callback that returns non-zero cancels the export with
@@ -43,6 +44,29 @@ typedef struct {
 LOOMORA_API int32_t loomora_export_pdf_template(const loomora_pdf_template_options *options,
                                                 const loomora_nail *nails, size_t count,
                                                 loomora_sink_fn sink, void *user,
+                                                loomora_progress_fn cb);
+
+/* Formats of loomora_export_instructions. The text list has one line per step:
+   step=1 nail=12 label=L12 spool=2 dir=CW type=start level=0. The CSV list is RFC 4180 (CRLF) with the header
+   step,nail,label,spool,dir,type,level and one row per step. The sheet is an illustrated PDF 1.4 document. */
+#define LOOMORA_INSTRUCTIONS_TEXT_LIST 1
+#define LOOMORA_INSTRUCTIONS_CSV_LIST 2
+#define LOOMORA_INSTRUCTIONS_SHEET 3
+
+/* Writes the manual instructions of result `result` of the open project `p`, in the format given: the text list,
+   the CSV list or the illustrated data sheet. `options_json` is a JSON object ("{}" gives the defaults; NULL is
+   refused). Its member "safety_margin_percent" (a number from 0 to 100, default 10) is the margin added to the
+   string length of each spool on the data sheet; other members are ignored. A label is written as stored; in the
+   text list "label=-" means that the nail has none. The lists are streamed in blocks of steps: `cb` (may be NULL)
+   is called after each block with done = steps written and total = steps in all. The data sheet is built before
+   its first byte, and `cb` is called after each page with done = pages written and total = pages in all.
+   Returns 0; LOOMORA_ERR_INVALID for a NULL project, options or sink, an unknown format, options that are not a
+   JSON object or a margin out of range, or a data sheet of more than 10,000 pages; LOOMORA_ERR_NOT_FOUND for an
+   unknown result; LOOMORA_ERR_CORRUPT when the stored sequence refers to a spool or a nail the result does not
+   have; LOOMORA_ERR_CANCELLED when the sink or the callback returns non-zero; LOOMORA_ERR_NO_MEMORY;
+   LOOMORA_ERR_INTERNAL otherwise. The bytes already handed to the sink are not taken back. */
+LOOMORA_API int32_t loomora_export_instructions(const loomora_project *p, uint32_t result, int32_t format,
+                                                const char *options_json, loomora_sink_fn sink, void *user,
                                                 loomora_progress_fn cb);
 
 #ifdef __cplusplus

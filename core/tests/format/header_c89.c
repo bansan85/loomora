@@ -139,6 +139,11 @@ int loomora_header_c89_check(void) {
         loomora_nail_list_read(0, 0, 1, nails_out) != LOOMORA_ERR_INVALID ||
         loomora_nail_list_label(0, 0, 0, 0) != LOOMORA_ERR_INVALID)
         return 25;
+    /* The instructions export (spec 004, T074): declared and callable as C89; a NULL project is
+       LOOMORA_ERR_INVALID. */
+    if (loomora_export_instructions(0, 0, LOOMORA_INSTRUCTIONS_TEXT_LIST, "{}", 0, 0, 0) !=
+        LOOMORA_ERR_INVALID)
+        return 26;
     loomora_nail_list_free(0);
     loomora_project_close(0);
     loomora_report_free(0);

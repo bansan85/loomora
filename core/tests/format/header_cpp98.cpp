@@ -67,5 +67,10 @@ extern "C" int loomora_header_cpp98_check(void) {
         return 15;
     if (loomora_nail_list_count(0) != LOOMORA_ERR_INVALID)
         return 16;
+    // The instructions export (spec 004, T074): declared and callable as C++98; a NULL project is
+    // LOOMORA_ERR_INVALID.
+    if (loomora_export_instructions(0, 0, LOOMORA_INSTRUCTIONS_TEXT_LIST, "{}", sink, 0, progress) !=
+        LOOMORA_ERR_INVALID)
+        return 17;
     return loomora_abi_version() == 1u ? 0 : 4;
 }
