@@ -1412,12 +1412,22 @@ def winui_package_versions(assets):
     return libraries, packs
 
 
-def publish_winui(tf_short, tf, arch, rid, dll, build_root):
-    out = build_root / "windows-modern" / ("%s-%s" % (tf_short, arch))
+# The test-double build (T101): the same sources with the symbol LOOMORA_UI_TEST_DOUBLE (the lossy double of the
+# UI battery, the fallback switches), published to its own folder and never zipped or recorded as a deliverable.
+# tools/check_ui_double.py proves that the default build holds none of it.
+WINUI_TEST_DOUBLE_FOLDER = "windows-modern-testdouble"
+WINUI_TEST_DOUBLE_TARGET = "net10"
+WINUI_TEST_DOUBLE_ARCH = "x64"
+
+
+def publish_winui(tf_short, tf, arch, rid, dll, build_root, test_double=False):
+    out = build_root / (WINUI_TEST_DOUBLE_FOLDER if test_double else "windows-modern") / ("%s-%s" % (tf_short, arch))
     if out.exists():
         shutil.rmtree(str(out))
     cmd = ["dotnet", "publish", str(WINUI_PROJECT), "-c", "Release", "-f", tf, "-r", rid,
            "-p:Platform=" + arch, "-p:LoomoraDll=" + str(dll), "-o", str(out), "--nologo"]
+    if test_double:
+        cmd.append("-p:LoomoraUiTestDouble=true")
     res = subprocess.run(cmd, cwd=str(WINUI_DIR))
     if res.returncode != 0:
         sys.exit("dotnet publish failed (%d): %s" % (res.returncode, " ".join(cmd)))
@@ -1433,6 +1443,11 @@ def publish_winui(tf_short, tf, arch, rid, dll, build_root):
             sys.exit("%s of %s has machine type 0x%04X, expected 0x%04X (%s)"
                      % (native, out, found, machine, arch))
     facts = folder_facts(out)
+    if test_double:
+        print("%s %s test double: published folder %d files, %d bytes in %s (not zipped, no record)"
+              % (tf_short, arch, facts["files"], facts["bytes"], out))
+        facts.update(folder=out, tf=tf, arch=arch)
+        return facts
     archive = common.ROOT / "out" / "windows-modern" / ("loomora-winui-%s-%s.zip" % (tf_short, arch))
     zip_folder(out, archive)
     facts.update(folder=out, archive=archive, zip_bytes=archive.stat().st_size,
@@ -1455,6 +1470,13 @@ def run_windows_modern(args):
     print("Visual Studio: %s; MSVC toolset %s (cl.exe %s); .NET SDK %s (ui/modern/windows-winui3/"
           "global.json)" % (vs_path, msvc.name, msvc_version, dotnet_version))
     build_root = Path(os.environ.get("LOOMORA_BUILD_DIR") or (common.ROOT / "build"))
+    if getattr(args, "ui_test_double", False):
+        # One target and the build machine's architecture are enough for the test battery; no zip, no record.
+        arch, rid, preset, _host = [a for a in WINUI_ARCHS if a[0] == WINUI_TEST_DOUBLE_ARCH][0]
+        tf = dict(WINUI_TARGETS)[WINUI_TEST_DOUBLE_TARGET]
+        dll, _machine = build_loomora_dll(preset, msvc)
+        publish_winui(WINUI_TEST_DOUBLE_TARGET, tf, arch, rid, dll, build_root, test_double=True)
+        return
     built = {}  # architecture -> {"dll", "machine", "targets": {short name: facts}}
     for arch, rid, preset, host in WINUI_ARCHS:
         if not (msvc / "bin" / host.replace("/", os.sep) / "cl.exe").is_file():
@@ -2355,7 +2377,13 @@ def main(argv=None):
                         help="ios modern only: the architecture of the iphonesimulator build (default "
                         "arm64, the CI runner; x86_64 runs on an Intel Mac, e.g. the iOS simulator of a "
                         "macOS virtual machine)")
+    parser.add_argument("--ui-test-double", action="store_true",
+                        help="windows modern only: build the test double (net10, x64) into "
+                        "build/windows-modern-testdouble/ for the UI battery (the lossy double, the fallback "
+                        "switches); it is not zipped or recorded and is never a deliverable")
     args = parser.parse_args(argv)
+    if args.ui_test_double and (args.platform, args.variant) != ("windows", "modern"):
+        parser.error("--ui-test-double goes with windows modern only")
 
     key = (args.platform, args.variant)
     if key in TARGETS:
