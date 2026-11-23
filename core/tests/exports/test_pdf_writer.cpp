@@ -203,33 +203,36 @@ bool boxes_overlap(const Box &a, const Box &b) {
     return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 }
 
-// The caption of a page, read from its text operators ("BT /F1 size Tf x y Td (literal) Tj ET"), with a
-// conservative box: a Helvetica advance is at most one em, so one em per byte of the literal (escapes included)
-// contains the text; the box runs from a quarter em below the baseline to one em above it.
+// The lines of the caption of a page, read from their text operators ("BT /F1 size Tf x y Td (literal) Tj ET"), in
+// the order of the page, with a conservative box: a Helvetica advance is at most one em, so one em (the font size)
+// per byte of the literal, escapes included, contains the text; the box runs from a quarter em below the baseline
+// to one em above it.
 struct Caption {
-    double x;        // origin of the text, points
+    double x;        // origin of the line, points
     double baseline; // points
     Box box;
 };
 
-Caption caption_of_page(const std::string &content) {
-    const size_t td = content.find(" Td\n");
-    REQUIRE(td != std::string::npos);
-    const size_t line = content.rfind('\n', td - 1) + 1; // start of the "x y Td" line
-    Caption caption;
-    char *after = nullptr;
-    caption.x = std::strtod(content.c_str() + line, &after);
-    caption.baseline = std::strtod(after, nullptr);
-    const size_t font = content.find("/F1 ");
-    REQUIRE(font != std::string::npos);
-    const double size = std::strtod(content.c_str() + font + 4, nullptr);
-    const size_t open = td + 4; // the literal starts after " Td\n"
-    REQUIRE(content[open] == '(');
-    const size_t close = content.find(") Tj", open);
-    REQUIRE(close != std::string::npos);
-    const double bytes = static_cast<double>(close - open - 1);
-    caption.box = Box{caption.x, caption.baseline - 0.25 * size, caption.x + bytes * size, caption.baseline + size};
-    return caption;
+std::vector<Caption> captions_of_page(const std::string &content) {
+    std::vector<Caption> captions;
+    for (size_t td = content.find(" Td\n"); td != std::string::npos; td = content.find(" Td\n", td + 1)) {
+        const size_t line = content.rfind('\n', td - 1) + 1; // start of the "x y Td" line
+        Caption caption;
+        char *after = nullptr;
+        caption.x = std::strtod(content.c_str() + line, &after);
+        caption.baseline = std::strtod(after, nullptr);
+        const size_t font = content.rfind("/F1 ", td);
+        REQUIRE(font != std::string::npos);
+        const double size = std::strtod(content.c_str() + font + 4, nullptr);
+        const size_t open = td + 4; // the literal starts after " Td\n"
+        REQUIRE(content[open] == '(');
+        const size_t close = content.find(") Tj", open);
+        REQUIRE(close != std::string::npos);
+        const double bytes = static_cast<double>(close - open - 1);
+        caption.box = Box{caption.x, caption.baseline - 0.25 * size, caption.x + bytes * size, caption.baseline + size};
+        captions.push_back(caption);
+    }
+    return captions;
 }
 
 // The box of each registration mark of a page: the horizontal arm spans [x1, x2], the vertical arm [y3, y4].
@@ -432,26 +435,48 @@ TEST_CASE("exports.pdf_margin_range_is_0_to_50_mm", "[exports]") {
     }
 }
 
-TEST_CASE("exports.pdf_caption_clear_of_registration_marks", "[exports]") {
-    // A4, margin 5 mm, the 300 x 200 mm frame at 100 %, overlap 10 mm (two pages). Points: 1 mm = 2.835 pt.
-    // Caption origin: x = the margin, 5 mm = 14.173 pt. Baseline: the top arm of the bottom marks (inset 5 mm + arm
-    // 3 mm = 8 mm) plus the gap of 2 mm = 10 mm = 28.346 pt. The literal is 79 characters with 2 escaped
-    // parentheses: 81 bytes, so the box (one em = 7 pt per byte) is x in [5, 5 + 81 x 7 pt] = [5, 205.0] mm; and
-    // y in [10 - 0.25 x 7 pt, 10 + 7 pt] = [9.38, 12.47] mm.
-    // Marks (centre +- 3 mm): bottom left, centre (5, 5): x [2, 8], y [2, 8] mm; bottom right, centre (205, 5):
-    // x [202, 208], y [2, 8] mm; top left, centre (5, 292): y [289, 295] mm; top right, centre (205, 292): y [289, 295].
-    // The caption box lies above the bottom marks (9.38 > 8) and below the top marks (12.47 < 289): no intersection.
+TEST_CASE("exports.pdf_caption_clear_of_bands_and_marks", "[exports]") {
+    // A4, margin 5 mm, overlap 10 mm, the 300 x 200 mm frame at 100 % (two pages): tile 1 has a right band, tile 2
+    // a left band. Points: 1 mm = 2.835 pt; a line of 7 pt takes 7 pt per byte at most.
+    // Clearance: the bands reach 5 + 10 = 15 mm from the page edge, the marks 5 + 3 = 8 mm, so clear = 15 mm and the
+    // caption origin is 15 + gap 2 = 17 mm. The room is 210 - 2 x 15 - 2 x 2 = 176 mm = 498.9 pt: a line takes at
+    // most floor(498.9 / 7) = 71 bytes.
+    // Wrap of "Loomora template, scale 100 %, A4, overlap 10 mm, tile 1 of 2 (column 1, row 1)" (79 characters, the two
+    // parentheses escaped: 81 bytes): line 1 = "Loomora template, scale 100 %, A4, overlap 10 mm, tile 1 of
+    // 2 (column" = 70 bytes; line 2 = "1, row 1)" = 10 bytes (adding "1," would make 73 > 71).
+    // Baselines, leading 3.5 mm: line 1 at 17 + 3.5 = 20.5 mm, line 2 at 17 mm.
+    // Caption boxes (x from the origin over bytes x 7 pt; y from 0.25 em = 0.62 mm below to 1 em = 2.47 mm above
+    // the baseline):
+    //   line 1: x [17, 17 + 70 x 7 pt = 17 + 172.9] = [17, 189.9] mm; y [20.5 - 0.62, 20.5 + 2.47] = [19.88, 22.97] mm
+    //   line 2: x [17, 17 + 10 x 7 pt = 17 + 24.7] = [17, 41.7] mm;    y [17 - 0.62, 17 + 2.47] = [16.38, 19.47] mm
+    // Bands, filled, whichever the tile has: left x [5, 15], y [5, 292]; right x [195, 205], y [5, 292]; bottom
+    // x [5, 205], y [5, 15]; top x [5, 205], y [282, 292].
+    // Marks (centre +- 3 mm): bottom left x [2, 8], y [2, 8]; bottom right x [202, 208], y [2, 8]; top left x [2, 8],
+    // y [289, 295]; top right x [202, 208], y [289, 295].
+    // Line 1 stays left of the right band (189.9 < 195) and of the bottom right mark (189.9 < 202), above the bottom
+    // band (19.88 > 15) and the bottom marks (19.88 > 8). Line 2 stays above the bottom band (16.38 > 15) and the bottom
+    // marks (16.38 > 8), right of the left band (17 > 15). Both stay below the top band and the top marks (22.97 < 282).
+    // No glyph box meets a band or a mark.
     const std::string pdf = render(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0), grid_nails());
     const std::vector<std::string> streams = content_streams(pdf);
     REQUIRE(streams.size() == 2);
     const double mm = 72.0 / 25.4;
+    const Box bands[4] = {Box{5 * mm, 5 * mm, 15 * mm, 292 * mm}, Box{195 * mm, 5 * mm, 205 * mm, 292 * mm},
+                          Box{5 * mm, 5 * mm, 205 * mm, 15 * mm}, Box{5 * mm, 282 * mm, 205 * mm, 292 * mm}};
     for (const std::string &content : streams) {
-        const Caption caption = caption_of_page(content);
-        REQUIRE(std::fabs(caption.x - 5.0 * mm) < 0.01);
-        REQUIRE(std::fabs(caption.baseline - 10.0 * mm) < 0.01);
+        const std::vector<Caption> captions = captions_of_page(content);
+        REQUIRE(captions.size() == 2);
+        REQUIRE(std::fabs(captions[0].x - 17.0 * mm) < 0.01);
+        REQUIRE(std::fabs(captions[0].baseline - 20.5 * mm) < 0.01);
+        REQUIRE(std::fabs(captions[1].x - 17.0 * mm) < 0.01);
+        REQUIRE(std::fabs(captions[1].baseline - 17.0 * mm) < 0.01);
         const std::vector<Box> marks = mark_boxes(content);
         REQUIRE(marks.size() == 4);
-        for (const Box &mark : marks)
-            REQUIRE(!boxes_overlap(caption.box, mark));
+        for (const Caption &caption : captions) {
+            for (const Box &band : bands)
+                REQUIRE(!boxes_overlap(caption.box, band));
+            for (const Box &mark : marks)
+                REQUIRE(!boxes_overlap(caption.box, mark));
+        }
     }
 }

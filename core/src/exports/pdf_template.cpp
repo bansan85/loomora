@@ -28,7 +28,8 @@ namespace {
 using loomora::format::FormatError;
 
 const double kMarkArmMm = 3.0;          // a registration mark is a cross of two arms of this length
-const double kCaptionGapMm = 2.0; // the caption baseline sits this far above the top arm of the bottom marks
+const double kCaptionGapMm = 2.0;     // clearance between the caption and the overlap bands and the marks
+const double kCaptionLeadingMm = 3.5; // distance between the baselines of two lines of the caption
 const double kCaptionSizePt = 7.0;
 const double kLineWidthPt = 0.5;
 const double kBandDashPt = 3.0; // the overlap bands are dashed: 3 points drawn, 2 points blank
@@ -159,6 +160,47 @@ std::string caption_of(const TemplateOptions &options, std::uint64_t index, std:
 // stay on the page.
 double mark_inset(double margin_mm) { return margin_mm > 0 ? std::max(margin_mm, kMarkArmMm) : 0.0; }
 
+// The bytes of a text in the content stream: a parenthesis or a backslash is written with an escape.
+std::size_t literal_bytes(const std::string &text) {
+    std::size_t bytes = 0;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        bytes += (c == '(' || c == ')' || c == '\\') ? 2 : 1;
+    }
+    return bytes;
+}
+
+// Splits a caption into lines of at most `capacity` literal bytes, at the spaces. A line of `capacity` bytes is
+// at most `capacity` em of the caption size (a Helvetica advance is at most one em), so it fits its room.
+std::vector<std::string> wrap_caption(const std::string &text, std::size_t capacity) {
+    std::vector<std::string> lines;
+    std::string line;
+    std::size_t width = 0; // literal bytes of the line being built
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        std::size_t end = text.find(' ', start);
+        if (end == std::string::npos)
+            end = text.size();
+        const std::string word = text.substr(start, end - start);
+        const std::size_t cost = literal_bytes(word);
+        if (!line.empty() && width + 1 + cost > capacity) {
+            lines.push_back(line);
+            line.clear();
+            width = 0;
+        }
+        if (!line.empty()) {
+            line += ' ';
+            width += 1;
+        }
+        line += word;
+        width += cost;
+        start = end + 1;
+    }
+    if (!line.empty())
+        lines.push_back(line);
+    return lines;
+}
+
 // The content stream of one tile: the drawing clipped to the window (the printable area), the registration
 // marks and the caption. The drawing point (u, v) lands at (u - origin_x + margin, v - origin_y + margin) on
 // the page.
@@ -223,11 +265,20 @@ Content tile_content(const Plan &plan, const TemplateOptions &options, const std
         content.cross(to_points(corners[i][0]), to_points(corners[i][1]), to_points(kMarkArmMm));
     }
 
-    // The caption starts at the margin, above the bottom marks: its baseline is the top arm of the marks plus a
-    // gap, so no glyph meets a mark whatever the margin. Without a margin the baseline is 5 mm, as before.
-    const std::string text = caption_of(options, index, total, column, row);
-    const double caption_baseline = inset + kMarkArmMm + kCaptionGapMm;
-    content.text(to_points(plan.margin_mm), to_points(caption_baseline), kCaptionSizePt, text);
+    // The caption is wrapped to the room inside the overlap bands and the marks, which lies between `clear` and
+    // the page less `clear` on each axis: `clear` reaches past every band (margin + overlap, from the page edge)
+    // and every mark (its centre + its arm), so no glyph box meets a band or a mark, whatever the margin. Lines
+    // start at the bottom left of the room, the first line on top. Width bound: one em of 7 pt per byte.
+    const double clear = std::max(plan.margin_mm + options.overlap_mm, inset + kMarkArmMm);
+    const double room_mm = plan.page_width_mm - 2 * clear - 2 * kCaptionGapMm;
+    const std::size_t capacity =
+        room_mm > 0 ? static_cast<std::size_t>(room_mm * kPointsPerMm / kCaptionSizePt) : 0;
+    const std::vector<std::string> lines = wrap_caption(caption_of(options, index, total, column, row), capacity);
+    const double origin_mm = clear + kCaptionGapMm;
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const double baseline_mm = origin_mm + static_cast<double>(lines.size() - 1 - i) * kCaptionLeadingMm;
+        content.text(to_points(origin_mm), to_points(baseline_mm), kCaptionSizePt, lines[i]);
+    }
     return content;
 }
 
