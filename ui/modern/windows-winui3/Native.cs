@@ -598,6 +598,16 @@ internal static unsafe partial class Native
     internal static partial int ExportPdfTemplate(LoomoraPdfTemplateOptions* options, LoomoraNail* nails,
                                                   nuint count, nint sink, nint user, nint progress);
 
+    // Formats of loomora_export.h: the manual instructions (loomora_export_instructions) and the machine files
+    // (loomora_export_machine).
+    internal const int InstructionsTextList = 1; // LOOMORA_INSTRUCTIONS_TEXT_LIST
+    internal const int InstructionsCsvList = 2;  // LOOMORA_INSTRUCTIONS_CSV_LIST
+    internal const int InstructionsSheet = 3;    // LOOMORA_INSTRUCTIONS_SHEET
+    internal const int MachineGCode = 1;         // LOOMORA_MACHINE_GCODE
+    internal const int MachineSvg = 2;           // LOOMORA_MACHINE_SVG
+    internal const int MachineJson = 3;          // LOOMORA_MACHINE_JSON
+    internal const int MachineCsv = 4;           // LOOMORA_MACHINE_CSV
+
     [LibraryImport(Library, EntryPoint = "loomora_export_instructions")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int ExportInstructions(nint project, uint result, int format,

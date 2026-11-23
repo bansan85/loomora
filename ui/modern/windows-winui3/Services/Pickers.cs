@@ -47,8 +47,14 @@ internal static class Pickers
     }
 
     // Save picker; `fileTypeName` is the label of the type, `extension` is like ".loomora".
+    public static Task<string?> PickSaveFileAsync(nint windowHandle, string suggestedName,
+                                                  string fileTypeName, string extension) =>
+        PickSaveFileAsync(windowHandle, suggestedName, new[] { (fileTypeName, new[] { extension }) });
+
+    // Save picker with several file types: each is a label and its extensions like ".txt"; the first type is the
+    // default. The caller reads the extension of the returned file to tell the types apart.
     public static async Task<string?> PickSaveFileAsync(nint windowHandle, string suggestedName,
-                                                        string fileTypeName, string extension)
+                                                        IReadOnlyList<(string Label, string[] Extensions)> types)
     {
         if (UiTest.PickerHook.Intercept("save file", out string? scripted))
             return scripted;
@@ -57,7 +63,8 @@ internal static class Pickers
             SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
             SuggestedFileName = suggestedName,
         };
-        picker.FileTypeChoices.Add(fileTypeName, new List<string> { extension });
+        foreach ((string label, string[] extensions) in types)
+            picker.FileTypeChoices.Add(label, new List<string>(extensions));
         InitializeWithWindow.Initialize(picker, windowHandle);
         StorageFile? file = await picker.PickSaveFileAsync();
         return file?.Path;
