@@ -38,7 +38,8 @@ internal sealed partial class ScenarioRunner
     private static readonly string[] StepKinds =
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
-        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop"
+        "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop",
+        "expect_named", "expect_live", "expect_announced", "expect_tab_order"
     };
 
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
@@ -160,6 +161,7 @@ internal sealed partial class ScenarioRunner
     internal async Task RunAsync()
     {
         _ = MonitorDialogsAsync();
+        await StartLiveEventsIfNeededAsync();
         int index = 0;
         foreach (JsonElement step in _document.RootElement.GetProperty("steps").EnumerateArray())
         {
@@ -191,11 +193,25 @@ internal sealed partial class ScenarioRunner
             return;
         }
         int timeout = TimeoutOf(step, DefaultTimeoutMs);
+        if (kind is "go" or "set" or "invoke" or "launch" or "drop")
+            UiaClient.ClearLiveEvents(); // `expect_announced` sees the events of the last action only
 
         try
         {
             switch (kind)
             {
+                case "expect_named":
+                    await ExpectNamedAsync(step, label, timeout);
+                    break;
+                case "expect_live":
+                    await ExpectLiveAsync(step, label, timeout);
+                    break;
+                case "expect_announced":
+                    await ExpectAnnouncedAsync(step, label, timeout);
+                    break;
+                case "expect_tab_order":
+                    await ExpectTabOrderAsync(step, label, timeout);
+                    break;
                 case "go":
                     await GoAsync(step, label, timeout);
                     await SettleAnswersAsync();
