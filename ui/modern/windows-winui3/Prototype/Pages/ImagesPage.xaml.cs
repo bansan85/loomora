@@ -129,11 +129,11 @@ public sealed partial class ImagesPage : Page
         AutomationProperties.SetHelpText(RemoveImageButton, reason ?? RemoveHelp);
     }
 
-    // Why an import or a removal cannot run now; null when it can.
+    // Why an import or a removal cannot run now; null when it can. The read-only reason comes before the busy one, so
+    // that a light project shows it while another operation runs.
     private string? Blocked() =>
         !Session.HasProject ? NoProjectReason
-        : _working || Session.IsBusy ? BusyReason
-        : ReadOnly.Reason(Session);
+        : ReadOnly.Reason(Session) ?? (_working || Session.IsBusy ? BusyReason : null);
 
     // ---- import ----
 

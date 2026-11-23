@@ -35,13 +35,17 @@
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="0" Text="{Binding IdText}" VerticalAlignment="Center" />
                 <NumberBox Grid.Column="1" Value="{Binding X, Mode=TwoWay}" SpinButtonPlacementMode="Hidden"
-                           IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail X (mm)" />
+                           IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail X (mm)"
+                           AutomationProperties.HelpText="{Binding EditHelp}" />
                 <NumberBox Grid.Column="2" Value="{Binding Y, Mode=TwoWay}" SpinButtonPlacementMode="Hidden"
-                           IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail Y (mm)" />
+                           IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail Y (mm)"
+                           AutomationProperties.HelpText="{Binding EditHelp}" />
                 <TextBox Grid.Column="3" Text="{Binding Label, Mode=TwoWay}" PlaceholderText="Label"
-                         IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail label" />
+                         IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail label"
+                         AutomationProperties.HelpText="{Binding EditHelp}" />
                 <Button Grid.Column="4" Content="Remove" Tag="window" Click="RemoveNail_Click"
-                        IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Remove nail" />
+                        IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Remove nail"
+                        AutomationProperties.HelpText="{Binding EditHelp}" />
             </Grid>
         </DataTemplate>
     </Page.Resources>

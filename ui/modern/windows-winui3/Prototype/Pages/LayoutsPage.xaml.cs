@@ -53,6 +53,9 @@ public sealed partial class LayoutsPage : Page
     private bool _populating;
     private bool _busy;
 
+    // Whether the rows of the table were built as editable, that is the read-only state at that time.
+    private bool _rowsEditable;
+
     public LayoutsPage()
     {
         InitializeComponent();
@@ -61,12 +64,6 @@ public sealed partial class LayoutsPage : Page
         // Maximum first: the minimum of 100 is above a slider's default maximum of 10.
         NailCountSlider.Maximum = 500;
         NailCountSlider.Minimum = 100;
-        NailCountSlider.IsEnabled = false;
-        NailCountBox.IsEnabled = false;
-        AutomationProperties.SetHelpText(NailCountSlider, CountHelp);
-        AutomationProperties.SetHelpText(NailCountBox, CountHelp);
-        NailShapePanel.IsEnabled = false;
-        AutomationProperties.SetHelpText(NailShapePanel, ShapeDisabledHelp);
 
         ProjectState.Changed += (sender, e) => OnSessionChanged();
         Reload();
@@ -142,6 +139,16 @@ public sealed partial class LayoutsPage : Page
         ReadOnly.Apply(AddNailButton, Session);
         ReadOnly.Apply(SaveButton, Session);
         ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
+
+        // Never editable in this version: the count follows the rows, and the nail shape is not used yet. A light
+        // project gives the reason as their help text.
+        ReadOnly.Apply(NailCountSlider, Session, CountHelp, otherwiseEnabled: false);
+        ReadOnly.Apply(NailCountBox, Session, CountHelp, otherwiseEnabled: false);
+        ReadOnly.Apply(NailShapePanel, Session, ShapeDisabledHelp, otherwiseEnabled: false);
+
+        // The rows of the table carry the read-only state they were built with: the table is rebuilt when it changed.
+        if (_nails != null && _rowsEditable == Session.IsReadOnly)
+            RebuildTable();
 
         // The bar above the list.
         if (!hasProject)
@@ -299,8 +306,10 @@ public sealed partial class LayoutsPage : Page
         }
         NailSet set = _nails;
         bool editable = !Session.IsReadOnly;
+        string editHelp = ReadOnly.Reason(Session) ?? string.Empty;
+        _rowsEditable = editable;
         _source = new BlockSource<NailEditRow>(set.Count, BlockSource<NailEditRow>.DefaultBlockSize,
-            (first, count) => set.ReadRows(first, count, editable), NailEditRow.Placeholder);
+            (first, count) => set.ReadRows(first, count, editable, editHelp), NailEditRow.Placeholder);
         NailTable.ItemsSource = _source;
         old?.Dispose();
         NoNailsText.Visibility = set.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
