@@ -42,6 +42,7 @@
  "_loomora_nail_list_read",
  "_loomora_nail_list_label",
  "_loomora_nail_list_free",
+ "_loomora_nails_export",
  "_loomora_project_open_path",
  "_loomora_project_open_memory",
  "_loomora_project_close",
@@ -76,6 +77,17 @@
  "_loomora_image_crop_rotate",
  "_loomora_image_thumbnail",
  "_loomora_image_detect",
+
+ "_loomora_export_pdf_template",
+ "_loomora_export_instructions",
+"_loomora_export_machine",
+
+ "_loomora_workshop_open",
+ "_loomora_workshop_describe",
+ "_loomora_workshop_unweave",
+ "_loomora_workshop_close",
+ "_loomora_progress_save",
+ "_loomora_progress_load",
 
  "_loomora_web_alloc",
  "_loomora_web_free",

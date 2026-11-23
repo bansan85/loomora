@@ -83,6 +83,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 | RadioButton "Selected results" | `project.selected-results-radio` | RadioButton | Selected results (added) |
 | TextBlock `NoResultsText` | `project.no-results-text` | Text | The project has no result to export. (shown with Selected results when the project has none) |
 | CheckBox (one per result, built by the page) | `project.result<N>-check`, N the result id as the matrix names it (`project.result1-check`, `project.result7-check`) | CheckBox | Include Result <N> (shown with Selected results; its content is "Result <N>: <M> lines") |
+| ListView `ResultsList` | `project.results-list` | List | Results of the project (one row per result: thumbnail, name, facts; a result on a 3D frame carries "3D, planned") |
+| Button (one per row, in the template) | `project.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (opens Rename and Delete; disabled with the reason as help text for a light project and for a result on a 3D frame) |
 | Button `ExportButton` | `project.export-button` | Button | Export (disabled, with the reason as help text, while the project has no saved file, has unsaved changes or the session is busy) |
 | TextBlock `ExportHint` | `project.export-hint-text` | Text | the reason Export is disabled (empty when it can run) |
 
@@ -336,6 +338,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 | TextBlock `PathTitle` | `workshop.path-title-text` | Text | text shown |
 | TextBlock `CurrentNailText` | `workshop.current-nail-text` | Text | text shown |
 | TextBlock `NextNailText` | `workshop.next-nail-text` | Text | text shown |
+| TextBlock `StepLineText` | `workshop.step-line-text` | Text | the line of the current step, from `loomora_workshop_describe` in the winding convention of Settings (announced politely) |
+| TextBlock `SpoolHintText` | `workshop.spool-hint-text` | Text | the spool and the stored rotation of the current step |
 | NailPicture `WholePicture` | `workshop.whole-picture` | Image | Whole support with the current nail |
 | TextBlock `ZoomCaption` | `workshop.zoom-caption-text` | Text | text shown |
 | NailPicture `ZoomPicture` | `workshop.zoom-picture` | Image | Zoom on the current nail |
@@ -361,6 +365,22 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 | TextBlock `ModeText` | `workshop.mode-text` | Text | Mode: manual. Press Next nail or Space to advance. |
 | Slider `PaceSlider` | `workshop.pace-slider` | Slider | Pace in seconds per nail |
 | ToggleSwitch `PulseSwitch` | `workshop.pulse-toggle` | Toggle | Visual pulse on each nail |
+| Button (one per row, in the template) | `workshop.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (same menu and states as on the Project page; the results on a 3D frame are not listed here) |
+
+The "I am lost" wizard (`unweave.`) is a ContentDialog built in `ui/modern/windows-winui3/Prototype/WorkshopDialogs.cs`. It uses the `unweave.` prefix of the scenario `tests/ui/scenarios/workshop-progress.json`, not `workshop.lost-`. Its stages show one input at a time; the groups of the stages not shown are collapsed.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| TextBlock (prompt of the stage) | `unweave.prompt-text` | Text | text shown |
+| RadioButtons "Spool of the last nail" (interleaved results only) | `unweave.spool-group` | Group | Spool of the last nail |
+| NumberBox "Nail number" | `unweave.nail-number` | NumberBox | Nail number |
+| RadioButtons "Winding direction, seen from the tip" | `unweave.direction-group` | Group | Winding direction, seen from the tip |
+| RadioButtons "Step you are at" (when several steps are left) | `unweave.pick-group` | Group | Step you are at |
+| TextBlock (notice of the stage) | `unweave.notice-text` | Text | text shown |
+| TextBlock (result: the step found) | `unweave.result-text` | Text | text shown |
+| Button "Next" (named by its text in the dialog) | `unweave.next-button` | Button | Next |
+| Button "Resume here" (named by its text in the dialog) | `unweave.resume-button` | Button | Resume here |
+| Button "Cancel" (named by its text in the dialog) | `unweave.cancel-button` | Button | Cancel |
 
 ## Nail positioning (`positioning.`)
 
