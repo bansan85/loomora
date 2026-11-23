@@ -42,9 +42,6 @@ internal sealed class NailEntry
 internal sealed record SupportRow(string Name, bool Is3D, string Shape, int WidthMm, int HeightMm)
 {
     public string Summary => (Is3D ? "3D, planned" : "2D") + ", " + Shape + ", " + WidthMm + " × " + HeightMm + " mm";
-
-    // Outline for the list thumbnail (48 px).
-    public PointCollection? Outline => ShapeOutline.Points(Shape, WidthMm, HeightMm, 48);
 }
 
 // A nail layout: its nails are placed in a frame of FrameMm × FrameMm, on its shape. The support it is
@@ -63,10 +60,10 @@ internal sealed record LayoutRow(
     public string Summary => Shape + ", " + Count + " nails";
 
     // The thumbnail of the layout: its nails as dots in the frame (the same drawing as the layout preview). A layout
-    // without nails shows dots along its outline, so that the shape is still drawn.
+    // without nails shows dots along its outline, resolved by the backend, so that the shape is still drawn.
     public Geometry Thumbnail => Nails.Count > 0
         ? Previews.NailDots(FrameMm, FrameMm, Nails, 48)
-        : Previews.OutlineDots(Shape, FrameMm, FrameMm, 48);
+        : Previews.OutlineDots(SupportStore.Resolve(new ShapeSpec(Shape, FrameMm, FrameMm, new ShapeDetails()), null, out _), 48);
 }
 
 // A path of the project: a computed result, followed in the workshop from step 1 up to Steps.
