@@ -43,7 +43,7 @@ int32_t collect_progress(void *user, uint64_t done, uint64_t total) {
 }
 
 loomora_pdf_template_options options(double width, double height, double scale, int32_t page, double overlap) {
-    loomora_pdf_template_options o;
+    loomora_pdf_template_options o = loomora_pdf_template_options(); // zeroed: margin_mm 0
     o.width_mm = width;
     o.height_mm = height;
     o.scale_percent = scale;
