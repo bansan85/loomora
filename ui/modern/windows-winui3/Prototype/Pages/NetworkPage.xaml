@@ -12,14 +12,18 @@
             </StackPanel>
 
             <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project" />
+                     Message="Sample data, not your project"
+                     AutomationProperties.AutomationId="network.sample-data-notice" />
 
             <RadioButtons x:Name="LocationRadios" Header="Computation runs on" SelectedIndex="0"
-                          AutomationProperties.Name="Computation location">
-                <RadioButton Content="This device" AutomationProperties.Name="This device" />
+                          AutomationProperties.Name="Computation location"
+                          AutomationProperties.AutomationId="network.location-group">
+                <RadioButton Content="This device" AutomationProperties.Name="This device"
+                    AutomationProperties.AutomationId="network.this-device-radio" />
                 <!-- Planned for a later version: disabled, with the remote settings below kept hidden. -->
                 <RadioButton Content="A remote server" IsEnabled="False" AutomationProperties.Name="A remote server"
-                             AutomationProperties.HelpText="Planned for a later version." />
+                             AutomationProperties.HelpText="Planned for a later version."
+                             AutomationProperties.AutomationId="network.a-remote-server-radio" />
             </RadioButtons>
 
             <!-- Only a remote server takes an address and a connection. -->
@@ -27,22 +31,26 @@
                 <TextBox Header="Server address" PlaceholderText="Address of the server"
                          Width="360" HorizontalAlignment="Left"
                          AutomationProperties.Name="Server address"
-                         AutomationProperties.HelpText="Address of the remote server that makes the calculation." />
+                         AutomationProperties.HelpText="Address of the remote server that makes the calculation."
+                         AutomationProperties.AutomationId="network.server-address-box" />
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Content="Connect" Style="{StaticResource AccentButtonStyle}"
                             AutomationProperties.Name="Connect"
-                            AutomationProperties.HelpText="Connects to the remote server." />
+                            AutomationProperties.HelpText="Connects to the remote server."
+                            AutomationProperties.AutomationId="network.connect-button" />
                     <Button Content="Disconnect" IsEnabled="False"
                             AutomationProperties.Name="Disconnect"
-                            AutomationProperties.HelpText="Disconnects from the remote server. Available once connected." />
+                            AutomationProperties.HelpText="Disconnects from the remote server. Available once connected."
+                            AutomationProperties.AutomationId="network.disconnect-button" />
                 </StackPanel>
                 <TextBlock Text="Not connected in this prototype." Style="{StaticResource Hint}" />
 
                 <ToggleSwitch Header="Encryption (TLS)" IsOn="False" IsEnabled="False"
                               OnContent="On" OffContent="Off"
                               AutomationProperties.Name="Remote TLS"
-                              AutomationProperties.HelpText="Encrypts the connection to the remote server." />
+                              AutomationProperties.HelpText="Encrypts the connection to the remote server."
+                              AutomationProperties.AutomationId="network.remote-tls-toggle" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

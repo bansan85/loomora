@@ -6,56 +6,78 @@
     Title="Loomora">
 
     <!-- Theme resources only for colours: every theme, high contrast included, keeps its contrast. -->
-    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+    <!-- A .loomora file dropped on the window opens as a project (Root_Drop). -->
+    <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+          AllowDrop="True" DragOver="Root_DragOver" Drop="Root_Drop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <InfoBar x:Name="NoticeBar" Grid.Row="0" Severity="Informational" IsOpen="False"
-                 IsClosable="True" AutomationProperties.LiveSetting="Polite" />
+                 IsClosable="True" AutomationProperties.LiveSetting="Polite"
+                 AutomationProperties.AutomationId="shell.notice-bar" AutomationProperties.Name="Notices" />
 
         <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="False" OpenPaneLength="240"
-                        SelectionChanged="Nav_SelectionChanged">
+                        SelectionChanged="Nav_SelectionChanged"
+                        AutomationProperties.AutomationId="shell.nav" AutomationProperties.Name="Pages">
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="ProjectItem" Content="Project" Tag="project" Icon="Home" />
+                <NavigationViewItem x:Name="ProjectItem" Content="Project" Tag="project" Icon="Home"
+                    AutomationProperties.AutomationId="shell.nav-project" />
 
-                <NavigationViewItemHeader Content="Inputs" />
-                <NavigationViewItem Content="Images" Tag="images" Icon="Pictures" />
-                <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop" />
-                <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin" />
-                <NavigationViewItem Content="Spools" Tag="spools">
+                <NavigationViewItemHeader Content="Inputs"
+                    AutomationProperties.AutomationId="shell.nav-header-inputs" />
+                <NavigationViewItem Content="Images" Tag="images" Icon="Pictures"
+                    AutomationProperties.AutomationId="shell.nav-images" />
+                <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop"
+                    AutomationProperties.AutomationId="shell.nav-supports" />
+                <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin"
+                    AutomationProperties.AutomationId="shell.nav-layouts" />
+                <NavigationViewItem Content="Spools" Tag="spools"
+                    AutomationProperties.AutomationId="shell.nav-spools">
                     <!-- A spool with a white thread: an SVG drawn in code (see ShellWindow.xaml.cs), since a PathIcon has one colour. -->
                     <NavigationViewItem.Icon>
                         <ImageIcon x:Name="SpoolsIcon" Width="16" Height="16" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
 
-                <NavigationViewItemHeader Content="Computation" />
-                <NavigationViewItem Content="Network" Tag="network" Icon="Globe" />
-                <NavigationViewItem Content="Compute nails" Tag="computenails" Icon="Pin" />
-                <NavigationViewItem Content="Compute path" Tag="compute" Icon="Calculator" />
+                <NavigationViewItemHeader Content="Computation"
+                    AutomationProperties.AutomationId="shell.nav-header-computation" />
+                <NavigationViewItem Content="Network" Tag="network" Icon="Globe"
+                    AutomationProperties.AutomationId="shell.nav-network" />
+                <NavigationViewItem Content="Compute nails" Tag="computenails" Icon="Pin"
+                    AutomationProperties.AutomationId="shell.nav-compute-nails" />
+                <NavigationViewItem Content="Compute path" Tag="compute" Icon="Calculator"
+                    AutomationProperties.AutomationId="shell.nav-compute" />
 
-                <NavigationViewItemHeader Content="Realisation" />
-                <NavigationViewItem Content="Workshop" Tag="workshop" Icon="Play" />
-                <NavigationViewItem Content="Nail positioning" Tag="positioning" Icon="Pin" />
-                <NavigationViewItem Content="Path export" Tag="pathexport" Icon="Download" />
-                <NavigationViewItem Content="Transfer" Tag="transfer" Icon="Send" />
+                <NavigationViewItemHeader Content="Realisation"
+                    AutomationProperties.AutomationId="shell.nav-header-realisation" />
+                <NavigationViewItem Content="Workshop" Tag="workshop" Icon="Play"
+                    AutomationProperties.AutomationId="shell.nav-workshop" />
+                <NavigationViewItem Content="Nail positioning" Tag="positioning" Icon="Pin"
+                    AutomationProperties.AutomationId="shell.nav-positioning" />
+                <NavigationViewItem Content="Path export" Tag="pathexport" Icon="Download"
+                    AutomationProperties.AutomationId="shell.nav-path-export" />
+                <NavigationViewItem Content="Transfer" Tag="transfer" Icon="Send"
+                    AutomationProperties.AutomationId="shell.nav-transfer" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem Content="Settings" Tag="settings" Icon="Setting" />
+                <NavigationViewItem Content="Settings" Tag="settings" Icon="Setting"
+                    AutomationProperties.AutomationId="shell.nav-settings" />
             </NavigationView.FooterMenuItems>
 
             <NavigationView.HeaderTemplate>
                 <DataTemplate>
                     <!-- The page title: fixed above the page, so it stays in view when the page scrolls. -->
                     <TextBlock Text="{Binding}" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                               Margin="-32,24,24,8" AutomationProperties.HeadingLevel="Level1" />
+                               Margin="-32,24,24,8" AutomationProperties.HeadingLevel="Level1"
+                               AutomationProperties.AutomationId="shell.page-title" />
                 </DataTemplate>
             </NavigationView.HeaderTemplate>
 
-            <Frame x:Name="ContentFrame" CacheSize="12" />
+            <Frame x:Name="ContentFrame" CacheSize="12"
+                AutomationProperties.AutomationId="shell.content-frame" AutomationProperties.Name="Page content" />
         </NavigationView>
     </Grid>
 </Window>

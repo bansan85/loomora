@@ -94,6 +94,16 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # (CONFIGURE_DEPENDS): a new test file needs no edit here.
   file(GLOB LOOMORA_FORMAT_TESTS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/format/test_*.cpp")
+  # The tests of the functional UI modules (spec 004) are every <module>/test_*.cpp of shape/,
+  # nails_io/, image_ops/, exports/, workshop/ and jobs/, picked up the same way: a module test
+  # added by a story task needs no edit here. An empty folder is an empty glob.
+  file(GLOB LOOMORA_MODULE_TESTS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/shape/test_*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/nails_io/test_*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/image_ops/test_*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/exports/test_*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/workshop/test_*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/jobs/test_*.cpp")
   # The headers of the public C API are compiled as C89 and as C++98 by two tiny libraries
   # (format/header_c89.c, format/header_cpp98.cpp) that test_c_header.cpp calls.
   add_library(loomora_header_c89 STATIC format/header_c89.c)
@@ -111,6 +121,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
 
   add_executable(loomora_tests
     test_main.cpp test_greet.cpp test_eol.cpp test_probe.cpp ${LOOMORA_FORMAT_TESTS}
+    ${LOOMORA_MODULE_TESTS}
     "${LOOMORA_VECTORS_INC}")
   add_dependencies(loomora_tests loomora_vectors)
   target_include_directories(loomora_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
@@ -133,6 +144,18 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     target_link_options(loomora_tests PRIVATE ${LOOMORA_SANITIZE_FLAGS})
   endif()
   add_test(NAME loomora_tests COMMAND loomora_tests)
+  # The nail table fixtures of nails_io/test_nails_import.cpp (spec 004, T050).
+  target_compile_definitions(loomora_tests PRIVATE
+    NAILS_IO_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/nails_io/fixtures")
+  # The expected workshop lines and unweaving results of workshop/test_workshop.cpp (spec 004, T068),
+  # written by tools/gen_workshop_vectors.py.
+  target_compile_definitions(loomora_tests PRIVATE
+    WORKSHOP_VECTORS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/workshop")
+  # The PDF checker run by exports/test_exports.cpp (spec 004, T069): the Python of the build and the
+  # standard-library tool tools/pdf_check.py.
+  target_compile_definitions(loomora_tests PRIVATE
+    EXPORTS_PYTHON="${Python3_EXECUTABLE}"
+    EXPORTS_PDF_CHECK="${PROJECT_SOURCE_DIR}/tools/pdf_check.py")
 else()
   message(STATUS "Catch2 submodule not checked out (git submodule update --init): "
                  "loomora_tests is not defined")
@@ -211,6 +234,21 @@ if(TARGET loomora_tests)
   # The expected content of `multi` written by tools/gen_reference.py (T054).
   target_compile_definitions(loomora_tests PRIVATE
     FMT_MULTI_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/format/multi.expected.json")
+  # The expected content of the field matrix written by tools/gen_field_matrix.py (spec 004, T010).
+  target_compile_definitions(loomora_tests PRIVATE
+    FMT_FIELD_MATRIX="${CMAKE_CURRENT_SOURCE_DIR}/format/field_matrix.json")
+  # The matrix as .loomora files written by Python (tools/gen_field_matrix.py --build), generated into the build
+  # directory like the corpus (spec 004, T012): the reference files of format/test_field_matrix_files.cpp.
+  set(FMT_FIELD_MATRIX_DIR "${CMAKE_CURRENT_BINARY_DIR}/field-matrix")
+  add_custom_command(
+    OUTPUT "${FMT_FIELD_MATRIX_DIR}/matrix.loomora"
+    COMMAND "${Python3_EXECUTABLE}" "${LOOMORA_TOOLS_DIR}/gen_field_matrix.py" --build "${FMT_FIELD_MATRIX_DIR}"
+    DEPENDS "${LOOMORA_TOOLS_DIR}/gen_field_matrix.py"
+    COMMENT "Generating the field matrix .loomora files"
+    VERBATIM)
+  add_custom_target(loomora_field_matrix DEPENDS "${FMT_FIELD_MATRIX_DIR}/matrix.loomora")
+  add_dependencies(loomora_tests loomora_field_matrix)
+  target_compile_definitions(loomora_tests PRIVATE FMT_FIELD_MATRIX_DIR="${FMT_FIELD_MATRIX_DIR}")
 endif()
 # --- end of reader corpus ---------------------------------------------------------------------
 # --- loomora_bench_format: the SC-005 measurement of the reader (spec 002, T074). Host only, never built by default ---

@@ -97,7 +97,7 @@ public sealed partial class NailPicture : UserControl
 
         double width = Support.WidthMm;
         double height = Support.HeightMm;
-        Rect box = ShapeOutline.FitBox(width, height, Side);
+        Rect box = Previews.FitBox(width, height, Side);
         double scaleX = box.Width / width;
         double scaleY = box.Height / height;
         bool zoomed = Zoom > 1;
@@ -109,13 +109,14 @@ public sealed partial class NailPicture : UserControl
             ? new Point(Side / 2 + (p.X - current.X) * Zoom, Side / 2 + (p.Y - current.Y) * Zoom)
             : p;
 
-        // The outline, the nails and the thread are drawn at a constant size on screen, whatever the zoom.
-        PointCollection? outline = ShapeOutline.Points(Support.Shape, width, height, Side);
+        // The outline the backend resolves (mm from the centre of the support, so +width/2 and +height/2 bring it to the
+        // corner the nails are measured from), the nails and the thread are drawn at a constant size on screen, whatever the zoom.
+        double[]? outline = SupportStore.Resolve(new ShapeSpec(Support.Shape, width, height, new ShapeDetails()), null, out _);
         PointCollection outlinePoints = new PointCollection();
         if (outline != null)
         {
-            foreach (Point p in outline)
-                outlinePoints.Add(Screen(p));
+            for (int i = 0; i + 1 < outline.Length; i += 2)
+                outlinePoints.Add(Screen(Base(outline[i] + width / 2, outline[i + 1] + height / 2)));
         }
         OutlineShape.Points = outlinePoints;
 

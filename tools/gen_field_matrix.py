@@ -1,0 +1,1858 @@
+#!/usr/bin/env python
+"""Field matrix of the `.loomora` format for the round-trip tests (spec 004, T009).
+
+Generates, from the JSON schemas of spec 002, the "Field matrix" of specs/004-winui3-functional-ui/
+data-model.md: one project description in which every kind (project, frame, layout, nail, image, spool,
+result, jobs, unknown `x-` entry) and every field of the schemas takes a typical value, the smallest and
+the largest allowed value, an empty or absent value when it is optional, and, for free text, a value with a
+combining character, an emoji outside the Basic Multilingual Plane, leading and trailing spaces and the
+longest allowed length. The output is core/tests/format/field_matrix.json: the expected content of every
+file entry of the project (JSON entries as parsed JSON, binary entries as bytes or generator parameters with
+their SHA-256) and the variants (project-level rows that cannot live in the same file: text cases of the
+title, smallest and largest values, empty project, light profile).
+
+Usage:
+  python tools/gen_field_matrix.py --write            generate and write core/tests/format/field_matrix.json
+  python tools/gen_field_matrix.py --check-schemas    fail when a schema field has no matrix value, or when
+                                                      the committed matrix file is out of date
+  python tools/gen_field_matrix.py --check FILE_OR_DIR   compare a produced .loomora (or every .loomora of
+                                                      a folder) with the expected content, field by field
+                                                      A file without an item of identifier 4294967295 (every file
+                                                      --build writes but matrix-max-id.loomora) is compared with
+                                                      the matrix where that identifier is 4294967294, the one the
+                                                      reader accepts (see readable_matrix)
+  python tools/gen_field_matrix.py --list-variants    print the variant names
+  python tools/gen_field_matrix.py --build DIR        write the matrix as .loomora files into DIR: matrix.loomora
+                                                      and one <variant>.loomora per variant, plus
+                                                      matrix-max-id.loomora (the reference files of the C++
+                                                      tests: written by Python, with identifiers 0 and a largest
+                                                      one the editor cannot allocate; see build_files)
+
+Options: --schemas DIR (default: docs/implementation/specs/002-loomora-file-format/contracts/schemas of the
+repository, the docs submodule), --matrix FILE (default: core/tests/format/field_matrix.json), --variant NAME
+(for --check, default "matrix"), --kind KIND (for --check, see below), --ignore KIND.FIELD (for --check, repeatable: a field the producer sets on
+its own, for example manifest.modified_at).
+
+--kind KIND restricts --check to the entries of one kind, the way a scenario that exercises one page of the
+editor compares the files it produced: the matrix entries of other kinds are not required and the archive
+entries of other kinds are not reported. The kinds are project (mimetype and manifest.json: the project fields;
+the manifest members that summarize the other entries, `counts`, `next_id`, `order`, `required_features` and
+`entries`, are not compared, and the size and hash of every entry the manifest lists are still checked),
+frames (also spelled supports), layouts, nails, images, spools, results, jobs and extensions (the `x-` entries
+other than jobs). Inside the kind the comparison keeps its strictness: a missing entry, an unexpected entry or
+a different field fails and is named `kind.field`. Without --kind the whole project is compared.
+
+--results ID[,ID...] (with --kind results) restricts the results kind to the listed result identifiers, the way a
+scenario compares the file of an export of some results only: the entries of those results (result.json,
+sequence.bin, thumb.png, settings.json) are compared with the matrix as strictly as without it, and an entry of
+any other result in the file is reported as unexpected. The steps of a result are its sequence.bin: there is no
+separate kind for them. An identifier that is not a result of the matrix exits with status 2.
+
+--check reads the archive with zipfile, json and hashlib only. A failure names the entry and `kind.field`
+(array positions as [i]); the sizes of the entries a JSON member points to (`source.size`, `thumbnail.size`)
+are compared with the size of the entry in the archive, and the `entries` of the manifest with the content
+actually stored. Thumbnails are compared by shape (PNG signature, dimensions, size), every other binary entry
+by SHA-256.
+
+Standard library only. Exit status: 0 ok, 1 a check failed (a field without matrix value, a stale matrix
+file, a produced file that differs), 2 usage error or schema directory not found.
+"""
+from __future__ import print_function
+
+import argparse
+import base64
+import copy
+import hashlib
+import json
+import math
+import os
+import re
+import struct
+import sys
+import unicodedata
+import zipfile
+import zlib
+from collections import OrderedDict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+DEFAULT_SCHEMAS = os.path.join(ROOT, "docs", "implementation", "specs", "002-loomora-file-format", "contracts",
+                               "schemas")
+DEFAULT_MATRIX = os.path.join(ROOT, "core", "tests", "format", "field_matrix.json")
+
+MATRIX_VERSION = 1
+MIMETYPE = b"application/vnd.loomora+zip"
+U32 = 4294967295                 # largest identifier of the schemas
+EPS = 0.001                      # smallest value used for a number with an exclusive lower bound
+BIG_MM = 100000                  # largest length used for numbers the schemas leave unbounded: 100 m
+BIG_LEN = 1000000000             # largest thread length used: 1000 km
+UNLIMITED_TEXT = 1024            # longest text for a string without maxLength: the largest limit of the format
+THUMB_MAX_SIDE = 256
+THUMB_MAX_BYTES = 64 * 1024
+
+BASE = ["typical", "min", "max", "absent", "text-combining", "text-emoji", "text-spaces", "text-longest"]
+TEXTS = OrderedDict([
+    ("text-combining", u"Café résumé Å"),            # letters plus combining marks
+    ("text-emoji", u"Loom \U0001F9F5 \U0001F9F6 weave \U0001F9F5"),            # emoji outside the BMP
+    ("text-spaces", u"  padded  text  "),                                       # leading and trailing spaces
+])
+FIXED_IDS = {"typical": 1, "min": 0, "max": U32, "absent": 2, "text-combining": 3, "text-emoji": 4,
+             "text-spaces": 5, "text-longest": 6}
+
+# Samples of formats the standard library cannot encode: a 1x1 JPEG and a 1x1 lossless WebP, both decoded
+# successfully (Windows GDI+ and WIC) when this file was written.
+JPEG_1X1 = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYU"
+    "GBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAABAAED"
+    "ASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKB"
+    "kaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZ"
+    "mqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQF"
+    "BgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5"
+    "OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX"
+    "2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwAooooA/9k=")
+WEBP_1X1 = base64.b64decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
+
+# Schema keywords the walker understands: a schema using another one makes the generator fail, so the
+# matrix is reviewed when the contract gains a new kind of constraint.
+KNOWN_KEYWORDS = set(["$schema", "title", "type", "enum", "const", "pattern", "minimum", "maximum",
+                      "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "minItems", "maxItems",
+                      "uniqueItems", "required", "properties", "items", "additionalProperties", "propertyNames",
+                      "allOf", "if", "then", "not", "definitions", "oneOf", "$ref"])
+
+_DERIVED = "derived from the content"
+_FIXED = "fixed by the format version (1.0)"
+_SIZE = "size of the entry it describes"
+# Fields whose values follow from the content, the format version or an entry: they must appear in the
+# matrix but have no smallest or largest value of their own.
+EXEMPT_VALUES = {
+    "manifest.format.name": "fixed by the format",
+    "manifest.format.major": _FIXED, "manifest.format.minor": _FIXED, "manifest.min_reader": _FIXED,
+    "manifest.entries.*.size": _DERIVED, "manifest.entries.*.sha256": _DERIVED,
+    "frame.exclusions[].polyline": "a shape below three points is not a closed polyline",
+    "image.source.size": _SIZE, "image.target.size": _SIZE, "image.thumbnail.size": _SIZE,
+    "result.thumbnail.size": _SIZE, "result.settings.size": _SIZE,
+}
+for _k in ("frames", "layouts", "images", "spools", "results"):
+    EXEMPT_VALUES["manifest.counts." + _k] = _DERIVED
+    EXEMPT_VALUES["manifest.order." + _k] = _DERIVED
+    EXEMPT_VALUES["manifest.order." + _k + "[]"] = _DERIVED
+for _k in ("frame", "layout", "image", "spool", "result"):
+    EXEMPT_VALUES["manifest.next_id." + _k] = _DERIVED
+# Entry names are references to archive entries, not free text.
+TEXT_EXEMPT = set(["image.source.entry", "image.target.entry", "image.thumbnail.entry", "result.thumbnail.entry",
+                   "result.settings.entry", "frame.mesh.attached_source"])
+# Enumerations restricted by the entry they describe: the target and the thumbnails are always PNG files.
+CONTEXT_ENUM = {"image.target.format": ["png"], "image.thumbnail.format": ["png"],
+                "result.thumbnail.format": ["png"]}
+# Fields that cannot take a value at all.
+NEVER_SET = {"result.settings.format": "settings.json is a JSON entry, not an image"}
+
+# Compute parameters of `x-loomora/jobs.json` (spec 004 data-model.md). The data model fixes the member
+# names; the ranges and the token lists below are the ones frozen by ADR 0025 (the jobs.json schema, practical
+# maxima: gamma 3, blur 10, line_count 100000), and `edge`, `density` and `mesh` are free objects there.
+_TOKEN = {"type": "string", "pattern": "^[a-z0-9_-]+$"}
+JOBS_SCHEMA = {
+    "type": "object", "required": ["version"],
+    "properties": {
+        "version": {"const": 1},
+        "network": {"type": "object", "required": ["mode"], "properties": {"mode": {"enum": ["local"]}}},
+        "layouts": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
+                    "additionalProperties": {
+                        "type": "object", "required": ["min_distance_mm", "nail_diameter_mm"],
+                        "properties": {"min_distance_mm": {"type": "number", "minimum": 0, "maximum": 1000},
+                                       "nail_diameter_mm": {"type": "number", "exclusiveMinimum": 0,
+                                                            "maximum": 100}}}},
+        "images": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
+                   "additionalProperties": {
+                       "type": "object", "required": ["adjustments"],
+                       "properties": {"adjustments": {
+                           "type": "object",
+                           "required": ["brightness", "contrast", "gamma", "blur", "threshold", "grayscale",
+                                        "invert", "invert_mode", "type", "mode"],
+                           "properties": {
+                               "brightness": {"type": "number", "minimum": -100, "maximum": 100},
+                               "contrast": {"type": "number", "minimum": -100, "maximum": 100},
+                               "gamma": {"type": "number", "minimum": 0.1, "maximum": 3},
+                               "blur": {"type": "number", "minimum": 0, "maximum": 10},
+                               "threshold": {"type": "integer", "minimum": 0, "maximum": 255},
+                               "grayscale": {"type": "boolean"},
+                               "invert": {"type": "boolean"},
+                               "invert_mode": {"enum": ["auto", "manual"]},
+                               "type": _TOKEN,
+                               "mode": _TOKEN}}}}},
+        "compute_nails": {
+            "type": "object", "required": ["frame", "layout", "image", "placement"],
+            "properties": {
+                "frame": {"type": "integer", "minimum": 0, "maximum": U32},
+                "layout": {"type": "integer", "minimum": 0, "maximum": U32},
+                "image": {"type": "integer", "minimum": 0, "maximum": U32},
+                "placement": _TOKEN,
+                "edge": {"type": "object"}, "density": {"type": "object"}, "mesh": {"type": "object"}}},
+        "compute_path": {
+            "type": "object",
+            "required": ["mode", "fill_pattern", "nail_count", "line_count", "transparency",
+                         "string_diameter_mm", "contrast", "resolution", "engine", "strategy"],
+            "properties": {
+                "mode": _TOKEN, "fill_pattern": _TOKEN,
+                "nail_count": {"type": "integer", "minimum": 3, "maximum": 100000},
+                "line_count": {"type": "integer", "minimum": 1, "maximum": 100000},
+                "transparency": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+                "string_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
+                "contrast": {"type": "number", "minimum": -100, "maximum": 100},
+                "resolution": _TOKEN,
+                "engine": {"enum": ["auto", "cpu", "gpu"]},
+                "strategy": {"enum": ["sequential", "interleaved"]}}}}}
+
+# kind -> (schema file, path inside it); jobs has no schema file in spec 002.
+KIND_SCHEMAS = OrderedDict([
+    ("manifest", ("manifest.schema.json", ())),
+    ("frame", ("frame.schema.json", ())),
+    ("layout", ("layout.schema.json", ("definitions", "layout"))),
+    ("nail", ("layout.schema.json", ("definitions", "nails", "properties", "nails", "items"))),
+    ("image", ("image.schema.json", ())),
+    ("spool", ("spools.schema.json", ("properties", "spools", "items"))),
+    ("result", ("result.schema.json", ())),
+    ("jobs", (None, ())),
+])
+SCHEMA_FILES = ["manifest.schema.json", "frame.schema.json", "layout.schema.json", "image.schema.json",
+                "spools.schema.json", "result.schema.json"]
+
+
+class SchemaError(Exception):
+    pass
+
+
+class MatrixError(Exception):
+    pass
+
+
+# ---- schemas --------------------------------------------------------------------------------------------
+
+def load_schemas(directory):
+    if not os.path.isdir(directory):
+        raise SchemaError("schema directory not found: %s (the docs submodule is not checked out? use --schemas)"
+                          % directory)
+    out = {}
+    for name in SCHEMA_FILES:
+        path = os.path.join(directory, name)
+        if not os.path.isfile(path):
+            raise SchemaError("schema not found: %s" % path)
+        with open(path, "rb") as fh:
+            try:
+                out[name] = json.loads(fh.read().decode("utf-8"))
+            except ValueError as exc:
+                raise SchemaError("schema %s is not valid JSON: %s" % (path, exc))
+    return out
+
+
+def kind_nodes(schemas):
+    """kind -> schema node; fails when a schema has a structure the generator does not know."""
+    problems = []
+    lay = schemas["layout.schema.json"]
+    if sorted(lay.get("definitions", {})) != ["layout", "nails"]:
+        problems.append("layout.schema.json: definitions %s, expected layout and nails" % sorted(lay.get("definitions", {})))
+    elif sorted(lay["definitions"]["nails"].get("properties", {})) != ["nails"]:
+        problems.append("layout.schema.json: the nails container has other members than `nails`")
+    if sorted(schemas["spools.schema.json"].get("properties", {})) != ["spools"]:
+        problems.append("spools.schema.json: the container has other members than `spools`")
+    if problems:
+        raise MatrixError("; ".join(problems))
+    nodes = OrderedDict()
+    for kind, (fname, ptr) in KIND_SCHEMAS.items():
+        if fname is None:
+            nodes[kind] = JOBS_SCHEMA
+            continue
+        node = schemas[fname]
+        for key in ptr:
+            node = node[key]
+        nodes[kind] = node
+    return nodes
+
+
+def check_keywords(node, where, problems):
+    if not isinstance(node, dict):
+        return
+    for key in node:
+        if key not in KNOWN_KEYWORDS:
+            problems.append("%s: schema keyword %r is not supported by the generator" % (where, key))
+    for key in ("properties", "definitions"):
+        for name, sub in node.get(key, {}).items():
+            check_keywords(sub, where + "." + name, problems)
+    for key in ("items", "additionalProperties", "if", "then", "not"):
+        if isinstance(node.get(key), dict):
+            check_keywords(node[key], where + "/" + key, problems)
+    for key in ("allOf", "oneOf"):
+        for k, sub in enumerate(node.get(key, [])):
+            check_keywords(sub, "%s/%s[%d]" % (where, key, k), problems)
+
+
+def iter_fields(node, path=""):
+    """(path, schema node, required) of every field below `node`; `[]` marks array items, `*` the members of
+    an object with additionalProperties."""
+    props = node.get("properties") or {}
+    required = node.get("required", [])
+    for key, sub in props.items():
+        p = path + "." + key if path else key
+        yield p, sub, key in required
+        for item in iter_fields(sub, p):
+            yield item
+    for part in node.get("allOf", []):
+        for branch in (part.get("then"), part.get("else")):
+            for key, sub in ((branch or {}).get("properties") or {}).items():
+                if key not in props:
+                    yield (path + "." + key if path else key), sub, False
+    ap = node.get("additionalProperties")
+    if isinstance(ap, dict):
+        p = path + ".*"
+        yield p, ap, True
+        for item in iter_fields(ap, p):
+            yield item
+    it = node.get("items")
+    if isinstance(it, dict):
+        p = path + "[]"
+        yield p, it, True
+        for item in iter_fields(it, p):
+            yield item
+
+
+# ---- validation and coverage recording --------------------------------------------------------------------
+
+def _type_ok(t, v):
+    if t == "object":
+        return isinstance(v, dict)
+    if t == "array":
+        return isinstance(v, list)
+    if t == "string":
+        return isinstance(v, type(u""))
+    if t == "boolean":
+        return isinstance(v, bool)
+    if t == "integer":
+        return isinstance(v, int) and not isinstance(v, bool)
+    if t == "number":
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+    return False
+
+
+class Rec(object):
+    """What the instances of one kind set, per schema field path."""
+
+    def __init__(self):
+        self.vals = {}
+        self.lens = {}
+        self.absent = set()
+
+    def add(self, path, value):
+        self.vals.setdefault(path, {})[(type(value).__name__, value)] = value
+
+    def values(self, path):
+        return list(self.vals.get(path, {}).values())
+
+
+def validate(node, inst, path, rec, errs, partial=False):
+    """Draft-07 subset validation of `inst`; records what each field takes into `rec` (when given)."""
+    t = node.get("type")
+    if t and not _type_ok(t, inst):
+        errs.append("%s: expected %s, got %s" % (path or "<root>", t, _tname(inst)))
+        return
+    if "const" in node and not (inst == node["const"] and isinstance(inst, bool) == isinstance(node["const"], bool)):
+        errs.append("%s: must be %r" % (path, node["const"]))
+    if "enum" in node and inst not in node["enum"]:
+        errs.append("%s: %r is not one of %r" % (path, inst, node["enum"]))
+    if isinstance(inst, type(u"")):
+        if "pattern" in node and not re.search(node["pattern"], inst):
+            errs.append("%s: %r does not match %s" % (path, inst, node["pattern"]))
+        if "maxLength" in node and len(inst) > node["maxLength"]:
+            errs.append("%s: longer than %d" % (path, node["maxLength"]))
+        if "minLength" in node and len(inst) < node["minLength"]:
+            errs.append("%s: shorter than %d" % (path, node["minLength"]))
+    if isinstance(inst, (int, float)) and not isinstance(inst, bool):
+        if isinstance(inst, float) and (math.isnan(inst) or math.isinf(inst)):
+            errs.append("%s: not finite" % path)
+        if "minimum" in node and inst < node["minimum"]:
+            errs.append("%s: %r below %r" % (path, inst, node["minimum"]))
+        if "maximum" in node and inst > node["maximum"]:
+            errs.append("%s: %r above %r" % (path, inst, node["maximum"]))
+        if "exclusiveMinimum" in node and inst <= node["exclusiveMinimum"]:
+            errs.append("%s: %r not above %r" % (path, inst, node["exclusiveMinimum"]))
+        if "exclusiveMaximum" in node and inst >= node["exclusiveMaximum"]:
+            errs.append("%s: %r not below %r" % (path, inst, node["exclusiveMaximum"]))
+    if rec is not None and path and not isinstance(inst, (dict, list)):
+        rec.add(path, inst)
+    if isinstance(inst, dict):
+        props = node.get("properties")
+        ap = node.get("additionalProperties")
+        if rec is not None and path:
+            rec.add(path, "<object>")
+        for key, value in inst.items():
+            p = path + "." + key if path else key
+            if props and key in props:
+                validate(props[key], value, p, rec, errs)
+            elif isinstance(ap, dict):
+                validate(ap, value, path + ".*", rec, errs)
+            elif props is not None and not partial:
+                errs.append("%s: not a field of the schema" % p)
+            pn = node.get("propertyNames")
+            if pn and "pattern" in pn and not re.search(pn["pattern"], key):
+                errs.append("%s: member name %r does not match %s" % (path or "<root>", key, pn["pattern"]))
+        for key in node.get("required", []):
+            if key not in inst:
+                errs.append("%s: required field missing" % (path + "." + key if path else key))
+        if props and rec is not None and not partial:
+            for key in props:
+                if key not in inst and key not in node.get("required", []):
+                    rec.absent.add(path + "." + key if path else key)
+    if isinstance(inst, list):
+        if rec is not None and path:
+            rec.lens.setdefault(path, set()).add(len(inst))
+        if "minItems" in node and len(inst) < node["minItems"]:
+            errs.append("%s: fewer than %d items" % (path, node["minItems"]))
+        if "maxItems" in node and len(inst) > node["maxItems"]:
+            errs.append("%s: more than %d items" % (path, node["maxItems"]))
+        if node.get("uniqueItems") and len(set(json.dumps(x, sort_keys=True) for x in inst)) != len(inst):
+            errs.append("%s: items are not unique" % path)
+        if isinstance(node.get("items"), dict):
+            for value in inst:
+                validate(node["items"], value, path + "[]", rec, errs)
+    for part in node.get("allOf", []):
+        if "if" in part:
+            cond = []
+            validate(part["if"], inst, path, None, cond, True)
+            if not cond and "then" in part:
+                validate(part["then"], inst, path, None, errs, True)
+    if isinstance(node.get("not"), dict):
+        sub = []
+        validate(node["not"], inst, path, None, sub, True)
+        if not sub:
+            errs.append("%s: violates a `not` constraint" % path)
+
+
+def _distinct_numbers(vals):
+    return sorted(set(float(v) for v in vals if isinstance(v, (int, float)) and not isinstance(v, bool)))
+
+
+def _combining(ch):
+    return unicodedata.combining(ch) != 0
+
+
+def value_failures(key, node, vals, lens):
+    """The cases a field needs: smallest and largest, both booleans, every enum value, the four text cases."""
+    out = []
+    t = node.get("type")
+    if "const" in node:
+        return out
+    if "enum" in node:
+        want = CONTEXT_ENUM.get(key, node["enum"])
+        missing = [v for v in want if v not in vals]
+        if missing:
+            out.append("%s: enumeration values never set: %s" % (key, ", ".join(str(m) for m in missing)))
+    elif t == "boolean":
+        if True not in vals or False not in vals:
+            out.append("%s: needs both true and false" % key)
+    elif t in ("integer", "number"):
+        nums = _distinct_numbers(vals)
+        if "minimum" in node and float(node["minimum"]) not in nums:
+            out.append("%s: smallest allowed value %r never set" % (key, node["minimum"]))
+        if "maximum" in node and float(node["maximum"]) not in nums:
+            out.append("%s: largest allowed value %r never set" % (key, node["maximum"]))
+        if "exclusiveMinimum" in node and (not nums or nums[0] > node["exclusiveMinimum"] + EPS + 1e-12):
+            out.append("%s: no value just above the exclusive minimum %r" % (key, node["exclusiveMinimum"]))
+        if "exclusiveMaximum" in node and (not nums or nums[-1] < node["exclusiveMaximum"] - EPS - 1e-12):
+            out.append("%s: no value just below the exclusive maximum %r" % (key, node["exclusiveMaximum"]))
+        if len(nums) < 3:
+            out.append("%s: needs a typical, a smallest and a largest value (found %d distinct)" % (key, len(nums)))
+    elif t == "string":
+        if "pattern" in node:
+            if len(set(vals)) < 2:
+                out.append("%s: needs at least two different values" % key)
+        elif key not in TEXT_EXEMPT:
+            if u"" not in vals and node.get("minLength", 0) == 0:
+                out.append("%s: empty text never set" % key)
+            if not any(any(ord(c) > 0xFFFF for c in v) for v in vals):
+                out.append("%s: no emoji outside the Basic Multilingual Plane" % key)
+            if not any(any(_combining(c) for c in v) for v in vals):
+                out.append("%s: no combining character" % key)
+            if not any(len(v) > 2 and v[0] == u" " and v[-1] == u" " for v in vals):
+                out.append("%s: no text with leading and trailing spaces" % key)
+            want = node.get("maxLength", UNLIMITED_TEXT)
+            if not any(len(v) >= want for v in vals):
+                out.append("%s: longest allowed length (%d) never set" % (key, want))
+    elif t == "array":
+        sizes = lens or set()
+        lo, hi = node.get("minItems", 0), node.get("maxItems")
+        if lo not in sizes:
+            out.append("%s: smallest allowed length (%d) never set" % (key, lo))
+        if hi is not None and hi not in sizes:
+            out.append("%s: largest allowed length (%d) never set" % (key, hi))
+        if hi is None and not any(n > lo for n in sizes):
+            out.append("%s: no array longer than the minimum" % key)
+    return out
+
+
+def coverage_failures(nodes, recs):
+    out = []
+    for kind, node in nodes.items():
+        rec = recs[kind]
+        for path, sub, required in iter_fields(node):
+            key = kind + "." + path
+            if key in NEVER_SET:
+                continue
+            if path not in rec.vals and path not in rec.lens:
+                out.append("%s: no matrix value (the field is never set)" % key)
+                continue
+            if not required and not path.endswith("[]") and not path.endswith(".*") and path not in rec.absent:
+                out.append("%s: optional field never left out" % key)
+            if key in EXEMPT_VALUES:
+                continue
+            out.extend(value_failures(key, sub, rec.values(path), rec.lens.get(path)))
+    return out
+
+
+# ---- binary building blocks -----------------------------------------------------------------------------------
+
+def canon(doc):
+    return json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def num(x):
+    x = round(x, 6)
+    if x == int(x):
+        return int(x)
+    return x
+
+
+def _stored_zlib(raw):
+    out = bytearray(b"\x78\x01")
+    pos, n = 0, len(raw)
+    if n == 0:
+        out += b"\x01\x00\x00\xff\xff"
+    while pos < n:
+        block = raw[pos:pos + 65535]
+        pos += len(block)
+        out += struct.pack("<BHH", 1 if pos >= n else 0, len(block), len(block) ^ 0xFFFF) + bytes(block)
+    out += struct.pack(">I", zlib.adler32(bytes(raw)) & 0xFFFFFFFF)
+    return bytes(out)
+
+
+def png_bytes(width, height, channels):
+    """A PNG of a fixed gradient written with stored deflate blocks, so the bytes (and their SHA-256) do not
+    depend on the zlib build."""
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)
+        for x in range(width):
+            if channels == 1:
+                raw.append((x * 7 + y * 3) & 255)
+            else:
+                raw += bytes(bytearray(((x * 5 + y) & 255, (x + y * 5) & 255, (x * 3 + y * 3) & 255)))
+
+    def chunk(tag, body):
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0 if channels == 1 else 2, 0, 0, 0))
+            + chunk(b"IDAT", _stored_zlib(raw)) + chunk(b"IEND", b""))
+
+
+def varint(v):
+    out = bytearray()
+    while True:
+        b = v & 0x7F
+        v >>= 7
+        if v:
+            out.append(b | 0x80)
+        else:
+            out.append(b)
+            return bytes(out)
+
+
+def sequence_bin(records, levels):
+    """records: (nail_id, rotation, type, spool_index, level); type 0 segment, 1 start, 2 end."""
+    body = bytearray(b"LMSQ" + struct.pack("<BB", 1, 1 if levels else 0) + varint(len(records)))
+    for nail, rot, typ, spool, level in records:
+        body += varint(nail)
+        body.append(rot | (typ << 1) | (spool << 3))
+        if levels:
+            body.append(level)
+    body += struct.pack("<I", zlib.crc32(bytes(body)) & 0xFFFFFFFF)
+    return bytes(body)
+
+
+def mesh_bin(verts, tris, normals=None, uvs=None):
+    flags = (1 if normals else 0) | (2 if uvs else 0)
+    data = bytearray(b"LMMS" + struct.pack("<BBHQQ", 1, flags, 0, len(verts), len(tris)))
+    for v in verts:
+        data += struct.pack("<3f", *v)
+    for t in tris:
+        data += struct.pack("<3I", *t)
+    for n in (normals or []):
+        data += struct.pack("<3f", *n)
+    for uv in (uvs or []):
+        data += struct.pack("<2f", *uv)
+    block = 1 << 20
+    table = b"".join(struct.pack("<I", zlib.crc32(bytes(data[i:i + block])) & 0xFFFFFFFF)
+                     for i in range(0, len(data), block))
+    return bytes(data) + table + struct.pack("<I", zlib.crc32(table) & 0xFFFFFFFF)
+
+
+def _unit(v):
+    n = math.sqrt(sum(c * c for c in v))
+    return tuple(c / n for c in v)
+
+
+def tetra():
+    verts = [(100.0, 100.0, 100.0), (100.0, -100.0, -100.0), (-100.0, 100.0, -100.0), (-100.0, -100.0, 100.0)]
+    tris = [(0, 1, 2), (0, 3, 1), (0, 2, 3), (1, 3, 2)]
+    normals = [tuple(round(c, 6) for c in _unit(v)) for v in verts]
+    uvs = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+    return verts, tris, normals, uvs
+
+
+def icosphere(radius, subdivisions):
+    t = (1 + math.sqrt(5)) / 2
+    verts = [_unit(v) for v in [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t),
+                                (0, -1, -t), (0, 1, -t), (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]]
+    faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2),
+             (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5),
+             (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(subdivisions):
+        cache, nf = {}, []
+
+        def mid(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in cache:
+                verts.append(_unit(tuple((verts[a][k] + verts[b][k]) / 2 for k in range(3))))
+                cache[key] = len(verts) - 1
+            return cache[key]
+        for a, b, c in faces:
+            ab, bc, ca = mid(a, b), mid(b, c), mid(c, a)
+            nf += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        faces = nf
+    pos = [tuple(round(c * radius, 4) for c in v) for v in verts]
+    normals = [tuple(round(c, 6) for c in _unit(v)) for v in pos]
+    return pos, faces, normals
+
+
+def stl_text(verts, tris):
+    lines = ["solid tetra"]
+    for a, b, c in tris:
+        lines.append("facet normal 0 0 0\n outer loop")
+        for i in (a, b, c):
+            lines.append("  vertex %s %s %s" % tuple(num(x) for x in verts[i]))
+        lines.append(" endloop\nendfacet")
+    lines.append("endsolid tetra\n")
+    return "\n".join(lines).encode("ascii")
+
+
+# ---- shapes ---------------------------------------------------------------------------------------------------
+
+def _ring(cx, cy, rx, ry, n):
+    return [[num(cx + rx * math.cos(2 * math.pi * k / n)), num(cy + ry * math.sin(2 * math.pi * k / n))]
+            for k in range(n)]
+
+
+def shape(kind, w, h, cx=0, cy=0, n=16, with_params=True):
+    """{"type", "params", "polyline"} of a shape of bounding box w x h centred at (cx, cy)."""
+    if kind == "circle":
+        params, poly = {"diameter_mm": w}, _ring(cx, cy, w / 2.0, w / 2.0, n)
+    elif kind == "ellipse":
+        params, poly = {"width_mm": w, "height_mm": h}, _ring(cx, cy, w / 2.0, h / 2.0, n)
+    elif kind == "rectangle":
+        params = {"width_mm": w, "height_mm": h}
+        poly = [[num(cx - w / 2.0), num(cy - h / 2.0)], [num(cx + w / 2.0), num(cy - h / 2.0)],
+                [num(cx + w / 2.0), num(cy + h / 2.0)], [num(cx - w / 2.0), num(cy + h / 2.0)]]
+    elif kind == "heart":
+        pts = []
+        for k in range(24):
+            a = 2 * math.pi * k / 24
+            pts.append((16 * math.sin(a) ** 3,
+                        13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a)))
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        sx, sy = w / (max(xs) - min(xs)), h / (max(ys) - min(ys))
+        mx, my = (max(xs) + min(xs)) / 2.0, (max(ys) + min(ys)) / 2.0
+        params = {"width_mm": w, "height_mm": h}
+        poly = [[num(cx + (x - mx) * sx), num(cy + (y - my) * sy)] for x, y in pts]
+    elif kind == "star":
+        params = {"points": 5, "outer_diameter_mm": w, "inner_diameter_mm": num(w * 0.4)}
+        poly = []
+        for k in range(10):
+            r = w / 2.0 if k % 2 == 0 else w * 0.2
+            a = -math.pi / 2 + math.pi * k / 5
+            poly.append([num(cx + r * math.cos(a)), num(cy + r * math.sin(a))])
+    elif kind == "svg":
+        params = {"path": "M0 0 L10 0 L10 6 L5 10 L0 6 Z", "width_mm": w, "height_mm": h}
+        pts = [(0, 0), (10, 0), (10, 6), (5, 10), (0, 6)]
+        poly = [[num(cx + (x - 5) * w / 10.0), num(cy + (y - 5) * h / 10.0)] for x, y in pts]
+    elif kind == "polygon":
+        poly = [[num(cx), num(cy - h / 2.0)], [num(cx + w / 2.0), num(cy + h / 2.0)],
+                [num(cx - w / 2.0), num(cy + h / 2.0)]]
+        params = {"points": poly}
+    else:
+        raise MatrixError("unknown shape %s" % kind)
+    out = OrderedDict([("type", kind)])
+    if with_params:
+        out["params"] = params
+    out["polyline"] = poly
+    return out
+
+
+# ---- the project ------------------------------------------------------------------------------------------------
+
+def longest(n):
+    return (u"0123456789abcdefghij" * (n // 20 + 1))[:n]
+
+
+def text_value(case, typical, maxlen=None):
+    """Value of a free-text field in a row."""
+    if case == "min":
+        return u""
+    if case == "max" or case == "text-longest":
+        return longest(maxlen or UNLIMITED_TEXT)
+    if case in TEXTS:
+        return TEXTS[case]
+    return typical
+
+
+def ids_for(cases):
+    out, nxt = OrderedDict(), 7
+    for c in cases:
+        if c in FIXED_IDS:
+            out[c] = FIXED_IDS[c]
+        else:
+            out[c] = nxt
+            nxt += 1
+    return out
+
+
+class Model(object):
+    """Items of the project with their entries, before a variant assembles them."""
+
+    def __init__(self):
+        self.frames = []     # dict(case, id, doc, mesh, mesh_light, mesh_src, layouts=[dict(case, id, doc, nails)])
+        self.images = []     # dict(case, id, doc, source=(ext, bytes, gen), target, thumb)
+        self.results = []    # dict(case, id, doc, seq, thumb, settings)
+        self.spools = []     # spool docs in row order
+        self.spool_cases = []
+        self.unknown = OrderedDict()
+
+
+def build_model():
+    m = Model()
+    frame_cases = BASE + ["outline-heart", "outline-star", "outline-svg", "outline-polygon", "3d-typical", "3d-min",
+                          "3d-max", "3d-extrusion", "3d-revolution", "3d-csg", "3d-text-combining",
+                          "3d-text-emoji", "3d-text-spaces", "3d-text-longest"]
+    fid = ids_for(frame_cases)
+    layout_cases = BASE + ["3d"]
+    lid = ids_for(layout_cases)
+    iid = ids_for(BASE)
+    sid = ids_for(BASE)
+    result_cases = BASE + ["levels", "view-typical", "view-min", "view-max"]
+    rid = ids_for(result_cases)
+
+    # --- spools
+    spool_rows = {
+        "typical": dict(color="#336699", opacity=0.5, diameter=0.3, avail=200000, material=u"cotton", domain="exterior"),
+        "min": dict(color="#000000", opacity=EPS, diameter=EPS, avail=EPS, material=u"", domain="interior"),
+        "max": dict(color="#FFFFFF", opacity=1, diameter=100, avail=BIG_LEN, material=longest(UNLIMITED_TEXT), domain="both"),
+        "absent": dict(color="#a1b2c3", opacity=0.75, diameter=0.25, avail=None, material=None, domain=None),
+    }
+    for case in BASE:
+        row = spool_rows.get(case)
+        if row is None:
+            row = dict(spool_rows["typical"], material=text_value(case, u"cotton"))
+        name = u"Bare thread" if case == "absent" else text_value(case, u"Cotton thread", 256)
+        doc = OrderedDict([("id", sid[case]), ("name", name), ("color", row["color"]), ("opacity", row["opacity"]),
+                           ("diameter_mm", row["diameter"])])
+        if row["avail"] is not None:
+            doc["available_length_mm"] = row["avail"]
+        if row["material"] is not None:
+            doc["material"] = row["material"]
+        if row["domain"] is not None:
+            doc["domain"] = row["domain"]
+        m.spools.append(doc)
+        m.spool_cases.append(case)
+
+    # --- frames
+    tet_v, tet_t, tet_n, tet_uv = tetra()
+    ico_v, ico_t, ico_n = icosphere(100, 2)
+    stl = stl_text(tet_v, tet_t)
+    exc_kinds = ["circle", "ellipse", "rectangle", "heart", "star", "svg", "polygon"]
+    spec2d = {"typical": ("rectangle", 500, 500, "#ffffff"), "min": ("circle", EPS, EPS, "#000000"),
+              "max": ("ellipse", BIG_MM, 60000, "#FFFFFF"), "absent": ("rectangle", 500, 500, "#aBcDeF"),
+              "outline-heart": ("heart", 300, 200, "#ffffff"), "outline-star": ("star", 300, 300, "#ffffff"),
+              "outline-svg": ("svg", 300, 200, "#ffffff"), "outline-polygon": ("polygon", 300, 200, "#ffffff")}
+    for case in frame_cases:
+        three = case.startswith("3d-")
+        tc = case[3:] if three else case
+        f = OrderedDict([("id", fid[case]), ("name", text_value(tc, u"Frame " + case, 256))])
+        mesh_full = mesh_light = mesh_src = None
+        if not three:
+            kind, w, h, bg = spec2d.get(case, ("rectangle", 500, 500, "#336699"))
+            f["kind"] = "2d"
+            f["dimensions"] = OrderedDict([("width_mm", w), ("height_mm", h)])
+            f["background"] = bg
+            f["outline"] = shape(kind, w, h, n=72 if case == "max" else 16)
+            if case == "typical":
+                f["exclusions"] = [shape("circle", 80, 80, 100, 100)]
+            elif case == "max":
+                f["exclusions"] = [shape(ek, 4000, 4000, -24000 + 8000 * k, 0, with_params=ek != "polygon")
+                                   for k, ek in enumerate(exc_kinds)]
+            else:
+                f["exclusions"] = []
+            f["surface"] = "plane"
+        else:
+            f["kind"] = "3d"
+            dims = {"typical": (300, 200, 100), "min": (EPS, EPS, EPS), "max": (BIG_MM, BIG_MM, BIG_MM)}.get(tc, (300, 200, 100))
+            f["dimensions"] = OrderedDict([("width_mm", dims[0]), ("height_mm", dims[1]), ("depth_mm", dims[2])])
+            f["background"] = {"typical": "#ffffff", "min": "#000000", "max": "#FFFFFF"}.get(tc, "#99aa66")
+            if tc == "min":
+                f["outline"] = OrderedDict([("type", "circle"), ("polyline", [])])
+            elif tc == "max":
+                f["outline"] = shape("circle", BIG_MM, BIG_MM, n=24)
+            elif tc == "extrusion":
+                f["outline"] = shape("polygon", 300, 200)
+            else:
+                f["outline"] = shape("rectangle", 300, 200)
+            f["exclusions"] = []
+            f["surface"] = {"typical": "mesh", "min": "mesh", "max": "primitive", "extrusion": "extrusion",
+                            "revolution": "revolution", "csg": "csg"}.get(tc, "mesh")
+            f["body"] = {"typical": "solid", "min": "shell", "extrusion": "guide"}.get(tc, "solid")
+            mesh = None
+            if tc == "typical":
+                mesh_full, mesh_light = mesh_bin(tet_v, tet_t, tet_n, tet_uv), mesh_bin(tet_v, tet_t, tet_n)
+                mesh_src = (u"stl", stl)
+                mesh = OrderedDict([("vertices", 4), ("triangles", 4), ("watertight", True), ("manifold", True),
+                                    ("has_uvs", True), ("has_normals", True),
+                                    ("source", OrderedDict([("name", u"model.stl"), ("sha256", sha256(stl))])),
+                                    ("attached_source", "frames/%d/mesh-source.stl" % fid[case])])
+            elif tc == "min":
+                mesh_full = mesh_light = mesh_bin([], [])
+                mesh = OrderedDict([("vertices", 0), ("triangles", 0), ("watertight", False), ("manifold", False),
+                                    ("has_uvs", False), ("has_normals", False),
+                                    ("source", OrderedDict([("name", u""), ("sha256", sha256(b""))]))])
+            elif tc == "max":
+                mesh_full = mesh_light = mesh_bin(ico_v, ico_t, ico_n)
+                mesh = OrderedDict([("vertices", len(ico_v)), ("triangles", len(ico_t)), ("watertight", True),
+                                    ("manifold", True), ("has_uvs", False), ("has_normals", True),
+                                    ("construction", OrderedDict([("primitive", "sphere"), ("radius_mm", 100),
+                                                                  ("subdivisions", 2)]))])
+            elif tc == "csg":
+                mesh_full = mesh_light = mesh_bin(tet_v, tet_t)
+                mesh = OrderedDict([("vertices", 4), ("triangles", 4), ("watertight", True), ("manifold", True),
+                                    ("has_normals", False),
+                                    ("construction", OrderedDict([("op", "union"), ("operands", ["box", "sphere"])]))])
+            elif tc.startswith("text-"):
+                mesh_full = mesh_light = mesh_bin(tet_v, tet_t, tet_n)
+                mesh = OrderedDict([("vertices", 4), ("triangles", 4), ("watertight", True), ("manifold", True),
+                                    ("has_uvs", False), ("has_normals", True),
+                                    ("source", OrderedDict([("name", text_value(tc, u"model.stl"))]))])
+            if mesh is not None:
+                f["mesh"] = mesh
+        m.frames.append(dict(case=case, id=fid[case], doc=f, mesh=mesh_full, mesh_light=mesh_light,
+                             mesh_src=mesh_src, layouts=[]))
+    frames_by_case = dict((e["case"], e) for e in m.frames)
+
+    # --- layouts and nails
+    corner = [OrderedDict([("id", k), ("x", x), ("y", y), ("diameter", 2), ("kind", "boundary")])
+              for k, (x, y) in enumerate([(-250, -250), (250, -250), (250, 250), (-250, 250)])]
+    rows2d = [(1, 250, 0, 2, "boundary", u"N1"), (0, -250, -250, EPS, "boundary", u""),
+              (U32, 250, 250, 100, "boundary", longest(64)), (2, 0, 250, 2, "boundary", None),
+              (3, -250, 0, 2, "boundary", TEXTS["text-combining"]), (4, 0, -250, 2, "boundary", TEXTS["text-emoji"]),
+              (5, -250, 250, 2, "boundary", TEXTS["text-spaces"]), (6, 250, -250, 2, "boundary", longest(64)),
+              (7, 140, 100, 2, "exclusion_boundary", u"E1"), (8, 0, 0, 2, "interior", u"I1")]
+
+    def nail3(nid, x, y, z, d, kind, label, axis, length, side, tri, u, v):
+        n = OrderedDict([("id", nid), ("x", x), ("y", y), ("z", z), ("diameter", d), ("kind", kind)])
+        if label is not None:
+            n["label"] = label
+        n["axis"] = axis
+        n["length"] = length
+        n["side"] = side
+        n["face"] = OrderedDict([("triangle", tri), ("u", u), ("v", v)])
+        return n
+    for case in layout_cases:
+        fe = frames_by_case["3d-typical" if case == "3d" else case]
+        if case == "typical":
+            nails = []
+            for nid, x, y, d, kind, label in rows2d:
+                n = OrderedDict([("id", nid), ("x", x), ("y", y), ("diameter", d), ("kind", kind)])
+                if label is not None:
+                    n["label"] = label
+                nails.append(n)
+        elif case == "min":
+            nails = []
+        elif case == "max":
+            nails = [OrderedDict([("id", k), ("x", p[0]), ("y", p[1]), ("diameter", 2), ("kind", "boundary")])
+                     for k, p in enumerate(fe["doc"]["outline"]["polyline"])]
+        elif case == "3d":
+            nails = [nail3(1, 100, 100, 100, 2, "boundary", u"V0", [0, 0, 1], 10, "exterior", 0, 0.25, 0.25),
+                     nail3(0, 100, -100, -100, EPS, "boundary", None, [1, 0, 0], 0, "exterior", 0, 0, 0),
+                     nail3(U32, -100, 100, -100, 100, "boundary", None, [0, 1, 0], BIG_MM, "exterior", 3, 0.5, 0.5),
+                     nail3(2, 0, 0, 0, 2, "interior", None, [0, 0, -1], 5, "interior", 1, 1, 0)]
+        else:
+            nails = copy.deepcopy(corner)
+        doc = OrderedDict([("id", lid[case]), ("name", text_value(case, u"Layout " + case, 256)),
+                           ("frame", fe["id"]), ("nail_count", len(nails))])
+        fe["layouts"].append(dict(case=case, id=lid[case], doc=doc, nails=OrderedDict([("nails", nails)])))
+    layouts_by_case = dict((le["case"], le) for fe in m.frames for le in fe["layouts"])
+
+    # --- images: (case, colour mode, shape, source format, width, height, target, thumbnail format and size)
+    img_rows = [("typical", "gray", "landscape", "png", 64, 48, True, True),
+                ("min", "bw", "circle", "jpeg", 1, 1, False, False),
+                ("max", "color", "free", "png", 160, 160, True, True),
+                ("absent", "gray", "portrait", None, 12, 16, False, False),
+                ("text-combining", "color", "square", "webp", 1, 1, False, False),
+                ("text-emoji", "gray", "landscape", "png", 16, 16, False, False),
+                ("text-spaces", "bw", "circle", "png", 8, 8, False, False),
+                ("text-longest", "color", "portrait", "png", 8, 8, False, False)]
+    for case, mode, shp, sfmt, w, h, target, thumbfmt in img_rows:
+        i = iid[case]
+        doc = OrderedDict([("id", i), ("name", text_value(case, u"Picture", 256)), ("color_mode", mode),
+                           ("shape", shp), ("width_px", w), ("height_px", h)])
+        ent = dict(case=case, id=i, source=None, target=None)
+        if sfmt:
+            ext = {"png": "png", "jpeg": "jpg", "webp": "webp"}[sfmt]
+            if sfmt == "png":
+                ch = 3 if mode == "color" else 1
+                data, gen = png_bytes(w, h, ch), {"format": "png", "width": w, "height": h, "channels": ch}
+            else:
+                data, gen = (JPEG_1X1 if sfmt == "jpeg" else WEBP_1X1), None
+            src = OrderedDict([("entry", "images/%d/source.%s" % (i, ext))])
+            if case != "text-spaces":                  # source with only its entry name
+                src["format"] = sfmt
+                src["size"] = len(data)
+            doc["source"] = src
+            ent["source"] = (ext, data, gen)
+        if target:
+            data = png_bytes(w, h, 1)
+            tg = OrderedDict([("entry", "images/%d/target.png" % i)])
+            if case == "typical":
+                tg["format"] = "png"
+                tg["size"] = len(data)
+            doc["target"] = tg
+            ent["target"] = (data, {"format": "png", "width": w, "height": h, "channels": 1})
+        tw, th = min(w, 128), min(h, 128)
+        tdata = png_bytes(tw, th, 1)
+        thumb = OrderedDict([("entry", "images/%d/thumb.png" % i)])
+        if thumbfmt:
+            thumb["format"] = "png"
+            thumb["size"] = len(tdata)
+        doc["thumbnail"] = thumb
+        ent["thumb"] = (tdata, {"format": "png", "width": tw, "height": th, "channels": 1})
+        ent["doc"] = doc
+        m.images.append(ent)
+
+    # --- results
+    def spool_ref(case, length):
+        return OrderedDict([("spool", sid[case]), ("length_mm", length)])
+
+    def combos(nails, nspools, levels):
+        recs, k = [], 0
+        for s in range(nspools):
+            for rot in (0, 1):
+                for typ in (1, 0, 2):            # start, segment, end: every rotation and type of every spool
+                    recs.append((nails[k % len(nails)], rot, typ, s, [0, 1, 2, 255][k % 4] if levels else 0))
+                    k += 1
+        return recs
+
+    def short(nails):
+        return [(nails[0], 0, 1, 0, 0), (nails[1], 0, 0, 0, 0), (nails[2], 1, 2, 0, 0)]
+
+    typ_nails = [n["id"] for n in layouts_by_case["typical"]["nails"]["nails"]]
+    small_nails = [0, 1, 2, 3]
+    ico_nails = [n["id"] for n in layouts_by_case["max"]["nails"]["nails"]]
+    d3_nails = [n["id"] for n in layouts_by_case["3d"]["nails"]["nails"]]
+    big = [(ico_nails[(k * 7) % len(ico_nails)], (k // 3) % 2, 1 if k < 3 else 2 if k >= 197 else 0, k % 3, 0)
+           for k in range(200)]
+
+    def view(proj, pos, target, up, size_or_fov, weight):
+        v = OrderedDict([("position", pos), ("target", target), ("up", up), ("projection", proj)])
+        v["size" if proj == "orthographic" else "fov_deg"] = size_or_fov
+        v["weight"] = weight
+        return v
+    views = {
+        "view-typical": [view("orthographic", [0, 0, 500], [0, 0, 0], [0, 1, 0], 400, 1),
+                         view("perspective", [0, 500, 500], [0, 0, 0], [0, 0, 1], 60, 0.5)],
+        "view-min": [view("orthographic", [-BIG_MM, -BIG_MM, -BIG_MM], [10, 20, 30], [0.6, 0, 0.8], EPS, 0),
+                     view("perspective", [-BIG_MM, -BIG_MM, -BIG_MM], [10, 20, 30], [0.6, 0, 0.8], EPS, 0)],
+        "view-max": [view("orthographic", [BIG_MM, BIG_MM, BIG_MM], [-100, -200, -300], [0, 0.6, 0.8], BIG_MM, 1000),
+                     view("perspective", [BIG_MM, BIG_MM, BIG_MM], [-100, -200, -300], [0, 0.6, 0.8], 179.999, 1000)]}
+    created = {"typical": "2026-11-17T09:30:00Z", "min": "1970-01-01T00:00:00Z",
+               "max": "9999-12-31T23:59:59.999999999Z"}
+    for case in result_cases:
+        three = case.startswith("view-")
+        fcase = "3d-typical" if three else ("typical" if case == "levels" else case)
+        lcase = "3d" if three else ("typical" if case == "levels" else case)
+        fe, le = frames_by_case[fcase], layouts_by_case[lcase]
+        levels = case == "levels"
+        if case in ("typical", "levels"):
+            spools, seq = [spool_ref("typical", 1000.5), spool_ref("absent", 250)], combos(typ_nails, 2, levels)
+            images = [OrderedDict([("image", iid["typical"])])]
+        elif case == "min":
+            spools, seq = [spool_ref("min", EPS)], []
+            images = [OrderedDict([("image", iid["min"])])]
+        elif case == "max":
+            spools = [spool_ref("max", BIG_LEN), spool_ref("typical", 199999.5), spool_ref("absent", 5)]
+            seq = big
+            images = [OrderedDict([("image", iid["max"])])]
+        elif three:
+            spools, seq = [spool_ref("typical", 100)], short(d3_nails)
+            names = {"view-typical": ["typical", "absent"], "view-min": ["min", "typical"], "view-max": ["max", "typical"]}[case]
+            images = [OrderedDict([("image", iid[c]), ("view", views[case][k])]) for k, c in enumerate(names)]
+        else:
+            spools, seq = [spool_ref("typical", 100)], short(small_nails)
+            images = [OrderedDict([("image", iid[case])])]
+        doc = OrderedDict([("id", rid[case]), ("name", text_value(case, u"Result " + case, 256)),
+                           ("created_at", created.get(case, "2026-11-17T09:30:00.5Z")), ("frame", fe["id"]),
+                           ("layout", le["id"]), ("images", images), ("spools", spools), ("steps", len(seq)),
+                           ("levels", levels)])
+        tdata = png_bytes(32, 32, 1)
+        thumb = OrderedDict([("entry", "results/%d/thumb.png" % rid[case])])
+        if case in ("typical", "max", "levels"):
+            thumb["format"] = "png"
+            thumb["size"] = len(tdata)
+        doc["thumbnail"] = thumb
+        settings = None
+        if case != "absent":
+            settings = OrderedDict([("algorithm", "greedy"), ("seed", 42 + rid[case] % 1000), ("resolution", "standard"),
+                                    ("preprocessing", OrderedDict([("gamma", 1)])),
+                                    ("engine_versions", OrderedDict([("loomora", "0.1.0")]))])
+            st = OrderedDict([("entry", "results/%d/settings.json" % rid[case])])
+            if case in ("typical", "max"):
+                st["size"] = len(canon(settings))
+            doc["settings"] = st
+        m.results.append(dict(case=case, id=rid[case], doc=doc, seq=sequence_bin(seq, levels),
+                              thumb=(tdata, {"format": "png", "width": 32, "height": 32, "channels": 1}),
+                              settings=settings))
+    m.unknown["x-acme/notes.txt"] = b"Unknown entry, kept as it is.\n"
+    return m
+
+
+# ---- jobs and manifest ------------------------------------------------------------------------------------
+
+def _adj(**kw):
+    return OrderedDict([(k, kw[k]) for k in ("brightness", "contrast", "gamma", "blur", "threshold", "grayscale",
+                                             "invert", "invert_mode", "type", "mode")])
+
+
+def _od(*pairs):
+    return OrderedDict(pairs)
+
+
+def jobs_doc(case):
+    if case == "empty":
+        return _od(("version", 1))
+    if case == "typical":
+        return _od(
+            ("version", 1), ("network", _od(("mode", "local"))),
+            ("layouts", _od(("1", _od(("min_distance_mm", 2.5), ("nail_diameter_mm", 2))),
+                            ("2", _od(("min_distance_mm", 3), ("nail_diameter_mm", 2.5))))),
+            ("images", _od(
+                ("1", _od(("adjustments", _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128,
+                                                grayscale=True, invert=False, invert_mode="auto", type="photo", mode="gray")))),
+                ("2", _od(("adjustments", _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100,
+                                                grayscale=False, invert=True, invert_mode="manual", type="logo", mode="color")))))),
+            ("compute_nails", _od(("frame", 1), ("layout", 1), ("image", 1), ("placement", "edge"),
+                                  ("edge", _od(("count", 200))), ("density", _od(("levels", 3))),
+                                  ("mesh", _od(("subdivisions", 2))))),
+            ("compute_path", _od(("mode", "greedy"), ("fill_pattern", "none"), ("nail_count", 200), ("line_count", 3000),
+                                 ("transparency", 0.5), ("string_diameter_mm", 0.3), ("contrast", 10),
+                                 ("resolution", "standard"), ("engine", "auto"), ("strategy", "sequential"))))
+    if case == "min":
+        return _od(
+            ("version", 1), ("network", _od(("mode", "local"))),
+            ("layouts", _od(("0", _od(("min_distance_mm", 0), ("nail_diameter_mm", EPS))))),
+            ("images", _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
+                                                          grayscale=False, invert=False, invert_mode="auto", type="a", mode="a")))))),
+            ("compute_nails", _od(("frame", 0), ("layout", 0), ("image", 0), ("placement", "a"))),
+            ("compute_path", _od(("mode", "a"), ("fill_pattern", "a"), ("nail_count", 3), ("line_count", 1),
+                                 ("transparency", EPS), ("string_diameter_mm", EPS), ("contrast", -100),
+                                 ("resolution", "a"), ("engine", "cpu"), ("strategy", "interleaved"))))
+    z = "z" * 64
+    return _od(
+        ("version", 1), ("network", _od(("mode", "local"))),
+        ("layouts", _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))),
+        ("images", _od((str(U32), _od(("adjustments", _adj(brightness=100, contrast=100, gamma=3, blur=10, threshold=255,
+                                                           grayscale=True, invert=True, invert_mode="manual", type=z, mode=z)))))),
+        ("compute_nails", _od(("frame", U32), ("layout", U32), ("image", U32), ("placement", z),
+                              ("edge", _od(("count", 100000))), ("density", _od(("levels", 255))),
+                              ("mesh", _od(("subdivisions", 8))))),
+        ("compute_path", _od(("mode", z), ("fill_pattern", z), ("nail_count", 100000), ("line_count", 100000),
+                             ("transparency", 1), ("string_diameter_mm", 100), ("contrast", 100),
+                             ("resolution", z), ("engine", "gpu"), ("strategy", "sequential"))))
+
+
+def manifest_fields(case):
+    gen = OrderedDict([("application", u"Loomora"), ("version", u"0.1.0"), ("platform", u"windows"),
+                       ("architecture", u"x86_64")])
+    ext = OrderedDict([("acme.note", u"kept as it is"), ("acme.count", 3)])
+    if case == "min":
+        return dict(title=u"", project_id="00000000-0000-4000-8000-000000000000", created_at="1970-01-01T00:00:00Z",
+                    modified_at="1970-01-01T00:00:00Z", generator=OrderedDict((k, u"") for k in gen), extensions=None)
+    if case == "max":
+        return dict(title=longest(1024), project_id="ffffffff-ffff-4fff-bfff-ffffffffffff",
+                    created_at="9999-12-31T23:59:59.999999999Z", modified_at="9999-12-31T23:59:59.999999999Z",
+                    generator=OrderedDict((k, longest(UNLIMITED_TEXT)) for k in gen), extensions=ext)
+    title = u"Living room"
+    if case in TEXTS or case == "text-longest":
+        title = text_value(case, title, 1024)
+        gen = OrderedDict((k, text_value(case, v, UNLIMITED_TEXT)) for k, v in gen.items())
+    return dict(title=title, project_id="9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d", created_at="2026-11-17T09:00:00Z",
+                modified_at="2026-11-17T09:30:00.5Z", generator=gen, extensions=ext)
+
+
+def spec_json(doc):
+    return {"compare": "json", "json": doc}
+
+
+def spec_bytes(data, gen=None, compare="bytes"):
+    return {"compare": compare, "data": data, "gen": gen}
+
+
+def materialize(spec):
+    if spec["compare"] == "json":
+        return canon(spec["json"])
+    return spec["data"]
+
+
+def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False):
+    """Entries of the project (name -> spec) in the order of the format, manifest included."""
+    mf = manifest_fields(manifest_case)
+    E = OrderedDict()
+    E["mimetype"] = spec_bytes(MIMETYPE)
+    E["manifest.json"] = None
+    spools = [] if empty else [copy.deepcopy(s) for s in model.spools]
+    E["spools.json"] = spec_json(OrderedDict([("spools", spools)]))
+    frames = [] if empty else sorted(model.frames, key=lambda e: e["id"])
+    images = [] if empty else sorted(model.images, key=lambda e: e["id"])
+    results = [] if empty else sorted(model.results, key=lambda e: e["id"])
+    features = set()
+    for fe in frames:
+        doc = copy.deepcopy(fe["doc"])
+        mesh = doc.get("mesh")
+        if light and mesh is not None:
+            mesh.pop("construction", None)
+            mesh.pop("attached_source", None)
+            if "has_uvs" in mesh:
+                mesh["has_uvs"] = False
+        if mesh is not None:
+            features.add("surface_mesh")
+        base = "frames/%d/" % fe["id"]
+        E[base + "frame.json"] = spec_json(doc)
+        if fe["mesh"] is not None:
+            E[base + "mesh.bin"] = spec_bytes(fe["mesh_light"] if light else fe["mesh"])
+        if fe["mesh_src"] is not None and not light:
+            E[base + "mesh-source." + fe["mesh_src"][0]] = spec_bytes(fe["mesh_src"][1])
+        for le in sorted(fe["layouts"], key=lambda e: e["id"]):
+            lb = base + "layouts/%d/" % le["id"]
+            E[lb + "layout.json"] = spec_json(copy.deepcopy(le["doc"]))
+            E[lb + "nails.json"] = spec_json(copy.deepcopy(le["nails"]))
+    for ie in images:
+        doc = copy.deepcopy(ie["doc"])
+        base = "images/%d/" % ie["id"]
+        if light:
+            doc.pop("source", None)
+            doc.pop("target", None)
+        E[base + "image.json"] = spec_json(doc)
+        if ie["source"] and not light:
+            E[base + "source." + ie["source"][0]] = spec_bytes(ie["source"][1], ie["source"][2])
+        if ie["target"] and not light:
+            E[base + "target.png"] = spec_bytes(ie["target"][0], ie["target"][1])
+        E[base + "thumb.png"] = spec_bytes(ie["thumb"][0], ie["thumb"][1], "thumbnail")
+    for re_ in results:
+        doc = copy.deepcopy(re_["doc"])
+        base = "results/%d/" % re_["id"]
+        if light:
+            doc.pop("settings", None)
+        if doc["levels"]:
+            features.add("string_levels")
+        if len(doc["images"]) > 1:
+            features.add("multi_view_target")
+        E[base + "result.json"] = spec_json(doc)
+        E[base + "sequence.bin"] = spec_bytes(re_["seq"])
+        E[base + "thumb.png"] = spec_bytes(re_["thumb"][0], re_["thumb"][1], "thumbnail")
+        if re_["settings"] is not None and not light:
+            E[base + "settings.json"] = spec_json(copy.deepcopy(re_["settings"]))
+    for name, data in model.unknown.items():
+        if not light:           # a light export drops the entries this version does not define (spec 002)
+            E[name] = spec_bytes(data)
+    if jobs is not None and not light and not empty:
+        E["x-loomora/jobs.json"] = spec_json(jobs)
+
+    entries = OrderedDict()
+    for name, spec in E.items():
+        if name not in ("mimetype", "manifest.json"):
+            data = materialize(spec)
+            entries[name] = OrderedDict([("size", len(data)), ("sha256", sha256(data))])
+    layouts = [le for fe in frames for le in fe["layouts"]]
+
+    def nxt(items):
+        return (max(e["id"] for e in items) + 1) if items else 1
+    man = OrderedDict([
+        ("format", OrderedDict([("name", "loomora"), ("major", 1), ("minor", 0)])),
+        ("min_reader", "1.0"), ("project_id", mf["project_id"]), ("title", mf["title"]),
+        ("created_at", mf["created_at"]), ("modified_at", mf["modified_at"]), ("generator", mf["generator"]),
+        ("profile", "light" if light else "full"), ("editable", not light),
+        ("counts", OrderedDict([("frames", len(frames)), ("layouts", len(layouts)), ("images", len(images)),
+                                ("spools", len(spools)), ("results", len(results))])),
+        ("next_id", OrderedDict([("frame", nxt(frames)), ("layout", nxt(layouts)), ("image", nxt(images)),
+                                 ("spool", nxt(spools)), ("result", nxt(results))])),
+        ("order", OrderedDict([("frames", [e["id"] for e in model.frames] if frames else []),
+                               ("layouts", [le["id"] for e in model.frames for le in e["layouts"]] if frames else []),
+                               ("images", [e["id"] for e in model.images] if images else []),
+                               ("spools", [s["id"] for s in spools]),
+                               ("results", [e["id"] for e in model.results] if results else [])])),
+        ("required_features", sorted(features)), ("entries", entries)])
+    if mf["extensions"] is not None:
+        man["extensions"] = mf["extensions"]
+    E["manifest.json"] = spec_json(man)
+    ordered = OrderedDict()
+    for name in ("mimetype", "manifest.json"):
+        ordered[name] = E[name]
+    for name, spec in E.items():
+        if name not in ordered:
+            ordered[name] = spec
+    return ordered
+
+
+VARIANTS = [
+    ("text-combining", dict(manifest_case="text-combining")),
+    ("text-emoji", dict(manifest_case="text-emoji")),
+    ("text-spaces", dict(manifest_case="text-spaces")),
+    ("text-longest", dict(manifest_case="text-longest")),
+    ("min", dict(manifest_case="min", jobs="min")),
+    ("max", dict(manifest_case="max", jobs="max")),
+    ("jobs-empty", dict(jobs="empty")),
+    ("empty", dict(empty=True)),
+    ("light", dict(light=True)),
+]
+VARIANT_TEXT = {
+    "text-combining": "title and generator with a combining character",
+    "text-emoji": "title and generator with an emoji outside the BMP",
+    "text-spaces": "title and generator with leading and trailing spaces",
+    "text-longest": "title (1024) and generator at the longest length",
+    "min": "smallest values of the manifest and of jobs.json, no extensions member",
+    "max": "largest values of the manifest and of jobs.json",
+    "jobs-empty": "jobs.json holds only its version",
+    "empty": "no frame, image, spool or result: zero counts, next_id 1, no jobs.json",
+    "light": "light profile: no source or target image, no settings, no mesh source or construction, no UV "
+             "section, no jobs.json, no unknown extension entry"}
+
+
+def build_all():
+    model = build_model()
+    base = assemble(model, "typical", jobs_doc("typical"))
+    variants = OrderedDict()
+    for name, kw in VARIANTS:
+        kw = dict(kw)
+        if "jobs" in kw:
+            kw["jobs"] = jobs_doc(kw["jobs"])
+        var = assemble(model, **kw)
+        remove = [n for n in base if n not in var]
+        replace = OrderedDict((n, s) for n, s in var.items()
+                              if n not in base or s["compare"] != base[n]["compare"]
+                              or materialize(s) != materialize(base[n]))
+        variants[name] = OrderedDict([("description", VARIANT_TEXT[name]), ("remove", remove), ("replace", replace)])
+    return model, base, variants
+
+
+# ---- coverage over the whole matrix -------------------------------------------------------------------------
+
+_ENTRY_KINDS = [(re.compile(r"^manifest\.json$"), "manifest"), (re.compile(r"^frames/\d+/frame\.json$"), "frame"),
+                (re.compile(r"^frames/\d+/layouts/\d+/layout\.json$"), "layout"),
+                (re.compile(r"^images/\d+/image\.json$"), "image"),
+                (re.compile(r"^results/\d+/result\.json$"), "result"),
+                (re.compile(r"^x-loomora/jobs\.json$"), "jobs"), (re.compile(r"^spools\.json$"), "spools"),
+                (re.compile(r"^frames/\d+/layouts/\d+/nails\.json$"), "nails")]
+
+
+def entry_kind(name):
+    for rx, kind in _ENTRY_KINDS:
+        if rx.match(name):
+            return kind
+    return None
+
+
+def collect(nodes, entries_list):
+    recs = OrderedDict((k, Rec()) for k in nodes)
+    errs = []
+    for label, entries in entries_list:
+        for name, spec in entries.items():
+            kind = entry_kind(name)
+            if kind is None or spec["compare"] != "json":
+                continue
+            doc = spec["json"]
+            e = []
+            if kind == "spools":
+                if sorted(doc) != ["spools"]:
+                    e.append("spools.json holds other members than `spools`")
+                for item in doc.get("spools", []):
+                    validate(nodes["spool"], item, "", recs["spool"], e)
+            elif kind == "nails":
+                if sorted(doc) != ["nails"]:
+                    e.append("nails.json holds other members than `nails`")
+                for item in doc.get("nails", []):
+                    validate(nodes["nail"], item, "", recs["nail"], e)
+            else:
+                validate(nodes[kind], doc, "", recs[kind], e)
+            errs.extend("%s %s: %s" % (label, name, x) for x in e)
+    return recs, errs
+
+
+def generate(schema_dir):
+    """Model, entries, variants and the field list; raises MatrixError when a field has no matrix value."""
+    schemas = load_schemas(schema_dir)
+    nodes = kind_nodes(schemas)
+    problems = []
+    for kind, node in nodes.items():
+        check_keywords(node, kind, problems)
+    if problems:
+        raise MatrixError("\n".join(problems))
+    model, base, variants = build_all()
+    entries_list = [("matrix", base)] + [(n, v["replace"]) for n, v in variants.items()]
+    recs, errs = collect(nodes, entries_list)
+    if errs:
+        raise MatrixError("matrix values the schemas do not allow:\n  " + "\n  ".join(errs[:40]))
+    fails = coverage_failures(nodes, recs)
+    if fails:
+        raise MatrixError("fields without matrix value:\n  " + "\n  ".join(fails))
+    fields = [kind + "." + path for kind, node in nodes.items() for path, _s, _r in iter_fields(node)
+              if kind + "." + path not in NEVER_SET]
+    return model, base, variants, fields
+
+
+# ---- output file -------------------------------------------------------------------------------------------------
+
+def spec_to_file(spec, name=""):
+    data = materialize(spec)
+    out = OrderedDict([("compare", spec["compare"]), ("size", len(data)), ("sha256", sha256(data))])
+    if spec["compare"] == "json":
+        out["json"] = spec["json"]
+        if name == "manifest.json":      # the listing of the entries is derived: see "compare" in the rules
+            out["json"] = OrderedDict((k, v) for k, v in spec["json"].items() if k != "entries")
+    elif spec.get("gen"):
+        out["generate"] = spec["gen"]
+    else:
+        try:
+            text = data.decode("ascii")
+            if not all(c == "\n" or 32 <= ord(c) < 127 for c in text):
+                raise ValueError("binary")
+            out["text"] = text
+        except ValueError:
+            out["base64"] = base64.b64encode(data).decode("ascii")
+    return out
+
+
+def dumps(obj, indent=0, width=118):
+    flat = json.dumps(obj, ensure_ascii=True, separators=(", ", ": "))
+    if len(flat) + indent <= width or not isinstance(obj, (dict, list)) or not obj:
+        return flat
+    pad = " " * (indent + 2)
+    if isinstance(obj, dict):
+        body = [pad + json.dumps(k, ensure_ascii=True) + ": " + dumps(v, indent + 2, width) for k, v in obj.items()]
+        return "{\n" + ",\n".join(body) + "\n" + " " * indent + "}"
+    return "[\n" + ",\n".join(pad + dumps(v, indent + 2, width) for v in obj) + "\n" + " " * indent + "]"
+
+
+def build_document(schema_dir):
+    model, base, variants, fields = generate(schema_dir)
+    mf = manifest_fields("typical")
+    rows = OrderedDict()
+    rows["frame"] = [OrderedDict([("case", e["case"]), ("id", e["id"]), ("entry", "frames/%d/frame.json" % e["id"])])
+                     for e in model.frames]
+    rows["layout"] = [OrderedDict([("case", le["case"]), ("id", le["id"]), ("frame", le["doc"]["frame"]),
+                                   ("entry", "frames/%d/layouts/%d/layout.json" % (e["id"], le["id"])),
+                                   ("nails", "frames/%d/layouts/%d/nails.json" % (e["id"], le["id"]))])
+                      for e in model.frames for le in e["layouts"]]
+    rows["image"] = [OrderedDict([("case", e["case"]), ("id", e["id"]), ("entry", "images/%d/image.json" % e["id"])])
+                     for e in model.images]
+    rows["spool"] = [OrderedDict([("case", c), ("id", d["id"])]) for c, d in zip(model.spool_cases, model.spools)]
+    rows["result"] = [OrderedDict([("case", e["case"]), ("id", e["id"]), ("entry", "results/%d/result.json" % e["id"])])
+                      for e in model.results]
+    rows["nail"] = OrderedDict([
+        ("2D nails", "in the nails.json of layout `typical`: typical, min, max, absent (no label), text-*, exclusion boundary, interior"),
+        ("3D nails", "in the nails.json of layout `3d`: typical, min, max, interior, every 3D field set")])
+    doc = OrderedDict()
+    doc["version"] = MATRIX_VERSION
+    doc["generator"] = "tools/gen_field_matrix.py --write (do not edit by hand)"
+    doc["rules"] = OrderedDict([
+        ("cases", "typical, min, max, absent (optional fields left out), text-combining, text-emoji, text-spaces, "
+                  "text-longest, plus rows for the enumeration values those do not reach"),
+        ("exclusive minimum", "the smallest value used is %s" % EPS),
+        ("unbounded", "numbers without upper bound: lengths up to %d mm, thread length up to %d mm, pictures up to "
+                      "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
+        ("text", "free text: maxLength of the schema, %d when it sets none" % UNLIMITED_TEXT),
+        ("jobs", "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and tokens are defined in "
+                 "the generator and are frozen by ADR 0025 (practical maxima: gamma 3, blur 10, line_count 100000)"),
+        ("compare", "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored"),
+        ("exempt", OrderedDict(sorted(EXEMPT_VALUES.items()))),
+        ("never set", OrderedDict(sorted(NEVER_SET.items())))])
+    doc["texts"] = OrderedDict(TEXTS)
+    doc["project"] = OrderedDict([("title", mf["title"]), ("project_id", mf["project_id"]),
+                                  ("created_at", mf["created_at"]), ("modified_at", mf["modified_at"]),
+                                  ("profile", "full"), ("editable", True), ("generator", mf["generator"]),
+                                  ("extensions", mf["extensions"])])
+    doc["rows"] = rows
+    doc["fields"] = fields
+    doc["entries"], doc["variants"] = files_of(base, variants)
+    return doc
+
+
+def files_of(base, variants):
+    """The "entries" and "variants" members of the matrix file for `base` and `variants` (as build_all gives them)."""
+    entries = OrderedDict((n, spec_to_file(s, n)) for n, s in base.items())
+    out = OrderedDict()
+    for name, v in variants.items():
+        out[name] = OrderedDict([
+            ("description", v["description"]), ("remove", v["remove"]),
+            ("replace", OrderedDict((n, spec_to_file(s, n)) for n, s in v["replace"].items()))])
+    return entries, out
+
+
+def render(doc):
+    return (dumps(doc) + "\n").encode("utf-8")
+
+
+# ---- --check -----------------------------------------------------------------------------------------------------
+
+class Archive(object):
+    def __init__(self, path):
+        self.zf = zipfile.ZipFile(path)
+        self.infos = [i for i in self.zf.infolist() if not i.filename.endswith("/")]
+        self.cache = {}
+
+    def names(self):
+        return [i.filename for i in self.infos]
+
+    def read(self, name):
+        if name not in self.cache:
+            self.cache[name] = self.zf.read(name)
+        return self.cache[name]
+
+
+def _same(a, b):
+    if isinstance(a, bool) != isinstance(b, bool):
+        return False
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b
+    return type(a) == type(b) and a == b
+
+
+def _strip(path):
+    return re.sub(r"\[\d+\]", "[]", path)
+
+
+def _tname(v):
+    if isinstance(v, bool):
+        return "a boolean"
+    return {dict: "an object", list: "an array", type(u""): "a string", type(None): "null"}.get(type(v), "a number")
+
+
+def _short(v):
+    s = json.dumps(v, ensure_ascii=True)
+    return s if len(s) <= 60 else s[:57] + "..."
+
+
+def compare_json(exp, act, path, kind, ctx, fails, ignore, skip=()):
+    """Field-by-field comparison. The size of an entry reference (`source.size`) is compared with the size of
+    the entry in the archive, not with the expected number."""
+    key = kind + "." + _strip(path) if path else kind
+    if path and key in ignore:
+        return
+    if isinstance(exp, dict):
+        if not isinstance(act, dict):
+            fails.append((key, "expected an object, got %s" % _tname(act)))
+            return
+        for k, v in exp.items():
+            p = path + "." + k if path else k
+            fk = kind + "." + _strip(p)
+            if k in skip and not path:
+                continue
+            if k not in act:
+                if fk not in ignore:
+                    fails.append((kind + "." + p, "missing (expected %s)" % _short(v)))
+                continue
+            if k == "size" and isinstance(exp.get("entry"), type(u"")) and isinstance(act.get("entry"), type(u"")):
+                entry = act["entry"]
+                if entry in ctx["names"] and fk not in ignore:
+                    held = len(ctx["archive"].read(entry))
+                    if not _same(act["size"], held):
+                        fails.append((kind + "." + p, "says %s bytes, the entry %s holds %d" % (act["size"], entry, held)))
+                continue
+            compare_json(v, act[k], p, kind, ctx, fails, ignore)
+        for k in act:
+            p = path + "." + k if path else k
+            if k not in exp and not (k in skip and not path) and kind + "." + _strip(p) not in ignore:
+                fails.append((kind + "." + p, "unexpected field (value %s)" % _short(act[k])))
+    elif isinstance(exp, list):
+        if not isinstance(act, list):
+            fails.append((key, "expected an array, got %s" % _tname(act)))
+            return
+        if len(exp) != len(act):
+            fails.append((key, "expected %d items, got %d" % (len(exp), len(act))))
+            return
+        for k, (e, a) in enumerate(zip(exp, act)):
+            compare_json(e, a, "%s[%d]" % (path, k), kind, ctx, fails, ignore)
+    elif not _same(exp, act):
+        fails.append((key, "expected %s, got %s" % (_short(exp), _short(act))))
+
+
+def apply_variant(matrix, name):
+    if name == "matrix":
+        return OrderedDict(matrix["entries"])
+    var = matrix["variants"][name]
+    entries = OrderedDict((n, s) for n, s in matrix["entries"].items() if n not in var["remove"])
+    for n, s in var["replace"].items():
+        entries[n] = s
+    return entries
+
+
+def png_dims(data):
+    if len(data) >= 24 and data[:8] == b"\x89PNG\r\n\x1a\n" and data[12:16] == b"IHDR":
+        return struct.unpack(">II", data[16:24])
+    return None
+
+
+def check_manifest_entries(got, expected, arc, fails, scoped=False):
+    """With scoped (--kind), the list of entries is not compared with the matrix (the entries of the other
+    kinds are out of the comparison): the size and the hash of each entry that is listed and present are."""
+    want = set(n for n in expected if n not in ("mimetype", "manifest.json"))
+    have = got.get("entries")
+    if not isinstance(have, dict):
+        fails.append(("manifest.entries", "missing or not an object"))
+        return
+    if not scoped:
+        for n in sorted(want - set(have)):
+            fails.append(("manifest.entries", "does not list %s" % n))
+        for n in sorted(set(have) - want):
+            fails.append(("manifest.entries", "lists unexpected entry %s" % n))
+    for n, info in have.items():
+        if n not in arc.names() or not isinstance(info, dict):
+            continue
+        data = arc.read(n)
+        if info.get("size") != len(data):
+            fails.append(("manifest.entries.%s.size" % n, "says %s, the entry holds %d bytes" % (info.get("size"), len(data))))
+        if info.get("sha256") != sha256(data):
+            fails.append(("manifest.entries.%s.sha256" % n, "differs from the content of the entry"))
+
+
+_READABLE = []
+
+
+def readable_matrix():
+    """The matrix with the identifier 4294967295 of the items (frame, layout, image, spool, result) replaced by
+    4294967294, the content of the files --build writes for every variant (see build_files): the reader refuses
+    a project holding an item 4294967295, so such a file cannot be a reference that is expected to pass. The nail
+    identifiers and the jobs.json values keep 4294967295. Regenerated with the generator code (so the binary
+    entries, the manifest `next_id` and the entry names follow), as build_files does."""
+    if not _READABLE:
+        saved = FIXED_IDS["max"]
+        FIXED_IDS["max"] = U32 - 1
+        try:
+            _model, base, variants = build_all()
+        finally:
+            FIXED_IDS["max"] = saved
+        entries, var = files_of(base, variants)
+        _READABLE.append(OrderedDict([("entries", entries), ("variants", var)]))
+    return _READABLE[0]
+
+
+SCOPES = ("project", "frames", "layouts", "nails", "images", "spools", "results", "jobs", "extensions")
+SCOPE_ALIASES = {"supports": "frames", "support": "frames", "frame": "frames", "layout": "layouts", "nail": "nails",
+                 "image": "images", "spool": "spools", "result": "results", "manifest": "project",
+                 "extension": "extensions"}
+# the manifest members that summarize the other entries: not compared by --kind project
+SUMMARY_MEMBERS = ("counts", "next_id", "order", "required_features")
+
+
+def scope_name(kind):
+    """The canonical kind name of --kind, None when it is not one."""
+    kind = SCOPE_ALIASES.get(kind, kind)
+    return kind if kind in SCOPES else None
+
+
+def scope_of(name):
+    """The kind an archive entry belongs to (see --kind)."""
+    if name in ("mimetype", "manifest.json"):
+        return "project"
+    if name == "spools.json":
+        return "spools"
+    if name == "x-loomora/jobs.json":
+        return "jobs"
+    if name.endswith("/nails.json"):
+        return "nails"
+    if re.match(r"^frames/\d+/layouts/", name):
+        return "layouts"
+    if name.startswith("frames/"):
+        return "frames"
+    if name.startswith("images/"):
+        return "images"
+    if name.startswith("results/"):
+        return "results"
+    return "extensions"
+
+
+def result_id_of(name):
+    """The result identifier of an entry results/<id>/..., None for any other entry."""
+    m = re.match(r"^results/(\d+)/", name)
+    return int(m.group(1)) if m else None
+
+
+def check_archive(path, matrix, variant, ignore, scope=None, results=None):
+    """List of (where, what) differences between a produced file and the matrix. A file that holds an item of
+    identifier 4294967295 (matrix-max-id.loomora) is compared with the matrix as it is, every other file with
+    readable_matrix(). With a scope (a canonical kind name of --kind) only the entries of that kind are compared;
+    with `results` (a set of identifiers, scope results) only those results are expected and the file may hold no other."""
+    try:
+        arc = Archive(path)
+    except (zipfile.BadZipfile, IOError, OSError) as exc:
+        return [(os.path.basename(path), "not a readable ZIP archive: %s" % exc)]
+    fails = []
+    names = arc.names()
+    if any(n.startswith(("frames/%d/" % U32, "images/%d/" % U32, "results/%d/" % U32)) for n in names):
+        expected = apply_variant(matrix, variant)         # the matrix as it is: matrix-max-id.loomora
+    else:
+        expected = apply_variant(readable_matrix(), variant)
+    if scope is not None:
+        expected = OrderedDict((n, s) for n, s in expected.items() if scope_of(n) == scope)
+        names = [n for n in names if scope_of(n) == scope]
+        if results is not None:
+            expected = OrderedDict((n, s) for n, s in expected.items() if result_id_of(n) in results)
+    if scope in (None, "project"):
+        if not names or names[0] != "mimetype":
+            fails.append(("mimetype", "is not the first entry"))
+        elif arc.infos[0].compress_type != zipfile.ZIP_STORED:
+            fails.append(("mimetype", "is compressed"))
+    for n in expected:
+        if n not in names:
+            fails.append((n, "missing entry"))
+    for n in names:
+        if n not in expected:
+            fails.append((n, "unexpected entry"))
+    ctx = {"archive": arc, "names": set(names)}
+    for name, spec in expected.items():
+        if name not in names:
+            continue
+        data = arc.read(name)
+        mode = spec["compare"]
+        local = []
+        if mode == "json":
+            try:
+                got = json.loads(data.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError) as exc:
+                fails.append((name, "not valid UTF-8 JSON: %s" % exc))
+                continue
+            kind = entry_kind(name) or ("settings" if name.endswith("/settings.json") else "entry")
+            skip = ()
+            if name == "manifest.json":
+                skip = ("entries",) + (SUMMARY_MEMBERS if scope == "project" else ())
+            compare_json(spec["json"], got, "", kind, ctx, local, ignore, skip)
+            if name == "manifest.json" and isinstance(got, dict):
+                check_manifest_entries(got, expected, arc, local, scope is not None)
+        elif mode == "thumbnail":
+            dims = png_dims(data)
+            if dims is None:
+                local.append((name, "is not a PNG file"))
+            elif max(dims) > THUMB_MAX_SIDE or len(data) > THUMB_MAX_BYTES:
+                local.append((name, "thumbnail is %dx%d px, %d bytes (limit %d px, %d bytes)"
+                              % (dims[0], dims[1], len(data), THUMB_MAX_SIDE, THUMB_MAX_BYTES)))
+        elif sha256(data) != spec["sha256"]:
+            local.append((name, "content differs (sha256 %s, expected %s; %d bytes, expected %d)"
+                          % (sha256(data)[:12], spec["sha256"][:12], len(data), spec["size"])))
+        for where, what in local:
+            fails.append((where if where == name else "%s: %s" % (name, where), what))
+    return fails
+
+
+def run_check(args):
+    try:
+        with open(args.matrix, "rb") as fh:
+            matrix = json.loads(fh.read().decode("utf-8"))
+    except (IOError, OSError, ValueError) as exc:
+        print("error: cannot read the matrix %s: %s" % (args.matrix, exc), file=sys.stderr)
+        return 2
+    if args.variant != "matrix" and args.variant not in matrix.get("variants", {}):
+        print("error: unknown variant %r (see --list-variants)" % args.variant, file=sys.stderr)
+        return 2
+    scope = None
+    if args.kind is not None:
+        scope = scope_name(args.kind)
+        if scope is None:
+            print("error: unknown kind %r (one of: %s)" % (args.kind, ", ".join(SCOPES)), file=sys.stderr)
+            return 2
+    results = None
+    if args.results is not None:
+        if scope != "results":
+            print("error: --results goes with --kind results", file=sys.stderr)
+            return 2
+        try:
+            results = set(int(t) for t in args.results.split(","))
+        except ValueError:
+            print("error: --results takes result identifiers separated by commas, got %r" % args.results, file=sys.stderr)
+            return 2
+        known = set()
+        for source in (matrix, readable_matrix()):
+            known.update(result_id_of(n) for n in apply_variant(source, args.variant))
+        unknown = sorted(results - known)
+        if unknown:
+            print("error: not a result of the matrix: %s (known: %s)"
+                  % (", ".join(str(i) for i in unknown), ", ".join(str(i) for i in sorted(i for i in known if i is not None))),
+                  file=sys.stderr)
+            return 2
+    target = args.check
+    if os.path.isdir(target):
+        files = sorted(os.path.join(target, f) for f in os.listdir(target) if f.endswith(".loomora"))
+        if not files:
+            print("error: no .loomora file in %s" % target, file=sys.stderr)
+            return 2
+    elif os.path.isfile(target):
+        files = [target]
+    else:
+        print("error: %s is not a file or a folder" % target, file=sys.stderr)
+        return 2
+    ignore = set(args.ignore or [])
+    status = 0
+    for path in files:
+        fails = check_archive(path, matrix, args.variant, ignore, scope, results)
+        if fails:
+            status = 1
+            print("FAIL %s (variant %s%s): %d difference(s)"
+                  % (path, args.variant, ", kind " + scope if scope else "", len(fails)))
+            for where, what in fails[:50]:
+                print("  %s: %s" % (where, what))
+            if len(fails) > 50:
+                print("  ... and %d more" % (len(fails) - 50))
+        else:
+            print("ok   %s (variant %s%s)" % (path, args.variant, ", kind " + scope if scope else ""))
+    return status
+
+
+# ---- main --------------------------------------------------------------------------------------------------------
+
+def write_loomora(path, entries):
+    """Writes one project (name -> spec, as assemble() returns it) with zipfile only: the mimetype first and
+    stored, the other entries deflated, fixed timestamps, so the same matrix gives the same bytes."""
+    with zipfile.ZipFile(path, "w") as zf:
+        for name, spec in entries.items():
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            info.compress_type = zipfile.ZIP_STORED if name == "mimetype" else zipfile.ZIP_DEFLATED
+            zf.writestr(info, materialize(spec))
+
+
+def build_files(directory):
+    """<variant>.loomora (matrix.loomora and one per variant) and matrix-max-id.loomora, whole projects (the matrix
+    file itself holds the differences only). Needs no schema.
+
+    The reader rejects next_id 4294967296 (it reads a manifest `next_id` as a u32, the schema allows up to
+    4294967296), which a project holding an item of identifier 4294967295 needs: so every <variant>.loomora uses
+    4294967294 for the matrix identifier 4294967295 (and next_id 4294967295, the "no identifier left" value), and
+    matrix-max-id.loomora is the base matrix as it is, with 4294967295 (the test field_matrix.id_max)."""
+    if not os.path.isdir(directory):
+        os.makedirs(directory)
+    written = []
+    jobs = jobs_doc("typical")
+    cases = [("matrix", dict(manifest_case="typical", jobs=jobs))]
+    for name, kw in VARIANTS:
+        kw = dict(kw)
+        if "jobs" in kw:
+            kw["jobs"] = jobs_doc(kw["jobs"])
+        cases.append((name, kw))
+    saved = FIXED_IDS["max"]
+    try:
+        for max_id, only_matrix, suffix in ((U32 - 1, False, ""), (U32, True, "-max-id")):
+            FIXED_IDS["max"] = max_id
+            model = build_model()
+            for name, kw in cases:
+                if only_matrix and name != "matrix":
+                    continue
+                path = os.path.join(directory, name + suffix + ".loomora")
+                write_loomora(path, assemble(model, **kw))
+                written.append(path)
+    finally:
+        FIXED_IDS["max"] = saved
+    return written
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(
+        prog="gen_field_matrix.py",
+        description="Generate and check the field matrix of the .loomora format (spec 004, T009).",
+        epilog="Exit status: 0 ok, 1 a check failed, 2 usage error or schema directory not found.")
+    p.add_argument("--write", action="store_true", help="generate the matrix file from the schemas")
+    p.add_argument("--check-schemas", dest="check_schemas", action="store_true",
+                   help="fail when a schema field has no matrix value or the matrix file is out of date")
+    p.add_argument("--check", metavar="FILE_OR_DIR",
+                   help="compare a produced .loomora (or every .loomora of a folder) with the matrix")
+    p.add_argument("--list-variants", dest="list_variants", action="store_true", help="print the variant names")
+    p.add_argument("--build", metavar="DIR", help="write matrix.loomora and one <variant>.loomora per variant into DIR")
+    p.add_argument("--variant", default="matrix", help="variant to compare with (--check), default: matrix")
+    p.add_argument("--kind", metavar="KIND",
+                   help="compare only the entries of this kind (--check): %s" % ", ".join(SCOPES))
+    p.add_argument("--results", metavar="ID[,ID...]",
+                   help="with --kind results: compare only these results, the file may hold no other (--check)")
+    p.add_argument("--ignore", action="append", metavar="KIND.FIELD", help="field not compared (--check), repeatable")
+    p.add_argument("--schemas", default=DEFAULT_SCHEMAS,
+                   help="folder of the spec 002 schemas (default: the docs submodule)")
+    p.add_argument("--matrix", default=DEFAULT_MATRIX,
+                   help="the matrix file (default: core/tests/format/field_matrix.json)")
+    return p.parse_args(argv)
+
+
+def main(argv=None):
+    try:
+        args = parse_args(argv)
+    except SystemExit as exc:
+        return 0 if exc.code in (0, None) else 2
+    if sum([bool(args.write), bool(args.check_schemas), bool(args.check), bool(args.list_variants),
+            bool(args.build)]) != 1:
+        print("error: give exactly one of --write, --check-schemas, --check, --list-variants, --build (see --help)",
+              file=sys.stderr)
+        return 2
+    if args.list_variants:
+        print("matrix")
+        for name, _kw in VARIANTS:
+            print(name)
+        return 0
+    if args.build:
+        for path in build_files(args.build):
+            print("wrote %s" % path)
+        return 0
+    if args.check:
+        return run_check(args)
+    try:
+        doc = build_document(args.schemas)
+    except SchemaError as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return 2
+    except MatrixError as exc:
+        print("FAIL %s" % exc, file=sys.stderr)
+        return 1
+    data = render(doc)
+    if args.write:
+        parent = os.path.dirname(args.matrix)
+        if parent and not os.path.isdir(parent):
+            os.makedirs(parent)
+        with open(args.matrix, "wb") as fh:
+            fh.write(data)
+        print("wrote %s (%d bytes, %d fields, %d entries, %d variants)"
+              % (args.matrix, len(data), len(doc["fields"]), len(doc["entries"]), len(doc["variants"])))
+        return 0
+    try:
+        with open(args.matrix, "rb") as fh:
+            current = fh.read().replace(b"\r\n", b"\n")
+    except (IOError, OSError):
+        print("FAIL %s does not exist: run --write" % args.matrix, file=sys.stderr)
+        return 1
+    if current != data:
+        print("FAIL %s is out of date: run python tools/gen_field_matrix.py --write" % args.matrix, file=sys.stderr)
+        return 1
+    print("ok   every schema field has a matrix value (%d fields); %s is up to date" % (len(doc["fields"]), args.matrix))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

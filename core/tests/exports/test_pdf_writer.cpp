@@ -1,0 +1,482 @@
+// The PDF template writer (spec 004, T073, research D8) through the C API: the structure of the document
+// (header, end of file, the cross-reference offsets and the stream lengths), the determinism of the bytes,
+// the page count of the tiling, the print margin and its registration marks, the cancel by the sink and by the
+// progress callback, and the refusals.
+#include <catch2/catch.hpp>
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <limits>
+#include <string>
+#include <vector>
+
+#include "zlib.h"
+#include "exports/pdf_template.hpp"
+#include "format/report.hpp"
+#include "loomora.h"
+
+namespace {
+
+// A sink that keeps nothing: the direct call of the writer, to read the report text of a refusal.
+class NullSink : public loomora::exports::ByteSink {
+  public:
+    bool write(const char *, std::size_t) override { return true; }
+};
+
+struct Collected {
+    std::string bytes;
+    uint64_t sink_calls;
+    bool refuse_sink; // the sink returns 1 from its second call on
+    std::vector<uint64_t> progress_done;
+    uint64_t progress_total;
+    bool refuse_progress; // the progress callback returns 1 after its first page
+    Collected() : sink_calls(0), refuse_sink(false), progress_total(0), refuse_progress(false) {}
+};
+
+int32_t collect_sink(void *user, const uint8_t *data, size_t len) {
+    Collected *c = static_cast<Collected *>(user);
+    if (c->refuse_sink && c->sink_calls >= 1)
+        return 1;
+    ++c->sink_calls;
+    c->bytes.append(reinterpret_cast<const char *>(data), len);
+    return 0;
+}
+
+int32_t collect_progress(void *user, uint64_t done, uint64_t total) {
+    Collected *c = static_cast<Collected *>(user);
+    // No REQUIRE here: a Catch2 exception would cross the C API and come back as an internal error.
+    c->progress_done.push_back(done);
+    c->progress_total = total;
+    return c->refuse_progress && done >= 1 ? 1 : 0;
+}
+
+loomora_pdf_template_options options(double width, double height, double scale, int32_t page, double overlap,
+                                     double margin = 0.0) {
+    loomora_pdf_template_options o = loomora_pdf_template_options(); // zeroed first
+    o.width_mm = width;
+    o.height_mm = height;
+    o.scale_percent = scale;
+    o.page = page;
+    o.overlap_mm = overlap;
+    o.margin_mm = margin;
+    return o;
+}
+
+loomora_nail nail_at(double x, double y, double diameter) {
+    loomora_nail n;
+    std::memset(&n, 0, sizeof n);
+    n.x = x;
+    n.y = y;
+    n.diameter = diameter;
+    return n;
+}
+
+// A small grid of nails inside a 300 x 200 mm frame, for the structure checks.
+std::vector<loomora_nail> grid_nails() {
+    std::vector<loomora_nail> nails;
+    for (int i = -4; i <= 4; ++i)
+        for (int j = -2; j <= 2; ++j)
+            nails.push_back(nail_at(i * 30.0, j * 40.0, 2.0));
+    return nails;
+}
+
+// Runs the export and returns its result code; the bytes are in `out`.
+int32_t run(const loomora_pdf_template_options &opt, const std::vector<loomora_nail> &nails, Collected &out) {
+    const loomora_nail *first = nails.empty() ? nullptr : nails.data();
+    return loomora_export_pdf_template(&opt, first, nails.size(), collect_sink, &out, nullptr);
+}
+
+std::string render(const loomora_pdf_template_options &opt, const std::vector<loomora_nail> &nails) {
+    Collected out;
+    REQUIRE(run(opt, nails, out) == 0);
+    return out.bytes;
+}
+
+size_t count_of(const std::string &text, const std::string &needle) {
+    size_t n = 0;
+    for (size_t at = text.find(needle); at != std::string::npos; at = text.find(needle, at + needle.size()))
+        ++n;
+    return n;
+}
+
+// The text of one FlateDecode stream (zlib, the vendored library), inflated in pieces.
+std::string inflate_stream(const std::string &data) {
+    z_stream zs;
+    std::memset(&zs, 0, sizeof zs);
+    REQUIRE(inflateInit(&zs) == Z_OK);
+    zs.next_in = reinterpret_cast<Bytef *>(const_cast<char *>(data.data()));
+    zs.avail_in = static_cast<uInt>(data.size());
+    std::string out;
+    char buf[4096];
+    int status = Z_OK;
+    while (status == Z_OK) {
+        zs.next_out = reinterpret_cast<Bytef *>(buf);
+        zs.avail_out = sizeof buf;
+        status = inflate(&zs, Z_NO_FLUSH);
+        out.append(buf, sizeof buf - zs.avail_out);
+    }
+    REQUIRE(status == Z_STREAM_END);
+    inflateEnd(&zs);
+    return out;
+}
+
+// The content stream of every page, in the order of the document (the streams are the only objects with a /Length).
+std::vector<std::string> content_streams(const std::string &pdf) {
+    std::vector<std::string> streams;
+    size_t at = 0;
+    while ((at = pdf.find("/Length ", at)) != std::string::npos) {
+        const size_t length = static_cast<size_t>(std::strtoull(pdf.c_str() + at + 8, nullptr, 10));
+        const size_t data = pdf.find("stream\n", at) + 7;
+        streams.push_back(inflate_stream(pdf.substr(data, length)));
+        at = data + length;
+    }
+    return streams;
+}
+
+// The eight numbers of a cross line, in order; the operators (m, l, S) between them are skipped.
+std::vector<double> numbers_of_cross(const char *line) {
+    std::vector<double> values;
+    const char *p = line;
+    while (values.size() < 8 && *p != '\0') {
+        char *end = nullptr;
+        const double value = std::strtod(p, &end);
+        if (end == p) {
+            ++p;
+            continue;
+        }
+        values.push_back(value);
+        p = end;
+    }
+    return values;
+}
+
+// Checks the registration marks of every page of `pdf` (A4). Each page has four marks, one on each corner of the
+// printable area: the centre is `inset_mm` from the page edges, and every arm (3 mm from the centre) lies on the page.
+void check_marks(const std::string &pdf, double inset_mm) {
+    const double mm = 72.0 / 25.4; // points per millimetre
+    const double width = 210.0 * mm;
+    const double height = 297.0 * mm;
+    const double inset = inset_mm * mm;
+    const double arm = 3.0 * mm;
+    const double tolerance = 0.01; // the numbers are written with three decimals
+    const std::string comment = "% registration mark\n";
+    const std::vector<std::string> streams = content_streams(pdf);
+    REQUIRE(streams.size() == count_of(pdf, "/Type /Page /"));
+    for (const std::string &content : streams) {
+        unsigned corners = 0; // one bit per corner: 0 bottom left, 1 bottom right, 2 top left, 3 top right
+        size_t marks = 0;
+        for (size_t at = content.find(comment); at != std::string::npos; at = content.find(comment, at + 1)) {
+            // The cross of cross(): "x1 y m x2 y l x y3 m x y4 l S" (horizontal arm, then vertical arm).
+            const std::vector<double> c = numbers_of_cross(content.c_str() + at + comment.size());
+            REQUIRE(c.size() == 8);
+            const double x1 = c[0], y = c[1], x2 = c[2], y2 = c[3], x = c[4], y3 = c[5], x4 = c[6], y4 = c[7];
+            REQUIRE(y2 == y);
+            REQUIRE(x4 == x);
+            REQUIRE(x1 >= -tolerance);
+            REQUIRE(x2 <= width + tolerance);
+            REQUIRE(y3 >= -tolerance);
+            REQUIRE(y4 <= height + tolerance);
+            const double centre_x = (x1 + x2) / 2;
+            const bool at_left = std::fabs(centre_x - inset) < tolerance;
+            const bool at_right = std::fabs(centre_x - (width - inset)) < tolerance;
+            const bool at_bottom = std::fabs(y - inset) < tolerance;
+            const bool at_top = std::fabs(y - (height - inset)) < tolerance;
+            REQUIRE((at_left || at_right));
+            REQUIRE((at_bottom || at_top));
+            corners |= 1u << ((at_right ? 1u : 0u) + (at_top ? 2u : 0u));
+            ++marks;
+        }
+        REQUIRE(marks == 4);
+        REQUIRE(corners == 15u);
+    }
+}
+
+// A box in points: [x0, x1] x [y0, y1].
+struct Box {
+    double x0, y0, x1, y1;
+};
+
+bool boxes_overlap(const Box &a, const Box &b) {
+    return a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+}
+
+// The lines of the caption of a page, read from their text operators ("BT /F1 size Tf x y Td (literal) Tj ET"), in
+// the order of the page, with a conservative box: a Helvetica advance is at most one em, so one em (the font size)
+// per byte of the literal, escapes included, contains the text; the box runs from a quarter em below the baseline
+// to one em above it.
+struct Caption {
+    double x;        // origin of the line, points
+    double baseline; // points
+    Box box;
+};
+
+std::vector<Caption> captions_of_page(const std::string &content) {
+    std::vector<Caption> captions;
+    for (size_t td = content.find(" Td\n"); td != std::string::npos; td = content.find(" Td\n", td + 1)) {
+        const size_t line = content.rfind('\n', td - 1) + 1; // start of the "x y Td" line
+        Caption caption;
+        char *after = nullptr;
+        caption.x = std::strtod(content.c_str() + line, &after);
+        caption.baseline = std::strtod(after, nullptr);
+        const size_t font = content.rfind("/F1 ", td);
+        REQUIRE(font != std::string::npos);
+        const double size = std::strtod(content.c_str() + font + 4, nullptr);
+        const size_t open = td + 4; // the literal starts after " Td\n"
+        REQUIRE(content[open] == '(');
+        const size_t close = content.find(") Tj", open);
+        REQUIRE(close != std::string::npos);
+        const double bytes = static_cast<double>(close - open - 1);
+        caption.box = Box{caption.x, caption.baseline - 0.25 * size, caption.x + bytes * size, caption.baseline + size};
+        captions.push_back(caption);
+    }
+    return captions;
+}
+
+// The box of each registration mark of a page: the horizontal arm spans [x1, x2], the vertical arm [y3, y4].
+std::vector<Box> mark_boxes(const std::string &content) {
+    const std::string comment = "% registration mark\n";
+    std::vector<Box> boxes;
+    for (size_t at = content.find(comment); at != std::string::npos; at = content.find(comment, at + 1)) {
+        const std::vector<double> c = numbers_of_cross(content.c_str() + at + comment.size());
+        REQUIRE(c.size() == 8);
+        boxes.push_back(Box{c[0], c[5], c[2], c[7]});
+    }
+    return boxes;
+}
+
+const loomora_pdf_template_options kA4 = options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0);
+
+} // namespace
+
+TEST_CASE("exports.pdf_header_and_end_of_file", "[exports]") {
+    const std::string pdf = render(kA4, grid_nails());
+    REQUIRE(pdf.compare(0, 9, "%PDF-1.4\n") == 0);
+    REQUIRE(pdf.size() >= 6);
+    REQUIRE(pdf.compare(pdf.size() - 6, 6, "%%EOF\n") == 0);
+}
+
+TEST_CASE("exports.pdf_xref_offsets_point_at_objects", "[exports]") {
+    const std::string pdf = render(kA4, grid_nails());
+    const size_t start = pdf.rfind("startxref\n");
+    REQUIRE(start != std::string::npos);
+    const size_t xref_at = static_cast<size_t>(std::strtoull(pdf.c_str() + start + 10, nullptr, 10));
+    REQUIRE(pdf.compare(xref_at, 7, "xref\n0 ") == 0);
+    const size_t count_at = xref_at + 7;
+    const size_t objects = static_cast<size_t>(std::strtoull(pdf.c_str() + count_at, nullptr, 10));
+    REQUIRE(objects >= 4);
+    // Entry 0 is the free head; entries 1 to objects - 1 are 20 bytes each: ten digits of offset, then
+    // " 00000 n \n". Each offset must point at "<number> 0 obj".
+    size_t at = pdf.find('\n', count_at) + 1;
+    REQUIRE(pdf.compare(at, 20, "0000000000 65535 f \n") == 0);
+    at += 20;
+    for (size_t n = 1; n < objects; ++n, at += 20) {
+        const std::string entry = pdf.substr(at, 20);
+        REQUIRE(entry.substr(10) == " 00000 n \n");
+        const size_t offset = static_cast<size_t>(std::strtoull(entry.c_str(), nullptr, 10));
+        const std::string header = std::to_string(n) + " 0 obj\n";
+        REQUIRE(pdf.compare(offset, header.size(), header) == 0);
+    }
+    REQUIRE(pdf.compare(at, 8, "trailer\n") == 0);
+    const std::string size_entry = "/Size " + std::to_string(objects) + " /Root 1 0 R";
+    REQUIRE(pdf.find(size_entry, at) != std::string::npos);
+}
+
+TEST_CASE("exports.pdf_stream_lengths_match_their_data", "[exports]") {
+    const std::string pdf = render(kA4, grid_nails());
+    size_t at = 0;
+    size_t streams = 0;
+    while ((at = pdf.find("/Length ", at)) != std::string::npos) {
+        const size_t length = static_cast<size_t>(std::strtoull(pdf.c_str() + at + 8, nullptr, 10));
+        const size_t data = pdf.find("stream\n", at) + 7;
+        REQUIRE(pdf.compare(data + length, 10, "\nendstream") == 0);
+        at = data + length;
+        ++streams;
+    }
+    REQUIRE(streams == 2); // one content stream per page
+    REQUIRE(count_of(pdf, "/Filter /FlateDecode") == 2);
+}
+
+TEST_CASE("exports.pdf_identical_bytes_on_two_runs", "[exports]") {
+    std::vector<loomora_nail> nails;
+    for (int i = 0; i < 2000; ++i)
+        nails.push_back(nail_at(-500.0 + (i * 37) % 1000, -250.0 + (i * 53) % 500, 1.0 + (i % 7) * 0.5));
+    const loomora_pdf_template_options big = options(1000.0, 500.0, 75.0, LOOMORA_PAGE_A3, 12.5);
+    const std::string first = render(big, nails);
+    const std::string second = render(big, nails);
+    REQUIRE(first.size() > 1000);
+    REQUIRE(first == second);
+    REQUIRE(render(kA4, grid_nails()) == render(kA4, grid_nails()));
+}
+
+TEST_CASE("exports.pdf_page_count_300x200_a4_overlap_10", "[exports]") {
+    // A4 is 210 x 297 mm; the window of a tile is the whole page (no glue margin). The frame at 100 % is
+    // 300 x 200 mm. Along x the frame does not fit one window (300 > 210), the step between two tiles is
+    // 210 - 10 = 200 mm, so the columns are ceil((300 - 10) / 200) = ceil(1.45) = 2: the second tile starts
+    // at 200 mm and ends at 410 mm. Along y, 200 <= 297: one row. Two pages in all.
+    const std::string pdf = render(kA4, grid_nails());
+    REQUIRE(count_of(pdf, "/Type /Page /") == 2);
+    REQUIRE(count_of(pdf, "/Type /Pages /") == 1);
+    REQUIRE(pdf.find("/Count 2 >>") != std::string::npos);
+    // 595.276 x 841.89 points: 210 x 297 mm at 72 / 25.4 points per millimetre.
+    REQUIRE(pdf.find("/MediaBox [0 0 595.276 841.89]") != std::string::npos);
+}
+
+TEST_CASE("exports.pdf_page_count_1000x200_a3_overlap_10", "[exports]") {
+    // A3 is 297 x 420 mm; the window is the whole page, 297 x 420 mm. Step 297 - 10 = 287 mm. Columns:
+    // ceil((1000 - 10) / 287) = ceil(3.45) = 4 (three tiles end at 574 + 297 = 871 mm, short of 1000 mm).
+    // Rows: 200 <= 420, one. Four pages.
+    const std::string pdf = render(options(1000.0, 200.0, 100.0, LOOMORA_PAGE_A3, 10.0), grid_nails());
+    REQUIRE(count_of(pdf, "/Type /Page /") == 4);
+    REQUIRE(pdf.find("/MediaBox [0 0 841.89 1190.551]") != std::string::npos);
+}
+
+TEST_CASE("exports.pdf_progress_reports_each_page", "[exports]") {
+    Collected out;
+    REQUIRE(loomora_export_pdf_template(&kA4, nullptr, 0, collect_sink, &out, collect_progress) == 0);
+    REQUIRE(out.progress_done == std::vector<uint64_t>{1, 2});
+    REQUIRE(out.progress_total == 2);
+}
+
+TEST_CASE("exports.pdf_cancel_by_sink_and_by_progress", "[exports]") {
+    Collected sink_refused;
+    sink_refused.refuse_sink = true;
+    REQUIRE(loomora_export_pdf_template(&kA4, nullptr, 0, collect_sink, &sink_refused, nullptr) ==
+            LOOMORA_ERR_CANCELLED);
+
+    Collected progress_refused;
+    progress_refused.refuse_progress = true;
+    REQUIRE(loomora_export_pdf_template(&kA4, nullptr, 0, collect_sink, &progress_refused, collect_progress) ==
+            LOOMORA_ERR_CANCELLED);
+    REQUIRE(progress_refused.progress_done == std::vector<uint64_t>{1});
+}
+
+TEST_CASE("exports.pdf_refuses_bad_arguments", "[exports]") {
+    Collected out;
+    const std::vector<loomora_nail> none;
+    REQUIRE(loomora_export_pdf_template(nullptr, nullptr, 0, collect_sink, &out, nullptr) == LOOMORA_ERR_INVALID);
+    REQUIRE(loomora_export_pdf_template(&kA4, nullptr, 0, nullptr, &out, nullptr) == LOOMORA_ERR_INVALID);
+    REQUIRE(loomora_export_pdf_template(&kA4, nullptr, 3, collect_sink, &out, nullptr) == LOOMORA_ERR_INVALID);
+
+    REQUIRE(run(options(300.0, 200.0, 0.0, LOOMORA_PAGE_A4, 10.0), none, out) == LOOMORA_ERR_INVALID);
+    REQUIRE(run(options(300.0, 200.0, 1001.0, LOOMORA_PAGE_A4, 10.0), none, out) == LOOMORA_ERR_INVALID);
+    REQUIRE(run(options(300.0, 200.0, 100.0, 3, 10.0), none, out) == LOOMORA_ERR_INVALID);
+    REQUIRE(run(options(0.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0), none, out) == LOOMORA_ERR_INVALID);
+    REQUIRE(run(options(std::numeric_limits<double>::infinity(), 200.0, 100.0, LOOMORA_PAGE_A4, 10.0), none, out) ==
+            LOOMORA_ERR_INVALID);
+    // The overlap must stay below the width of the page (210 mm on A4).
+    REQUIRE(run(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 210.0), none, out) == LOOMORA_ERR_INVALID);
+    REQUIRE(run(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, -1.0), none, out) == LOOMORA_ERR_INVALID);
+    // A drawing far too large for the page count limit.
+    REQUIRE(run(options(1.0e6, 1.0e6, 1000.0, LOOMORA_PAGE_A4, 0.0), none, out) == LOOMORA_ERR_INVALID);
+
+    const std::vector<loomora_nail> bad = {nail_at(0.0, 0.0, 2.0), nail_at(std::nan(""), 0.0, 2.0)};
+    REQUIRE(run(kA4, bad, out) == LOOMORA_ERR_INVALID_ITEM);
+    const std::vector<loomora_nail> negative = {nail_at(0.0, 0.0, -2.0)};
+    REQUIRE(run(kA4, negative, out) == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(out.bytes.empty());
+}
+
+TEST_CASE("exports.pdf_margin_5mm_page_count_and_marks", "[exports]") {
+    // A4 is 210 x 297 mm. A print margin of 5 mm on each edge leaves a printable area of 200 x 287 mm: the window
+    // of a tile. The frame at 100 % is 300 x 200 mm. Along x, 300 > 200, so the step is 200 - 10 = 190 mm and the
+    // columns are ceil((300 - 10) / 190) = ceil(1.526) = 2: the second tile starts at 190 mm and its window runs to
+    // 390 mm, past the 300 mm of the frame. Along y, 200 <= 287: one row. Two pages in all.
+    const std::string pdf = render(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0), grid_nails());
+    REQUIRE(count_of(pdf, "/Type /Page /") == 2);
+    REQUIRE(pdf.find("/Count 2 >>") != std::string::npos);
+    // Each page: the four marks on the corners of the printable area, 5 mm from the edges, their arms on the page.
+    check_marks(pdf, 5.0);
+}
+
+TEST_CASE("exports.pdf_margin_1mm_keeps_marks_on_page", "[exports]") {
+    // A margin of 1 mm alone would leave the 3 mm arms of a mark off the page: the centre of the mark is kept 3 mm
+    // from the edge instead. The printable area is 208 x 295 mm, the step 208 - 10 = 198 mm, the columns
+    // ceil((300 - 10) / 198) = ceil(1.465) = 2 and the rows 1: two pages.
+    const std::string pdf = render(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, 1.0), grid_nails());
+    REQUIRE(count_of(pdf, "/Type /Page /") == 2);
+    check_marks(pdf, 3.0);
+}
+
+TEST_CASE("exports.pdf_margin_range_is_0_to_50_mm", "[exports]") {
+    // 50 mm is accepted: the printable area is 110 x 197 mm, the columns ceil((300 - 10) / 100) = ceil(2.9) = 3 and
+    // the rows ceil((200 - 10) / 187) = ceil(1.016) = 2: six pages.
+    const std::vector<loomora_nail> none;
+    Collected fifty;
+    REQUIRE(run(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, 50.0), none, fifty) == 0);
+    REQUIRE(count_of(fifty.bytes, "/Type /Page /") == 6);
+
+    // 51 mm and a negative margin are refused with LOOMORA_ERR_INVALID, and nothing is written.
+    Collected out;
+    REQUIRE(run(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, 51.0), none, out) == LOOMORA_ERR_INVALID);
+    REQUIRE(run(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, -1.0), none, out) == LOOMORA_ERR_INVALID);
+    // The overlap must stay below the printable width: 200 mm is not below 210 - 2 * 5 = 200 mm.
+    REQUIRE(run(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 200.0, 5.0), none, out) == LOOMORA_ERR_INVALID);
+    REQUIRE(out.bytes.empty());
+
+    // The report text of the refusal names the field (the C API returns only the code).
+    loomora::exports::TemplateOptions bad;
+    bad.width_mm = 300.0;
+    bad.height_mm = 200.0;
+    bad.scale_percent = 100.0;
+    bad.page = loomora::exports::kPageA4;
+    bad.overlap_mm = 10.0;
+    bad.margin_mm = 51.0;
+    NullSink sink;
+    try {
+        loomora::exports::write_pdf_template(bad, std::vector<loomora::exports::TemplateNail>(), sink,
+                                             loomora::exports::TemplateProgress());
+        FAIL("a margin of 51 mm was accepted");
+    } catch (const loomora::format::FormatError &error) {
+        REQUIRE(error.code() == LOOMORA_ERR_INVALID);
+        REQUIRE(std::string(error.what()).find("margin_mm") != std::string::npos);
+    }
+}
+
+TEST_CASE("exports.pdf_caption_clear_of_bands_and_marks", "[exports]") {
+    // A4, margin 5 mm, overlap 10 mm, the 300 x 200 mm frame at 100 % (two pages): tile 1 has a right band, tile 2
+    // a left band. Points: 1 mm = 2.835 pt; a line of 7 pt takes 7 pt per byte at most.
+    // Clearance: the bands reach 5 + 10 = 15 mm from the page edge, the marks 5 + 3 = 8 mm, so clear = 15 mm and the
+    // caption origin is 15 + gap 2 = 17 mm. The room is 210 - 2 x 15 - 2 x 2 = 176 mm = 498.9 pt: a line takes at
+    // most floor(498.9 / 7) = 71 bytes.
+    // Wrap of "Loomora template, scale 100 %, A4, overlap 10 mm, tile 1 of 2 (column 1, row 1)" (79 characters, the two
+    // parentheses escaped: 81 bytes): line 1 = "Loomora template, scale 100 %, A4, overlap 10 mm, tile 1 of
+    // 2 (column" = 70 bytes; line 2 = "1, row 1)" = 10 bytes (adding "1," would make 73 > 71).
+    // Baselines, leading 3.5 mm: line 1 at 17 + 3.5 = 20.5 mm, line 2 at 17 mm.
+    // Caption boxes (x from the origin over bytes x 7 pt; y from 0.25 em = 0.62 mm below to 1 em = 2.47 mm above
+    // the baseline):
+    //   line 1: x [17, 17 + 70 x 7 pt = 17 + 172.9] = [17, 189.9] mm; y [20.5 - 0.62, 20.5 + 2.47] = [19.88, 22.97] mm
+    //   line 2: x [17, 17 + 10 x 7 pt = 17 + 24.7] = [17, 41.7] mm;    y [17 - 0.62, 17 + 2.47] = [16.38, 19.47] mm
+    // Bands, filled, whichever the tile has: left x [5, 15], y [5, 292]; right x [195, 205], y [5, 292]; bottom
+    // x [5, 205], y [5, 15]; top x [5, 205], y [282, 292].
+    // Marks (centre +- 3 mm): bottom left x [2, 8], y [2, 8]; bottom right x [202, 208], y [2, 8]; top left x [2, 8],
+    // y [289, 295]; top right x [202, 208], y [289, 295].
+    // Line 1 stays left of the right band (189.9 < 195) and of the bottom right mark (189.9 < 202), above the bottom
+    // band (19.88 > 15) and the bottom marks (19.88 > 8). Line 2 stays above the bottom band (16.38 > 15) and the bottom
+    // marks (16.38 > 8), right of the left band (17 > 15). Both stay below the top band and the top marks (22.97 < 282).
+    // No glyph box meets a band or a mark.
+    const std::string pdf = render(options(300.0, 200.0, 100.0, LOOMORA_PAGE_A4, 10.0, 5.0), grid_nails());
+    const std::vector<std::string> streams = content_streams(pdf);
+    REQUIRE(streams.size() == 2);
+    const double mm = 72.0 / 25.4;
+    const Box bands[4] = {Box{5 * mm, 5 * mm, 15 * mm, 292 * mm}, Box{195 * mm, 5 * mm, 205 * mm, 292 * mm},
+                          Box{5 * mm, 5 * mm, 205 * mm, 15 * mm}, Box{5 * mm, 282 * mm, 205 * mm, 292 * mm}};
+    for (const std::string &content : streams) {
+        const std::vector<Caption> captions = captions_of_page(content);
+        REQUIRE(captions.size() == 2);
+        REQUIRE(std::fabs(captions[0].x - 17.0 * mm) < 0.01);
+        REQUIRE(std::fabs(captions[0].baseline - 20.5 * mm) < 0.01);
+        REQUIRE(std::fabs(captions[1].x - 17.0 * mm) < 0.01);
+        REQUIRE(std::fabs(captions[1].baseline - 17.0 * mm) < 0.01);
+        const std::vector<Box> marks = mark_boxes(content);
+        REQUIRE(marks.size() == 4);
+        for (const Caption &caption : captions) {
+            for (const Box &band : bands)
+                REQUIRE(!boxes_overlap(caption.box, band));
+            for (const Box &mark : marks)
+                REQUIRE(!boxes_overlap(caption.box, mark));
+        }
+    }
+}

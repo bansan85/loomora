@@ -46,8 +46,8 @@ import common
 # Every backend source, at any depth: src/*.cpp, src/format/**.cpp (the .loomora format).
 SOURCES = sorted(str(p) for p in (common.CORE / "src").rglob("*.cpp"))
 HEADER = common.CORE / "include" / "loomora.h"
-# loomora.h includes loomora_project.h: the public C API is the functions of both.
-HEADERS = [HEADER, common.CORE / "include" / "loomora_project.h"]
+# loomora.h includes the other loomora*.h headers: the public C API is the functions of all of them.
+HEADERS = sorted((common.CORE / "include").glob("loomora*.h"))
 # Vendored C library of the format (compiled once per compiler, see compile_zlib) and RapidJSON.
 ZLIB_DIR = common.ROOT / "third_party" / "zlib"
 RAPIDJSON_DIR = common.ROOT / "third_party" / "rapidjson" / "include"

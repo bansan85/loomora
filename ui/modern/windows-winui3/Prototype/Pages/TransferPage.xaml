@@ -25,11 +25,13 @@
             </StackPanel>
 
             <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project" />
+                     Message="Sample data, not your project"
+                     AutomationProperties.AutomationId="transfer.sample-data-notice" />
 
             <RadioButtons x:Name="ProfileRadios" Header="Export profile" SelectedIndex="0"
                           AutomationProperties.Name="Export profile"
-                          AutomationProperties.HelpText="The profile of the export over the local network. Bluetooth always uses Light.">
+                          AutomationProperties.HelpText="The profile of the export over the local network. Bluetooth always uses Light."
+                          AutomationProperties.AutomationId="transfer.profile-group">
                 <RadioButtons.Items>
                     <x:String>Light: read-only, for phones and small devices</x:String>
                     <x:String>Full: everything, editable</x:String>
@@ -42,7 +44,8 @@
                 <ListView x:Name="ResultList" SelectionMode="Multiple"
                           ItemTemplate="{StaticResource ResultItemTemplate}"
                           AutomationProperties.Name="Results to send"
-                          AutomationProperties.HelpText="Select the results to send. The QR code, the pairing text and Bluetooth use this selection.">
+                          AutomationProperties.HelpText="Select the results to send. The QR code, the pairing text and Bluetooth use this selection."
+                          AutomationProperties.AutomationId="transfer.result-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
             </StackPanel>
@@ -55,38 +58,46 @@
                         AutomationProperties.HelpText="Placeholder for the QR code that pairs a device with the project.">
                     <TextBlock x:Name="QrText" Text="QR code placeholder" TextWrapping="Wrap" TextAlignment="Center"
                                HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Style="{StaticResource Hint}" />
+                               Style="{StaticResource Hint}"
+                               AutomationProperties.AutomationId="transfer.qr-text" />
                 </Border>
                 <TextBlock Text="Pairing address: http://&lt;IP&gt;:&lt;PORT&gt;/project/&lt;TOKEN&gt;"
                            Style="{StaticResource Hint}" TextWrapping="Wrap" />
                 <TextBlock x:Name="ResultsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                           AutomationProperties.Name="Results in the pairing" />
+                           AutomationProperties.Name="Results in the pairing"
+                           AutomationProperties.AutomationId="transfer.results-text" />
                 <TextBlock Text="Connected devices" Style="{ThemeResource BodyStrongTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level3" />
                 <ListView x:Name="ConnectedList" SelectionMode="Single"
                           AutomationProperties.Name="Connected devices"
-                          AutomationProperties.HelpText="Phones and tablets connected to the local server.">
+                          AutomationProperties.HelpText="Phones and tablets connected to the local server."
+                          AutomationProperties.AutomationId="transfer.connected-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
             </StackPanel>
 
-            <Expander Header="Bluetooth" HorizontalAlignment="Stretch" AutomationProperties.Name="Bluetooth">
+            <Expander Header="Bluetooth" HorizontalAlignment="Stretch" AutomationProperties.Name="Bluetooth"
+                AutomationProperties.AutomationId="transfer.bluetooth-section">
                 <StackPanel Spacing="16">
                     <TextBlock Text="Bluetooth always uses the Light profile: the export profile above does not apply to it."
                                Style="{StaticResource Hint}" TextWrapping="Wrap" />
                     <Button Content="Scan" AutomationProperties.Name="Scan for Bluetooth devices"
-                            AutomationProperties.HelpText="Looks for Bluetooth devices nearby." HorizontalAlignment="Left" />
+                            AutomationProperties.HelpText="Looks for Bluetooth devices nearby." HorizontalAlignment="Left"
+                            AutomationProperties.AutomationId="transfer.scan-for-bluetooth-devices-button" />
                     <ListView x:Name="BluetoothList" SelectionMode="Single"
                               AutomationProperties.Name="Bluetooth devices"
-                              AutomationProperties.HelpText="Bluetooth devices found by the scan.">
+                              AutomationProperties.HelpText="Bluetooth devices found by the scan."
+                              AutomationProperties.AutomationId="transfer.bluetooth-list">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
                     <Button x:Name="SendButton" Content="Send selected results" Tag="window" IsEnabled="False"
                             Click="SendSelected_Click" AutomationProperties.Name="Send selected results"
                             AutomationProperties.HelpText="Sends the results selected above to the selected device, with the Light profile."
-                            HorizontalAlignment="Left" />
+                            HorizontalAlignment="Left"
+                            AutomationProperties.AutomationId="transfer.send-selected-results-button" />
                     <ProgressBar Minimum="0" Maximum="100" Value="0"
-                                 AutomationProperties.Name="Bluetooth transfer progress" />
+                                 AutomationProperties.Name="Bluetooth transfer progress"
+                                 AutomationProperties.AutomationId="transfer.bluetooth-transfer-progress" />
                 </StackPanel>
             </Expander>
         </StackPanel>

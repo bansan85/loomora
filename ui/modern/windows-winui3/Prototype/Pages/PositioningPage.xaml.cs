@@ -1,26 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Threading.Tasks;
+using Loomora.WinUI.Services;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
+// The Nail positioning page (spec 004, T081): the nail template (a PDF file, or printed on a local printer) and the
+// nail files, bound to the open project through Session/PrintExport.cs and to the system through Services/Printing.cs.
+// The augmented reality group is not bound here (T088). The page holds no rule of the project: the nail source, the
+// refusals and the files come from the session.
 public sealed partial class PositioningPage : Page
 {
-    // Index of "Drilling G-code" in the nail files: the only file that takes a feed rate.
+    // Index of "Local printer" in the output choice, and of "Drilling G-code" in the nail files: the only file that
+    // takes a feed rate.
+    private const int LocalPrinterIndex = 1;
     private const int DrillingGCodeIndex = 4;
+    private const int A3Index = 1;
+
+    private const string BusyReason = "Another operation is in progress.";
+    private const string NoPrinterChosen = "Choose a printer in the Printer list first.";
+    private const string NoFeedRate = "The feed rate is not a number. Enter the speed in millimetres per minute, for example 1000.";
+    private const string RegistrationMarksHelp =
+        "Registration marks are always printed in this version: each tile has them at its corners.";
+    private const string LocalPrinterHelp = "Prints the nail template on the printer chosen below.";
+    private const string TemplateHelp = "Exports the nail template as a PDF file.";
+
+    // The nail file of each radio button, in the order of the page.
+    private static readonly NailFileFormat[] NailFormats =
+    {
+        NailFileFormat.Csv,
+        NailFileFormat.Json,
+        NailFileFormat.Dxf,
+        NailFileFormat.Svg,
+        NailFileFormat.GCode,
+    };
+
+    private static ProjectSession Session => ProjectState.Session;
+
+    // The layout the template and the nail files are made from (null when none is on a 2D support).
+    private NailSource? _source;
+
+    // The printers of the system, as the Printer list shows them (an ItemsSource list has no Items to count).
+    private readonly IReadOnlyList<string> _printers = Printing.Printers();
+
+    // An export or a print of this page is running (its session operation, when there is one, is shown by the progress
+    // dialog). _applying guards ApplyState against the radio changes it makes itself.
+    private bool _busy;
+    private bool _applying;
 
     public PositioningPage()
     {
         InitializeComponent();
         Notice.WireAll(this);
-        PrinterBox.ItemsSource = SampleData.Printers;
-        OutputRadios.SelectionChanged += (sender, e) => UpdateOutput();
+        PrinterBox.ItemsSource = _printers;
+        if (_printers.Count > 0)
+            PrinterBox.SelectedIndex = 0;
+        RegistrationMarksCheck.IsChecked = true;
+        RegistrationMarksCheck.IsEnabled = false;
+        AutomationProperties.SetHelpText(RegistrationMarksCheck, RegistrationMarksHelp);
+        OutputRadios.SelectionChanged += (sender, e) =>
+        {
+            UpdateOutput();
+            ApplyState();
+        };
         NailFileRadios.SelectionChanged += (sender, e) => UpdateNailFile();
+        ProjectState.Changed += (sender, e) => ApplyState();
         UpdateOutput();
         UpdateNailFile();
+        ApplyState();
         ShowOnly(OverviewPanel);
     }
 
-    private void OpenTemplate_Click(object sender, RoutedEventArgs e) => ShowOnly(TemplatePanel);
+    private void OpenTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        ShowOnly(TemplatePanel);
+        // Without a PDF program, Print is disabled: the message says so, and Export PDF is what remains.
+        if (!Printing.PdfHandlerInstalled())
+            Notify(Printing.NoHandlerReason);
+    }
 
     private void OpenNailFiles_Click(object sender, RoutedEventArgs e) => ShowOnly(NailFilesPanel);
 
@@ -41,7 +103,7 @@ public sealed partial class PositioningPage : Page
     // Printing needs a printer and the action says what it does; a PDF needs neither.
     private void UpdateOutput()
     {
-        bool printing = OutputRadios.SelectedIndex == 1;
+        bool printing = OutputRadios.SelectedIndex == LocalPrinterIndex;
         PrinterBox.Visibility = printing ? Visibility.Visible : Visibility.Collapsed;
         TemplateButton.Content = printing ? "Print…" : "Export PDF…";
     }
@@ -52,6 +114,201 @@ public sealed partial class PositioningPage : Page
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
+
+    // The states of the controls. Print is disabled with its reason when no PDF program is installed (the PDF file
+    // choice and Export PDF stay) or when the system lists no printer. Export PDF and the nail files are disabled with
+    // the reason of the session when the project cannot give a nail source (no project, unsaved changes, no result on
+    // a 2D support, an operation running). Each disabled control gives its reason as help text.
+    private void ApplyState()
+    {
+        if (_applying)
+            return;
+        _applying = true;
+        try
+        {
+            _source = NailExports.FirstTwoDimensional(Session);
+            string? exportReason = _busy ? BusyReason : NailExports.Reason(Session, _source);
+
+            string? printReason = !Printing.PdfHandlerInstalled()
+                ? Printing.NoHandlerReason
+                : _printers.Count == 0 ? Printing.NoPrinterReason : null;
+            LocalPrinterRadio.IsEnabled = printReason == null;
+            AutomationProperties.SetHelpText(LocalPrinterRadio, printReason ?? LocalPrinterHelp);
+            if (printReason != null && OutputRadios.SelectedIndex == LocalPrinterIndex)
+                OutputRadios.SelectedIndex = 0;
+
+            bool printing = OutputRadios.SelectedIndex == LocalPrinterIndex;
+            string? templateReason = printing
+                ? exportReason ?? printReason ?? (PrinterBox.SelectedItem == null ? NoPrinterChosen : null)
+                : exportReason;
+            TemplateButton.IsEnabled = templateReason == null;
+            AutomationProperties.SetHelpText(TemplateButton, templateReason ?? (printing ? LocalPrinterHelp : TemplateHelp));
+
+            ExportNailButton.IsEnabled = exportReason == null;
+            AutomationProperties.SetHelpText(ExportNailButton, exportReason ?? "Exports the nail file chosen above.");
+        }
+        finally
+        {
+            _applying = false;
+        }
+    }
+
+    // Export PDF, or Print, as the output choice says.
+    private async void TemplateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy)
+            return;
+        if (OutputRadios.SelectedIndex == LocalPrinterIndex)
+            await PrintTemplateAsync();
+        else
+            await ExportTemplateAsync();
+    }
+
+    private async Task ExportTemplateAsync()
+    {
+        NailSource? source = _source;
+        string? reason = NailExports.Reason(Session, source);
+        if (reason != null || source == null)
+        {
+            Notify("Export PDF is not available. " + reason);
+            return;
+        }
+        string? path = await Pickers.PickSaveFileAsync(Handle(), UnsavedPrompt.SuggestedFileName(Session.Title) + "-template",
+                                                       "PDF document", ".pdf");
+        if (path == null)
+            return; // a cancelled picker is not an error
+        string name = "\"" + System.IO.Path.GetFileName(path) + "\"";
+        _busy = true;
+        ApplyState();
+        try
+        {
+            SessionResult result = await Session.ExportTemplateAsync(path, source, TemplateSettingsOf());
+            if (result.Cancelled)
+                Notify("Export of the nail template to " + name + " cancelled. " + result.Unchanged);
+            else if (!result.Succeeded)
+                Notice.Error("Export of the nail template to " + name, result.Reason, result.Unchanged,
+                             NailExports.NextStep(result.Code));
+            else
+                Notify("Nail template exported to " + name + ".");
+        }
+        finally
+        {
+            _busy = false;
+            ApplyState();
+        }
+    }
+
+    // Writes the template to a temporary file under AppData, sends it to the chosen printer, then deletes it.
+    private async Task PrintTemplateAsync()
+    {
+        NailSource? source = _source;
+        string? printer = PrinterBox.SelectedItem as string;
+        string? reason = !Printing.PdfHandlerInstalled()
+            ? Printing.NoHandlerReason
+            : NailExports.Reason(Session, source) ?? (printer == null ? NoPrinterChosen : null);
+        if (reason != null || source == null || printer == null)
+        {
+            Notify("Print is not available. " + reason);
+            return;
+        }
+        string temporary = Printing.NewTemporaryPdfPath();
+        _busy = true;
+        ApplyState();
+        try
+        {
+            SessionResult made = await Session.ExportTemplateAsync(temporary, source, TemplateSettingsOf());
+            if (!made.Succeeded)
+            {
+                if (made.Cancelled)
+                    Notify("Printing of the nail template cancelled. " + made.Unchanged);
+                else
+                    Notice.Error("Printing of the nail template", made.Reason, made.Unchanged,
+                                 NailExports.NextStep(made.Code));
+                return;
+            }
+            PrintOutcome sent = await Printing.PrintAsync(temporary, printer);
+            if (sent.Succeeded)
+                Notify("The nail template was sent to \"" + printer + "\".");
+            else
+                Notice.Error("Printing of the nail template", sent.Reason, "The template was not printed.",
+                             "Export PDF and print the file from a PDF program.");
+        }
+        finally
+        {
+            _busy = false;
+            ApplyState();
+        }
+    }
+
+    // The nail file chosen on the page, written with the save picker.
+    private async void ExportNailButton_Click(object sender, RoutedEventArgs e)
+    {
+        NailSource? source = _source;
+        string? reason = NailExports.Reason(Session, source);
+        int index = NailFileRadios.SelectedIndex;
+        if (reason != null || source == null || index < 0 || index >= NailFormats.Length)
+        {
+            Notify("Export nail file is not available. " + reason);
+            return;
+        }
+        NailFileFormat format = NailFormats[index];
+        double feed = format == NailFileFormat.GCode ? ParseNumber(NailFeedBox.Text) : 0;
+        if (double.IsNaN(feed))
+        {
+            Notify(NoFeedRate);
+            return;
+        }
+        (string typeName, string extension) = FileTypeOf(format);
+        string? path = await Pickers.PickSaveFileAsync(Handle(), UnsavedPrompt.SuggestedFileName(Session.Title) + "-nails",
+                                                       typeName, extension);
+        if (path == null)
+            return;
+        string name = "\"" + System.IO.Path.GetFileName(path) + "\"";
+        _busy = true;
+        ApplyState();
+        try
+        {
+            SessionResult result = await Session.ExportNailFileAsync(path, source, format, feed);
+            if (result.Cancelled)
+                Notify("Export of the nail file to " + name + " cancelled. " + result.Unchanged);
+            else if (!result.Succeeded)
+                Notice.Error("Export of the nail file to " + name, result.Reason, result.Unchanged,
+                             NailExports.NextStep(result.Code));
+            else
+                Notify("Nail file exported to " + name + ".");
+        }
+        finally
+        {
+            _busy = false;
+            ApplyState();
+        }
+    }
+
+    // The template settings the page chooses: the paper of the tiles, the overlap (the text as typed) and the print
+    // margin (the value of the number box, passed as it is: the backend refuses a value out of range).
+    private TemplateSettings TemplateSettingsOf() =>
+        new TemplateSettings(TilingBox.SelectedIndex == A3Index, ParseNumber(OverlapBox.Text), MarginBox.Value);
+
+    // A number as typed (invariant culture); NaN when it is not one, which the backend then refuses.
+    private static double ParseNumber(string text) =>
+        double.TryParse(text.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            ? value
+            : double.NaN;
+
+    // The file type name and the extension of the save picker for a nail file.
+    private static (string TypeName, string Extension) FileTypeOf(NailFileFormat format) => format switch
+    {
+        NailFileFormat.Csv => ("CSV file", ".csv"),
+        NailFileFormat.Json => ("JSON file", ".json"),
+        NailFileFormat.Dxf => ("DXF drawing", ".dxf"),
+        NailFileFormat.Svg => ("SVG image", ".svg"),
+        _ => ("G-code program", ".gcode"),
+    };
+
+    private static void Notify(string message) => ShellWindow.Current?.Notify(message);
+
+    private static nint Handle() =>
+        ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
 
     // The placement session has its own window, which shows its own notices.
     private void StartSession_Click(object sender, RoutedEventArgs e)

@@ -8,6 +8,7 @@
 #include "format/codec/mesh_codec.hpp"
 #include "format/io/memory_io.hpp"
 #include "format/item_json.hpp"
+#include "format/zip/zip_reader.hpp"
 #include "utf8.hpp"
 
 namespace loomora {
@@ -804,6 +805,27 @@ void ProjectEditor::frame_set_attached_source(std::uint32_t frame, const std::st
     sf.attached.from_archive.clear();
     sf.frame.mesh.attached_source = "frames/" + dec(frame) + "/mesh-source." + ext;
     sf.json_kept = false;
+}
+
+// ---- extension entries -----------------------------------------------------------------------------
+
+void ProjectEditor::set_extension(const std::string &name, const ByteSpan &data) {
+    std::string why;
+    if (name.compare(0, 2, "x-") != 0)
+        throw FormatError(LOOMORA_ERR_INVALID, "an extension entry name starts with \"x-\"");
+    const std::size_t slash = name.find('/');
+    if (slash == std::string::npos || slash <= 2 || slash + 1 >= name.size() || name[name.size() - 1] == '/')
+        throw FormatError(LOOMORA_ERR_INVALID, "an extension entry name is x-<namespace>/<path>");
+    if (!is_valid_entry_name(name, &why))
+        throw FormatError(LOOMORA_ERR_INVALID, "invalid entry name: " + why);
+    const std::vector<std::string>::iterator kept = std::find(unknown_.begin(), unknown_.end(), name);
+    if (kept != unknown_.end())
+        unknown_.erase(kept);
+    if (data.data == nullptr) {
+        extensions_.erase(name);
+        return;
+    }
+    extensions_[name].assign(data.data, data.data + data.len);
 }
 
 // ---- replace ---------------------------------------------------------------------------------------

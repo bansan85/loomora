@@ -1,0 +1,80 @@
+# Contract: the `--ui-test` mode
+
+`Loomora.WinUI.exe --ui-test <scenario.json> [--workdir <dir>] [--report <file>]` runs a scenario against the real main window and exits. It is a probe mode like `--validate-project`: no human input, no network, nothing outside the work directory and the scenario's own application data folder (a private one, never the user's).
+
+## Result lines
+
+One line per check on standard output (and in the report file), then a summary:
+
+```text
+PASS <scenario>/<step> <what was checked>
+FAIL <scenario>/<step> <kind>.<field>: expected <x>, read <y>
+SKIP <scenario>/<step> <reason>
+summary: <n> checks, <p> passed, <f> failed, <s> skipped
+```
+
+Exit status: 0 all passed (skips allowed and counted), 1 a failure, 2 usage or no interactive desktop (the line says so; `verify.py` reports it as a skip with the reason, never as a pass).
+
+## Scenario file
+
+JSON with `name`, `files` (optional: fixtures) and `steps`; the runner ignores the descriptive keys `description` and `assumptions`. A step is one of:
+
+| Step | Effect |
+|---|---|
+| `{"go": "<automation id>"}` | select a navigation item by its id as written in `tests/ui/automation-ids.md` (for example `shell.nav-project`, `shell.nav-images`); fails when the item is unavailable |
+| `{"set": "<automation id>", "value": v}` | type into a text box, choose in a combo box, toggle, select a radio |
+| `{"invoke": "<automation id>"}` | press a button through its invoke peer; fails if disabled |
+| `{"expect": "<automation id>", "value": v}` | read the control back and compare; on an InfoBar the value read is its Message text (`"contains": "<text>"` instead of `value` compares a part of the text) |
+| `{"expect_disabled": "<automation id>", "reason": "..."}` | disabled, named, reason in the help text, and an invoke is refused |
+| `{"pick": "<path>"}` | answer the next file or folder picker with this path, relative to the work directory |
+| `{"answer": "<dialog button>"}` | answer the next dialog |
+| `{"expect_list": "<automation id>", "rows": [...]}` | rows in order, cell by cell |
+| `{"expect_file": "<path>", "check": "validate" \| "matrix:<kind>" \| "same-bytes", "case": "<variant>", "ignore": ["<kind.field>", ...]}` | check the produced file (validate with the backend; compare with the independent expected content; unchanged bytes and modification time); `case` is the variant name of the field matrix the file is compared with (for example `text-emoji`) and goes with `matrix:<kind>`; `matrix:<kind>` compares only the entries of that kind (`project`, `frames`, `layouts`, `nails`, `images`, `spools`, `results`, `jobs`, `extensions`: `--kind` of `tools/gen_field_matrix.py --check`); the optional `ignore` lists fields the application sets on its own (`manifest.modified_at`), each passed as `--ignore`; the optional `results` lists result identifiers (numbers) and goes with `matrix:results`: only those results are compared and the file may hold no other (`--results` of `tools/gen_field_matrix.py --check`; the steps of a result are its `sequence.bin`, part of `results`) |
+| `{"restart": true}` | close the session as `close` does (an armed `answer` responds to a prompt) and start a fresh one on the same application data folder; when the process has already exited, only start the fresh one |
+| `{"lock": "<path>"}` | hold the file in the work directory with exclusive access (created empty when absent) until `unlock <path>` or the end of the run |
+| `{"unlock": "<path>"}` | release a file held by `lock` |
+| `{"close": true}` | close the main window as its close button does; an armed `answer` responds to the prompt if one appears; the step passes only when the process exits within the timeout. With `"stays": true` it passes only when the process is still running after the timeout (a Cancel answer keeps the session) |
+| `{"expect_no_file": "<pattern>"}` | no file in the work directory matches the glob (for example `*.tmp-*`, the temporary file `<target>.tmp-<random>` of a save) |
+| `{"launch": "<path>"}` | start a second instance of the application with the file as its command-line argument, as the shell does for a double-click or "Open with"; passes when the second process exits within the timeout while the first is still running (the first opens the file as Open does; an armed `answer` responds to its prompt) |
+| `{"drop": "<path>"}` | drop the file on the main window as a file drag and drop does; same behaviour as Open |
+
+Paths of `pick`, `expect_file`, `lock`, `unlock`, `launch`, `drop` and `expect_no_file` are relative to the work directory, which is created empty for each run. The `files` key lists fixtures copied from `tests/ui/fixtures/` into the work directory at the same relative path; a scenario lists one only when a step opens a file that no earlier step creates (the scenarios create their own project files with Save as). A scenario never copies itself into the work directory.
+
+Automation ids are stable and documented per page in the scenario helper (`<page>.<control>`, for example `layouts.nail.label`). Every working control must have one and an accessible name (a missing one fails the scenario `a11y-names`).
+
+## Scenarios that must exist
+
+| Scenario | Covers |
+|---|---|
+| `roundtrip-matrix` | every page, every field of the field matrix typed through the controls, save, `restart`, read back |
+| `open-valid` | every reference file and valid corpus file opens with the expected content on each page |
+| `open-invalid` | every invalid corpus file is refused with the expected issue; the current project is unchanged |
+| `light-readonly` | light project: editing controls disabled with a reason; workshop and exports work |
+| `export-profiles` | full / light × all / subset; each export validated and compared |
+| `dependents` | change or remove an input; the list of results is shown; cancel changes nothing; confirm deletes |
+| `unsaved` | prompts on New, Open and window close (`close`); cancel keeps the project and the session; a close while a save runs |
+| `atomic-save` | a save that fails (locked target) leaves the previous file complete |
+| `workshop-progress` | step, quit, reopen, resume; the project file bytes and modification time unchanged; progress in the application data folder |
+| `exports-content` | PDF template, instructions, machine and nail files match the result (counts, order, labels) |
+| `disabled-features` | the nine disabled features (research D13) and the Settings list |
+| `3d-preserved` | a project with a 3D frame, its mesh, a 3D layout and a result: opens, listed read-only "3D, planned", not offered to workshop or exports, Save and export carry it unchanged (compared with the independent checker) |
+| `open-errors` | a read-only file, a missing file, a locked file and a path on a missing drive: a message with reason, what stayed unchanged and the next step; the session is unchanged |
+| `usual-project-timing` | open, save and export of the usual project (200 nails, 3,000 steps, 3 images) are each under 3 s on the reference test bench |
+| `validate-file` | the "Validate a file" command reports a valid, a warning-only and an invalid file without replacing the current project |
+| `file-activation` | a second launch with a path and a file drop open the file in the running instance |
+| `fallbacks` | WebP and print availability checks disable only their own control, with the reason, when the system lacks the capability (simulated by a test switch of the test-double build) |
+| `settings` | each setting applied, kept across `restart`, absent from every project file |
+| `a11y-names` | every control has a name; status changes are announced (live region events counted) |
+| `large-project` | the 100,000-nail / 5,000,000-step project opens, shows, saves; the UI thread never blocks more than 1 s (measured by a heartbeat) |
+
+## Rules
+
+- A scenario reads values back through the controls, not through the session objects.
+- The runner never calls `Native` or the session to set a value; only the peers.
+- The control's `Text` property is never read or written. A text box is read and typed through its Value pattern; a number box through its RangeValue pattern (the value is a number, read back as the shortest text that round-trips, `350` not `350.0`); a combo box is read through the value of its peer and set by expanding it, selecting the item peer with that name and collapsing it. Evidence (WinAppSDK 2.6.5): the managed `TextBoxAutomationPeer` answers null to `GetPattern(Value)` and `GetPattern(Text)` and is not an `IValueProvider`, while the same control exposes the Value and Text patterns to any UI Automation client (checked with a client outside the process: Edit element with ValuePattern, TextPattern). The framework supplies those patterns behind the system provider, not through the managed peer, so the runner asks the system UI Automation client (`IUIAutomation`, on a thread pool thread, never the UI thread) for the element with the automation id and uses its ValuePattern: the same path as a screen reader. There is no fallback to `Text`: a control whose pattern cannot be reached fails the step.
+- Items of a combo box that are data objects (`ItemsSource`) are named by the peer after the object's `ToString()`, not after `DisplayMemberPath`; a page that binds such a combo box must give the items a name for the peers (an `ItemContainerStyle` setting `AutomationProperties.Name`, or a `ToString()` that returns the display text) or a scenario cannot choose or read them.
+- `launch` starts the second instance with the environment variable `LOOMORA_UI_TEST_APPDATA` set to the private application data folder of the run (the same value the first instance gets). The application uses it as its application data folder and as the key by which a second instance finds the first one, so a test never reaches a Loomora a person is using.
+- `drop` is delivered to the OLE drop target that the main window registers (the data object is the one the shell makes for the file: a file drop list); no mouse moves. It fails with the reason when the window registers no target or the target accepts no drop effect. Observed with WinAppSDK 2.6.5: no window of the main window tree carries the `OleDropTargetInterface` property that `RegisterDragDrop` leaves, even when an element has `AllowDrop` and drop handlers (checked in a scratch run), so the step cannot reach the window yet and fails with "the main window is not a drop target"; how the framework registers its target must be settled with the application's drop support before the `file-activation` scenario can pass.
+- When the runner copies a fixture it keeps the attributes of the source (`errors/readonly.loomora` stays read-only); `tools/run_ui_tests.py` also removes read-only files when it empties a work directory.
+- Timeouts are explicit per step and a timeout is a FAIL naming the step.
+- `tools/run_ui_tests.py` runs every scenario (or a chosen one), prints the lines, and returns the worst status; logs go under the build directory.
