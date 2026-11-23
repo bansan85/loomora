@@ -99,6 +99,24 @@ std::vector<loomora_nail> nails_of(const rapidjson::Value &layout) {
     return nails;
 }
 
+// The type of step i from its spool: the first step on a spool is its start, the last one on it is its end (a spool
+// used once is only started). The editor refuses a segment on a spool that has no start yet (seq.order), so the
+// sequences of the cases get these types; the JSON type of the vectors is not used by the editor or the workshop.
+std::uint8_t spool_step_type(const rapidjson::Value &steps, rapidjson::SizeType i) {
+    const rapidjson::SizeType spool = steps[i]["spool"].GetUint();
+    bool first = true;
+    bool last = true;
+    for (rapidjson::SizeType j = 0; j < steps.Size(); ++j) {
+        if (j == i || steps[j]["spool"].GetUint() != spool)
+            continue;
+        if (j < i)
+            first = false;
+        else
+            last = false;
+    }
+    return static_cast<std::uint8_t>(first ? 1 : (last ? 2 : 0));
+}
+
 // The stored steps of a case: nail, spool, rotation (0 CW, 1 CCW) and type (0 segment, 1 start, 2 end).
 std::vector<loomora_step> steps_of(const rapidjson::Value &steps) {
     std::vector<loomora_step> out;
@@ -108,7 +126,7 @@ std::vector<loomora_step> steps_of(const rapidjson::Value &steps) {
         st.nail = s["nail"].GetUint();
         st.spool_index = s["spool"].GetUint();
         st.rotation = static_cast<std::uint8_t>(s["rotation"].GetUint());
-        st.type = static_cast<std::uint8_t>(s["type"].GetUint());
+        st.type = spool_step_type(steps, i);
         out.push_back(st);
     }
     return out;
