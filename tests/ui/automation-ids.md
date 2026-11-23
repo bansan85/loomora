@@ -97,6 +97,14 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`.
 | Button "Import image" | `images.import-image-button` | Button | Import image |
 | Button `RemoveImageButton` | `images.remove-image-button` | Button | Remove image |
 
+## Image editor (`imgedit.`)
+
+Source: `ui/modern/windows-winui3/Prototype/ImageEditorWindow.xaml` (a secondary window, opened from Images and from Compute).
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
+
 ## Supports (`supports.`)
 
 Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
