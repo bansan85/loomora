@@ -31,8 +31,9 @@ typedef struct {
 /* Writes a PDF 1.4 document of the tiled template: the bounding box of the frame and the `count` nails
    (x, y, diameter in mm at 100 %, origin at the centre of the frame, y upwards) at the scale, one page per
    tile. The tiles are the pages themselves (no glue margin), advanced by the page size less the overlap;
-   each page is clipped to its window, carries the registration marks at the four corners of the window and
-   a caption (scale, overlap, tile number, column and row). The document has one Helvetica font and
+   each page is clipped to its window, carries the registration marks at the four corners of the window, a
+   dashed overlap band along each edge shared with a neighbouring tile (none when the overlap is 0) and a
+   caption (scale, overlap, tile number, column and row). The document has one Helvetica font and
    Flate-compressed content streams.
    `progress` (may be NULL) is called after each page with done = pages written and total = pages in all.
    Returns 0; LOOMORA_ERR_INVALID for a NULL options or sink, a NULL nails with count > 0, an option out of
