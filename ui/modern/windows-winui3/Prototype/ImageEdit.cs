@@ -23,7 +23,8 @@ internal sealed record ImageEdit(
     double Contrast = 0,
     double Gamma = 1,
     double Blur = 0,
-    double Threshold = 128,
+    // Null while the threshold step is off; the slider starts at 128 and turns the step on when it is moved.
+    double? Threshold = null,
     bool Grayscale = false,
     bool Invert = false)
 {
@@ -56,7 +57,7 @@ internal sealed record ImageEdit(
             if (Centring != "Centre on the subject")
                 parts.Add(Centring.ToLowerInvariant());
             bool adjusted = Brightness != 0 || Contrast != 0 || Gamma != 1 || Blur != 0
-                || Threshold != 128 || Grayscale || Invert;
+                || Threshold != null || Grayscale || Invert;
             if (adjusted)
                 parts.Add("adjusted");
             return parts.Count == 0 ? "as imported" : string.Join(", ", parts);

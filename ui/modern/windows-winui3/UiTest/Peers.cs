@@ -273,7 +273,8 @@ internal static class Peers
     }
 
     // The text of every TextBlock shown under `root`, in tree order; collapsed subtrees and empty
-    // texts are left out. The cells of a list row and the message of an InfoBar are read this way.
+    // texts are left out. The cells of a list row and the message of an InfoBar are read this way,
+    // exactly as shown: leading and trailing spaces are kept (see StripGlyphs).
     internal static List<string> Texts(DependencyObject root)
     {
         var into = new List<string>();
@@ -301,13 +302,18 @@ internal static class Peers
         }
     }
 
+    // Only the private use area characters are removed: the icon glyphs a control draws beside its
+    // text (the severity icon of an InfoBar) are drawings, not text, and the control adds them itself.
+    // Nothing else is removed, and in particular not the spaces around the text: the scenario text is
+    // not trimmed, so a trim here would make a correct cell such as "  padded  " fail, and would hide
+    // a control that drops its leading or trailing spaces.
     private static string StripGlyphs(string text)
     {
         var kept = new System.Text.StringBuilder(text.Length);
         foreach (char c in text)
             if (c < '' || c > '')
                 kept.Append(c);
-        return kept.ToString().Trim();
+        return kept.ToString();
     }
 
     // Every Button under `root` (a dialog), in tree order, with the text it shows.

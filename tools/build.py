@@ -1346,8 +1346,8 @@ def cl_version(cl):
 def header_functions():
     """The functions marked LOOMORA_API in the public headers (the DLL exports exactly these)."""
     names = set()
-    for header in ("loomora.h", "loomora_project.h"):
-        text = (common.CORE / "include" / header).read_text(encoding="utf-8")
+    for header in sorted((common.CORE / "include").glob("loomora*.h")):
+        text = header.read_text(encoding="utf-8")
         names.update(re.findall(r"LOOMORA_API[^;(]*?\b(loomora_\w+)\s*\(", text))
     return sorted(names)
 

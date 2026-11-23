@@ -97,6 +97,14 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`.
 | Button "Import image" | `images.import-image-button` | Button | Import image |
 | Button `RemoveImageButton` | `images.remove-image-button` | Button | Remove image |
 
+## Image editor (`imgedit.`)
+
+Source: `ui/modern/windows-winui3/Prototype/ImageEditorWindow.xaml` (a secondary window, opened from Images and from Compute).
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
+
 ## Supports (`supports.`)
 
 Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
@@ -115,6 +123,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | RadioButton "2D, flat" | `supports.2d-flat-radio` | RadioButton | 2D, flat |
 | RadioButton "3D, planned" | `supports.3d-planned-radio` | RadioButton | 3D, planned |
 | InfoBar `PlannedBar` | `supports.planned-notice` | Group | Planned notice |
+| InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
+| InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |
 | ShapeConfigPanel `SupportShape` | `supports.support-shape-panel` | Group | Support shape (added) |
 | Button "Choose SVG file" | `supports.choose-svg-file-button` | Button | Choose SVG file |
 | TextBlock `SvgNameText` | `supports.svg-name-text` | Text | Chosen SVG file |
@@ -140,7 +150,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the nail layouts" | `layouts.back-to-the-nail-layouts-button` | Button | Back to the nail layouts |
 | TextBlock `EditorTitle` | `layouts.editor-title-text` | Text | text shown |
-| InfoBar "Sample data notice" | `layouts.sample-data-notice` | Group | Sample data notice |
+| InfoBar `StatusBar` | `layouts.status-bar` | Group | Nail layouts status |
 | ListView `LayoutList` | `layouts.layout-list` | List | Nail layouts of the project |
 | DropDownButton "Add layout" | `layouts.add-layout-menu-button` | Button | Add layout |
 | MenuFlyoutItem "Layout" | `layouts.layout-menu-item` | MenuItem | Layout |
@@ -148,13 +158,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | MenuFlyoutItem "Import vector image" | `layouts.import-vector-image-menu-item` | MenuItem | Import vector image |
 | Button `RemoveLayoutButton` | `layouts.remove-layout-button` | Button | Remove layout |
 | TextBox `NameBox` | `layouts.name-box` | Edit | Layout name |
+| ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (added) |
-| Button "Choose SVG outline" | `layouts.choose-svg-outline-button` | Button | Choose SVG outline |
-| TextBlock `OutlineFileText` | `layouts.outline-file-text` | Text | No file chosen |
-| Button "Choose CSV nails" | `layouts.choose-csv-nails-button` | Button | Choose CSV nails |
-| TextBlock `NailsFileText` | `layouts.nails-file-text` | Text | No file chosen |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider) |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
@@ -164,6 +171,18 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | ListView `NailTable` | `layouts.nail-table-list` | List | Nails of the layout |
 | Button "Add nail" | `layouts.add-nail-button` | Button | Add nail |
 | Button `SaveButton` | `layouts.save-layout-button` | Button | Save layout |
+
+The import dialog of "Import table" and "Import vector image" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| ComboBox | `layouts.import-frame-combo` | ComboBox | Support of the imported layout |
+| Button "Choose table file" / "Choose vector file" | `layouts.import-file-button` | Button | Choose table file |
+| TextBlock | `layouts.import-file-text` | Text | name of the picked file, or No file chosen |
+| TextBlock | `layouts.import-summary-text` | Text | text shown |
+| StackPanel of the errors | `layouts.import-issues-list` | Group | Errors of the file |
+| Button (primary) "Import" | `layouts.import-confirm-button` | Button | Import |
+| Button (close) "Cancel" | `layouts.import-cancel-button` | Button | Cancel |
 
 ## Spools (`spools.`)
 
@@ -177,6 +196,15 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | ListView `SpoolList` | `spools.spool-list` | List | Spools |
 | Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
 | Button `RemoveSpoolButton` | `spools.remove-spool-button` | Button | Remove spool |
+| Button `MoveUpButton` | `spools.move-up-button` | Button | Move up (added) |
+| Button `MoveDownButton` | `spools.move-down-button` | Button | Move down (added) |
+| ComboBox `PaletteBox` | `spools.palette-box` | ComboBox | Palette (added) |
+| Button `ApplyPaletteButton` | `spools.apply-palette-button` | Button | Add palette colours (added) |
+| TextBlock `PaletteHint` | `spools.palette-hint-text` | Text | text shown |
+| RadioButtons `WeavingRadios` | `spools.weaving-group` | Group | Weaving strategy (added) |
+| RadioButton `SequentialRadio` | `spools.sequential-radio` | RadioButton | Sequential (added) |
+| RadioButton `InterleavedRadio` | `spools.interleaved-radio` | RadioButton | Interleaved (added) |
+| TextBlock `WeavingHint` | `spools.weaving-hint-text` | Text | text shown |
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
@@ -462,6 +490,16 @@ Source: `ui/modern/windows-winui3/Session/UnsavedPrompt.cs`. The ContentDialog s
 | Button (secondary) "Discard" | `unsaved.discard` | Button | Discard |
 | Button (close) "Cancel" | `unsaved.cancel` | Button | Cancel |
 
+## Dependents dialog (`dependents.`)
+
+Source: `ui/modern/windows-winui3/Session/DependentsDialog.cs`. The ContentDialog shown by `ProjectSession.EditWithDependentsAsync` before a change or a removal that would also remove the layouts and results that depend on the item (the backend decides: a change of a name, a label or `available_length_mm` removes nothing and shows no dialog). It lists the dependent layouts and results by name. The buttons are parts of the dialog template, named when the dialog opens. Cancel (or Escape) changes nothing; "Remove the results" runs the change with `confirm_dependents` set.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button (primary) "Remove the results" | `dependents.confirm-button` | Button | Remove the results |
+| Button (close) "Cancel" | `dependents.cancel-button` | Button | Cancel |
+| StackPanel of the items | `dependents.results-list` | Group | Results that will be removed |
+
 ## Progress dialog (`progress.`)
 
 Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml.cs`. The ContentDialog shown while an Open or a Validate a file lasts more than 400 ms (a quick one shows none). Its Cancel button is a part of the dialog template, named when the dialog opens; it stops the operation and the project is left as it was. Escape closes the dialog like Cancel. The bar is determinate when the backend gives a total.
@@ -471,4 +509,4 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml.cs`. The Cont
 | ProgressBar | `progress.operation-progress` | ProgressBar | Opening the file, or Validating the file |
 | Button (close) "Cancel" | `progress.cancel-button` | Button | Cancel |
 
-Total: 326 ids on 17 files.
+Total: 329 ids on 18 files.
