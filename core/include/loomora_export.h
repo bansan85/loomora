@@ -25,20 +25,25 @@ typedef struct {
     double height_mm;
     double scale_percent; /* above 0 and at most 1000; 100 prints at the actual size */
     int32_t page;         /* LOOMORA_PAGE_A4 or LOOMORA_PAGE_A3 */
-    double overlap_mm;    /* on the paper, shared by two neighbouring tiles: 0 up to the page size, not reached */
+    double overlap_mm;    /* on the paper, shared by two neighbouring tiles: 0 up to the printable area,
+                             not reached */
+    double margin_mm;     /* print margin on each of the four edges of every page: 0 up to 50 (0 keeps the edge);
+                             the tiles, the overlap bands and the registration marks lie inside it */
 } loomora_pdf_template_options;
 
 /* Writes a PDF 1.4 document of the tiled template: the bounding box of the frame and the `count` nails
    (x, y, diameter in mm at 100 %, origin at the centre of the frame, y upwards) at the scale, one page per
-   tile. The tiles are the pages themselves (no glue margin), advanced by the page size less the overlap;
-   each page is clipped to its window, carries the registration marks at the four corners of the window, a
-   dashed overlap band along each edge shared with a neighbouring tile (none when the overlap is 0) and a
-   caption (scale, overlap, tile number, column and row). The document has one Helvetica font and
-   Flate-compressed content streams.
+   tile. The printable area of a page is the page less margin_mm on each edge. The tiles are the printable
+   areas (no glue margin), advanced by the printable area less the overlap; each page is clipped to its
+   printable area, carries the registration marks at the four corners of that area (with a margin, their 3 mm
+   arms stay on the page), a dashed overlap band along each edge shared with a neighbouring tile (none when
+   the overlap is 0) and a caption (scale, overlap, tile number, column and row). The document has one
+   Helvetica font and Flate-compressed content streams.
    `progress` (may be NULL) is called after each page with done = pages written and total = pages in all.
    Returns 0; LOOMORA_ERR_INVALID for a NULL options or sink, a NULL nails with count > 0, an option out of
-   range (a size not above 0 or not finite, a scale outside 0 to 1000, an unknown page, an overlap that is
-   negative or not below the width and the height of the page) or a template of more than 10,000 pages;
+   range (a size not above 0 or not finite, a scale outside 0 to 1000, an unknown page, a margin outside 0 to
+   50, an overlap that is negative or not below the width and the height of the printable area) or a template
+   of more than 10,000 pages;
    LOOMORA_ERR_INVALID_ITEM for a nail whose x, y or diameter is not finite or whose diameter is negative;
    LOOMORA_ERR_CANCELLED when the sink or the progress callback returns non-zero; LOOMORA_ERR_NO_MEMORY;
    LOOMORA_ERR_INTERNAL otherwise. */
