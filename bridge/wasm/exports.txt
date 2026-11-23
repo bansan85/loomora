@@ -79,6 +79,7 @@
 
  "_loomora_export_pdf_template",
  "_loomora_export_instructions",
+"_loomora_export_machine",
 
  "_loomora_web_alloc",
  "_loomora_web_free",

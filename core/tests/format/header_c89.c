@@ -144,6 +144,9 @@ int loomora_header_c89_check(void) {
     if (loomora_export_instructions(0, 0, LOOMORA_INSTRUCTIONS_TEXT_LIST, "{}", 0, 0, 0) !=
         LOOMORA_ERR_INVALID)
         return 26;
+    /* The machine files (spec 004, T075): declared and callable as C89; a NULL project is LOOMORA_ERR_INVALID. */
+    if (loomora_export_machine(0, 0, LOOMORA_MACHINE_GCODE, "{}", 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 27;
     loomora_nail_list_free(0);
     loomora_project_close(0);
     loomora_report_free(0);

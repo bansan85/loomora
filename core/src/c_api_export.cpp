@@ -1,5 +1,5 @@
-// The export functions of the C API (loomora_export.h): the PDF template and the manual instructions; the
-// machine files (T075) are added to this file. No exception crosses the boundary.
+// The export functions of the C API (loomora_export.h): the PDF template, the manual instructions and the
+// machine files. No exception crosses the boundary.
 #include "../include/loomora.h"
 
 #include <cstddef>
@@ -8,6 +8,7 @@
 
 #include "c_api_project_reader_handle.hpp"
 #include "exports/instructions.hpp"
+#include "exports/machine.hpp"
 #include "exports/pdf_template.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
@@ -82,6 +83,24 @@ int32_t loomora_export_instructions(const loomora_project *p, uint32_t result, i
             return cb == nullptr || cb(user, done, total) == 0;
         };
         loomora::exports::write_instructions(*p->reader, result, format, options, out, progress);
+        return 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int32_t loomora_export_machine(const loomora_project *p, uint32_t result, int32_t format, const char *options_json,
+                               loomora_sink_fn sink, void *user, loomora_progress_fn cb) {
+    if (LOOMORA_UNLIKELY(p == nullptr || options_json == nullptr || sink == nullptr))
+        return LOOMORA_ERR_INVALID;
+    try {
+        const loomora::exports::MachineOptions options =
+            loomora::exports::parse_machine_options(options_json, std::strlen(options_json));
+        CallbackSink out(sink, user);
+        const loomora::exports::MachineProgress progress = [cb, user](uint64_t done, uint64_t total) {
+            return cb == nullptr || cb(user, done, total) == 0;
+        };
+        loomora::exports::write_machine(*p->reader, result, format, options, out, progress);
         return 0;
     } catch (...) {
         return loomora::format::code_of_current_exception();
