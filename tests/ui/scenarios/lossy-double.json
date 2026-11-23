@@ -2,8 +2,8 @@
   "name": "lossy-double",
   "description": "The test of the test (FR-043, SC-009, T100): for each field below, tools/run_ui_tests.py runs the scenario named by `scenario` on the test-double build (python tools/build.py windows modern --ui-test-double) with `--lossy <field>`, which makes ProjectSession drop that field from the project on every save (ui/modern/windows-winui3/UiTest/LossyDouble.cs). The scenario is first run as it is (the baseline) and each lossy run must add a FAIL line, new compared with the baseline, that names the field; a run that adds none, or whose new FAIL lines do not name the field, fails this scenario. This is the one place that lists the fields: when a scenario of the matrix covers a new field (T095, T096), add its kind.field here, written as tools/gen_field_matrix.py names it in its field list (a `*` stands for every member of an object; the runner also reads spool.<field> as the spools.spools[].<field> the checker prints). This file has no steps: the runner of the application does not run it, tools/run_ui_tests.py does.",
   "assumptions": [
-    "the fields are the ones roundtrip-matrix covers and reaches on this base: the title (Project page), the name, outline type and size of a frame (Supports page), the name of a layout and its two compute parameters kept in x-loomora/jobs.json (Nail layouts page), the name, diameter and length of a spool (Spools page)",
-    "the fields of an image (name, size in pixels) are not listed: the Images part of roundtrip-matrix (T051) fails on this base before it saves (the picture import shows no row in images.image-list), so a lost image field cannot be told from the failure that is already there; add image.name, image.width_px and image.height_px when that part passes",
+    "the fields are the ones roundtrip-matrix covers and reaches on this base: the title (Project page), the name, outline type and size of a frame (Supports page), the name of a layout and its two compute parameters kept in x-loomora/jobs.json (Nail layouts page), the name, diameter and length of a spool (Spools page), the name and size in pixels of an image (Images page, saved file)",
+    "the fields of an image are covered: the name and the size in pixels (width and height) of the pictures imported by the Images part of roundtrip-matrix, which compares each of them in the saved file by name with the expect_file check image-fields (the failure reads image.name, image.width_px or image.height_px); the other members of an image (colour mode, shape, source, target, thumbnail) are not listed, image-upright checks the pictures as a whole without naming a field",
     "the double removes the field from the JSON of every item of its kind just before the editor is saved, or, when the backend refuses an item without it (a required member), empties it or sets another value of the same type; a project with no such item or member is saved as it is; a field it cannot drop from any item is a FAIL line with LOSSY-DOUBLE-ERROR, never a loss",
     "the scenario is skipped, with its reason, when the test-double build does not exist (never counted as a pass); the default and published builds do not contain the double (tools/check_ui_double.py)"
   ],
@@ -20,7 +20,10 @@
       "jobs.layouts.*.min_distance_mm",
       "spool.name",
       "spool.diameter_mm",
-      "spool.available_length_mm"
+      "spool.available_length_mm",
+      "image.name",
+      "image.width_px",
+      "image.height_px"
     ]
   }
 }
