@@ -6,7 +6,8 @@
     xmlns:local="using:Loomora.WinUI.Prototype">
 
     <!-- The picture moves under a fixed frame, as in a basic photo editor. Import: the frame is resized with the mouse
-         (its edges) and the picture is dragged. Job: the frame is the support's shape. No picture is loaded in this prototype. -->
+         (its edges) and the picture is dragged. Job: the frame is the support's shape. The preview is the picture processed
+         by the backend (rotation, mirror, crop, adjustments); the icon stands for the picture until it is shown. -->
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -35,8 +36,12 @@
                             <TranslateTransform x:Name="PictureMove" />
                         </TransformGroup>
                     </Border.RenderTransform>
-                    <FontIcon Glyph="&#xE8B9;" FontSize="48" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Grid>
+                        <Image x:Name="PreviewImage" Stretch="Uniform"
+                               AutomationProperties.AutomationId="imgedit.preview-image" />
+                        <FontIcon x:Name="PreviewIcon" Glyph="&#xE8B9;" FontSize="48" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
                 </Border>
 
                 <Border x:Name="CropFrame" Width="300" Height="200"
@@ -157,7 +162,7 @@
                                 <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="10" Value="0"
                                         ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Blur" />
                                 <Slider x:Name="ThresholdSlider" Header="Threshold" Minimum="0" Maximum="255" Value="128"
-                                        ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Threshold" />
+                                        ValueChanged="Threshold_ValueChanged" AutomationProperties.Name="Threshold" />
                                 <StackPanel Spacing="8">
                                     <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Adjustment_Click"
                                               AutomationProperties.Name="Grayscale" />

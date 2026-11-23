@@ -1,0 +1,385 @@
+// The work of the image editor on a picture: where the picture comes from, the preview and the target it makes, and
+// what is stored. The window keeps the settings (ImageEdit, view state only) and shows what this returns. The
+// backend calls run on worker threads (ImageOperations); the stores go through ProjectSession.
+//
+// What is stored (ADR 0025 and the data model of spec 002):
+//  - an import edit (the mirror, the rotation and the crop frame) is baked into the target of the image:
+//    loomora_editor_replace_image, with the target and its thumbnail as PNG and the source kept as it is;
+//  - the adjustments of a job are the images.<id>.adjustments object of x-loomora/jobs.json, with the keys and the
+//    ranges of ADR 0025. The fit to the support (circular, rectangular) is shown in the preview only: no member of
+//    the frozen schema holds it (ADR 0025, rule 7).
+//
+// The threshold has no member of its own in the schema: "threshold" is written only while the step is on (ImageEdit
+// keeps it null while off), so an absent key means no threshold.
+using System;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using Loomora.WinUI.Services;
+using Loomora.WinUI.Session;
+using Microsoft.UI.Xaml;
+
+namespace Loomora.WinUI.Prototype;
+
+// Where the picture of the editor comes from: a file read for a new import, or an image stored in the open project
+// (its source is decoded from the saved file).
+internal sealed record ImageEditInput(string? FilePath, ProjectSession? Session = null, uint? ImageId = null);
+
+internal static class ImageEditPipeline
+{
+    // The box the picture is fitted in on the stage (the Picture element of the window), in stage px.
+    public const double BoxWidth = 300;
+    public const double BoxHeight = 225;
+
+    // The longest side of the preview, in px: the box is 300 px wide and the zoom enlarges it up to 200 %.
+    public const int PreviewMaxSide = 600;
+
+    private const string JobsEntry = "x-loomora/jobs.json";
+    private const string EmptyJobs = "{\"version\":1}";
+    private const string Unchanged = "The project is unchanged.";
+
+    // The jobs.json text last stored in a session, with the editor it was stored in. The saved file does not have the
+    // adjustments stored in this session yet, so the next store starts from this text, not from the file.
+    private sealed class JobsCache
+    {
+        public JobsCache(nint editor, string text)
+        {
+            Editor = editor;
+            Text = text;
+        }
+
+        public nint Editor { get; }
+        public string Text { get; }
+    }
+
+    private static readonly ConditionalWeakTable<ProjectSession, JobsCache> JobsBySession =
+        new ConditionalWeakTable<ProjectSession, JobsCache>();
+
+    // The decoded picture the editor starts from. A file is read and decoded; a stored image is decoded from its source
+    // entry in the saved file (a picture added in this session is not in the file yet, and is refused).
+    public static async Task<DecodedPicture> LoadSourceAsync(ImageEditInput input)
+    {
+        if (input.FilePath != null)
+            return await Pictures.DecodeFileAsync(input.FilePath);
+        if (input.Session == null || input.ImageId == null)
+            throw new PictureException("No picture was given to the editor.");
+        SessionResult ensured = await input.Session.EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            throw new PictureException(ensured.Reason);
+        JsonObject item = ImageItem(input.Session.EditorHandle, input.ImageId.Value)
+            ?? throw new PictureException("This image is not in the project.");
+        string name = Text(item, "name", "This picture");
+        string? entry = TextOf((item["source"] as JsonObject)?["entry"]);
+        byte[]? bytes = entry == null ? null : ReadEntry(input.Session.ReaderHandle, entry);
+        if (bytes == null)
+            throw new PictureException("The picture of \"" + name + "\" is not in the saved file: save the project first.");
+        return await Pictures.DecodeAsync(bytes, name);
+    }
+
+    // The picture as the preview shows it: the mirror and the rotation, then the crop to the support of a job (with the
+    // circle mask when the fit is circular), then the adjustments. The zoom and the pan of the stage are not in it.
+    public static async Task<RgbaImage> PreviewAsync(RgbaImage source, ImageEdit edit, SupportRow? support)
+    {
+        uint flags = FlipFlags(edit);
+        RgbaImage picture;
+        if (support == null)
+        {
+            picture = await ImageOperations.CropRotateAsync(source, flags, edit.Rotation, 0, 0, 0, 0);
+        }
+        else
+        {
+            (int width, int height) = await ImageOperations.CanvasSizeAsync(source, flags, edit.Rotation);
+            (int x, int y, int w, int h) = SupportCrop(width, height, support);
+            uint mask = edit.Fit == "Circular" ? ImageOperations.MaskCircle : 0;
+            picture = await ImageOperations.CropRotateAsync(source, flags | mask, edit.Rotation, x, y, w, h);
+        }
+        return await ImageOperations.AdjustAsync(picture, edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur,
+            (int)Math.Round(edit.Threshold ?? 128), AdjustFlags(edit));
+    }
+
+    // The processed target of an import: the mirror, the rotation and the crop frame, as the stage shows them. The
+    // adjustments are not in it: they belong to a job.
+    public static async Task<RgbaImage> TargetAsync(RgbaImage source, ImageEdit edit)
+    {
+        uint flags = FlipFlags(edit);
+        (int width, int height) = await ImageOperations.CanvasSizeAsync(source, flags, edit.Rotation);
+        (int x, int y, int w, int h) = FrameCrop(edit, width, height);
+        return await ImageOperations.CropRotateAsync(source, flags, edit.Rotation, x, y, w, h);
+    }
+
+    // Stores the processed target of an image (loomora_editor_replace_image, through the dependents dialog of the
+    // session): the target and its thumbnail as PNG, the source kept as it is, and the image's JSON with the new sizes.
+    public static async Task<SessionResult> StoreTargetAsync(XamlRoot root, ProjectSession session, uint id,
+                                                             RgbaImage target)
+    {
+        SessionResult ensured = await session.EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            return ensured;
+        JsonObject? item = ImageItem(session.EditorHandle, id);
+        if (item == null)
+            return SessionResult.Fail(Native.ErrNotFound, "This image is not in the project.", Unchanged);
+        string name = Text(item, "name", "This picture");
+        byte[] png = await Pictures.EncodePngAsync(target);
+        byte[] thumb = await Pictures.MakeThumbnailPngAsync(target);
+        string json = ImageJson(item, target);
+        return await DependentsDialog.EditAsync(root, session,
+            (editor, confirm) => ReplaceImage(editor, id, json, png, thumb, confirm),
+            Native.KindImage, id, DependentsChange.Change, "Change \"" + name + "\"");
+    }
+
+    // Stores the adjustments of a job for an image: images.<id>.adjustments of x-loomora/jobs.json. The text is checked
+    // by the backend first (loomora_jobs_validate refuses a value out of range and names its field); nothing is clamped.
+    public static async Task<SessionResult> StoreAdjustmentsAsync(ProjectSession session, uint id, ImageEdit edit)
+    {
+        SessionResult ensured = await session.EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            return ensured;
+        nint editor = session.EditorHandle;
+        string merged = MergeAdjustments(JobsText(session), id, edit);
+        SessionResult valid = ValidateJobs(editor, merged, out string normalised);
+        if (!valid.Succeeded)
+            return valid;
+        byte[] bytes = Encoding.UTF8.GetBytes(normalised);
+        SessionResult stored = await session.EditAsync(target => SetJobs(target, bytes));
+        if (stored.Succeeded)
+            JobsBySession.AddOrUpdate(session, new JobsCache(editor, normalised));
+        return stored;
+    }
+
+    // The crop frame of an import, in canvas px. The canvas is shown fitted in the box, times the zoom, its centre at
+    // the pan; the frame is at (FrameLeft, FrameTop) from the centre of the box, in stage px.
+    internal static (int X, int Y, int Width, int Height) FrameCrop(ImageEdit edit, int canvasWidth, int canvasHeight)
+    {
+        double fit = Math.Min(BoxWidth / canvasWidth, BoxHeight / canvasHeight);
+        double scale = fit * edit.Zoom / 100.0;
+        double x = canvasWidth / 2.0 + (edit.FrameLeft - edit.PanX) / scale;
+        double y = canvasHeight / 2.0 + (edit.FrameTop - edit.PanY) / scale;
+        int width = Math.Max(1, ToInt(edit.FrameWidth / scale));
+        int height = Math.Max(1, ToInt(edit.FrameHeight / scale));
+        return (ToInt(x), ToInt(y), width, height);
+    }
+
+    // The crop of a job: the largest rectangle of the support's proportions, centred on the canvas. No subject is
+    // found, so "Centre on the subject" centres as well. (0, 0, 0, 0) (the whole canvas) when the support has no size.
+    internal static (int X, int Y, int Width, int Height) SupportCrop(int canvasWidth, int canvasHeight,
+                                                                      SupportRow support)
+    {
+        if (support.WidthMm <= 0 || support.HeightMm <= 0)
+            return (0, 0, 0, 0);
+        double ratio = (double)support.WidthMm / support.HeightMm;
+        double width = canvasWidth;
+        double height = canvasHeight;
+        if (canvasWidth / (double)canvasHeight > ratio)
+            width = canvasHeight * ratio;
+        else
+            height = canvasWidth / ratio;
+        int w = Math.Max(1, ToInt(width));
+        int h = Math.Max(1, ToInt(height));
+        return ((canvasWidth - w) / 2, (canvasHeight - h) / 2, w, h);
+    }
+
+    private static int ToInt(double value) => (int)Math.Clamp(Math.Round(value), -1e9, 1e9);
+
+    private static uint FlipFlags(ImageEdit edit) =>
+        (edit.FlipHorizontal ? ImageOperations.FlipHorizontal : 0u) | (edit.FlipVertical ? ImageOperations.FlipVertical : 0u);
+
+    private static uint AdjustFlags(ImageEdit edit) =>
+        (edit.Grayscale ? ImageOperations.Grayscale : 0u)
+        | (edit.Threshold != null ? ImageOperations.Threshold : 0u)
+        | (edit.Invert ? ImageOperations.Invert : 0u);
+
+    // The JSON of the image's jobs.json entry after the change: the adjustments of this image, the other members kept.
+    private static string MergeAdjustments(string text, uint id, ImageEdit edit)
+    {
+        JsonObject root = JsonNode.Parse(text) as JsonObject ?? new JsonObject();
+        if (!root.ContainsKey("version"))
+            root["version"] = JsonValue.Create(1);
+        if (root["images"] is not JsonObject images)
+        {
+            images = new JsonObject();
+            root["images"] = images;
+        }
+        string key = id.ToString(CultureInfo.InvariantCulture);
+        if (images[key] is not JsonObject image)
+        {
+            image = new JsonObject();
+            images[key] = image;
+        }
+        if (image["adjustments"] is not JsonObject adjustments)
+        {
+            adjustments = new JsonObject();
+            image["adjustments"] = adjustments;
+        }
+        adjustments["brightness"] = JsonValue.Create(edit.Brightness);
+        adjustments["contrast"] = JsonValue.Create(edit.Contrast);
+        adjustments["gamma"] = JsonValue.Create(edit.Gamma);
+        adjustments["blur"] = JsonValue.Create(edit.Blur);
+        if (edit.Threshold is double threshold)
+            adjustments["threshold"] = JsonValue.Create(ToInt(threshold));
+        else
+            adjustments.Remove("threshold");
+        adjustments["grayscale"] = JsonValue.Create(edit.Grayscale);
+        adjustments["invert"] = JsonValue.Create(edit.Invert);
+        return root.ToJsonString();
+    }
+
+    // The jobs.json text to change: the one stored in this session, else the one of the saved file, else an empty one.
+    private static string JobsText(ProjectSession session)
+    {
+        if (JobsBySession.TryGetValue(session, out JobsCache? cached) && cached.Editor == session.EditorHandle)
+            return cached.Text;
+        byte[]? saved = ReadEntry(session.ReaderHandle, JobsEntry);
+        return saved == null ? EmptyJobs : Encoding.UTF8.GetString(saved);
+    }
+
+    // The backend's check of a jobs.json text (nothing is changed): the normalised text, or the reason, which names the
+    // field out of range.
+    private static SessionResult ValidateJobs(nint editor, string text, out string normalised)
+    {
+        normalised = text;
+        long needed = Validate(editor, text, null, out string refusal);
+        if (needed < 0)
+            return SessionResult.Fail((int)needed, string.IsNullOrEmpty(refusal) ? "The adjustments are refused." : refusal,
+                Unchanged);
+        byte[] buffer = new byte[needed];
+        long written = Validate(editor, text, buffer, out refusal);
+        if (written != needed)
+            return SessionResult.Fail(Native.ErrInternal, "The adjustments could not be checked.", Unchanged);
+        normalised = Encoding.UTF8.GetString(buffer);
+        return SessionResult.Ok();
+    }
+
+    // One call of loomora_jobs_validate: the length of the normalised text (written to buffer when it is given), or a
+    // negative code. The refusal is the message of the first error of the report.
+    private static unsafe long Validate(nint editor, string text, byte[]? buffer, out string refusal)
+    {
+        long result;
+        nint report;
+        if (buffer == null)
+        {
+            result = Native.JobsValidate(text, editor, null, 0, out report);
+        }
+        else
+        {
+            fixed (byte* data = buffer)
+            {
+                result = Native.JobsValidate(text, editor, data, (nuint)buffer.Length, out report);
+            }
+        }
+        refusal = result < 0 ? ErrorText(report) : string.Empty;
+        if (report != 0)
+            Native.ReportFree(report);
+        return result;
+    }
+
+    private static unsafe int SetJobs(nint editor, byte[] bytes)
+    {
+        fixed (byte* data = bytes)
+        {
+            return Native.EditorSetExtension(editor, JobsEntry, data, (nuint)bytes.Length);
+        }
+    }
+
+    private static unsafe int ReplaceImage(nint editor, uint id, string json, byte[] png, byte[] thumb, int confirm)
+    {
+        fixed (byte* target = png)
+        fixed (byte* thumbnail = thumb)
+        {
+            return Native.EditorReplaceImage(editor, id, json, null, 0, target, (nuint)png.Length, thumbnail,
+                (nuint)thumb.Length, confirm);
+        }
+    }
+
+    // The JSON part of the image that replace_image takes: its name, colour mode and shape, and the sizes of the target.
+    private static string ImageJson(JsonObject item, RgbaImage target)
+    {
+        JsonObject json = new JsonObject();
+        foreach (string key in new[] { "name", "color_mode", "shape" })
+        {
+            if (item[key] is JsonNode value)
+                json[key] = value.DeepClone();
+        }
+        json["width_px"] = JsonValue.Create(target.Width);
+        json["height_px"] = JsonValue.Create(target.Height);
+        return json.ToJsonString();
+    }
+
+    // The JSON object of an image of the editor (its id, name, colour mode, shape and source entry), or null.
+    private static JsonObject? ImageItem(nint editor, uint id)
+    {
+        byte[]? items = EditorItemsJson(editor);
+        if (items == null || !(JsonNode.Parse(Encoding.UTF8.GetString(items)) is JsonArray list))
+            return null;
+        return list.OfType<JsonObject>().FirstOrDefault(item => item["id"] is JsonNode node
+            && node.GetValue<long>() == id);
+    }
+
+    // The items of the image kind of the editor, as one JSON array (the two-call convention of the API).
+    private static unsafe byte[]? EditorItemsJson(nint editor)
+    {
+        long needed = Native.EditorItemsJson(editor, Native.KindImage, null, 0);
+        if (needed < 0)
+            return null;
+        byte[] bytes = new byte[needed];
+        fixed (byte* buffer = bytes)
+        {
+            if (Native.EditorItemsJson(editor, Native.KindImage, buffer, (nuint)bytes.Length) != needed)
+                return null;
+        }
+        return bytes;
+    }
+
+    // The bytes of an entry of the saved file, or null when there is no file or no such entry.
+    private static unsafe byte[]? ReadEntry(nint reader, string entry)
+    {
+        if (reader == 0)
+            return null;
+        long size = Native.ProjectEntrySize(reader, entry);
+        if (size < 0)
+            return null;
+        byte[] bytes = new byte[size];
+        if (size == 0)
+            return bytes;
+        fixed (byte* buffer = bytes)
+        {
+            if (Native.ProjectReadEntry(reader, entry, 0, buffer, (nuint)bytes.Length) != size)
+                return null;
+        }
+        return bytes;
+    }
+
+    // The message of the first error of a report (an issue: its code, its entry, its message), "" when there is none.
+    private static string ErrorText(nint report)
+    {
+        if (report == 0)
+            return string.Empty;
+        long count = Native.ReportCount(report);
+        for (long i = 0; i < count; i++)
+        {
+            if (Native.ReportIssue(report, (nuint)i, out int severity, out _, out _) == 0 && severity == 2)
+                return ReportText(report, i, 3);
+        }
+        return string.Empty;
+    }
+
+    private static unsafe string ReportText(nint report, long index, int field)
+    {
+        long needed = Native.ReportText(report, (nuint)index, field, null, 0);
+        if (needed <= 0)
+            return string.Empty;
+        byte[] bytes = new byte[needed];
+        fixed (byte* buffer = bytes)
+        {
+            Native.ReportText(report, (nuint)index, field, buffer, (nuint)bytes.Length);
+        }
+        return Encoding.UTF8.GetString(bytes).TrimEnd('\0');
+    }
+
+    private static string? TextOf(JsonNode? node) =>
+        node is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+
+    private static string Text(JsonObject item, string key, string fallback) => TextOf(item[key]) ?? fallback;
+}

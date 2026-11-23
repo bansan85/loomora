@@ -349,6 +349,12 @@ internal static unsafe partial class Native
                                                    [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
                                                    byte* data, nuint length);
 
+    // Validates and normalises the text of x-loomora/jobs.json against the items of the editor (read only).
+    [LibraryImport(Library, EntryPoint = "loomora_jobs_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long JobsValidate([MarshalAs(UnmanagedType.LPUTF8Str)] string json, nint editor,
+                                              byte* buffer, nuint capacity, out nint report);
+
     [LibraryImport(Library, EntryPoint = "loomora_editor_replace_item")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorReplaceItem(nint editor, int kind, uint id,
