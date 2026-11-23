@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -11,18 +14,18 @@ using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
+// The supports page: the frames of the open project (ProjectSession), edited through the shape module. The page
+// draws; the ranges, the outline and the frame JSON come from the backend (Prototype/SupportStore.cs).
 public sealed partial class SupportsPage : Page
 {
     private const double PreviewSize = 240;
     private const string FreeSilhouette = "Free silhouette";
     private const string NoFileChosen = "No file chosen";
 
-    // The placeholder file name the picker keeps: the prototype reads no SVG file.
-    private const string SampleSvgName = "Sample silhouette.svg";
+    private static ProjectSession Session => ProjectState.Session;
 
-    // The supports of the page: a copy of the sample rows, which the other pages keep reading unchanged.
-    private readonly ObservableCollection<SupportItem> _supports =
-        new ObservableCollection<SupportItem>(SampleData.SupportRows.Select(SupportItem.From));
+    // The frames of the project, in display order (a 3D frame is a read-only row).
+    private readonly ObservableCollection<SupportItem> _supports = new ObservableCollection<SupportItem>();
 
     // The zones of the support being edited: copies, so that the support keeps its own zones until it is saved.
     private readonly ObservableCollection<ZoneItem> _zones = new ObservableCollection<ZoneItem>();
@@ -30,12 +33,20 @@ public sealed partial class SupportsPage : Page
     // The zones drawn in the preview, with their hit areas, in drawing order.
     private readonly List<DrawnZone> _drawnZones = new List<DrawnZone>();
 
-    // The support being edited (null for a new one), and the name of its SVG file (null when none is chosen).
+    // The support being edited (null for a new one), the polyline of its free silhouette (null for another shape) and
+    // the parameters it had when the editor was opened, to tell a change of the shape from a change of the name alone.
     private SupportItem? _editing;
-    private string? _svgName;
+    private double[]? _polyline;
+    private string _loadedSignature = string.Empty;
 
-    // True while the zone editor is filled from a zone: its changes are then not written back to the zone.
+    // The project the page shows: a change of it closes the editor.
+    private string _projectKey = string.Empty;
+
+    // True while the zone editor is filled from a zone (its changes are then not written back to the zone), while the
+    // list is filled from the session, and while a change is made through the session.
     private bool _loadingZone;
+    private bool _reloading;
+    private bool _working;
 
     // The zone being dragged in the preview, the pointer position at the start, and the zone's centre at the start.
     private ZoneItem? _dragging;
@@ -50,21 +61,127 @@ public sealed partial class SupportsPage : Page
         Notice.WireAll(this);
         SupportList.ItemsSource = _supports;
         ZoneList.ItemsSource = _zones;
+        // No field limits a value: the shape module refuses one out of range and names the field.
+        SupportShape.Unclamped = true;
         SupportShape.SpecChanged += Shape_SpecChanged;
+        NameBox.TextChanged += (sender, e) => RefreshShape();
         ZoneList.SelectionChanged += ZoneList_SelectionChanged;
         ZoneXBox.ValueChanged += ZonePosition_ValueChanged;
         ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
+        Session.Changed += Session_Changed;
+        _projectKey = ProjectKey();
+        Reload();
         ShowList();
+        ApplyReadOnly();
     }
 
     // A zone drawn in the preview: its outline, the zone it shows, its hit area in the preview and the scale of the
     // preview (pixels per mm).
     private sealed record DrawnZone(Polygon Polygon, ZoneItem Zone, Rect Bounds, double Scale);
 
-    private void SupportList_ItemClick(object sender, ItemClickEventArgs e)
+    private static string ProjectKey() => Session.HasProject ? Session.Path + "|" + Session.ProjectId : string.Empty;
+
+    // ---- the session ----
+
+    // The frames are read again after every change of the session (an edit, an Open, a New, a Save). The editor is
+    // closed when the project is another one, or when the support it shows is no longer in it.
+    private void Session_Changed(object? sender, EventArgs e)
     {
-        if (e.ClickedItem is SupportItem support)
-            OpenEditor(support);
+        Reload();
+        ApplyReadOnly();
+        string key = ProjectKey();
+        bool other = key != _projectKey;
+        _projectKey = key;
+        if (EditorPanel.Visibility == Visibility.Visible && !_working
+            && (other || (_editing != null && !_supports.Any(support => support.Id == _editing.Id))))
+            ShowList();
+    }
+
+    private void Reload()
+    {
+        IReadOnlyList<SupportItem> rows = SupportStore.Read(Session);
+        _reloading = true;
+        try
+        {
+            _supports.Clear();
+            foreach (SupportItem row in rows)
+                _supports.Add(row);
+        }
+        finally
+        {
+            _reloading = false;
+        }
+    }
+
+    // A light project is read-only (Session/ReadOnly.cs): every editing control is disabled, with the reason as help.
+    private void ApplyReadOnly()
+    {
+        string? reason = ReadOnly.Apply(AddSupportButton, Session);
+        ReadOnly.Apply(NameBox, Session);
+        ReadOnly.Apply(KindRadios, Session);
+        ReadOnly.Apply(SupportShape, Session);
+        ReadOnly.Apply(ChooseSvgButton, Session);
+        ReadOnly.Apply(AddZoneButton, Session);
+        ReadOnly.Apply(RemoveZoneButton, Session, "Removes the zone selected in the list.");
+        ReadOnly.Apply(ZoneSupportBox, Session, "A support already defined in the list: its shape is copied to the zone.");
+        ReadOnly.Apply(ZoneXBox, Session);
+        ReadOnly.Apply(ZoneYBox, Session);
+        ReadOnly.Apply(SaveButton, Session);
+        ReadOnly.Apply(RemoveButton, Session, "Asks for confirmation first.");
+        SupportList.CanReorderItems = reason == null;
+        SupportList.AllowDrop = reason == null;
+        ZoneList.CanReorderItems = reason == null;
+        ZoneList.AllowDrop = reason == null;
+        ReadOnlyBar.IsOpen = reason != null;
+        ReadOnlyBar.Message = reason == null ? string.Empty : reason + " The supports can be read, not changed.";
+    }
+
+    // ---- the list ----
+
+    // A row of a 2D support opens its editor; a 3D support is kept unchanged and offers no action.
+    private void SupportList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_reloading || SupportList.SelectedItem is not SupportItem support)
+            return;
+        SupportList.SelectedIndex = -1;
+        if (support.Is3D)
+        {
+            ShellWindow.Current?.Notify("\"" + support.Name + "\" is a 3D support. " + Unavailable.Find("support.3d")!.Reason
+                + " It is kept unchanged in the project.");
+            return;
+        }
+        OpenEditor(support);
+    }
+
+    // The accessible name of a row is the name of the support, with the label of a 3D one.
+    private void SupportList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (!args.InRecycleQueue && args.Item is SupportItem support)
+            AutomationProperties.SetName(args.ItemContainer, support.RowName);
+    }
+
+    // The rows were moved by the person: the order is stored through the session (loomora_editor_set_order).
+    private async void SupportList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        if (_reloading || _working || Session.IsReadOnly)
+            return;
+        List<uint> ids = _supports.Select(support => support.Id).ToList();
+        if (ids.SequenceEqual(Session.Items(Native.KindFrame)))
+            return;
+        _working = true;
+        try
+        {
+            SessionResult result = await Session.EditAsync(editor => SupportStore.SetOrder(editor, ids));
+            if (!result.Succeeded)
+            {
+                Failed("Change of the order of the supports", result);
+                Reload();
+            }
+        }
+        finally
+        {
+            _working = false;
+        }
     }
 
     private void AddSupport_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
@@ -75,33 +192,26 @@ public sealed partial class SupportsPage : Page
     private void OpenEditor(SupportItem? support)
     {
         _editing = support;
-        bool is3D = support?.Is3D ?? false;
         EditorTitle.Text = support?.Name ?? "New support";
         NameBox.Text = support?.Name ?? "New support";
-        KindRadios.SelectedIndex = is3D ? 1 : 0;
-        PlannedBar.IsOpen = is3D;
-        Shape2DPanel.Visibility = Show(!is3D);
-        Shape3DPanel.Visibility = Show(is3D);
-        _svgName = support?.SvgName;
+        KindRadios.SelectedIndex = 0;
+        PlannedBar.IsOpen = false;
+        Shape2DPanel.Visibility = Visibility.Visible;
+        Shape3DPanel.Visibility = Visibility.Collapsed;
+        _polyline = support?.Polyline;
         SupportShape.SetSpec(support?.Spec ?? new ShapeSpec("Circle", 200, 200, new ShapeDetails()));
         _zones.Clear();
         if (support != null)
         {
             foreach (ZoneItem zone in support.Zones)
-            {
-                ZoneItem copy = zone.Copy();
-                // The excluded support may have changed since the zone was copied: its name and shape are read again.
-                SupportItem? excluded = FindSupport(copy.SupportId);
-                if (excluded != null)
-                    copy.Bind(excluded);
-                _zones.Add(copy);
-            }
+                _zones.Add(zone.Copy());
         }
         ZoneList.SelectedIndex = _zones.Count > 0 ? 0 : -1;
         LoadZone(SelectedZone());
         RemoveButton.Visibility = Show(support != null);
         SaveButton.Content = support == null ? "Add to project" : "Save changes";
-        PreviewPanel.Visibility = Show(!is3D);
+        PreviewPanel.Visibility = Visibility.Visible;
+        _loadedSignature = Signature();
         RefreshShape();
         ShowEditor();
     }
@@ -109,6 +219,8 @@ public sealed partial class SupportsPage : Page
     // The list is the first view; the editor replaces it, with its bar and preview fixed under the title.
     private void ShowList()
     {
+        _editing = null;
+        SupportList.SelectedIndex = -1;
         EditorBar.Visibility = Visibility.Collapsed;
         PreviewPanel.Visibility = Visibility.Collapsed;
         ListPanel.Visibility = Visibility.Visible;
@@ -122,128 +234,132 @@ public sealed partial class SupportsPage : Page
         EditorPanel.Visibility = Visibility.Visible;
     }
 
-    // Saves the name, the shape, the SVG file and the zones of the support. A 3D support keeps its planned settings.
-    private async void SaveSupport_Click(object sender, RoutedEventArgs e)
+    // ---- saving and removing ----
+
+    // The parameters of the frame as the editor shows it now (name left out): what a change is measured against.
+    private string Signature()
     {
-        SupportItem? previous = _editing;
-        bool is3D = previous?.Is3D ?? false;
-        ShapeSpec spec = is3D && previous != null ? previous.Spec : SupportShape.Spec;
-        string name = NameBox.Text.Trim();
-        if (name.Length == 0)
-            name = "New support";
-        string id = previous?.Id ?? Guid.NewGuid().ToString("N");
-        SupportItem saved = new SupportItem(id, name, is3D, spec, spec.Shape == FreeSilhouette ? _svgName : null,
-            _zones.Select(zone => zone.Copy()).ToList());
-
-        // Changing a support that results were computed from asks first: those results are then deleted.
-        if (previous != null && !await ProjectState.ConfirmDependentResultsAsync(XamlRoot,
-                "Changing the support \"" + previous.Name + "\"", SupportResults.CountUsing(previous)))
-            return;
-
-        int index = IndexOf(previous);
-        if (index >= 0)
-            _supports[index] = saved;
-        else
-            _supports.Add(saved);
-        _editing = saved;
-        RefreshReferences(saved);
-        ProjectState.MarkDirty();
-        EditorTitle.Text = saved.Name;
-        RemoveButton.Visibility = Visibility.Visible;
-        SaveButton.Content = "Save changes";
-        ShellWindow.Current?.Notify("\"" + name + "\" saved in the project. Nothing is written to a file.");
+        return SupportStore.FrameParams(string.Empty, null, SupportShape.Spec, _polyline, _zones);
     }
 
-    // Removes the support being edited, after a confirmation. The zones of the other supports that exclude it go too.
+    // Stores the support in the project through the session. The parameters are validated by the shape module first
+    // and a refusal names the field (nothing is clamped). A frame whose shape and zones were not touched keeps every
+    // member of the file and takes only the new name. A change that results depend on asks first (the dependents dialog).
+    private async void SaveSupport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_working || Session.IsReadOnly)
+            return;
+        _working = true;
+        try
+        {
+            await SaveAsync();
+        }
+        finally
+        {
+            _working = false;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        SupportItem? previous = _editing;
+        ShapeSpec spec = SupportShape.Spec;
+        string name = NameBox.Text;
+        string frameParams = SupportStore.FrameParams(name, previous?.Background, spec, _polyline, _zones);
+
+        string? problem = SupportStore.Validate(frameParams);
+        string? json = null;
+        bool shapeKept = previous != null && Signature() == _loadedSignature;
+        if (problem == null)
+        {
+            if (shapeKept)
+                json = SupportStore.WithName(previous!.Json, name);
+            else
+            {
+                string? frame = SupportStore.FrameJson(frameParams, out problem);
+                json = frame == null ? null : previous != null ? SupportStore.Merge(previous.Json, frame) : frame;
+            }
+        }
+        if (json == null)
+        {
+            ShowProblem(problem);
+            Notice.Error("Saving the support", problem ?? "The support is not valid.", "The project is unchanged.",
+                         "Correct the field and save again.");
+            return;
+        }
+        if (previous != null && shapeKept && name == previous.Name)
+        {
+            ShowList(); // nothing changed
+            return;
+        }
+
+        if (!Session.HasProject)
+        {
+            SessionResult created = Session.New(ProjectCommands.NewProjectTitle);
+            _projectKey = ProjectKey();
+            if (!created.Succeeded)
+            {
+                Failed("Saving the support", created);
+                return;
+            }
+        }
+
+        SessionResult result;
+        if (previous == null)
+            result = await Session.EditAsync(editor => SupportStore.Add(editor, json, out _));
+        else
+            result = await DependentsDialog.EditAsync(XamlRoot, Session,
+                (editor, confirm) => SupportStore.Replace(editor, previous.Id, json, confirm), Native.KindFrame, previous.Id,
+                DependentsChange.Change, "Changing the support \"" + previous.Name + "\"");
+        if (result.Cancelled)
+            return;
+        if (!result.Succeeded)
+        {
+            Failed("Saving the support", result);
+            return;
+        }
+        ShowList();
+        ShellWindow.Current?.Notify("\"" + name + "\" saved in the project. Save the project to write the file.");
+    }
+
+    // Removes the support being edited, after a confirmation, with the layouts and the results that depend on it
+    // once the dependents dialog is confirmed.
     private async void RemoveSupport_Click(object sender, RoutedEventArgs e)
     {
         SupportItem? support = _editing;
-        if (support == null)
+        if (support == null || _working || Session.IsReadOnly)
             return;
         bool accepted = await Notice.ConfirmAsync(XamlRoot, "Remove support?",
-            "The support \"" + support.Name + "\" and its exclusion zones are removed from the project. "
-            + "The zones of the other supports that exclude it are removed too.", "Remove");
+            "The support \"" + support.Name + "\" and its exclusion zones are removed from the project.", "Remove");
         if (!accepted)
             return;
-        if (!await ProjectState.ConfirmDependentResultsAsync(XamlRoot,
-                "Removing the support \"" + support.Name + "\"", SupportResults.CountUsing(support)))
-            return;
-
-        int index = IndexOf(support);
-        if (index >= 0)
-            _supports.RemoveAt(index);
-        for (int i = 0; i < _supports.Count; i++)
+        _working = true;
+        try
         {
-            SupportItem other = _supports[i];
-            if (other.Zones.Any(zone => zone.SupportId == support.Id))
-                _supports[i] = other with { Zones = other.Zones.Where(zone => zone.SupportId != support.Id).ToList() };
-        }
-        _editing = null;
-        ProjectState.MarkDirty();
-        ShowList();
-    }
-
-    // After a support is saved, the zones of the other supports that exclude it show its new name and shape.
-    private void RefreshReferences(SupportItem saved)
-    {
-        foreach (SupportItem other in _supports)
-        {
-            foreach (ZoneItem zone in other.Zones)
+            SessionResult result = await DependentsDialog.EditAsync(XamlRoot, Session,
+                (editor, confirm) => SupportStore.Remove(editor, support.Id, confirm), Native.KindFrame, support.Id,
+                DependentsChange.Remove, "Removing the support \"" + support.Name + "\"");
+            if (result.Cancelled)
+                return;
+            if (!result.Succeeded)
             {
-                if (zone.SupportId == saved.Id)
-                    zone.Bind(saved);
+                Failed("Removal of the support", result);
+                return;
             }
+            ShowList();
         }
-    }
-
-    // The position of a support in the list, by identity: two supports can have the same values.
-    private int IndexOf(SupportItem? support)
-    {
-        for (int i = 0; i < _supports.Count; i++)
+        finally
         {
-            if (ReferenceEquals(_supports[i], support))
-                return i;
+            _working = false;
         }
-        return -1;
     }
 
-    private SupportItem? FindSupport(string? id)
+    private static void Failed(string operation, SessionResult result)
     {
-        return id == null ? null : _supports.FirstOrDefault(support => support.Id == id);
+        Notice.Error(operation, result.Reason, result.Unchanged, "Correct the value and try again.");
     }
 
-    // A support can be chosen for a zone of the support being edited when it does not exclude that support, directly
-    // or through other supports: otherwise the two would exclude each other in a loop. A new support is excluded by
-    // nothing yet, so every support can be chosen for it.
-    private bool CanExclude(SupportItem candidate)
-    {
-        string? editingId = _editing?.Id;
-        if (editingId == null)
-            return true;
-        if (candidate.Id == editingId)
-            return false;
-
-        HashSet<string> visited = new HashSet<string>();
-        Stack<SupportItem> pending = new Stack<SupportItem>();
-        pending.Push(candidate);
-        while (pending.Count > 0)
-        {
-            SupportItem current = pending.Pop();
-            if (!visited.Add(current.Id))
-                continue;
-            foreach (ZoneItem zone in current.Zones)
-            {
-                if (zone.SupportId == null)
-                    continue;
-                if (zone.SupportId == editingId)
-                    return false;
-                SupportItem? next = FindSupport(zone.SupportId);
-                if (next != null)
-                    pending.Push(next);
-            }
-        }
-        return true;
-    }
+    // ---- the shape and its preview ----
 
     // The shape panel raises SpecChanged for each change of its fields: the preview and the SVG row follow it.
     private void Shape_SpecChanged(object? sender, EventArgs e)
@@ -254,55 +370,63 @@ public sealed partial class SupportsPage : Page
     // Shows the SVG row for a free silhouette, and redraws the preview, from the shape panel.
     private void RefreshShape()
     {
-        if (SupportShape == null || FreeSvgPanel == null || SvgNameText == null || SupportOutline == null)
+        if (SupportShape == null || FreeSvgPanel == null || SvgNameText == null || SupportOutline == null || ProblemBar == null)
             return;
         ShapeSpec spec = SupportShape.Spec;
         FreeSvgPanel.Visibility = Show(spec.Shape == FreeSilhouette);
-        SvgNameText.Text = _svgName ?? NoFileChosen;
+        SvgNameText.Text = _polyline == null ? NoFileChosen : "Outline kept from the project (" + _polyline.Length / 2 + " points)";
         RedrawPreview(spec);
     }
 
-    // The picker is a placeholder: the prototype reads no file and only keeps a sample name.
+    // Reading an SVG file is not part of this version: a free silhouette keeps the polyline of the project file.
     private void ChooseSvg_Click(object sender, RoutedEventArgs e)
     {
-        _svgName = SampleSvgName;
-        RefreshShape();
+        Notice.Error("Choosing an SVG file", "Reading an SVG file is not available in this version.",
+                     "The outline is unchanged.", "A free silhouette keeps the outline stored in the project file.");
     }
 
-    // Draws the outline of the support in the preview square, then its exclusion zones. A free silhouette has no outline.
+    // Draws the outline of the support, as the shape module resolves it, in the preview square, then its exclusion
+    // zones. A value the module refuses is shown by its field and reason, and nothing is drawn for the outline.
     private void RedrawPreview(ShapeSpec spec)
     {
-        if (spec.WidthMm <= 0 || spec.HeightMm <= 0)
-            return;
-        PointCollection? outline = ShapeOutline.Points(spec.Shape, spec.WidthMm, spec.HeightMm, PreviewSize, spec.Details);
+        double[]? outline = SupportStore.Resolve(spec, _polyline, out string? problem);
+        SupportOutline.Points = outline == null ? new PointCollection() : SupportPoints.Fit(outline, PreviewSize) ?? new PointCollection();
         SupportOutline.Visibility = Show(outline != null);
-        FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette);
+        FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette && _polyline == null);
+        DrawZones(outline);
         if (outline != null)
-            SupportOutline.Points = outline;
-        DrawZones(spec);
+            problem = SupportStore.Validate(SupportStore.FrameParams(NameBox.Text, _editing?.Background, spec, _polyline, _zones));
+        ShowProblem(problem);
     }
 
-    // Draws each zone as the outline of the support it excludes, at its position, at the scale of the preview. The
-    // zones are redrawn whenever one moves, so that the hit areas follow them.
-    private void DrawZones(ShapeSpec host)
+    private void ShowProblem(string? problem)
+    {
+        ProblemBar.IsOpen = problem != null;
+        ProblemBar.Message = problem ?? string.Empty;
+    }
+
+    // Draws each zone as its resolved outline, at its position, at the scale of the preview. The zones are redrawn
+    // whenever one moves, so that the hit areas follow them.
+    private void DrawZones(double[]? host)
     {
         foreach (DrawnZone drawn in _drawnZones)
             SupportPreview.Children.Remove(drawn.Polygon);
         _drawnZones.Clear();
+        if (host == null)
+            return;
 
-        double scale = ShapeOutline.PixelsPerMm(host.Shape, host.WidthMm, host.HeightMm, PreviewSize);
+        Rect box = SupportPoints.Bounds(host);
+        double extent = Math.Max(box.Width, box.Height);
+        if (extent <= 0)
+            return;
+        double scale = PreviewSize / extent;
         double centre = PreviewSize / 2;
         foreach (ZoneItem zone in _zones)
         {
-            ShapeSpec spec = zone.Spec;
-            double size = scale * ShapeOutline.ExtentMm(spec.Shape, spec.WidthMm, spec.HeightMm);
-            PointCollection? points = ShapeOutline.Points(spec.Shape, spec.WidthMm, spec.HeightMm, size, spec.Details);
-            if (points == null || points.Count < 3)
+            double[]? shape = SupportStore.Resolve(zone.Spec, zone.Polyline, out _);
+            if (shape == null)
                 continue;
-
-            // The outline is centred in its square of side size: the square is placed so that its centre is the zone's.
-            double left = centre + zone.X * scale - size / 2;
-            double top = centre + zone.Y * scale - size / 2;
+            PointCollection points = SupportPoints.Place(shape, zone.X, zone.Y, scale, centre);
             double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
             foreach (Point p in points)
             {
@@ -320,13 +444,12 @@ public sealed partial class SupportsPage : Page
                 StrokeDashArray = new DoubleCollection { 4, 3 },
                 Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(48, 0xC4, 0x2B, 0x1C)),
             };
-            Canvas.SetLeft(polygon, left);
-            Canvas.SetTop(polygon, top);
             SupportPreview.Children.Add(polygon);
-            _drawnZones.Add(new DrawnZone(polygon, zone,
-                new Rect(left + minX, top + minY, maxX - minX, maxY - minY), scale));
+            _drawnZones.Add(new DrawnZone(polygon, zone, new Rect(minX, minY, maxX - minX, maxY - minY), scale));
         }
     }
+
+    // ---- the exclusion zones ----
 
     private ZoneItem? SelectedZone()
     {
@@ -340,8 +463,10 @@ public sealed partial class SupportsPage : Page
         ZoneEditor.Visibility = Show(zone != null);
         if (zone != null)
         {
-            ZoneSupportBox.ItemsSource = _supports.Where(CanExclude).ToList();
-            ZoneSupportBox.SelectedItem = _supports.FirstOrDefault(support => support.Id == zone.SupportId);
+            ZoneSupportBox.ItemsSource = _supports.Where(support => !support.Is3D).ToList();
+            ZoneSupportBox.SelectedItem = zone.SupportId == 0
+                ? null
+                : _supports.FirstOrDefault(support => support.Id == zone.SupportId);
             ZoneXBox.Value = zone.X;
             ZoneYBox.Value = zone.Y;
         }
@@ -354,7 +479,13 @@ public sealed partial class SupportsPage : Page
         LoadZone(SelectedZone());
     }
 
-    // The support a zone excludes is chosen in the list: the zone takes its name and its shape.
+    // The rows were moved by the person: the zones are stored in the order of the list.
+    private void ZoneList_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        RedrawPreview(SupportShape.Spec);
+    }
+
+    // The support whose shape the zone takes is chosen in the list: the zone copies its shape.
     private void ZoneSupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         ZoneItem? zone = SelectedZone();
@@ -374,16 +505,10 @@ public sealed partial class SupportsPage : Page
         RedrawPreview(SupportShape.Spec);
     }
 
-    // A new zone excludes the first support of the list that can be chosen; it is selected for editing.
+    // A new zone is a 20 mm circle at the centre of the support; its shape can be replaced by the shape of a support.
     private void AddZone_Click(object sender, RoutedEventArgs e)
     {
-        SupportItem? first = _supports.FirstOrDefault(CanExclude);
-        if (first == null)
-        {
-            ShellWindow.Current?.Notify("No support can be excluded: every other support would make a loop.");
-            return;
-        }
-        ZoneItem zone = new ZoneItem(first.Id, first.Name, first.Spec, 0, 0);
+        ZoneItem zone = new ZoneItem(0, new ShapeSpec("Circle", 20, 20, new ShapeDetails()), null, 0, 0);
         _zones.Add(zone);
         ZoneList.SelectedItem = zone;
         LoadZone(zone);
@@ -405,6 +530,8 @@ public sealed partial class SupportsPage : Page
     // Dragging a zone in the preview: the zone is selected, and it follows the pointer at the scale of the preview.
     private void SupportPreview_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
+        if (Session.IsReadOnly)
+            return;
         Point p = e.GetCurrentPoint(SupportPreview).Position;
         DrawnZone? hit = null;
         for (int i = _drawnZones.Count - 1; i >= 0 && hit == null; i--)

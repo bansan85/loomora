@@ -1,4 +1,17 @@
 // The shape of a support as the shape configuration panel reads it: the shape name, its sizes in mm and its details.
 namespace Loomora.WinUI.Prototype;
 
+// The parameters of the shapes. Each shape reads only its own; the others ignore them. The backend resolves the outline
+// (SupportStore.Resolve, loomora_shape_resolve); these values are what the panel shows and what it sends.
+internal sealed record ShapeDetails(
+    int Sides = 5,                // regular polygon: 3 to 12
+    int Points = 5,               // star: 4 to 12
+    double InnerPercent = 50,     // star: inner radius, % of the outer radius
+    int Petals = 3,               // clover: k of r = a·cos(kθ) or a·sin(kθ), 3 to 5
+    bool Sine = false,            // clover: sin(kθ) instead of cos(kθ)
+    double CrescentPercent = 80,  // crescent: radius of the inner circle, % of the outer radius
+    double OffsetPercent = 50,    // crescent: offset of the inner circle, % of the outer radius
+    double CornerPercent = 0,     // rectangle, square: corner radius, % of the shorter side (0 to 50)
+    double Exponent = 1);         // drop: m of y = b·sin t·sin^m(t/2)
+
 internal sealed record ShapeSpec(string Shape, double WidthMm, double HeightMm, ShapeDetails Details);

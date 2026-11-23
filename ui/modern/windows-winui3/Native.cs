@@ -116,6 +116,288 @@ internal static unsafe partial class Native
         return rc;
     }
 
+    // ---- reader, export and editor of loomora_project.h (task T019): declarations only ----
+    // Strings are UTF-8 (LPUTF8Str); handles are opaque nint; a pointer parameter that the C API
+    // allows to be NULL is a raw pointer, null when absent. Variable-size results follow the C
+    // convention: the length needed (or a negative LOOMORA_ERR_*), bytes written when cap suffices.
+
+    internal const int ErrNotFound = -18;        // LOOMORA_ERR_NOT_FOUND
+    internal const int ErrCancelled = -19;       // LOOMORA_ERR_CANCELLED
+    internal const int ErrHasDependents = -20;   // LOOMORA_ERR_HAS_DEPENDENTS
+    internal const int ErrInvalidItem = -21;     // LOOMORA_ERR_INVALID_ITEM
+    internal const int ErrReadOnlyProject = -17; // LOOMORA_ERR_READ_ONLY_PROJECT
+    internal const int ErrCorrupt = -12;         // LOOMORA_ERR_CORRUPT (also a damaged or foreign progress record)
+    internal const int ErrAmbiguous = -23;       // LOOMORA_ERR_AMBIGUOUS (loomora_workshop_unweave, loomora_workshop.h)
+
+    internal const int KindFrame = 1;  // LOOMORA_KIND_FRAME
+    internal const int KindLayout = 2; // LOOMORA_KIND_LAYOUT
+    internal const int KindImage = 3;  // LOOMORA_KIND_IMAGE
+    internal const int KindSpool = 4;  // LOOMORA_KIND_SPOOL
+    internal const int KindResult = 5; // LOOMORA_KIND_RESULT
+
+    internal const int OpRemove = 1; // LOOMORA_OP_REMOVE
+    internal const int OpChange = 2; // LOOMORA_OP_CHANGE
+
+    internal const uint SaveStoreAll = 1; // LOOMORA_SAVE_STORE_ALL
+    internal const uint MeshNormals = 1;  // LOOMORA_MESH_NORMALS
+    internal const uint MeshUvs = 2;      // LOOMORA_MESH_UVS
+
+    // loomora_nail: 88 bytes, 8-byte aligned (axis[3] is split into three floats to stay blittable).
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraNail
+    {
+        internal uint Id, Kind, Flags, Side;
+        internal double X, Y, Z, Diameter, Length;
+        internal float Axis0, Axis1, Axis2, FaceU, FaceV;
+        internal uint FaceTriangle, Reserved0, Reserved1;
+    }
+
+    // loomora_step: 12 bytes.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraStep
+    {
+        internal uint Nail, SpoolIndex;
+        internal byte Rotation, Type, Level, Reserved;
+    }
+
+    // loomora_mesh_info: 24 bytes.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraMeshInfo
+    {
+        internal ulong Vertices, Triangles;
+        internal uint Flags, Reserved;
+    }
+
+    [LibraryImport(Library, EntryPoint = "loomora_validate_path")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ValidatePath([MarshalAs(UnmanagedType.LPUTF8Str)] string path, nint progress,
+                                             nint user, out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_project_open_memory")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ProjectOpenMemory(byte* data, nuint length, nint progress, nint user,
+                                                  out nint project, out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_report_issue")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ReportIssue(nint report, nuint index, out int severity, out int itemKind,
+                                            out uint itemId);
+
+    [LibraryImport(Library, EntryPoint = "loomora_report_text")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ReportText(nint report, nuint index, int field, byte* buffer,
+                                            nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_project_manifest")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ProjectManifest(nint project, byte* buffer, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_project_count")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ProjectCount(nint project, int kind);
+
+    [LibraryImport(Library, EntryPoint = "loomora_project_ids")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ProjectIds(nint project, int kind, uint* ids, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_project_item_json")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ProjectItemJson(nint project, int kind, uint id, byte* buffer,
+                                                 nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_project_entry_size")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ProjectEntrySize(nint project,
+                                                  [MarshalAs(UnmanagedType.LPUTF8Str)] string entry);
+
+    [LibraryImport(Library, EntryPoint = "loomora_project_read_entry")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ProjectReadEntry(nint project,
+                                                  [MarshalAs(UnmanagedType.LPUTF8Str)] string entry,
+                                                  ulong offset, byte* buffer, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_layout_nail_count")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long LayoutNailCount(nint project, uint layout);
+
+    [LibraryImport(Library, EntryPoint = "loomora_layout_read_nails")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long LayoutReadNails(nint project, uint layout, ulong first, nuint count,
+                                                 LoomoraNail* output);
+
+    [LibraryImport(Library, EntryPoint = "loomora_layout_nail_label")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long LayoutNailLabel(nint project, uint layout, uint nailId, byte* buffer,
+                                                 nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_result_step_count")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ResultStepCount(nint project, uint result);
+
+    [LibraryImport(Library, EntryPoint = "loomora_result_read_steps")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ResultReadSteps(nint project, uint result, ulong first, nuint count,
+                                                 LoomoraStep* output);
+
+    [LibraryImport(Library, EntryPoint = "loomora_frame_mesh_info")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int FrameMeshInfo(nint project, uint frame, LoomoraMeshInfo* info);
+
+    [LibraryImport(Library, EntryPoint = "loomora_frame_read_vertices")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long FrameReadVertices(nint project, uint frame, ulong first, nuint count,
+                                                   float* xyz);
+
+    [LibraryImport(Library, EntryPoint = "loomora_frame_read_triangles")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long FrameReadTriangles(nint project, uint frame, ulong first, nuint count,
+                                                    uint* abc);
+
+    [LibraryImport(Library, EntryPoint = "loomora_frame_read_normals")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long FrameReadNormals(nint project, uint frame, ulong first, nuint count,
+                                                  float* xyz);
+
+    [LibraryImport(Library, EntryPoint = "loomora_frame_read_uvs")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long FrameReadUvs(nint project, uint frame, ulong first, nuint count, float* uv);
+
+    [LibraryImport(Library, EntryPoint = "loomora_project_export_path")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ProjectExportPath(nint project,
+                                                  [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+                                                  int profile, uint* resultIds, nuint resultCount,
+                                                  [MarshalAs(UnmanagedType.LPUTF8Str)] string modifiedAt,
+                                                  uint options, nint progress, nint user, out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_create")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorCreate(byte* projectIdRandom16,
+                                             [MarshalAs(UnmanagedType.LPUTF8Str)] string title,
+                                             [MarshalAs(UnmanagedType.LPUTF8Str)] string createdAt,
+                                             out nint editor);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_open_path")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorOpenPath([MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+                                               nint progress, nint user, out nint editor, out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_close")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial void EditorClose(nint editor);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_add_spool")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorAddSpool(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
+                                               out uint id);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_add_frame")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorAddFrame(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
+                                               out uint id);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_add_layout")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorAddLayout(nint editor, uint frame,
+                                                [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
+                                                LoomoraNail* nails, nuint count, out uint id);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_layout_set_label")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorLayoutSetLabel(nint editor, uint layout, uint nailId,
+                                                     [MarshalAs(UnmanagedType.LPUTF8Str)] string? label);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_add_image")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorAddImage(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
+                                               byte* source, nuint sourceLength, byte* targetPng,
+                                               nuint targetLength, byte* thumbPng, nuint thumbLength,
+                                               out uint id);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_add_result")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorAddResult(nint editor,
+                                                [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
+                                                LoomoraStep* steps, nuint stepCount, byte* thumbPng,
+                                                nuint thumbLength,
+                                                [MarshalAs(UnmanagedType.LPUTF8Str)] string? settingsJson,
+                                                out uint id);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_set_title")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorSetTitle(nint editor,
+                                               [MarshalAs(UnmanagedType.LPUTF8Str)] string title);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_save_path")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorSavePath(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+                                               [MarshalAs(UnmanagedType.LPUTF8Str)] string modifiedAt,
+                                               uint options, nint progress, nint user, out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_frame_set_mesh")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorFrameSetMesh(nint editor, uint frame, LoomoraMeshInfo* info,
+                                                   float* xyz, uint* abc, float* normals, float* uvs);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_frame_set_attached_source")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorFrameSetAttachedSource(nint editor, uint frame,
+                                                             [MarshalAs(UnmanagedType.LPUTF8Str)] string? name,
+                                                             byte* data, nuint length);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_set_extension")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorSetExtension(nint editor,
+                                                   [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+                                                   byte* data, nuint length);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_replace_item")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorReplaceItem(nint editor, int kind, uint id,
+                                                  [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
+                                                  int confirmDependents);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_replace_layout_nails")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorReplaceLayoutNails(nint editor, uint layout, LoomoraNail* nails,
+                                                         nuint count, int confirmDependents);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_replace_frame_mesh")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorReplaceFrameMesh(nint editor, uint frame, LoomoraMeshInfo* info,
+                                                       float* xyz, uint* abc, float* normals, float* uvs,
+                                                       int confirmDependents);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_replace_image")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorReplaceImage(nint editor, uint image,
+                                                   [MarshalAs(UnmanagedType.LPUTF8Str)] string json,
+                                                   byte* source, nuint sourceLength, byte* targetPng,
+                                                   nuint targetLength, byte* thumbPng, nuint thumbLength,
+                                                   int confirmDependents);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_replace_thumbnail")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorReplaceThumbnail(nint editor, int kind, uint id, byte* png,
+                                                       nuint length);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_remove_item")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorRemoveItem(nint editor, int kind, uint id, int confirmDependents);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_dependents")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long EditorDependents(nint editor, int kind, uint id, int operation, uint* pairs,
+                                                  nuint capPairs);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_set_order")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorSetOrder(nint editor, int kind, uint* ids, nuint count);
+
+    [LibraryImport(Library, EntryPoint = "loomora_editor_items_json")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long EditorItemsJson(nint editor, int kind, byte* buffer, nuint capacity);
+
     // "Bonjour " + input, computed by the backend; null when the backend reports an error.
     internal static string? Greet(string input)
     {
@@ -155,4 +437,193 @@ internal static unsafe partial class Native
             return written == needed ? Encoding.UTF8.GetString(line) : null;
         }
     }
+
+    // Shape (loomora_shape.h): the outline of a support as a closed polyline, its validation by field, and the
+    // frame JSON of the editor. Every text is UTF-8 JSON; the results follow the usual buffer convention.
+    [LibraryImport(Library, EntryPoint = "loomora_shape_resolve")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ShapeResolve([MarshalAs(UnmanagedType.LPUTF8Str)] string jsonParams,
+                                             double* points, nuint capPoints, nuint* count);
+
+    [LibraryImport(Library, EntryPoint = "loomora_shape_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ShapeValidate([MarshalAs(UnmanagedType.LPUTF8Str)] string jsonParams,
+                                              out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_shape_frame_json")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ShapeFrameJson([MarshalAs(UnmanagedType.LPUTF8Str)] string jsonParams,
+                                                byte* buffer, nuint capacity);
+
+    // Image operations (spec 004, loomora_image.h): pixel maths on RGBA8 buffers (4 bytes per pixel, straight
+    // alpha, row by row, top to bottom). Each returns the byte length of its result, or a negative error code;
+    // with out null and cap 0 it only measures (and reports the size of the result).
+    [LibraryImport(Library, EntryPoint = "loomora_image_adjust")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ImageAdjust(byte* rgba, int width, int height, double brightness,
+                                             double contrast, double gamma, double blur, int threshold,
+                                             uint flags, byte* output, nuint capacity, byte* scratch,
+                                             nuint scratchCapacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_image_crop_rotate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ImageCropRotate(byte* rgba, int width, int height, uint flags,
+                                                 double rotation, int cropX, int cropY, int cropWidth,
+                                                 int cropHeight, int* outputWidth, int* outputHeight,
+                                                 byte* output, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_image_thumbnail")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long ImageThumbnail(byte* rgba, int width, int height, int maxSide,
+                                                int* outputWidth, int* outputHeight, byte* output,
+                                                nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_image_detect")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ImageDetect(byte* rgba, int width, int height, out int type, out int mode);
+
+    // The compute parameters (x-loomora/jobs.json, ADR 0025): validates and normalises the text against the items of
+    // the editor, which is only read. Returns the length of the normalised JSON, written to buffer when capacity is
+    // enough (a call with a null buffer and capacity 0 measures it), or a negative code. report names the refused
+    // field; free it with ReportFree.
+    [LibraryImport(Library, EntryPoint = "loomora_jobs_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long JobsValidate([MarshalAs(UnmanagedType.LPUTF8Str)] string json, nint editor,
+                                              byte* buffer, nuint capacity, out nint report);
+
+    // ---- Nail table import and validation (loomora_nails.h, spec 004) ---------------------------
+    internal const int NailsCsv = 1;
+    internal const int NailsTsv = 2;
+    internal const int NailsJson = 3;
+    internal const int NailsSvg = 4;
+    internal const int NailsDxf = 5;
+
+    // Returns 0 (list holds the nails), LOOMORA_ERR_INVALID_ITEM (report lists the errors with their line
+    // numbers, no nail is returned) or another negative code. Free the list with NailListFree, the report
+    // with ReportFree.
+    [LibraryImport(Library, EntryPoint = "loomora_nails_import")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int NailsImport(int format, byte* data, nuint length,
+                                            [MarshalAs(UnmanagedType.LPUTF8Str)] string? frameJson,
+                                            out nint list, out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nails_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int NailsValidate(LoomoraNail* nails, nuint count,
+                                              [MarshalAs(UnmanagedType.LPUTF8Str)] string? frameJson,
+                                              double minDistance, out nint report);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nail_list_count")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long NailListCount(nint list);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nail_list_read")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long NailListRead(nint list, ulong first, nuint count, LoomoraNail* output);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nail_list_label")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long NailListLabel(nint list, ulong index, byte* buffer, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_nail_list_free")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial void NailListFree(nint list);
+
+    // ---- workshop, progress and exports (loomora_workshop.h, loomora_export.h, loomora_nails_export of
+    // loomora_nails.h, spec 004): declarations only. Handles are opaque nint; the sink and progress
+    // callbacks are native function pointers (nint), as in the project block above.
+
+    // loomora_workshop_step: 40 bytes.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraWorkshopStep
+    {
+        internal ulong Step, Steps;
+        internal uint Nail, NextNail, SpoolIndex;
+        internal byte Rotation;
+        internal nuint LineLen;
+    }
+
+    // loomora_progress: step, bookmark count, 256 bookmarks, then updated_at (40 bytes, NUL-terminated).
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraProgress
+    {
+        internal ulong Step;
+        internal uint BookmarkCount;
+        internal fixed ulong Bookmarks[256];
+        internal fixed byte UpdatedAt[40];
+    }
+
+    // loomora_pdf_template_options: 48 bytes. All lengths are millimetres.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraPdfTemplateOptions
+    {
+        internal double WidthMm, HeightMm, ScalePercent;
+        internal int Page;
+        internal double OverlapMm;
+        internal double MarginMm;
+    }
+
+    [LibraryImport(Library, EntryPoint = "loomora_workshop_open")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int WorkshopOpen(nint project, uint result, out nint workshop);
+
+    [LibraryImport(Library, EntryPoint = "loomora_workshop_close")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial void WorkshopClose(nint workshop);
+
+    [LibraryImport(Library, EntryPoint = "loomora_workshop_describe")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int WorkshopDescribe(nint workshop, ulong step, int convention,
+                                                 LoomoraWorkshopStep* output, byte* line, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_workshop_unweave")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int WorkshopUnweave(nint workshop, ulong currentStep, uint* nails, nuint count,
+                                                ulong* found);
+
+    [LibraryImport(Library, EntryPoint = "loomora_progress_save")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ProgressSave([MarshalAs(UnmanagedType.LPUTF8Str)] string dir,
+                                             [MarshalAs(UnmanagedType.LPUTF8Str)] string projectId,
+                                             uint resultId, LoomoraProgress* state,
+                                             [MarshalAs(UnmanagedType.LPUTF8Str)] string updatedAt);
+
+    [LibraryImport(Library, EntryPoint = "loomora_progress_load")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ProgressLoad([MarshalAs(UnmanagedType.LPUTF8Str)] string dir,
+                                             [MarshalAs(UnmanagedType.LPUTF8Str)] string projectId,
+                                             uint resultId, LoomoraProgress* state);
+
+    [LibraryImport(Library, EntryPoint = "loomora_export_pdf_template")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ExportPdfTemplate(LoomoraPdfTemplateOptions* options, LoomoraNail* nails,
+                                                  nuint count, nint sink, nint user, nint progress);
+
+    // Formats of loomora_export.h: the manual instructions (loomora_export_instructions) and the machine files
+    // (loomora_export_machine).
+    internal const int InstructionsTextList = 1; // LOOMORA_INSTRUCTIONS_TEXT_LIST
+    internal const int InstructionsCsvList = 2;  // LOOMORA_INSTRUCTIONS_CSV_LIST
+    internal const int InstructionsSheet = 3;    // LOOMORA_INSTRUCTIONS_SHEET
+    internal const int MachineGCode = 1;         // LOOMORA_MACHINE_GCODE
+    internal const int MachineSvg = 2;           // LOOMORA_MACHINE_SVG
+    internal const int MachineJson = 3;          // LOOMORA_MACHINE_JSON
+    internal const int MachineCsv = 4;           // LOOMORA_MACHINE_CSV
+
+    [LibraryImport(Library, EntryPoint = "loomora_export_instructions")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ExportInstructions(nint project, uint result, int format,
+                                                   [MarshalAs(UnmanagedType.LPUTF8Str)] string optionsJson,
+                                                   nint sink, nint user, nint progress);
+
+    [LibraryImport(Library, EntryPoint = "loomora_export_machine")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int ExportMachine(nint project, uint result, int format,
+                                              [MarshalAs(UnmanagedType.LPUTF8Str)] string optionsJson,
+                                              nint sink, nint user, nint progress);
+
+    // labels: NULL, or one NUL-terminated UTF-8 pointer per nail (the caller builds the array).
+    [LibraryImport(Library, EntryPoint = "loomora_nails_export")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long NailsExport(int format, LoomoraNail* nails, byte** labels, nuint count,
+                                             double feedMmMin, byte* buffer, nuint capacity);
 }

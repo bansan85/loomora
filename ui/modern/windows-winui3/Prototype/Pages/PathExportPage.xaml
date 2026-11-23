@@ -12,24 +12,36 @@
             </StackPanel>
 
             <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project" />
+                     Message="Sample data, not your project"
+                     AutomationProperties.AutomationId="path-export.sample-data-notice" />
 
-            <ComboBox x:Name="PathBox" Header="Path" MinWidth="240" HorizontalAlignment="Left"
-                      AutomationProperties.Name="Path to export"
-                      AutomationProperties.HelpText="The path whose steps are exported." />
+            <StackPanel Spacing="4">
+                <ComboBox x:Name="PathBox" Header="Path" MinWidth="240" HorizontalAlignment="Left"
+                          AutomationProperties.Name="Path to export"
+                          AutomationProperties.HelpText="The path whose steps are exported."
+                          AutomationProperties.AutomationId="path-export.path-combo"
+                          SelectionChanged="PathBox_SelectionChanged" />
+                <TextBlock x:Name="PathHint" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed" />
+            </StackPanel>
 
             <StackPanel Spacing="12">
                 <TextBlock Text="Manual instructions" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Text or CSV list…" AutomationProperties.Name="Text or CSV list"
-                            AutomationProperties.HelpText="Writes the nail sequence as a text or CSV list." />
-                    <Button Content="Illustrated data sheet…" AutomationProperties.Name="Illustrated data sheet"
-                            AutomationProperties.HelpText="Makes a data sheet with pictures for the manual work." />
+                    <Button x:Name="TextListButton" Content="Text or CSV list…" AutomationProperties.Name="Text or CSV list"
+                            AutomationProperties.HelpText="Writes the nail sequence as a text or CSV list."
+                            AutomationProperties.AutomationId="path-export.text-or-csv-list-button" Tag="window"
+                            Click="TextOrCsvListButton_Click" />
+                    <Button x:Name="SheetButton" Content="Illustrated data sheet…" AutomationProperties.Name="Illustrated data sheet"
+                            AutomationProperties.HelpText="Makes a data sheet with pictures for the manual work."
+                            AutomationProperties.AutomationId="path-export.illustrated-data-sheet-button" Tag="window"
+                            Click="SheetButton_Click" />
                 </StackPanel>
-                <TextBox Header="Safety margin (%)" Text="10" Width="200" HorizontalAlignment="Left"
-                         AutomationProperties.Name="Safety margin in percent"
-                         AutomationProperties.HelpText="Extra margin added to the string lengths, in percent." />
+                <NumberBox x:Name="SafetyMarginBox" Header="Safety margin (%)" Value="10" Minimum="0" Maximum="100"
+                           SmallChange="1" LargeChange="10" Width="200" HorizontalAlignment="Left"
+                           AutomationProperties.Name="Safety margin in percent"
+                           AutomationProperties.HelpText="Extra margin added to the string lengths, in percent."
+                           AutomationProperties.AutomationId="path-export.safety-margin-in-percent-box" />
             </StackPanel>
 
             <StackPanel Spacing="12">
@@ -38,17 +50,26 @@
                 <TextBlock Text="The steps for winding heads, CNC machines and other software."
                            Style="{StaticResource Hint}" TextWrapping="Wrap" />
                 <RadioButtons x:Name="MachineFileRadios" Header="File" SelectedIndex="0"
-                              AutomationProperties.Name="Machine file">
-                    <RadioButton Content="Weaving G-code" AutomationProperties.Name="Weaving G-code" />
-                    <RadioButton Content="Structured SVG" AutomationProperties.Name="Structured SVG" />
-                    <RadioButton Content="Machine JSON" AutomationProperties.Name="Machine JSON" />
-                    <RadioButton Content="Machine CSV" AutomationProperties.Name="Machine CSV" />
+                              AutomationProperties.Name="Machine file"
+                              AutomationProperties.AutomationId="path-export.machine-file-group">
+                    <RadioButton Content="Weaving G-code" AutomationProperties.Name="Weaving G-code"
+                        AutomationProperties.AutomationId="path-export.weaving-g-code-radio" />
+                    <RadioButton Content="Structured SVG" AutomationProperties.Name="Structured SVG"
+                        AutomationProperties.AutomationId="path-export.structured-svg-radio" />
+                    <RadioButton Content="Machine JSON" AutomationProperties.Name="Machine JSON"
+                        AutomationProperties.AutomationId="path-export.machine-json-radio" />
+                    <RadioButton Content="Machine CSV" AutomationProperties.Name="Machine CSV"
+                        AutomationProperties.AutomationId="path-export.machine-csv-radio" />
                 </RadioButtons>
-                <TextBox x:Name="FeedRateBox" Header="Feed rate" Text="1000" Width="200" HorizontalAlignment="Left"
-                         AutomationProperties.Name="Feed rate"
-                         AutomationProperties.HelpText="Speed of the head in the weaving G-code." />
-                <Button Content="Export machine file…" AutomationProperties.Name="Export machine file"
-                        AutomationProperties.HelpText="Exports the machine file chosen above." HorizontalAlignment="Left" />
+                <NumberBox x:Name="FeedRateBox" Header="Feed rate" Value="1000" Minimum="0" Maximum="100000"
+                           SmallChange="100" LargeChange="1000" Width="200" HorizontalAlignment="Left"
+                           AutomationProperties.Name="Feed rate"
+                           AutomationProperties.HelpText="Speed of the head in the weaving G-code."
+                           AutomationProperties.AutomationId="path-export.feed-rate-box" />
+                <Button x:Name="ExportMachineButton" Content="Export machine file…" AutomationProperties.Name="Export machine file"
+                        AutomationProperties.HelpText="Exports the machine file chosen above." HorizontalAlignment="Left"
+                        AutomationProperties.AutomationId="path-export.export-machine-file-button" Tag="window"
+                        Click="ExportMachineButton_Click" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

@@ -10,6 +10,25 @@ file(GLOB_RECURSE LOOMORA_FORMAT_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_project*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_FORMAT_SOURCES})
 
+# The functional UI modules (spec 004): every .cpp of src/shape/, src/nails_io/, src/image_ops/,
+# src/exports/, src/workshop/ and src/jobs/ (any depth) and every src/c_api_{shape,nails,image,
+# export,workshop,jobs}*.cpp is picked up by glob (CONFIGURE_DEPENDS), so a new file needs no edit
+# here. A folder without a .cpp yet is an empty glob and builds.
+file(GLOB_RECURSE LOOMORA_MODULE_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/shape/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/nails_io/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/image_ops/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/exports/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/workshop/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/jobs/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_shape*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_nails*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_image*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_export*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_workshop*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_jobs*.cpp")
+list(APPEND LOOMORA_SOURCES ${LOOMORA_MODULE_SOURCES})
+
 # Internal headers are included as "format/report.hpp", "internal/config.hpp"; RapidJSON is a
 # SYSTEM include so -pedantic-errors -Werror never applies to it; zlib is the C library
 # loomora_zlib (cmake/loomora_zlib.cmake, its own flags).
@@ -93,7 +112,9 @@ if(LOOMORA_BUILD_SHARED)
   endif()
 endif()
 
-install(FILES include/loomora.h include/loomora_project.h DESTINATION include)
+install(FILES include/loomora.h include/loomora_project.h include/loomora_shape.h
+              include/loomora_nails.h include/loomora_image.h include/loomora_export.h
+              include/loomora_workshop.h DESTINATION include)
 install(TARGETS loomora ARCHIVE DESTINATION lib)
 if(LOOMORA_BUILD_SHARED)
   install(TARGETS loomora_shared ARCHIVE DESTINATION lib LIBRARY DESTINATION lib

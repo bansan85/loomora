@@ -1,0 +1,352 @@
+// Finds controls by AutomationProperties.AutomationId and acts on them, or reads them back,
+// through their automation peers only (invoke, value, toggle, selection). The runner never sets
+// a value any other way (contracts/ui-test-mode.md, Rules). Every member must run on the UI
+// thread.
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+
+namespace Loomora.WinUI.UiTest;
+
+// What a peer refused or could not do: the runner turns it into a FAIL line.
+internal sealed class PeerException : Exception
+{
+    internal PeerException(string message) : base(message)
+    {
+    }
+}
+
+internal static class Peers
+{
+    // The first element of the tree below `root` (root included) with this automation id.
+    internal static FrameworkElement? Find(DependencyObject root, string automationId)
+    {
+        if (root is FrameworkElement element &&
+            AutomationProperties.GetAutomationId(element) == automationId)
+            return element;
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            FrameworkElement? found = Find(VisualTreeHelper.GetChild(root, i), automationId);
+            if (found != null)
+                return found;
+        }
+        return null;
+    }
+
+    // Every element that has an automation id, in tree order (for the a11y-names scenario).
+    internal static void CollectWithIds(DependencyObject root, List<FrameworkElement> into)
+    {
+        if (root is FrameworkElement element &&
+            AutomationProperties.GetAutomationId(element).Length != 0)
+            into.Add(element);
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+            CollectWithIds(VisualTreeHelper.GetChild(root, i), into);
+    }
+
+    internal static AutomationPeer PeerOf(FrameworkElement element)
+    {
+        AutomationPeer? peer = FrameworkElementAutomationPeer.CreatePeerForElement(element);
+        if (peer == null)
+            throw new PeerException("no automation peer");
+        return peer;
+    }
+
+    // The pattern provider of a kind, as the peer gives it.
+    // A peer that implements the provider interface itself (a combo box peer is a value provider
+    // although GetPattern(Value) answers null) is the provider.
+    private static T? Pattern<T>(AutomationPeer peer, PatternInterface kind) where T : class =>
+        peer.GetPattern(kind) as T ?? (kind == PatternInterface.Value ? peer as T : null);
+
+    // A text box has no managed value provider in this runtime (see UiaClient.cs): its Value pattern
+    // is the one the UI Automation client API shows for the same control.
+    private static bool UsesUiaValue(FrameworkElement element) =>
+        element is TextBox && Pattern<IValueProvider>(PeerOf(element), PatternInterface.Value) == null;
+
+    internal static bool IsEnabled(FrameworkElement element) => PeerOf(element).IsEnabled();
+
+    // The accessible name a screen reader reads (FR-040: every working control has one).
+    internal static string Name(FrameworkElement element) => PeerOf(element).GetName();
+
+    // For a failure message: what the control and its peer are.
+    internal static string Describe(FrameworkElement element)
+    {
+        AutomationPeer peer = PeerOf(element);
+        var patterns = new List<string>();
+        foreach (PatternInterface kind in Enum.GetValues<PatternInterface>())
+        {
+            try
+            {
+                if (peer.GetPattern(kind) != null)
+                    patterns.Add(kind.ToString());
+            }
+            catch (Exception)
+            {
+                // a pattern the peer cannot answer is not listed
+            }
+        }
+        return element.GetType().Name + " with peer " + peer.GetType().Name + " (patterns: " +
+               string.Join(", ", patterns) + "; peer is a value provider: " + (peer is IValueProvider) + ", range: " + (peer is IRangeValueProvider) + ")";
+    }
+
+    internal static string HelpText(FrameworkElement element) => PeerOf(element).GetHelpText();
+
+    private static AutomationPeer EnabledPeer(FrameworkElement element)
+    {
+        AutomationPeer peer = PeerOf(element);
+        if (!peer.IsEnabled())
+            throw new PeerException("the control is disabled");
+        return peer;
+    }
+
+    // Press a button. Refused, with the reason, when the control is disabled or has no invoke peer.
+    internal static void Invoke(FrameworkElement element)
+    {
+        AutomationPeer peer = EnabledPeer(element);
+        if (Pattern<IInvokeProvider>(peer, PatternInterface.Invoke) is { } provider)
+        {
+            provider.Invoke();
+            return;
+        }
+        // An expander has no invoke peer: invoking it flips it open or closed.
+        IExpandCollapseProvider expander = Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse)
+                                           ?? throw new PeerException("the control has no invoke peer");
+        if (expander.ExpandCollapseState == ExpandCollapseState.Collapsed)
+            expander.Expand();
+        else
+            expander.Collapse();
+    }
+
+    // Type into a text box or set an editable value: the value peer (a text box: through the UI
+    // Automation client), or the range-value peer of a number box (the value is a number).
+    internal static async Task SetValueAsync(FrameworkElement element, string value)
+    {
+        AutomationPeer peer = EnabledPeer(element);
+        if (UsesUiaValue(element))
+        {
+            await UiaClient.SetAsync(AutomationProperties.GetAutomationId(element), value);
+            return;
+        }
+        if (Pattern<IValueProvider>(peer, PatternInterface.Value) is { } provider)
+        {
+            if (provider.IsReadOnly)
+                throw new PeerException("the value is read-only");
+            provider.SetValue(value);
+            return;
+        }
+        IRangeValueProvider range = Pattern<IRangeValueProvider>(peer, PatternInterface.RangeValue)
+                                    ?? throw new PeerException("the control has no value peer");
+        if (range.IsReadOnly)
+            throw new PeerException("the value is read-only");
+        if (!double.TryParse(value, System.Globalization.NumberStyles.Float,
+                             System.Globalization.CultureInfo.InvariantCulture, out double number))
+            throw new PeerException("\"" + value + "\" is not a number");
+        range.SetValue(number);
+    }
+
+    // Bring a toggle to the wanted state (an indeterminate state is not asked for).
+    internal static void SetToggle(FrameworkElement element, bool on)
+    {
+        IToggleProvider provider = Pattern<IToggleProvider>(EnabledPeer(element), PatternInterface.Toggle)
+                                   ?? throw new PeerException("the control has no toggle peer");
+        // At most three toggles cover the three states of a tri-state control.
+        for (int i = 0; i < 3 && (provider.ToggleState == ToggleState.On) != on; i++)
+            provider.Toggle();
+        if ((provider.ToggleState == ToggleState.On) != on)
+            throw new PeerException("the toggle did not reach the state " + (on ? "on" : "off"));
+    }
+
+    // Select a radio button or a list item (selection-item peer).
+    internal static void Select(FrameworkElement element)
+    {
+        ISelectionItemProvider provider =
+            Pattern<ISelectionItemProvider>(EnabledPeer(element), PatternInterface.SelectionItem)
+            ?? throw new PeerException("the control has no selection peer");
+        provider.Select();
+    }
+
+    // Choose the item of a selection container (combo box, list) whose name is `itemName`. The items
+    // of a closed combo box have no peers yet: the box is expanded through its expand-collapse peer,
+    // the item is chosen, and the box is collapsed again.
+    internal static async Task SelectByNameAsync(FrameworkElement container, string itemName)
+    {
+        AutomationPeer peer = EnabledPeer(container);
+        IExpandCollapseProvider? expander = null;
+        try
+        {
+            ISelectionItemProvider? item = FindItem(peer, itemName);
+            if (item == null && Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse) is { } expandable)
+            {
+                expander = expandable;
+                expandable.Expand();
+                for (int i = 0; i < 40 && item == null; i++)
+                {
+                    await Task.Delay(50);
+                    item = FindItem(peer, itemName);
+                }
+            }
+            if (item == null)
+                throw new PeerException("no item named \"" + itemName + "\"");
+            item.Select();
+        }
+        finally
+        {
+            expander?.Collapse();
+        }
+    }
+
+    // The item peer named `itemName` among the children of the container peer (a combo box lists
+    // them once it is expanded).
+    private static ISelectionItemProvider? FindItem(AutomationPeer container, string itemName)
+    {
+        IList<AutomationPeer>? children = container.GetChildren();
+        if (children != null)
+        {
+            foreach (AutomationPeer child in children)
+            {
+                if (child.GetName() == itemName &&
+                    Pattern<ISelectionItemProvider>(child, PatternInterface.SelectionItem) is { } item)
+                    return item;
+            }
+        }
+        return null;
+    }
+
+    internal static bool SupportsToggle(FrameworkElement element) =>
+        Pattern<IToggleProvider>(PeerOf(element), PatternInterface.Toggle) != null;
+
+    // A value peer that accepts typing (a combo box that is not editable has one that does not):
+    // a text box, a number box, an editable combo box. A read-only one is refused when it is set.
+    internal static bool CanSetValue(FrameworkElement element)
+    {
+        if (UsesUiaValue(element))
+            return true;
+        AutomationPeer peer = PeerOf(element);
+        return Pattern<IValueProvider>(peer, PatternInterface.Value) is { IsReadOnly: false } ||
+               Pattern<IRangeValueProvider>(peer, PatternInterface.RangeValue) != null;
+    }
+
+    internal static bool SupportsSelectionItem(FrameworkElement element) =>
+        Pattern<ISelectionItemProvider>(PeerOf(element), PatternInterface.SelectionItem) != null;
+
+    // Reads a control back as text: the value of a value peer (a text box: through the UI Automation
+    // client; a number box: its range value), "true" / "false" for a toggle or a
+    // selection item, the name of the selected item of a selection container (empty if none),
+    // and otherwise the accessible name.
+    internal static async Task<string> ReadAsync(FrameworkElement element)
+    {
+        if (element is InfoBar)
+            return string.Join(" ", Texts(element)); // the Message (and Title) the bar shows
+        AutomationPeer peer = PeerOf(element);
+        if (UsesUiaValue(element))
+            return await UiaClient.ReadAsync(AutomationProperties.GetAutomationId(element));
+        if (Pattern<IValueProvider>(peer, PatternInterface.Value) is { } value)
+            return value.Value;
+        if (Pattern<IRangeValueProvider>(peer, PatternInterface.RangeValue) is { } range)
+            return range.Value.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        if (Pattern<IToggleProvider>(peer, PatternInterface.Toggle) is { } toggle)
+            return Bool(toggle.ToggleState == ToggleState.On);
+        if (Pattern<ISelectionItemProvider>(peer, PatternInterface.SelectionItem) is { } item)
+            return Bool(item.IsSelected);
+        if (Pattern<ISelectionProvider>(peer, PatternInterface.Selection) != null)
+        {
+            IList<AutomationPeer>? children = peer.GetChildren();
+            if (children != null)
+            {
+                foreach (AutomationPeer child in children)
+                {
+                    if (Pattern<ISelectionItemProvider>(child, PatternInterface.SelectionItem) is { IsSelected: true })
+                        return child.GetName();
+                }
+            }
+            return string.Empty;
+        }
+        return peer.GetName();
+    }
+
+    // The text of every TextBlock shown under `root`, in tree order; collapsed subtrees and empty
+    // texts are left out. The cells of a list row and the message of an InfoBar are read this way,
+    // exactly as shown: leading and trailing spaces are kept (see StripGlyphs).
+    internal static List<string> Texts(DependencyObject root)
+    {
+        var into = new List<string>();
+        CollectTexts(root, into);
+        return into;
+    }
+
+    private static void CollectTexts(DependencyObject node, List<string> into)
+    {
+        if (node is TextBlock block)
+        {
+            // Icon glyphs (private use area characters) are drawings, not text.
+            string text = StripGlyphs(block.Text);
+            if (text.Length != 0 && block.Visibility == Visibility.Visible)
+                into.Add(text);
+            return;
+        }
+        int count = VisualTreeHelper.GetChildrenCount(node);
+        for (int i = 0; i < count; i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(node, i);
+            if (child is UIElement { Visibility: Visibility.Collapsed })
+                continue;
+            CollectTexts(child, into);
+        }
+    }
+
+    // Only the private use area characters are removed: the icon glyphs a control draws beside its
+    // text (the severity icon of an InfoBar) are drawings, not text, and the control adds them itself.
+    // Nothing else is removed, and in particular not the spaces around the text: the scenario text is
+    // not trimmed, so a trim here would make a correct cell such as "  padded  " fail, and would hide
+    // a control that drops its leading or trailing spaces.
+    private static string StripGlyphs(string text)
+    {
+        var kept = new System.Text.StringBuilder(text.Length);
+        foreach (char c in text)
+            if (c < '' || c > '')
+                kept.Append(c);
+        return kept.ToString();
+    }
+
+    // Every Button under `root` (a dialog), in tree order, with the text it shows.
+    internal static void CollectButtons(DependencyObject root, List<Button> into, ref bool isDialog)
+    {
+        if (root is ContentDialog)
+            isDialog = true;
+        if (root is Button button)
+        {
+            into.Add(button);
+            if (button.Name is "PrimaryButton" or "SecondaryButton" or "CloseButton")
+                isDialog = true;
+        }
+        int count = VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+            CollectButtons(VisualTreeHelper.GetChild(root, i), into, ref isDialog);
+    }
+
+    private static string Bool(bool on) => on ? "true" : "false";
+
+    // The text form of a JSON scalar as a control reads back (booleans lower case, numbers as written).
+    internal static string Text(JsonElement value)
+    {
+        switch (value.ValueKind)
+        {
+            case JsonValueKind.True:
+                return "true";
+            case JsonValueKind.False:
+                return "false";
+            case JsonValueKind.String:
+                return value.GetString() ?? string.Empty;
+            default:
+                return value.GetRawText();
+        }
+    }
+}

@@ -1,0 +1,413 @@
+// The nail template and the nail files of the Nail positioning page (spec 004, T081). The nails are read from the
+// saved file (the reader) of the layout of a result on a 2D support: a file made from a project with unsaved changes
+// would leave the changes out, so the same rule as the project export applies (Session/ProjectCommands.cs).
+// The backend makes the bytes (loomora_export_pdf_template, loomora_nails_export); this file calls it on a worker
+// thread, with progress and Cancel through the session operation (ProjectSession.BeginOperation), and writes the
+// bytes to a partial file that replaces the destination only when everything worked.
+// Source: specs/004-winui3-functional-ui/contracts/ui-session.md, research.md D7, core/include/loomora_export.h,
+// core/include/loomora_nails.h.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Loomora.WinUI.Session;
+
+// The format of a nail file (LOOMORA_NAILS_EXPORT_* of loomora_nails.h). TSV is not offered on the page.
+internal enum NailFileFormat
+{
+    Csv = 1,
+    Json = 3,
+    Svg = 4,
+    Dxf = 5,
+    GCode = 6,
+}
+
+// The choices of the template on the page: A3 paper (false: A4), the overlap of two tiles and the print margin, in
+// millimetres (the backend refuses a NaN or an out-of-range value). The scale is 100 %: the page has no scale control.
+internal sealed record TemplateSettings(bool A3Paper, double OverlapMm, double MarginMm);
+
+// The layout whose nails a template or a nail file is made from: the layout of a result on a 2D support, with the
+// bounding box of its frame in millimetres (the template is centred on it).
+internal sealed record NailSource(uint Result, uint Layout, double WidthMm, double HeightMm);
+
+// The reads of the Nail positioning page and the reason why its exports are not offered.
+internal static class NailExports
+{
+    // The first result of the project, in display order, whose layout is on a 2D support: the results on a 3D
+    // support are listed read-only and are never exported (research D17). Null when there is none, or no saved file.
+    public static NailSource? FirstTwoDimensional(ProjectSession session)
+    {
+        nint reader = session.ReaderHandle;
+        if (!session.HasProject || reader == 0)
+            return null;
+        var store = new LayoutStore(session);
+        IReadOnlyList<FrameInfo> frames = store.Frames();
+        IReadOnlyList<LayoutInfo> layouts = store.Layouts(frames);
+        foreach (uint result in session.Items(Native.KindResult))
+        {
+            uint? layoutId = LayoutOfResult(reader, result);
+            if (layoutId == null)
+                continue;
+            LayoutInfo? layout = layouts.FirstOrDefault(candidate => candidate.Id == layoutId.Value);
+            if (layout == null || layout.Is3D)
+                continue;
+            FrameInfo? frame = frames.Find(layout.Frame);
+            if (frame == null)
+                continue;
+            return new NailSource(result, layout.Id, frame.WidthMm, frame.HeightMm);
+        }
+        return null;
+    }
+
+    // Why the nail template and the nail files cannot be exported now; null when they can.
+    public static string? Reason(ProjectSession session, NailSource? source)
+    {
+        if (!session.HasProject)
+            return "There is no project to export from. Create or open a project on the Project page.";
+        if (session.IsBusy)
+            return "Another operation is in progress.";
+        if (session.Path == null)
+            return "This project has not been saved yet, and the nail files are made from the saved file. " +
+                   "Use Save as on the Project page first.";
+        if (session.IsDirty)
+            return "The project has unsaved changes, and the nail files are made from the saved file. " +
+                   "Save the project first.";
+        if (source == null)
+            return session.Items(Native.KindResult).Count == 0
+                ? "The project has no result to place the nails of."
+                : "The results of this project are on 3D supports. " + (Unavailable.Find("support.3d")?.Reason ?? string.Empty);
+        return null;
+    }
+
+    // The next step after a failed export, by cause.
+    public static string NextStep(int code)
+    {
+        switch (code)
+        {
+            case Native.ErrIo:
+                return "Check that the folder exists, is not read-only and has enough free space, then try again, " +
+                       "or choose another file.";
+            case Native.ErrInvalid:
+            case Native.ErrInvalidItem:
+                return "Check the options, then try again.";
+            case Native.ErrNoMemory:
+            case Native.ErrTooLargeForPlatform:
+                return "Close other applications, then try again.";
+            default:
+                return "Try again.";
+        }
+    }
+
+    // The reason of a failed export, by code of the backend.
+    internal static string ReasonOf(int code)
+    {
+        switch (code)
+        {
+            case Native.ErrNotFound:
+                return "The layout of the result was not found in the saved file.";
+            case Native.ErrInvalidItem:
+                return "The layout has no nail, or one of its nails cannot be exported.";
+            case Native.ErrInvalid:
+                return "The export options are not valid: check the margin, the overlap, the feed rate and the paper size.";
+            default:
+                return ProjectSession.CodeText(code);
+        }
+    }
+
+    private static uint? LayoutOfResult(nint reader, uint result)
+    {
+        byte[]? bytes = LayoutBackend.ReaderItem(reader, Native.KindResult, result);
+        if (bytes == null)
+            return null;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(bytes);
+            if (document.RootElement.TryGetProperty("layout", out JsonElement layout) &&
+                layout.TryGetUInt32(out uint id))
+                return id;
+        }
+        catch (JsonException)
+        {
+            // an unreadable result has no layout here
+        }
+        return null;
+    }
+}
+
+// The exports of the Nail positioning page, as operations of the session: refused like the project export when the
+// project cannot be exported now, run on a worker thread, cancelled through the session operation (Cancel of the progress
+// dialog), and a failed or cancelled one leaves no file behind.
+internal sealed partial class ProjectSession
+{
+    private const string NailNotWritten =
+        "No file was written: the project is unchanged and a file already at that place was left intact.";
+
+    // The PDF template of the layout of `source` (loomora_export_pdf_template), written to `path`. `progress` is called
+    // after each page; the operation can be cancelled (CancelOperation or `cancel`).
+    public async Task<SessionResult> ExportTemplateAsync(string path, NailSource source, TemplateSettings settings,
+                                                         Action<ulong, ulong>? progress = null,
+                                                         CancellationToken cancel = default)
+    {
+        SessionResult? refused = RefuseNailExport(path, source);
+        if (refused != null)
+            return refused;
+        nint readerHandle = reader;
+        busy = true;
+        RaiseChanged();
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        BeginOperation("Exporting", path, linked);
+        try
+        {
+            ProjectBackend.Bridge bridge = MakeBridge(TrackProgress(progress), linked.Token);
+            int code = await RunWorker(
+                () => NailBackend.WriteTemplate(readerHandle, source, settings, path, bridge, linked.Token),
+                failed => failed);
+            return code == 0 ? SessionResult.Ok() : SessionResult.Fail(code, NailExports.ReasonOf(code), NailNotWritten);
+        }
+        finally
+        {
+            EndOperation();
+            busy = false;
+            RaiseChanged();
+        }
+    }
+
+    // One nail file of the layout of `source` in `format` (loomora_nails_export), written to `path`. The feed rate is
+    // the G-code feed in millimetres per minute; the other formats ignore it.
+    public async Task<SessionResult> ExportNailFileAsync(string path, NailSource source, NailFileFormat format,
+                                                         double feedMmMin, CancellationToken cancel = default)
+    {
+        SessionResult? refused = RefuseNailExport(path, source);
+        if (refused != null)
+            return refused;
+        nint readerHandle = reader;
+        busy = true;
+        RaiseChanged();
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        BeginOperation("Exporting", path, linked);
+        try
+        {
+            int code = await RunWorker(
+                () => NailBackend.WriteNailFile(readerHandle, source, format, feedMmMin, path, linked.Token),
+                failed => failed);
+            return code == 0 ? SessionResult.Ok() : SessionResult.Fail(code, NailExports.ReasonOf(code), NailNotWritten);
+        }
+        finally
+        {
+            EndOperation();
+            busy = false;
+            RaiseChanged();
+        }
+    }
+
+    private SessionResult? RefuseNailExport(string path, NailSource source)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return Refused("No destination file was given.", NailNotWritten);
+        SessionResult? busyRefusal = RefuseWhenBusy(NailNotWritten);
+        if (busyRefusal != null)
+            return busyRefusal;
+        string? reason = NailExports.Reason(this, source);
+        return reason == null ? null : Refused(reason, NailNotWritten);
+    }
+}
+
+// The calls into Native.cs of the Nail positioning exports: unsafe code kept out of the async methods above. Each
+// method runs on a worker thread and returns the backend code (0 when the file was written).
+internal static unsafe class NailBackend
+{
+    private const int ReadBlock = 4096;
+    private const int PageA4 = 1; // LOOMORA_PAGE_A4
+    private const int PageA3 = 2; // LOOMORA_PAGE_A3
+    private const double FullScalePercent = 100;
+
+    // The PDF template of the layout's nails (loomora_export_pdf_template), streamed into a partial file that replaces
+    // `path` only when the whole template was written.
+    internal static int WriteTemplate(nint reader, NailSource source, TemplateSettings settings, string path,
+                                      ProjectBackend.Bridge bridge, CancellationToken cancel)
+    {
+        using NailSet? set = ReadNails(reader, source.Layout);
+        if (set == null)
+            return Native.ErrNotFound;
+        string partial = PartialPath(path);
+        bool writeFailed = false;
+        int code = Native.ErrInternal;
+        try
+        {
+            using (var file = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                Native.SinkCallback sink = (user, data, length) =>
+                {
+                    if (cancel.IsCancellationRequested)
+                        return 1;
+                    try
+                    {
+                        file.Write(new ReadOnlySpan<byte>(data, checked((int)length)));
+                        return 0;
+                    }
+                    catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                    {
+                        writeFailed = true;
+                        return 1;
+                    }
+                };
+                nint sinkPointer = Marshal.GetFunctionPointerForDelegate(sink);
+                var options = new Native.LoomoraPdfTemplateOptions
+                {
+                    WidthMm = source.WidthMm,
+                    HeightMm = source.HeightMm,
+                    ScalePercent = FullScalePercent,
+                    Page = settings.A3Paper ? PageA3 : PageA4,
+                    OverlapMm = settings.OverlapMm,
+                    MarginMm = settings.MarginMm,
+                };
+                code = Native.ExportPdfTemplate(&options, set.Pointer, (nuint)set.Count, sinkPointer, 0, bridge.Pointer);
+                bridge.KeepAlive();
+                GC.KeepAlive(sink);
+            }
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return Publish(partial, path, Native.ErrIo);
+        }
+        return Publish(partial, path, writeFailed && code == Native.ErrCancelled ? Native.ErrIo : code);
+    }
+
+    // One nail file (loomora_nails_export) of the layout's nails, in memory, then written to a partial file.
+    internal static int WriteNailFile(nint reader, NailSource source, NailFileFormat format, double feedMmMin,
+                                      string path, CancellationToken cancel)
+    {
+        using NailSet? set = ReadNails(reader, source.Layout);
+        if (set == null)
+            return Native.ErrNotFound;
+        if (set.Count == 0)
+            return Native.ErrInvalidItem;
+        if (cancel.IsCancellationRequested)
+            return Native.ErrCancelled;
+        nint[]? labels = ReadLabels(set);
+        if (labels == null)
+            return Native.ErrInternal;
+        try
+        {
+            int code = FormatNails(set, labels, format, feedMmMin, out byte[]? text);
+            return code != 0 || text == null ? code : WriteBytes(path, text);
+        }
+        finally
+        {
+            FreeLabels(labels);
+        }
+    }
+
+    // The nails as the backend writes them: the text length first, then the text in a buffer of that length.
+    private static int FormatNails(NailSet set, nint[] labels, NailFileFormat format, double feedMmMin,
+                                   out byte[]? text)
+    {
+        text = null;
+        fixed (nint* pointers = labels)
+        {
+            long needed = Native.NailsExport((int)format, set.Pointer, (byte**)pointers, (nuint)set.Count,
+                                             feedMmMin, null, 0);
+            if (needed < 0)
+                return (int)needed;
+            if (needed == 0)
+                return Native.ErrInternal;
+            var buffer = new byte[needed];
+            fixed (byte* output = buffer)
+            {
+                long written = Native.NailsExport((int)format, set.Pointer, (byte**)pointers, (nuint)set.Count,
+                                                  feedMmMin, output, (nuint)buffer.Length);
+                if (written != needed)
+                    return Native.ErrInternal;
+            }
+            text = buffer;
+            return 0;
+        }
+    }
+
+    // One NUL-terminated UTF-8 label per nail, in the order of the set (an empty one for a nail without a label).
+    private static nint[]? ReadLabels(NailSet set)
+    {
+        var labels = new nint[set.Count];
+        for (int first = 0; first < set.Count; first += ReadBlock)
+        {
+            NailEditRow[]? rows = set.ReadRows(first, Math.Min(ReadBlock, set.Count - first), false);
+            if (rows == null)
+            {
+                FreeLabels(labels);
+                return null;
+            }
+            foreach (NailEditRow row in rows)
+                labels[row.Index] = Marshal.StringToCoTaskMemUTF8(row.Label);
+        }
+        return labels;
+    }
+
+    private static void FreeLabels(nint[] labels)
+    {
+        foreach (nint label in labels)
+            if (label != 0)
+                Marshal.FreeCoTaskMem(label);
+    }
+
+    // The nails of a layout as a private set, read from the saved file under the reader lock (null when not found).
+    private static NailSet? ReadNails(nint reader, uint layout)
+    {
+        lock (BlockSources.ReaderLock)
+            return NailSet.FromReader(reader, layout);
+    }
+
+    private static string PartialPath(string path) => path + "." + Guid.NewGuid().ToString("N") + ".part";
+
+    private static int WriteBytes(string path, byte[] bytes)
+    {
+        string partial = PartialPath(path);
+        try
+        {
+            File.WriteAllBytes(partial, bytes);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            DeleteIfExists(partial);
+            return Native.ErrIo;
+        }
+        return Publish(partial, path, 0);
+    }
+
+    // Moves a finished partial file to its destination, replacing an older file only now. The partial file never
+    // outlives this call.
+    private static int Publish(string partial, string path, int code)
+    {
+        try
+        {
+            if (code == 0)
+                File.Move(partial, path, overwrite: true);
+            return code;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            return Native.ErrIo;
+        }
+        finally
+        {
+            DeleteIfExists(partial);
+        }
+    }
+
+    private static void DeleteIfExists(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            // Left behind: it has a unique name and is never read again.
+        }
+    }
+}

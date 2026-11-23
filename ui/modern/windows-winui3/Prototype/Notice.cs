@@ -1,12 +1,18 @@
 // Notices of the prototype: a button with no own behaviour only shows that nothing is connected.
-// Nothing here reads, writes or sends anything.
+// Nothing here reads, writes or sends anything. The error message pattern of FR-037 (reason, what
+// stayed unchanged, next step, announced politely) is the one helper Error below.
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using Loomora.WinUI.Session;
 
 namespace Loomora.WinUI.Prototype;
 
@@ -64,6 +70,93 @@ internal static class Notice
     public static void Show(Button button)
     {
         ShellWindow.Current?.Notify("\"" + NameOf(button) + "\". " + Disclaimer);
+    }
+
+    // The error pattern of the application (FR-037): what failed and why, what stayed unchanged, and
+    // the next step, as one message. Shown in the notice bar, whose live setting is polite, so an
+    // assistive technology announces it without interrupting. Every operation that can fail (save,
+    // open, validate, export, picture import, nail table import, print, workshop file) uses this
+    // helper with its own wording of the three parts.
+    public static void Error(string operation, string reason, string unchanged, string nextStep)
+    {
+        ShellWindow.Current?.Notify(ErrorText(operation, reason, unchanged, nextStep));
+    }
+
+    // The text of Error: "<operation> failed. <reason> <unchanged> <next step>" (sentences end with a
+    // full stop; a part that is empty is left out, though the three are expected).
+    public static string ErrorText(string operation, string reason, string unchanged, string nextStep)
+    {
+        var text = new StringBuilder(operation).Append(" failed.");
+        foreach (string part in new[] { reason, unchanged, nextStep })
+        {
+            string trimmed = part.Trim();
+            if (trimmed.Length == 0)
+                continue;
+            text.Append(' ').Append(trimmed);
+            if (trimmed[trimmed.Length - 1] != '.')
+                text.Append('.');
+        }
+        return text.ToString();
+    }
+
+    // Shows the outcome of a save or Save as in the notice bar of the shell (shell.notice-bar): a
+    // failure as one error message, a cancellation as a plain notice (it is not an error), a success
+    // with its warnings. `path` is the file that was written; its name is part of every failure
+    // message, so the person sees which file the message is about. Returns the message shown.
+    public static string Save(SessionResult result, string? path)
+    {
+        string text = SaveText(result, path);
+        ShellWindow.Current?.Notify(text);
+        return text;
+    }
+
+    public static string SaveText(SessionResult result, string? path)
+    {
+        string name = string.IsNullOrEmpty(path) ? "the project" : "\"" + System.IO.Path.GetFileName(path) + "\"";
+        if (result.Cancelled)
+            return "Save of " + name + " cancelled. " + result.Unchanged + " Save again when you are ready.";
+        if (!result.Succeeded)
+            return ErrorText("Save of " + name, result.Reason, result.Unchanged, SaveNextStep(result.Code));
+        List<SessionIssue> warnings = result.Issues.Where(issue => !issue.IsError).ToList();
+        if (warnings.Count == 0)
+            return "Project saved to " + name + ".";
+        const int Shown = 3;
+        var text = new StringBuilder("Project saved to ").Append(name).Append(" with ")
+            .Append(warnings.Count.ToString(CultureInfo.InvariantCulture))
+            .Append(warnings.Count == 1 ? " warning: " : " warnings: ");
+        for (int i = 0; i < warnings.Count && i < Shown; i++)
+        {
+            if (i > 0)
+                text.Append(' ');
+            string message = warnings[i].Message.Trim();
+            text.Append(message);
+            if (message.Length == 0 || message[message.Length - 1] != '.')
+                text.Append('.');
+        }
+        if (warnings.Count > Shown)
+            text.Append(" And ").Append((warnings.Count - Shown).ToString(CultureInfo.InvariantCulture))
+                .Append(" more.");
+        return text.ToString();
+    }
+
+    // The next step after a failed save, by cause.
+    private static string SaveNextStep(int code)
+    {
+        switch (code)
+        {
+            case Native.ErrIo:
+                return "Check that the folder exists, is not read-only and has enough free space, then save " +
+                       "again, or use Save as to choose another place.";
+            case Native.ErrNoMemory:
+            case Native.ErrTooLargeForPlatform:
+                return "Close other applications or remove some content, then save again.";
+            case Native.ErrReadOnlyProject:
+                return "Use Export to make a copy; a light project cannot be saved as a full project.";
+            case ProjectSession.ErrRefused:
+                return "Wait for the other operation to finish, then save again.";
+            default:
+                return "Save again, or use Save as to write the project to another file.";
+        }
     }
 
     public static async Task<bool> ConfirmAsync(XamlRoot xamlRoot, string title, string body, string primary)

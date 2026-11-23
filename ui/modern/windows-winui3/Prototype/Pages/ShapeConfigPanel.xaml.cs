@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -18,6 +20,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
     // True while SetSpec fills the fields: the change is then raised once, at the end.
     private bool _loading;
     private bool _showSize = true;
+    private bool _unclamped;
+    private readonly Dictionary<NumberBox, (double Minimum, double Maximum)> _ranges = new Dictionary<NumberBox, (double, double)>();
 
     public ShapeConfigPanel()
     {
@@ -35,6 +39,35 @@ internal sealed partial class ShapeConfigPanel : UserControl
     {
         get => CurrentShape();
         set => Pickers.Select(ShapeBox, value);
+    }
+
+    // False (the default): each number field keeps the range of its header, which the spin buttons and a typed value
+    // are limited to. True: no field limits a value, so that the page can give it to the shape module, which refuses
+    // a value out of range by naming the field (nothing is clamped silently).
+    public bool Unclamped
+    {
+        get => _unclamped;
+        set
+        {
+            if (_unclamped == value)
+                return;
+            _unclamped = value;
+            foreach (NumberBox box in new[] { WidthBox, HeightBox, SidesBox, PointsBox, InnerBox, PetalsBox, CrescentBox, OffsetBox,
+                                              CornerBox, ExponentBox })
+            {
+                if (value)
+                {
+                    _ranges[box] = (box.Minimum, box.Maximum);
+                    box.Minimum = -double.MaxValue;
+                    box.Maximum = double.MaxValue;
+                }
+                else if (_ranges.TryGetValue(box, out (double Minimum, double Maximum) range))
+                {
+                    box.Minimum = range.Minimum;
+                    box.Maximum = range.Maximum;
+                }
+            }
+        }
     }
 
     // Hides the Width and Height fields, for a shape that takes its size from the layout frame.
@@ -201,7 +234,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
                 return "Outer radius " + Mm(side / 2) + ", inner circle radius " + Mm(side / 2 * d.CrescentPercent / 100)
                     + ", centre moved " + Mm(side / 2 * d.OffsetPercent / 100) + " from the outer centre.";
             case FreeSilhouette:
-                return "No detail: the outline comes from an SVG file, which the prototype does not read.";
+                return "No detail: the outline is a polyline in mm, scaled when both sizes are given.";
             default:
                 return string.Empty;
         }

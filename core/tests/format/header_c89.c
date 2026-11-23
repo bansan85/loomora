@@ -1,6 +1,12 @@
 /* Compiled as C89 (-std=c90 -pedantic-errors, see core/tests/CMakeLists.txt) to prove that the
    public header is valid C89: only comments of this style, declarations before statements. */
 #include "loomora.h"
+/* The spec 004 headers are included by loomora.h; including them again proves their guards */
+#include "loomora_shape.h"
+#include "loomora_nails.h"
+#include "loomora_image.h"
+#include "loomora_export.h"
+#include "loomora_workshop.h"
 
 int loomora_header_c89_check(void);
 
@@ -22,8 +28,16 @@ int loomora_header_c89_check(void) {
     loomora_mesh_info mesh;
     int64_t n;
     int32_t severity = 0;
+    uint8_t pixel[4];
+    int32_t image_type = 0;
+    int32_t image_mode = 0;
+    int32_t image_width = 0;
+    int32_t image_height = 0;
     int32_t item_kind = 0;
     uint32_t item_id = 0;
+    size_t shape_count = 0;
+    loomora_nail_list *nail_list = 0;
+    loomora_nail nails_out[1];
 
     for (i = 0; i < 16; i++)
         random16[i] = (uint8_t)i;
@@ -91,6 +105,52 @@ int loomora_header_c89_check(void) {
         return 11;
     if (loomora_report_issue(0, 0, &severity, &item_kind, &item_id) != LOOMORA_ERR_INVALID)
         return 12;
+    /* The shape block (spec 004): declared and callable as C89; a NULL text is LOOMORA_ERR_INVALID. */
+    if (loomora_shape_resolve(0, 0, 0, &shape_count) != LOOMORA_ERR_INVALID)
+        return 13;
+    if (loomora_shape_validate(0, &report) != LOOMORA_ERR_INVALID)
+        return 14;
+    if (loomora_shape_frame_json(0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 15;
+    /* The image operations: declared, callable, and the null pointer refused. */
+    pixel[0] = pixel[1] = pixel[2] = pixel[3] = 255;
+    if (LOOMORA_IMAGE_ADJ_GRAYSCALE != 1 || LOOMORA_IMAGE_ADJ_THRESHOLD != 2 || LOOMORA_IMAGE_ADJ_INVERT != 4 ||
+        LOOMORA_IMAGE_FLIP_H != 1 || LOOMORA_IMAGE_FLIP_V != 2 || LOOMORA_IMAGE_MASK_CIRCLE != 4)
+        return 16;
+    if (loomora_image_adjust(pixel, 1, 1, 0.0, 0.0, 1.0, 0.0, 128, 0u, 0, 0, 0, 0) != 4)
+        return 17;
+    if (loomora_image_adjust(0, 1, 1, 0.0, 0.0, 1.0, 0.0, 128, 0u, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 18;
+    if (loomora_image_crop_rotate(pixel, 1, 1, 0u, 90.0, 0, 0, 0, 0, &image_width, &image_height, 0, 0) != 4)
+        return 19;
+    if (loomora_image_thumbnail(pixel, 1, 1, 256, &image_width, &image_height, 0, 0) != 4)
+        return 20;
+    if (loomora_image_detect(pixel, 1, 1, &image_type, &image_mode) != 0 ||
+        image_type != LOOMORA_IMAGE_TYPE_SOLID_SHAPES || image_mode != LOOMORA_IMAGE_MODE_GRAY)
+        return 21;
+    /* The nail list block (spec 004): every function declared, null arguments refused. */
+    if (loomora_nails_import(LOOMORA_NAILS_CSV, 0, 0, 0, 0, &report) != LOOMORA_ERR_INVALID)
+        return 22;
+    if (loomora_nails_import(LOOMORA_NAILS_DXF, 0, 1, 0, &nail_list, 0) != LOOMORA_ERR_INVALID)
+        return 23;
+    if (loomora_nails_validate(0, 1, 0, 0.0, &report) != LOOMORA_ERR_INVALID)
+        return 24;
+    if (loomora_nail_list_count(0) != LOOMORA_ERR_INVALID ||
+        loomora_nail_list_read(0, 0, 1, nails_out) != LOOMORA_ERR_INVALID ||
+        loomora_nail_list_label(0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 25;
+    /* The export block (spec 004): declared and callable as C89; a NULL nails array with a count is refused. */
+    if (loomora_nails_export(LOOMORA_NAILS_EXPORT_CSV, 0, 0, 1, 1.0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 26;
+    /* The instructions export (spec 004, T074): declared and callable as C89; a NULL project is
+       LOOMORA_ERR_INVALID. */
+    if (loomora_export_instructions(0, 0, LOOMORA_INSTRUCTIONS_TEXT_LIST, "{}", 0, 0, 0) !=
+        LOOMORA_ERR_INVALID)
+        return 27;
+    /* The machine files (spec 004, T075): declared and callable as C89; a NULL project is LOOMORA_ERR_INVALID. */
+    if (loomora_export_machine(0, 0, LOOMORA_MACHINE_GCODE, "{}", 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 28;
+    loomora_nail_list_free(0);
     loomora_project_close(0);
     loomora_report_free(0);
     return loomora_abi_version() == 1u ? 0 : 5;

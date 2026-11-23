@@ -406,6 +406,10 @@ std::unique_ptr<Source> open_file_source(const std::string &utf8_path) {
     }
 }
 
+bool path_exists(const std::string &utf8_path) {
+    return !utf8_path.empty() && ::access(utf8_path.c_str(), F_OK) == 0;
+}
+
 std::unique_ptr<Sink> create_file_sink(const std::string &utf8_target_path) {
     if (utf8_target_path.empty())
         throw FormatError(LOOMORA_ERR_IO, "empty target path");
