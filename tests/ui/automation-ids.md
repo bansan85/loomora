@@ -367,6 +367,21 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 | ToggleSwitch `PulseSwitch` | `workshop.pulse-toggle` | Toggle | Visual pulse on each nail |
 | Button (one per row, in the template) | `workshop.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (same menu and states as on the Project page; the results on a 3D frame are not listed here) |
 
+The "I am lost" wizard (`unweave.`) is a ContentDialog built in `ui/modern/windows-winui3/Prototype/WorkshopDialogs.cs`. It uses the `unweave.` prefix of the scenario `tests/ui/scenarios/workshop-progress.json`, not `workshop.lost-`. Its stages show one input at a time; the groups of the stages not shown are collapsed.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| TextBlock (prompt of the stage) | `unweave.prompt-text` | Text | text shown |
+| RadioButtons "Spool of the last nail" (interleaved results only) | `unweave.spool-group` | Group | Spool of the last nail |
+| NumberBox "Nail number" | `unweave.nail-number` | NumberBox | Nail number |
+| RadioButtons "Winding direction, seen from the tip" | `unweave.direction-group` | Group | Winding direction, seen from the tip |
+| RadioButtons "Step you are at" (when several steps are left) | `unweave.pick-group` | Group | Step you are at |
+| TextBlock (notice of the stage) | `unweave.notice-text` | Text | text shown |
+| TextBlock (result: the step found) | `unweave.result-text` | Text | text shown |
+| Button "Next" (named by its text in the dialog) | `unweave.next-button` | Button | Next |
+| Button "Resume here" (named by its text in the dialog) | `unweave.resume-button` | Button | Resume here |
+| Button "Cancel" (named by its text in the dialog) | `unweave.cancel-button` | Button | Cancel |
+
 ## Nail positioning (`positioning.`)
 
 Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
