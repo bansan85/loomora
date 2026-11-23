@@ -63,7 +63,8 @@ public sealed partial class ProjectPage : Page
     {
         SummaryText.Text = "Project \"" + ProjectState.Title + "\" holds " + Count(SampleData.Images.Count, "image") + ", "
             + Count(SampleData.SupportRows.Count, "support") + ", " + Count(SampleData.LayoutRows.Count, "nail layout")
-            + ", " + Count(SampleData.Spools.Count, "spool") + " and " + Count(SampleData.PathRows.Count, "result") + ".";
+            + ", " + Count(SampleData.Spools.Count, "spool") + " and "
+            + Count(Session.HasProject ? Session.Items(Native.KindResult).Count : 0, "result") + ".";
         UnsavedBar.IsOpen = ProjectState.IsDirty;
         if (Session.IsDirty)
             SavedBar.IsOpen = false;
@@ -119,6 +120,26 @@ public sealed partial class ProjectPage : Page
         ExportButton.IsEnabled = reason == null;
         AutomationProperties.SetHelpText(ExportButton, reason ?? ExportHelp);
         ExportHint.Text = reason ?? string.Empty;
+
+        RefreshResults();
+    }
+
+    // The results of the project in a list: thumbnail, name and facts, and the menu that renames or deletes each one
+    // (the rows are read-only for a light project and for a result on a 3D frame). Only the latest call is shown.
+    private int _resultsGeneration;
+
+    private async void RefreshResults()
+    {
+        int generation = ++_resultsGeneration;
+        List<ResultRow> rows = await ResultRowSource.LoadAsync(Session, "project", forWorkshop: false);
+        if (generation == _resultsGeneration)
+            ResultsList.ItemsSource = rows;
+    }
+
+    private void ResultActions_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ResultRow row } element)
+            ResultRowSource.ShowMenu(element, row);
     }
 
     // One check box per result of the open project, with the id the matrix names it by in its automation id

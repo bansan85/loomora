@@ -16,7 +16,8 @@ Usage:
                                                          tools/gen_field_matrix.py --build: the source of
                                                          export-profiles) and, with --refgen, refgen/
                                                          (the outputs of the host program loomora_refgen) and pictures/ (a small JPEG with
-                         EXIF orientation 6, generated here: see picture_jpeg)
+                         EXIF orientation 6, generated here: see picture_jpeg), and workshop/ (long-result.loomora,
+                         see long_result_bytes)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
                                                          against the real outputs of loomora_refgen in DIR
   python tools/gen_ui_scenarios.py --check-upright FILE  check the picture that the Images part of roundtrip-matrix
@@ -56,6 +57,7 @@ import subprocess
 import sys
 import zipfile
 import zlib
+from collections import OrderedDict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -78,6 +80,11 @@ MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
 
 # The fixtures of pictures/ (roundtrip-matrix.json, Images part): written by picture_jpeg().
 PICTURE_FIXTURES = ("pictures/exif-orientation-6.jpg",)
+
+# The fixtures of workshop/ (workshop-progress.json): written by long_result_bytes(), checked by check_workshop().
+WORKSHOP_FIXTURES = ("workshop/long-result.loomora",)
+LONG_RESULT = "Long result"
+LONG_STEPS = 1200
 
 CORPUS_KINDS = ("valid", "warning", "invalid", "hostile", "large", "truncate")
 
@@ -580,6 +587,111 @@ def check_checker():
     return len(cases) + 1
 
 
+# ---- the workshop project (workshop-progress) ----------------------------------------------------
+def varint_at(data, pos):
+    """(value, position after it) of the LEB128 varint at pos of data (project-format.md, section 1)."""
+    value, shift = 0, 0
+    while True:
+        byte = data[pos]
+        pos += 1
+        value |= (byte & 0x7F) << shift
+        shift += 7
+        if not byte & 0x80:
+            return value, pos
+
+
+def sequence_steps(seq, levels):
+    """The number of records of a sequence.bin, read record by record (project-format.md, section 5.1): the
+    header, the count, every record (nail varint, flags, and a level byte when the header says so), the CRC-32."""
+    if seq[:4] != b"LMSQ" or seq[4:5] != b"\x01":
+        raise Fail("sequence.bin does not start with LMSQ and version 1")
+    if bool(seq[5] & 1) != levels:
+        raise Fail("sequence.bin: its levels bit is %d, the result says %r" % (seq[5] & 1, levels))
+    try:
+        count, pos = varint_at(seq, 6)
+        for _ in range(count):
+            _nail, pos = varint_at(seq, pos)
+            pos += 2 if levels else 1
+    except IndexError:
+        raise Fail("sequence.bin is cut")
+    if pos != len(seq) - 4:
+        raise Fail("sequence.bin: the records end at byte %d, the CRC-32 is at byte %d" % (pos, len(seq) - 4))
+    if struct.unpack("<I", seq[pos:])[0] != zlib.crc32(seq[:pos]) & 0xFFFFFFFF:
+        raise Fail("sequence.bin: the CRC-32 does not match")
+    return count
+
+
+def long_result_bytes():
+    """workshop/long-result.loomora, the project of the workshop-progress scenario: the typical 2D frame, its
+    layout, picture and spool of tools/gen_field_matrix.py (the rest of the matrix is left out) and one result
+    named LONG_RESULT of LONG_STEPS steps: a start on the first nail of the layout, segments that weave the nails
+    of the layout in turn (identifier 4294967295 left out, the reader's largest) and an end, all on the typical
+    spool. Written by gen_field_matrix.write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
+    import gen_field_matrix as gfm
+    model = gfm.build_model()
+    frame = next(f for f in model.frames if f["case"] == "typical")
+    layout = next(le for le in frame["layouts"] if le["case"] == "typical")
+    image = next(i for i in model.images if i["case"] == "typical")
+    spool = model.spools[model.spool_cases.index("typical")]
+    nails = [n["id"] for n in layout["nails"]["nails"] if n["id"] != gfm.U32]
+    if len(nails) < 2:
+        raise Fail("the typical layout has %d nails to weave, two at least are needed" % len(nails))
+    records = []
+    for i in range(LONG_STEPS):
+        typ = 1 if i == 0 else 2 if i == LONG_STEPS - 1 else 0          # start, segment, end (sequence_bin)
+        records.append((nails[i % len(nails)], 0, typ, 0, 0))
+    rid = 1
+    tdata = gfm.png_bytes(32, 32, 1)
+    settings = OrderedDict([("algorithm", "greedy"), ("seed", 42 + rid), ("resolution", "standard"),
+                            ("preprocessing", OrderedDict([("gamma", 1)])),
+                            ("engine_versions", OrderedDict([("loomora", "0.1.0")]))])
+    doc = OrderedDict([("id", rid), ("name", LONG_RESULT), ("created_at", "2026-11-17T09:30:00Z"),
+                       ("frame", frame["id"]), ("layout", layout["id"]),
+                       ("images", [OrderedDict([("image", image["id"])])]),
+                       ("spools", [OrderedDict([("spool", spool["id"]), ("length_mm", 1000.5)])]),
+                       ("steps", len(records)), ("levels", False)])
+    doc["thumbnail"] = OrderedDict([("entry", "results/%d/thumb.png" % rid), ("format", "png"), ("size", len(tdata))])
+    doc["settings"] = OrderedDict([("entry", "results/%d/settings.json" % rid), ("size", len(gfm.canon(settings)))])
+    model.results = [dict(case="long", id=rid, doc=doc, seq=gfm.sequence_bin(records, False),
+                          thumb=(tdata, {"format": "png", "width": 32, "height": 32, "channels": 1}),
+                          settings=settings)]
+    model.frames, model.images = [frame], [image]
+    model.spools, model.spool_cases = [spool], ["typical"]
+    model.unknown = OrderedDict()
+    buf = io.BytesIO()
+    gfm.write_loomora(buf, gfm.assemble(model, "typical"))
+    return buf.getvalue()
+
+
+def check_workshop(data):
+    """workshop/long-result.loomora parses without Loomora: the zip (CRC-32 of every entry), manifest.json, and the
+    sequence.bin of every result. It holds one result named LONG_RESULT whose steps equal its record count and are
+    at least LONG_STEPS. Returns the number of steps of that result."""
+    label = WORKSHOP_FIXTURES[0]
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        if z.testzip() is not None:
+            raise Fail("%s: an entry fails its CRC-32" % label)
+        man = json.loads(z.read("manifest.json").decode("utf-8"))
+        if man.get("format", {}).get("name") != "loomora":
+            raise Fail("%s: the manifest is not a loomora manifest" % label)
+        found = []
+        for rid in man["order"]["results"]:
+            doc = json.loads(z.read("results/%d/result.json" % rid).decode("utf-8"))
+            steps = sequence_steps(z.read("results/%d/sequence.bin" % rid), doc["levels"])
+            if doc["steps"] != steps:
+                raise Fail("%s: result %d says %d steps, its sequence holds %d" % (label, rid, doc["steps"], steps))
+            found.append((doc["name"], steps))
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+    named = [steps for name, steps in found if name == LONG_RESULT]
+    if len(named) != 1:
+        raise Fail("%s holds %d results named %s, expected one" % (label, len(named), LONG_RESULT))
+    if named[0] < LONG_STEPS:
+        raise Fail("%s: the result %s has %d steps, expected at least %d" % (label, LONG_RESULT, named[0], LONG_STEPS))
+    return named[0]
+
+
 # ---- scenario text -------------------------------------------------------------------------------
 def dumps_scenario(name, description, assumptions, files, steps):
     lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
@@ -708,7 +820,7 @@ def check_fixture_names(cases):
     """Every fixture that a committed scenario lists must still be produced."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
-    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(PICTURE_FIXTURES)
+    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(PICTURE_FIXTURES) | set(WORKSHOP_FIXTURES)
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -718,7 +830,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES and PICTURE_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES and WORKSHOP_FIXTURES do not produce"
                            % (fname, path))
     return checked
 
@@ -738,6 +850,8 @@ def do_check():
     print("ok the EXIF picture is a %d byte JPEG (%dx%d px, orientation 6, metadata, flat blocks decoded)"
           % (check_picture(), STORED_W, STORED_H))
     print("ok the upright checker accepts 1 project and refuses %d kinds of bad one" % (check_checker() - 1))
+    print("ok %s holds the result %s of %d steps (zip, manifest, sequence.bin read record by record)"
+          % (WORKSHOP_FIXTURES[0], LONG_RESULT, check_workshop(long_result_bytes())))
 
 
 def do_write():
@@ -776,6 +890,14 @@ def do_fixtures(outdir, refgen_exe):
         with open(path, "wb") as f:
             f.write(picture_jpeg())
     print("wrote %d picture into %s" % (len(PICTURE_FIXTURES), os.path.join(outdir, "pictures")))
+    for rel in WORKSHOP_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = long_result_bytes()
+        check_workshop(data)
+        with open(path, "wb") as f:
+            f.write(data)
+    print("wrote %d workshop project into %s" % (len(WORKSHOP_FIXTURES), os.path.join(outdir, "workshop")))
     if refgen_exe:
         refdir = os.path.join(outdir, "refgen")
         os.makedirs(refdir, exist_ok=True)

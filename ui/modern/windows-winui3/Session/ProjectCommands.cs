@@ -128,8 +128,8 @@ internal static class ProjectCommands
                (warnings == 1 ? " warning" : " warnings") + " (listed in the report on the Project page).";
     }
 
-    // The next step after a failed or refused export, by cause.
-    private static string ExportNextStep(int code)
+    // The next step after a failed or refused export, by cause (also used by the path export page).
+    internal static string ExportNextStep(int code)
     {
         switch (code)
         {

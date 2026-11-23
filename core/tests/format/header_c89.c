@@ -139,6 +139,17 @@ int loomora_header_c89_check(void) {
         loomora_nail_list_read(0, 0, 1, nails_out) != LOOMORA_ERR_INVALID ||
         loomora_nail_list_label(0, 0, 0, 0) != LOOMORA_ERR_INVALID)
         return 25;
+    /* The export block (spec 004): declared and callable as C89; a NULL nails array with a count is refused. */
+    if (loomora_nails_export(LOOMORA_NAILS_EXPORT_CSV, 0, 0, 1, 1.0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 26;
+    /* The instructions export (spec 004, T074): declared and callable as C89; a NULL project is
+       LOOMORA_ERR_INVALID. */
+    if (loomora_export_instructions(0, 0, LOOMORA_INSTRUCTIONS_TEXT_LIST, "{}", 0, 0, 0) !=
+        LOOMORA_ERR_INVALID)
+        return 27;
+    /* The machine files (spec 004, T075): declared and callable as C89; a NULL project is LOOMORA_ERR_INVALID. */
+    if (loomora_export_machine(0, 0, LOOMORA_MACHINE_GCODE, "{}", 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 28;
     loomora_nail_list_free(0);
     loomora_project_close(0);
     loomora_report_free(0);
