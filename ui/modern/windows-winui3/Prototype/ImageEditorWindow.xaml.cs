@@ -79,6 +79,10 @@ public sealed partial class ImageEditorWindow : Window
         _apply = apply;
         _edit = start;
         _input = input;
+        // The theme of the shell, and its changes while the window is open (ShellWindow.ApplyTheme).
+        RootGrid.RequestedTheme = ShellWindow.Current?.Theme ?? ElementTheme.Default;
+        ShellWindow.ThemeChanged += ApplyWindowTheme;
+        Closed += (_, _) => ShellWindow.ThemeChanged -= ApplyWindowTheme;
 
         bool job = mode == ImageEditorMode.Job;
         Title = (job ? "Edit for this job: " : "Edit before import: ") + imageName;
@@ -94,6 +98,8 @@ public sealed partial class ImageEditorWindow : Window
         if (input != null)
             LoadPicture(input);
     }
+
+    private void ApplyWindowTheme(ElementTheme theme) => RootGrid.RequestedTheme = theme;
 
     private void LoadControls(ImageEdit edit)
     {
