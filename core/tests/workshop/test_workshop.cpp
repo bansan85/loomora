@@ -2,10 +2,6 @@
 // lines of tools/gen_workshop_vectors.py (workshop_vectors.json, WORKSHOP_VECTORS_DIR), the unweaving search on
 // known positions and on impossible input, and the progress store (core/src/workshop, T072). Public C API only;
 // the vectors are read with RapidJSON. The expected values are the ones the generator documents, not the code's.
-//
-// Until T072 declares the workshop API in core/include/loomora_workshop.h, the block marked "stand-in" below
-// declares it here: this file compiles now and fails at link time, naming the missing functions. T072 deletes the
-// block when the header declares the same names and types.
 #include <catch2/catch.hpp>
 
 #include <rapidjson/document.h>
@@ -25,46 +21,6 @@
 #ifndef WORKSHOP_VECTORS_DIR
 #error "WORKSHOP_VECTORS_DIR must name core/tests/workshop (core/tests/CMakeLists.txt)"
 #endif
-
-// ---- stand-in for core/include/loomora_workshop.h (T072): delete when the header declares these ----
-#define LOOMORA_WINDING_RELATIVE 0      /* "relative to travel": go around on the left / right */
-#define LOOMORA_WINDING_DIAL 1          /* "dial": the clock position of the pass */
-#define LOOMORA_WINDING_TECHNICAL_CW 2  /* "technical": the stored names CW / CCW */
-#define LOOMORA_WINDING_TECHNICAL_CCW 3 /* "technical": the same rotation read from the back of the nail */
-#define LOOMORA_PROGRESS_MAX_BOOKMARKS 256
-
-typedef struct loomora_workshop loomora_workshop; /* opaque: an open reader over one stored result */
-
-typedef struct loomora_workshop_step {
-    uint64_t step;      /* 1-based step described */
-    uint64_t steps;     /* steps of the result */
-    uint32_t nail;      /* nail of the step */
-    uint32_t next_nail; /* nail of the next step, 0 at the last step */
-    uint32_t spool_index;
-    uint8_t rotation;   /* stored rotation: 0 CW, 1 CCW */
-    size_t line_len;    /* bytes written to the line buffer, no terminator */
-} loomora_workshop_step;
-
-typedef struct loomora_progress {
-    uint64_t step;
-    uint32_t bookmark_count;
-    uint64_t bookmarks[LOOMORA_PROGRESS_MAX_BOOKMARKS];
-    char updated_at[40]; /* output of loomora_progress_load: the updated_at the progress was saved with */
-} loomora_progress;
-
-extern "C" {
-int32_t loomora_workshop_open(const loomora_project *p, uint32_t result, loomora_workshop **ws);
-void loomora_workshop_close(loomora_workshop *ws);
-int32_t loomora_workshop_describe(const loomora_workshop *ws, uint64_t step, int32_t convention,
-                                  loomora_workshop_step *out, char *line, size_t cap);
-int32_t loomora_workshop_unweave(const loomora_workshop *ws, uint64_t current_step, const uint32_t *nails,
-                                 size_t count, uint64_t *found);
-int32_t loomora_progress_save(const char *dir, const char *project_id, uint32_t result_id,
-                              const loomora_progress *state, const char *updated_at);
-int32_t loomora_progress_load(const char *dir, const char *project_id, uint32_t result_id,
-                              loomora_progress *state);
-}
-// ---- end of stand-in ----
 
 namespace {
 
