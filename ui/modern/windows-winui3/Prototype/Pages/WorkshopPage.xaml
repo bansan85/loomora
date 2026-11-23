@@ -142,8 +142,11 @@
                     <TextBlock x:Name="NextNailText" Style="{StaticResource SubtitleTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                AutomationProperties.AutomationId="workshop.next-nail-text" />
-                    <TextBlock Text="Clockwise (↻) seen from the tip. Spool 1, black." Style="{StaticResource Hint}"
-                               Margin="0,8,0,0" />
+                    <TextBlock x:Name="StepLineText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
+                               Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="workshop.step-line-text" />
+                    <TextBlock x:Name="SpoolHintText" Style="{StaticResource Hint}" Margin="0,2,0,0"
+                               AutomationProperties.AutomationId="workshop.spool-hint-text" />
                 </StackPanel>
 
                 <!-- The whole support, and the same picture zoomed on the current nail. -->
@@ -246,6 +249,7 @@
                                    Text="Mode: manual. Press Next nail or Space to advance."
                                    AutomationProperties.AutomationId="workshop.mode-text" />
                         <Slider x:Name="PaceSlider" Header="Pace (seconds per nail)" Minimum="3" Maximum="10" Value="5"
+                                ValueChanged="PaceSlider_ValueChanged"
                                 StepFrequency="1" TickFrequency="1" TickPlacement="Outside"
                                 AutomationProperties.Name="Pace in seconds per nail"
                                 AutomationProperties.AutomationId="workshop.pace-slider" />

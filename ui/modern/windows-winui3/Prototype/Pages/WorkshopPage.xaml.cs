@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.System;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -17,14 +19,31 @@ public sealed partial class WorkshopPage : Page
     private const bool VoiceAvailable = false;
     private const string VoiceReason = "Speech recognition is not available on this system: manual or automatic mode is used.";
 
-    // The results of the project as rows (thumbnail, name, facts, menu), and the path the page keeps for each result
-    // once it is opened (its step and bookmarks; the player is still the prototype's until it is bound).
-    private readonly Dictionary<uint, WorkshopResult> _paths = new Dictionary<uint, WorkshopResult>();
+    // The winding convention of the step lines. The Settings page stores the choice (T093); until it does, the default
+    // of Settings applies: relative to travel.
+    private const int Convention = WindingConvention.Relative;
 
-    // The result open in the player, and the nail step reached in it. No result is open at start.
-    private WorkshopResult? _path;
-    private uint _pathId;
+    // The indexes of ModeButtons.
+    private const int AutomaticMode = 1;
+    private const int VoiceMode = 2;
+
+    // The result open in the player: its row, its reader (a copy of its steps), the step described and the steps of
+    // the result. No result is open at start.
+    private ResultRow? _open;
+    private WorkshopReader? _reader;
+    private WorkshopStep? _current;
+    private string? _openProject;
     private int _step;
+    private int _steps;
+
+    // The step reached in each result in this session (the in-progress list) and the bookmarks of each result. Kept in
+    // memory: the progress store (T080) keeps them across a restart.
+    private readonly Dictionary<uint, int> _reached = new Dictionary<uint, int>();
+    private readonly Dictionary<uint, List<int>> _bookmarks = new Dictionary<uint, List<int>>();
+
+    // Automatic mode: one step per pace. The visual pulse flashes the current nail on each audio cue (a step, a repeat).
+    private readonly DispatcherTimer _paceTimer = new DispatcherTimer();
+    private readonly DispatcherTimer _pulseTimer = new DispatcherTimer();
 
     // Only one dialog at a time: a second ShowAsync would fail.
     private bool _dialogOpen;
@@ -49,6 +68,9 @@ public sealed partial class WorkshopPage : Page
         AddAccelerator(VirtualKey.Space, NextStep);
         AddAccelerator(VirtualKey.Right, NextStep);
         AddAccelerator(VirtualKey.Left, PreviousStep);
+        _paceTimer.Tick += PaceTimer_Tick;
+        _pulseTimer.Interval = TimeSpan.FromMilliseconds(400);
+        _pulseTimer.Tick += PulseTimer_Tick;
         RefreshResults();
         ShowPaths();
         ProjectState.Changed += ProjectState_Changed;
@@ -68,18 +90,20 @@ public sealed partial class WorkshopPage : Page
     }
 
     // Lists the results of the project, the results on a 3D frame left out (they are not offered to the workshop):
-    // the results in progress (a step reached in this session) and all the results that can be started. A path
-    // whose result was removed from the project is closed.
+    // the results in progress (a step reached in this session) and all the results that can be started. The open
+    // result is closed when the project no longer holds it, or when another project is open.
     private async void RefreshResults()
     {
         List<ResultRow> rows = await ResultRowSource.LoadAsync(ProjectState.Session, "workshop", forWorkshop: true);
-        foreach (uint id in _paths.Keys.Where(id => rows.All(row => row.Id != id)).ToList())
-            _paths.Remove(id);
+        foreach (uint id in _reached.Keys.Where(id => rows.All(row => row.Id != id)).ToList())
+            _reached.Remove(id);
+        foreach (uint id in _bookmarks.Keys.Where(id => rows.All(row => row.Id != id)).ToList())
+            _bookmarks.Remove(id);
         foreach (ResultRow row in rows)
-            row.Step = _paths.TryGetValue(row.Id, out WorkshopResult? kept) ? kept.Step : 0;
-        if (_path != null && rows.All(row => row.Id != _pathId))
+            row.Step = _reached.TryGetValue(row.Id, out int reached) ? reached : 0;
+        if (_open != null && (rows.All(row => row.Id != _open.Id) || ProjectState.Session.ProjectId != _openProject))
         {
-            _path = null;
+            CloseOpen();
             ShowPaths();
         }
         InProgressList.ItemsSource = rows.Where(row => row.Step > 0).ToList();
@@ -89,75 +113,109 @@ public sealed partial class WorkshopPage : Page
     private void Continue_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is ResultRow row)
-            OpenPath(row, row.Step);
+            OpenPlayer(row, row.Step);
     }
 
     private void StartNew_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is ResultRow row)
-            OpenPath(row, 1);
+            OpenPlayer(row, 1);
     }
 
-    // Opens the player on a result. Its path is made on the first open and kept by the page after that.
-    private void OpenPath(ResultRow row, int step)
+    // Opens the player on a result at a step: the steps are described by the backend from a reader of the result.
+    private void OpenPlayer(ResultRow row, int step)
     {
-        if (!_paths.TryGetValue(row.Id, out WorkshopResult? path))
+        WorkshopReader? reader = WorkshopReader.Open(ProjectState.Session.ReaderHandle, row.Id);
+        if (reader == null)
         {
-            path = new WorkshopResult(new PathRow(row.Name, row.Facts, (int)row.Record.Steps, 0),
-                                      row.Record.SpoolCount > 1);
-            _paths[row.Id] = path;
+            Notice.Error("Open of \"" + row.Name + "\" in the workshop",
+                         "The result cannot be read from the project file.", "The project is unchanged.",
+                         "Check that the project file is still there, then try again.");
+            return;
         }
-        path.Name = row.Name;
-        _path = path;
-        _pathId = row.Id;
+        CloseOpen();
+        _reader = reader;
+        _open = row;
+        _openProject = ProjectState.Session.ProjectId;
         _step = step;
         RepeatText.Text = string.Empty;
         BookmarkStatus.Text = string.Empty;
-        RefreshBookmarks();
-        UpdatePlayer();
         ShowPlayer();
+        UpdatePlayer();
+        RefreshBookmarks();
+        UpdateMode();
+    }
+
+    // Closes the open result: the timers stop, the reader is released and the step reached stays in _reached.
+    private void CloseOpen()
+    {
+        _paceTimer.Stop();
+        _pulseTimer.Stop();
+        CurrentNailText.ClearValue(TextBlock.ForegroundProperty);
+        _reader?.Dispose();
+        _reader = null;
+        _open = null;
+        _current = null;
     }
 
     // Bookmarks of the open result, as a list: one click moves to the step.
     private void RefreshBookmarks()
     {
-        if (_path == null)
+        if (_open == null || _reader == null)
             return;
-        BookmarkList.ItemsSource = _path.Bookmarks.Select(step => new WorkshopBookmark(step)).ToList();
-        NoBookmarksText.Visibility = _path.Bookmarks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        List<WorkshopBookmarkItem> items = BookmarksOf(_open.Id).Select(step => new WorkshopBookmarkItem(step, BookmarkText(step))).ToList();
+        BookmarkList.ItemsSource = items;
+        NoBookmarksText.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // "Step 12, nail 84": the nail of the step, from the backend.
+    private string BookmarkText(int step)
+    {
+        WorkshopStep? described = _reader?.Describe((ulong)step, Convention);
+        return "Step " + step + (described == null ? string.Empty : ", nail " + described.Nail);
+    }
+
+    private List<int> BookmarksOf(uint id)
+    {
+        if (!_bookmarks.TryGetValue(id, out List<int>? marks))
+        {
+            marks = new List<int>();
+            _bookmarks[id] = marks;
+        }
+        return marks;
     }
 
     // Stores the current step. A step is bookmarked once.
     private void AddBookmark_Click(object sender, RoutedEventArgs e)
     {
-        if (_path == null)
+        if (_open == null)
             return;
-        if (_path.Bookmarks.Contains(_step))
+        List<int> marks = BookmarksOf(_open.Id);
+        if (marks.Contains(_step))
         {
             BookmarkStatus.Text = "Step " + _step + " is already bookmarked.";
             return;
         }
-        _path.Bookmarks.Add(_step);
-        _path.Bookmarks.Sort();
+        marks.Add(_step);
+        marks.Sort();
         BookmarkStatus.Text = "Bookmark added at step " + _step + ".";
         RefreshBookmarks();
     }
 
     private void BookmarkList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (_path == null || e.ClickedItem is not WorkshopBookmark bookmark)
+        if (_open == null || e.ClickedItem is not WorkshopBookmarkItem bookmark)
             return;
         _step = bookmark.Step;
         BookmarkStatus.Text = "Moved to the bookmark at step " + _step + ".";
         UpdatePlayer();
+        Cue();
     }
 
     // Back to the paths: the step reached is kept, so the result stays in progress.
     private void Back_Click(object sender, RoutedEventArgs e)
     {
-        if (_path != null)
-            _path.Step = _step;
-        _path = null;
+        CloseOpen();
         RefreshResults();
         ShowPaths();
     }
@@ -197,84 +255,123 @@ public sealed partial class WorkshopPage : Page
         PlayerPanel.Visibility = Visibility.Visible;
     }
 
-    private static int NailAt(int step) => WorkshopSample.NailAt(step);
-
-    // Shows the open result and its current step.
+    // Shows the step reached: its line, its nails, its spool and the progress, all from the backend. The step reached
+    // is recorded, so the result is in progress when the player is left.
     private void UpdatePlayer()
     {
-        if (_path == null)
+        if (_open == null || _reader == null)
             return;
+        WorkshopStep? current = _reader.Describe((ulong)_step, Convention);
+        if (current == null)
+        {
+            Notice.Error("Step " + _step + " of \"" + _open.Name + "\"", "The step cannot be described.",
+                         "The position is unchanged.", "Choose another step.");
+            return;
+        }
+        _current = current;
+        _steps = (int)current.Steps;
+        _reached[_open.Id] = _step;
 
-        PathTitle.Text = _path.Name + ", " + _path.Summary;
-        CurrentNailText.Text = "Nail " + NailAt(_step);
-        NextNailText.Text = "Next: nail " + NailAt(_step + 1);
+        PathTitle.Text = _open.Name + ", " + _open.Facts;
+        CurrentNailText.Text = "Nail " + current.Nail;
+        NextNailText.Text = current.NextNail == 0 ? "This is the last nail of the result." : "Next: nail " + current.NextNail;
+        StepLineText.Text = current.Line;
+        SpoolHintText.Text = "Spool " + (current.SpoolIndex + 1) + ", "
+            + (current.Counterclockwise ? "counter-clockwise (↺)" : "clockwise (↻)") + " seen from the tip.";
 
-        NailRow current = WorkshopSample.NailById(NailAt(_step));
-        NailRow previous = WorkshopSample.NailById(NailAt(_step - 1));
-        NailRow next = WorkshopSample.NailById(NailAt(_step + 1));
-        WholePicture.Current = current;
-        WholePicture.Previous = previous;
-        WholePicture.Next = next;
-        ZoomPicture.Current = current;
-        ZoomPicture.Previous = previous;
-        ZoomPicture.Next = next;
-        ZoomCaption.Text = "Zoom on nail " + NailAt(_step);
-        StepProgress.Maximum = _path.Steps;
+        // The pictures are still the prototype's drawing: the nails of the sample that have the same number are shown.
+        WorkshopStep? previous = _step > 1 ? _reader.Describe((ulong)(_step - 1), Convention) : null;
+        NailRow? currentNail = SampleNail(current.Nail);
+        NailRow? previousNail = SampleNail(previous?.Nail ?? 0);
+        NailRow? nextNail = SampleNail(current.NextNail);
+        WholePicture.Current = currentNail;
+        WholePicture.Previous = previousNail;
+        WholePicture.Next = nextNail;
+        ZoomPicture.Current = currentNail;
+        ZoomPicture.Previous = previousNail;
+        ZoomPicture.Next = nextNail;
+        ZoomCaption.Text = "Zoom on nail " + current.Nail;
+
+        StepProgress.Maximum = _steps;
         StepProgress.Value = _step;
-        StepText.Text = "Step " + _step + " of " + _path.Steps;
-        double used = WorkshopSample.UsedMetres(_step);
-        double total = WorkshopSample.UsedMetres(_path.Steps);
-        LengthProgress.Maximum = total;
-        LengthProgress.Value = used;
-        LengthText.Text = "Used: " + used.ToString("0.0", CultureInfo.InvariantCulture) + " m of "
-            + total.ToString("0.0", CultureInfo.InvariantCulture) + " m";
+        StepText.Text = "Step " + _step + " of " + _steps;
+        LengthText.Text = "Length of string used: not computed for this result yet.";
         PreviousButton.IsEnabled = _step > 1;
-        NextButton.IsEnabled = _step < _path.Steps;
+        NextButton.IsEnabled = _step < _steps;
+    }
+
+    // The nail of the sample with this number (no drawing for a number the sample does not have).
+    private static NailRow? SampleNail(uint id) =>
+        id >= 1 && id <= SampleData.Nails.Count ? SampleData.Nails[(int)id - 1] : null;
+
+    // An audio cue of the player (a step, a repeat) is also shown when the visual pulse is on: the current nail flashes.
+    private void Cue()
+    {
+        if (PulseSwitch.IsOn)
+            Pulse();
+    }
+
+    private void Pulse()
+    {
+        if (Application.Current.Resources.TryGetValue("AccentTextFillColorPrimaryBrush", out object? brush) && brush is Brush accent)
+            CurrentNailText.Foreground = accent;
+        _pulseTimer.Stop();
+        _pulseTimer.Start();
+    }
+
+    private void PulseTimer_Tick(object? sender, object e)
+    {
+        _pulseTimer.Stop();
+        CurrentNailText.ClearValue(TextBlock.ForegroundProperty);
     }
 
     private void NextStep()
     {
-        if (_path != null && _step < _path.Steps)
-        {
-            _step++;
-            UpdatePlayer();
-        }
+        if (_open == null || _step >= _steps)
+            return;
+        _step++;
+        UpdatePlayer();
+        Cue();
     }
 
     private void PreviousStep()
     {
-        if (_path != null && _step > 1)
-        {
-            _step--;
-            UpdatePlayer();
-        }
+        if (_open == null || _step <= 1)
+            return;
+        _step--;
+        UpdatePlayer();
+        Cue();
     }
 
     private void NextButton_Click(object sender, RoutedEventArgs e) => NextStep();
 
     private void PreviousButton_Click(object sender, RoutedEventArgs e) => PreviousStep();
 
+    // Repeats the line of the current step (the audio cue is repeated too).
     private void RepeatButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_path == null)
+        if (_open == null || _current == null)
             return;
-        RepeatText.Text = "Repeated: current nail " + NailAt(_step) + ", then next nail " + NailAt(_step + 1) + ".";
+        RepeatText.Text = "Repeated: " + _current.Line;
+        Cue();
     }
 
-    // Unweaving (§10.3): the wizard finds the position, then the user resumes at the safe step.
+    // Unweaving (§10.3): the wizard finds the position, then the user resumes at the safe step. Still the prototype's
+    // wizard until the unweaving is bound (T080); a resume step outside the result is refused.
     private async void LostButton_Click(object sender, RoutedEventArgs e)
     {
-        WorkshopResult? path = _path;
-        if (path == null)
+        ResultRow? open = _open;
+        if (open == null)
             return;
         await Exclusive(async () =>
         {
-            int? resume = await WorkshopDialogs.UnweaveAsync(XamlRoot, _step, path.Interleaved, SampleData.Spools);
-            if (resume is int step)
+            int? resume = await WorkshopDialogs.UnweaveAsync(XamlRoot, _step, open.Record.SpoolCount > 1, SampleData.Spools);
+            if (resume is int step && step >= 1 && step <= _steps)
             {
                 _step = step;
                 RepeatText.Text = "Resumed at step " + step + ".";
                 UpdatePlayer();
+                Cue();
             }
         });
     }
@@ -283,17 +380,55 @@ public sealed partial class WorkshopPage : Page
     {
         if (ModeText == null)
             return;
+        UpdateMode();
+    }
+
+    private void PaceSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (ModeText == null)
+            return;
+        UpdateMode();
+    }
+
+    // The mode text, and the automatic timer: it runs only in automatic mode with a result open and steps left.
+    private void UpdateMode()
+    {
         switch (ModeButtons.SelectedIndex)
         {
-            case 1:
-                ModeText.Text = "Mode: automatic. Shown only: the prototype does not advance by itself.";
+            case AutomaticMode:
+                ModeText.Text = "Mode: automatic. A new step every " + (int)PaceSlider.Value + " seconds.";
                 break;
-            case 2:
+            case VoiceMode:
                 ModeText.Text = "Mode: voice. Shown only: the prototype has no voice.";
                 break;
             default:
                 ModeText.Text = "Mode: manual. Press Next nail or Space to advance.";
                 break;
         }
+        if (ModeButtons.SelectedIndex == AutomaticMode && _open != null && _step < _steps)
+        {
+            _paceTimer.Stop();
+            _paceTimer.Interval = TimeSpan.FromSeconds(PaceSlider.Value);
+            _paceTimer.Start();
+        }
+        else
+        {
+            _paceTimer.Stop();
+        }
+    }
+
+    private void PaceTimer_Tick(object? sender, object e)
+    {
+        if (_open == null || _step >= _steps)
+        {
+            _paceTimer.Stop();
+            return;
+        }
+        NextStep();
+        if (_step >= _steps)
+            _paceTimer.Stop();
     }
 }
+
+// A bookmark of the open result: its step, and the text shown for it (the step and its nail).
+internal sealed record WorkshopBookmarkItem(int Step, string Text);

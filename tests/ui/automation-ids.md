@@ -338,6 +338,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 | TextBlock `PathTitle` | `workshop.path-title-text` | Text | text shown |
 | TextBlock `CurrentNailText` | `workshop.current-nail-text` | Text | text shown |
 | TextBlock `NextNailText` | `workshop.next-nail-text` | Text | text shown |
+| TextBlock `StepLineText` | `workshop.step-line-text` | Text | the line of the current step, from `loomora_workshop_describe` in the winding convention of Settings (announced politely) |
+| TextBlock `SpoolHintText` | `workshop.spool-hint-text` | Text | the spool and the stored rotation of the current step |
 | NailPicture `WholePicture` | `workshop.whole-picture` | Image | Whole support with the current nail |
 | TextBlock `ZoomCaption` | `workshop.zoom-caption-text` | Text | text shown |
 | NailPicture `ZoomPicture` | `workshop.zoom-picture` | Image | Zoom on the current nail |
