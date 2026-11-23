@@ -1,10 +1,12 @@
 // Main window of the prototype: navigation pane, notice bar and the page frame.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -40,6 +42,9 @@ public sealed partial class ShellWindow : Window
     {
         InitializeComponent();
         Current = this;
+        // The stored theme is set before the window is shown (the window is activated after its construction).
+        ApplyTheme(ThemeOf(Settings.Current.Theme));
+        SetUnavailableText();
         _ = LoadSpoolIconAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
         // New, Open and Save are the commands of Session/ProjectCommands.cs, the same as the buttons of the Project page.
@@ -47,10 +52,24 @@ public sealed partial class ShellWindow : Window
         AddAccelerator(VirtualKey.O, () => _ = ProjectCommands.OpenAsync());
         AddAccelerator(VirtualKey.S, () => _ = ProjectCommands.SaveAsync());
         AddAccelerator(VirtualKey.P, () => Notify("\"Print\". " + Notice.Disclaimer));
+        // The status texts and info bars that are live regions raise the event a screen reader listens to.
+        LiveRegions.Watch(NoticeBar);
+        ContentFrame.Navigated += (sender, args) => LiveRegions.WatchWhenLoaded(args.Content);
         Nav.SelectedItem = ProjectItem;
         ProjectState.Changed += ProjectState_Changed;
         AppWindow.Closing += AppWindow_Closing;
         UpdateTitle();
+    }
+
+    // The reason of an unavailable section (Session/Unavailable.cs) is the help text of its item, and part of its
+    // accessible name, so that a screen reader says why the item cannot be chosen. The item is disabled in the XAML.
+    private void SetUnavailableText()
+    {
+        string? reason = Navigation.UnavailableReasonOf(TransferItem.Tag as string);
+        if (reason == null)
+            return;
+        AutomationProperties.SetName(TransferItem, "Transfer, not available: " + reason);
+        AutomationProperties.SetHelpText(TransferItem, reason);
     }
 
     // Loads the SVG of the Spools icon from a memory stream.
@@ -136,11 +155,36 @@ public sealed partial class ShellWindow : Window
         return null;
     }
 
+    // Applies a theme to this window and to every open secondary window (ThemeChanged).
     public void ApplyTheme(ElementTheme theme)
     {
         Theme = theme;
         RootGrid.RequestedTheme = theme;
         ThemeChanged?.Invoke(theme);
+    }
+
+    // The WinUI theme of a theme token of settings.json: "light" and "dark" are fixed, "system" follows Windows.
+    public static ElementTheme ThemeOf(string token) => token switch
+    {
+        "light" => ElementTheme.Light,
+        "dark" => ElementTheme.Dark,
+        _ => ElementTheme.Default,
+    };
+
+    // Writes the settings at once. A failure is an error notice: the file keeps its last values, and the new value
+    // stays in use until the application closes.
+    public static void SaveSettings()
+    {
+        try
+        {
+            Settings.Current.Save();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Notice.Error("Save of the settings", "The settings file cannot be written.",
+                         "The settings file is unchanged, and the new value applies until the application closes.",
+                         "Check that the application data folder can be written, then change the setting again.");
+        }
     }
 
     private void AddAccelerator(VirtualKey key, Action action)
@@ -190,15 +234,49 @@ public sealed partial class ShellWindow : Window
             await Activation.OpenPathAsync(path);
     }
 
+    // The section whose page is shown, and the flag that tells the selection set back by RestoreSelection apart.
+    private string? _shownTag;
+    private bool _restoringSelection;
+
     private void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
+        if (_restoringSelection)
+            return;
         if (args.SelectedItemContainer?.Tag is string tag)
         {
+            // Guard: a section that is not available is never navigated to, even when it is selected by code.
+            string? reason = Navigation.UnavailableReasonOf(tag);
+            if (reason != null)
+            {
+                Notify(reason);
+                RestoreSelection();
+                return;
+            }
             System.Type? page = Navigation.PageTypeOf(tag);
             if (page != null)
+            {
                 // No entrance animation: the page is shown at once (a Frame animation adds about 0.4 s to every switch).
                 ContentFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
+                _shownTag = tag;
+            }
             Nav.Header = Navigation.Find(tag)?.Title;
+        }
+    }
+
+    // Puts the selection back on the section whose page is shown (Project before any page is shown).
+    private void RestoreSelection()
+    {
+        NavigationViewItem? shown = null;
+        if (_shownTag != null)
+            shown = FindItem(Nav.MenuItems, _shownTag) ?? FindItem(Nav.FooterMenuItems, _shownTag);
+        _restoringSelection = true;
+        try
+        {
+            Nav.SelectedItem = shown ?? ProjectItem;
+        }
+        finally
+        {
+            _restoringSelection = false;
         }
     }
 }

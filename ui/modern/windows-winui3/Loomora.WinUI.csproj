@@ -36,6 +36,13 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
+  <!-- The test double (python tools/build.py windows modern with the flag ui-test-double passes -p:LoomoraUiTestDouble=true): the
+       symbol LOOMORA_UI_TEST_DOUBLE is defined only then, and the code under it (the lossy double of the
+       UI battery, the fallback switches of Services/) never reaches a default or published build. -->
+  <PropertyGroup Condition="'$(LoomoraUiTestDouble)' == 'true'">
+    <DefineConstants>$(DefineConstants);LOOMORA_UI_TEST_DOUBLE</DefineConstants>
+  </PropertyGroup>
+
   <!-- One runtime identifier per platform: every build (dotnet build, publish, IDE) writes the executable
        and the assembly, with their resources, to the same win-<arch> folder. Without it, a build without
        a runtime identifier writes the assembly to another folder and the executable there stays stale. -->

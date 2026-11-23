@@ -1,0 +1,1324 @@
+{
+  "version": 1,
+  "generator": "tools/gen_field_matrix.py --write-values (do not edit by hand)",
+  "matrix": "core/tests/format/field_matrix.json",
+  "project": {
+    "title-box": "project.title-box",
+    "titles": {
+      "typical": "Living room",
+      "min": "",
+      "max": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123",
+      "text-combining": "Café résumé Å",
+      "text-emoji": "Loom 🧵 🧶 weave 🧵",
+      "text-spaces": "  padded  text  ",
+      "text-longest": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123"
+    }
+  },
+  "images": {
+    "list": "images.image-list",
+    "pictures": [
+      {
+        "case": "typical",
+        "file": "pictures/Picture.jpg",
+        "name": "Picture"
+      },
+      {
+        "case": "text-combining",
+        "file": "pictures/Café résumé Å.jpg",
+        "name": "Café résumé Å"
+      },
+      {
+        "case": "text-emoji",
+        "file": "pictures/Loom 🧵 🧶 weave 🧵.jpg",
+        "name": "Loom 🧵 🧶 weave 🧵"
+      },
+      {
+        "case": "text-spaces",
+        "file": "pictures/  padded  text  .jpg",
+        "name": "  padded  text  "
+      }
+    ],
+    "skipped": {
+      "min": "the name is empty: a file name cannot be empty",
+      "max": "the name has 256 characters: a file name holds 255",
+      "absent": "same name as typical: only the optional members of the picture differ, which the import does not choose",
+      "text-longest": "the name has 256 characters: a file name holds 255"
+    }
+  },
+  "frames": {
+    "list": "supports.support-list",
+    "name-box": "supports.name-box",
+    "items": [
+      {
+        "case": "typical",
+        "id": 1,
+        "name": "Frame typical",
+        "shape_typed": false,
+        "controls": [
+          {
+            "id": "shape.shape-combo",
+            "value": "Rectangle",
+            "field": "frame.outline.type"
+          },
+          {
+            "id": "shape.width-number",
+            "value": 500,
+            "field": "frame.dimensions.width_mm"
+          },
+          {
+            "id": "shape.height-number",
+            "value": 500,
+            "field": "frame.dimensions.height_mm"
+          }
+        ]
+      },
+      {
+        "case": "absent",
+        "id": 2,
+        "name": "Frame absent",
+        "shape_typed": false,
+        "controls": [
+          {
+            "id": "shape.shape-combo",
+            "value": "Rectangle",
+            "field": "frame.outline.type"
+          },
+          {
+            "id": "shape.width-number",
+            "value": 500,
+            "field": "frame.dimensions.width_mm"
+          },
+          {
+            "id": "shape.height-number",
+            "value": 500,
+            "field": "frame.dimensions.height_mm"
+          }
+        ]
+      },
+      {
+        "case": "text-combining",
+        "id": 3,
+        "name": "Café résumé Å",
+        "shape_typed": false,
+        "controls": [
+          {
+            "id": "shape.shape-combo",
+            "value": "Rectangle",
+            "field": "frame.outline.type"
+          },
+          {
+            "id": "shape.width-number",
+            "value": 500,
+            "field": "frame.dimensions.width_mm"
+          },
+          {
+            "id": "shape.height-number",
+            "value": 500,
+            "field": "frame.dimensions.height_mm"
+          }
+        ]
+      },
+      {
+        "case": "text-emoji",
+        "id": 4,
+        "name": "Loom 🧵 🧶 weave 🧵",
+        "shape_typed": false,
+        "controls": [
+          {
+            "id": "shape.shape-combo",
+            "value": "Rectangle",
+            "field": "frame.outline.type"
+          },
+          {
+            "id": "shape.width-number",
+            "value": 500,
+            "field": "frame.dimensions.width_mm"
+          },
+          {
+            "id": "shape.height-number",
+            "value": 500,
+            "field": "frame.dimensions.height_mm"
+          }
+        ]
+      },
+      {
+        "case": "text-spaces",
+        "id": 5,
+        "name": "  padded  text  ",
+        "shape_typed": false,
+        "controls": [
+          {
+            "id": "shape.shape-combo",
+            "value": "Rectangle",
+            "field": "frame.outline.type"
+          },
+          {
+            "id": "shape.width-number",
+            "value": 500,
+            "field": "frame.dimensions.width_mm"
+          },
+          {
+            "id": "shape.height-number",
+            "value": 500,
+            "field": "frame.dimensions.height_mm"
+          }
+        ]
+      },
+      {
+        "case": "outline-heart",
+        "id": 7,
+        "name": "Frame outline-heart",
+        "shape_typed": true,
+        "controls": [
+          {
+            "id": "shape.shape-combo",
+            "value": "Heart",
+            "field": "frame.outline.type"
+          },
+          {
+            "id": "shape.width-number",
+            "value": 300,
+            "field": "frame.dimensions.width_mm"
+          },
+          {
+            "id": "shape.height-number",
+            "value": 200,
+            "field": "frame.dimensions.height_mm"
+          }
+        ]
+      },
+      {
+        "case": "outline-star",
+        "id": 8,
+        "name": "Frame outline-star",
+        "shape_typed": true,
+        "controls": [
+          {
+            "id": "shape.shape-combo",
+            "value": "Star",
+            "field": "frame.outline.type"
+          },
+          {
+            "id": "shape.points-number",
+            "value": 5,
+            "field": "frame.outline.params"
+          },
+          {
+            "id": "shape.inner-number",
+            "value": 40,
+            "field": "frame.outline.params"
+          },
+          {
+            "id": "shape.width-number",
+            "value": 300,
+            "field": "frame.dimensions.width_mm"
+          },
+          {
+            "id": "shape.height-number",
+            "value": 300,
+            "field": "frame.dimensions.height_mm"
+          }
+        ]
+      }
+    ],
+    "skipped": {
+      "min": "the name is empty: a list row cannot be selected by an empty name; 0.001 mm is under the minimum the controls take",
+      "max": "the support is an ellipse of 100000 x 60000 mm and the controls accept 10 to 2000 mm: Save refuses it, even to rename it",
+      "text-longest": "its name is the same 256 characters as the name of the max support, which a list selection by name always reaches first, and the max support cannot be renamed",
+      "outline-svg": "free silhouette from an SVG file: the controls pick a file, not the points of the matrix",
+      "outline-polygon": "free polygon: no control types the points of the matrix",
+      "3d-*": "3D, planned: listed read-only, no control edits it"
+    }
+  },
+  "layouts": {
+    "list": "layouts.layout-list",
+    "name-box": "layouts.name-box",
+    "frame-combo": "layouts.frame-combo",
+    "nail-count": "layouts.nail-count-number",
+    "items": [
+      {
+        "case": "typical",
+        "id": 1,
+        "name": "Layout typical",
+        "frame": "Frame typical",
+        "nail_count": 10,
+        "read_back": true
+      },
+      {
+        "case": "absent",
+        "id": 2,
+        "name": "Layout absent",
+        "frame": "Frame absent",
+        "nail_count": 4,
+        "read_back": true
+      },
+      {
+        "case": "text-combining",
+        "id": 3,
+        "name": "Café résumé Å",
+        "frame": "Café résumé Å",
+        "nail_count": 4,
+        "read_back": true
+      },
+      {
+        "case": "text-emoji",
+        "id": 4,
+        "name": "Loom 🧵 🧶 weave 🧵",
+        "frame": "Loom 🧵 🧶 weave 🧵",
+        "nail_count": 4,
+        "read_back": true
+      },
+      {
+        "case": "text-spaces",
+        "id": 5,
+        "name": "  padded  text  ",
+        "frame": "  padded  text  ",
+        "nail_count": 4,
+        "read_back": true
+      }
+    ],
+    "skipped": {
+      "max": "its support is one of two supports with the same 256-character name: after Save the list does not show the new name of the layout (observed), and the longest-name layout cannot be reached by name",
+      "text-longest": "its name is the one of the max layout, which a selection by name reaches first, and the max layout cannot be renamed",
+      "min": "the name is empty: a list row cannot be selected by an empty name",
+      "3d": "3D layout of a 3D, planned support: read-only"
+    }
+  },
+  "spools": {
+    "list": "spools.spool-list",
+    "name-box": "spools.name-box",
+    "diameter-number": "spools.diameter-number",
+    "length-number": "spools.length-number",
+    "items": [
+      {
+        "case": "typical",
+        "id": 1,
+        "name": "Cotton thread",
+        "read_back": true,
+        "length_m": 200
+      },
+      {
+        "case": "absent",
+        "id": 2,
+        "name": "Bare thread",
+        "read_back": true
+      },
+      {
+        "case": "text-combining",
+        "id": 3,
+        "name": "Café résumé Å",
+        "read_back": true,
+        "diameter_mm": 0.3,
+        "length_m": 200
+      },
+      {
+        "case": "text-emoji",
+        "id": 4,
+        "name": "Loom 🧵 🧶 weave 🧵",
+        "read_back": true,
+        "diameter_mm": 0.3,
+        "length_m": 200
+      },
+      {
+        "case": "text-spaces",
+        "id": 5,
+        "name": "  padded  text  ",
+        "read_back": true,
+        "diameter_mm": 0.3,
+        "length_m": 200
+      }
+    ],
+    "skipped": {
+      "min": "the name is empty: a list row cannot be selected by an empty name",
+      "max": "the editor shows 2 mm and 10000 m (its largest values) for the 100 mm and 1000000 m of the matrix: Save would change values that results depend on",
+      "text-longest": "its name is the one of the max spool, which a selection by name reaches first, and the max spool cannot be edited"
+    }
+  },
+  "results": {
+    "list": "project.results-list",
+    "all": [
+      1,
+      0,
+      4294967295,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "rows": [
+      {
+        "id": 1,
+        "name": "Result typical",
+        "steps": 12,
+        "spools": 2,
+        "three_d": false
+      },
+      {
+        "id": 0,
+        "name": "",
+        "steps": 0,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 4294967295,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "steps": 200,
+        "spools": 3,
+        "three_d": false
+      },
+      {
+        "id": 2,
+        "name": "Result absent",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 3,
+        "name": "Café résumé Å",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 4,
+        "name": "Loom 🧵 🧶 weave 🧵",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 5,
+        "name": "  padded  text  ",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 6,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
+        "steps": 3,
+        "spools": 1,
+        "three_d": false
+      },
+      {
+        "id": 7,
+        "name": "Result levels",
+        "steps": 12,
+        "spools": 2,
+        "three_d": false
+      },
+      {
+        "id": 8,
+        "name": "Result view-typical",
+        "steps": 3,
+        "spools": 1,
+        "three_d": true
+      },
+      {
+        "id": 9,
+        "name": "Result view-min",
+        "steps": 3,
+        "spools": 1,
+        "three_d": true
+      },
+      {
+        "id": 10,
+        "name": "Result view-max",
+        "steps": 3,
+        "spools": 1,
+        "three_d": true
+      }
+    ],
+    "renamed": [
+      {
+        "case": "typical",
+        "id": 1,
+        "name": "Result typical"
+      },
+      {
+        "case": "max",
+        "id": 4294967295,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef"
+      },
+      {
+        "case": "absent",
+        "id": 2,
+        "name": "Result absent"
+      },
+      {
+        "case": "text-combining",
+        "id": 3,
+        "name": "Café résumé Å"
+      },
+      {
+        "case": "text-emoji",
+        "id": 4,
+        "name": "Loom 🧵 🧶 weave 🧵"
+      },
+      {
+        "case": "text-longest",
+        "id": 6,
+        "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef"
+      },
+      {
+        "case": "levels",
+        "id": 7,
+        "name": "Result levels"
+      }
+    ],
+    "deleted": {
+      "case": "levels",
+      "id": 7,
+      "name": "Result levels"
+    },
+    "skipped": {
+      "min": "the name is empty: the rename dialog refuses an empty name",
+      "text-spaces": "the rename dialog trims the name: the leading and trailing spaces of the matrix cannot be typed",
+      "view-*": "the result is on a 3D, planned support: its menu is disabled"
+    }
+  },
+  "settings": {
+    "rounds": [
+      {
+        "theme": "light",
+        "winding": "technical",
+        "pace_beep": true,
+        "visual_pulse": true
+      },
+      {
+        "theme": "dark",
+        "winding": "dial",
+        "pace_beep": false,
+        "visual_pulse": false
+      },
+      {
+        "theme": "system",
+        "winding": "travel",
+        "pace_beep": true,
+        "visual_pulse": false
+      }
+    ],
+    "controls": {
+      "theme": {
+        "system": "settings.follow-windows-radio",
+        "light": "settings.light-theme-radio",
+        "dark": "settings.dark-theme-radio"
+      },
+      "winding": {
+        "travel": "settings.relative-to-travel-radio",
+        "dial": "settings.dial-radio",
+        "technical": "settings.technical-cw-or-ccw-radio"
+      },
+      "pace_beep": "settings.pace-beep-toggle",
+      "visual_pulse": "settings.visual-pulse-on-each-step-toggle"
+    },
+    "not-typed": {
+      "recent": "filled by opening projects (scenario settings), not typed",
+      "language": "disabled in this version, English only",
+      "voice": "disabled in this version, always off"
+    }
+  },
+  "blocked": {
+    "jobs": "every field of x-loomora/jobs.json (layouts nail diameter and minimum distance, image type and mode, compute_nails, compute_path with the weaving strategy, network.mode): the token values of the matrix wait for an owner decision, so the scenario types and compares none of them",
+    "compute-nails": "Compute nails: ADR 0025 amendment, T083, T086, T087",
+    "compute-path": "Compute path: ADR 0025 amendment, T083, T086, T087",
+    "network": "Network: its only project field is network.mode of jobs.json; the remote controls are disabled (scenario disabled-features)"
+  },
+  "fields": {
+    "manifest.format": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.format.name": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.format.major": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.format.minor": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.min_reader": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.project_id": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.title": {
+      "class": "typed",
+      "detail": "project.title-box"
+    },
+    "manifest.created_at": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.modified_at": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.generator": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.generator.application": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.generator.version": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.generator.platform": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.generator.architecture": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.profile": {
+      "class": "unreachable",
+      "detail": "chosen with the Save as options (scenario export-profiles)"
+    },
+    "manifest.editable": {
+      "class": "derived",
+      "detail": "follows the profile"
+    },
+    "manifest.counts": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.counts.frames": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.counts.layouts": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.counts.images": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.counts.spools": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.counts.results": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.next_id": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.next_id.frame": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.next_id.layout": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.next_id.image": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.next_id.spool": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.next_id.result": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.frames": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.frames[]": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.layouts": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.layouts[]": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.images": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.images[]": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.spools": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.spools[]": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.results": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.order.results[]": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.required_features": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.required_features[]": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.entries": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.entries.*": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.entries.*.size": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.entries.*.sha256": {
+      "class": "derived",
+      "detail": "set by the application when it saves (identifier, dates, generator, counts, order, next_id, entries, format)"
+    },
+    "manifest.extensions": {
+      "class": "unreachable",
+      "detail": "kept as it is: the application has no control for the extension members"
+    },
+    "frame.id": {
+      "class": "derived",
+      "detail": "allocated by the editor"
+    },
+    "frame.name": {
+      "class": "typed",
+      "detail": "supports.name-box"
+    },
+    "frame.kind": {
+      "class": "unreachable",
+      "detail": "fixed when the support is created; the 3D, planned kind is read-only"
+    },
+    "frame.dimensions": {
+      "class": "derived",
+      "detail": "the two dimensions above"
+    },
+    "frame.dimensions.width_mm": {
+      "class": "typed",
+      "detail": "shape.width-number"
+    },
+    "frame.dimensions.height_mm": {
+      "class": "typed",
+      "detail": "shape.height-number"
+    },
+    "frame.dimensions.depth_mm": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.background": {
+      "class": "unreachable",
+      "detail": "no control with an automation id for the background colour of a support"
+    },
+    "frame.outline": {
+      "class": "derived",
+      "detail": "the outline members above"
+    },
+    "frame.outline.type": {
+      "class": "typed",
+      "detail": "shape.shape-combo"
+    },
+    "frame.outline.params": {
+      "class": "typed",
+      "detail": "shape.* number boxes (width, height, points, inner radius)"
+    },
+    "frame.outline.polyline": {
+      "class": "derived",
+      "detail": "resolved by the backend shape module from the outline"
+    },
+    "frame.outline.polyline[]": {
+      "class": "derived",
+      "detail": "resolved by the backend shape module from the outline"
+    },
+    "frame.outline.polyline[][]": {
+      "class": "derived",
+      "detail": "resolved by the backend shape module from the outline"
+    },
+    "frame.exclusions": {
+      "class": "unreachable",
+      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+    },
+    "frame.exclusions[]": {
+      "class": "unreachable",
+      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+    },
+    "frame.exclusions[].type": {
+      "class": "unreachable",
+      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+    },
+    "frame.exclusions[].params": {
+      "class": "unreachable",
+      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+    },
+    "frame.exclusions[].polyline": {
+      "class": "unreachable",
+      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+    },
+    "frame.exclusions[].polyline[]": {
+      "class": "unreachable",
+      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+    },
+    "frame.exclusions[].polyline[][]": {
+      "class": "unreachable",
+      "detail": "the zone controls take another support and a position, not the type and size of an exclusion"
+    },
+    "frame.surface": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.body": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.vertices": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.triangles": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.watertight": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.manifold": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.has_uvs": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.has_normals": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.source": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.source.name": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.source.sha256": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.construction": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "frame.mesh.attached_source": {
+      "class": "unreachable",
+      "detail": "3D, planned: read-only"
+    },
+    "layout.id": {
+      "class": "derived",
+      "detail": "allocated by the editor"
+    },
+    "layout.name": {
+      "class": "typed",
+      "detail": "layouts.name-box"
+    },
+    "layout.frame": {
+      "class": "read",
+      "detail": "layouts.frame-combo"
+    },
+    "layout.nail_count": {
+      "class": "read",
+      "detail": "layouts.nail-count-number"
+    },
+    "nail.id": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.x": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.y": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.z": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.diameter": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.kind": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.label": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.axis": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.axis[]": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.length": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.side": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.face": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.face.triangle": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.face.u": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "nail.face.v": {
+      "class": "unreachable",
+      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+    },
+    "image.id": {
+      "class": "derived",
+      "detail": "allocated by the editor"
+    },
+    "image.name": {
+      "class": "typed",
+      "detail": "images.import-image-button: the name is the file name without its extension"
+    },
+    "image.color_mode": {
+      "class": "unreachable",
+      "detail": "suggested by the backend; the image editor window has no control with an automation id"
+    },
+    "image.shape": {
+      "class": "unreachable",
+      "detail": "suggested by the backend; the image editor window has no control with an automation id"
+    },
+    "image.width_px": {
+      "class": "derived",
+      "detail": "read from the imported picture after its orientation is applied"
+    },
+    "image.height_px": {
+      "class": "derived",
+      "detail": "read from the imported picture after its orientation is applied"
+    },
+    "image.source": {
+      "class": "derived",
+      "detail": "the imported file, stored as it is (check image-upright)"
+    },
+    "image.source.entry": {
+      "class": "derived",
+      "detail": "the imported file, stored as it is (check image-upright)"
+    },
+    "image.source.format": {
+      "class": "derived",
+      "detail": "the imported file, stored as it is (check image-upright)"
+    },
+    "image.source.size": {
+      "class": "derived",
+      "detail": "the imported file, stored as it is (check image-upright)"
+    },
+    "image.target": {
+      "class": "derived",
+      "detail": "the upright picture the application writes (check image-upright)"
+    },
+    "image.target.entry": {
+      "class": "derived",
+      "detail": "the upright picture the application writes (check image-upright)"
+    },
+    "image.target.format": {
+      "class": "derived",
+      "detail": "the upright picture the application writes (check image-upright)"
+    },
+    "image.target.size": {
+      "class": "derived",
+      "detail": "the upright picture the application writes (check image-upright)"
+    },
+    "image.thumbnail": {
+      "class": "derived",
+      "detail": "the 256 px thumbnail the application writes (check image-upright)"
+    },
+    "image.thumbnail.entry": {
+      "class": "derived",
+      "detail": "the 256 px thumbnail the application writes (check image-upright)"
+    },
+    "image.thumbnail.format": {
+      "class": "derived",
+      "detail": "the 256 px thumbnail the application writes (check image-upright)"
+    },
+    "image.thumbnail.size": {
+      "class": "derived",
+      "detail": "the 256 px thumbnail the application writes (check image-upright)"
+    },
+    "spool.id": {
+      "class": "derived",
+      "detail": "allocated by the editor"
+    },
+    "spool.name": {
+      "class": "typed",
+      "detail": "spools.name-box"
+    },
+    "spool.color": {
+      "class": "unreachable",
+      "detail": "the colour button opens a colour picker: the runner types no colour"
+    },
+    "spool.opacity": {
+      "class": "unreachable",
+      "detail": "no control"
+    },
+    "spool.diameter_mm": {
+      "class": "typed",
+      "detail": "spools.diameter-number"
+    },
+    "spool.available_length_mm": {
+      "class": "typed",
+      "detail": "spools.length-number (in metres)"
+    },
+    "spool.material": {
+      "class": "unreachable",
+      "detail": "no control"
+    },
+    "spool.domain": {
+      "class": "unreachable",
+      "detail": "no control"
+    },
+    "result.id": {
+      "class": "derived",
+      "detail": "allocated by the editor"
+    },
+    "result.name": {
+      "class": "typed",
+      "detail": "the Rename item of the menu of a result row (project.result<N>-actions-button)"
+    },
+    "result.created_at": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.frame": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.layout": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[]": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].image": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.position": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.position[]": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.target": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.target[]": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.up": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.up[]": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.projection": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.size": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.fov_deg": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.images[].view.weight": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.spools": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.spools[]": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.spools[].spool": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.spools[].length_mm": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.steps": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.levels": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.thumbnail": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.thumbnail.entry": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.thumbnail.format": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.thumbnail.size": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.settings": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.settings.entry": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "result.settings.size": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+    },
+    "jobs.version": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.network": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.network.mode": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.layouts": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.layouts.*": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.layouts.*.min_distance_mm": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.layouts.*.nail_diameter_mm": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.brightness": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.contrast": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.gamma": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.blur": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.threshold": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.grayscale": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.invert": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.invert_mode": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.type": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.images.*.adjustments.mode": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_nails": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_nails.frame": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_nails.layout": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_nails.image": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_nails.placement": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_nails.edge": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_nails.density": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_nails.mesh": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.mode": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.fill_pattern": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.nail_count": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.line_count": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.transparency": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.string_diameter_mm": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.contrast": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.resolution": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.engine": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    },
+    "jobs.compute_path.strategy": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+    }
+  }
+}

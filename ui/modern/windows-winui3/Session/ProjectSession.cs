@@ -217,6 +217,10 @@ internal sealed partial class ProjectSession : IDisposable
     public event EventHandler? OperationChanged;
     public event EventHandler? ReportChanged;
 
+    // The recent projects (Session/Recents.cs, settings.json): a successful Open and a successful Save as add the
+    // project to it. The Project page lists it and removes the entries of files that are gone.
+    public Recents RecentProjects { get; } = Recents.Load();
+
     // Asks the running Open or Validate to stop; the session is left as it was.
     public void CancelOperation() => Operation?.Cancel();
 
@@ -295,6 +299,7 @@ internal sealed partial class ProjectSession : IDisposable
             selection.Clear();
             State = SessionState.Open;
             Adopt(outcome.Snapshot.Items);
+            RecordRecent(path, Title);
             SessionResult opened = SessionResult.Ok(outcome.Issues);
             Report(false, path, opened, new[]
             {
@@ -508,6 +513,7 @@ internal sealed partial class ProjectSession : IDisposable
             return Refused("There is no project to save.", PreviousFileIntact);
         if (IsLight)
             return Failure(Native.ErrReadOnlyProject, null, PreviousFileIntact);
+        bool saveAs = path != null; // a path given by the caller: Save as (or the first save), recorded as a recent project
         if (path == null)
         {
             if (Path == null)
@@ -546,6 +552,12 @@ internal sealed partial class ProjectSession : IDisposable
         BeginOperation("Saving", target, source);
         try
         {
+#if LOOMORA_UI_TEST_DOUBLE
+            // The lossy double of the UI battery (UiTest/LossyDouble.cs): the saved file loses one field.
+            string? lossy = UiTest.LossyDouble.Apply(this, editorHandle);
+            if (lossy != null)
+                return Refused("The lossy double could not drop its field: " + lossy, PreviousFileIntact);
+#endif
             ProjectBackend.SaveOutcome outcome = await RunWorker(
                 () => ProjectBackend.Save(editorHandle, target, modifiedAt,
                                           MakeBridge(TrackProgress(progress), source.Token)),
@@ -573,6 +585,8 @@ internal sealed partial class ProjectSession : IDisposable
                     "The project was saved, but the saved file could not be read again to refresh the view."));
             }
             Path = target;
+            if (saveAs)
+                RecordRecent(target, Title);
             RefreshItems();
             return SessionResult.Ok(issues);
         }
@@ -766,6 +780,23 @@ internal sealed partial class ProjectSession : IDisposable
             lists[i] = editor != 0 ? ProjectBackend.EditorIds(editor, Kinds[i])
                                    : ProjectBackend.ReaderIds(reader, Kinds[i]);
         Adopt(lists);
+    }
+
+    // Puts the project at the top of the recent list and writes the list into settings.json (never into the project
+    // file). A project with no title is listed by its file name. The open or the save has already succeeded: when
+    // settings.json cannot be written, the list keeps the entry in memory and the next change writes it.
+    private void RecordRecent(string path, string title)
+    {
+        string name = string.IsNullOrWhiteSpace(title) ? System.IO.Path.GetFileNameWithoutExtension(path) : title;
+        RecentProjects.Add(path, name);
+        try
+        {
+            RecentProjects.Save();
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            // kept in memory; the next Add, Remove or Save writes it
+        }
     }
 
     private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);

@@ -17,7 +17,7 @@ using System.Threading.Tasks;
 
 namespace Loomora.WinUI.UiTest;
 
-internal static class UiaClient
+internal static partial class UiaClient
 {
     private const int TreeScopeDescendants = 4;
     private const int AutomationIdPropertyId = 30011;
@@ -119,6 +119,24 @@ internal static class UiaClient
         void CreateTrueCondition();
         void CreateFalseCondition();
         IUIAutomationCondition CreatePropertyCondition(int propertyId, [MarshalAs(UnmanagedType.Struct)] object value);
+        void CreatePropertyConditionEx();
+        void CreateAndCondition();
+        void CreateAndConditionFromArray();
+        void CreateAndConditionFromNativeArray();
+        void CreateOrCondition();
+        void CreateOrConditionFromArray();
+        void CreateOrConditionFromNativeArray();
+        void CreateNotCondition();
+        void AddAutomationEventHandler(int eventId, IUIAutomationElement element, int scope, IntPtr cacheRequest,
+                                       IUIAutomationEventHandler handler);
+        void RemoveAutomationEventHandler(int eventId, IUIAutomationElement element,
+                                          IUIAutomationEventHandler handler);
+    }
+
+    [ComImport, Guid("146c3c17-f12e-4e22-8c27-f894b9b79c69"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IUIAutomationEventHandler
+    {
+        void HandleAutomationEvent(IUIAutomationElement sender, int eventId);
     }
 
     [ComImport, Guid("352ffba8-0973-437c-a61f-f64cafd81df9"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -136,7 +154,8 @@ internal static class UiaClient
         void FindFirstBuildCache();
         void FindAllBuildCache();
         void BuildUpdatedCache();
-        void GetCurrentPropertyValue();
+        [return: MarshalAs(UnmanagedType.Struct)]
+        object GetCurrentPropertyValue(int propertyId);
         void GetCurrentPropertyValueEx();
         void GetCachedPropertyValue();
         void GetCachedPropertyValueEx();
