@@ -13,6 +13,23 @@ All unknowns of the Technical Context are resolved below. Each decision has its 
 - **Decision**: the UI decodes and encodes with the Windows imaging API (system service) and hands the backend raw RGBA8 buffers for the pixel operations, and encoded bytes (original source, PNG target, PNG thumbnail) to the existing `loomora_editor_add_image`, which already strips metadata.
 - **Rationale**: PNG, JPEG and WebP codecs are not in the backend and ADR 0022 limits its dependencies; decoding is a platform service, not application logic; the pixel maths (brightness, contrast, gamma, blur, grayscale, threshold, inversion, crop, rotation, thumbnail scaling, type detection) are in the backend and so identical on every UI.
 - **Alternatives**: vendor stb / libwebp in the backend (rejected: new third-party code, WebP encoder size, outside ADR 0022); do the maths with the Windows imaging effects (rejected: not reproducible across UIs, no tests without a display).
+- **The backend never decodes a pixel**: `core/src/format/codec/image_meta.cpp` checks the container signature and structure, strips metadata by copying the allowed segments byte for byte (APP1 Exif is dropped, so the EXIF orientation is lost in the backend by design), reads the size of a PNG from its IHDR, and checks thumbnail limits. Orientation must therefore be applied by each UI before it hands over the buffers.
+- **Per-UI capability (assessment, not yet verified on each platform)**:
+
+| UI | System decoder | Formats | EXIF orientation | Gap and decision needed |
+|---|---|---|---|---|
+| Windows Modern (WinUI 3) | Windows Imaging Component | PNG, JPEG, WebP with the Windows extension (1809) | applied by the decoder (implemented) | `webp-import` fallback already declared |
+| Windows MAUI | same API through WinUI | as WinUI | to check | verify when the MAUI UI is built |
+| Windows Legacy (Win32, floor Windows 2000) | WIC, probably absent on Windows 2000 (to check) | none guaranteed | to check | no system decoder: fallback or import disabled and listed in §2.3 |
+| Linux GTK3 (Modern) | gdk-pixbuf (WebP only with its loader) | PNG, JPEG, WebP if the loader is installed | `gdk_pixbuf_apply_embedded_orientation` | WebP fallback if the loader is missing |
+| Linux Xlib (Legacy) | none in Xlib | depends on libpng and libjpeg | to write | a system library becomes a dependency: validate on CentOS 5 and 6 |
+| macOS (AppKit, SwiftUI) | ImageIO (`CGImageSource`) | PNG, JPEG, WebP by OS version (to check) | `kCGImagePropertyOrientation` | WebP by OS version |
+| iOS (UIKit, SwiftUI) | ImageIO or UIImage | PNG, JPEG, WebP from iOS 14 (to check) | `UIImage` orientation | WebP by OS version |
+| Android (Views, Compose) | BitmapFactory, ExifInterface | PNG, JPEG, WebP from API 14 | ExifInterface | Android 2.3 (API 9) has no WebP: fallback |
+| Web (TypeScript, modern) | `createImageBitmap` or `<img>` | PNG, JPEG, WebP | applied by the browser (to check on the targets) | none expected |
+| Web Legacy (Firefox 10) | none sufficient | no WebP; canvas does not apply the orientation | not applied | fallback or import disabled and listed in §2.3 |
+
+- **Rule**: every UI offers the same features (CLAUDE.md). A gap is either a per-case fallback declared in `docs/implementation/validation/fallbacks.json`, or a function disabled explicitly and listed in §2.3. Each row above is an assessment from the platform APIs, to be confirmed by a run on the platform before its UI is built.
 
 ## D3 - Where the compute parameters are stored
 
