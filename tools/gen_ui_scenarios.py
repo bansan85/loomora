@@ -25,6 +25,7 @@ Usage:
                                                          compare the image.name, image.width_px and
                                                          image.height_px of the saved project FILE with the
                                                          expected images (the expect_file check "image-fields")
+  python tools/gen_ui_scenarios.py --check-no-settings FILE  check that no application setting is written into the saved project
   python tools/gen_ui_scenarios.py --check-upright FILE  check the picture that the Images part of roundtrip-matrix
                                                          imported (pictures/exif-orientation-6.jpg) in a saved
                                                          project FILE: stored upright, no metadata anywhere
@@ -624,6 +625,81 @@ def check_upright(path):
         return check_upright_bytes(f.read(), path)
 
 
+SETTINGS_KEYS = ("theme", "winding", "pace_beep", "visual_pulse", "recent")
+
+
+def settings_problems(data, label="the project"):
+    """Where a project (bytes) holds an application setting (data-model.md, settings.json of the application data
+    folder: theme, winding, pace_beep, visual_pulse, recent): a root entry named settings.json, a member of that name
+    in a JSON entry at any depth, or the text of a setting name in any entry. The settings of a result
+    (results/<n>/settings.json) are the result's own, not the application's. Returns a list of texts."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except (zipfile.BadZipfile, OSError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+    problems = []
+
+    def members(node, entry, path):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key in SETTINGS_KEYS:
+                    problems.append("%s holds the member %s%s" % (entry, path, key))
+                members(value, entry, "%s%s." % (path, key))
+        elif isinstance(node, list):
+            for i, value in enumerate(node):
+                members(value, entry, "%s%d." % (path, i))
+
+    for name in z.namelist():
+        if name == "settings.json":
+            problems.append("the file holds the entry settings.json")
+        content = z.read(name)
+        for text in (b"pace_beep", b"visual_pulse"):
+            if text in content:
+                problems.append("%s holds the text %s" % (name, text.decode("ascii")))
+        if name.endswith(".json"):
+            try:
+                members(json.loads(content.decode("utf-8")), name, "")
+            except ValueError:
+                pass  # not JSON text: the validator of the format reports it, this check looks for settings only
+    return problems
+
+
+def check_no_settings(path):
+    """expect_file check "no-settings": no application setting is written into the saved project. Returns the number
+    of entries checked."""
+    with open(path, "rb") as f:
+        data = f.read()
+    problems = settings_problems(data, path)
+    if problems:
+        raise Fail("; ".join(problems))
+    return len(zipfile.ZipFile(io.BytesIO(data)).namelist())
+
+
+def check_no_settings_checker():
+    """The settings checker accepts a project with the settings of a result and refuses one that holds an
+    application setting in a file, a member or a text. Returns the number of cases tried."""
+    def project(entries):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for name, content in entries:
+                z.writestr(name, content)
+        return out.getvalue()
+
+    base = [("manifest.json", json.dumps({"title": "T", "settings": {"entry": "results/1/settings.json"}})),
+            ("results/1/settings.json", json.dumps({"width_mm": 1}))]
+    if settings_problems(project(base)):
+        raise Fail("the settings checker refuses a project that holds no application setting")
+    bad = [base + [("settings.json", "{}")],
+           [("manifest.json", json.dumps({"theme": "dark"}))],
+           [("manifest.json", json.dumps({"extensions": [{"x": {"recent": []}}]}))],
+           [("notes.txt", "pace_beep")],
+           [("a/b.json", json.dumps({"visual_pulse": True}))]]
+    for entries in bad:
+        if not settings_problems(project(entries)):
+            raise Fail("the settings checker accepts a project that holds an application setting: %r" % (entries[-1],))
+    return len(bad) + 1
+
+
 def png_file(width, height, rows):
     """A PNG (8-bit RGBA) of the given pixel rows, for the self-test of the checker."""
     def chunk(kind, body):
@@ -948,6 +1024,7 @@ def do_check():
     print("ok the EXIF picture is a %d byte JPEG (%dx%d px, orientation 6, metadata, flat blocks decoded)"
           % (check_picture(), STORED_W, STORED_H))
     print("ok the upright checker accepts 1 project and refuses %d kinds of bad one" % (check_checker() - 1))
+    print("ok the settings checker accepts 1 project and refuses %d kinds of bad one" % (check_no_settings_checker() - 1))
     print("ok the image fields checker accepts 1 project and refuses %d kinds of bad one" % (check_image_fields_checker() - 1))
     print("ok %s holds the result %s of %d steps (zip, manifest, sequence.bin read record by record)"
           % (WORKSHOP_FIXTURES[0], LONG_RESULT, check_workshop(long_result_bytes())))
@@ -1028,6 +1105,8 @@ def main(argv=None):
                         help="check that every picture of the saved project FILE is stored upright and that no entry holds metadata")
     parser.add_argument("--check-image-fields", metavar="FILE",
                         help="check that the saved project FILE holds the image.name, image.width_px and image.height_px of --images")
+    parser.add_argument("--check-no-settings", metavar="FILE",
+                        help="check that no application setting (theme, winding, pace_beep, visual_pulse, recent) is written into the saved project FILE")
     parser.add_argument("--images", metavar="JSON",
                         help="with --check-image-fields: the expected images, a JSON list of {name, width_px, height_px}")
     args = parser.parse_args(argv)
@@ -1043,6 +1122,9 @@ def main(argv=None):
                 parser.error("--images is not JSON: %s" % e)
             print("ok %s: %d image(s) hold their name and size" % (args.check_image_fields,
                                                                    check_image_fields(args.check_image_fields, expected)))
+        elif args.check_no_settings:
+            print("ok %s: %d entries hold no application setting" % (args.check_no_settings,
+                                                                      check_no_settings(args.check_no_settings)))
         elif args.check_upright:
             print("ok %s: %d picture(s) stored upright, no metadata" % (args.check_upright, check_upright(args.check_upright)))
         elif args.refgen_dir:
