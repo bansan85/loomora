@@ -341,6 +341,28 @@ Priorities: the complete feature is **[P2]**, after the MVP. However, the **data
   - automatic grayscale inversion: a dark string on a light support darkens; the error target image is therefore the inverse of the visual image (depending on the support color).
 - These settings belong to the job. They are kept with the job until it is computed, then with the parameters of the result (§9.1). They never change the imported image.
 
+### 4.3 Decoding and orientation per platform **[P0]**
+
+- The backend never decodes a pixel. `core/src/format/codec/image_meta.cpp` checks the container structure (PNG chunks, JPEG markers, WebP RIFF), strips the metadata (SC-009) by copying the allowed segments byte for byte, reads the size of a PNG from its header, and checks the thumbnail limits. The EXIF segment is dropped by design, so the EXIF orientation is lost in the backend: each UI must apply it before it hands over the pixels.
+- Decoding and encoding are the platform's system service (research D2 of spec 004). The UI decodes the picture, applies the orientation, and passes the backend raw RGBA8 buffers for the pixel operations and PNG or original bytes for storage (§4.1).
+- A stored source is upright: the picture is straightened by the UI, so no reader needs to know the orientation tag.
+- Capability per UI (an assessment from the platform APIs, not yet confirmed on each platform; each row is confirmed by a run before its UI is built):
+
+| UI | System decoder | PNG, JPEG, WebP | EXIF orientation | Gap and decision |
+|---|---|---|---|---|
+| Windows Modern (WinUI 3) | Windows Imaging Component | WebP with the Windows extension (1809) | applied by the decoder | `webp-import` fallback declared |
+| Windows MAUI | same API through WinUI | as WinUI | to check | check when the UI is built |
+| Windows Legacy (Win32, Windows 2000 floor) | WIC, probably absent on Windows 2000 (to check) | not guaranteed | to check | no system decoder: fallback, or import disabled and listed in §2.3 |
+| Linux GTK3 (Modern) | gdk-pixbuf | WebP only if its loader is installed | `gdk_pixbuf_apply_embedded_orientation` | WebP fallback if the loader is missing |
+| Linux Xlib (Legacy) | none in Xlib | depends on libpng and libjpeg | to write | a system library becomes a dependency: validate on CentOS 5 and 6 |
+| macOS (AppKit, SwiftUI) | ImageIO (`CGImageSource`) | PNG, JPEG; WebP by OS version (to check) | `kCGImagePropertyOrientation` | WebP by OS version |
+| iOS (UIKit, SwiftUI) | ImageIO or UIImage | PNG, JPEG; WebP from iOS 14 (to check) | `UIImage` orientation | WebP by OS version |
+| Android (Views, Compose) | BitmapFactory, ExifInterface | PNG, JPEG; WebP from API 14 | ExifInterface | Android 2.3 (API 9) has no WebP: fallback |
+| Web (TypeScript, modern) | `createImageBitmap` or `<img>` | PNG, JPEG, WebP | applied by the browser (to check on the targets) | none expected |
+| Web Legacy (Firefox 10) | none sufficient | no WebP; canvas does not apply the orientation | not applied | fallback, or import disabled and listed in §2.3 |
+
+- Rule: every UI offers the same features (§2.2.1). A gap is either a per-case fallback declared in `docs/implementation/validation/fallbacks.json`, or a function disabled explicitly and listed in §2.3.
+
 ---
 
 ## 5. Path computation engines
