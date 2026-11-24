@@ -40,6 +40,9 @@ public sealed partial class WorkshopPage : Page
     private List<int> _marks = new List<int>();
     private int _openToken;
 
+    // The number of the last RefreshResults call: only that call fills the lists.
+    private int _refreshToken;
+
     // Automatic mode: one step per pace. The visual pulse flashes the current nail on each audio cue (a step, a repeat).
     private readonly DispatcherTimer _paceTimer = new DispatcherTimer();
     private readonly DispatcherTimer _pulseTimer = new DispatcherTimer();
@@ -115,6 +118,9 @@ public sealed partial class WorkshopPage : Page
     // open result is closed when the project no longer holds it, or when another project is open.
     private async void RefreshResults()
     {
+        // Each call reads the project as it is now. A call that finishes after a newer one has started describes an
+        // older project (its thumbnails and progress records are awaited), so it must not replace the lists.
+        int refresh = ++_refreshToken;
         List<ResultRow> rows = await ResultRowSource.LoadAsync(ProjectState.Session, "workshop", forWorkshop: true);
         string? projectId = ProjectState.Session.ProjectId;
         foreach (ResultRow row in rows)
@@ -124,6 +130,8 @@ public sealed partial class WorkshopPage : Page
             WorkshopProgressRecord saved = await WorkshopProgress.LoadAsync(projectId, row.Id);
             row.Step = saved.Found && IsStep(saved.Step, row) ? (int)saved.Step : 0;
         }
+        if (refresh != _refreshToken)
+            return;
         if (_open != null && (rows.All(row => row.Id != _open.Id) || projectId != _openProject))
         {
             CloseOpen();
