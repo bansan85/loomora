@@ -253,6 +253,56 @@ TEST_CASE("image_ops.rotate_geometry", "[image_ops]") {
     CHECK(s.height == 4);
 }
 
+// The EXIF orientation of a picture is applied by the UI before the backend sees the pixels (the backend decodes no
+// JPEG or PNG). A file marked orientation 6 stores its pixels sideways: the displayed picture is the stored one turned
+// a quarter turn clockwise. The stored picture is generated (tools/gen_image_vectors.py), 32 x 16: a white top half, a
+// black bottom half and a red marker at the top-left corner; the upright pictures are the reference vectors written
+// from the definition of each tag value.
+TEST_CASE("image_ops.exif_orientation_6", "[image_ops]") {
+    const Pic stored = picture("exif stored 32x16");
+    REQUIRE(stored.width == 32);
+    REQUIRE(stored.height == 16);
+    // The stored pixels, before the correction: the top half is white, the bottom half black.
+    CHECK(stored.px[(8 * 32 + 20) * 4] == 0);
+    CHECK(stored.px[(7 * 32 + 20) * 4] == 255);
+
+    const Pic upright = run_crop(stored, 0, 90, 0, 0, 0, 0);
+    REQUIRE(upright.width == 16);
+    REQUIRE(upright.height == 32);
+    // Turned clockwise, the top half becomes the right half: the left half is black, the right half white.
+    CHECK(upright.px[(20 * 16 + 3) * 4] == 0);
+    CHECK(upright.px[(20 * 16 + 12) * 4] == 255);
+    check_same(upright, picture("expected exif 6"), 0, "orientation 6");
+}
+
+// The eight values of the tag as a flip then a quarter-turn multiple, the two operations of
+// loomora_image_crop_rotate (the flip is applied first). Each result is compared with the independent reference.
+TEST_CASE("image_ops.exif_orientation_all", "[image_ops]") {
+    struct Orientation {
+        const char *expected;
+        unsigned flags;
+        double rotation;
+    };
+    const Orientation table[] = {
+        {"expected exif 1", 0, 0},
+        {"expected exif 2", LOOMORA_IMAGE_FLIP_H, 0},
+        {"expected exif 3", 0, 180},
+        {"expected exif 4", LOOMORA_IMAGE_FLIP_V, 0},
+        {"expected exif 5", LOOMORA_IMAGE_FLIP_V, 90},
+        {"expected exif 6", 0, 90},
+        {"expected exif 7", LOOMORA_IMAGE_FLIP_H, 90},
+        {"expected exif 8", 0, 270},
+    };
+    const Pic stored = picture("exif stored 32x16");
+    for (std::size_t i = 0; i < sizeof(table) / sizeof(table[0]); ++i) {
+        const Pic got = run_crop(stored, table[i].flags, table[i].rotation, 0, 0, 0, 0);
+        const bool turned = i >= 4; // the values 5 to 8 swap the width and the height
+        CHECK(got.width == (turned ? 16 : 32));
+        CHECK(got.height == (turned ? 32 : 16));
+        check_same(got, picture(table[i].expected), 0, table[i].expected);
+    }
+}
+
 TEST_CASE("image_ops.thumbnail_vectors", "[image_ops]") {
     const std::size_t count = sizeof(image_vectors::kThumbnailCases) / sizeof(image_vectors::kThumbnailCases[0]);
     REQUIRE(count == 7);
