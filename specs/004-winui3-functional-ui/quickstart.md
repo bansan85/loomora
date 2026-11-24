@@ -44,19 +44,19 @@ python tools/verify.py --changed [--base <ref>]
 
 `--changed` reads `git diff --name-only` against the merge base with `feat/winui3-functional-ui` (`--base <ref>` to change it), maps each path to the checks that cover it with the table `CHANGE_MAP` of `tools/verify.py`, prints the mapped paths with their checks and the paths it did not map, and runs only those checks. A path with no check runs nothing and is reported, never counted as a pass. For example `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml.cs` maps to `build-windows-modern`, `ui-logic`, `ui-test-usual-project-timing` and the scenario that uses the most controls of that page; `tests/ui/scenarios/<name>.json` maps to `ui-test-<name>`; `tools/gen_field_matrix.py` maps to `field-matrix`. `--changed --list` prints this mapping and runs nothing.
 
-The UI checks (`ui-test-<scenario>`) never build the WinUI 3 UI: when `build/windows-modern/net10-x64/Loomora.WinUI.exe` does not exist the line is `SKIP` with that reason and the hint `python tools/build.py windows modern` (or run the check `build-windows-modern`). On a headless host the UI lines are `SKIP` with their reason, never a pass. A failing UI line names the failing steps and the item kind and field of the FAIL lines. UI runs are one at a time.
+The UI steps that need the regular executable (`ui-test-<scenario>` except `ui-test-lossy-double`, and `run-vectors-modern`) are preceded by ONE build: when `build/windows-modern/net10-x64/Loomora.WinUI.exe` does not exist, the mode first runs `python tools/build.py windows modern` and prints it as its own line `build windows modern` (time and exit code). If that build fails, each of those UI steps prints `FAIL` with the build error, never `SKIP`. On a headless host the UI lines are `SKIP` with their reason, never a pass. A failing UI line names the failing steps and the item kind and field of the FAIL lines. UI runs are one at a time.
 
 ```text
 python tools/verify.py all
 ```
 
-`all` (only when the owner asks for it) is `quick` plus: `ctest` (the whole backend), `readonly`, `run-vectors-modern`, `cli-validate`, `corpus-validator`, `field-matrix-tests` (the Catch2 tests carrying the tags of the regex of step 1), `std` (WSL or a host with g++), `records`, `diff-verdicts`, `run-vectors-selftest`, `ui-double` (`check_ui_double.py`: the default build holds no test double) and the UI scenarios `ui-test-usual-project-timing`, `ui-test-a11y-names` and `ui-test-roundtrip-matrix`. Run `python tools/build.py windows modern` first. `verify.py full` is not needed (no new graphical component); `check_ui_logic` still passes (no logic in the UI).
+`all` (only when the owner asks for it) is `quick` plus: `ctest` (the whole backend), `readonly`, `run-vectors-modern`, `cli-validate`, `corpus-validator`, `field-matrix-tests` (the Catch2 tests carrying the tags of the regex of step 1), `std` (WSL or a host with g++), `records`, `diff-verdicts`, `run-vectors-selftest`, `ui-double` (`check_ui_double.py`: the default build holds no test double) and the UI scenarios `ui-test-usual-project-timing`, `ui-test-a11y-names` and `ui-test-roundtrip-matrix`. The missing executable is built first by the mode itself. `verify.py full` is not needed (no new graphical component); `check_ui_logic` still passes (no logic in the UI).
 
 ```text
 python tools/verify.py ui-full
 ```
 
-`ui-full` runs only the long scenarios, on a Windows host with an interactive desktop: `ui-test-large-project` (`--timeout 1800`) and `ui-test-lossy-double` (it first builds the test-double build with `python tools/build.py windows modern --ui-test-double`, then runs with `--double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe`); it takes over an hour. Run `python tools/build.py windows modern` first. Like `all` and `full`, it runs only when the owner asks for it.
+`ui-full` runs only the long scenarios, on a Windows host with an interactive desktop: `ui-test-large-project` (`--timeout 1800`) and `ui-test-lossy-double` (it first builds the test-double build with `python tools/build.py windows modern --ui-test-double`, then runs with `--double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe`); it takes over an hour. When `ui-test-large-project` needs the regular executable and it is missing, the mode first builds it with `python tools/build.py windows modern` (own line, time and exit code; a failed build makes the step `FAIL`). Like `all` and `full`, it runs only when the owner asks for it.
 
 ## 5. Manual checks (not covered by the scenarios)
 
