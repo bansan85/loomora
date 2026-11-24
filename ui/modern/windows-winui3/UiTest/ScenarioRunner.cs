@@ -61,6 +61,7 @@ internal sealed partial class ScenarioRunner
     private readonly Queue<(string Label, string Button)> _answers = new Queue<(string, string)>();
     private readonly Dictionary<string, Stopwatch> _timers = new Dictionary<string, Stopwatch>();
     private Heartbeat? _heartbeat;
+    private string _currentStep = string.Empty; // "<n> <step text>" of the step being run, for the heartbeat report
 
     internal string Name { get; }
 
@@ -192,6 +193,7 @@ internal sealed partial class ScenarioRunner
     {
         string kind = KindOf(step);
         string label = StepLabel(index, kind);
+        _currentStep = index.ToString(CultureInfo.InvariantCulture) + " " + step.GetRawText();
         if (kind.Length == 0)
         {
             _lines.Fail(Name, label, "step.kind: expected one of " + KindList + ", read " + step.GetRawText());
@@ -323,7 +325,7 @@ internal sealed partial class ScenarioRunner
     private void HeartbeatStep(JsonElement step, string label)
     {
         string action = step.GetProperty("heartbeat").GetString()!;
-        _heartbeat ??= new Heartbeat(_window.DispatcherQueue);
+        _heartbeat ??= new Heartbeat(_window.DispatcherQueue, () => _currentStep);
         if (action == "start")
         {
             _heartbeat.Start();
@@ -337,6 +339,7 @@ internal sealed partial class ScenarioRunner
         long longest = _heartbeat.Stop();
         int max = step.TryGetProperty("max_ms", out JsonElement limit) && limit.TryGetInt32(out int given) ? given : 1000;
         string measured = longest.ToString(CultureInfo.InvariantCulture) + " ms";
+        _lines.Note("heartbeat: longest gap " + measured + " during step " + _heartbeat.LongestGapStep);
         if (longest <= max)
             _lines.Pass(Name, label, "the UI thread was never blocked more than " + max + " ms (longest gap " + measured + ")");
         else

@@ -65,8 +65,14 @@ internal sealed class ResultLines
             Failed++;
         else if (line.StartsWith("SKIP ", StringComparison.Ordinal))
             Skipped++;
-        else
+        else if (!line.StartsWith("heartbeat: ", StringComparison.Ordinal))
             return;
+        Emit(line);
+    }
+
+    // A line of information, not a check: it is written like a result line and counted in none of the totals.
+    internal void Note(string line)
+    {
         Emit(line);
     }
 
