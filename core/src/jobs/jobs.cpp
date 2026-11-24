@@ -114,6 +114,7 @@ const char *const kColourModes[] = {"gray", "color", nullptr};
 const char *const kPlacements[] = {"outline", "edge", "density", "mesh", nullptr};
 const char *const kFillPatterns[] = {"none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path", nullptr};
 const char *const kResolutions[] = {"standard", "high_quality", "low_memory", nullptr};
+const char *const kPathModes[] = {"photo", "vector", nullptr};
 const char *const kAlgorithms[] = {"greedy", "least_squares", "metaheuristic", nullptr};
 const char *const kEngines[] = {"auto", "cpu", "gpu", nullptr};
 const char *const kStrategies[] = {"sequential", "interleaved", nullptr};
@@ -209,11 +210,21 @@ void check_adjustments(const Value &adj, const std::string &path) {
         token_in(*v, join(path, "mode"), kColourModes);
 }
 
+// Checks compute_path (ADR 0025 as amended by ADR 0026). `mode` is the drawing mode (photo or vector) and
+// `algorithm` the computation algorithm. `nail_count` is no longer stored: an old file that holds it keeps it
+// as an unknown member, which is never read. `start_nail` is a nail id or null; it names a nail of the layout
+// chosen on the page, so it is not checked here against the project and never pruned (the computation checks
+// it when it starts).
 void check_compute_path(const Value &p, const std::string &path) {
     object_at(p, path);
-    token_in(required(p, "mode", path), join(path, "mode"), kAlgorithms);
+    token_in(required(p, "mode", path), join(path, "mode"), kPathModes);
+    token_in(required(p, "algorithm", path), join(path, "algorithm"), kAlgorithms);
     token_in(required(p, "fill_pattern", path), join(path, "fill_pattern"), kFillPatterns);
-    integer_in(required(p, "nail_count", path), join(path, "nail_count"), 3, 100000);
+    number_in(required(p, "max_length_m", path), join(path, "max_length_m"), 0, 100000, true);
+    number_in(required(p, "error_threshold_pct", path), join(path, "error_threshold_pct"), 0, 100);
+    const Value &start = required(p, "start_nail", path);
+    if (!start.IsNull())
+        integer_in(start, join(path, "start_nail"), 0, kMaxId);
     integer_in(required(p, "line_count", path), join(path, "line_count"), 1, 100000);
     number_in(required(p, "transparency", path), join(path, "transparency"), 0, 1, true);
     number_in(required(p, "string_diameter_mm", path), join(path, "string_diameter_mm"), 0, 100, true);
@@ -329,7 +340,10 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     if (const Value *path = find(doc, "compute_path"))
         check_compute_path(*path, "compute_path");
 
-    // 2. Ids that name no item are pruned, each with a warning.
+    // 2. Ids that name no item are pruned, each with a warning (ADR 0026, point 2). This runs here, when the
+    // caller validates, and not on save: loomora_editor_set_extension stores the bytes it is given and prunes
+    // nothing. Only the layouts and images entries and the compute_nails object are pruned; compute_path holds
+    // no pruned id (start_nail is checked when a computation starts).
     if (doc.HasMember("layouts"))
         prune_table(doc["layouts"], items.layouts, "layouts", "layout", format::kItemLayout, warnings);
     if (doc.HasMember("images"))

@@ -26,7 +26,8 @@ struct ItemIds {
 // Checks the UTF-8 JSON text `json` against the schema and returns it normalised: compact, members in
 // their input order, unknown members kept (not those of edge, density and mesh, which are closed), a
 // layouts or images entry and a compute_nails object that names an id absent from `items` removed, one
-// warning of code "jobs.pruned" added to `warnings` for each such id. Nothing is clamped or repaired:
+// warning of code "jobs.pruned" added to `warnings` for each such id (the pruning is done here, when the
+// caller validates, not on save; compute_path.start_nail is never pruned). Nothing is clamped or repaired:
 // anything else wrong (syntax, a number that is not finite, a type, a range, a token outside its
 // closed list, a missing required member, an edge / density / mesh object that does not match the
 // placement) throws FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue (code "jobs.*", entry

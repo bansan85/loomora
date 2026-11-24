@@ -311,8 +311,9 @@ struct Doc {
                "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,\"threshold\":128,"
                "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"photograph\","
                "\"mode\":\"gray\"}}},\"compute_nails\":{\"frame\":" + frame() + ",\"layout\":" + layout() +
-               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + "},\"compute_path\":{\"mode\":\"greedy\","
-               "\"fill_pattern\":\"none\",\"nail_count\":200,\"line_count\":3000,\"transparency\":0.2,"
+               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + "},\"compute_path\":{\"mode\":\"photo\","
+               "\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"max_length_m\":500,"
+               "\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,\"transparency\":0.2,"
                "\"string_diameter_mm\":0.5,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
                "\"strategy\":\"sequential\"}}";
     }
@@ -391,14 +392,22 @@ TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
     d.refuse(d.with("\"layout\":" + d.layout() + ",\"image\"", "\"image\""), "compute_nails.layout");
     d.refuse(d.with("\"image\":" + d.image() + ",\"placement\"", "\"placement\""), "compute_nails.image");
     d.refuse(d.with("\"placement\":\"edge\"", "\"x\":1"), "compute_nails.placement");
-    const char *const members[] = {"\"mode\":\"greedy\",",         "\"fill_pattern\":\"none\",",
-                                   "\"nail_count\":200,",          "\"line_count\":3000,",
-                                   "\"transparency\":0.2,",        "\"string_diameter_mm\":0.5,",
-                                   "\"contrast\":0,",              "\"resolution\":\"standard\",",
+    const char *const members[] = {"\"mode\":\"photo\",",
+                                   "\"algorithm\":\"greedy\",",
+                                   "\"fill_pattern\":\"none\",",
+                                   "\"max_length_m\":500,",
+                                   "\"error_threshold_pct\":5,",
+                                   "\"start_nail\":null,",
+                                   "\"line_count\":3000,",
+                                   "\"transparency\":0.2,",
+                                   "\"string_diameter_mm\":0.5,",
+                                   "\"contrast\":0,",
+                                   "\"resolution\":\"standard\",",
                                    "\"engine\":\"auto\","};
-    const char *const names[] = {"mode",         "fill_pattern", "nail_count", "line_count", "transparency",
-                                 "string_diameter_mm", "contrast", "resolution", "engine"};
-    for (int i = 0; i < 9; ++i)
+    const char *const names[] = {"mode",       "algorithm",          "fill_pattern", "max_length_m",
+                                 "error_threshold_pct", "start_nail", "line_count",   "transparency",
+                                 "string_diameter_mm",  "contrast",   "resolution",   "engine"};
+    for (int i = 0; i < 12; ++i)
         d.refuse(d.with(members[i], ""), std::string("compute_path.") + names[i]);
     d.refuse(d.with(",\"strategy\":\"sequential\"", ""), "compute_path.strategy");
 }
@@ -443,8 +452,10 @@ TEST_CASE("jobs_validate: every other token list is closed", "[jobs]") {
          {"grey", "colour", "zzzz"}},
         {"\"invert_mode\":", "\"auto\"", "adjustments.invert_mode", {"auto", "manual", nullptr, nullptr, nullptr},
          {"on", "Auto", ""}},
-        {"\"mode\":", "\"greedy\"", "compute_path.mode", {"greedy", "least_squares", "metaheuristic", nullptr, nullptr},
-         {"genetic", "Greedy", "a"}},
+        {"\"mode\":", "\"photo\"", "compute_path.mode", {"photo", "vector", nullptr, nullptr, nullptr},
+         {"greedy", "Photo", "a"}},
+        {"\"algorithm\":", "\"greedy\"", "compute_path.algorithm",
+         {"greedy", "least_squares", "metaheuristic", nullptr, nullptr}, {"genetic", "Greedy", "photo"}},
         {"\"fill_pattern\":", "\"none\"", "compute_path.fill_pattern",
          {"none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path"}, {"dots", "polygonal patterns", "a"}},
         {"\"resolution\":", "\"standard\"", "compute_path.resolution",
@@ -495,7 +506,10 @@ TEST_CASE("jobs_validate: a number out of its range is refused and never repaire
         {"\"string_diameter_mm\":", "0.5", "compute_path.string_diameter_mm", {"0.01", "100", "1"},
          {"0", "-1", "100.1", "500"}},
         {"\"contrast\":", "0", "compute_path.contrast", {"-100", "100", "30.5"}, {"-101", "100.1", "1000", "-100.1"}},
-        {"\"nail_count\":", "200", "compute_path.nail_count", {"3", "100000", "200"}, {"2", "0", "100001", "-5"}},
+        {"\"max_length_m\":", "500", "compute_path.max_length_m", {"0.001", "100000", "12.5"},
+         {"0", "-1", "100000.5", "1000000"}},
+        {"\"error_threshold_pct\":", "5", "compute_path.error_threshold_pct", {"0", "100", "0.5"},
+         {"-0.1", "100.1", "-1", "1000"}},
         {"\"line_count\":", "3000", "compute_path.line_count", {"1", "100000", "3000"},
          {"0", "-1", "100001", "10000000"}},
     };
@@ -666,6 +680,40 @@ TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling"
     CHECK(v.warnings == 2); // images.<id> and compute_nails.image
     CHECK(v.json.find("\"images\"") != std::string::npos);
     CHECK(v.json.find("compute_nails") == std::string::npos);
+}
+
+TEST_CASE("jobs_validate: compute_path start_nail, and nail_count of an old file", "[jobs]") {
+    Doc d;
+    // start_nail: null and an integer from 0 to 4294967295 are accepted and never pruned, even when no nail
+    // or layout of the project has that id (it is checked when a computation starts, not here).
+    const char *const good[] = {"null", "0", "1", "7", "4294967295"};
+    for (std::size_t i = 0; i < sizeof good / sizeof good[0]; ++i) {
+        const std::string text = d.with("\"start_nail\":null", std::string("\"start_nail\":") + good[i]);
+        const Validated v = validate(d.e, text);
+        INFO("start_nail " << good[i]);
+        REQUIRE(v.status >= 0);
+        CHECK(v.errors == 0);
+        CHECK(v.warnings == 0);
+        CHECK(v.json == text);
+    }
+    const char *const bad[] = {"-1", "4294967296", "1.5", "\"3\"", "true", "[1]", "1e2"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
+        d.refuse(d.with("\"start_nail\":null", std::string("\"start_nail\":") + bad[i]), "compute_path.start_nail");
+    // An old file holds nail_count: it is read and ignored (kept as an unknown member, never checked), and
+    // it is not required.
+    const std::string old = d.with("\"line_count\":3000", "\"nail_count\":200,\"line_count\":3000");
+    const Validated v = validate(d.e, old);
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+    CHECK(v.json == old);
+    d.accept(d.with("\"line_count\":3000", "\"nail_count\":0,\"line_count\":3000"));
+    d.accept(d.with("\"line_count\":3000", "\"nail_count\":\"many\",\"line_count\":3000"));
+    // start_nail survives validate, store, save and reopen unchanged.
+    const std::string text = d.with("\"start_nail\":null", "\"start_nail\":12");
+    REQUIRE(set(d.e, kName, validate(d.e, text).json.c_str()) == 0);
+    const Opened s(save_memory(d.e));
+    CHECK(s.text(kName) == text);
 }
 
 TEST_CASE("jobs_validate: unknown members are kept", "[jobs]") {
