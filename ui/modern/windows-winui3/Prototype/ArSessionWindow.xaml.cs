@@ -1,7 +1,9 @@
 // AR placement session window: a sample nail, its distances and the pose error.
-// The camera is a placeholder; nothing is read, computed, sent or saved.
+// The camera is a placeholder; nothing is read, computed, sent or saved. The window is not opened by any page: the
+// augmented reality group is unavailable in this version (Session/Unavailable.cs, "positioning.ar").
 using System;
 using System.Globalization;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -85,12 +87,12 @@ public sealed partial class ArSessionWindow : Window
         ShowNail();
     }
 
-    // Buttons without own behaviour: the notice is shown in this window, not in the main window.
+    // Buttons without own behaviour: the notice says why, with the reason of the feature, in this window.
     private void Notice_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button button)
         {
-            NoticeBar.Message = "\"" + Notice.NameOf(button) + "\". " + Notice.Disclaimer;
+            NoticeBar.Message = "\"" + Notice.NameOf(button) + "\". " + Unavailable.Find("positioning.ar")!.Reason;
             NoticeBar.IsOpen = true;
         }
     }

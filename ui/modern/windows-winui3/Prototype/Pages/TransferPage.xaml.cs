@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Microsoft.UI.Xaml;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -11,6 +11,10 @@ public sealed partial class TransferPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
+        // The Transfer section is not available in this version (Session/Unavailable.cs): its buttons are shown
+        // disabled with the reason, and the page cannot be reached from the navigation either.
+        Unavailable.Apply(ScanButton, "transfer");
+        Unavailable.Apply(SendButton, "transfer");
         ConnectedList.ItemsSource = SampleData.ConnectedDevices;
         BluetoothList.ItemsSource = SampleData.BluetoothDevices;
         ResultList.ItemsSource = SampleData.PathRows;
@@ -42,20 +46,6 @@ public sealed partial class TransferPage : Page
             QrText.Text = "QR code placeholder\n" + Count(chosen.Count, "result") + ", " + profile;
             ResultsText.Text = "Sends " + Count(chosen.Count, "result") + " (" + names + ") with the " + profile + ".";
         }
-
-        SendButton.IsEnabled = chosen.Count > 0;
-    }
-
-    // Bluetooth always sends the chosen results with the Light profile, whatever the export profile above.
-    private void SendSelected_Click(object sender, RoutedEventArgs e)
-    {
-        List<PathRow> chosen = ChosenResults();
-        if (chosen.Count == 0)
-            return;
-
-        string names = string.Join(", ", chosen.Select(result => result.Name));
-        ShellWindow.Current?.Notify("Sending " + Count(chosen.Count, "result") + " (" + names
-            + ") over Bluetooth with the Light profile. " + Notice.Disclaimer);
     }
 
     private static string Count(int number, string noun)
