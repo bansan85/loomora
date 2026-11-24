@@ -194,21 +194,31 @@ public sealed partial class ProjectPage : Page
             }
             _checkedResults.IntersectWith(ids);
             _rowIds = ids.ToList();
+            HashSet<uint> on3D = ResultChoices.Of(Session).Where(choice => choice.Is3D).Select(choice => choice.Id).ToHashSet();
+            _checkedResults.ExceptWith(on3D);
             ResultRows.Children.Clear();
             foreach (uint id in _rowIds)
-                ResultRows.Children.Add(MakeResultRow(id));
+                ResultRows.Children.Add(MakeResultRow(id, on3D.Contains(id)));
         }
         ResultRows.Visibility = _selectedOnly && _rowIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         NoResultsText.Visibility = _selectedOnly && _rowIds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private CheckBox MakeResultRow(uint id)
+    // A result on a 3D frame is listed disabled and unchecked, "3D, planned" (FR-013): it is not offered to a subset
+    // export. It still goes with All results, unchanged.
+    private CheckBox MakeResultRow(uint id, bool is3D)
     {
         string label = "Result " + id;
         long lines = Session.ReaderHandle == 0 ? -1 : Native.ResultStepCount(Session.ReaderHandle, id);
         string content = lines < 0 ? label : label + ": " + Count((int)Math.Min(lines, int.MaxValue), "line");
         var box = new CheckBox { Content = content, IsChecked = _checkedResults.Contains(id) };
         AutomationProperties.SetName(box, "Include " + label);
+        if (is3D)
+        {
+            box.IsEnabled = false;
+            box.IsChecked = false;
+            AutomationProperties.SetHelpText(box, "3D, planned. " + (Unavailable.Find("support.3d")?.Reason ?? string.Empty));
+        }
         AutomationProperties.SetAutomationId(box, "project.result" + id + "-check");
         box.Checked += (sender, e) => _checkedResults.Add(id);
         box.Unchecked += (sender, e) => _checkedResults.Remove(id);

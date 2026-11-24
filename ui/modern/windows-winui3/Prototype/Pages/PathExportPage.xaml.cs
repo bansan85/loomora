@@ -16,7 +16,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 // (weaving G-code, structured SVG, machine JSON, machine CSV) of one result of the open project, written through
 // loomora_export_instructions and loomora_export_machine (Session/ProjectSession.ResultExports.cs). Each export asks
 // for its file with a save picker, runs as the session operation (progress and Cancel) and reports its outcome in
-// the notice bar. A result that depends on a 3D frame is listed disabled, "3D, planned", and is not exported.
+// the notice bar. A result that depends on a 3D frame is not offered.
 // Source: specs/004-winui3-functional-ui/tasks.md T082.
 public sealed partial class PathExportPage : Page
 {
@@ -36,6 +36,7 @@ public sealed partial class PathExportPage : Page
 
     private readonly Dictionary<Button, string> _normalHelp = new Dictionary<Button, string>();
     private readonly List<ResultChoice> _choices = new List<ResultChoice>();
+    private bool _leftOut3D; // true when the project has a result on a 3D frame, which the list does not offer
     private string? _choicesKey;
     private bool _rebuilding;
     private bool _exporting;
@@ -76,7 +77,7 @@ public sealed partial class PathExportPage : Page
     }
 
     // The list is rebuilt only when the project or its results change, and the chosen result is kept when it is still
-    // there. A result that depends on a 3D frame is listed disabled, "name, 3D, planned".
+    // there. A result that depends on a 3D frame is not offered (FR-013): it is kept in the project, not listed.
     private void RefreshResults()
     {
         string key = Session.ReaderHandle + "|" + string.Join(",", Session.Items(Native.KindResult));
@@ -85,7 +86,9 @@ public sealed partial class PathExportPage : Page
         _choicesKey = key;
         uint? previous = SelectedResult()?.Id;
         _choices.Clear();
-        _choices.AddRange(ResultChoices.Of(Session));
+        IReadOnlyList<ResultChoice> all = ResultChoices.Of(Session);
+        _leftOut3D = all.Any(choice => choice.Is3D);
+        _choices.AddRange(all.Where(choice => !choice.Is3D));
         _rebuilding = true;
         try
         {
@@ -93,8 +96,8 @@ public sealed partial class PathExportPage : Page
             foreach (ResultChoice choice in _choices)
                 PathBox.Items.Add(ItemOf(choice));
             ComboBoxItem? kept = PathBox.Items.OfType<ComboBoxItem>()
-                .FirstOrDefault(item => item.IsEnabled && item.Tag is uint id && id == previous);
-            PathBox.SelectedItem = kept ?? PathBox.Items.OfType<ComboBoxItem>().FirstOrDefault(item => item.IsEnabled);
+                .FirstOrDefault(item => item.Tag is uint id && id == previous);
+            PathBox.SelectedItem = kept ?? PathBox.Items.OfType<ComboBoxItem>().FirstOrDefault();
         }
         finally
         {
@@ -106,21 +109,17 @@ public sealed partial class PathExportPage : Page
     {
         var item = new ComboBoxItem
         {
-            Content = choice.Is3D ? choice.Name + ", 3D, planned" : choice.Name,
-            IsEnabled = !choice.Is3D,
+            Content = choice.Name,
             Tag = choice.Id,
         };
-        if (choice.Is3D)
-            AutomationProperties.SetHelpText(item,
-                "This result depends on a 3D frame, which is planned and not available in this version.");
         return item;
     }
 
-    // The result chosen in the list, or null when none is. A disabled (3D) item cannot be chosen.
+    // The result chosen in the list, or null when none is.
     private ResultChoice? SelectedResult()
     {
         if (PathBox.SelectedItem is ComboBoxItem item && item.Tag is uint id)
-            return _choices.Find(choice => choice.Id == id && !choice.Is3D);
+            return _choices.Find(choice => choice.Id == id);
         return null;
     }
 
@@ -134,12 +133,10 @@ public sealed partial class PathExportPage : Page
         if (_exporting)
             return "Another operation is in progress.";
         if (_choices.Count == 0)
-            return "The project has no result to export.";
-        if (SelectedResult() != null)
-            return null;
-        return _choices.All(choice => choice.Is3D)
-            ? "Each result depends on a 3D frame, which is planned (3D, planned), so none can be exported."
-            : "Choose a result to export.";
+            return _leftOut3D
+                ? "Each result depends on a 3D frame, which is planned (3D, planned), so none can be exported."
+                : "The project has no result to export.";
+        return SelectedResult() != null ? null : "Choose a result to export.";
     }
 
     private void SetAvailability(Button button, string? reason)

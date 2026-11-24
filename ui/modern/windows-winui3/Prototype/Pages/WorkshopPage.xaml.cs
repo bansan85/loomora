@@ -17,7 +17,7 @@ public sealed partial class WorkshopPage : Page
 {
     // Voice mode needs speech recognition, which this system does not have: it stays disabled, with the reason.
     private const bool VoiceAvailable = false;
-    private const string VoiceReason = "Speech recognition is not available on this system: manual or automatic mode is used.";
+    private static readonly string VoiceReason = Unavailable.Find("workshop.voice-mode")?.Reason ?? string.Empty;
 
     // The winding convention of the step lines, read from the settings at each call (the Settings page stores it).
     private static int Convention => WindingConvention.FromToken(Settings.Current.Winding);
