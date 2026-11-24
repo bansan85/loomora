@@ -108,6 +108,7 @@ Windows has **two UIs**: **WinUI 3** (modern) and a plain **Win32** UI (Windows 
 Principles:
 - **Thin UIs, zero business logic.** States, use cases and view-models live in the C++11 backend, whose only interface is the handwritten C API `core/include/loomora.h` (ADR 0001, ADR 0008): header and static library for the C++ and Objective-C UIs (Win32, Xlib, gtkmm), a module map for Swift, `LibraryImport` for C# (WinUI 3), JNI glue for Java and Kotlin, Emscripten exports for the web.
 - **Functional parity.** This document is the single specification. Common acceptance scenarios are run on every UI. A function missing from a platform is disabled explicitly (§2.3), never silently.
+- **Backend modules shared by the UIs.** The project format (`core/src/format`), the compute parameters (`core/src/jobs`, ADR 0025), the shapes (`core/src/shape`), the image operations (`core/src/image_ops`), the nail import (`core/src/nails_io`), the exports (`core/src/exports`) and the workshop (`core/src/workshop`) are backend modules; every UI reaches them through the C API (`core/include/`), so each rule is written once.
 - **Path drawing.** The core provides primitives (polylines, nails, colors, opacity) that each UI draws with its native canvas (Compose Canvas, SwiftUI Canvas / Metal, Direct2D / Win2D, Cairo / GL, Canvas 2D / WebGL). A shared `wgpu` rendering on a native surface (`loomora-render3d`) is adopted for the 3D view (§3.6.7) **[P2]**.
 - **System services** (Bluetooth, voice / TTS, printing, sharing, files, notifications): implemented natively by each UI behind interfaces defined in the backend (callbacks across the C API: mechanism to be defined, not tried by the probe). On desktop, Bluetooth may go through a cross-platform BLE library.
 - **Texts**: provided by the core (§11), to keep a single translation source.
@@ -132,6 +133,27 @@ Principles:
 | Android 7.0 (Modern) | High contrast through `UiModeManager.getContrast()` | The call needs API 34; below it the standard Material 3 light or dark scheme is used |
 | Web, Firefox 10 (Legacy) | Peak memory | Firefox 10 has no `performance.memory` |
 | All platforms (Legacy and Modern UIs) | Turning off the registration marks of the PDF template (§8.1) | The C API has no option to turn them off in this version: the marks are always drawn, so the Positioning page's registration-marks checkbox is always checked and disabled, with this reason as its help text |
+
+**Disabled in the Windows Modern UI (WinUI 3, spec 004)**: each feature is shown disabled, never hidden, with its reason as help text, and is listed under Settings > Features not available here. The list is the one table of `ui/modern/windows-winui3/Session/Unavailable.cs`.
+
+| Platform (UI) | Disabled feature | Reason |
+|---|---|---|
+| Windows Modern (WinUI 3) | Network: "A remote server" and its controls (§9.2) | Remote computation is not available in this version. |
+| Windows Modern (WinUI 3) | Compute nails: Generate nails (§3.4) | The nail positioning algorithms are not available in this version. |
+| Windows Modern (WinUI 3) | Compute path: Start computation (§5) | The path computation algorithms are not available in this version. |
+| Windows Modern (WinUI 3) | Nail positioning: Augmented reality group (§8.4) | Augmented reality placement is not available in this version. |
+| Windows Modern (WinUI 3) | Transfer section (§9.2, §9.3) | Transfer to a phone or a machine is not available in this version. |
+| Windows Modern (WinUI 3) | Supports: 3D support choice and actions on a 3D frame (§3.6) | 3D supports are planned and not available in this version. |
+| Windows Modern (WinUI 3) | Workshop: Voice mode (§10.1) | Speech recognition is not available in this version. |
+| Windows Modern (WinUI 3) | Settings: Voice option (§10.1) | Spoken narration is not available in this version. |
+| Windows Modern (WinUI 3) | Settings: Language option (§11) | Only English is available in this version. |
+
+The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/implementation/validation/fallbacks.json` (FR-034 of spec 004). Each disables one choice only; the rest of the UI is unchanged.
+
+| Platform (UI) | Disabled choice | Reason |
+|---|---|---|
+| Windows Modern (WinUI 3), Windows 10 1809 without the WebP extension | WebP import (§4.1, §4.3); PNG and JPEG import stay | The imaging API has no WebP decoder on that system. |
+| Windows Modern (WinUI 3), machine with no PDF handler | "Print" command (§8.1); "Export PDF" stays | No PDF handler is installed, so the print verb has nothing to run. |
 
 ### 2.4 Compute engines: CPU and GPU **[P0]**
 Two interchangeable implementations behind a single interface, with automatic selection at startup according to the detected capabilities (the user can force an engine).
@@ -451,7 +473,7 @@ The rendering differs significantly between the two: the user must be able to **
 - **1:1** scale (actual size), vector, with a centering crosshair and legible (oriented) numbering for each nail, alignment marks.
 - Customizable **scale factor**: zoom in % or forced target dimension; enlargement or not.
 - **Tiled printing (tiling)**: automatic splitting across several A4 / A3 sheets with overlap, and a print margin identical on the four edges (0 to 50 mm, default 5 mm) and cross-shaped registration marks.
-- **Direct printing** to the system printers: Windows spooler, macOS/CUPS, Android Print, AirPrint.
+- **Direct printing** to the system printers: Windows spooler, macOS/CUPS, Android Print, AirPrint. Where no PDF handler is installed, the Windows Modern UI disables the Print command and keeps Export PDF (§2.3).
 - **AR marker sheet** **[P2]**: the four fiducial markers of the augmented-reality placement, 1:1, with their coordinates (§8.4.2).
 
 ### 8.2 Manual instructions
@@ -529,6 +551,7 @@ The four markers are the "reference marks" of the layout, and the application de
 **Platforms and degradation**
 - The UIs offering it have **the same screens and the same behaviour** (§2.2.1); only the layout adapts to the device. Camera capture: CameraX or Camera2 (Android, API 24+, ARCore when present), AVFoundation and ARKit (iOS, iPadOS), the system camera APIs of the desktop platforms (webcam, tablet), `getUserMedia` with the detection in WebAssembly (PWA, WebXR optional).
 - A function a platform cannot provide is **disabled explicitly**, with its reason, and listed in §2.3: no camera, no permission, Legacy UI on which no trial proved it. The PDF template (§8.1) always remains.
+- The Windows Modern UI does not offer the augmented-reality group in this version: it is disabled, with its reason, and listed in §2.3.
 - Limited devices (§2.3): lower analysis resolution and rate, mode B (cheaper) proposed first; no GPU is required.
 
 ---
@@ -574,6 +597,7 @@ The byte-level specification is `docs/implementation/specs/002-loomora-file-form
 | `images/<iid>/thumb.png` | yes | Thumbnail |
 | `results/<rid>/result.json`, `sequence.bin`, `thumb.png` | per result | A result: the frame, the layout, the image or images (3D: the views, §3.6.5) and the spools it uses, its weaving sequence and its thumbnail |
 | `results/<rid>/settings.json` | no (full only) | Computation parameters for reproducibility (algorithm, seed, resolution, preprocessing, engine versions); not interpreted |
+| `x-loomora/jobs.json` | no (full only) | The compute parameters of the project (spec 004, ADR 0025): see below |
 | `x-<namespace>/…` | no | Unknown entries: kept and copied on rewrite |
 
 A result refers to **one frame, one layout of that frame, one or more images and a selection of spools**; the spool numbers of its `sequence.bin` are indices into that selection.
@@ -615,11 +639,19 @@ Semantics: the records are in weaving order.
 
 The step list of the machine JSON (§8.3) can be reconstructed losslessly from this encoding. About 3 bytes per step (≈ 15 KB for 5,000 steps), which suits Bluetooth.
 
+**`x-loomora/jobs.json`: the compute parameters** (option A of spec 004, ADR 0025). The parameters that the Compute pages, the per-image adjustments and the layouts need even when no result exists are kept in one extension entry, so the format version does not change.
+- A UTF-8 JSON object with `"version": 1`. Every member but `version` is optional: an absent member, or an absent entry, takes its default. Unknown members are kept.
+- Members: `network` (`mode`: `local`); `layouts` (per layout identifier: `min_distance_mm`, `nail_diameter_mm`); `images` (per image identifier: `adjustments`, with `brightness`, `contrast`, `gamma`, `blur`, `threshold`, `grayscale`, `invert`, `invert_mode`, `type` and `mode`); `compute_nails` (`frame`, `layout`, `image`, `placement`, and the object `edge`, `density` or `mesh` that its placement requires, refused for any other placement); `compute_path` (`mode`, `fill_pattern`, `nail_count`, `line_count`, `transparency`, `string_diameter_mm`, `contrast`, `resolution`, `engine`, `strategy`).
+- Numbers are finite and within their ranges, and tokens come from closed lists; the ranges and lists are those of ADR 0025. A value out of range, a token outside its list or a missing required member is refused with `LOOMORA_ERR_INVALID_ITEM`, and the message names the field.
+- A `layouts` or `images` entry whose identifier names no item is removed, and `compute_nails` is removed as a whole when one of its three identifiers names no item; each removal is a warning, never an error.
+- Changing the entry removes no result: it is not an input of a stored result.
+- Kept and copied by every save and by a full export; not part of a `light` export.
+
 **No weaving progress in the file.** There is no `progress.json` and no field for the position, the string consumed or the bookmarks. The application keeps them (§10.2), keyed by `project_id` and the result identifier. Opening a project in use mode never changes a byte of it, nor its modification time.
 
 **Export profiles and result subsets**
 - `full`: everything, including the source and target images, the mesh source and the parameters. Only a `full` project can be edited.
-- `light`: without the source and target images, `settings.json`, the mesh source and the mesh UVs, and **read-only**; used for Bluetooth and small terminals. The mesh geometry (positions, indices, normals) keeps identical values; thumbnails are kept.
+- `light`: without the source and target images, `settings.json`, the mesh source, the mesh UVs and the extension entries (`x-` entries, such as `x-loomora/jobs.json`), and **read-only**; used for Bluetooth and small terminals. The mesh geometry (positions, indices, normals) keeps identical values; thumbnails are kept.
 - Both profiles can be exported with **a subset of the results**: the file then holds the chosen results and exactly the frames, layouts, images and spools they use; `project_id` is kept.
 - The EXIF / GPS metadata of embedded images is **always stripped**.
 
