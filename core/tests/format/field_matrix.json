@@ -377,8 +377,11 @@
     "jobs.compute_nails.mesh",
     "jobs.compute_path",
     "jobs.compute_path.mode",
+    "jobs.compute_path.algorithm",
     "jobs.compute_path.fill_pattern",
-    "jobs.compute_path.nail_count",
+    "jobs.compute_path.max_length_m",
+    "jobs.compute_path.error_threshold_pct",
+    "jobs.compute_path.start_nail",
     "jobs.compute_path.line_count",
     "jobs.compute_path.transparency",
     "jobs.compute_path.string_diameter_mm",
@@ -397,7 +400,7 @@
     "manifest.json": {
       "compare": "json",
       "size": 15090,
-      "sha256": "fb62104566257e57bed9256d45d72decd20388824915bdf78c3097a279147cdd",
+      "sha256": "ed96cfb904e7581e064f0e281c1e484949c3535f57b22cac04ac0924e916adb8",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -2613,8 +2616,8 @@
     },
     "x-loomora/jobs.json": {
       "compare": "json",
-      "size": 853,
-      "sha256": "cb148353d724115cc5c3212fc6d46cd4f3575c343a6c55dab805136f4c92ecce",
+      "size": 917,
+      "sha256": "25066be740d23c139f5a35c6a6ac0ee13b0025305f4f1775fe6d783f4d796df7",
       "json": {
         "version": 1,
         "network": {"mode": "local"},
@@ -2659,9 +2662,12 @@
           "mesh": {"subdivisions": 2}
         },
         "compute_path": {
-          "mode": "greedy",
+          "mode": "photo",
+          "algorithm": "greedy",
           "fill_pattern": "none",
-          "nail_count": 200,
+          "max_length_m": 500,
+          "error_threshold_pct": 5,
+          "start_nail": null,
           "line_count": 3000,
           "transparency": 0.5,
           "string_diameter_mm": 0.3,
@@ -2857,7 +2863,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 14994,
-          "sha256": "0455ec28731f0d241e2f617a5ff1d33c52ab1b8666562330d13cc74557b7e1e8",
+          "sha256": "2e57353b71df4adbcbccc5ee5bf9fdc261f4b4417b5d80c85edca1a44bb580f7",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2888,8 +2894,8 @@
         },
         "x-loomora/jobs.json": {
           "compare": "json",
-          "size": 544,
-          "sha256": "133c1e17afd779f6ea8e8dcdc0601e51080b77eb52843b86a119a8bc34b2e300",
+          "size": 621,
+          "sha256": "fc60583261ae0dae67666baf260856ff5ba3647f258001a78661fe0cad9cc7a5",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -2912,9 +2918,12 @@
             },
             "compute_nails": {"frame": 0, "layout": 0, "image": 0, "placement": "a"},
             "compute_path": {
-              "mode": "a",
+              "mode": "photo",
+              "algorithm": "least_squares",
               "fill_pattern": "a",
-              "nail_count": 3,
+              "max_length_m": 0.001,
+              "error_threshold_pct": 0,
+              "start_nail": 0,
               "line_count": 1,
               "transparency": 0.001,
               "string_diameter_mm": 0.001,
@@ -2934,7 +2943,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 20193,
-          "sha256": "5eb64bd65186f4dd894427bd2f4497eb29b4375348ca27f75d8d1782d089cd8e",
+          "sha256": "35f41a377ae6af14ba246044e8c0ce2149d26d30dd8746a2483a158ca161b2d9",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2971,8 +2980,8 @@
         },
         "x-loomora/jobs.json": {
           "compare": "json",
-          "size": 1044,
-          "sha256": "bd34fab68138f270d59d03424a789351bc0551bf1aa123ebfa4abe9f63586d1e",
+          "size": 1066,
+          "sha256": "b7a06c8e8eaa942534036fdcb4f406815c054becebeac945e5abc35c6e1dd45d",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -3003,9 +3012,12 @@
               "mesh": {"subdivisions": 8}
             },
             "compute_path": {
-              "mode": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "mode": "vector",
+              "algorithm": "metaheuristic",
               "fill_pattern": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
-              "nail_count": 100000,
+              "max_length_m": 100000,
+              "error_threshold_pct": 100,
+              "start_nail": 4294967295,
               "line_count": 100000,
               "transparency": 1,
               "string_diameter_mm": 100,

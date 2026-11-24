@@ -557,9 +557,9 @@
     }
   },
   "blocked": {
-    "jobs": "every field of x-loomora/jobs.json (layouts nail diameter and minimum distance, image type and mode, compute_nails, compute_path with the weaving strategy, network.mode): the token values of the matrix wait for an owner decision, so the scenario types and compares none of them",
-    "compute-nails": "Compute nails: ADR 0025 amendment, T083, T086, T087",
-    "compute-path": "Compute path: ADR 0025 amendment, T083, T086, T087",
+    "jobs": "every field of x-loomora/jobs.json (layouts nail diameter and minimum distance, image type and mode, compute_nails, compute_path with the weaving strategy, network.mode): the token values of the matrix wait for an owner decision (the compute_path members are fixed by ADR 0026, its page is not built), so the scenario types and compares none of them",
+    "compute-nails": "Compute nails: the pages are not built (T083, T086, T087)",
+    "compute-path": "Compute path: its parameters are fixed by ADR 0026, the page is not built (T083, T086, T087)",
     "network": "Network: its only project field is network.mode of jobs.json; the remote controls are disabled (scenario disabled-features)"
   },
   "fields": {
@@ -1077,123 +1077,123 @@
     },
     "result.created_at": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.frame": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.layout": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].image": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.position": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.position[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.target": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.target[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.up": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.up[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.projection": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.size": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.fov_deg": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.weight": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.spools": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.spools[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.spools[].spool": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.spools[].length_mm": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.steps": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.levels": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.thumbnail": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.thumbnail.entry": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.thumbnail.format": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.thumbnail.size": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.settings": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.settings.entry": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.settings.size": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "jobs.version": {
       "class": "blocked",
@@ -1313,43 +1313,55 @@
     },
     "jobs.compute_path.mode": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
+    },
+    "jobs.compute_path.algorithm": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     },
     "jobs.compute_path.fill_pattern": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     },
-    "jobs.compute_path.nail_count": {
+    "jobs.compute_path.max_length_m": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
+    },
+    "jobs.compute_path.error_threshold_pct": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
+    },
+    "jobs.compute_path.start_nail": {
+      "class": "blocked",
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     },
     "jobs.compute_path.line_count": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     },
     "jobs.compute_path.transparency": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     },
     "jobs.compute_path.string_diameter_mm": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     },
     "jobs.compute_path.contrast": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     },
     "jobs.compute_path.resolution": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     },
     "jobs.compute_path.engine": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     },
     "jobs.compute_path.strategy": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"
     }
   }
 }
