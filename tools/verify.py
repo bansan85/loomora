@@ -23,7 +23,7 @@ all              quick plus the other checks: ctest (the whole backend), readonl
                  Catch2 tests of the quickstart regex of spec 004), std, records, diff-verdicts, run-vectors-selftest,
                  ui-double, and the UI scenarios ui-test-usual-project-timing, ui-test-a11y-names and
                  ui-test-roundtrip-matrix (they need an interactive Windows desktop and the build of `python
-                 tools/build.py windows modern`, which verify.py never makes unless build-windows-modern is asked).
+                 tools/build.py windows modern`, which the mode makes once, first, when the executable is missing).
 full             all plus the graphical checks (Linux, under a private Xvfb display that is
                  never WSLg's :0): each UI shows a mixed Unicode text and a 1,000-character text,
                  ONE screenshot per UI and scenario, and the Xlib harness under ASan and UBSan.
@@ -32,13 +32,17 @@ full             all plus the graphical checks (Linux, under a private Xvfb disp
 ui-full          ONLY the long UI scenarios of spec 004, on a Windows host with an interactive desktop (over an
                  hour): ui-test-large-project (--timeout 1800) and ui-test-lossy-double, which first builds the
                  test-double build (python tools/build.py windows modern --ui-test-double) and runs the scenario with
-                 --double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe. It does not build or run
-                 anything else; run `python tools/build.py windows modern` first. Headless host: SKIP lines.
+                 --double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe. When a UI step needs the
+                 regular executable build/windows-modern/net10-x64/Loomora.WinUI.exe and it does not exist, the mode
+                 first runs `python tools/build.py windows modern` (ONE build for all such steps, its own line
+                 `build windows modern` with its time and exit code); if that build fails, each of those UI steps
+                 prints FAIL with the build error, never SKIP. It builds and runs nothing else. Headless host: SKIP lines.
 
 `all`, `full` and `ui-full` are run only when the owner asks for them; quick is the only default.
 
 CHECK            one check by its name, whatever its mode: also the checks that no mode runs, namely
-                 build-windows-modern (python tools/build.py windows modern, minutes) and ui-test-<scenario> for every
+                 build-windows-modern (python tools/build.py windows modern, minutes; a mode puts it first when a UI
+                 step needs the executable and it is missing) and ui-test-<scenario> for every
                  scenario of tests/ui/scenarios/ that no mode runs. Linux / WSL: the build is core + the Linux UIs the
                  top-level CMake offers, default variant only. Windows host: the clang + Ninja build of core and the
                  Win32 UI (as CMakePresets.json).
@@ -144,6 +148,7 @@ class Ctx(object):
             Path.home() / "loomora-build" / ("verify-" + hashlib.sha1(str(ROOT).encode("utf-8")).hexdigest()[:8]))
         self.passed = self.failed = self.skipped = 0
         self.build_ok = None  # None: not built in this run
+        self.winui_build = None  # None: tools/build.py windows modern not run in this run, else (exit code, log)
         self.exes = {}        # ui -> executable of the default build
         self.shots = []       # screenshot candidates
         self.step_start = 0.0
@@ -509,7 +514,7 @@ def step_vectors(ctx, ui):
 
 def step_vectors_winui(ctx):
     """Windows Modern UI (WinUI 3): runs the published folder that `python tools/build.py windows
-    modern` left (the build needs the .NET SDK, NuGet and Visual Studio, so verify does not make it)."""
+    modern` left (verify.py builds it first when it is missing, see needs_winui)."""
     exe = ROOT / "build" / "windows-modern" / "net10-x64" / "Loomora.WinUI.exe"
     if not exe.is_file():
         return ctx.skip("run_vectors windows modern", "%s does not exist (%s)" % (exe, WINUI_HINT))
@@ -746,7 +751,7 @@ DEFAULT_SCENARIO_TIMEOUT = 600  # seconds allowed to one run of the program, for
 LONG_SCENARIOS = ("large-project", "lossy-double")  # ui-full
 ALL_SCENARIOS = ("usual-project-timing", "a11y-names", "roundtrip-matrix")  # all
 WINUI_EXE = ROOT / "build" / "windows-modern" / "net10-x64" / "Loomora.WinUI.exe"
-WINUI_HINT = "python tools/build.py windows modern builds it; verify.py never does"
+WINUI_HINT = "python tools/build.py windows modern builds it; verify.py builds it first when a UI step needs it"
 DOUBLE_EXE = ROOT / "build" / "windows-modern-testdouble" / "net10-x64" / "Loomora.WinUI.exe"
 UI_LABEL = "ui test windows modern"
 MAX_NAMED = 8  # items named in a failing line; the rest is counted
@@ -879,7 +884,7 @@ def run_ui_scenario(ctx, scenario, timeout, extra=()):
     name = "%s %s" % (UI_LABEL, scenario)
     if not IS_WINDOWS:
         return ctx.skip(name, "the WinUI 3 UI runs on a Windows host only")
-    if scenario != "lossy-double" and not WINUI_EXE.is_file():  # never build the UI here: a build takes minutes
+    if scenario != "lossy-double" and not WINUI_EXE.is_file():  # main() builds it first: reaching here is a SKIP, never a pass
         return ctx.skip(name, "%s does not exist (%s)" % (WINUI_EXE, WINUI_HINT))
     log = ctx.log(name)
     outer = timeout * 40 + 900 if scenario == "lossy-double" else timeout + 900  # the runner ends its own runs
@@ -923,13 +928,42 @@ def step_ui_lossy_double(ctx):
 
 def step_build_windows_modern(ctx):
     """build-windows-modern: python tools/build.py windows modern (needs the .NET SDK, NuGet and Visual Studio; minutes).
-    No mode runs it; it is named, or mapped by --changed."""
+    It is named, or mapped by --changed, or put before the UI steps by main() when the executable is missing."""
     name = "build windows modern"
     if not IS_WINDOWS:
         return ctx.skip(name, "the WinUI 3 UI is built on a Windows host only")
     log = ctx.log("build-windows-modern")
     rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "build.py", "windows", "modern"], timeout=3600)
-    ctx.ok(name, str(WINUI_EXE)) if rc == 0 else ctx.fail(name, "python tools/build.py windows modern failed (status %d)" % rc, log)
+    if rc == 0 and not WINUI_EXE.is_file():
+        rc = 1  # the build said nothing wrong but left no executable
+    ctx.winui_build = (rc, log)
+    if rc == 0:
+        return ctx.ok(name, "%s (exit 0)" % WINUI_EXE)
+    ctx.fail(name, "python tools/build.py windows modern failed (exit %d)" % rc, log)
+
+
+def needs_winui(c):
+    """The checks that run the regular executable of tools/build.py windows modern (not the test-double build)."""
+    return c.id == "run-vectors-modern" or (c.id.startswith("ui-test-") and c.id != "ui-test-lossy-double")
+
+
+def winui_build_error(log):
+    """The lines of the build log that name the error (else its last lines), on one line."""
+    lines = [x.strip() for x in log_text(log).splitlines() if x.strip() and not x.startswith("$ ")]
+    errors = [x for x in lines if re.search(r"error|Traceback|failed", x, re.I)]
+    return short(" | ".join((errors or lines)[-3:]) or "no output", 400)
+
+
+def plan_winui_build(plan, catalog):
+    """Puts ONE build of the regular executable before the first check that needs it, when the executable is missing
+    (or the build check was asked for: it then runs, before them)."""
+    build = [c for c in catalog if c.id == "build-windows-modern"][0]
+    asked = any(c.id == build.id for c in plan)
+    plan = [c for c in plan if c.id != build.id]
+    needing = [i for i, c in enumerate(plan) if needs_winui(c)]
+    if (needing and not WINUI_EXE.is_file()) or asked:
+        plan.insert(needing[0] if needing else len(plan), build)
+    return plan
 
 
 def scenario_names():
@@ -968,7 +1002,7 @@ def make_plan(ctx):
     add("diff-verdicts", "diff_verdicts", "all", {"diff"}, "tools/diff_verdicts.py --self-test", step_diff, False)
     add("run-vectors-selftest", "run_vectors_selftest", "all", {"vectors-selftest"}, "tools/run_vectors.py --self-test (platform id rules)", step_vectors_selftest, False)
     add("ui-double", "ui double", "all", {"modern"}, "tools/check_ui_double.py (the default build holds no test double)", step_ui_double, False)
-    add("build-windows-modern", "build windows modern", "manual", {"modern"}, "python tools/build.py windows modern (minutes; no mode runs it)", step_build_windows_modern, False)
+    add("build-windows-modern", "build windows modern", "manual", {"modern"}, "python tools/build.py windows modern (minutes; a mode that needs the executable runs it first when it is missing)", step_build_windows_modern, False)
     known = set(ALL_SCENARIOS) | set(LONG_SCENARIOS)
     for sc in ALL_SCENARIOS:
         add("ui-test-" + sc, "ui test windows modern " + sc, "all", {"ui-test", "modern"}, "tools/run_ui_tests.py %s (Windows desktop and the build of tools/build.py windows modern; SKIP with its reason otherwise)" % sc, (lambda n: lambda c: step_ui_scenario(c, n))(sc), False)
@@ -1209,6 +1243,8 @@ def main(argv=None):
     reexec_with_private_x11_dir(argv)
     if any(c.uses_build for c in plan) and not any(c.id == "build" for c in plan):
         plan.insert(0, catalog[0])  # the checks that run a binary need the build
+    if IS_WINDOWS:
+        plan = plan_winui_build(plan, catalog)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143)) if hasattr(signal, "SIGTERM") else None
 
     ctx.build_dir.mkdir(parents=True, exist_ok=True)
@@ -1226,6 +1262,11 @@ def main(argv=None):
             ctx.step_start = time.time()
             if c.uses_build and ctx.build_ok is False:
                 ctx.skip(c.label, "the build failed")
+                continue
+            if needs_winui(c) and ctx.winui_build is not None and ctx.winui_build[0] != 0:
+                # a missing executable after a failed build is a failure with the build error, never a SKIP
+                ctx.fail(c.label, "the build of %s failed (exit %d): %s (log: %s)" % (
+                    WINUI_EXE.name, ctx.winui_build[0], winui_build_error(ctx.winui_build[1]), ctx.winui_build[1]))
                 continue
             try:
                 c.fn(ctx)
