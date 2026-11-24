@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -202,13 +203,38 @@ public sealed partial class ShellWindow : Window
         RootGrid.KeyboardAccelerators.Add(accelerator);
     }
 
-    // A drop is accepted when it carries files; the first .loomora file of it opens as a project.
-    private void Root_DragOver(object sender, DragEventArgs e)
+    // The paths of the files a drag carries; empty when it carries no file.
+    private static async Task<IReadOnlyList<string>> DroppedPathsAsync(DataPackageView view)
     {
-        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        if (!view.Contains(StandardDataFormats.StorageItems))
+            return new List<string>();
+        IReadOnlyList<Windows.Storage.IStorageItem> items = await view.GetStorageItemsAsync();
+        return items.Select(item => item.Path).ToList();
+    }
+
+    // A drop is accepted when it is exactly one .loomora file: it then opens as a project.
+    private async void Root_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+            return;
+        DragOperationDeferral deferral = e.GetDeferral();
+        try
         {
-            e.AcceptedOperation = DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = "Open project";
+            IReadOnlyList<string> paths = await DroppedPathsAsync(e.DataView);
+            if (Activation.SingleProjectFile(paths) != null)
+            {
+                e.AcceptedOperation = DataPackageOperation.Copy;
+                e.DragUIOverride.Caption = "Open project";
+            }
+            else
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                e.DragUIOverride.Caption = "Drop one .loomora project file";
+            }
+        }
+        finally
+        {
+            deferral.Complete();
         }
     }
 
@@ -217,19 +243,27 @@ public sealed partial class ShellWindow : Window
         if (!e.DataView.Contains(StandardDataFormats.StorageItems))
             return;
         e.Handled = true;
-        IReadOnlyList<Windows.Storage.IStorageItem> items;
+        IReadOnlyList<string> paths;
         DragOperationDeferral deferral = e.GetDeferral();
         try
         {
-            items = await e.DataView.GetStorageItemsAsync();
+            paths = await DroppedPathsAsync(e.DataView);
         }
         finally
         {
             deferral.Complete();
         }
-        string? path = Activation.FirstProjectFile(items.Select(item => item.Path));
+        await OpenDroppedAsync(paths);
+    }
+
+    // What a drop does with the paths it carries; the ui-test `drop` step calls it too when the window
+    // is not reachable as an OLE drop target (UiTest/FileDrop.cs). One .loomora file opens through the
+    // same entry point as the command line; any other drop is a message and changes nothing.
+    internal async Task OpenDroppedAsync(IReadOnlyList<string> paths)
+    {
+        string? path = Activation.SingleProjectFile(paths);
         if (path == null)
-            Notify("Only a .loomora project file can be opened by dropping it on the window.");
+            Notify("Only one .loomora project file can be opened by dropping it on the window.");
         else
             await Activation.OpenPathAsync(path);
     }
