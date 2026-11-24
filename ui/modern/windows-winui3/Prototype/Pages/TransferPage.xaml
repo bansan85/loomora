@@ -81,7 +81,7 @@
                 <StackPanel Spacing="16">
                     <TextBlock Text="Bluetooth always uses the Light profile: the export profile above does not apply to it."
                                Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                    <Button Content="Scan" AutomationProperties.Name="Scan for Bluetooth devices"
+                    <Button x:Name="ScanButton" Content="Scan" AutomationProperties.Name="Scan for Bluetooth devices"
                             AutomationProperties.HelpText="Looks for Bluetooth devices nearby." HorizontalAlignment="Left"
                             AutomationProperties.AutomationId="transfer.scan-for-bluetooth-devices-button" />
                     <ListView x:Name="BluetoothList" SelectionMode="Single"
@@ -91,7 +91,7 @@
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
                     <Button x:Name="SendButton" Content="Send selected results" Tag="window" IsEnabled="False"
-                            Click="SendSelected_Click" AutomationProperties.Name="Send selected results"
+                            AutomationProperties.Name="Send selected results"
                             AutomationProperties.HelpText="Sends the results selected above to the selected device, with the Light profile."
                             HorizontalAlignment="Left"
                             AutomationProperties.AutomationId="transfer.send-selected-results-button" />

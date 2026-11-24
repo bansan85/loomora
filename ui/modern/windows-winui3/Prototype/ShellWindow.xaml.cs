@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Loomora.WinUI.Prototype.Pages;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -52,7 +53,9 @@ public sealed partial class ShellWindow : Window
         AddAccelerator(VirtualKey.N, () => _ = ProjectCommands.NewAsync());
         AddAccelerator(VirtualKey.O, () => _ = ProjectCommands.OpenAsync());
         AddAccelerator(VirtualKey.S, () => _ = ProjectCommands.SaveAsync());
-        AddAccelerator(VirtualKey.P, () => Notify("\"Print\". " + Notice.Disclaimer));
+        // Print is the action of the Nail positioning page (the nail template on a local printer): Ctrl+P runs it
+        // from any page, which then shows that page's template view.
+        AddAccelerator(VirtualKey.P, () => _ = PrintAsync());
         // The status texts and info bars that are live regions raise the event a screen reader listens to.
         LiveRegions.Watch(NoticeBar);
         ContentFrame.Navigated += (sender, args) => LiveRegions.WatchWhenLoaded(args.Content);
@@ -201,6 +204,21 @@ public sealed partial class ShellWindow : Window
             args.Handled = true;
         };
         RootGrid.KeyboardAccelerators.Add(accelerator);
+    }
+
+    // Ctrl+P: opens the Nail positioning page when another page is shown, then runs its Print action.
+    private async Task PrintAsync()
+    {
+        if (ContentFrame.Content is not PositioningPage)
+        {
+            ShowSection("positioning");
+            if (ContentFrame.Content is not PositioningPage)
+            {
+                Notify("Print is not available. Open the Nail positioning page to print the nail template.");
+                return;
+            }
+        }
+        await ((PositioningPage)ContentFrame.Content).PrintAsync();
     }
 
     // The paths of the files a drag carries; empty when it carries no file.
