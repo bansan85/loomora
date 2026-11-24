@@ -54,6 +54,7 @@
     {"set": "positioning.pdf-file-radio", "value": true},
     {"pick": "template.pdf"},
     {"invoke": "positioning.template-export-button", "timeout_ms": 10000},
+    {"expect": "shell.notice-bar", "contains": "Nail template exported to \"template.pdf\"", "timeout_ms": 10000},
     {"expect_file": "template.pdf", "check": "content:pdf-template"}
   ]
 }

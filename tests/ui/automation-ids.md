@@ -112,6 +112,10 @@ Source: `ui/modern/windows-winui3/Prototype/ImageEditorWindow.xaml` (a secondary
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
+| Button `RotateLeftButton` (added id) | `imgedit.rotate-left-button` | Button | Rotate left |
+| Button `RotateRightButton` (added id) | `imgedit.rotate-right-button` | Button | Rotate right |
+| Button "Cancel" (added id) | `imgedit.cancel-button` | Button | Cancel |
+| Button `PrimaryButton` (added id) | `imgedit.confirm-button` | Button | none set: its content, "Add to project" for an import and "Apply to this job" for a job |
 
 ## Supports (`supports.`)
 

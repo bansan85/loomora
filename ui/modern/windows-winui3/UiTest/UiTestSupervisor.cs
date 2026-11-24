@@ -113,10 +113,11 @@ internal static class UiTestSupervisor
         }
     }
 
-    private static Child Start(int first) => Start(UiTestOptions.ScenarioPath, first);
+    private static Child Start(int first) => Start(UiTestOptions.ScenarioPath, first, true);
 
     // The application as a child that runs the steps of `scenarioPath` from `first` (1-based) to the end.
-    private static Child Start(string scenarioPath, int first)
+    // `single`: the child is the single instance of the run (the first window; not the one of a second_window step).
+    private static Child Start(string scenarioPath, int first, bool single = false)
     {
         var info = new ProcessStartInfo(Environment.ProcessPath!)
         {
@@ -142,6 +143,8 @@ internal static class UiTestSupervisor
 #endif
         info.ArgumentList.Add("--ui-segment");
         info.ArgumentList.Add(first.ToString(CultureInfo.InvariantCulture));
+        if (single)
+            info.ArgumentList.Add("--ui-single");
         info.ArgumentList.Add("--ui-parent");
         info.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
         var child = new Child();
@@ -336,7 +339,7 @@ internal static class UiTestSupervisor
         {
             string kind = ScenarioRunner.KindOf(one);
             if (kind.Length == 0 || kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_progress" or
-                "launch" or "close" or "restart" or "second_window")
+                "delete" or "launch" or "close" or "restart" or "second_window")
             {
                 lines.FailExpected(scenario.Name, label, "second_window", "window steps only (no step of the supervisor)",
                                    kind.Length == 0 ? one.GetRawText() : kind);

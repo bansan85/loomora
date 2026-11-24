@@ -22,8 +22,12 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// One picture of the project as the list shows it.
-internal sealed record ImageItem(uint Id, string Name, string Summary);
+// One picture of the project as the list shows it. ToString is the name, which is what assistive technology reads
+// for the row (a record would otherwise read "ImageItem { Id = 1, ... }").
+internal sealed record ImageItem(uint Id, string Name, string Summary)
+{
+    public override string ToString() => Name;
+}
 
 public sealed partial class ImagesPage : Page
 {
