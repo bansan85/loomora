@@ -2,7 +2,7 @@
 """Cheap, standard verification of a Loomora branch: one line per check, logs on disk.
 
 Usage:
-  python tools/verify.py [quick|full] [--only NAME[,NAME]] [--variants] [--list]
+  python tools/verify.py [quick|full|ui-full] [--only NAME[,NAME]] [--variants] [--list]
                          [--build-dir DIR] [--jobs N] [--wsl-distro NAME]
 
 quick (default)  builds what exists for this host, then runs ctest, tools/run_vectors.py for
@@ -10,6 +10,13 @@ quick (default)  builds what exists for this host, then runs ctest, tools/run_ve
                  the same UIs (the line of each project mode against `loomora validate --quiet`, on the
                  loomora_refgen references, the valid-* files of the corpus, one invalid file and a
                  missing path; the round trip only when the backend has its export, see step_ui_project),
+                 the spec 004 battery (see step_field_matrix, step_ui_double, step_ui_test): `field matrix` (the
+                 Catch2 tests of the quickstart regex, tools/gen_field_matrix.py --check-values and
+                 --check-schemas), `ui double` (tools/check_ui_double.py: the default build holds no test double)
+                 and `ui test windows modern <scenario>` (tools/run_ui_tests.py on a11y-names,
+                 usual-project-timing and roundtrip-matrix; about 3 minutes; needs an interactive Windows desktop,
+                 else each line is a SKIP with its reason and is never counted as a pass; a failed line names the
+                 failing steps and the item kind and field of the FAIL lines),
                  tools/check_cli_validate.py (the host command `loomora validate` on the
                  references and the corpus), tools/check_std.py, tools/check_ui_logic.py (self-test, then the search of
                  ui/ for a greeting built outside the backend), tools/validate_records.py and the self-tests
@@ -25,6 +32,13 @@ full             quick, plus the graphical checks (Linux, under a private Xvfb d
                  On a Windows host it also relays `full` to WSL. Missing Xvfb: prints the apt line
                  and exits 2.
 
+ui-full          ONLY the long UI scenarios of spec 004, on a Windows host with an interactive desktop (over an
+                 hour): `ui test windows modern large-project` (--timeout 1800) and `ui test windows modern
+                 lossy-double`, which first builds the test-double build (python tools/build.py windows modern
+                 --ui-test-double) and runs the scenario with --double-exe build/windows-modern-testdouble/
+                 net10-x64/Loomora.WinUI.exe. It does not build or run anything else; run `python tools/build.py
+                 windows modern` first. Headless host: SKIP lines with the reason.
+
 WHEN TO USE full: ONLY when a change touches the graphics: a new graphical component, a new
 graphics platform or toolkit, new font / Unicode / emoji / non-ASCII rendering support, or a
 change of how text is drawn. Never to "check that it still works": that is quick (the probe
@@ -35,7 +49,8 @@ them into the repository; asking the owner first is required before any image go
 docs/implementation (see CLAUDE.md).
 
 --only NAME,...  limit the checks; a NAME is a kind (build, ctest, vectors, std, ui-logic, records, diff,
-                 screenshots, sanitizer, variants, wsl, corpus, validator, format, format-files, readonly, cli, ui-project) or a UI (legacy, modern) or a variant id
+                 screenshots, sanitizer, variants, wsl, corpus, validator, format, format-files, readonly, cli, ui-project,
+                 field-matrix, ui-double, ui-test) or a UI (legacy, modern) or a variant id
                  (gtk-floor, gtk4, i686, xlib-corefont); the checks matching any NAME run.
 --variants       also build / run the non-default variants (Linux: GTK 3.10 floor, GTK 4, i686
                  Xlib, Xlib core-font run), in quick or full. Only on request or when the files
@@ -75,7 +90,7 @@ ROOT = common.ROOT
 IS_WINDOWS = sys.platform == "win32"
 UIS = ("legacy", "modern")
 KINDS = ("build", "ctest", "vectors", "std", "ui-logic", "records", "diff", "screenshots", "sanitizer", "variants", "wsl", "cli", "corpus", "validator", "ui-project",
-         "format", "format-files", "readonly")
+         "format", "format-files", "readonly", "field-matrix", "ui-double", "ui-test")
 UI_EXE = {"legacy": "loomora-xlib", "modern": "loomora-gtk3"}  # product names of the Linux UIs
 # Texts of the graphical scenarios: mixed Unicode, and a long text that is cut at 1,000 characters.
 SCENARIOS = (
@@ -653,11 +668,190 @@ def step_readonly(ctx):
 # ---- end of format checks ---------------------------------------------------------------------------
 
 
+# ---- BEGIN spec 004 battery (T102) ---------------------------------------------------------------------------
+# The ctest regex of specs/004-winui3-functional-ui/quickstart.md. The backend tests are one ctest test
+# (`loomora_tests`, Catch2), so the regex cannot select them by ctest name: each alternative is a Catch2 tag of the
+# test program, which runs the tests carrying any of them.
+FIELD_MATRIX_REGEX = "field_matrix|jobs|shape|image_ops|nails_io|exports|workshop|header|capi"
+QUICK_UI_SCENARIOS = (("a11y-names", 600), ("usual-project-timing", 600), ("roundtrip-matrix", 1500))
+LONG_UI_SCENARIOS = (("large-project", 1800),)  # scenario, seconds allowed to one run of the program
+DOUBLE_EXE = ROOT / "build" / "windows-modern-testdouble" / "net10-x64" / "Loomora.WinUI.exe"
+UI_LABEL = "ui test windows modern"
+MAX_NAMED = 8  # items named in a failing line; the rest is counted
+
+
+def short(text, limit=240):
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit - 3] + "..."
+
+
+def catch_failures(text):
+    """[(test case, what failed)] of the console report of Catch2: the name of each test case that has a FAILED
+    block and the lines that follow it (the expression or the message, which name the item kind and the field)."""
+    lines = text.splitlines()
+    dashes = re.compile(r"^-{30,}$")
+    found, name = [], ""
+    for i, line in enumerate(lines):
+        if dashes.match(line) and i + 1 < len(lines) and not dashes.match(lines[i + 1]):
+            j = i + 1
+            while j < len(lines) and not dashes.match(lines[j]):
+                j += 1
+            if j < len(lines):
+                name = " / ".join(x.strip() for x in lines[i + 1:j] if x.strip())
+        elif line.rstrip().endswith("FAILED:"):
+            detail = [x.strip() for x in lines[i + 1:i + 6] if x.strip() and not x.strip().startswith("with expansion")]
+            found.append((name, " ".join(detail)))
+    seen, unique = set(), []
+    for test, detail in found:
+        if test not in seen:
+            seen.add(test)
+            unique.append((test, detail))
+    return unique
+
+
+def step_field_matrix(ctx):
+    """T102: the field matrix of the backend (Catch2 tests of the quickstart regex, run from the default build),
+    then tools/gen_field_matrix.py --check-values (tests/ui/matrix-values.json is current) and --check-schemas
+    (every schema field has a matrix value). One line; a failing line names the test case or the field."""
+    name = "field matrix"
+    log = ctx.log("field-matrix")
+    if not common.docs_present():  # the schemas of the archived spec 002 live in the docs submodule
+        run_logged(log, ["git", "-c", "protocol.file.allow=always", "submodule", "update", "--init", "docs/implementation"], cwd=ROOT)
+    if not common.docs_present():
+        return ctx.skip(name, common.docs_missing_message("the schemas of the matrix are missing"))
+    exe = find_exe(ctx.build_dir / "default", "loomora_tests.exe" if IS_WINDOWS else "loomora_tests")
+    if exe is None:
+        return ctx.skip(name, "loomora_tests is not built on this host (Catch2 submodule missing?)")
+    tags = ",".join("[%s]" % t for t in FIELD_MATRIX_REGEX.split("|"))
+    rc, _ = run_logged(log, [exe, tags], cwd=exe.parent)
+    text = log_text(log)
+    # Catch2 v2 ends with `All tests passed (N assertions in M test cases)`, or, when tests tagged [!shouldfail] fail
+    # as they should, with `test cases: M | P passed | K failed as expected` (status 0 in both cases).
+    m = re.search(r"All tests passed \((\d+) assertions? in (\d+) test cases?\)", text)
+    expected = re.search(r"test cases:\s+(\d+) \|\s+(\d+) passed \|\s+(\d+) failed as expected\s+assertions:\s+(\d+)", text)
+    if rc != 0 or not (m or expected):
+        # a [!shouldfail] test that fails as it should is not a failure: leave those test cases out
+        run_logged(ctx.log("field-matrix-shouldfail"), [exe, "[!shouldfail]", "--list-test-names-only"], cwd=exe.parent)
+        known = set(x.strip() for x in log_text(ctx.log("field-matrix-shouldfail")).splitlines())
+        failures = [f for f in catch_failures(text) if f[0] not in known]
+        who = "; ".join("%s: %s" % (t, short(d, 160)) for t, d in failures[:MAX_NAMED])
+        return ctx.fail(name, "%d test case(s) of the tags %s failed: %s" % (
+            len(failures), FIELD_MATRIX_REGEX, who or "none named, status %d" % rc), log)
+    cases, assertions = (m.group(2), m.group(1)) if m else (expected.group(1), expected.group(4))
+    cases += " test cases" + ("" if m else ", %s failed as expected" % expected.group(3))
+    for flag in ("--check-values", "--check-schemas"):
+        out = ctx.log("field-matrix" + flag)
+        rc2, _ = run_logged(out, [sys.executable, ROOT / "tools" / "gen_field_matrix.py", flag])
+        if rc2 != 0:
+            body = [x for x in log_text(out).splitlines() if x.strip() and not x.startswith("$ ")]
+            return ctx.fail(name, "gen_field_matrix.py %s status %d: %s" % (flag, rc2, short(" | ".join(body[:MAX_NAMED]), 600)), out)
+    ctx.ok(name, "%s (%s assertions) of the tags %s, gen_field_matrix --check-values and --check-schemas" % (
+        cases, assertions, FIELD_MATRIX_REGEX))
+
+
+def step_ui_double(ctx):
+    """T101/T102: the default build holds no test double (tools/check_ui_double.py on the published folders)."""
+    name = "ui double"
+    log = ctx.log("ui-double")
+    rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "check_ui_double.py"])
+    body = [x for x in log_text(log).splitlines() if x.strip() and not x.startswith("$ ")]
+    if rc == 0:
+        return ctx.ok(name, short(body[-1], 160) if body else "no test double in the default build")
+    if rc == 2:  # no published folder, or a folder with no assembly: nothing was checked, never a pass
+        return ctx.skip(name, short(body[-1], 240) if body else "no build to check (python tools/build.py windows modern)")
+    ctx.fail(name, short(" | ".join(body[:MAX_NAMED]), 600), log)
+
+
+def field_names(rest):
+    """(item kind, kind.field names) read in the rest of a FAIL line of the UI runner: a line of
+    gen_field_matrix.py --check (`<entry>: <kind.field>: ...`, `(variant v, kind frames)`), a check of a
+    control (`<kind.field>: expected x, read y`) or of the pictures (images/<n>/source.jpg: image.source)."""
+    fields = re.findall(r"(?:^|\| )[^\s|:]+: ([A-Za-z_]\w*(?:\.[\w\[\]*<>-]+|\[\d+\])+): ", rest)
+    first = re.match(r"([A-Za-z_]\w*(?:\.[\w\[\]*<>-]+)+):", rest)
+    if first and not first.group(1).endswith(".loomora"):
+        fields.append(first.group(1))
+    fields += ["image." + f for f in re.findall(r"images/\d+/(\w+)\.\w+ is ", rest)]
+    seen = []
+    for f in fields:
+        if f not in seen:
+            seen.append(f)
+    kind = re.search(r"kind (\w+)\)", rest)
+    return (kind.group(1) if kind else (seen[0].split(".")[0] if seen else "")), seen
+
+
+def ui_failure_detail(lines):
+    """One text for the FAIL lines of a UI run: step, item kind and fields named in each line."""
+    items = []
+    for line in lines:
+        m = re.match(r"FAIL \S+?/(\S+?):?(?: (.*))?$", line)
+        step, rest = (m.group(1), m.group(2) or "") if m else (line, "")
+        kind, fields = field_names(rest)
+        if "." in step and not step[:1].isdigit():  # lossy-double/<kind.field>: the field is the step
+            kind, fields = step.split(".")[0], [step] + [f for f in fields if f != step]
+        named = "kind %s, field %s" % (kind, ", ".join(fields[:MAX_NAMED])) if fields else "no field named"
+        items.append("step %s (%s)" % (step, named))
+    more = " and %d more" % (len(items) - MAX_NAMED) if len(items) > MAX_NAMED else ""
+    return "%d failed: %s%s" % (len(items), "; ".join(items[:MAX_NAMED]), more)
+
+
+def run_ui_scenario(ctx, scenario, timeout, extra=()):
+    """One scenario through tools/run_ui_tests.py (the runner of the reports, no trailing dot): one line. A host
+    with no interactive desktop, or a build that does not exist, gives a SKIP line with the reason."""
+    ctx.step_start = time.time()
+    name = "%s %s" % (UI_LABEL, scenario)
+    if not IS_WINDOWS:
+        return ctx.skip(name, "the WinUI 3 UI runs on a Windows host only")
+    log = ctx.log(name)
+    outer = timeout * 40 + 900 if scenario == "lossy-double" else timeout + 900  # the runner ends its own runs
+    rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "run_ui_tests.py", scenario, "--timeout", timeout] + list(extra),
+                       env=dict(os.environ, PYTHONUNBUFFERED="1"), timeout=outer)
+    result = [x for x in log_text(log).splitlines() if x.startswith(("PASS ", "FAIL ", "SKIP "))]
+    fails = [x for x in result if x.startswith("FAIL ")]
+    skips = [x for x in result if x.startswith("SKIP ")]
+    summary = re.search(r"summary: (\d+) checks, (\d+) passed, (\d+) failed, (\d+) skipped", log_text(log))
+    if fails:
+        # the FAIL lines are in the detail: the tail of the log would only show the last PASS lines
+        return ctx.fail(name, "%s (log: %s)" % (ui_failure_detail(fails), log))
+    if rc == 124:
+        return ctx.fail(name, "the runner did not end", log)
+    if rc == 2 and skips:  # no desktop, or the executable does not exist: nothing ran, never a pass
+        return ctx.skip(name, short(re.sub(r"^SKIP ", "", skips[0]), 300))
+    if rc != 0:
+        return ctx.fail(name, "run_ui_tests status %d" % rc, log)
+    if summary:
+        return ctx.ok(name, "%s checks, %s passed, %s skipped" % (summary.group(1), summary.group(2), summary.group(4)))
+    ctx.ok(name, "%d check line(s) passed" % len([x for x in result if x.startswith("PASS ")]))
+
+
+def step_ui_test(ctx):
+    for scenario, timeout in QUICK_UI_SCENARIOS:
+        run_ui_scenario(ctx, scenario, timeout)
+
+
+def step_ui_full(ctx):
+    """ui-full: the long scenarios. large-project; lossy-double on the test-double build, which is built first."""
+    for scenario, timeout in LONG_UI_SCENARIOS:
+        run_ui_scenario(ctx, scenario, timeout)
+    ctx.step_start = time.time()
+    name = "%s lossy-double" % UI_LABEL
+    if not IS_WINDOWS:
+        return ctx.skip(name, "the WinUI 3 UI runs on a Windows host only")
+    log = ctx.log("ui-test-double-build")
+    rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "build.py", "windows", "modern", "--ui-test-double"], timeout=3600)
+    if rc != 0:
+        return ctx.fail(name, "python tools/build.py windows modern --ui-test-double failed (status %d)" % rc, log)
+    run_ui_scenario(ctx, "lossy-double", 1500, ["--double-exe", DOUBLE_EXE])
+# ---- END spec 004 battery -------------------------------------------------------------------------------------
+
+
 # ---- plan and main -----------------------------------------------------------------------------
 
 def make_plan(ctx):
     """[(label, names, description, function)] for this host and mode, filtered by --only."""
     S = []
+    if ctx.mode == "ui-full":  # only the long UI scenarios; they use the published builds, not the default build
+        S.append(("ui test windows modern (long)", {"ui-test", "modern"}, "large-project, then lossy-double on the test-double build (builds it first)", step_ui_full, False))
+        return S
     S.append(("build", {"build", "legacy", "modern"}, "configure and build core + the UIs of this host (default variant)", step_build, True))
     S.append(("ctest", {"ctest"}, "ctest of the default build", step_ctest, True))
     S.append(("format-files", {"format-files", "format"}, "loomora_refgen output checked by tools/check_loomora.py --canonical", step_format_files, True))
@@ -675,11 +869,14 @@ def make_plan(ctx):
     S.append(("ui project", {"ui-project", "legacy", "modern"}, "tools/run_vectors.py --validate-project / --roundtrip-project on the UIs of this host (references, valid corpus files, one invalid, one missing)", step_ui_project, True))
     # END ui-project
     S.append(("corpus+validator", {"corpus", "validator"}, "corpus with truncations into the build dir, then the validator rows of loomora_tests", step_corpus_validator, True))  # T075
+    S.append(("field matrix", {"field-matrix", "modern"}, "Catch2 tests of the quickstart regex + gen_field_matrix.py --check-values and --check-schemas", step_field_matrix, True))
     S.append(("std", {"std"}, "tools/check_std.py (strict C++11 backend, clean C API)", step_std, False))
     S.append(("ui-logic", {"ui-logic"}, "tools/check_ui_logic.py (no UI builds the greeting; self-test first)", step_ui_logic, False))
     S.append(("records", {"records"}, "tools/validate_records.py (fetches the docs submodule when missing)", step_records, False))
     S.append(("diff_verdicts", {"diff"}, "tools/diff_verdicts.py --self-test", step_diff, False))
     S.append(("run_vectors_selftest", {"vectors-selftest"}, "tools/run_vectors.py --self-test (platform id rules)", step_vectors_selftest, False))
+    S.append(("ui double", {"ui-double", "modern"}, "tools/check_ui_double.py (the default build holds no test double)", step_ui_double, False))
+    S.append(("ui test windows modern", {"ui-test", "modern"}, "tools/run_ui_tests.py: a11y-names, usual-project-timing, roundtrip-matrix (Windows desktop; skipped with its reason on a headless host)", step_ui_test, False))
     if ctx.variants or (ctx.only and ctx.only & ({"variants", "xlib-corefont"} | set(v[0] for v in VARIANTS))):
         if not IS_WINDOWS:
             for vid, ui, extra, hint in VARIANTS:
@@ -732,7 +929,7 @@ def main(argv=None):
     common.setup_utf8_output()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                  usage=argparse.SUPPRESS)
-    ap.add_argument("mode", nargs="?", choices=("quick", "full"), default="quick")
+    ap.add_argument("mode", nargs="?", choices=("quick", "full", "ui-full"), default="quick")
     ap.add_argument("--only", help="comma-separated checks, UIs or variants to limit to")
     ap.add_argument("--variants", action="store_true", help="also build the non-default variants")
     ap.add_argument("--list", action="store_true", help="list the checks and exit")
