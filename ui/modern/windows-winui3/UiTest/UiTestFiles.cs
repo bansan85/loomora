@@ -1,7 +1,7 @@
 // The steps of a scenario that act on files, run by the supervisor (never by the application
 // process): the fixtures copied into the work directory, `lock` / `unlock` (a file held with
 // exclusive access, from the supervisor, so it stays held across a restart of the application),
-// `expect_file` and `expect_no_file`.
+// `expect_file`, `expect_no_file` and `delete` (removes a file of the work directory).
 //
 // expect_file checks: "validate" (the backend validates the file, as --validate-project does),
 // "matrix:<kind>" (python tools/gen_field_matrix.py --check <file> --variant <case> --kind <kind>,
@@ -13,7 +13,8 @@
 // "image-fields" (python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json>: the
 // image.name, image.width_px and image.height_px of every image of the project are the ones of the
 // "images" array of the step, in the order of the import, and each field that differs is named in the
-// failure) and "same-bytes" (the file still has the bytes and the modification time of its fixture). Without
+// failure), "no-settings" (python tools/gen_ui_scenarios.py --check-no-settings <file>: no application setting
+// is written into the project) and "same-bytes" (the file still has the bytes and the modification time of its fixture). Without
 // "check" the file must exist.
 //
 // expect_progress looks at the progress records in the private application data folder (the "progress"
@@ -54,7 +55,7 @@ internal sealed class UiTestFiles
     }
 
     internal bool Handles(string kind) =>
-        kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_progress";
+        kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_progress" or "delete";
 
     // The path of a step: relative to the work directory.
     private string Resolve(string path) => Path.GetFullPath(Path.Combine(_work, path));
@@ -123,6 +124,9 @@ internal sealed class UiTestFiles
                 case "expect_progress":
                     ExpectProgress(step, label);
                     break;
+                case "delete":
+                    Delete(step.GetProperty("delete").GetString()!, label);
+                    break;
                 default:
                     ExpectFile(step, label);
                     break;
@@ -149,6 +153,26 @@ internal sealed class UiTestFiles
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         _locks[full] = new FileStream(full, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         _lines.Pass(_scenario, label, "locked " + path + " with exclusive access");
+    }
+
+    // Removes a file of the work directory (a project that a recent entry still names, for example). A file that is
+    // not there is a failure: the step must not pass when it did nothing.
+    private void Delete(string path, string label)
+    {
+        string full = Resolve(path);
+        if (!full.StartsWith(_work + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            _lines.FailExpected(_scenario, label, path, "a path inside the work directory", "outside");
+            return;
+        }
+        if (!File.Exists(full))
+        {
+            _lines.FailExpected(_scenario, label, path, "the file present", "missing");
+            return;
+        }
+        File.SetAttributes(full, FileAttributes.Normal);
+        File.Delete(full);
+        _lines.Pass(_scenario, label, "deleted " + path);
     }
 
     private void Unlock(string path, string label)
@@ -288,13 +312,15 @@ internal sealed class UiTestFiles
             SameBytes(path, full, label);
         else if (check == "image-fields")
             ImageFields(path, full, step, label, ScenarioRunner.TimeoutOf(step, 30000));
+        else if (check == "no-settings")
+            NoSettings(path, full, label, ScenarioRunner.TimeoutOf(step, 30000));
         else if (check == "image-upright")
             ImageUpright(path, full, label, ScenarioRunner.TimeoutOf(step, 30000));
         else if (check.StartsWith("matrix:", StringComparison.Ordinal) && check.Length > "matrix:".Length)
             Matrix(path, full, check.Substring("matrix:".Length), variant, ignore, results, label,
                    ScenarioRunner.TimeoutOf(step, 30000));
         else
-            _lines.FailExpected(_scenario, label, path, "check validate, matrix:<kind>, image-fields, image-upright or same-bytes",
+            _lines.FailExpected(_scenario, label, path, "check validate, matrix:<kind>, image-fields, image-upright, no-settings or same-bytes",
                                 "check " + check);
     }
 
@@ -369,6 +395,29 @@ internal sealed class UiTestFiles
             _lines.Pass(_scenario, label, what);
         else
             _lines.FailExpected(_scenario, label, path, "exit status 0 of gen_field_matrix.py --check",
+                                "status " + status + ": " + Summarize(output));
+    }
+
+    // The independent checker of the settings (tools/gen_ui_scenarios.py --check-no-settings): no application setting
+    // is written into the saved project.
+    private void NoSettings(string path, string full, string label, int timeoutMs)
+    {
+        var arguments = new List<string> { Path.Combine("tools", "gen_ui_scenarios.py"), "--check-no-settings", full };
+        int status;
+        string output;
+        try
+        {
+            status = RunPython(arguments, timeoutMs, out output);
+        }
+        catch (Win32Exception e)
+        {
+            _lines.FailExpected(_scenario, label, path, "python to run the independent checker", e.Message);
+            return;
+        }
+        if (status == 0)
+            _lines.Pass(_scenario, label, path + " holds no application setting");
+        else
+            _lines.FailExpected(_scenario, label, path, "exit status 0 of gen_ui_scenarios.py --check-no-settings",
                                 "status " + status + ": " + Summarize(output));
     }
 

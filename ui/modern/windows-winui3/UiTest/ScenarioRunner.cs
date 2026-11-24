@@ -41,7 +41,7 @@ internal sealed partial class ScenarioRunner
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
         "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
-        "timer", "timer_stop", "heartbeat", "second_window", "expect_progress",
+        "timer", "timer_stop", "heartbeat", "second_window", "expect_progress", "delete", "expect_first_window_theme",
         "expect_named", "expect_live", "expect_announced", "expect_tab_order"
     };
 
@@ -276,6 +276,9 @@ internal sealed partial class ScenarioRunner
                 case "heartbeat":
                     HeartbeatStep(step, label);
                     break;
+                case "expect_first_window_theme":
+                    ExpectFirstWindowTheme(step, label);
+                    break;
                 default: // lock, unlock, expect_file, expect_no_file, expect_progress, second_window
                     await HostAsync(index, label);
                     break;
@@ -344,6 +347,18 @@ internal sealed partial class ScenarioRunner
             _lines.Pass(Name, label, "the UI thread was never blocked more than " + max + " ms (longest gap " + measured + ")");
         else
             _lines.FailExpected(Name, label, "heartbeat", "the UI thread blocked at most " + max + " ms", measured);
+    }
+
+    // `{"expect_first_window_theme": "Dark"}`: the theme (Default, Light or Dark) of the content of the main window when
+    // this application process was about to show it, so a setting applied only after the first window is shown fails.
+    private void ExpectFirstWindowTheme(JsonElement step, string label)
+    {
+        string wanted = step.GetProperty("expect_first_window_theme").GetString()!;
+        string read = UiTestMode.FirstWindowTheme;
+        if (read == wanted)
+            _lines.Pass(Name, label, "the first window of this session had the theme " + wanted);
+        else
+            _lines.FailExpected(Name, label, "first-window-theme", wanted, read.Length != 0 ? read : "none read");
     }
 
     // Drops the file on the main window as a file drag and drop does (UiTest/FileDrop.cs).

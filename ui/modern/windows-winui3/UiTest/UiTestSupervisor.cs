@@ -336,7 +336,7 @@ internal static class UiTestSupervisor
         {
             string kind = ScenarioRunner.KindOf(one);
             if (kind.Length == 0 || kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_progress" or
-                "launch" or "close" or "restart" or "second_window")
+                "delete" or "launch" or "close" or "restart" or "second_window")
             {
                 lines.FailExpected(scenario.Name, label, "second_window", "window steps only (no step of the supervisor)",
                                    kind.Length == 0 ? one.GetRawText() : kind);
