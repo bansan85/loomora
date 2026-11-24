@@ -199,7 +199,7 @@ internal static unsafe class ResultFileBackend
 }
 
 // A result of the open project as the path export page lists it: its identifier, its name, and whether it depends
-// on a 3D frame (listed disabled, "3D, planned", and not exported).
+// on a 3D frame (not offered by the path export, FR-013).
 internal sealed record ResultChoice(uint Id, string Name, bool Is3D);
 
 internal static class ResultChoices
