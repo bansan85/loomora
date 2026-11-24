@@ -296,6 +296,18 @@ internal static class Peers
             }
             return string.Empty;
         }
+        // A list that selects nothing (an ItemsControl, such as the lists of the report of the Project page) is read
+        // as the texts of its rows, one row per line (contracts/ui-test-mode.md: `contains` on a list id).
+        if (element is ItemsControl rowList && element is not Microsoft.UI.Xaml.Controls.Primitives.Selector)
+        {
+            var rows = new List<string>();
+            for (int i = 0; i < rowList.Items.Count; i++)
+            {
+                if (rowList.ContainerFromIndex(i) is DependencyObject container)
+                    rows.Add(string.Join(" ", Texts(container)));
+            }
+            return string.Join("\n", rows);
+        }
         // A group (a StackPanel with an automation id, such as the list of the dependents dialog) is read as the
         // texts of its children, one space between them; its accessible name is read when it shows no text.
         if (element is Panel)
