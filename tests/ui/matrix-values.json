@@ -43,7 +43,38 @@
       "max": "the name has 256 characters: a file name holds 255",
       "absent": "same name as typical: only the optional members of the picture differ, which the import does not choose",
       "text-longest": "the name has 256 characters: a file name holds 255"
-    }
+    },
+    "orientation": {
+      "file": "pictures/exif-orientation-6.jpg",
+      "name": "exif-orientation-6"
+    },
+    "expected": [
+      {
+        "name": "exif-orientation-6",
+        "width_px": 16,
+        "height_px": 32
+      },
+      {
+        "name": "Picture",
+        "width_px": 16,
+        "height_px": 32
+      },
+      {
+        "name": "Café résumé Å",
+        "width_px": 16,
+        "height_px": 32
+      },
+      {
+        "name": "Loom 🧵 🧶 weave 🧵",
+        "width_px": 16,
+        "height_px": 32
+      },
+      {
+        "name": "  padded  text  ",
+        "width_px": 16,
+        "height_px": 32
+      }
+    ]
   },
   "frames": {
     "list": "supports.support-list",
