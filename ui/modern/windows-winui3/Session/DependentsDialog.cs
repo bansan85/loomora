@@ -58,11 +58,21 @@ internal static class DependentsDialog
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Close,
         };
-        dialog.Opened += (sender, args) =>
+        // The buttons are parts of the dialog template: they are named once they exist. The Opened event can come
+        // before the template is built, so the layout of the dialog names them again until both carry their id.
+        void NameButtons()
         {
             UnsavedPrompt.Name(dialog, "PrimaryButton", ConfirmId, "Remove the results");
             UnsavedPrompt.Name(dialog, "CloseButton", CancelId, "Cancel");
-        };
+        }
+        void NameWhenBuilt(object? sender, object args)
+        {
+            NameButtons();
+            if (UnsavedPrompt.HasId(dialog, "PrimaryButton", ConfirmId) && UnsavedPrompt.HasId(dialog, "CloseButton", CancelId))
+                dialog.LayoutUpdated -= NameWhenBuilt;
+        }
+        dialog.Opened += (sender, args) => NameButtons();
+        dialog.LayoutUpdated += NameWhenBuilt;
         open = true;
         try
         {
