@@ -78,6 +78,7 @@ import signal
 import struct
 import subprocess
 import sys
+import threading
 import time
 import traceback
 import zlib
@@ -144,12 +145,49 @@ class Ctx(object):
         return self.only is None or bool(self.only & set(names))
 
 
-def run_logged(log, cmd, cwd=None, env=None, timeout=1800):
-    """Run a command with its whole output appended to `log`; returns (status, seconds)."""
+def run_logged_echo(f, cmd, cwd, env, timeout, echo):
+    """The output of `cmd` goes to `f` line by line, and the lines that start with one of the `echo` prefixes are
+    also printed at once (indented), so that a long run is not silent. Returns the status; 124 on a timeout, which
+    ends the whole process tree."""
+    proc = subprocess.Popen([str(c) for c in cmd], cwd=str(cwd) if cwd else None, env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    def pump():
+        for raw in iter(proc.stdout.readline, b""):
+            f.write(raw)
+            f.flush()
+            text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            if text.startswith(echo):
+                print("    " + text, flush=True)
+
+    reader = threading.Thread(target=pump)
+    reader.daemon = True
+    reader.start()
+    try:
+        rc = proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.call(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            proc.kill()
+        proc.wait()
+        rc = 124
+    reader.join(30)
+    if rc == 124:
+        f.write(b"\ntimeout\n")
+    return rc
+
+
+def run_logged(log, cmd, cwd=None, env=None, timeout=1800, echo=None):
+    """Run a command with its whole output appended to `log`; returns (status, seconds). `echo`, a tuple of line
+    prefixes, makes the matching lines of the output appear on the screen while the command runs."""
     start = time.time()
     with open(str(log), "ab") as f:
         f.write(("$ %s\n" % " ".join(str(c) for c in cmd)).encode("utf-8"))
         f.flush()
+        if echo:
+            return run_logged_echo(f, cmd, cwd, env, timeout, tuple(echo)), time.time() - start
         try:
             rc = subprocess.call([str(c) for c in cmd], cwd=str(cwd) if cwd else None, env=env,
                                  stdout=f, stderr=subprocess.STDOUT, timeout=timeout)
@@ -804,7 +842,8 @@ def run_ui_scenario(ctx, scenario, timeout, extra=()):
     log = ctx.log(name)
     outer = timeout * 40 + 900 if scenario == "lossy-double" else timeout + 900  # the runner ends its own runs
     rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "run_ui_tests.py", scenario, "--timeout", timeout] + list(extra),
-                       env=dict(os.environ, PYTHONUNBUFFERED="1"), timeout=outer)
+                       env=dict(os.environ, PYTHONUNBUFFERED="1"), timeout=outer,
+                       echo=("PASS ", "FAIL ", "SKIP ", "progress: ") if scenario == "lossy-double" else None)
     result = [x for x in log_text(log).splitlines() if x.startswith(("PASS ", "FAIL ", "SKIP "))]
     fails = [x for x in result if x.startswith("FAIL ")]
     skips = [x for x in result if x.startswith("SKIP ")]
