@@ -32,6 +32,23 @@ internal sealed partial class ProjectSession
         return ExtensionBackend.ReadEntry(reader, name);
     }
 
+    // ReadEntry with the read of the reader on a worker thread (under ReaderLock, which a reader close also takes),
+    // so that a large entry never blocks the UI thread. A staged value is returned at once. Null when the reader
+    // was replaced or closed meanwhile.
+    public Task<byte[]?> ReadEntryAsync(string name)
+    {
+        if (stagedEntries.TryGetValue(name, out byte[]? staged))
+            return Task.FromResult(staged);
+        nint handle = reader;
+        if (handle == 0)
+            return Task.FromResult<byte[]?>(null);
+        return Task.Run(() =>
+        {
+            lock (BlockSources.ReaderLock)
+                return reader == handle ? ExtensionBackend.ReadEntry(handle, name) : null;
+        });
+    }
+
     // Sets (or, with null, removes) an extension entry through the editor; the project becomes Dirty.
     public async Task<SessionResult> SetEntryAsync(string name, byte[]? data)
     {
