@@ -19,22 +19,6 @@ internal static class Previews
         return new Rect((size - width) / 2, (size - height) / 2, width, height);
     }
 
-    // The nails as small dots on the preview square of side size (px), at their positions in mm from the
-    // top left corner of a frame of widthMm × heightMm. The same drawing is used by the layout preview and by the thumbnails.
-    public static Geometry NailDots(double widthMm, double heightMm, IEnumerable<NailEntry> nails, double size)
-    {
-        GeometryGroup group = new GeometryGroup();
-        Rect box = FitBox(widthMm, heightMm, size);
-        double radius = Math.Max(1, size / 120);
-        foreach (NailEntry nail in nails)
-        {
-            double x = box.X + nail.X / widthMm * box.Width;
-            double y = box.Y + nail.Y / heightMm * box.Height;
-            group.Children.Add(new EllipseGeometry { Center = new Point(x, y), RadiusX = radius, RadiusY = radius });
-        }
-        return group;
-    }
-
     // Dots along an outline (the closed polyline the backend resolves: flat x, y pairs in mm, or null when there is
     // none), for a thumbnail of a layout that has no nails: about 24 dots.
     public static Geometry OutlineDots(double[]? outline, double size)

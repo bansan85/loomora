@@ -11,18 +11,19 @@
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project"
-                     AutomationProperties.AutomationId="nails.sample-data-notice" />
+            <!-- Why the parameters cannot be saved yet (no project, nothing to choose, read-only): the reason, not sample data. -->
+            <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                       AutomationProperties.Name="Status" AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.AutomationId="nails.status-text" />
 
             <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Stretch"
-                      DisplayMemberPath="Name"
+                      DisplayMemberPath="Name" PlaceholderText="Choose a support" SelectionChanged="Support_SelectionChanged"
                       AutomationProperties.Name="Support"
                       AutomationProperties.HelpText="The support the nails are placed on."
                       AutomationProperties.AutomationId="nails.support-combo" />
 
             <ComboBox x:Name="NailLayoutBox" Header="Nail layout" MinWidth="240" HorizontalAlignment="Stretch"
-                      DisplayMemberPath="Name"
+                      DisplayMemberPath="Name" PlaceholderText="Choose a nail layout" SelectionChanged="Layout_SelectionChanged"
                       AutomationProperties.Name="Nail layout"
                       AutomationProperties.HelpText="The nail layout whose nails are computed."
                       AutomationProperties.AutomationId="nails.nail-layout-combo" />
@@ -95,9 +96,9 @@
                 </RadioButton>
             </RadioButtons>
 
-            <!-- The image is used by the image-based placements only: it is hidden for the even placement. -->
+            <!-- The image is saved with the parameters (the three ids are required); only the image-based placements use it. -->
             <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
-                      DisplayMemberPath="Name"
+                      DisplayMemberPath="Name" PlaceholderText="Choose an image" SelectionChanged="Parameter_Changed"
                       AutomationProperties.Name="Image"
                       AutomationProperties.HelpText="The picture used by the image-based placements."
                       AutomationProperties.AutomationId="nails.image-combo" />
@@ -105,7 +106,7 @@
             <!-- Parameters of the chosen placement only. The even placement has none beyond the number of nails. -->
             <StackPanel x:Name="EdgesPanel" Spacing="20" Visibility="Collapsed">
                 <ComboBox x:Name="EdgeDetectorBox" Header="Edge detector" SelectedIndex="0" MinWidth="240"
-                          HorizontalAlignment="Left"
+                          HorizontalAlignment="Left" SelectionChanged="Parameter_Changed"
                           AutomationProperties.Name="Edge detector"
                           AutomationProperties.HelpText="The method that finds the strong edges of the image."
                           AutomationProperties.AutomationId="nails.edge-detector-combo">
@@ -118,12 +119,12 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <NumberBox x:Name="LowThresholdBox" Header="Low threshold" Value="50" Minimum="0" Maximum="255"
-                               SpinButtonPlacementMode="Compact"
+                               SpinButtonPlacementMode="Compact" ValueChanged="Number_Changed"
                                AutomationProperties.Name="Low threshold"
                                AutomationProperties.HelpText="Lower limit of the edge gradient (0 to 255)."
                                AutomationProperties.AutomationId="nails.low-threshold-number" />
                     <NumberBox x:Name="HighThresholdBox" Grid.Column="1" Header="High threshold" Value="150" Minimum="0" Maximum="255"
-                               SpinButtonPlacementMode="Compact"
+                               SpinButtonPlacementMode="Compact" ValueChanged="Number_Changed"
                                AutomationProperties.Name="High threshold"
                                AutomationProperties.HelpText="Upper limit of the edge gradient (0 to 255)."
                                AutomationProperties.AutomationId="nails.high-threshold-number" />
@@ -132,7 +133,7 @@
 
             <StackPanel x:Name="DensityPanel" Spacing="20" Visibility="Collapsed">
                 <ComboBox x:Name="DensityMethodBox" Header="Density method" SelectedIndex="0" MinWidth="240"
-                          HorizontalAlignment="Left"
+                          HorizontalAlignment="Left" SelectionChanged="Parameter_Changed"
                           AutomationProperties.Name="Density method"
                           AutomationProperties.HelpText="The method that spreads the nails according to the darkness of the image."
                           AutomationProperties.AutomationId="nails.density-method-combo">
@@ -141,7 +142,7 @@
                     <ComboBoxItem Content="Poisson disk sampling" />
                 </ComboBox>
                 <NumberBox x:Name="DensityBox" Header="Density (%)" Value="50" Minimum="0" Maximum="100"
-                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                            AutomationProperties.Name="Density (%)"
                            AutomationProperties.HelpText="From 0 to 100 percent."
                            AutomationProperties.AutomationId="nails.density-number" />
@@ -149,7 +150,7 @@
 
             <StackPanel x:Name="MeshPanel" Spacing="20" Visibility="Collapsed">
                 <ComboBox x:Name="MeshBox" Header="Mesh" SelectedIndex="0" MinWidth="240"
-                          HorizontalAlignment="Left"
+                          HorizontalAlignment="Left" SelectionChanged="Parameter_Changed"
                           AutomationProperties.Name="Mesh"
                           AutomationProperties.HelpText="The structure of the inner mesh."
                           AutomationProperties.AutomationId="nails.mesh-combo">
@@ -157,7 +158,7 @@
                     <ComboBoxItem Content="Delaunay triangulation" />
                 </ComboBox>
                 <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Value="10" Minimum="1" Maximum="100"
-                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                            AutomationProperties.Name="Grid spacing (mm)"
                            AutomationProperties.HelpText="Distance between two nodes of the mesh, in mm."
                            AutomationProperties.AutomationId="nails.grid-spacing-number" />
@@ -204,7 +205,17 @@
                          AutomationProperties.AutomationId="nails.computed-nails-box" />
             </StackPanel>
 
-            <Button Content="Generate nails" Tag="window" Click="Generate_Click"
+            <TextBlock x:Name="ProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                       AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
+                       AutomationProperties.AutomationId="nails.problem-text" />
+
+            <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                       Text="The support, the nail layout, the image, the placement and its parameters are saved in the project. The number of nails, the target zones and the name of the computed nails are not saved in this version."
+                       AutomationProperties.Name="What is saved"
+                       AutomationProperties.AutomationId="nails.not-saved-text" />
+
+            <Button x:Name="GenerateButton" Content="Generate nails" Tag="window"
                     Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
                     AutomationProperties.Name="Generate nails"
                     AutomationProperties.AutomationId="nails.generate-nails-button" />

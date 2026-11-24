@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Loomora.WinUI.Session;
@@ -15,16 +16,17 @@ public sealed partial class TransferPage : Page
         // disabled with the reason, and the page cannot be reached from the navigation either.
         Unavailable.Apply(ScanButton, "transfer");
         Unavailable.Apply(SendButton, "transfer");
-        ConnectedList.ItemsSource = SampleData.ConnectedDevices;
-        BluetoothList.ItemsSource = SampleData.BluetoothDevices;
-        ResultList.ItemsSource = SampleData.PathRows;
+        // No device is discovered in this version: the lists stay empty. The results are the project's own.
+        ConnectedList.ItemsSource = Array.Empty<string>();
+        BluetoothList.ItemsSource = Array.Empty<string>();
+        ResultList.ItemsSource = ResultItems.Read(ProjectState.Session);
         ProfileRadios.SelectionChanged += (sender, e) => Refresh();
         ResultList.SelectionChanged += (sender, e) => Refresh();
         Refresh();
     }
 
     // The results selected in the list, in the list order.
-    private List<PathRow> ChosenResults() => ResultList.SelectedItems.OfType<PathRow>().ToList();
+    private List<ResultRecord> ChosenResults() => ResultList.SelectedItems.OfType<ResultRecord>().ToList();
 
     // Index 0 is the Light profile, index 1 the Full profile.
     private bool IsLightProfile => ProfileRadios.SelectedIndex != 1;
@@ -32,7 +34,7 @@ public sealed partial class TransferPage : Page
     // The QR code and the pairing text describe the chosen results and profile; the send button needs a result.
     private void Refresh()
     {
-        List<PathRow> chosen = ChosenResults();
+        List<ResultRecord> chosen = ChosenResults();
         string profile = IsLightProfile ? "Light profile" : "Full profile";
 
         if (chosen.Count == 0)

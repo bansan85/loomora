@@ -52,22 +52,6 @@ public sealed partial class ImagesPage : Page
     // True while an import or a removal runs: the controls are disabled, so that one of them runs at a time.
     private bool _working;
 
-    // The jobs entry of the open project, with the editor and the reader it belongs to (see JobsBase). Static: the
-    // navigation cache can recreate this page while the project stays open, and the copy must survive that. It is
-    // dropped as soon as the session changes its editor or its reader (the handler below).
-    private static JsonObject? _jobs;
-    private static nint _jobsEditor;
-    private static nint _jobsReader;
-
-    static ImagesPage()
-    {
-        ProjectState.Changed += (sender, e) =>
-        {
-            if (_jobs != null && (Session.EditorHandle != _jobsEditor || Session.ReaderHandle != _jobsReader))
-                _jobs = null;
-        };
-    }
-
     public ImagesPage()
     {
         InitializeComponent();
@@ -92,7 +76,7 @@ public sealed partial class ImagesPage : Page
     }
 
     // The pictures of the project in the order of the session, each with the type and mode saved for it.
-    private ImageItem[] Rows()
+    internal static ImageItem[] Rows()
     {
         if (!Session.HasProject)
             return Array.Empty<ImageItem>();
@@ -373,48 +357,23 @@ public sealed partial class ImagesPage : Page
 
     // ---- jobs.json (x-loomora/jobs.json, ADR 0025) ----
 
-    // The jobs entry this page writes from: the copy it last stored (or read) for the open project, else the entry of
-    // the file. The editor has no call that reads its staged entry back, so the copy is kept here.
+    // The jobs entry this page writes from: the entry as the project holds it now (the one the session staged, else the
+    // one of the file), shared with every page that writes it. An empty one when the project has none; null with a
+    // problem when it cannot be read.
     private static JsonObject? JobsBase(out string? problem)
     {
         problem = null;
-        if (_jobs != null && _jobsEditor == Session.EditorHandle && _jobsReader == Session.ReaderHandle)
-            return _jobs;
-        JsonObject? jobs = ReadJobs(out problem);
-        if (jobs != null)
-            Remember(jobs);
-        return jobs;
-    }
-
-    // Keeps a copy of the entry for the editor and the reader that are open now.
-    private static void Remember(JsonObject jobs)
-    {
-        _jobs = jobs;
-        _jobsEditor = Session.EditorHandle;
-        _jobsReader = Session.ReaderHandle;
-    }
-
-    // The entry of the file (an empty one when the file has none); null with a problem when it cannot be read.
-    private static unsafe JsonObject? ReadJobs(out string? problem)
-    {
-        problem = null;
-        nint reader = Session.ReaderHandle;
-        if (reader == 0)
+        byte[]? bytes = Session.ReadEntry(JobsEntry);
+        if (bytes == null)
             return NewJobs();
-        byte[]? bytes = ReadEntry(reader, out bool failed);
-        if (!failed && bytes == null)
-            return NewJobs();
-        if (!failed)
+        try
         {
-            try
-            {
-                if (JsonNode.Parse(Encoding.UTF8.GetString(bytes!)) is JsonObject parsed)
-                    return parsed;
-            }
-            catch (JsonException)
-            {
-                // not JSON: the problem below
-            }
+            if (JsonNode.Parse(Encoding.UTF8.GetString(bytes)) is JsonObject parsed)
+                return parsed;
+        }
+        catch (JsonException)
+        {
+            // not JSON: the problem below
         }
         problem = "The compute parameters of the project file (" + JobsEntry + ") cannot be read.";
         return null;
@@ -422,68 +381,15 @@ public sealed partial class ImagesPage : Page
 
     private static JsonObject NewJobs() => new JsonObject { ["version"] = 1 };
 
-    // The bytes of the extension entry of the file; null when the file has none (failed: when it cannot be read).
-    private static unsafe byte[]? ReadEntry(nint reader, out bool failed)
+    // Stores a jobs entry through the session: loomora_jobs_validate checks it against the pictures of the editor and
+    // normalises it, then loomora_editor_set_extension stores the normalised text (one edit: the session is Dirty only
+    // when it works). Nothing is staged when the check refuses the entry; the reason names the field.
+    private static async Task<SessionResult> StoreJobsAsync(JsonObject jobs)
     {
-        failed = false;
-        long size = Native.ProjectEntrySize(reader, JobsEntry);
-        if (size == Native.ErrNotFound)
-            return null;
-        if (size < 0)
-        {
-            failed = true;
-            return null;
-        }
-        var bytes = new byte[size];
-        if (size == 0)
-            return bytes;
-        fixed (byte* pointer = bytes)
-        {
-            if (Native.ProjectReadEntry(reader, JobsEntry, 0, pointer, (nuint)bytes.Length) != size)
-            {
-                failed = true;
-                return null;
-            }
-        }
-        return bytes;
-    }
-
-    // Stores a jobs entry in the editor (one edit: the session is Dirty only when it works). Nothing is staged when
-    // loomora_jobs_validate refuses the entry, and the refusal is the code of the result.
-    private async Task<SessionResult> StoreJobsAsync(JsonObject jobs)
-    {
-        string text = jobs.ToJsonString();
-        SessionResult result = await Session.EditAsync(editor => StoreJobs(editor, text));
-        if (result.Succeeded)
-            Remember(jobs);
-        return result;
-    }
-
-    // loomora_jobs_validate (the text is checked against the pictures of the editor and normalised), then
-    // loomora_editor_set_extension stores the normalised text.
-    private static unsafe int StoreJobs(nint editor, string text)
-    {
-        long size = Native.JobsValidate(text, editor, null, 0, out nint report);
-        if (report != 0)
-            Native.ReportFree(report);
-        if (size < 0)
-            return (int)size;
-
-        var normalised = new byte[size];
-        long written;
-        fixed (byte* buffer = normalised)
-        {
-            written = Native.JobsValidate(text, editor, buffer, (nuint)normalised.Length, out report);
-        }
-        if (report != 0)
-            Native.ReportFree(report);
-        if (written != size)
-            return written < 0 ? (int)written : Native.ErrInvalid;
-
-        fixed (byte* pointer = normalised)
-        {
-            return Native.EditorSetExtension(editor, JobsEntry, pointer, (nuint)normalised.Length);
-        }
+        JobsCheck check = await Session.CheckJobsAsync(jobs.ToJsonString());
+        if (!check.Succeeded || check.Normalised == null)
+            return SessionResult.Fail(Native.ErrInvalidItem, check.Message, NothingImported);
+        return await Session.SetEntryAsync(JobsEntry, check.Normalised);
     }
 
     // A copy of the jobs entry whose images are the pictures in `pictures` only: the entry of a removed picture
