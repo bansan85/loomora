@@ -15,6 +15,12 @@
 // "images" array of the step, in the order of the import, and each field that differs is named in the
 // failure) and "same-bytes" (the file still has the bytes and the modification time of its fixture). Without
 // "check" the file must exist.
+//
+// expect_progress looks at the progress records in the private application data folder (the "progress"
+// subfolder of the run's application data, not the work directory): every file there is a record
+// `progress-*.json` that parses as a progress record (no temporary or partial file beside it), and, with "step",
+// there is exactly one record and it holds that step. It reads again until the timeout, because a save runs on a
+// worker thread after the click that asked for it.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -48,7 +54,7 @@ internal sealed class UiTestFiles
     }
 
     internal bool Handles(string kind) =>
-        kind is "lock" or "unlock" or "expect_file" or "expect_no_file";
+        kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_progress";
 
     // The path of a step: relative to the work directory.
     private string Resolve(string path) => Path.GetFullPath(Path.Combine(_work, path));
@@ -114,6 +120,9 @@ internal sealed class UiTestFiles
                 case "expect_no_file":
                     ExpectNoFile(step.GetProperty("expect_no_file").GetString()!, label);
                     break;
+                case "expect_progress":
+                    ExpectProgress(step, label);
+                    break;
                 default:
                     ExpectFile(step, label);
                     break;
@@ -175,6 +184,75 @@ internal sealed class UiTestFiles
             _lines.Pass(_scenario, label, "no file matches " + pattern);
         else
             _lines.FailExpected(_scenario, label, pattern, "no matching file", string.Join(", ", found));
+    }
+
+    // The progress records of the run: "" when the folder holds only whole records (and, with "step", one record
+    // that has the step), else what is wrong. `step` is -1 when the step does not matter.
+    private static string ProgressProblem(string folder, long step, out string summary)
+    {
+        summary = string.Empty;
+        if (!Directory.Exists(folder))
+            return "no progress folder in the application data";
+        var steps = new List<long>();
+        foreach (string file in Directory.EnumerateFileSystemEntries(folder))
+        {
+            string name = Path.GetFileName(file);
+            if (!name.StartsWith("progress-", StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal) ||
+                !File.Exists(file))
+                return "the file " + name + " is not a progress record (a temporary or partial file is left)";
+            try
+            {
+                using JsonDocument record = JsonDocument.Parse(File.ReadAllBytes(file));
+                JsonElement root = record.RootElement;
+                if (root.ValueKind != JsonValueKind.Object ||
+                    !root.TryGetProperty("version", out JsonElement version) || version.ValueKind != JsonValueKind.Number ||
+                    !root.TryGetProperty("project_id", out JsonElement project) || project.ValueKind != JsonValueKind.String ||
+                    !root.TryGetProperty("result_id", out JsonElement result) || result.ValueKind != JsonValueKind.Number ||
+                    !root.TryGetProperty("step", out JsonElement stepElement) || !stepElement.TryGetInt64(out long read) ||
+                    !root.TryGetProperty("bookmarks", out JsonElement marks) || marks.ValueKind != JsonValueKind.Array ||
+                    !root.TryGetProperty("updated_at", out JsonElement updated) || updated.ValueKind != JsonValueKind.String)
+                    return "the record " + name + " does not have the members of a progress record";
+                steps.Add(read);
+            }
+            catch (JsonException e)
+            {
+                return "the record " + name + " does not parse: " + e.Message;
+            }
+            catch (IOException e)
+            {
+                return "the record " + name + " cannot be read: " + e.Message;
+            }
+        }
+        summary = steps.Count + " record(s), step " + string.Join(", ", steps);
+        if (steps.Count == 0)
+            return "no progress record in the progress folder";
+        if (step >= 0 && (steps.Count != 1 || steps[0] != step))
+            return "expected one record at step " + step + ", read " + summary;
+        return string.Empty;
+    }
+
+    private void ExpectProgress(JsonElement step, string label)
+    {
+        long wanted = step.TryGetProperty("step", out JsonElement stepElement) && stepElement.TryGetInt64(out long given)
+            ? given
+            : -1;
+        int timeout = ScenarioRunner.TimeoutOf(step, ScenarioRunner.DefaultTimeoutMs);
+        string folder = Path.Combine(UiTestMode.ApplicationDataFolder(), "progress");
+        DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
+        string problem;
+        string summary;
+        while (true)
+        {
+            problem = ProgressProblem(folder, wanted, out summary);
+            if (problem.Length == 0 || DateTime.UtcNow >= end)
+                break;
+            System.Threading.Thread.Sleep(100);
+        }
+        if (problem.Length == 0)
+            _lines.Pass(_scenario, label, "the progress folder holds whole records only (" + summary + ")");
+        else
+            _lines.FailExpected(_scenario, label, "progress", "whole progress records" +
+                                (wanted >= 0 ? " at step " + wanted : string.Empty), problem);
     }
 
     private void ExpectFile(JsonElement step, string label)
