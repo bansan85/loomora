@@ -41,7 +41,7 @@ internal sealed partial class ScenarioRunner
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
         "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
-        "timer", "timer_stop", "heartbeat",
+        "timer", "timer_stop", "heartbeat", "second_window", "expect_progress",
         "expect_named", "expect_live", "expect_announced", "expect_tab_order"
     };
 
@@ -276,7 +276,7 @@ internal sealed partial class ScenarioRunner
                 case "heartbeat":
                     HeartbeatStep(step, label);
                     break;
-                default: // lock, unlock, expect_file, expect_no_file
+                default: // lock, unlock, expect_file, expect_no_file, expect_progress, second_window
                     await HostAsync(index, label);
                     break;
             }
