@@ -998,6 +998,14 @@ def gen_open_valid(cases):
     return count, dumps_scenario("open-valid", desc, assumptions, files, steps)
 
 
+def expected_code(meta):
+    """The text the error list must hold: the code of the contract table, or the family prefix ("schema.") when the
+    contract does not name the sub-code (corpus.json `contract_code` is false), as tools/check_cli_validate.py reads it."""
+    if meta.get("contract_code"):
+        return meta["code"]
+    return (meta.get("family") or meta["code"].split(".")[0]) + "."
+
+
 def gen_open_invalid(cases):
     files = [CURRENT]
     steps = open_steps(CURRENT)
@@ -1015,7 +1023,7 @@ def gen_open_invalid(cases):
         steps += [{"go": "shell.nav-project"},
                   {"pick": path},
                   {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
-                  {"expect": "project.errors-list", "contains": meta["code"], "timeout_ms": OPEN_MS},
+                  {"expect": "project.errors-list", "contains": expected_code(meta), "timeout_ms": OPEN_MS},
                   {"expect": "project.title-box", "value": CURRENT_TITLE},
                   {"expect_file": path, "check": "same-bytes"},
                   {"invoke": "project.close-report-button"}]
@@ -1024,7 +1032,7 @@ def gen_open_invalid(cases):
     assumptions = [
         "the files are fixtures written by python tools/gen_ui_scenarios.py --fixtures into tests/ui/fixtures/corpus/ (not committed)",
         "the current project is " + CURRENT + " (title " + CURRENT_TITLE + ", not edited, so no unsaved-changes prompt); after each refused file the title is read back unchanged",
-        "the code expected for a file is the code of the corpus index (tools/gen_invalid_corpus.py); the sub-codes of the zip, manifest, schema, seq and mesh families are written in the report as the backend names them",
+        "the code expected for a file is the code of the corpus index (tools/gen_invalid_corpus.py) when the contract names it (contract_code); otherwise only its family prefix is expected (for example schema.), because the sub-codes of the zip, manifest, schema, seq and mesh families are written in the report as the backend names them (the rule of tools/check_cli_validate.py)",
         "contains on a list id compares a part of the rows' texts joined by line breaks (the contract states it for an InfoBar message: the same step is read on the report lists, whose rows are texts that carry the issue code)",
         "close-report clears the report so that a code left by the previous file cannot satisfy the next check",
         "same-bytes: a refused file is left as it was (bytes and modification time)",
