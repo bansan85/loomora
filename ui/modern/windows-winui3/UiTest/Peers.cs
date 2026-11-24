@@ -179,10 +179,13 @@ internal static class Peers
     internal static async Task SelectByNameAsync(FrameworkElement container, string itemName)
     {
         AutomationPeer peer = EnabledPeer(container);
+        // A list whose rows open what they show when clicked (IsItemClickEnabled) is driven by the click of the row,
+        // as a person does: a selection of the row that is already selected would change nothing and open nothing.
+        bool click = container is ListViewBase { IsItemClickEnabled: true };
         IExpandCollapseProvider? expander = null;
         try
         {
-            Action? item = FindItem(peer, itemName);
+            Action? item = FindItem(peer, itemName, click);
             if (item == null && Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse) is { } expandable)
             {
                 expander = expandable;
@@ -190,14 +193,14 @@ internal static class Peers
                 for (int i = 0; i < 40 && item == null; i++)
                 {
                     await Task.Delay(50);
-                    item = FindItem(peer, itemName);
+                    item = FindItem(peer, itemName, click);
                 }
             }
             // A list is refilled a moment after the page that edits its items saved one: wait for the row.
             for (int i = 0; i < 40 && item == null && expander == null; i++)
             {
                 await Task.Delay(50);
-                item = FindItem(peer, itemName);
+                item = FindItem(peer, itemName, click);
             }
             if (item == null)
                 throw new PeerException("no item named \"" + itemName + "\" (items: " + ItemNames(peer) + ")");
@@ -224,7 +227,7 @@ internal static class Peers
     // The choice of the item peer named `itemName` among the children of the container peer (a combo box lists
     // them once it is expanded): its selection peer, or, for a row of a list that opens what it shows when clicked
     // (a ListView with SelectionMode None and ItemClick, so no selection peer), its invoke peer.
-    private static Action? FindItem(AutomationPeer container, string itemName)
+    private static Action? FindItem(AutomationPeer container, string itemName, bool click)
     {
         IList<AutomationPeer>? children = container.GetChildren();
         if (children != null)
@@ -233,6 +236,8 @@ internal static class Peers
             {
                 if (child.GetName() != itemName)
                     continue;
+                if (click && Pattern<IInvokeProvider>(child, PatternInterface.Invoke) is { } clicked)
+                    return clicked.Invoke;
                 if (Pattern<ISelectionItemProvider>(child, PatternInterface.SelectionItem) is { } item)
                     return item.Select;
                 if (Pattern<IInvokeProvider>(child, PatternInterface.Invoke) is { } row)
@@ -290,6 +295,14 @@ internal static class Peers
                 }
             }
             return string.Empty;
+        }
+        // A group (a StackPanel with an automation id, such as the list of the dependents dialog) is read as the
+        // texts of its children, one space between them; its accessible name is read when it shows no text.
+        if (element is Panel)
+        {
+            List<string> texts = Texts(element);
+            if (texts.Count != 0)
+                return string.Join(" ", texts);
         }
         return peer.GetName();
     }

@@ -534,6 +534,10 @@ internal sealed partial class ScenarioRunner
             return;
         }
         Peers.Invoke(element);
+        // A button of a dialog (its template parts) closes the dialog, which takes a moment to finish closing, as
+        // after an `answer`: the next step waits for it (SettleAnswersAsync).
+        if (element is Button { Name: "PrimaryButton" or "SecondaryButton" or "CloseButton" })
+            _lastAnswer = DateTime.UtcNow;
         await IdleAsync();
         _lines.Pass(Name, label, "invoked " + id);
     }
