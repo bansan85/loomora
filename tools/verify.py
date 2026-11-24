@@ -1,74 +1,91 @@
 #!/usr/bin/env python
-"""Cheap, standard verification of a Loomora branch: one line per check, logs on disk.
+"""Cheap, standard verification of a Loomora branch: named checks, one line each, logs on disk.
 
 Usage:
-  python tools/verify.py [quick|full|ui-full] [--only NAME[,NAME]] [--variants] [--list]
-                         [--build-dir DIR] [--jobs N] [--wsl-distro NAME]
+  python tools/verify.py [quick|all|full|ui-full]      run a mode (default: quick)
+  python tools/verify.py CHECK                         run one check alone (names: --list)
+  python tools/verify.py --changed [--base REF]        run the checks that cover the changed paths (with --list: only
+                                                       print the mapping)
+  python tools/verify.py --list                        print every check and where it runs, run nothing
+                         [--only NAME[,NAME]] [--variants] [--build-dir DIR] [--jobs N] [--wsl-distro NAME]
 
-quick (default)  builds what exists for this host, then runs ctest, tools/run_vectors.py for
-                 the UIs built here, tools/run_vectors.py --validate-project and --roundtrip-project on
-                 the same UIs (the line of each project mode against `loomora validate --quiet`, on the
-                 loomora_refgen references, the valid-* files of the corpus, one invalid file and a
-                 missing path; the round trip only when the backend has its export, see step_ui_project),
-                 the spec 004 battery (see step_field_matrix, step_ui_double, step_ui_test): `field matrix` (the
-                 Catch2 tests of the quickstart regex, tools/gen_field_matrix.py --check-values and
-                 --check-schemas), `ui double` (tools/check_ui_double.py: the default build holds no test double)
-                 and `ui test windows modern <scenario>` (tools/run_ui_tests.py on a11y-names,
-                 usual-project-timing and roundtrip-matrix; about 3 minutes; needs an interactive Windows desktop,
-                 else each line is a SKIP with its reason and is never counted as a pass; a failed line names the
-                 failing steps and the item kind and field of the FAIL lines),
-                 tools/check_cli_validate.py (the host command `loomora validate` on the
-                 references and the corpus), tools/check_std.py, tools/check_ui_logic.py (self-test, then the search of
-                 ui/ for a greeting built outside the backend), tools/validate_records.py and the self-tests
-                 of tools/diff_verdicts.py and tools/run_vectors.py.
-                 Linux / WSL: core + the Linux UIs the top-level CMake offers, default variant
-                 only (the UIs run on a private Xvfb display when Xvfb is installed, else on the
-                 inherited display). Windows host: the clang + Ninja build of core and the Win32
-                 UI (as CMakePresets.json), run_vectors on that executable. No screenshot, no GUI
-                 driving, no sanitizer, no variant build.
-full             quick, plus the graphical checks (Linux, under a private Xvfb display that is
+Every check has a name (`--list`), prints ONE line (PASS, FAIL or SKIP, with its time; a SKIP gives its reason, is
+never counted as a pass and says what to do), and can be run alone: `python tools/verify.py ui-logic`. Every run ends
+with `<mode>: N passed, N failed[, N skipped] in T s`.
+
+quick (default)  a smoke set, a few seconds to about one minute, a global sanity check and not an exhaustive test:
+                 build (core and the UI of the host, incremental), format-files, run-vectors-legacy (the Win32 UI on
+                 Windows, the Xlib UI on Linux), ui-project (the project modes of the UIs built here), ui-logic and
+                 field-matrix (tools/gen_field_matrix.py --check-values and --check-schemas). Nothing that drives the
+                 desktop and nothing that runs a long Catch2 or vector suite is in quick.
+all              quick plus the other checks: ctest (the whole backend), readonly, run-vectors-modern (the WinUI 3
+                 published folder on Windows, gtkmm on Linux), cli-validate, corpus-validator, field-matrix-tests (the
+                 Catch2 tests of the quickstart regex of spec 004), std, records, diff-verdicts, run-vectors-selftest,
+                 ui-double, and the UI scenarios ui-test-usual-project-timing, ui-test-a11y-names and
+                 ui-test-roundtrip-matrix (they need an interactive Windows desktop and the build of `python
+                 tools/build.py windows modern`, which verify.py never makes unless build-windows-modern is asked).
+full             all plus the graphical checks (Linux, under a private Xvfb display that is
                  never WSLg's :0): each UI shows a mixed Unicode text and a 1,000-character text,
                  ONE screenshot per UI and scenario, and the Xlib harness under ASan and UBSan.
                  On a Windows host it also relays `full` to WSL. Missing Xvfb: prints the apt line
                  and exits 2.
-
 ui-full          ONLY the long UI scenarios of spec 004, on a Windows host with an interactive desktop (over an
-                 hour): `ui test windows modern large-project` (--timeout 1800) and `ui test windows modern
-                 lossy-double`, which first builds the test-double build (python tools/build.py windows modern
-                 --ui-test-double) and runs the scenario with --double-exe build/windows-modern-testdouble/
-                 net10-x64/Loomora.WinUI.exe. It does not build or run anything else; run `python tools/build.py
-                 windows modern` first. Headless host: SKIP lines with the reason.
+                 hour): ui-test-large-project (--timeout 1800) and ui-test-lossy-double, which first builds the
+                 test-double build (python tools/build.py windows modern --ui-test-double) and runs the scenario with
+                 --double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe. It does not build or run
+                 anything else; run `python tools/build.py windows modern` first. Headless host: SKIP lines.
+
+`all`, `full` and `ui-full` are run only when the owner asks for them; quick is the only default.
+
+CHECK            one check by its name, whatever its mode: also the checks that no mode runs, namely
+                 build-windows-modern (python tools/build.py windows modern, minutes) and ui-test-<scenario> for every
+                 scenario of tests/ui/scenarios/ that no mode runs. Linux / WSL: the build is core + the Linux UIs the
+                 top-level CMake offers, default variant only. Windows host: the clang + Ninja build of core and the
+                 Win32 UI (as CMakePresets.json).
+
+--only NAME,...  limit the checks of the mode; a NAME is a check name, a kind (build, ctest, vectors, std,
+                 ui-logic, records, diff, screenshots, sanitizer, variants, wsl, corpus, validator, format,
+                 format-files, readonly, cli, ui-project, field-matrix, ui-double, ui-test), a UI (legacy, modern)
+                 or a variant id (gtk-floor, gtk4, i686, xlib-corefont); the checks matching any NAME run. In quick,
+                 --only also reaches the checks of `all` (`quick --only ctest` runs ctest).
+
+--changed        reads `git diff --name-only` (committed and tracked changes, staged ones included, not untracked files)
+                 of the working tree against the base, maps each path to the checks that cover it with the table
+                 CHANGE_MAP of this file (plus the XAML pages of the WinUI 3 UI: the scenario that uses the most
+                 control ids of the page, see page_scenario), prints which paths it mapped and to which checks and which
+                 paths it did not map, then runs only those checks. A path with no check runs nothing and says so: it is
+                 never a pass. Exit status 3 when no check ran because nothing is mapped.
+--base REF       the base of --changed (default: the merge base of HEAD and feat/winui3-functional-ui).
+--variants       also build / run the non-default variants (Linux: GTK 3.10 floor, GTK 4, i686
+                 Xlib, Xlib core-font run), in any mode. Only on request or when the files
+                 of that variant change.
+--build-dir DIR  default $HOME/loomora-build/verify-<hash of the repository path>: one per
+                 worktree, reused between runs (incremental). Logs are in DIR/logs.
+--jobs N         parallelism of the build and of the vectors (default: CPU count).
 
 WHEN TO USE full: ONLY when a change touches the graphics: a new graphical component, a new
 graphics platform or toolkit, new font / Unicode / emoji / non-ASCII rendering support, or a
 change of how text is drawn. Never to "check that it still works": that is quick (the probe
-line, the vectors, ctest and validate_records are the functional proof).
+line and the vectors are the functional proof), or `--changed`.
 
 Screenshots are written under the build directory and are CANDIDATES, not committed: never copy
 them into the repository; asking the owner first is required before any image goes into
 docs/implementation (see CLAUDE.md).
 
---only NAME,...  limit the checks; a NAME is a kind (build, ctest, vectors, std, ui-logic, records, diff,
-                 screenshots, sanitizer, variants, wsl, corpus, validator, format, format-files, readonly, cli, ui-project,
-                 field-matrix, ui-double, ui-test) or a UI (legacy, modern) or a variant id
-                 (gtk-floor, gtk4, i686, xlib-corefont); the checks matching any NAME run.
---variants       also build / run the non-default variants (Linux: GTK 3.10 floor, GTK 4, i686
-                 Xlib, Xlib core-font run), in quick or full. Only on request or when the files
-                 of that variant change.
---list           print the checks of this host and mode, run nothing.
---build-dir DIR  default $HOME/loomora-build/verify-<hash of the repository path>: one per
-                 worktree, reused between runs (incremental). Logs are in DIR/logs.
---jobs N         parallelism of the build and of the vectors (default: CPU count).
+UI runs are one at a time: never start a UI check while another UI run or verify.py is active on the machine.
 
 Exit status: 0 all checks passed (skipped ones do not count), 1 a check failed, 2 a tool that
-full needs is missing or a usage error. Python 3.8+, standard library only. Docker, the
+full needs is missing or a usage error, 3 --changed ran nothing. Python 3.8+, standard library only. Docker, the
 VirtualBox VM and Windows runs through it are separate explicit commands, never started here.
 """
 import argparse
 import atexit
+import collections
 import ctypes
 import ctypes.util
+import fnmatch
 import hashlib
+import json
 import os
 import platform
 import re
@@ -100,13 +117,25 @@ SCENARIOS = (
     ("long", (u"Zoé 日本語 " * 143)[:1000]),
 )
 TAIL_LINES = 15
+MODES = ("quick", "all", "full", "ui-full")
+# The tiers of the checks (what runs where): the tiers each mode runs.
+MODE_TIERS = {"quick": ("quick",), "all": ("quick", "all"), "full": ("quick", "all", "full"), "ui-full": ("long",)}
+TIER_WHERE = {"quick": "quick, all, full", "all": "all, full", "full": "full", "long": "ui-full",
+              "variant": "--variants", "manual": "by name or --changed"}
+CHANGED_BASE = "feat/winui3-functional-ui"  # --changed compares with the merge base of HEAD and this branch
+# Check(id, label, tier, names, desc, fn, uses_build): the id is the name of `verify.py <id>`, the label starts the line
+# the check prints, `names` are the names --only accepts (the id included), `uses_build` tells that the check runs a
+# binary of the default build.
+Check = collections.namedtuple("Check", "id label tier names desc fn uses_build")
 
 
 # ---- state and reporting -----------------------------------------------------------------------
 
 class Ctx(object):
     def __init__(self, args):
-        self.mode = args.mode
+        self.mode = args.target if args.target in MODES else "all"
+        self.label = "changed" if args.changed else args.target
+        self.ids = None       # a check name (verify.py CHECK) or the checks of --changed: the ids to run, in any mode
         self.only = set(args.only.split(",")) if args.only else None
         self.variants = args.variants
         self.jobs = args.jobs
@@ -118,6 +147,7 @@ class Ctx(object):
         self.exes = {}        # ui -> executable of the default build
         self.shots = []       # screenshot candidates
         self.step_start = 0.0
+        self.started = time.time()
 
     def log(self, name):
         path = self.build_dir / "logs" / (re.sub(r"[^A-Za-z0-9_.-]+", "-", name) + ".log")
@@ -131,7 +161,7 @@ class Ctx(object):
 
     def fail(self, name, detail, log=None):
         self.failed += 1
-        print("FAIL %s: %s%s" % (name, detail, " (log: %s)" % log if log else ""))
+        print("FAIL %s: %s%s (%.1fs)" % (name, detail, " (log: %s)" % log if log else "", time.time() - self.step_start))
         if log and Path(log).is_file():
             lines = Path(log).read_text(encoding="utf-8", errors="replace").splitlines()
             for line in lines[-TAIL_LINES:]:
@@ -139,10 +169,7 @@ class Ctx(object):
 
     def skip(self, name, why):
         self.skipped += 1
-        print("SKIP %s: %s" % (name, why))
-
-    def selected(self, names):
-        return self.only is None or bool(self.only & set(names))
+        print("SKIP %s: %s (%.1fs)" % (name, why, time.time() - self.step_start))
 
 
 def run_logged_echo(f, cmd, cwd, env, timeout, echo):
@@ -484,7 +511,9 @@ def step_vectors_winui(ctx):
     """Windows Modern UI (WinUI 3): runs the published folder that `python tools/build.py windows
     modern` left (the build needs the .NET SDK, NuGet and Visual Studio, so verify does not make it)."""
     exe = ROOT / "build" / "windows-modern" / "net10-x64" / "Loomora.WinUI.exe"
-    run_vectors(ctx, "modern", exe if exe.is_file() else None, "")
+    if not exe.is_file():
+        return ctx.skip("run_vectors windows modern", "%s does not exist (%s)" % (exe, WINUI_HINT))
+    run_vectors(ctx, "modern", exe, "")
 
 
 def step_screenshots(ctx, ui):
@@ -711,8 +740,13 @@ def step_readonly(ctx):
 # (`loomora_tests`, Catch2), so the regex cannot select them by ctest name: each alternative is a Catch2 tag of the
 # test program, which runs the tests carrying any of them.
 FIELD_MATRIX_REGEX = "field_matrix|jobs|shape|image_ops|nails_io|exports|workshop|header|capi"
-QUICK_UI_SCENARIOS = (("a11y-names", 600), ("usual-project-timing", 600), ("roundtrip-matrix", 1500))
-LONG_UI_SCENARIOS = (("large-project", 1800),)  # scenario, seconds allowed to one run of the program
+SCENARIOS_DIR = ROOT / "tests" / "ui" / "scenarios"
+SCENARIO_TIMEOUT = {"a11y-names": 600, "usual-project-timing": 600, "roundtrip-matrix": 1500, "large-project": 1800}
+DEFAULT_SCENARIO_TIMEOUT = 600  # seconds allowed to one run of the program, for the scenarios not named above
+LONG_SCENARIOS = ("large-project", "lossy-double")  # ui-full
+ALL_SCENARIOS = ("usual-project-timing", "a11y-names", "roundtrip-matrix")  # all
+WINUI_EXE = ROOT / "build" / "windows-modern" / "net10-x64" / "Loomora.WinUI.exe"
+WINUI_HINT = "python tools/build.py windows modern builds it; verify.py never does"
 DOUBLE_EXE = ROOT / "build" / "windows-modern-testdouble" / "net10-x64" / "Loomora.WinUI.exe"
 UI_LABEL = "ui test windows modern"
 MAX_NAMED = 8  # items named in a failing line; the rest is counted
@@ -748,15 +782,28 @@ def catch_failures(text):
 
 
 def step_field_matrix(ctx):
-    """T102: the field matrix of the backend (Catch2 tests of the quickstart regex, run from the default build),
-    then tools/gen_field_matrix.py --check-values (tests/ui/matrix-values.json is current) and --check-schemas
-    (every schema field has a matrix value). One line; a failing line names the test case or the field."""
+    """T102, fast part (quick): tools/gen_field_matrix.py --check-values (tests/ui/matrix-values.json is current) and
+    --check-schemas (every schema field has a matrix value). One line; a failing line names the field."""
     name = "field matrix"
     log = ctx.log("field-matrix")
     if not common.docs_present():  # the schemas of the archived spec 002 live in the docs submodule
         run_logged(log, ["git", "-c", "protocol.file.allow=always", "submodule", "update", "--init", "docs/implementation"], cwd=ROOT)
     if not common.docs_present():
         return ctx.skip(name, common.docs_missing_message("the schemas of the matrix are missing"))
+    for flag in ("--check-values", "--check-schemas"):
+        out = ctx.log("field-matrix" + flag)
+        rc2, _ = run_logged(out, [sys.executable, ROOT / "tools" / "gen_field_matrix.py", flag])
+        if rc2 != 0:
+            body = [x for x in log_text(out).splitlines() if x.strip() and not x.startswith("$ ")]
+            return ctx.fail(name, "gen_field_matrix.py %s status %d: %s" % (flag, rc2, short(" | ".join(body[:MAX_NAMED]), 600)), out)
+    ctx.ok(name, "gen_field_matrix --check-values and --check-schemas")
+
+
+def step_field_matrix_tests(ctx):
+    """T102, slow part (all): the field matrix of the backend, the Catch2 tests of the quickstart regex run from the
+    default build. One line; a failing line names the test case."""
+    name = "field matrix tests"
+    log = ctx.log("field-matrix-tests")
     exe = find_exe(ctx.build_dir / "default", "loomora_tests.exe" if IS_WINDOWS else "loomora_tests")
     if exe is None:
         return ctx.skip(name, "loomora_tests is not built on this host (Catch2 submodule missing?)")
@@ -777,14 +824,7 @@ def step_field_matrix(ctx):
             len(failures), FIELD_MATRIX_REGEX, who or "none named, status %d" % rc), log)
     cases, assertions = (m.group(2), m.group(1)) if m else (expected.group(1), expected.group(4))
     cases += " test cases" + ("" if m else ", %s failed as expected" % expected.group(3))
-    for flag in ("--check-values", "--check-schemas"):
-        out = ctx.log("field-matrix" + flag)
-        rc2, _ = run_logged(out, [sys.executable, ROOT / "tools" / "gen_field_matrix.py", flag])
-        if rc2 != 0:
-            body = [x for x in log_text(out).splitlines() if x.strip() and not x.startswith("$ ")]
-            return ctx.fail(name, "gen_field_matrix.py %s status %d: %s" % (flag, rc2, short(" | ".join(body[:MAX_NAMED]), 600)), out)
-    ctx.ok(name, "%s (%s assertions) of the tags %s, gen_field_matrix --check-values and --check-schemas" % (
-        cases, assertions, FIELD_MATRIX_REGEX))
+    ctx.ok(name, "%s (%s assertions) of the tags %s" % (cases, assertions, FIELD_MATRIX_REGEX))
 
 
 def step_ui_double(ctx):
@@ -839,6 +879,8 @@ def run_ui_scenario(ctx, scenario, timeout, extra=()):
     name = "%s %s" % (UI_LABEL, scenario)
     if not IS_WINDOWS:
         return ctx.skip(name, "the WinUI 3 UI runs on a Windows host only")
+    if scenario != "lossy-double" and not WINUI_EXE.is_file():  # never build the UI here: a build takes minutes
+        return ctx.skip(name, "%s does not exist (%s)" % (WINUI_EXE, WINUI_HINT))
     log = ctx.log(name)
     outer = timeout * 40 + 900 if scenario == "lossy-double" else timeout + 900  # the runner ends its own runs
     rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "run_ui_tests.py", scenario, "--timeout", timeout] + list(extra),
@@ -862,15 +904,12 @@ def run_ui_scenario(ctx, scenario, timeout, extra=()):
     ctx.ok(name, "%d check line(s) passed" % len([x for x in result if x.startswith("PASS ")]))
 
 
-def step_ui_test(ctx):
-    for scenario, timeout in QUICK_UI_SCENARIOS:
-        run_ui_scenario(ctx, scenario, timeout)
+def step_ui_scenario(ctx, scenario):
+    run_ui_scenario(ctx, scenario, SCENARIO_TIMEOUT.get(scenario, DEFAULT_SCENARIO_TIMEOUT))
 
 
-def step_ui_full(ctx):
-    """ui-full: the long scenarios. large-project; lossy-double on the test-double build, which is built first."""
-    for scenario, timeout in LONG_UI_SCENARIOS:
-        run_ui_scenario(ctx, scenario, timeout)
+def step_ui_lossy_double(ctx):
+    """ui-test-lossy-double: on the test-double build, which is built first."""
     ctx.step_start = time.time()
     name = "%s lossy-double" % UI_LABEL
     if not IS_WINDOWS:
@@ -880,56 +919,206 @@ def step_ui_full(ctx):
     if rc != 0:
         return ctx.fail(name, "python tools/build.py windows modern --ui-test-double failed (status %d)" % rc, log)
     run_ui_scenario(ctx, "lossy-double", 1500, ["--double-exe", DOUBLE_EXE])
+
+
+def step_build_windows_modern(ctx):
+    """build-windows-modern: python tools/build.py windows modern (needs the .NET SDK, NuGet and Visual Studio; minutes).
+    No mode runs it; it is named, or mapped by --changed."""
+    name = "build windows modern"
+    if not IS_WINDOWS:
+        return ctx.skip(name, "the WinUI 3 UI is built on a Windows host only")
+    log = ctx.log("build-windows-modern")
+    rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "build.py", "windows", "modern"], timeout=3600)
+    ctx.ok(name, str(WINUI_EXE)) if rc == 0 else ctx.fail(name, "python tools/build.py windows modern failed (status %d)" % rc, log)
+
+
+def scenario_names():
+    return sorted(p.stem for p in SCENARIOS_DIR.glob("*.json"))
 # ---- END spec 004 battery -------------------------------------------------------------------------------------
 
 
 # ---- plan and main -----------------------------------------------------------------------------
 
 def make_plan(ctx):
-    """[(label, names, description, function)] for this host and mode, filtered by --only."""
-    S = []
-    if ctx.mode == "ui-full":  # only the long UI scenarios; they use the published builds, not the default build
-        S.append(("ui test windows modern (long)", {"ui-test", "modern"}, "large-project, then lossy-double on the test-double build (builds it first)", step_ui_full, False))
-        return S
-    S.append(("build", {"build", "legacy", "modern"}, "configure and build core + the UIs of this host (default variant)", step_build, True))
-    S.append(("ctest", {"ctest"}, "ctest of the default build", step_ctest, True))
-    S.append(("format-files", {"format-files", "format"}, "loomora_refgen output checked by tools/check_loomora.py --canonical", step_format_files, True))
-    S.append(("readonly", {"readonly", "format"}, "tools/check_readonly.py (use mode writes nothing; replace under a reader)", step_readonly, True))
+    """The catalog of the checks of this host: [Check], in the order they run. Which ones a mode or `--changed` picks is
+    `select`."""
+    C = []
+
+    def add(cid, label, tier, names, desc, fn, uses_build):
+        C.append(Check(cid, label, tier, frozenset(names) | {cid}, desc, fn, uses_build))
+
+    add("build", "build", "quick", {"legacy", "modern"}, "configure and build core + the UIs of this host (default variant)", step_build, True)
+    add("ctest", "ctest", "all", (), "ctest of the default build (the whole backend, Catch2 included)", step_ctest, True)
+    add("format-files", "format-files", "quick", {"format"}, "loomora_refgen output checked by tools/check_loomora.py --canonical", step_format_files, True)
+    add("readonly", "readonly", "all", {"format"}, "tools/check_readonly.py (use mode writes nothing; replace under a reader)", step_readonly, True)
     if IS_WINDOWS:
-        S.append(("run_vectors windows legacy", {"vectors", "legacy"}, "tools/run_vectors.py on the Win32 executable", lambda c: step_vectors(c, "legacy"), True))
-        S.append(("run_vectors windows modern", {"vectors", "modern"}, "tools/run_vectors.py on the WinUI 3 build of tools/build.py windows modern (skipped when not built)", step_vectors_winui, True))
+        add("run-vectors-legacy", "run_vectors windows legacy", "quick", {"vectors", "legacy"}, "tools/run_vectors.py on the Win32 executable", lambda c: step_vectors(c, "legacy"), True)
+        add("run-vectors-modern", "run_vectors windows modern", "all", {"vectors", "modern"}, "tools/run_vectors.py on the WinUI 3 build of tools/build.py windows modern (skipped when not built)", step_vectors_winui, True)
+    else:
+        for ui, tier in (("legacy", "quick"), ("modern", "all")):
+            add("run-vectors-" + ui, "run_vectors linux " + ui, tier, {"vectors", ui}, "tools/run_vectors.py on the Linux %s UI" % ui, (lambda u: lambda c: step_vectors(c, u))(ui), True)
+    add("cli-validate", "cli validate", "all", {"cli"}, "tools/check_cli_validate.py on the host command (valid references, corpus, options)", step_cli_validate, True)
+    add("ui-project", "ui project", "quick", {"legacy", "modern"}, "tools/run_vectors.py --validate-project / --roundtrip-project on the UIs of this host (references, valid corpus files, one invalid, one missing)", step_ui_project, True)
+    add("corpus-validator", "corpus+validator", "all", {"corpus", "validator"}, "corpus with truncations into the build dir, then the validator rows of loomora_tests", step_corpus_validator, True)
+    add("field-matrix", "field matrix", "quick", {"field-matrix", "modern"}, "gen_field_matrix.py --check-values and --check-schemas", step_field_matrix, False)
+    add("field-matrix-tests", "field matrix tests", "all", {"field-matrix", "modern"}, "Catch2 tests of the quickstart regex (the field matrix of the backend)", step_field_matrix_tests, True)
+    add("std", "std", "all", (), "tools/check_std.py (strict C++11 backend, clean C API)", step_std, False)
+    add("ui-logic", "ui-logic", "quick", (), "tools/check_ui_logic.py (no UI builds the greeting; self-test first)", step_ui_logic, False)
+    add("records", "records", "all", (), "tools/validate_records.py (fetches the docs submodule when missing)", step_records, False)
+    add("diff-verdicts", "diff_verdicts", "all", {"diff"}, "tools/diff_verdicts.py --self-test", step_diff, False)
+    add("run-vectors-selftest", "run_vectors_selftest", "all", {"vectors-selftest"}, "tools/run_vectors.py --self-test (platform id rules)", step_vectors_selftest, False)
+    add("ui-double", "ui double", "all", {"modern"}, "tools/check_ui_double.py (the default build holds no test double)", step_ui_double, False)
+    add("build-windows-modern", "build windows modern", "manual", {"modern"}, "python tools/build.py windows modern (minutes; no mode runs it)", step_build_windows_modern, False)
+    known = set(ALL_SCENARIOS) | set(LONG_SCENARIOS)
+    for sc in ALL_SCENARIOS:
+        add("ui-test-" + sc, "ui test windows modern " + sc, "all", {"ui-test", "modern"}, "tools/run_ui_tests.py %s (Windows desktop and the build of tools/build.py windows modern; SKIP with its reason otherwise)" % sc, (lambda n: lambda c: step_ui_scenario(c, n))(sc), False)
+    add("ui-test-large-project", "ui test windows modern large-project", "long", {"ui-test", "modern"}, "tools/run_ui_tests.py large-project (--timeout 1800)", lambda c: step_ui_scenario(c, "large-project"), False)
+    add("ui-test-lossy-double", "ui test windows modern lossy-double", "long", {"ui-test", "modern"}, "tools/run_ui_tests.py lossy-double on the test-double build (built first)", step_ui_lossy_double, False)
+    for sc in scenario_names():
+        if sc not in known:  # the other scenarios of tests/ui/scenarios/: no mode runs them, a change of one does
+            add("ui-test-" + sc, "ui test windows modern " + sc, "manual", {"ui-test", "modern"}, "tools/run_ui_tests.py %s" % sc, (lambda n: lambda c: step_ui_scenario(c, n))(sc), False)
+    if not IS_WINDOWS:
+        for vid, ui, extra, hint in VARIANTS:
+            add("build-" + vid, "build " + vid, "variant", {"variants", vid, ui}, "variant build + vectors: " + vid,
+                (lambda a: lambda c: step_variant(c, *a))((vid, ui, extra, hint)), False)
+        add("run-vectors-xlib-corefont", "run_vectors xlib-corefont", "variant", {"variants", "xlib-corefont", "legacy"}, "Xlib UI with LOOMORA_XLIB_NO_XFT=1", step_corefont, True)
+    if IS_WINDOWS:
+        add("wsl-full", "wsl full", "full", {"wsl", "screenshots", "sanitizer"}, "relays `full` (screenshots, sanitizer) to WSL", step_wsl, False)
     else:
         for ui in UIS:
-            S.append(("run_vectors linux " + ui, {"vectors", ui}, "tools/run_vectors.py on the Linux %s UI" % ui, (lambda u: lambda c: step_vectors(c, u))(ui), True))
-    # BEGIN cli-validate
-    S.append(("cli validate", {"cli"}, "tools/check_cli_validate.py on the host command (valid references, corpus, options)", step_cli_validate, True))
-    # END cli-validate
-    # BEGIN ui-project
-    S.append(("ui project", {"ui-project", "legacy", "modern"}, "tools/run_vectors.py --validate-project / --roundtrip-project on the UIs of this host (references, valid corpus files, one invalid, one missing)", step_ui_project, True))
-    # END ui-project
-    S.append(("corpus+validator", {"corpus", "validator"}, "corpus with truncations into the build dir, then the validator rows of loomora_tests", step_corpus_validator, True))  # T075
-    S.append(("field matrix", {"field-matrix", "modern"}, "Catch2 tests of the quickstart regex + gen_field_matrix.py --check-values and --check-schemas", step_field_matrix, True))
-    S.append(("std", {"std"}, "tools/check_std.py (strict C++11 backend, clean C API)", step_std, False))
-    S.append(("ui-logic", {"ui-logic"}, "tools/check_ui_logic.py (no UI builds the greeting; self-test first)", step_ui_logic, False))
-    S.append(("records", {"records"}, "tools/validate_records.py (fetches the docs submodule when missing)", step_records, False))
-    S.append(("diff_verdicts", {"diff"}, "tools/diff_verdicts.py --self-test", step_diff, False))
-    S.append(("run_vectors_selftest", {"vectors-selftest"}, "tools/run_vectors.py --self-test (platform id rules)", step_vectors_selftest, False))
-    S.append(("ui double", {"ui-double", "modern"}, "tools/check_ui_double.py (the default build holds no test double)", step_ui_double, False))
-    S.append(("ui test windows modern", {"ui-test", "modern"}, "tools/run_ui_tests.py: a11y-names, usual-project-timing, roundtrip-matrix (Windows desktop; skipped with its reason on a headless host)", step_ui_test, False))
-    if ctx.variants or (ctx.only and ctx.only & ({"variants", "xlib-corefont"} | set(v[0] for v in VARIANTS))):
-        if not IS_WINDOWS:
-            for vid, ui, extra, hint in VARIANTS:
-                S.append(("build " + vid, {"variants", vid, ui}, "variant build + vectors: " + vid,
-                          (lambda a: lambda c: step_variant(c, *a))((vid, ui, extra, hint)), False))
-            S.append(("run_vectors xlib-corefont", {"variants", "xlib-corefont", "legacy"}, "Xlib UI with LOOMORA_XLIB_NO_XFT=1", step_corefont, True))
-    if ctx.mode == "full":
-        if IS_WINDOWS:
-            S.append(("wsl full", {"wsl", "screenshots", "sanitizer"}, "relays `full` (screenshots, sanitizer) to WSL", step_wsl, False))
+            add("screenshot-" + ui, "screenshot " + ui, "full", {"screenshots", ui}, "one screenshot per scenario (unicode, long) of the %s UI" % ui, (lambda u: lambda c: step_screenshots(c, u))(ui), True)
+        add("sanitizer", "sanitizer", "full", {"legacy"}, "Xlib harness under ASan + UBSan (copy under the build dir)", step_sanitizer, False)
+    return C
+
+
+VARIANT_NAMES = frozenset(("variants", "xlib-corefont") + tuple(v[0] for v in VARIANTS))
+
+
+def select(ctx, catalog):
+    """The checks to run: the ids of `verify.py CHECK` / --changed, else the tiers of the mode, limited by --only."""
+    if ctx.ids is not None:
+        return [c for c in catalog if c.id in ctx.ids]
+    tiers = set(MODE_TIERS[ctx.mode])
+    if ctx.mode == "quick" and ctx.only is not None:
+        tiers.add("all")  # --only names the checks wanted
+    if ctx.mode != "ui-full" and (ctx.variants or (ctx.only and ctx.only & VARIANT_NAMES)):
+        tiers.add("variant")
+    return [c for c in catalog if c.tier in tiers and (ctx.only is None or ctx.only & c.names)]
+
+
+# ---- --changed: the paths of a diff and the checks that cover them ---------------------------------------------------
+CORE_CHECKS = ("build", "ctest", "format-files", "readonly", "run-vectors-legacy", "ui-project")
+# (fnmatch pattern of the path, the checks that cover it); every matching row counts, `*` also matches `/`.
+CHANGE_MAP = (
+    ("core/*", CORE_CHECKS),
+    ("CMakeLists.txt", CORE_CHECKS),
+    ("cmake/*", CORE_CHECKS),
+    ("core/tests/format/*", ("corpus-validator", "cli-validate")),
+    ("tools/build.py", ("build",)),
+    ("tools/common.py", ("build", "records")),
+    ("tools/gen_field_matrix.py", ("field-matrix",)),
+    ("tests/ui/matrix-values.json", ("field-matrix", "field-matrix-tests")),
+    ("tools/gen_invalid_corpus.py", ("corpus-validator", "cli-validate", "ui-project")),
+    ("tools/check_cli_validate.py", ("cli-validate",)),
+    ("tools/check_loomora.py", ("format-files",)),
+    ("tools/gen_reference.py", ("format-files",)),
+    ("tools/loomora_pyfmt.py", ("format-files",)),
+    ("tools/check_readonly.py", ("readonly",)),
+    ("tools/check_std.py", ("std",)),
+    ("tools/check_ui_logic.py", ("ui-logic",)),
+    ("tools/check_ui_double.py", ("ui-double",)),
+    ("tools/validate_records.py", ("records",)),
+    ("tools/diff_verdicts.py", ("diff-verdicts",)),
+    ("tools/run_vectors.py", ("run-vectors-selftest", "run-vectors-legacy", "ui-project")),
+    ("tools/run_ui_tests.py", ("ui-test-usual-project-timing",)),
+    ("tools/gen_roundtrip_scenario.py", ("ui-test-roundtrip-matrix",)),
+    ("docs/implementation*", ("records", "diff-verdicts")),  # the submodule pointer and its files
+    ("ui/*", ("ui-logic",)),
+    ("ui/legacy/windows-win32/*", ("build", "run-vectors-legacy", "ui-project")),
+    ("ui/modern/windows-winui3/*", ("build-windows-modern", "ui-test-usual-project-timing")),
+)
+PAGE_PREFIX = {"ShapeConfigPanel": "shape", "ComputeNailsPage": "nails"}  # other pages: the lower-case name without Page
+
+
+def page_scenario(page):
+    """The scenario that uses the most control ids of a page of the WinUI 3 UI (an id of the page starts with its prefix
+    and a dot in the scenario files), the long scenarios aside; None when no scenario uses one."""
+    prefix = PAGE_PREFIX.get(page) or re.sub(r"Page$", "", page).lower()
+    best, count = None, 0
+    for sc in scenario_names():
+        if sc in LONG_SCENARIOS:
+            continue
+        n = (SCENARIOS_DIR / (sc + ".json")).read_text(encoding="utf-8", errors="replace").count('"%s.' % prefix)
+        if n > count:
+            best, count = sc, n
+    return best
+
+
+def map_path(path):
+    """([check ids], note) of one changed path."""
+    ids, note = [], ""
+    for pattern, checks in CHANGE_MAP:
+        if fnmatch.fnmatchcase(path, pattern):
+            ids += [c for c in checks if c not in ids]
+    m = re.match(r"ui/modern/windows-winui3/.*?(\w+(?:Page|Panel))\.xaml(?:\.cs)?$", path)
+    if m:
+        sc = page_scenario(m.group(1))
+        if sc:
+            ids.append("ui-test-" + sc)
+            note = "the page %s: scenario %s" % (m.group(1), sc)
         else:
-            for ui in UIS:
-                S.append(("screenshot " + ui, {"screenshots", ui}, "one screenshot per scenario (unicode, long) of the %s UI" % ui, (lambda u: lambda c: step_screenshots(c, u))(ui), True))
-            S.append(("sanitizer", {"sanitizer", "legacy"}, "Xlib harness under ASan + UBSan (copy under the build dir)", step_sanitizer, False))
-    return S
+            note = "no scenario uses the controls of %s" % m.group(1)
+    m = re.match(r"tests/ui/scenarios/([^/]+)\.json$", path)
+    if m:
+        if (SCENARIOS_DIR / (m.group(1) + ".json")).is_file():
+            ids.append("ui-test-" + m.group(1))
+        else:
+            note = "the scenario %s no longer exists" % m.group(1)
+    return ids, note
+
+
+def changed_paths(base):
+    """(merge base, [paths]) of `git diff --name-only` of the working tree against the merge base of HEAD and `base`;
+    None, message when git cannot tell."""
+    def git(*a):
+        r = subprocess.run(["git", "-c", "core.quotepath=off"] + list(a), cwd=str(ROOT), stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, universal_newlines=True, encoding="utf-8", errors="replace")
+        return r.returncode, r.stdout.strip(), r.stderr.strip()
+    rc, mb, err = git("merge-base", "HEAD", base)
+    if rc != 0:
+        return None, "cannot find the merge base of HEAD and %s: %s" % (base, err or "unknown ref")
+    rc, out, err = git("diff", "--name-only", "--no-renames", mb)
+    if rc != 0:
+        return None, "git diff failed: %s" % err
+    return mb, [x for x in out.splitlines() if x]
+
+
+def plan_changed(ctx, catalog, base):
+    """Print the mapping of the changed paths; sets ctx.ids. Returns an exit status, or None to go on."""
+    mb, paths = changed_paths(base or CHANGED_BASE)
+    if mb is None:
+        print("verify --changed: " + paths, file=sys.stderr)
+        return 2
+    print("changed: %d path(s) against %s (merge base of HEAD and %s)" % (len(paths), mb[:10], base or CHANGED_BASE))
+    available = set(c.id for c in catalog)
+    ids, unmapped = [], []
+    for path in paths:
+        got, note = map_path(path)
+        got = [g for g in got if g in available]
+        if got:
+            print("  %s -> %s%s" % (path, ", ".join(got), " (%s)" % note if note else ""))
+            ids += [g for g in got if g not in ids]
+        else:
+            print("  %s -> no check%s" % (path, " (%s)" % note if note else ""))
+            unmapped.append(path)
+    if unmapped:
+        print("changed: %d path(s) not mapped to any check, they ran nothing and are not a pass" % len(unmapped))
+    if not ids:
+        print("changed: no check covers these paths, nothing ran")
+        return 3
+    ctx.ids = set(ids)
+    print("changed: running %s" % ", ".join(c.id for c in catalog if c.id in ctx.ids))
+    return None
 
 
 def preflight_full():
@@ -968,8 +1157,11 @@ def main(argv=None):
     common.setup_utf8_output()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                  usage=argparse.SUPPRESS)
-    ap.add_argument("mode", nargs="?", choices=("quick", "full", "ui-full"), default="quick")
-    ap.add_argument("--only", help="comma-separated checks, UIs or variants to limit to")
+    ap.add_argument("target", nargs="?", default="quick", metavar="MODE|CHECK",
+                    help="quick (default), all, full, ui-full, or the name of one check (see --list)")
+    ap.add_argument("--only", help="comma-separated checks, kinds, UIs or variants to limit to")
+    ap.add_argument("--changed", action="store_true", help="run the checks that cover the paths changed against the base")
+    ap.add_argument("--base", help="the base of --changed (default: merge base of HEAD and %s)" % CHANGED_BASE)
     ap.add_argument("--variants", action="store_true", help="also build the non-default variants")
     ap.add_argument("--list", action="store_true", help="list the checks and exit")
     ap.add_argument("--build-dir", help="default $HOME/loomora-build/verify-<hash of the repository path>")
@@ -978,24 +1170,45 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     ctx = Ctx(args)
-    known = set(KINDS) | set(UIS) | set(v[0] for v in VARIANTS) | {"xlib-corefont"}
+    catalog = make_plan(ctx)
+    if args.base and not args.changed:
+        print("verify: --base needs --changed", file=sys.stderr)
+        return 2
+    if args.target not in MODES and not args.changed:
+        if args.target not in set(c.id for c in catalog):
+            print("verify: %r is not a mode (%s) nor a check of this host; see --list" % (args.target, ", ".join(MODES)), file=sys.stderr)
+            return 2
+        ctx.ids = {args.target}
+    elif args.changed and args.target != "quick":
+        print("verify: --changed takes no mode or check name", file=sys.stderr)
+        return 2
+    known = set(KINDS) | set(UIS) | VARIANT_NAMES | set(c.id for c in catalog)
     if ctx.only and not ctx.only <= known:
         print("verify: unknown name(s) %s; known: %s" % (", ".join(sorted(ctx.only - known)), ", ".join(sorted(known))), file=sys.stderr)
         return 2
-    plan = [s for s in make_plan(ctx) if ctx.selected(s[1])]
+    if args.list and args.changed:  # the mapping only, nothing runs
+        return plan_changed(ctx, catalog, args.base) or 0
     if args.list:
-        print("%s checks on this host (%s), build dir %s" % (ctx.mode, "Windows" if IS_WINDOWS else "Linux", ctx.build_dir))
-        for label, names, desc, _, _ in plan:
-            print("  %-28s %s  [%s]" % (label, desc, ",".join(sorted(names))))
+        print("checks on this host (%s), build dir %s" % ("Windows" if IS_WINDOWS else "Linux", ctx.build_dir))
+        print("  %-30s %-22s %s" % ("name", "runs in", "what"))
+        for c in catalog:
+            if ctx.only is None or ctx.only & c.names:
+                print("  %-30s %-22s %s" % (c.id, TIER_WHERE[c.tier], c.desc))
         return 0
+    if args.changed:
+        status = plan_changed(ctx, catalog, args.base)
+        if status is not None:
+            return status
+    plan = select(ctx, catalog)
     if not plan:
-        print("verify: --only selects no check on this host (see --list)", file=sys.stderr)
+        print("verify: --only selects no check of the %s mode on this host (see --list)" % ctx.label, file=sys.stderr)
         return 2
-    if ctx.mode == "full" and not IS_WINDOWS:
+    has_full = any(c.tier == "full" for c in plan)
+    if has_full and not IS_WINDOWS:
         preflight_full()
     reexec_with_private_x11_dir(argv)
-    if any(s[4] for s in plan) and not any(s[0] == "build" for s in plan):
-        plan.insert(0, make_plan(ctx)[0])  # the checks that run a binary need the build
+    if any(c.uses_build for c in plan) and not any(c.id == "build" for c in plan):
+        plan.insert(0, catalog[0])  # the checks that run a binary need the build
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143)) if hasattr(signal, "SIGTERM") else None
 
     ctx.build_dir.mkdir(parents=True, exist_ok=True)
@@ -1004,26 +1217,28 @@ def main(argv=None):
         try:
             xvfb.start(ctx.log("xvfb"))
         except (RuntimeError, OSError) as e:
-            if ctx.mode == "full":
+            if has_full:
                 print("verify full: %s" % e)
                 return 2
+    ctx.started = time.time()
     try:
-        for label, names, desc, fn, uses_build in plan:
+        for c in plan:
             ctx.step_start = time.time()
-            if uses_build and ctx.build_ok is False:
-                ctx.skip(label, "the build failed")
+            if c.uses_build and ctx.build_ok is False:
+                ctx.skip(c.label, "the build failed")
                 continue
             try:
-                fn(ctx)
+                c.fn(ctx)
             except Exception:  # one broken step must not hide the others
-                ctx.fail(label, "internal error: " + traceback.format_exc().strip().splitlines()[-1])
+                ctx.fail(c.label, "internal error: " + traceback.format_exc().strip().splitlines()[-1])
     finally:
         xvfb.stop()
     if ctx.shots:
         print("screenshots (candidates, not committed; do not copy them into the repository):")
         for p in ctx.shots:
             print("  " + str(p))
-    print("%s: %d passed, %d failed%s" % (ctx.mode, ctx.passed, ctx.failed, ", %d skipped" % ctx.skipped if ctx.skipped else ""))
+    print("%s: %d passed, %d failed%s in %.1f s" % (ctx.label, ctx.passed, ctx.failed,
+                                                  ", %d skipped" % ctx.skipped if ctx.skipped else "", time.time() - ctx.started))
     return 1 if ctx.failed else 0
 
 
