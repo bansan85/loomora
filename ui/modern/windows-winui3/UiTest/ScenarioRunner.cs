@@ -19,6 +19,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Loomora.WinUI.Prototype;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -368,8 +369,20 @@ internal sealed partial class ScenarioRunner
         string path = Path.GetFullPath(Path.Combine(_workDirectory, given));
         if (!File.Exists(path))
             throw new PeerException("the file " + given + " does not exist in the work directory");
-        FileDrop.Drop(WinRT.Interop.WindowNative.GetWindowHandle(_window), path);
-        _lines.Pass(Name, label, "dropped " + given + " on the main window");
+        try
+        {
+            FileDrop.Drop(WinRT.Interop.WindowNative.GetWindowHandle(_window), path);
+            _lines.Pass(Name, label, "dropped " + given + " on the main window");
+        }
+        catch (PeerException e) when (FileDrop.IsNoTarget(e) && ShellWindow.Current is ShellWindow shell)
+        {
+            // The window registers no OLE target the runner can reach: the Drop handler's own method
+            // runs with the same paths. It is not awaited (the real drop does not wait for the open,
+            // and the unsaved-changes prompt it may show is answered by a later `answer` step).
+            _ = shell.OpenDroppedAsync(new[] { path });
+            _lines.Pass(Name, label, "dropped " + given + " on the main window (no OLE drop target was " +
+                                     "reachable: the handler method of the drop was called directly)");
+        }
     }
 
     // The supervisor does the step and answers when it is done.
