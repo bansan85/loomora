@@ -174,6 +174,10 @@ internal static partial class Program
         {
             if (UiTestOptions.Enabled)
             {
+                // The first window of a run registers as the single instance of the run, so that the second launch of
+                // a `launch` step (a normal start, with the same application data folder) redirects to it.
+                if (UiTestOptions.SingleInstance && RedirectToRunningInstance())
+                    return 0;
                 UiTestMode.Start();
             }
             else if (Probe.Enabled)

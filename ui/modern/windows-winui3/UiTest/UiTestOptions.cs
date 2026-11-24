@@ -52,6 +52,10 @@ internal static partial class UiTestOptions
     internal static int ParentProcessId { get; private set; }
     internal static bool IsSegment => SegmentFirst > 0;
 
+    // Internal: the first window of a run is the single instance of the run (its application data folder gives
+    // the key, Program.cs), so that a `launch` step reaches it. The window of a second_window step is not.
+    internal static bool SingleInstance { get; private set; }
+
     internal static string Usage => UsageText;
 
     // The scenario name used before the file is read (the SKIP line of a host without a desktop).
@@ -113,6 +117,9 @@ internal static partial class UiTestOptions
                     else
                         SegmentFirst = first;
                     break;
+                case "--ui-single":
+                    SingleInstance = true;
+                    break;
                 case "--ui-parent":
                     if (ParentProcessId != 0 || i + 1 >= args.Length ||
                         !int.TryParse(args[++i], out int parent) || parent < 1)
@@ -129,7 +136,7 @@ internal static partial class UiTestOptions
         {
             // --workdir, --report and the other options only belong to this mode.
             BadUsage = WorkDirectory != null || ReportPath != null || RepositoryPath != null ||
-                       FixturesPath != null || SegmentFirst != 0 || ParentProcessId != 0;
+                       FixturesPath != null || SegmentFirst != 0 || ParentProcessId != 0 || SingleInstance;
 #if LOOMORA_UI_TEST_DOUBLE
             BadUsage |= LossyDouble.Field != null;
 #endif
