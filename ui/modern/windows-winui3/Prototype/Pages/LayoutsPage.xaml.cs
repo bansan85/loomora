@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -294,8 +295,24 @@ public sealed partial class LayoutsPage : Page
                 "The nails could not be read.", "The layout was not changed.", "Open the layout again, or reopen the project.");
             return;
         }
+        // The table is bound after the editor was painted, so that no single UI slice holds both.
+        await AfterPaintAsync();
+        if (token != _openToken)
+        {
+            set.Dispose();
+            return;
+        }
         _nails = set;
         AttachNails(set);
+    }
+
+    // Completes on the UI thread once the pending input and layout work has run (idle priority).
+    private Task AfterPaintAsync()
+    {
+        var done = new TaskCompletionSource();
+        if (!DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => done.TrySetResult()))
+            done.TrySetResult();
+        return done.Task;
     }
 
     private void AttachNails(NailSet set)
