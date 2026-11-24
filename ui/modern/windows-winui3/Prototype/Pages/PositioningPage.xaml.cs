@@ -160,6 +160,26 @@ public sealed partial class PositioningPage : Page
         }
     }
 
+    // Ctrl+P (ShellWindow): the same action as the Print button of the template view. It shows the template view with
+    // the local printer chosen, then prints with the printer of the Printer list. When Print is disabled (no PDF
+    // program, no printer, a project that gives no nail source, an operation running) the message gives its reason.
+    internal async Task PrintAsync()
+    {
+        if (_busy)
+        {
+            Notify("Print is not available. " + BusyReason);
+            return;
+        }
+        ShowOnly(TemplatePanel);
+        if (!LocalPrinterRadio.IsEnabled)
+        {
+            Notify("Print is not available. " + AutomationProperties.GetHelpText(LocalPrinterRadio));
+            return;
+        }
+        OutputRadios.SelectedIndex = LocalPrinterIndex;
+        await PrintTemplateAsync();
+    }
+
     // Export PDF, or Print, as the output choice says.
     private async void TemplateButton_Click(object sender, RoutedEventArgs e)
     {

@@ -23,6 +23,7 @@ public sealed partial class NetworkPage : Page
         Unavailable.Apply(ConnectButton, "network.remote");
         Unavailable.Apply(DisconnectButton, "network.remote");
         Unavailable.Apply(TlsToggle, "network.remote");
+        RemoteReasonText.Text = Unavailable.Find("network.remote")!.Reason;
         ProjectState.Changed += (sender, e) => ApplyState();
         ApplyState();
     }
