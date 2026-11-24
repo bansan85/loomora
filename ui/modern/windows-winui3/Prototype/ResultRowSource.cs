@@ -85,11 +85,14 @@ internal static class ResultRowSource
 
     // The rows of the open project in display order. The workshop leaves out the results on a 3D frame (they are
     // not offered to it); the Project page lists them read-only.
-    public static async Task<List<ResultRow>> LoadAsync(ProjectSession session, string idPrefix, bool forWorkshop)
+    // `records` is what ResultItems.Read returned when the caller already has it (the Project page reads it to compare
+    // it with the rows it shows); null reads it here.
+    public static async Task<List<ResultRow>> LoadAsync(ProjectSession session, string idPrefix, bool forWorkshop,
+                                                        IReadOnlyList<ResultRecord>? records = null)
     {
         var rows = new List<ResultRow>();
         string? readOnly = ReadOnly.Reason(session);
-        foreach (ResultRecord record in ResultItems.Read(session))
+        foreach (ResultRecord record in records ?? ResultItems.Read(session))
         {
             if (forWorkshop && record.Is3D)
                 continue;
@@ -101,6 +104,25 @@ internal static class ResultRowSource
         }
         return rows;
     }
+
+    // What the rows of `records` show, without decoding a thumbnail: the project, whether its results are read-only,
+    // and the whole item JSON of each result (id, name, facts, frame, thumbnail entry, format and size). Two equal
+    // keys give the same rows, so a list that shows one of them need not be rebuilt for the other.
+    public static string KeyOf(ProjectSession session, IReadOnlyList<ResultRecord> records)
+    {
+        var key = new System.Text.StringBuilder();
+        key.Append(session.HasProject ? session.ProjectId ?? session.Path ?? string.Empty : string.Empty);
+        key.Append((char)10).Append(ReadOnly.Reason(session));
+        foreach (ResultRecord record in records)
+            key.Append((char)10).Append(record.Is3D ? '3' : '2').Append(record.Raw.ToJsonString());
+        return key.ToString();
+    }
+
+    // True while the menu of a row is open: the list the menu belongs to must not be replaced meanwhile.
+    public static bool IsMenuOpen { get; private set; }
+
+    // Raised when the menu of a row has closed, for the pages that put off a rebuild of their list.
+    public static event EventHandler? MenuClosed;
 
     // Opens the menu of a row: Rename and Delete. Nothing is shown for a row whose menu is disabled.
     public static void ShowMenu(FrameworkElement anchor, ResultRow row)
@@ -118,7 +140,21 @@ internal static class ResultRowSource
         var flyout = new MenuFlyout();
         flyout.Items.Add(rename);
         flyout.Items.Add(delete);
-        flyout.ShowAt(anchor);
+        flyout.Closed += (sender, args) =>
+        {
+            IsMenuOpen = false;
+            MenuClosed?.Invoke(null, EventArgs.Empty);
+        };
+        IsMenuOpen = true;
+        try
+        {
+            flyout.ShowAt(anchor);
+        }
+        catch (Exception)
+        {
+            IsMenuOpen = false;
+            throw;
+        }
     }
 
     private static async Task RunAsync(Func<Task> action)
