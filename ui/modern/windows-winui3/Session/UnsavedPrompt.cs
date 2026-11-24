@@ -104,6 +104,10 @@ internal static class UnsavedPrompt
         return name;
     }
 
+    // True when the button of the dialog template already has this automation id.
+    internal static bool HasId(DependencyObject root, string part, string id) =>
+        Find(root, part) is FrameworkElement button && AutomationProperties.GetAutomationId(button) == id;
+
     // Gives a button of the dialog template its automation id and name.
     internal static void Name(DependencyObject root, string part, string id, string name)
     {
