@@ -1096,18 +1096,24 @@ void ProjectEditor::replace_thumbnail(int kind, std::uint32_t id, const ByteSpan
     if (kind != LOOMORA_KIND_IMAGE && kind != LOOMORA_KIND_RESULT)
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, "only an image or a result has a thumbnail");
     Blob *blob = nullptr;
+    model::EntryRef *ref = nullptr; // the thumbnail member of the item JSON
+    bool *json_kept = nullptr;
     std::string entry;
     if (kind == LOOMORA_KIND_IMAGE) {
         std::map<std::uint32_t, StagedImage>::iterator it = images_.find(id);
         if (it == images_.end())
             not_found("image " + dec(id) + " does not exist");
         blob = &it->second.thumbnail;
+        ref = &it->second.image.thumbnail;
+        json_kept = &it->second.json_kept;
         entry = image_entry(id);
     } else {
         std::map<std::uint32_t, StagedResult>::iterator it = results_.find(id);
         if (it == results_.end())
             not_found("result " + dec(id) + " does not exist");
         blob = &it->second.thumbnail;
+        ref = &it->second.result.thumbnail;
+        json_kept = &it->second.json_kept;
         entry = result_entry(id);
     }
     std::vector<std::uint8_t> fresh = clean_thumbnail(png, static_cast<ItemKind>(kind), id, entry);
@@ -1115,6 +1121,12 @@ void ProjectEditor::replace_thumbnail(int kind, std::uint32_t id, const ByteSpan
         return;
     blob->bytes = std::move(fresh);
     blob->from_archive.clear();
+    // The format and the size the JSON declared described the old picture.
+    if (!ref->format.empty() || ref->size >= 0) {
+        ref->format.clear();
+        ref->size = -1;
+        *json_kept = false;
+    }
 }
 
 // ---- remove, order ---------------------------------------------------------------------------------

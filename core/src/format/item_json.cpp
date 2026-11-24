@@ -260,10 +260,7 @@ std::string image_json(const model::Image &img) {
         write_ref(w, "source", img.source);
     if (img.has_target)
         write_ref(w, "target", img.target);
-    w.key("thumbnail");
-    w.begin_object();
-    w.field_string("entry", img.thumbnail.entry);
-    w.end_object();
+    write_ref(w, "thumbnail", img.thumbnail);
     w.end_object();
     return out;
 }
@@ -298,16 +295,9 @@ std::string result_json(const model::Result &r) {
     w.end_array();
     w.field_uint("steps", r.steps);
     w.field_bool("levels", r.levels);
-    w.key("thumbnail");
-    w.begin_object();
-    w.field_string("entry", r.thumbnail.entry);
-    w.end_object();
-    if (r.has_settings) {
-        w.key("settings");
-        w.begin_object();
-        w.field_string("entry", r.settings.entry);
-        w.end_object();
-    }
+    write_ref(w, "thumbnail", r.thumbnail);
+    if (r.has_settings)
+        write_ref(w, "settings", r.settings);
     w.end_object();
     return out;
 }

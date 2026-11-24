@@ -50,6 +50,7 @@ public sealed partial class ProjectPage : Page
         RefreshRecents();
         ProjectState.Changed += ProjectState_Changed;
         Session.ReportChanged += Session_ReportChanged;
+        ResultRowSource.MenuClosed += ResultMenu_Closed;
         RefreshProjectState();
         ShowReport();
         Notice.WireAll(this);
@@ -130,14 +131,43 @@ public sealed partial class ProjectPage : Page
 
     // The results of the project in a list: thumbnail, name and facts, and the menu that renames or deletes each one
     // (the rows are read-only for a light project and for a result on a 3D frame). Only the latest call is shown.
+    // The list is replaced only when what the rows show has changed (the key of ResultRowSource.KeyOf), never while
+    // the menu of one of its rows is open, and a load of rows that are already being loaded is not started again.
     private int _resultsGeneration;
+    private string? _resultsKey;
+    private bool _resultsDeferred;
 
     private async void RefreshResults()
     {
+        if (ResultRowSource.IsMenuOpen)
+        {
+            _resultsDeferred = true;
+            return;
+        }
+        _resultsDeferred = false;
+        IReadOnlyList<ResultRecord> records = ResultItems.Read(Session);
+        string key = ResultRowSource.KeyOf(Session, records);
+        if (key == _resultsKey)
+            return;
+        _resultsKey = key;
         int generation = ++_resultsGeneration;
-        List<ResultRow> rows = await ResultRowSource.LoadAsync(Session, "project", forWorkshop: false);
-        if (generation == _resultsGeneration)
-            ResultsList.ItemsSource = rows;
+        List<ResultRow> rows = await ResultRowSource.LoadAsync(Session, "project", forWorkshop: false, records);
+        if (generation != _resultsGeneration)
+            return;
+        if (ResultRowSource.IsMenuOpen)
+        {
+            // A menu opened while the rows were loading: the list stays as it is and is rebuilt once the menu closed.
+            _resultsKey = null;
+            _resultsDeferred = true;
+            return;
+        }
+        ResultsList.ItemsSource = rows;
+    }
+
+    private void ResultMenu_Closed(object? sender, EventArgs e)
+    {
+        if (_resultsDeferred)
+            RefreshResults();
     }
 
     private void ResultActions_Click(object sender, RoutedEventArgs e)
