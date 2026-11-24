@@ -62,6 +62,9 @@ internal sealed class LayoutInfo
     public bool Is3D { get; }
     public long NailCount { get; }
     public string Json { get; }
+
+    // The name, which is what a list or a combo box reads for the layout.
+    public override string ToString() => Name;
 }
 
 // The parameters of a layout in jobs.json ("layouts"), in mm. Stored is false when the project has no entry for it

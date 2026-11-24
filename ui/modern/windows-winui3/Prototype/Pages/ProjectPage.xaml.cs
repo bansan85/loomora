@@ -61,15 +61,18 @@ public sealed partial class ProjectPage : Page
         RefreshProjectState();
     }
 
+    // The number of items of a kind in the open project; 0 when there is none.
+    private int ItemCount(int kind) => Session.HasProject ? Session.Items(kind).Count : 0;
+
     // Shows the title and the counts in the summary, the unsaved changes notice while the project is dirty,
     // and the state of the controls: the title and Save are disabled for a light (read-only) project, and
     // Save also when there is nothing to save, each with the reason as help text.
     private void RefreshProjectState()
     {
-        SummaryText.Text = "Project \"" + ProjectState.Title + "\" holds " + Count(SampleData.Images.Count, "image") + ", "
-            + Count(SampleData.SupportRows.Count, "support") + ", " + Count(SampleData.LayoutRows.Count, "nail layout")
-            + ", " + Count(SampleData.Spools.Count, "spool") + " and "
-            + Count(Session.HasProject ? Session.Items(Native.KindResult).Count : 0, "result") + ".";
+        SummaryText.Text = "Project \"" + ProjectState.Title + "\" holds " + Count(ItemCount(Native.KindImage), "image") + ", "
+            + Count(ItemCount(Native.KindFrame), "support") + ", " + Count(ItemCount(Native.KindLayout), "nail layout")
+            + ", " + Count(ItemCount(Native.KindSpool), "spool") + " and "
+            + Count(ItemCount(Native.KindResult), "result") + ".";
         UnsavedBar.IsOpen = ProjectState.IsDirty;
         if (Session.IsDirty)
             SavedBar.IsOpen = false;
