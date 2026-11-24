@@ -275,7 +275,7 @@ std::uint32_t ProjectEditor::add_frame(const model::Frame &frame) {
     // construction); the counts and flags come with frame_set_mesh, so the frame has no mesh yet.
     f.has_mesh = false;
     f.mesh.vertices = f.mesh.triangles = 0;
-    f.mesh.has_normals = f.mesh.has_uvs = false;
+    f.mesh.has_normals = f.mesh.has_uvs = f.mesh.uvs_member = false;
     f.mesh.attached_source.clear();
     check_staged_frame(f, frame_entry(f.id));
     StagedFrame staged;
