@@ -14,8 +14,12 @@
 // image.name, image.width_px and image.height_px of every image of the project are the ones of the
 // "images" array of the step, in the order of the import, and each field that differs is named in the
 // failure), "no-settings" (python tools/gen_ui_scenarios.py --check-no-settings <file>: no application setting
-// is written into the project) and "same-bytes" (the file still has the bytes and the modification time of its fixture). Without
-// "check" the file must exist.
+// is written into the project), "content:<format>" (python tools/check_exports_content.py <format> <file>, the content
+// of an export file of a result against the project it was made from: text-list, csv-list, illustrated-sheet,
+// weaving-gcode, structured-svg, machine-json, machine-csv or pdf-template; the optional "project" of the step names the
+// project file, work-relative, and the optional "result" the result name, "Result typical" by default; without
+// "project" the checker builds the field matrix project itself) and "same-bytes" (the file still has the bytes and the
+// modification time of its fixture). Without "check" the file must exist.
 //
 // expect_progress looks at the progress records in the private application data folder (the "progress"
 // subfolder of the run's application data, not the work directory): every file there is a record
@@ -316,11 +320,13 @@ internal sealed class UiTestFiles
             NoSettings(path, full, label, ScenarioRunner.TimeoutOf(step, 30000));
         else if (check == "image-upright")
             ImageUpright(path, full, label, ScenarioRunner.TimeoutOf(step, 30000));
+        else if (check.StartsWith("content:", StringComparison.Ordinal) && check.Length > "content:".Length)
+            Content(path, full, check.Substring("content:".Length), step, label, ScenarioRunner.TimeoutOf(step, 30000));
         else if (check.StartsWith("matrix:", StringComparison.Ordinal) && check.Length > "matrix:".Length)
             Matrix(path, full, check.Substring("matrix:".Length), variant, ignore, results, label,
                    ScenarioRunner.TimeoutOf(step, 30000));
         else
-            _lines.FailExpected(_scenario, label, path, "check validate, matrix:<kind>, image-fields, image-upright, no-settings or same-bytes",
+            _lines.FailExpected(_scenario, label, path, "check validate, matrix:<kind>, content:<format>, image-fields, image-upright, no-settings or same-bytes",
                                 "check " + check);
     }
 
@@ -418,6 +424,39 @@ internal sealed class UiTestFiles
             _lines.Pass(_scenario, label, path + " holds no application setting");
         else
             _lines.FailExpected(_scenario, label, path, "exit status 0 of gen_ui_scenarios.py --check-no-settings",
+                                "status " + status + ": " + Summarize(output));
+    }
+
+    // The independent checker of the content of an export file (tools/check_exports_content.py <format> <file>):
+    // the file against the project it was made from. Its failure names the format and the first problems.
+    private void Content(string path, string full, string format, JsonElement step, string label, int timeoutMs)
+    {
+        var arguments = new List<string> { Path.Combine("tools", "check_exports_content.py"), format, full };
+        if (step.TryGetProperty("project", out JsonElement projectElement) && projectElement.GetString() is { Length: > 0 } project)
+        {
+            arguments.Add("--project");
+            arguments.Add(Resolve(project));
+        }
+        if (step.TryGetProperty("result", out JsonElement resultElement) && resultElement.GetString() is { Length: > 0 } result)
+        {
+            arguments.Add("--result");
+            arguments.Add(result);
+        }
+        int status;
+        string output;
+        try
+        {
+            status = RunPython(arguments, timeoutMs, out output);
+        }
+        catch (Win32Exception e)
+        {
+            _lines.FailExpected(_scenario, label, path, "python to run the independent checker", e.Message);
+            return;
+        }
+        if (status == 0)
+            _lines.Pass(_scenario, label, path + " holds the content of a " + format + " export of its result");
+        else
+            _lines.FailExpected(_scenario, label, path, "exit status 0 of check_exports_content.py " + format,
                                 "status " + status + ": " + Summarize(output));
     }
 
