@@ -52,6 +52,12 @@ sequence.bin, thumb.png, settings.json) are compared with the matrix as strictly
 any other result in the file is reported as unexpected. The steps of a result are its sequence.bin: there is no
 separate kind for them. An identifier that is not a result of the matrix exits with status 2.
 
+--variant ui-images (with --kind images only) is not a variant of the matrix: it compares the image.name, image.width_px
+and image.height_px of every images/<id>/image.json with the images.expected member of the values file (--values), the
+pictures the Images part of roundtrip-matrix imports (the EXIF picture, then one per name variant, 16 x 32 px upright,
+in the order of the identifiers), because the images of the matrix each have their own size and mode. A failure names
+the entry and the field (images/2/image.json: image.name: expected ..., got ...).
+
 --check reads the archive with zipfile, json and hashlib only. A failure names the entry and `kind.field`
 (array positions as [i]); the sizes of the entries a JSON member points to (`source.size`, `thumbnail.size`)
 are compared with the size of the entry in the archive, and the `entries` of the manifest with the content
@@ -68,6 +74,7 @@ import base64
 import copy
 import fnmatch
 import hashlib
+import io
 import json
 import math
 import os
@@ -1558,6 +1565,11 @@ UI_SPOOL_SKIPPED = OrderedDict([
     ("max", "the editor shows 2 mm and 10000 m (its largest values) for the 100 mm and 1000000 m of the matrix: Save would change values that results depend on"),
     ("text-longest", "its name is the one of the max spool, which a selection by name reaches first, and the max spool cannot be edited")])
 UI_IMAGE_CASES = ["typical", "text-combining", "text-emoji", "text-spaces"]
+# The picture the Images part imports to check the orientation (tools/gen_ui_scenarios.py --fixtures writes it): a
+# 32 x 16 px JPEG with EXIF orientation 6, so 16 x 32 px once upright, like the pictures of the name variants.
+UI_ORIENTATION_FILE = u"pictures/exif-orientation-6.jpg"
+UI_ORIENTATION_NAME = u"exif-orientation-6"
+UI_PICTURE_W, UI_PICTURE_H = 16, 32
 UI_IMAGE_SKIPPED = OrderedDict([
     ("min", "the name is empty: a file name cannot be empty"),
     ("max", "the name has 256 characters: a file name holds 255"),
@@ -1636,6 +1648,14 @@ def build_values(model, fields):
         # The picture file is named after the image: the application names the image after its file.
         pictures.append(OrderedDict([("case", case), ("file", u"pictures/%s.jpg" % doc["name"]), ("name", doc["name"])]))
     out["images"] = OrderedDict([("list", "images.image-list"), ("pictures", pictures), ("skipped", UI_IMAGE_SKIPPED)])
+    # What the saved file holds for the pictures the Images part imports (the case "ui-images" of --check --kind images):
+    # the EXIF picture first, then one picture per name variant, in the order of the import (the order of the
+    # identifiers). Every picture is 16 x 32 px once its orientation is applied.
+    out["images"]["orientation"] = OrderedDict([("file", UI_ORIENTATION_FILE), ("name", UI_ORIENTATION_NAME)])
+    expected = [OrderedDict([("name", UI_ORIENTATION_NAME), ("width_px", UI_PICTURE_W), ("height_px", UI_PICTURE_H)])]
+    for pic in pictures:
+        expected.append(OrderedDict([("name", pic["name"]), ("width_px", UI_PICTURE_W), ("height_px", UI_PICTURE_H)]))
+    out["images"]["expected"] = expected
 
     frames = []
     for case in UI_FRAME_CASES:
@@ -1756,6 +1776,12 @@ def run_values(args):
               file=sys.stderr)
         return 1
     doc = json.loads(data.decode("utf-8"), object_pairs_hook=OrderedDict)
+    try:
+        refused = ui_images_selftest(doc["images"]["expected"])
+    except MatrixError as exc:
+        print("FAIL %s" % exc, file=sys.stderr)
+        return 1
+    print("ok   the checker of the case ui-images accepts 1 project and refuses %d kinds of bad one" % refused)
     counts = OrderedDict()
     for entry in doc["fields"].values():
         counts[entry["class"]] = counts.get(entry["class"], 0) + 1
@@ -2028,6 +2054,101 @@ def check_archive(path, matrix, variant, ignore, scope=None, results=None):
     return fails
 
 
+# The cases of --check that are not a variant of the matrix: what a UI scenario expects of the file it saved, built
+# from the values file (build_values) because the pictures it imports are not the images of the matrix (each image of
+# the matrix has its own size and mode). "ui-images" goes with --kind images.
+UI_CASES = ("ui-images",)
+
+
+def ui_images_problems(data, expected, label="the project"):
+    """The differences between the images/<id>/image.json entries of a project (bytes) and the expected images, a
+    list of (where, what) that name the field (`image.name`, `image.width_px`, `image.height_px`) the way check_archive
+    names the fields of the matrix. `expected` is a list of {name, width_px, height_px} in the order of the import,
+    which is the order of the identifiers. Only these three fields are compared: the others (colour mode, shape,
+    source, target, thumbnail) are the application's own, checked by the checks image-upright and validate."""
+    try:
+        arc = Archive(io.BytesIO(data))
+    except (zipfile.BadZipfile, IOError, OSError) as exc:
+        return [(label, "not a readable ZIP archive: %s" % exc)]
+    entries = sorted((int(m.group(1)), n) for n in arc.names()
+                     for m in [re.match(r"^images/(\d+)/image\.json$", n)] if m)
+    if len(entries) != len(expected):
+        return [("image", "expected %d images, got %d" % (len(expected), len(entries)))]
+    fails = []
+    for (_, entry), want in zip(entries, expected):
+        try:
+            got = json.loads(arc.read(entry).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError) as exc:
+            fails.append((entry, "not valid UTF-8 JSON: %s" % exc))
+            continue
+        for field in ("name", "width_px", "height_px"):
+            if not isinstance(got, dict) or field not in got:
+                fails.append(("%s: image.%s" % (entry, field), "missing (expected %s)" % _short(want[field])))
+            elif not _same(want[field], got[field]):
+                fails.append(("%s: image.%s" % (entry, field),
+                              "expected %s, got %s" % (_short(want[field]), _short(got[field]))))
+    return fails
+
+
+def ui_images_expected(values_path):
+    with open(values_path, "rb") as fh:
+        return json.loads(fh.read().decode("utf-8"))["images"]["expected"]
+
+
+def ui_images_selftest(expected):
+    """The checker of the case ui-images accepts a project that holds the expected fields and names the field
+    (name, width_px or height_px) of a project that lost it, missing or changed; returns the number of bad projects."""
+    def project(images):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as zf:
+            for i, meta in enumerate(images):
+                zf.writestr("images/%d/image.json" % (i + 1), json.dumps(meta))
+        return out.getvalue()
+
+    def good():
+        return [dict((k, e[k]) for k in ("name", "width_px", "height_px")) for e in expected]
+
+    if ui_images_problems(project(good()), expected):
+        raise MatrixError("the checker of the case ui-images refuses a project that holds the expected images")
+    bad = 0
+    for field in ("name", "width_px", "height_px"):
+        missing = good()
+        del missing[-1][field]
+        other = good()
+        other[0][field] = u"other" if field == "name" else 1
+        for how, images in (("missing", missing), ("changed", other)):
+            bad += 1
+            if not any(w.endswith("image.%s" % field) for w, _ in ui_images_problems(project(images), expected)):
+                raise MatrixError("the checker of the case ui-images does not name image.%s for a %s member" % (field, how))
+    bad += 1
+    if not ui_images_problems(project(good()[:-1]), expected):
+        raise MatrixError("the checker of the case ui-images accepts a project that lost an image")
+    return bad
+
+
+def run_check_ui_images(args, files):
+    try:
+        expected = ui_images_expected(args.values)
+    except (IOError, OSError, ValueError, KeyError) as exc:
+        print("error: cannot read the images of the values file %s: %s" % (args.values, exc), file=sys.stderr)
+        return 2
+    status = 0
+    for path in files:
+        try:
+            with open(path, "rb") as fh:
+                fails = ui_images_problems(fh.read(), expected, os.path.basename(path))
+        except (IOError, OSError) as exc:
+            fails = [(os.path.basename(path), "cannot be read: %s" % exc)]
+        if fails:
+            status = 1
+            print("FAIL %s (case %s, kind images): %d difference(s)" % (path, args.variant, len(fails)))
+            for where, what in fails[:50]:
+                print("  %s: %s" % (where, what))
+        else:
+            print("ok   %s (case %s, kind images, %d images)" % (path, args.variant, len(expected)))
+    return status
+
+
 def run_check(args):
     try:
         with open(args.matrix, "rb") as fh:
@@ -2035,7 +2156,7 @@ def run_check(args):
     except (IOError, OSError, ValueError) as exc:
         print("error: cannot read the matrix %s: %s" % (args.matrix, exc), file=sys.stderr)
         return 2
-    if args.variant != "matrix" and args.variant not in matrix.get("variants", {}):
+    if args.variant != "matrix" and args.variant not in UI_CASES and args.variant not in matrix.get("variants", {}):
         print("error: unknown variant %r (see --list-variants)" % args.variant, file=sys.stderr)
         return 2
     scope = None
@@ -2044,6 +2165,9 @@ def run_check(args):
         if scope is None:
             print("error: unknown kind %r (one of: %s)" % (args.kind, ", ".join(SCOPES)), file=sys.stderr)
             return 2
+    if args.variant in UI_CASES and scope != "images":
+        print("error: the case %s goes with --kind images" % args.variant, file=sys.stderr)
+        return 2
     results = None
     if args.results is not None:
         if scope != "results":
@@ -2074,6 +2198,8 @@ def run_check(args):
     else:
         print("error: %s is not a file or a folder" % target, file=sys.stderr)
         return 2
+    if args.variant in UI_CASES:
+        return run_check_ui_images(args, files)
     ignore = set(args.ignore or [])
     status = 0
     for path in files:
