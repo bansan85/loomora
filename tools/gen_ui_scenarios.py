@@ -98,7 +98,7 @@ def picture_fixture_names():
 # The fixtures of workshop/ (workshop-progress.json): written by long_result_bytes(), checked by check_workshop().
 WORKSHOP_FIXTURES = ("workshop/long-result.loomora",)
 LONG_RESULT = "Long result"
-LONG_STEPS = 1200
+LONG_STEPS = 1210                    # the scenario goes to step 1,204: a few steps beyond 1,200
 
 # The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
 # (about 14 MB and 1 MB; the large one takes about 10 s to write).
@@ -710,8 +710,8 @@ def sequence_steps(seq, levels):
 def long_result_bytes():
     """workshop/long-result.loomora, the project of the workshop-progress scenario: the typical 2D frame, its
     layout, picture and spool of tools/gen_field_matrix.py (the rest of the matrix is left out) and one result
-    named LONG_RESULT of LONG_STEPS steps: a start on the first nail of the layout, segments that weave the nails
-    of the layout in turn (identifier 4294967295 left out, the reader's largest) and an end, all on the typical
+    named LONG_RESULT of LONG_STEPS steps: a start, segments that weave the nails of the layout in an irregular
+    order (identifier 4294967295 left out, the reader's largest) and an end, all on the typical
     spool. Written by gen_field_matrix.write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.build_model()
@@ -723,9 +723,13 @@ def long_result_bytes():
     if len(nails) < 2:
         raise Fail("the typical layout has %d nails to weave, two at least are needed" % len(nails))
     records = []
+    at = 0
     for i in range(LONG_STEPS):
         typ = 1 if i == 0 else 2 if i == LONG_STEPS - 1 else 0          # start, segment, end (sequence_bin)
-        records.append((nails[i % len(nails)], 0, typ, 0, 0))
+        # An irregular walk over the nails, never the same nail twice in a row: the nails do not repeat with a
+        # period shorter than the 20 steps the I am lost wizard searches, so a few nails find one step.
+        at = (at + 1 + (i * 7 + i // 3) % (len(nails) - 1)) % len(nails)
+        records.append((nails[at], 0, typ, 0, 0))
     rid = 1
     tdata = gfm.png_bytes(32, 32, 1)
     settings = OrderedDict([("algorithm", "greedy"), ("seed", 42 + rid), ("resolution", "standard"),
