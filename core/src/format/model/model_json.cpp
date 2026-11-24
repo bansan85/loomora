@@ -238,7 +238,8 @@ void parse_frame(const Value &root, Frame &fr, const std::string &entry) {
         mi.watertight = m.boolean("watertight");
         mi.manifold = m.boolean("manifold");
         mi.has_normals = m.boolean("has_normals");
-        mi.has_uvs = m.has("has_uvs") ? m.boolean("has_uvs") : false;
+        mi.uvs_member = m.has("has_uvs");
+        mi.has_uvs = mi.uvs_member ? m.boolean("has_uvs") : false;
         if (m.has("source")) {
             const Fields s = m.object("source");
             mi.has_source = true;

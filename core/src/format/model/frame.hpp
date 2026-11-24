@@ -57,6 +57,7 @@ struct MeshInfo {
     bool manifold = false;
     bool has_normals = false;
     bool has_uvs = false;             // default false; full profile only
+    bool uvs_member = false;          // the source frame.json has a "has_uvs" member (kept even when false)
     bool has_source = false;          // the imported file the mesh came from (optional)
     std::string source_name;
     std::string source_sha256;        // empty when absent, else 64 lowercase hex

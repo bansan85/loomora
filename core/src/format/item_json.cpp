@@ -215,7 +215,8 @@ std::string frame_json(const model::Frame &f) {
         w.field_bool("watertight", m.watertight);
         w.field_bool("manifold", m.manifold);
         w.field_bool("has_normals", m.has_normals);
-        w.field_bool("has_uvs", m.has_uvs);
+        if (m.uvs_member || m.has_uvs) // optional: left out when the source frame.json has no such member
+            w.field_bool("has_uvs", m.has_uvs);
         if (m.has_source) {
             w.key("source");
             w.begin_object();
