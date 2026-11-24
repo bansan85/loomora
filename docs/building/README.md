@@ -23,14 +23,14 @@ In WSL always build under `$HOME` (`~/loomora-build/...`), never in `/tmp` or in
 
 From the Windows host, a WSL command is run as `wsl -d Ubuntu-24.04 --cd "<repository path>" -- <command>`.
 
-## Verify a change (the default)
+## Verify a change
 
 ```
-PS> python tools/verify.py quick
-wsl$ python3 tools/verify.py quick
+PS> python tools/verify.py --changed
+wsl$ python3 tools/verify.py --changed
 ```
 
-`quick` builds what exists on the host, runs ctest, the 15 reference vectors through each UI built there, `check_std.py`, `check_ui_logic.py` and `validate_records.py`, one line per check. On the Windows host it builds the backend and the Win32 UI with clang (the strict C++11 check is skipped there and runs in WSL); in WSL it builds the backend and both Linux UIs. `python tools/verify.py full` is only for a graphical change (see `CLAUDE.md`).
+`--changed` runs the checks that match the files changed on the branch, one line per check; `python tools/verify.py <check>` runs one check by name (`--list` prints them all). `quick` is a global sanity check of a few seconds to about a minute, not the functional proof: `build` (the backend and the host UI, incremental; on the Windows host the Win32 UI with clang, in WSL the backend and both Linux UIs), `format-files`, `run-vectors-legacy`, `ui-project`, `ui-logic` and `field-matrix`. `all` is the complete battery and runs only on the owner's request. `python tools/verify.py full` is only for a graphical change (see `CLAUDE.md`).
 
 ## Build and run, by quickstart scenario
 
@@ -134,7 +134,7 @@ Seven workflows in `.github/workflows/` build and test on GitHub what a hosted r
 
 | Workflow file | Trigger | Runner | What it checks | Artifacts (14 days) | Local equivalent |
 |---|---|---|---|---|---|
-| `ci.yml` (CI) | push, fork PR, Mondays 03:17 UTC | `ubuntu-22.04`, `ubuntu-24.04`, `ubuntu-24.04-arm`; variants on `ubuntu-24.04` | `verify.py quick`: backend build, ctest (selftest and Catch2), 15 vectors through the Xlib and gtkmm UIs on a private Xvfb, `check_std`, `check_ui_logic`, `validate_records`, the self-tests; the variants (GTK 3.10 floor, GTK 4, i686 Xlib, Xlib core font) when their files change; a documentation-only change runs the records only | `verify-logs-<runner>`, `verify-logs-variants`: build, vector and probe-line logs of `verify.py` (no executable: a Linux binary is built on the machine that runs it) | `python3 tools/verify.py quick` (`--variants` for the variants) |
+| `ci.yml` (CI) | push, fork PR, Mondays 03:17 UTC | `ubuntu-22.04`, `ubuntu-24.04`, `ubuntu-24.04-arm`; variants on `ubuntu-24.04` | `verify.py all`: backend build, ctest (selftest and Catch2), 15 vectors through the Xlib and gtkmm UIs on a private Xvfb, `check_std`, `check_ui_logic`, `validate_records`, the self-tests; the variants (GTK 3.10 floor, GTK 4, i686 Xlib, Xlib core font) when their files change; a documentation-only change runs the records only | `verify-logs-<runner>`, `verify-logs-variants`: build, vector and probe-line logs of `verify.py` (no executable: a Linux binary is built on the machine that runs it) | `python3 tools/verify.py all` (`--variants` for the variants) |
 | `windows.yml` (Windows) | push, fork PR, Mondays 03:47 UTC | `ubuntu-24.04` (MinGW-w64 cross build), `windows-2025` and `windows-11-arm` (runs), `windows-2025` (host build) | cross build of the Windows Legacy UI with the import allowlist check; 15 vectors through the x64 and the x86 executable (x86 under WOW64 or emulation); clang + Ninja host build with `verify.py quick --only build,ctest,vectors,ui-logic,records,diff` | `windows-legacy-exe` (`x64` and `x86` `loomora.exe`), `vectors-logs-<runner>` (vector log and probe lines), `verify-logs-windows-host` | `python3 tools/build.py windows legacy` in WSL, then `python tools/run_vectors.py windows-11-x64 legacy [--arch x86]`; `python tools/verify.py quick` |
 | `winui3.yml` (WinUI 3) | push, fork PR, Mondays 04:17 UTC | `windows-2025-vs2026` (build), `windows-2025` (x64 runs), `windows-11-arm` (ARM64 runs) | `loomora.dll` for x64 and ARM64 and the four published folders (net8 and net10); Windows App Runtime 2.6.5 installed from the NuGet package; 15 vectors per folder | `winui3-zips` (the four zips), `winui3-vectors-logs-<arch>` | `python tools/build.py windows modern`, then `python tools/run_vectors.py windows-11-x64 modern` |
 | `web.yml` (Web) | push, fork PR, Mondays 03:47 UTC | `ubuntu-24.04` (builds, node runs), `windows-2025` (Chrome) | Emscripten builds of the Legacy (JavaScript and WebAssembly paths) and Modern pages; 15 vectors under node for `web-node-js legacy`, `web-node-wasm legacy` and `web-node-wasm modern`; the Modern page in the headless Chrome of the image | `web-legacy-dist`, `web-modern-dist` (the pages), `web-logs`, `web-chrome-logs` | `python3 tools/build.py web legacy` and `web modern`, then `python3 tools/run_vectors.py web-node-wasm modern --exe ~/loomora-build/web-modern/dist` (and the other ids) |
@@ -167,7 +167,7 @@ PS> & "C:\Program Files\GitHub CLI\gh.exe" run view <run id> -R bansan85/loomora
 
 ### Run the same checks locally
 
-`python tools/verify.py quick` (Windows host or WSL) is the verification of any branch and what `ci.yml` runs on each Linux image; the table above gives the command of each other workflow. `python tools/verify.py full` is never in CI (graphical changes only, see `CLAUDE.md`).
+`python tools/verify.py all` is what `ci.yml` runs on each Linux image. For a change, `python tools/verify.py --changed` runs the checks that match the changed files; `quick` is only a sanity check, not the verification of a branch. The table above gives the command of each other workflow. `python tools/verify.py full` is never in CI (graphical changes only, see `CLAUDE.md`).
 
 ### How the docs submodule is checked out
 
