@@ -6,8 +6,8 @@
     "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): refgen/basic.loomora (title Living room, one frame Square 50, one layout Circle 200, one image Portrait, three spools, one result) is editable and is the project of every page step; refgen/multi.loomora (title Several items, frames Square 50, Wide 60 and the 3D frame Cube 100) is used for the 3D support steps only",
     "a radio is read back with expect and value true when it is selected (set takes value true, the convention of the other scenarios)",
     "a list is chosen with set on its id and the row name (the convention of export-profiles and roundtrip-matrix): the 3D row is named Cube 100, 3D, planned (ui/modern/windows-winui3/Prototype/Pages/SupportZones.cs, RowName)",
-    "the expanders that are collapsed by default (no IsExpanded in the XAML) are opened by invoke on their section id, the convention of export-profiles (project.save-as-options-section): settings.workshop-section, workshop.mode-and-pace-section, compute.weaving-and-limits-section, compute.quality-and-engine-section and settings.features-not-available-here-section; each is invoked once per page visit, a restart or a new page visit collapses them again",
-    "MISSING ID settings.unavailable-features-list (a List, the nine rows of Settings > Features not available here, two cells per row: the location, then the reason, in the table order of Unavailable.cs). Used by the expect_list of the Settings part. The expander settings.features-not-available-here-section holds prototype TextBlocks today (SettingsPage.xaml, around line 98), so the page owner of T090 creates the list and must keep this row layout or change this step",
+    "the expanders that are collapsed by default (no IsExpanded in the XAML) are opened by invoke on their section id, the convention of export-profiles (project.save-as-options-section): settings.workshop-section, workshop.mode-and-pace-section, compute.weaving-and-limits-section, compute.quality-and-engine-section; the Workshop expander is inside the player, which is shown only once a result is started (workshop.result1-start-button, the one result of the basic fixture), so that step comes first; each is invoked once per page visit, a restart or a new page visit collapses them again",
+    "settings.unavailable-features-list (a List, the nine rows of Settings > Features not available here, two cells per row: the location, then the reason, in the table order of Unavailable.cs). Used by the expect_list of the Settings part. The list is always shown on the Settings page (no expander), so no step opens a section for it",
     "Network: the remote choice and its four controls are disabled; the only choice left is This device. The Encryption control of T085 is network.remote-tls-toggle (header Encryption (TLS), accessible name Remote TLS, automation-ids.md)",
     "Compute path: Save computation of T087 is compute.save-result-button, named Save result in automation-ids.md; the same control is assumed. Its parameters (fill pattern, hatching, lines, weaving, resolution, engine) are read and written on the job of the result the page opens, the default one, which must be the same after the restart",
     "Compute path parameters not covered: T087 also names transparency, string diameter and contrast as editable; automation-ids.md has no id for them, so no step checks them (a coverage gap, not a missing step). The nail count of the Compute nails page is nails.nail-count-number",
@@ -106,6 +106,7 @@
     {"expect_disabled": "shell.nav-transfer", "reason": "Transfer to a phone or a machine is not available in this version."},
 
     {"go": "shell.nav-workshop"},
+    {"invoke": "workshop.result1-start-button", "timeout_ms": 10000},
     {"invoke": "workshop.mode-and-pace-section"},
     {"expect_disabled": "workshop.voice-mode-radio", "reason": "Speech recognition is not available in this version."},
 
@@ -113,7 +114,6 @@
     {"expect_disabled": "settings.language-combo", "reason": "Only English is available in this version."},
     {"invoke": "settings.workshop-section"},
     {"expect_disabled": "settings.voice-toggle", "reason": "Spoken narration is not available in this version."},
-    {"invoke": "settings.features-not-available-here-section"},
     {"expect_list": "settings.unavailable-features-list", "rows": [
       ["Network: \"A remote server\" and its controls", "Remote computation is not available in this version."],
       ["Compute nails: Generate nails", "The nail positioning algorithms are not available in this version."],
