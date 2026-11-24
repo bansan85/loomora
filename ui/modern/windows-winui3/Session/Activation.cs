@@ -130,9 +130,10 @@ internal static partial class Activation
     // Lets the first instance take the focus (called by the second one before it redirects).
     internal static void AllowForeground(uint processId) => AllowSetForegroundWindow(processId);
 
-    // The first .loomora file of a drop, null when there is none.
-    internal static string? FirstProjectFile(IEnumerable<string> paths) =>
-        paths.FirstOrDefault(path => path.EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase));
+    // The project file of a drop: the path when the drop is exactly one item and it is a .loomora file,
+    // null otherwise (several items, or another kind of file, are not a project to open).
+    internal static string? SingleProjectFile(IReadOnlyList<string> paths) =>
+        paths.Count == 1 && paths[0].EndsWith(FileExtension, StringComparison.OrdinalIgnoreCase) ? paths[0] : null;
 
     // The XamlRoot of the main window, once its content is loaded: a launch opens the path while the
     // window is still being built, and a dialog needs the root.
