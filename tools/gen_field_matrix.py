@@ -659,6 +659,55 @@ def _ring(cx, cy, rx, ry, n):
             for k in range(n)]
 
 
+def _round6(v):
+    """The rounding the backend shape module applies to every point it stores (core/src/shape/shape.cpp, round6)."""
+    return math.floor(v * 1e6 + 0.5) / 1e6 + 0.0
+
+
+def _fit(points, w, h):
+    """The points scaled into the bounding box w x h centred at the origin, rounded to 6 decimals, as the backend
+    shape module stores them. Written here from the format rules (the polyline is the resolved outline stored in
+    frame.json: the points of the curve fitted to the bounding box), not taken from the backend."""
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    minx, miny = min(xs), min(ys)
+    dx, dy = max(xs) - minx, max(ys) - miny
+    return [[num(_round6((x - minx) / dx * w - w / 2.0)), num(_round6((y - miny) / dy * h - h / 2.0))]
+            for x, y in points]
+
+
+def stored_heart(w, h):
+    """The outline of a heart as the application stores it: 192 points of the curve x = 16 sin^3 t,
+    y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t (y flipped, the y axis points down), the parameters shape, width_mm
+    and height_mm."""
+    pts = []
+    for k in range(192):
+        t = 2 * math.pi * k / 192
+        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        pts.append((16 * math.sin(t) ** 3, -y))
+    out = OrderedDict([("type", "heart")])
+    out["params"] = OrderedDict([("shape", "heart"), ("width_mm", w), ("height_mm", h)])
+    out["polyline"] = _fit(pts, w, h)
+    return out
+
+
+def stored_star(points, inner_percent, w, h):
+    """The outline of a star as the application stores it: a regular star (the side of its square box is the
+    smaller of w and h) of `points` points whose inner radius is `inner_percent` % of the outer one, 2 x `points`
+    vertices starting at the top, fitted to the box; the parameters shape, width_mm, height_mm, points and
+    inner_percent (no outer or inner diameter)."""
+    side = min(w, h)
+    pts = []
+    for k in range(2 * points):
+        r = 1.0 if k % 2 == 0 else inner_percent / 100.0
+        t = -math.pi / 2 + k * math.pi / points
+        pts.append((r * math.cos(t), r * math.sin(t)))
+    out = OrderedDict([("type", "star")])
+    out["params"] = OrderedDict([("shape", "star"), ("width_mm", w), ("height_mm", h), ("points", points),
+                                 ("inner_percent", inner_percent)])
+    out["polyline"] = _fit(pts, side, side)
+    return out
+
+
 def shape(kind, w, h, cx=0, cy=0, n=16, with_params=True):
     """{"type", "params", "polyline"} of a shape of bounding box w x h centred at (cx, cy)."""
     if kind == "circle":
@@ -799,7 +848,12 @@ def build_model():
             f["kind"] = "2d"
             f["dimensions"] = OrderedDict([("width_mm", w), ("height_mm", h)])
             f["background"] = bg
-            f["outline"] = shape(kind, w, h, n=72 if case == "max" else 16)
+            if kind == "heart":
+                f["outline"] = stored_heart(w, h)
+            elif kind == "star":
+                f["outline"] = stored_star(5, 40, w, h)
+            else:
+                f["outline"] = shape(kind, w, h, n=72 if case == "max" else 16)
             if case == "typical":
                 f["exclusions"] = [shape("circle", 80, 80, 100, 100)]
             elif case == "max":
@@ -1554,10 +1608,6 @@ def classify(field):
     return None, None
 
 
-def _pct(inner, outer):
-    return num(inner * 100.0 / outer)
-
-
 def build_values(model, fields):
     """The values file of the UI scenario: the matrix values of the fields the controls reach, per kind, and the
     class of every field of the matrix. Raises MatrixError when a field matches no rule."""
@@ -1600,10 +1650,9 @@ def build_values(model, fields):
             params = outline["params"]
             controls = [("shape.shape-combo", "Star", "frame.outline.type"),
                         ("shape.points-number", params["points"], "frame.outline.params"),
-                        ("shape.inner-number", _pct(params["inner_diameter_mm"], params["outer_diameter_mm"]),
-                         "frame.outline.params"),
-                        ("shape.width-number", params["outer_diameter_mm"], "frame.dimensions.width_mm"),
-                        ("shape.height-number", params["outer_diameter_mm"], "frame.dimensions.height_mm")]
+                        ("shape.inner-number", params["inner_percent"], "frame.outline.params"),
+                        ("shape.width-number", params["width_mm"], "frame.dimensions.width_mm"),
+                        ("shape.height-number", params["height_mm"], "frame.dimensions.height_mm")]
         elif outline["type"] == "rectangle":
             controls = [("shape.shape-combo", "Rectangle", "frame.outline.type"),
                         ("shape.width-number", doc["dimensions"]["width_mm"], "frame.dimensions.width_mm"),
@@ -1900,6 +1949,18 @@ def result_id_of(name):
     return int(m.group(1)) if m else None
 
 
+def as_written(name, spec):
+    """The content the application writes for the entry `name` of the matrix. The matrix leaves the domain of a
+    spool out when the case is "absent" (the reader gives the default, exterior); the application writes the member
+    for every spool, with that default (owner decision of spec 004), so a saved file is expected to hold it."""
+    if name != "spools.json" or spec["compare"] != "json":
+        return spec
+    doc = copy.deepcopy(spec["json"])
+    for spool in doc["spools"]:
+        spool.setdefault("domain", "exterior")
+    return dict(spec, json=doc)
+
+
 def check_archive(path, matrix, variant, ignore, scope=None, results=None):
     """List of (where, what) differences between a produced file and the matrix. A file that holds an item of
     identifier 4294967295 (matrix-max-id.loomora) is compared with the matrix as it is, every other file with
@@ -1935,6 +1996,7 @@ def check_archive(path, matrix, variant, ignore, scope=None, results=None):
     for name, spec in expected.items():
         if name not in names:
             continue
+        spec = as_written(name, spec)
         data = arc.read(name)
         mode = spec["compare"]
         local = []
