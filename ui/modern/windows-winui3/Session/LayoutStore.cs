@@ -173,12 +173,17 @@ internal sealed class LayoutStore
     }
 
     // The parameters of a layout from jobs.json (the staged text when this session set it), or the defaults.
-    internal LayoutParams ParamsOf(uint layout)
+    internal LayoutParams ParamsOf(uint layout) => ParseParams(session.ReadEntry(JobsEntry), layout);
+
+    // The same, with the read of jobs.json off the UI thread (it can be large).
+    internal async Task<LayoutParams> ParamsOfAsync(uint layout) =>
+        ParseParams(await session.ReadEntryAsync(JobsEntry), layout);
+
+    private static LayoutParams ParseParams(byte[]? bytes, uint layout)
     {
         double min = DefaultMinDistanceMm;
         double diameter = DefaultNailDiameterMm;
         bool stored = false;
-        byte[]? bytes = session.ReadEntry(JobsEntry);
         if (bytes != null)
         {
             try
