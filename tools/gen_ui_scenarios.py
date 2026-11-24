@@ -109,26 +109,39 @@ CORPUS_KINDS = ("valid", "warning", "invalid", "hostile", "large", "truncate")
 
 # Expected content of the references of core/tests/refgen.cpp (read from basic_project.hpp and
 # multi_project.hpp, and checked by --refgen-dir). A frame is (name, is_3d); a result is
-# (name, its_frame_is_3d). "editable" is false for a light project.
+# (name, its_frame_is_3d). "editable" is false for a light project. The *_details are the second cell of the row of
+# the list of the page (see the comment of DETAIL_3D, below); --refgen-dir checks them against the real files.
 _SPOOLS6 = ["Spool %d" % i for i in range(1, 7)]
 _MULTI_FRAMES = [("Square 50", False), ("Wide 60", False), ("Cube 100", True)]
 _MULTI_LAYOUTS = ["Circle 200", "Heart 190", "Ring 100", "Ring 50", "Top ring"]
 _MULTI_IMAGES = ["Portrait", "Landscape", "Color", "Square"]
 _MULTI_RESULTS = [("Heart", False), ("Circle", False), ("Ring", False), ("Cube", True), ("Circle again", False)]
+_SIZE = "8 \u00d7 8 px"
+_THREAD = ", 0.3 mm, 200 m"
+_RGB = ["#000000" + _THREAD, "#ff0000" + _THREAD, "#0000ff" + _THREAD]
+_MULTI_DETAILS = dict(layout_details=["", "", "", "", "3D, planned"], image_details=[_SIZE] * 4,
+                      spool_details=[c + _THREAD for c in ("#000000", "#ff0000", "#0000ff", "#00aa00", "#ffaa00", "#808080")],
+                      result_facts=["400 steps, 2 spools", "600 steps, 3 spools", "300 steps, 2 spools",
+                                    "240 steps, 2 spools", "500 steps, 4 spools"])
 REFGEN = {
     "basic": dict(title="Living room", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                   images=["Portrait"], spools=["Spool 1", "Spool 2", "Spool 3"],
-                  results=[("Portrait on circle", False)]),
-    "empty": dict(title="", editable=True, frames=[], layouts=[], images=[], spools=[], results=[]),
+                  results=[("Portrait on circle", False)], layout_details=[""], image_details=[_SIZE],
+                  spool_details=_RGB, result_facts=["5000 steps, 3 spools"]),
+    "empty": dict(title="", editable=True, frames=[], layouts=[], images=[], spools=[], results=[],
+                  layout_details=[], image_details=[], spool_details=[], result_facts=[]),
     "escape40": dict(title="Forty spools", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                      images=["Portrait"], spools=["Spool %d" % i for i in range(1, 41)],
-                     results=[("Portrait on circle", False)]),
+                     results=[("Portrait on circle", False)], layout_details=[""], image_details=[_SIZE],
+                     spool_details=[_RGB[i % 3] for i in range(40)], result_facts=["400 steps, 40 spools"]),
     "multi": dict(title="Several items", editable=True, frames=_MULTI_FRAMES, layouts=_MULTI_LAYOUTS,
-                  images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS),
+                  images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS, **_MULTI_DETAILS),
     "multi-light": dict(title="Several items", editable=False, frames=_MULTI_FRAMES, layouts=_MULTI_LAYOUTS,
-                        images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS),
+                        images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS, **_MULTI_DETAILS),
     "one": dict(title="Several items", editable=False, frames=[("Cube 100", True)], layouts=["Top ring"],
-                images=["Color", "Square"], spools=["Spool 5", "Spool 6"], results=[("Cube", True)]),
+                images=["Color", "Square"], spools=["Spool 5", "Spool 6"], results=[("Cube", True)],
+                layout_details=["3D, planned"], image_details=[_SIZE] * 2,
+                spool_details=["#ffaa00" + _THREAD, "#808080" + _THREAD], result_facts=["240 steps, 2 spools"]),
 }
 
 
@@ -180,22 +193,59 @@ def describe(data):
             raise Fail("entry for id %s (%s): %d candidates" % (ident, pattern, len(hits)))
         return hits[0]
 
+    if "jobs.json" in names:
+        raise Fail("a fixture with a jobs.json entry: the Images page adds its type and mode to the row, describe() does not know them")
     frames = []
     frame_3d = {}
     for i in order.get("frames", []):
         f = j(find(r"frames/%d/frame\.json", i))
         frames.append((f["name"], f["kind"] == "3d"))
         frame_3d[i] = f["kind"] == "3d"
-    layouts = [j(find(r"frames/\d+/layouts/%d/layout\.json", i))["name"] for i in order.get("layouts", [])]
-    images = [j(find(r"images/%d/image\.json", i))["name"] for i in order.get("images", [])]
-    spool_names = dict((s["id"], s["name"]) for s in j("spools.json")["spools"]) if "spools.json" in names else {}
-    spools = [spool_names[i] for i in order.get("spools", [])]
-    results = []
+    layouts, layout_details = [], []
+    for i in order.get("layouts", []):
+        entry = find(r"frames/\d+/layouts/%d/layout\.json", i)
+        layouts.append(j(entry)["name"])
+        layout_details.append(DETAIL_3D if frame_3d[int(entry.split("/")[1])] else "")
+    images, image_details = [], []
+    for i in order.get("images", []):
+        image = j(find(r"images/%d/image\.json", i))
+        images.append(image["name"])
+        image_details.append(image_detail(image))
+    spool_by_id = dict((s["id"], s) for s in j("spools.json")["spools"]) if "spools.json" in names else {}
+    spools = [spool_by_id[i]["name"] for i in order.get("spools", [])]
+    spool_details = [spool_detail(spool_by_id[i]) for i in order.get("spools", [])]
+    results, result_facts = [], []
     for i in order.get("results", []):
         r = j(find(r"results/%d/result\.json", i))
         results.append((r["name"], frame_3d.get(r["frame"], False)))
+        result_facts.append(result_detail(r))
     return dict(title=man["title"], editable=bool(man.get("editable", True)), frames=frames, layouts=layouts,
-                images=images, spools=spools, results=results)
+                images=images, spools=spools, results=results, layout_details=layout_details,
+                image_details=image_details, spool_details=spool_details, result_facts=result_facts)
+
+
+# The second cell of a row of a list, as the pages show it (Images: ImagesPage.Summary; Spools: SpoolItem.Summary;
+# Workshop: ResultRow.Facts; 3D frames and layouts: "3D, planned"). Empty when the row has only its name.
+DETAIL_3D = "3D, planned"
+
+
+def image_detail(image):
+    width, height = image.get("width_px", 0), image.get("height_px", 0)
+    return "%d \u00d7 %d px" % (width, height) if width > 0 and height > 0 else ""
+
+
+def spool_detail(spool):
+    diameter = ("%.3f" % spool["diameter_mm"]).rstrip("0")
+    if diameter.endswith("."):
+        diameter += "0"
+    length = spool.get("available_length_mm")
+    length = "no length set" if length is None else ("%.3f" % (length / 1000.0)).rstrip("0").rstrip(".") + " m"
+    return "%s, %s mm, %s" % (spool.get("color", "#000000"), diameter, length)
+
+
+def result_detail(result):
+    steps, spools = result.get("steps", 0), len(result.get("spools", []))
+    return "%d step%s, %d spool%s" % (steps, "" if steps == 1 else "s", spools, "" if spools == 1 else "s")
 
 
 def check_refgen_dir(path):
@@ -880,21 +930,28 @@ def open_steps(path):
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS}]
 
 
-def rows(items):
-    return [[x] for x in items]
+def rows(items, details=None):
+    """The rows of an expect_list: the name, then the detail the page shows under or next to it (when it has one)."""
+    if details is None:
+        return [[x] for x in items]
+    return [[x, d] if d else [x] for x, d in zip(items, details)]
 
 
 def expected_pages(path, exp):
     steps = open_steps(path)
     steps.append({"expect": "project.title-box", "value": exp["title"], "timeout_ms": OPEN_MS})
     steps.append({"expect": "project.errors-none-text", "value": "None"})
-    steps += [{"go": "shell.nav-images"}, {"expect_list": "images.image-list", "rows": rows(exp["images"])},
-              {"go": "shell.nav-supports"},
-              {"expect_list": "supports.support-list", "rows": rows([f[0] for f in exp["frames"]])},
-              {"go": "shell.nav-layouts"}, {"expect_list": "layouts.layout-list", "rows": rows(exp["layouts"])},
-              {"go": "shell.nav-spools"}, {"expect_list": "spools.spool-list", "rows": rows(exp["spools"])},
+    frame_rows = [[name, DETAIL_3D] if is_3d else [name] for name, is_3d in exp["frames"]]
+    workshop = [(r[0], facts) for r, facts in zip(exp["results"], exp["result_facts"]) if not r[1]]
+    steps += [{"go": "shell.nav-images"},
+              {"expect_list": "images.image-list", "rows": rows(exp["images"], exp["image_details"])},
+              {"go": "shell.nav-supports"}, {"expect_list": "supports.support-list", "rows": frame_rows},
+              {"go": "shell.nav-layouts"},
+              {"expect_list": "layouts.layout-list", "rows": rows(exp["layouts"], exp["layout_details"])},
+              {"go": "shell.nav-spools"},
+              {"expect_list": "spools.spool-list", "rows": rows(exp["spools"], exp["spool_details"])},
               {"go": "shell.nav-workshop"},
-              {"expect_list": "workshop.available-list", "rows": rows([r[0] for r in exp["results"] if not r[1]])},
+              {"expect_list": "workshop.available-list", "rows": rows([n for n, _ in workshop], [f for _, f in workshop])},
               {"expect_file": path, "check": "same-bytes"}]
     return steps
 
@@ -922,6 +979,7 @@ def gen_open_valid(cases):
         files.append(path)
         steps += expected_pages(path, describe(c.build()))
         if c.kind == "warning":
+            steps.append({"go": "shell.nav-project"})
             steps.append({"expect": "project.warnings-list", "contains": meta["code"]})
             steps.append({"invoke": "project.close-report-button"})
         count += 1
@@ -929,7 +987,8 @@ def gen_open_valid(cases):
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
         "every file is opened with Open on the Project page; a file that was not edited is not unsaved, so no prompt appears between two files",
         "the report area of the Project page is shown after every open, with None under a heading that has no issue; a warning-only file lists its code in project.warnings-list and project.errors-none-text stays None",
-        "a row of expect_list is the list of the cells the page shows for one item; the first cell is the name, and a scenario gives only the cells the data model fixes (the others belong to the tasks that bind the page: T067)",
+        "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames and layouts: '3D, planned'), each read from the file itself by tools/gen_ui_scenarios.py",
+        "the report area is read on the Project page, so a step goes back to it after the pages are read",
         "the Supports and Nail layouts lists show every item, a 3D one read-only; the Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",
         "same-bytes: opening a file leaves its bytes and modification time unchanged (FR-004)",
         "expected content of a corpus file is read from the file itself by tools/gen_ui_scenarios.py; the one of a refgen reference is its REFGEN table, checked against the real outputs by --refgen-dir",
