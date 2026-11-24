@@ -35,7 +35,13 @@ Expected: one line per check, `summary: N checks, N passed, 0 failed`; on a head
 python tools/verify.py quick
 ```
 
-Expected: one line per check, including `field matrix` and `ui test windows modern`; `check_ui_logic` still passes (no logic in the UI). `verify.py full` is not needed (no new graphical component).
+Expected: one line per check, including `field matrix` (the Catch2 tests carrying the tags of the regex of step 1, `gen_field_matrix.py --check-values` and `--check-schemas`), `ui double` (`check_ui_double.py`: the default build holds no test double) and one `ui test windows modern <scenario>` line for each of `a11y-names`, `usual-project-timing` and `roundtrip-matrix` (about 3 minutes); a failing UI line names the failing steps and the item kind and field of the FAIL lines; `check_ui_logic` still passes (no logic in the UI). On a headless host the UI lines are `SKIP` with their reason, never a pass. `verify.py full` is not needed (no new graphical component).
+
+```text
+python tools/verify.py ui-full
+```
+
+`ui-full` runs only the long scenarios, on a Windows host with an interactive desktop: `large-project` (`--timeout 1800`) and `lossy-double` (it first builds the test-double build with `python tools/build.py windows modern --ui-test-double`, then runs with `--double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe`); it takes over an hour. Run `python tools/build.py windows modern` first.
 
 ## 5. Manual checks (not covered by the scenarios)
 
