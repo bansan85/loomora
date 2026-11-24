@@ -3,9 +3,11 @@
 // straight (not premultiplied) RGBA8 buffers, 4 bytes per pixel, row by row, top to bottom, no padding.
 //
 // The EXIF orientation is applied while decoding: the buffer is upright, so the target and the thumbnail that
-// are stored are upright too. The original bytes are kept untouched as the source of the picture; the editor
-// (loomora_editor_add_image / replace_image) strips the metadata (EXIF, XMP, IPTC, text) of the source, the
-// target and the thumbnail when it stores them, so no EXIF reaches the project file.
+// are stored are upright too. When the picture has an orientation other than 1 the source is the upright
+// picture encoded as a PNG with no metadata (the backend never decodes a pixel, so the UI straightens it);
+// otherwise the original bytes are kept untouched as the source. The editor (loomora_editor_add_image /
+// replace_image) strips the metadata (EXIF, XMP, IPTC, text) of the source, the target and the thumbnail when it
+// stores them, so no EXIF reaches the project file.
 //
 // WebP import is the fallback `webp-import` (docs/implementation/validation/fallbacks.json, research D16): the
 // service asks the imaging API whether a WebP decoder exists; where it has none (Windows 10 1809 without the
@@ -32,8 +34,8 @@ internal enum PictureFormat
 // An RGBA8 picture: Pixels.Length == Width * Height * 4.
 internal sealed record RgbaImage(byte[] Pixels, int Width, int Height);
 
-// A decoded picture: the upright pixels, the container format that was detected, and the original bytes as they
-// were read (kept as the source of the picture, never re-encoded).
+// A decoded picture: the upright pixels, the container format of Source, and the source of the picture: the
+// original bytes as they were read, or, when the EXIF orientation is not 1, the upright picture as a PNG.
 internal sealed record DecodedPicture(RgbaImage Image, PictureFormat Format, byte[] Source)
 {
     // The `format` value of image.json.
@@ -144,7 +146,10 @@ internal static class Pictures
             byte[] rgba = pixels.DetachPixelData();
             if (rgba.LongLength != width * height * 4)
                 throw new PictureException("\"" + name + "\" could not be decoded completely.");
-            return new DecodedPicture(new RgbaImage(rgba, (int)width, (int)height), format.Value, bytes);
+            RgbaImage image = new RgbaImage(rgba, (int)width, (int)height);
+            if (await HasOrientationAsync(decoder))
+                return new DecodedPicture(image, PictureFormat.Png, await EncodePngAsync(image));
+            return new DecodedPicture(image, format.Value, bytes);
         }
         catch (PictureException)
         {
@@ -154,6 +159,26 @@ internal static class Pictures
         {
             throw new PictureException("\"" + name + "\" cannot be read as a " + FormatLabel(format.Value)
                 + " picture: it is damaged or not supported.", e);
+        }
+    }
+
+    // True when the picture is stored turned: the EXIF orientation is other than 1 (the oriented size differs for
+    // the four turned values, the orientation property tells the mirrored ones apart). A picture whose
+    // orientation cannot be read is taken as upright.
+    private static async Task<bool> HasOrientationAsync(BitmapDecoder decoder)
+    {
+        if (decoder.OrientedPixelWidth != decoder.PixelWidth || decoder.OrientedPixelHeight != decoder.PixelHeight)
+            return true;
+        try
+        {
+            const string key = "System.Photo.Orientation";
+            BitmapPropertySet properties = await decoder.BitmapProperties.GetPropertiesAsync(new[] { key });
+            return properties.TryGetValue(key, out BitmapTypedValue? value) && value.Value is ushort orientation
+                   && orientation > 1;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 

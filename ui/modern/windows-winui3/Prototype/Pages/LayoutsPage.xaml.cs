@@ -240,11 +240,8 @@ public sealed partial class LayoutsPage : Page
         string name = layout?.Name ?? NewLayoutName;
         EditorTitle.Text = name;
         NameBox.Text = name;
-        LayoutParams shown = layout == null
-            ? new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false)
-            : _store.ParamsOf(layout.Id);
-        NailDiameterBox.Value = shown.NailDiameterMm;
-        MinDistanceBox.Text = shown.MinDistanceMm.ToString("R", CultureInfo.InvariantCulture);
+        // An existing layout shows the defaults until its parameters are read (off the UI thread, see LoadAsync).
+        ShowParams(new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false));
         SaveButton.Content = layout == null ? "Add to project" : "Save";
         ShowCount(layout?.NailCount ?? 0);
         NailTable.ItemsSource = null;
@@ -261,14 +258,31 @@ public sealed partial class LayoutsPage : Page
         }
         else
         {
-            _loading = LoadNailsAsync(layout, token);
+            _loading = LoadAsync(layout, token);
         }
     }
 
-    // The nails of the layout, read in ranges from the reader (or from what this session staged) off the UI thread.
-    private async Task LoadNailsAsync(LayoutInfo layout, int token)
+    private void ShowParams(LayoutParams shown)
     {
-        NailSet? set = await _store.OpenNailsAsync(layout.Id);
+        NailDiameterBox.Value = shown.NailDiameterMm;
+        MinDistanceBox.Text = shown.MinDistanceMm.ToString("R", CultureInfo.InvariantCulture);
+    }
+
+    // The parameters (jobs.json) and the nails of an existing layout, both read off the UI thread; the parameters
+    // are shown first, then the nails are attached.
+    private async Task LoadAsync(LayoutInfo layout, int token)
+    {
+        Task<NailSet?> opening = _store.OpenNailsAsync(layout.Id);
+        LayoutParams shown = await _store.ParamsOfAsync(layout.Id);
+        if (token == _openToken)
+            ShowParams(shown);
+        await LoadNailsAsync(layout, token, opening);
+    }
+
+    // The nails of the layout, read in ranges from the reader (or from what this session staged) off the UI thread.
+    private async Task LoadNailsAsync(LayoutInfo layout, int token, Task<NailSet?> opening)
+    {
+        NailSet? set = await opening;
         if (token != _openToken)
         {
             set?.Dispose(); // another layout was opened, or the editor closed, meanwhile
