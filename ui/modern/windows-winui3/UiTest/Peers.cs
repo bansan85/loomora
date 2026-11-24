@@ -182,7 +182,7 @@ internal static class Peers
         IExpandCollapseProvider? expander = null;
         try
         {
-            ISelectionItemProvider? item = FindItem(peer, itemName);
+            Action? item = FindItem(peer, itemName);
             if (item == null && Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse) is { } expandable)
             {
                 expander = expandable;
@@ -201,7 +201,7 @@ internal static class Peers
             }
             if (item == null)
                 throw new PeerException("no item named \"" + itemName + "\" (items: " + ItemNames(peer) + ")");
-            item.Select();
+            item();
         }
         finally
         {
@@ -221,18 +221,22 @@ internal static class Peers
         return names.Count == 0 ? "none" : string.Join(", ", names);
     }
 
-    // The item peer named `itemName` among the children of the container peer (a combo box lists
-    // them once it is expanded).
-    private static ISelectionItemProvider? FindItem(AutomationPeer container, string itemName)
+    // The choice of the item peer named `itemName` among the children of the container peer (a combo box lists
+    // them once it is expanded): its selection peer, or, for a row of a list that opens what it shows when clicked
+    // (a ListView with SelectionMode None and ItemClick, so no selection peer), its invoke peer.
+    private static Action? FindItem(AutomationPeer container, string itemName)
     {
         IList<AutomationPeer>? children = container.GetChildren();
         if (children != null)
         {
             foreach (AutomationPeer child in children)
             {
-                if (child.GetName() == itemName &&
-                    Pattern<ISelectionItemProvider>(child, PatternInterface.SelectionItem) is { } item)
-                    return item;
+                if (child.GetName() != itemName)
+                    continue;
+                if (Pattern<ISelectionItemProvider>(child, PatternInterface.SelectionItem) is { } item)
+                    return item.Select;
+                if (Pattern<IInvokeProvider>(child, PatternInterface.Invoke) is { } row)
+                    return row.Invoke;
             }
         }
         return null;
