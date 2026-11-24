@@ -32,16 +32,31 @@ Expected: one line per check, `summary: N checks, N passed, 0 failed`; on a head
 ## 4. The standard verification
 
 ```text
+python tools/verify.py --list
 python tools/verify.py quick
+python tools/verify.py <check-name>
+python tools/verify.py --changed [--base <ref>]
 ```
 
-Expected: one line per check, including `field matrix` (the Catch2 tests carrying the tags of the regex of step 1, `gen_field_matrix.py --check-values` and `--check-schemas`), `ui double` (`check_ui_double.py`: the default build holds no test double) and one `ui test windows modern <scenario>` line for each of `a11y-names`, `usual-project-timing` and `roundtrip-matrix` (about 3 minutes); a failing UI line names the failing steps and the item kind and field of the FAIL lines; `check_ui_logic` still passes (no logic in the UI). On a headless host the UI lines are `SKIP` with their reason, never a pass. `verify.py full` is not needed (no new graphical component).
+`--list` prints every check by name and where it runs. Each check prints one line (PASS, FAIL or SKIP, with its time) and can be run alone by its name, for example `python tools/verify.py field-matrix` or `python tools/verify.py ui-test-roundtrip-matrix`; `--only <name>[,<name>]` limits a mode to some checks. A run ends with `<mode>: N passed, N failed, N skipped in T s`.
+
+`quick` (the default) is a global sanity check of a few seconds up to about one minute, not an exhaustive test: `build` (core, incremental), `format-files`, `run-vectors-legacy`, `ui-project`, `ui-logic` and `field-matrix` (`gen_field_matrix.py --check-values` and `--check-schemas`). It drives no desktop and runs no long Catch2 or vector suite.
+
+`--changed` reads `git diff --name-only` against the merge base with `feat/winui3-functional-ui` (`--base <ref>` to change it), maps each path to the checks that cover it with the table `CHANGE_MAP` of `tools/verify.py`, prints the mapped paths with their checks and the paths it did not map, and runs only those checks. A path with no check runs nothing and is reported, never counted as a pass. For example `ui/modern/windows-winui3/Prototype/Pages/SettingsPage.xaml.cs` maps to `build-windows-modern`, `ui-logic`, `ui-test-usual-project-timing` and the scenario that uses the most controls of that page; `tests/ui/scenarios/<name>.json` maps to `ui-test-<name>`; `tools/gen_field_matrix.py` maps to `field-matrix`. `--changed --list` prints this mapping and runs nothing.
+
+The UI checks (`ui-test-<scenario>`) never build the WinUI 3 UI: when `build/windows-modern/net10-x64/Loomora.WinUI.exe` does not exist the line is `SKIP` with that reason and the hint `python tools/build.py windows modern` (or run the check `build-windows-modern`). On a headless host the UI lines are `SKIP` with their reason, never a pass. A failing UI line names the failing steps and the item kind and field of the FAIL lines. UI runs are one at a time.
+
+```text
+python tools/verify.py all
+```
+
+`all` (only when the owner asks for it) is `quick` plus: `ctest` (the whole backend), `readonly`, `run-vectors-modern`, `cli-validate`, `corpus-validator`, `field-matrix-tests` (the Catch2 tests carrying the tags of the regex of step 1), `std` (WSL or a host with g++), `records`, `diff-verdicts`, `run-vectors-selftest`, `ui-double` (`check_ui_double.py`: the default build holds no test double) and the UI scenarios `ui-test-usual-project-timing`, `ui-test-a11y-names` and `ui-test-roundtrip-matrix`. Run `python tools/build.py windows modern` first. `verify.py full` is not needed (no new graphical component); `check_ui_logic` still passes (no logic in the UI).
 
 ```text
 python tools/verify.py ui-full
 ```
 
-`ui-full` runs only the long scenarios, on a Windows host with an interactive desktop: `large-project` (`--timeout 1800`) and `lossy-double` (it first builds the test-double build with `python tools/build.py windows modern --ui-test-double`, then runs with `--double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe`); it takes over an hour. Run `python tools/build.py windows modern` first.
+`ui-full` runs only the long scenarios, on a Windows host with an interactive desktop: `ui-test-large-project` (`--timeout 1800`) and `ui-test-lossy-double` (it first builds the test-double build with `python tools/build.py windows modern --ui-test-double`, then runs with `--double-exe build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe`); it takes over an hour. Run `python tools/build.py windows modern` first. Like `all` and `full`, it runs only when the owner asks for it.
 
 ## 5. Manual checks (not covered by the scenarios)
 
@@ -66,4 +81,4 @@ python tools/verify.py ui-full
 | SC-004 usual size | `usual-project-timing` |
 | SC-008, FR-035, FR-036 | `a11y-names`; manual 5 |
 | SC-009, FR-043 | `field_matrix.lossy_double` |
-| SC-010, FR-042 | `verify.py quick` summary |
+| SC-010, FR-042 | `verify.py all` summary |
