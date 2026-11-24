@@ -163,6 +163,8 @@ NEVER_SET = {"result.settings.format": "settings.json is a JSON entry, not an im
 # Compute parameters of `x-loomora/jobs.json` (spec 004 data-model.md). The data model fixes the member
 # names; the ranges and the token lists below are the ones frozen by ADR 0025 (the jobs.json schema, practical
 # maxima: gamma 3, blur 10, line_count 100000), and `edge`, `density` and `mesh` are free objects there.
+# compute_path follows ADR 0026: mode is photo or vector, algorithm is greedy, least_squares or metaheuristic,
+# max_length_m, error_threshold_pct and start_nail (null or a nail id) are required, nail_count is not stored.
 _TOKEN = {"type": "string", "pattern": "^[a-z0-9_-]+$"}
 JOBS_SCHEMA = {
     "type": "object", "required": ["version"],
@@ -203,11 +205,16 @@ JOBS_SCHEMA = {
                 "edge": {"type": "object"}, "density": {"type": "object"}, "mesh": {"type": "object"}}},
         "compute_path": {
             "type": "object",
-            "required": ["mode", "fill_pattern", "nail_count", "line_count", "transparency",
-                         "string_diameter_mm", "contrast", "resolution", "engine", "strategy"],
+            "required": ["mode", "algorithm", "fill_pattern", "max_length_m", "error_threshold_pct", "start_nail",
+                         "line_count", "transparency", "string_diameter_mm", "contrast", "resolution", "engine",
+                         "strategy"],
             "properties": {
-                "mode": _TOKEN, "fill_pattern": _TOKEN,
-                "nail_count": {"type": "integer", "minimum": 3, "maximum": 100000},
+                "mode": {"enum": ["photo", "vector"]},
+                "algorithm": {"enum": ["greedy", "least_squares", "metaheuristic"]},
+                "fill_pattern": _TOKEN,
+                "max_length_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+                "error_threshold_pct": {"type": "number", "minimum": 0, "maximum": 100},
+                "start_nail": {"type": ["integer", "null"], "minimum": 0, "maximum": U32},
                 "line_count": {"type": "integer", "minimum": 1, "maximum": 100000},
                 "transparency": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
                 "string_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
@@ -331,6 +338,10 @@ def iter_fields(node, path=""):
 # ---- validation and coverage recording --------------------------------------------------------------------
 
 def _type_ok(t, v):
+    if isinstance(t, list):
+        return any(_type_ok(one, v) for one in t)
+    if t == "null":
+        return v is None
     if t == "object":
         return isinstance(v, dict)
     if t == "array":
@@ -451,6 +462,14 @@ def value_failures(key, node, vals, lens):
     """The cases a field needs: smallest and largest, both booleans, every enum value, the four text cases."""
     out = []
     t = node.get("type")
+    nullable = 0
+    if isinstance(t, list) and "null" in t:
+        # integer or null (compute_path.start_nail): both a null and the numbers must be set
+        if None not in vals:
+            out.append("%s: null never set" % key)
+        vals = [v for v in vals if v is not None]
+        nullable = 1  # the null is the typical value: the numbers are the smallest and the largest
+        t = [one for one in t if one != "null"][0]
     if "const" in node:
         return out
     if "enum" in node:
@@ -471,7 +490,7 @@ def value_failures(key, node, vals, lens):
             out.append("%s: no value just above the exclusive minimum %r" % (key, node["exclusiveMinimum"]))
         if "exclusiveMaximum" in node and (not nums or nums[-1] < node["exclusiveMaximum"] - EPS - 1e-12):
             out.append("%s: no value just below the exclusive maximum %r" % (key, node["exclusiveMaximum"]))
-        if len(nums) < 3:
+        if len(nums) + nullable < 3:
             out.append("%s: needs a typical, a smallest and a largest value (found %d distinct)" % (key, len(nums)))
     elif t == "string":
         if "pattern" in node:
@@ -1124,8 +1143,9 @@ def jobs_doc(case):
             ("compute_nails", _od(("frame", 1), ("layout", 1), ("image", 1), ("placement", "edge"),
                                   ("edge", _od(("count", 200))), ("density", _od(("levels", 3))),
                                   ("mesh", _od(("subdivisions", 2))))),
-            ("compute_path", _od(("mode", "greedy"), ("fill_pattern", "none"), ("nail_count", 200), ("line_count", 3000),
-                                 ("transparency", 0.5), ("string_diameter_mm", 0.3), ("contrast", 10),
+            ("compute_path", _od(("mode", "photo"), ("algorithm", "greedy"), ("fill_pattern", "none"),
+                                 ("max_length_m", 500), ("error_threshold_pct", 5), ("start_nail", None),
+                                 ("line_count", 3000), ("transparency", 0.5), ("string_diameter_mm", 0.3), ("contrast", 10),
                                  ("resolution", "standard"), ("engine", "auto"), ("strategy", "sequential"))))
     if case == "min":
         return _od(
@@ -1134,7 +1154,8 @@ def jobs_doc(case):
             ("images", _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
                                                           grayscale=False, invert=False, invert_mode="auto", type="a", mode="a")))))),
             ("compute_nails", _od(("frame", 0), ("layout", 0), ("image", 0), ("placement", "a"))),
-            ("compute_path", _od(("mode", "a"), ("fill_pattern", "a"), ("nail_count", 3), ("line_count", 1),
+            ("compute_path", _od(("mode", "photo"), ("algorithm", "least_squares"), ("fill_pattern", "a"),
+                                 ("max_length_m", EPS), ("error_threshold_pct", 0), ("start_nail", 0), ("line_count", 1),
                                  ("transparency", EPS), ("string_diameter_mm", EPS), ("contrast", -100),
                                  ("resolution", "a"), ("engine", "cpu"), ("strategy", "interleaved"))))
     z = "z" * 64
@@ -1146,7 +1167,9 @@ def jobs_doc(case):
         ("compute_nails", _od(("frame", U32), ("layout", U32), ("image", U32), ("placement", z),
                               ("edge", _od(("count", 100000))), ("density", _od(("levels", 255))),
                               ("mesh", _od(("subdivisions", 8))))),
-        ("compute_path", _od(("mode", z), ("fill_pattern", z), ("nail_count", 100000), ("line_count", 100000),
+        ("compute_path", _od(("mode", "vector"), ("algorithm", "metaheuristic"), ("fill_pattern", z),
+                             ("max_length_m", 100000), ("error_threshold_pct", 100), ("start_nail", U32),
+                             ("line_count", 100000),
                              ("transparency", 1), ("string_diameter_mm", 100), ("contrast", 100),
                              ("resolution", z), ("engine", "gpu"), ("strategy", "sequential"))))
 
@@ -1537,7 +1560,8 @@ UI_RULES = [
     ("spool.available_length_mm", "typed", "spools.length-number (in metres)"),
     ("result.name", "typed", "the Rename item of the menu of a result row (project.result<N>-actions-button)"),
     ("result.id", "derived", "allocated by the editor"),
-    ("result.*", "unreachable", "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"),
+    ("result.*", "unreachable", "produced by Compute path (blocked: T083, T086, T087), not typed"),
+    ("jobs.compute_path.*", "blocked", "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"),
     ("jobs.*", "blocked", "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"),
 ]
 
@@ -1606,9 +1630,10 @@ UI_SETTINGS_NOT_TYPED = OrderedDict([
 UI_BLOCKED = OrderedDict([
     ("jobs", "every field of x-loomora/jobs.json (layouts nail diameter and minimum distance, image type and mode, "
              "compute_nails, compute_path with the weaving strategy, network.mode): the token values of the matrix "
-             "wait for an owner decision, so the scenario types and compares none of them"),
-    ("compute-nails", "Compute nails: ADR 0025 amendment, T083, T086, T087"),
-    ("compute-path", "Compute path: ADR 0025 amendment, T083, T086, T087"),
+             "wait for an owner decision (the compute_path members are fixed by ADR 0026, its page is not built), "
+             "so the scenario types and compares none of them"),
+    ("compute-nails", "Compute nails: the pages are not built (T083, T086, T087)"),
+    ("compute-path", "Compute path: its parameters are fixed by ADR 0026, the page is not built (T083, T086, T087)"),
     ("network", "Network: its only project field is network.mode of jobs.json; the remote controls are disabled "
                 "(scenario disabled-features)")])
 
