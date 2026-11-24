@@ -98,7 +98,7 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
           echo "variants=$variants" >> "$GITHUB_OUTPUT"
 
-  # `python3 tools/verify.py quick` on each Linux image: backend build, ctest (selftest, Catch2 and
+  # `python3 tools/verify.py all` on each Linux image: backend build, ctest (selftest, Catch2 and
   # the .loomora format tests: loomora_format_selftest, `[validator]` rows), format-files
   # (loomora_refgen references through tools/check_loomora.py), readonly (tools/check_readonly.py),
   # cli validate (tools/check_cli_validate.py on `loomora validate`), the 15 reference vectors
@@ -142,7 +142,7 @@ jobs:
           test -d docs/implementation/validation
       - name: Verify (quick)
         run: |
-          python3 tools/verify.py quick --build-dir "$RUNNER_TEMP/loomora-build" --jobs 4 2>&1 | tee "$RUNNER_TEMP/verify.log"
+          python3 tools/verify.py all --build-dir "$RUNNER_TEMP/loomora-build" --jobs 4 2>&1 | tee "$RUNNER_TEMP/verify.log"
           # A skipped check is a check that did not run: in CI it is an error.
           if grep -q '^SKIP' "$RUNNER_TEMP/verify.log"; then
             echo "::error::a verify.py check was skipped"
@@ -202,7 +202,7 @@ jobs:
             libgtkmm-4.0-dev gcc-multilib g++-multilib libx11-dev:i386
       - name: Verify (quick, with the variants)
         run: |
-          python3 tools/verify.py quick --variants --build-dir "$RUNNER_TEMP/loomora-build" --jobs 4 2>&1 | tee "$RUNNER_TEMP/verify.log"
+          python3 tools/verify.py all --variants --build-dir "$RUNNER_TEMP/loomora-build" --jobs 4 2>&1 | tee "$RUNNER_TEMP/verify.log"
           if grep -q '^SKIP' "$RUNNER_TEMP/verify.log"; then
             echo "::error::a verify.py check was skipped"
             exit 1
