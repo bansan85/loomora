@@ -24,10 +24,6 @@
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project"
-                     AutomationProperties.AutomationId="transfer.sample-data-notice" />
-
             <RadioButtons x:Name="ProfileRadios" Header="Export profile" SelectedIndex="0"
                           AutomationProperties.Name="Export profile"
                           AutomationProperties.HelpText="The profile of the export over the local network. Bluetooth always uses Light."

@@ -5,73 +5,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />
         </Grid.KeyboardAccelerators>
 
-        <InfoBar x:Name="NoticeBar" Grid.Row="0" Severity="Informational" IsOpen="False"
-                 IsClosable="True" AutomationProperties.Name="Notice"
-                 AutomationProperties.LiveSetting="Polite" />
-
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Placement" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level1" />
-                    <TextBlock Text="Sample data, not your project. No camera in this prototype."
-                               Style="{StaticResource Lead}" />
-                </StackPanel>
-
-                <Border MinHeight="200" Style="{StaticResource Card}"
-                        AutomationProperties.Name="Camera preview">
-                    <TextBlock Text="No camera in the prototype" Style="{ThemeResource BodyTextBlockStyle}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-
-                <StackPanel Spacing="8">
-                    <TextBlock x:Name="CurrentNailText" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                    <TextBlock x:Name="XText" Style="{ThemeResource BodyTextBlockStyle}" />
-                    <TextBlock x:Name="YText" Style="{ThemeResource BodyTextBlockStyle}" />
-                    <TextBlock x:Name="DiameterText" Style="{ThemeResource BodyTextBlockStyle}" />
-                    <TextBlock x:Name="ProtrusionText" Style="{ThemeResource BodyTextBlockStyle}" />
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                    <TextBlock Text="Nearby nails" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <TextBlock x:Name="NearestText" Style="{ThemeResource BodyTextBlockStyle}" />
-                    <TextBlock x:Name="SecondNearestText" Style="{ThemeResource BodyTextBlockStyle}" />
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Previous nail" AutomationProperties.Name="Previous nail"
-                            Click="PreviousNail_Click" />
-                    <Button Content="Next nail" AutomationProperties.Name="Next nail"
-                            Style="{StaticResource AccentButtonStyle}"
-                            Click="NextNail_Click" />
-                    <Button Content="Confirm driven" AutomationProperties.Name="Confirm driven"
-                            Click="Notice_Click" />
-                    <Button Content="Undo last" AutomationProperties.Name="Undo last"
-                            Click="Notice_Click" />
-                    <Button Content="Close session" AutomationProperties.Name="Close session"
-                            Click="CloseSession_Click" />
-                </StackPanel>
-
-                <Expander Header="View options" HorizontalAlignment="Stretch" AutomationProperties.Name="View options">
-                    <StackPanel Spacing="16">
-                        <TextBox Header="Show only the next N nails" Text="10" Width="200" HorizontalAlignment="Left"
-                                 InputScope="Number" AutomationProperties.Name="Show only the next N nails" />
-                        <ComboBox Header="Order" SelectedIndex="0" MinWidth="200" HorizontalAlignment="Left"
-                                  AutomationProperties.Name="Order">
-                            <ComboBoxItem Content="By number" />
-                            <ComboBoxItem Content="Nearest first" />
-                        </ComboBox>
-                    </StackPanel>
-                </Expander>
-            </StackPanel>
-        </ScrollViewer>
+        <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <TextBlock Text="Placement" Style="{ThemeResource TitleLargeTextBlockStyle}"
+                       AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock x:Name="ReasonText" Style="{StaticResource Lead}" TextWrapping="Wrap"
+                       AutomationProperties.Name="Not available in this version" />
+            <Button Content="Close" AutomationProperties.Name="Close" Click="CloseSession_Click" />
+        </StackPanel>
     </Grid>
 </Window>

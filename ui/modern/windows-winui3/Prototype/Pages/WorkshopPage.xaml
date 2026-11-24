@@ -100,10 +100,6 @@
                                Style="{StaticResource Lead}" />
                 </StackPanel>
 
-                <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                         Message="Sample data, not your project"
-                         AutomationProperties.AutomationId="workshop.sample-data-notice" />
-
                 <StackPanel Spacing="4">
                     <TextBlock Text="In progress" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />

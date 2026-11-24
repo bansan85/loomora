@@ -29,6 +29,9 @@ public sealed partial class WorkshopPage : Page
     // The result open in the player: its row, its reader (a copy of its steps), the step described and the steps of
     // the result. No result is open at start.
     private ResultRow? _open;
+
+    // The support and the nails of the layout of the open result, as the pictures draw them (the project's own).
+    private Dictionary<uint, NailDot> _nailById = new Dictionary<uint, NailDot>();
     private WorkshopReader? _reader;
     private WorkshopStep? _current;
     private string? _openProject;
@@ -62,11 +65,6 @@ public sealed partial class WorkshopPage : Page
             VoiceReasonText.Text = VoiceReason;
             VoiceReasonText.Visibility = Visibility.Visible;
         }
-        SupportRow? support = SampleData.SupportRows.FirstOrDefault(candidate => candidate.Name == "Round frame");
-        WholePicture.Support = support;
-        WholePicture.Nails = SampleData.Nails;
-        ZoomPicture.Support = support;
-        ZoomPicture.Nails = SampleData.Nails;
         AddAccelerator(VirtualKey.Space, NextStep);
         AddAccelerator(VirtualKey.Right, NextStep);
         AddAccelerator(VirtualKey.Left, PreviousStep);
@@ -173,6 +171,10 @@ public sealed partial class WorkshopPage : Page
         _open = row;
         _openProject = projectId;
 
+        await LoadPicturesAsync(row);
+        if (token != _openToken)
+            return; // another open or close came first
+
         WorkshopProgressRecord saved = await WorkshopProgress.LoadAsync(projectId, row.Id);
         if (token != _openToken)
             return; // another open or close came first: CloseOpen released this reader
@@ -201,6 +203,47 @@ public sealed partial class WorkshopPage : Page
         UpdatePlayer();
         RefreshBookmarks();
         UpdateMode();
+    }
+
+    // Reads the support and the nails of the layout the result was computed on, so that the pictures show the project's
+    // own nails. The nails are read on a worker thread under the reader lock; a result whose layout cannot be read shows
+    // no nail drawing (the step text is unchanged).
+    private async Task LoadPicturesAsync(ResultRow row)
+    {
+        uint layout = row.Record.Raw["layout"] is System.Text.Json.Nodes.JsonValue lv && lv.TryGetValue(out uint l) ? l : 0;
+        uint frameId = row.Record.Raw["frame"] is System.Text.Json.Nodes.JsonValue fv && fv.TryGetValue(out uint f) ? f : 0;
+        FrameInfo? support = new LayoutStore(ProjectState.Session).Frames().Find(frameId);
+        var nails = new Dictionary<uint, NailDot>();
+        nint reader = ProjectState.Session.ReaderHandle;
+        if (support != null && reader != 0)
+        {
+            (double width, double height) = NailDot.SizeOf(support);
+            await Task.Run(() =>
+            {
+                lock (BlockSources.ReaderLock)
+                {
+                    if (ProjectState.Session.ReaderHandle != reader)
+                        return;
+                    using NailSet? set = NailSet.FromReader(reader, layout);
+                    if (set == null)
+                        return;
+                    for (int first = 0; first < set.Count; first += 4096)
+                    {
+                        NailEditRow[]? rows = set.ReadRows(first, Math.Min(4096, set.Count - first), false);
+                        if (rows == null)
+                            break;
+                        foreach (NailEditRow nail in rows)
+                            nails[nail.Id] = new NailDot(nail.Id, nail.X + width / 2, nail.Y + height / 2);
+                    }
+                }
+            });
+        }
+        _nailById = nails;
+        var all = nails.Values.ToList();
+        WholePicture.Support = support;
+        WholePicture.Nails = all;
+        ZoomPicture.Support = support;
+        ZoomPicture.Nails = all;
     }
 
     // A progress record that cannot be used: the notice gives the reason of its code. The C API exports no message
@@ -372,11 +415,11 @@ public sealed partial class WorkshopPage : Page
         SpoolHintText.Text = "Spool " + (current.SpoolIndex + 1) + ", "
             + (current.Counterclockwise ? "counter-clockwise (↺)" : "clockwise (↻)") + " seen from the tip.";
 
-        // The pictures are still the prototype's drawing: the nails of the sample that have the same number are shown.
+        // The pictures draw the nails of the result's layout: the nails with these numbers are marked.
         WorkshopStep? previous = _step > 1 ? _reader.Describe((ulong)(_step - 1), Convention) : null;
-        NailRow? currentNail = SampleNail(current.Nail);
-        NailRow? previousNail = SampleNail(previous?.Nail ?? 0);
-        NailRow? nextNail = SampleNail(current.NextNail);
+        NailDot? currentNail = NailOf(current.Nail);
+        NailDot? previousNail = NailOf(previous?.Nail ?? 0);
+        NailDot? nextNail = NailOf(current.NextNail);
         WholePicture.Current = currentNail;
         WholePicture.Previous = previousNail;
         WholePicture.Next = nextNail;
@@ -393,9 +436,8 @@ public sealed partial class WorkshopPage : Page
         NextButton.IsEnabled = _step < _steps;
     }
 
-    // The nail of the sample with this number (no drawing for a number the sample does not have).
-    private static NailRow? SampleNail(uint id) =>
-        id >= 1 && id <= SampleData.Nails.Count ? SampleData.Nails[(int)id - 1] : null;
+    // The nail of the layout with this number (no drawing for a number the layout does not have).
+    private NailDot? NailOf(uint id) => _nailById.TryGetValue(id, out NailDot? nail) ? nail : null;
 
     // A cue of the player (a step, a repeat) is shown when the visual pulse setting is on: the current nail flashes.
     // The pace beep setting (Settings.PaceBeep) is stored but not played: no sound call exists in this prototype yet.
