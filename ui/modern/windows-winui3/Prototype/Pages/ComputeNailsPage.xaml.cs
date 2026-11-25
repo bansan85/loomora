@@ -377,8 +377,12 @@ public sealed partial class ComputeNailsPage : Page
     private async void CheckPlacement()
     {
         int ticket = ++_checkTicket;
-        if (!Session.HasProject || SupportBox.SelectedItem is not FrameInfo frame
-            || NailLayoutBox.SelectedItem is not LayoutInfo layout)
+        if (!Session.HasProject)
+        {
+            ShowCheck(false, NoProjectReason, string.Empty);
+            return;
+        }
+        if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout)
         {
             ShowCheck(false, string.Empty, string.Empty);
             return;
@@ -410,6 +414,8 @@ public sealed partial class ComputeNailsPage : Page
     private void ShowCheck(bool passed, string message, string field)
     {
         GenerateButton.IsEnabled = passed;
+        // As the other disabled controls, the reason is also the help text of the button (assistive technology).
+        AutomationProperties.SetHelpText(GenerateButton, message);
         GenerateReasonText.Text = message;
         GenerateReasonText.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (_marked != null)
