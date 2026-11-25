@@ -14,6 +14,20 @@
 
 **Commits** (plan, principle VII): one commit per task group; the backend and the UI are separate commits; no commit on `master`.
 
+## Decisions of 2026-11-25 (validated by the owner)
+
+- **D1 (T051, blocks the merges)**: `PointUm` is defined once, in `core/src/placement/geometry.hpp`. The copies in `density.hpp` and `outline.hpp` are removed.
+- **D2 (T050)**: the contour sampling step is `min(d_min, nail diameter) / 10` (research R6). The density placement takes the nail diameter as a parameter.
+- **D3 (T060)**: the mesh edge strength is the floored `m` of research R6 (floor 16), the same definition as the outline weight.
+- **D4 (T060, T063)**: the adaptive grid counts its coarse cells before enumerating them. A grid above 4096 × 4096 cells is refused with `LOOMORA_ERR_INVALID_ITEM` and `field = "grid_spacing_mm"`.
+- **D5 (T062)**: Triangle errors use option X. The input checks C1 to C6 keep E1 to E4 unreachable for accepted inputs. The out-of-memory path still ends the process through `exit()`; ADR 0032 must document it. The fork `bansan85/triangle` (commit `21a41f8`) is not changed for this.
+- **D6 (T062)**: Triangle enters the repository as a submodule at `third_party/triangle` (fork `bansan85/triangle`, commit `21a41f8`), replacing the `FetchContent` download of T001.
+- **D7 (i686, before the commit of the guard)**: `core/src/placement/fp_mode.hpp` guards the whole placement run with `#ifdef` on SSE2. With SSE2, nothing changes; without SSE2, the x87 precision is set to 53 bits and restored afterwards. Before the commit (branch `feat/nail-generation-fp`): run `[fpmode]` on the `~/loomora-build/fp32` build and sort its 21 warnings. The fallback is declared in `fallbacks.json` (principle III, docs repository).
+- **D8 (T044)**: add a scenario for the field marking and the no-project reason beside Generate nails; add an `expect_file` check of the `compute_nails` members in `compute.json`, including `seed`.
+- **D9 (T041)**: saving on each change stays for now; "before each run" is implemented with T041. Generate stays disabled on a read-only project, with the project's reason.
+- **D10 (research)**: `research.md` is not changed now (owner decision). D2 to D5 imply later updates of R6, R8 and R15.
+- **Status**: T058, adaptive part done (`03bc703`); Delaunay part open (T059, T062, T063). Branches waiting for the merge into `feat/nail-generation`: contour (`f3e9d0f`), mesh (`5c3eb85`), UI (`11dc9c3`, `b991c93`), requirements (`a867fbc`, branch `feat/nail-generation-requirements`).
+
 ## Format: `[ID] [P?] [Story] Description`
 
 - **[P]**: different files, no dependency on an incomplete task
@@ -116,15 +130,15 @@
 
 ### Tests for User Story 2
 
-- [ ] T045 [P] [US2] Write `core/tests/placement/test_density.cpp`: dark/light ratio at least 2 (SC-006); minimum distance for each of the three methods (`blue_noise`, `voronoi_halftoning`, `poisson_disk_sampling`) over seeds 1 to 20 (SC-002); no nail in an exclusion zone; Density 0 % gives a uniform spread; same seed gives the same digest (SC-003); a white picture at Density 100 % falls back to uniform with reason `no_detail`; with "Interior" unchecked, every nail lies on the outer or exclusion contours (US2 AS4); each nail has its kind (`boundary`, `exclusion_boundary` or `interior`).
+- [X] T045 [P] [US2] Write `core/tests/placement/test_density.cpp`: dark/light ratio at least 2 (SC-006); minimum distance for each of the three methods (`blue_noise`, `voronoi_halftoning`, `poisson_disk_sampling`) over seeds 1 to 20 (SC-002); no nail in an exclusion zone; Density 0 % gives a uniform spread; same seed gives the same digest (SC-003); a white picture at Density 100 % falls back to uniform with reason `no_detail`; with "Interior" unchecked, every nail lies on the outer or exclusion contours (US2 AS4); each nail has its kind (`boundary`, `exclusion_boundary` or `interior`).
 
 ### Implementation for User Story 2
 
-- [ ] T046 [P] [US2] Implement the density field `rho = (1 − s) + s·d`, floor 0.02, sampled on the working grid, in `core/src/placement/density.hpp` and `core/src/placement/density.cpp` (research R7). Passes T045 (part).
-- [ ] T047 [US2] Implement blue noise (best-candidate, 16 candidates per nail, inverse transform on `rho`) in `core/src/placement/density.cpp` (research R7). Depends on T046.
-- [ ] T048 [US2] Implement Poisson disk (Bridson, variable radius `d_min · clamp(sqrt(rho_max / rho), 1, 4)`, 30 candidates) in `core/src/placement/density.cpp` (research R7). Also used for the initial points of the Delaunay mesh (T062). Depends on T046.
-- [ ] T049 [US2] Implement weighted Voronoi halftoning (Lloyd, 10 iterations, working grid, nearest site through the grid, then drop of conflicting sites in index order) in `core/src/placement/density.cpp` (research R7). Depends on T046.
-- [ ] T050 [US2] Implement the contour part of the density placement (quantiles of `rho` along the selected contours) and the mass allocation between zones in `core/src/placement/density.cpp` (research R7). Depends on T047, T048, T049.
+- [X] T046 [P] [US2] Implement the density field `rho = (1 − s) + s·d`, floor 0.02, sampled on the working grid, in `core/src/placement/density.hpp` and `core/src/placement/density.cpp` (research R7). Passes T045 (part).
+- [X] T047 [US2] Implement blue noise (best-candidate, 16 candidates per nail, inverse transform on `rho`) in `core/src/placement/density.cpp` (research R7). Depends on T046.
+- [X] T048 [US2] Implement Poisson disk (Bridson, variable radius `d_min · clamp(sqrt(rho_max / rho), 1, 4)`, 30 candidates) in `core/src/placement/density.cpp` (research R7). Also used for the initial points of the Delaunay mesh (T062). Depends on T046.
+- [X] T049 [US2] Implement weighted Voronoi halftoning (Lloyd, 10 iterations, working grid, nearest site through the grid, then drop of conflicting sites in index order) in `core/src/placement/density.cpp` (research R7). Depends on T046.
+- [X] T050 [US2] Implement the contour part of the density placement (quantiles of `rho` along the selected contours) and the mass allocation between zones in `core/src/placement/density.cpp` (research R7). Depends on T047, T048, T049.
 - [ ] T051 [US2] Wire the density placement into `core/src/placement/placement.cpp` with the stopping rule (50 consecutive failed iterations gives `no_room`), the contour cap `floor(L / d_min)`, and no numeric cap for the interior; nails left over by a zone are not moved to another zone (research R7). Depends on T050.
 
 ### UI for User Story 2
@@ -172,8 +186,8 @@
 
 ### Implementation for User Story 4
 
-- [ ] T060 [US4] Implement the adaptive grid in `core/src/placement/mesh.hpp` and `core/src/placement/mesh.cpp`: square grid of spacing `s`, one refinement level (four cells of `s/2`) where the mean edge strength is above 16, deduplicated nodes inside the support and outside the zones (research R8). Passes T058 (part). Depends on T054, T058.
-- [ ] T061 [US4] Implement `core/src/placement/sizing.hpp` and `core/src/placement/sizing.cpp`: target size `h(p) = s / sqrt(rho(p))`, capped at `4·s`, `rho` floored at 0.02 (research R8). Depends on T046.
+- [X] T060 [US4] Implement the adaptive grid in `core/src/placement/mesh.hpp` and `core/src/placement/mesh.cpp`: square grid of spacing `s`, one refinement level (four cells of `s/2`) where the mean edge strength is above 16, deduplicated nodes inside the support and outside the zones (research R8). Passes T058 (part). Depends on T054, T058.
+- [X] T061 [US4] Implement `core/src/placement/sizing.hpp` and `core/src/placement/sizing.cpp`: target size `h(p) = s / sqrt(rho(p))`, capped at `4·s`, `rho` floored at 0.02 (research R8). Depends on T046.
 - [ ] T062 [US4] Implement `core/src/placement/delaunay_refine.hpp` and `core/src/placement/delaunay_refine.cpp`: wrapper of Triangle. Initial points drawn by Poisson disk (T048, constant radius `s`) outside the zones; refinement by circumcentre insertion driven by the size criterion of T002 and by the minimum angle of 20° (research R8, value confirmed at T002); a vertex that would create an edge shorter than `s` is dropped with reason `min_distance`; input checks of T003 so that `exit()` is never reached; vertices returned as nails; no triangle kept. Depends on T002, T003, T004, T048, T061. Passes T059 (part).
 - [ ] T063 [US4] Implement the count cap of the Delaunay mode in `core/src/placement/mesh.cpp`: the spacing grows in 2 % steps until the count fits (Clarifications, Q5). Depends on T062.
 - [ ] T064 [US4] Wire the mesh placement into `core/src/placement/placement.cpp`: `mesh` needs `targets.interior = true` and `targets.outer = targets.exclusions = false` (`data-model.md` section 1). Depends on T060, T063.
@@ -198,7 +212,7 @@
 - [ ] T071 [P] [UI] Add and run the scenarios `tests/ui/scenarios/nails-stop.json`, `tests/ui/scenarios/nails-disabled-states.json` (the refusal messages come from `loomora_placement_check`) and `tests/ui/scenarios/nails-report-texts.json` (one step per reason text of `contracts/ui-generate-nails.md`), with `python tools/run_ui_tests.py` on the build of T043. Also check that closing the application during a 100,000-nail run leaves no layout and persists nothing (spec Assumptions). Depends on T042, T043.
 - [ ] T072 [UI] Check that a computed layout is offered to the Nail positioning page, to the nail and template exports, and to the path computation, and that the exported nail count equals the count reported (FR-016, SC-009). Depends on T042.
 - [ ] T073 Walk through `quickstart.md` section 3 (the application) and section 5 (what a reviewer checks by reading, including the absence of validation rules in the page), and check each expected result.
-- [ ] T074 Update the `compute.json` paragraph of section 9.1 of `docs/requirements-specification.md` (main repository) to the members of ADR 0033: `count`, `seed`, `image` required only for `edge`, `density` and `mesh`, and `min_distance_mm` greater than 0. Depends on T007.
+- [X] T074 Update the `compute.json` paragraph of section 9.1 of `docs/requirements-specification.md` (main repository) to the members of ADR 0033: `count`, `seed`, `image` required only for `edge`, `density` and `mesh`, and `min_distance_mm` greater than 0. Depends on T007.
 - [ ] T075 Archive the spec only after the owner approves the branch (constitution VIII): `docs/implementation/specs/005-nail-generation/`. The open decisions are recorded in the spec's Clarifications before the archive.
 
 ---
