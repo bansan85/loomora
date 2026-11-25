@@ -473,11 +473,11 @@ def compute_case(case):
         if lines >= line_count:
             stop = "line_limit"
             break
-        if length >= cap_um:
-            stop = "length_limit"
-            break
         if initial > 0 and 10000 * E * threshold.denominator ** 2 < threshold.numerator ** 2 * initial:
             stop = "error_threshold"
+            break
+        if length >= cap_um:
+            stop = "length_limit"
             break
         positive = []
         for cand in static.get(state, []):
