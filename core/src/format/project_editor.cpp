@@ -815,6 +815,9 @@ void ProjectEditor::frame_set_attached_source(std::uint32_t frame, const std::st
 // ---- extension entries -----------------------------------------------------------------------------
 
 void ProjectEditor::set_extension(const std::string &name, const ByteSpan &data) {
+    // The namespace x-loomora/ is reserved for the official entries (ADR 0029); compute.json is set by set_compute.
+    if (name.compare(0, 10, "x-loomora/") == 0)
+        throw FormatError(LOOMORA_ERR_INVALID, "the namespace x-loomora/ is reserved for the official entries (ADR 0029)");
     std::string why;
     if (name.compare(0, 2, "x-") != 0)
         throw FormatError(LOOMORA_ERR_INVALID, "an extension entry name starts with \"x-\"");

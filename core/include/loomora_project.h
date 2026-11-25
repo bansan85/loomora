@@ -257,8 +257,9 @@ LOOMORA_API int32_t loomora_editor_frame_set_mesh(loomora_editor *e, uint32_t fr
 LOOMORA_API int32_t loomora_editor_frame_set_attached_source(loomora_editor *e, uint32_t frame, const char *name,
                                                              const uint8_t *data, size_t len);
 
-/* An extension entry of the archive: `name` is "x-<namespace>/<path>" (for example "x-loomora/jobs.json"), a
-   valid archive entry name; anything else is refused with LOOMORA_ERR_INVALID. Sets the entry (replacing one
+/* A third-party extension entry of the archive: `name` is "x-<namespace>/<path>" (for example "x-acme/notes.txt"), a
+   valid archive entry name; anything else is refused with LOOMORA_ERR_INVALID, and so is the reserved namespace
+   "x-loomora/" (ADR 0029: compute.json is set with loomora_editor_set_compute). Sets the entry (replacing one
    of the same name, including one kept from the opened file), or removes it when data is NULL (len must be
    0; removing an absent entry is not an error). The entry is kept and copied by every save and by a full
    export, and dropped from a light export. Never has dependents: no result is removed. */

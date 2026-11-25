@@ -230,8 +230,9 @@ class ProjectEditor {
     // ---- extension entries ---------------------------------------------------------------------
     // Sets (`data.data` not null: the bytes, empty allowed) or removes (null) the archive entry `name`,
     // which must be `x-<namespace>/<path>` and a valid archive entry name (LOOMORA_ERR_INVALID
-    // otherwise). Replaces an entry of the same name kept from the opened archive. Removing an entry
-    // that does not exist is not an error. Never has dependents.
+    // otherwise). The namespace x-loomora/ is reserved for the official entries and refused (ADR 0029):
+    // compute.json is set by set_compute. Replaces an entry of the same name kept from the opened archive.
+    // Removing an entry that does not exist is not an error. Never has dependents.
     void set_extension(const std::string &name, const ByteSpan &data);
 
     // ---- compute.json (ADR 0029) ---------------------------------------------------------------
