@@ -67,6 +67,7 @@ _TIME_RE = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):
 THUMB_SIDE, THUMB_BYTES = 256, 64 * 1024
 JSON_DEPTH = 64
 MAX_NAME = 512
+MAX_ID = 4294967295                # the largest item identifier (ADR 0030, point 1)
 SUBCODES = {
     # ZIP container (reading of zip.*)
     "zip.not_zip": "not a ZIP archive (no end of central directory record)",
@@ -97,6 +98,9 @@ SUBCODES = {
     "schema.pattern": "pattern mismatch", "schema.range": "value out of range", "schema.invalid": "other schema violation",
     "schema.value": "a value out of its range or set, or a name over its byte limit (the reader's code, ADR 0030)",
     "manifest.value": "a manifest value over its byte limit (the title)",
+    "jobs.missing": "compute.json: required member missing", "jobs.type": "compute.json: wrong type",
+    "jobs.token": "compute.json: value not in the closed list", "jobs.value": "compute.json: value out of its range or limit",
+    "jobs.key": "compute.json: a key is not an item identifier", "jobs.unknown": "compute.json: unknown member",
     # others
     "id.mismatch": "identifier differs from the entry path", "nail.count": "nail_count differs from nails.json",
     "nail.axis": "axis is not a unit vector", "frame.exclusion_outside": "exclusion outside the outline",
@@ -197,7 +201,7 @@ def _load_schemas(schema_dir):
     # Unknown required features are reported as feature.unsupported (section 8: before schemas).
     man["properties"]["required_features"]["items"].pop("enum", None)
     out["manifest"] = man
-    for k in ("frame", "image", "result", "spools"):
+    for k in ("frame", "image", "result", "spools", "compute"):
         out[k] = rd(k + ".schema.json")
     lay = rd("layout.schema.json")
     for k in ("layout", "nails"):
@@ -287,6 +291,8 @@ def _mini(schema, v, path, out, root):
                 _mini(schema["items"], x, path + [i], out, root)
     for sub in schema.get("allOf", []):
         _mini(sub, v, path, out, root)
+    if "anyOf" in schema and not any(_valid(sub, v, path, root) for sub in schema["anyOf"]):
+        out.append(("anyOf", path, "%r is not valid under any of the given schemas" % (v,)))
     if "if" in schema:
         probe = []
         _mini(schema["if"], v, path, probe, root)
@@ -299,6 +305,12 @@ def _mini(schema, v, path, out, root):
         _mini(schema["not"], v, path, probe, root)
         if not probe:
             out.append(("not", path, "%r should not be valid under the forbidden schema" % (v,)))
+
+
+def _valid(schema, v, path, root):
+    probe = []
+    _mini(schema, v, path, probe, root)
+    return not probe
 
 
 def schema_errors(schema, instance, engine="auto"):
@@ -367,6 +379,18 @@ def reader_code(key, keyword, path):
     (manifest.value for the title), the next_id counters manifest.next_id, the mesh minimums schema.value; the other
     violations keep schema_code."""
     p = [str(x) for x in path]
+    if key == "compute":  # the reader's jobs.* codes (core/src/jobs/jobs.cpp)
+        if keyword == "required":
+            return "jobs.missing"
+        if keyword == "type":
+            return "jobs.type"
+        if keyword == "enum":
+            return "jobs.token"
+        if keyword == "additionalProperties":
+            return "jobs.unknown"
+        if keyword == "keybytes" or (keyword == "pattern" and p[-1:] in (["layouts"], ["images"])):
+            return "jobs.key"
+        return "jobs.value"
     if keyword in ("bytes", "keybytes"):
         return "manifest.value" if key == "manifest" else "schema.value"
     if key == "manifest" and p[:1] == ["next_id"] and keyword in ("minimum", "maximum"):
@@ -486,7 +510,7 @@ _ORDER_SUB = {"frame": 0, "mesh": 1, "meshsrc": 2, "layout": 3, "nails": 4, "ima
 
 def classify(name):
     """(kind, ids) of a defined entry, (None, ()) for an unknown one."""
-    if name in ("mimetype", "manifest.json", "spools.json"):
+    if name in ("mimetype", "manifest.json", "spools.json", "compute.json"):
         return name.split(".")[0], ()
     for kind, rx in _NAME_RX:
         m = rx.match(name)
@@ -503,6 +527,8 @@ def order_key(name, index):
         return (1,)
     if kind == "spools":
         return (2,)
+    if kind == "compute":
+        return (2, 1)
     if kind in ("layout", "nails"):
         return (3, ids[0], 3, ids[1], _ORDER_SUB[kind])
     if kind in ("frame", "mesh", "meshsrc"):
@@ -1073,6 +1099,15 @@ class Checker(object):
                     self.err("id.duplicate", "spools.json", "spool %d appears twice" % s["id"], "spool", s["id"])
                 seen.add(s["id"])
                 self.spools[s["id"]] = s
+        # compute.json (ADR 0029): an official entry of the full and light profiles, checked against its schema;
+        # the keys of layouts and images are item identifiers
+        cp = self.load("compute.json", "compute")
+        if cp is not None:
+            for plural in ("layouts", "images"):
+                for key in cp.get(plural, {}):
+                    if int(key) > MAX_ID:
+                        self.err("jobs.key", "compute.json", "the key %s must be an item identifier (decimal digits, at most "
+                                 "4294967295)" % key)
         # unknown entries and light-forbidden entries
         for z in self.files:
             kind, ids = classify(z.name)
@@ -1991,6 +2026,22 @@ def selftest():
         obj = json.loads(buf.getvalue())
         check(st == 0 and obj["valid"] and obj["warnings"] == 1 and obj["issues"][0]["code"] == "warn.light_project",
               "--json output: %s" % buf.getvalue())
+    # compute.json (ADR 0029): an official entry, checked against its schema; the keys are item identifiers
+    for doc, want in (({"version": 1}, []), ({"version": 2}, ["jobs.value"]),
+                      ({"version": 1, "layouts": {"4294967295": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, []),
+                      ({"version": 1, "layouts": {"4294967296": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, ["jobs.key"])):
+        cp = pf.basic_project()
+        cp.set("compute.json", doc)
+        rep = check_bytes(cp.build(), "compute")
+        check(rep.codes("error") == want and not rep.warnings, "compute.json %r: %s" % (doc, rep.codes()))
+    # the limit of computed_name counts UTF-8 bytes (129 characters of 2 bytes); the reader's code is jobs.value
+    got = byte_errors(schemas["compute"], {"compute_nails": {"computed_name": "é" * 129}})
+    check([k for k, _, _ in got] == ["bytes"] and reader_code("compute", "bytes", ["compute_nails", "computed_name"])
+          == "jobs.value", "computed_name byte limit: %s" % got)
+    # the built-in validator enforces anyOf (the compute schema uses it)
+    check(schema_errors({"anyOf": [{"type": "integer"}, {"type": "null"}]}, "x", "mini") != []
+          and schema_errors({"anyOf": [{"type": "integer"}, {"type": "null"}]}, None, "mini") == [],
+          "built-in validator and anyOf")
     # hostile corpus (without the truncation sweep)
     import gen_invalid_corpus as gic
     n = gic.selftest(quick=True, engines=("mini", "jsonschema") if have_js else ("mini",), say=lambda s: None)
