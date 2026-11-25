@@ -194,6 +194,10 @@ internal static class Peers
                 {
                     await Task.Delay(50);
                     item = FindItem(peer, itemName, click);
+                    // A box that was shown a moment ago (a panel switched by the previous step) can ignore the first
+                    // Expand before its first layout: ask again while it is still closed.
+                    if (item == null && i % 8 == 7 && expandable.ExpandCollapseState == ExpandCollapseState.Collapsed)
+                        expandable.Expand();
                 }
             }
             // A list is refilled a moment after the page that edits its items saved one: wait for the row.
