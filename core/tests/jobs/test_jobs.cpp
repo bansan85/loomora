@@ -177,6 +177,29 @@ TEST_CASE("compute.json: survives a save, a reopen for edit and a second save", 
     loomora_editor_close(e);
 }
 
+TEST_CASE("jobs: set_extension refuses the reserved x-loomora/ namespace", "[jobs]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(multi_project::build_small(&e, nullptr) == 0);
+    const char *const reserved[] = {"x-loomora/jobs.json", "x-loomora/anything", "x-loomora/a/b.bin"};
+    for (std::size_t i = 0; i < sizeof reserved / sizeof reserved[0]; ++i) {
+        INFO("name " << reserved[i]);
+        CHECK(set(e, reserved[i], kJobs1) == LOOMORA_ERR_INVALID);
+        CHECK(set(e, reserved[i], nullptr) == LOOMORA_ERR_INVALID);
+    }
+    {
+        const Opened s(save_memory(e)); // nothing was staged by the refused calls
+        CHECK_FALSE(s.has("x-loomora/jobs.json"));
+        CHECK_FALSE(s.has("x-loomora/anything"));
+        CHECK_FALSE(s.has(kCompute));
+    }
+    REQUIRE(set(e, kName, kJobs1) == 0); // a third-party namespace stays accepted
+    {
+        const Opened s(save_memory(e));
+        CHECK(s.text(kName) == kJobs1);
+    }
+    loomora_editor_close(e);
+}
+
 TEST_CASE("compute.json: stored, read back, replaced and removed", "[jobs]") {
     loomora_editor *e = nullptr;
     REQUIRE(multi_project::build_small(&e, nullptr) == 0);
