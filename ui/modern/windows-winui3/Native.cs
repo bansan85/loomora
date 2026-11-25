@@ -652,8 +652,9 @@ internal static unsafe partial class Native
         internal uint Level, CanvasW, CanvasH, Reserved;
     }
 
-    // Compile-time check of the 48-byte layout: a mismatch makes this constant divide by zero (error CS0020).
-    internal const int PathProgressSizeCheck = 1 / (sizeof(LoomoraPathProgress) == 48 ? 1 : 0);
+    // Run-time check of the 48-byte layout (sizeof of a user struct is not a C# constant, so it cannot be a const):
+    // PathComputationSession refuses to start when it differs.
+    internal static readonly int PathProgressSize = sizeof(LoomoraPathProgress);
 
     [LibraryImport(Library, EntryPoint = "loomora_path_api_version")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
