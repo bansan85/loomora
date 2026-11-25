@@ -274,7 +274,7 @@ LOOMORA_API int32_t loomora_editor_set_extension(loomora_editor *e, const char *
    Never has dependents: no result is removed. */
 LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t *data, size_t len);
 
-/* Validates and normalises the text of x-loomora/jobs.json (the compute parameters; ADR 0025) against the items
+/* Validates and normalises the text of compute.json (the compute parameters; ADR 0025) against the items
    of `e` (read only: nothing is staged, use loomora_editor_set_extension to store the result). `json` is a
    NUL-terminated UTF-8 JSON object. Variable-size result: returns the length of the normalised JSON (compact,
    members in their input order, unknown members kept) and writes it to buf only when cap is at least that length

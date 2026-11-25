@@ -273,10 +273,14 @@ class Builder {
                 order.push_back(ids_.get(kinds[k], it->GetUint()));
             REQUIRE(loomora_editor_set_order(e_, kinds[k], order.empty() ? nullptr : &order[0], order.size()) == 0);
         }
-        for (Entries::const_iterator it = entries_.begin(); it != entries_.end(); ++it)
-            if (it->first.compare(0, 2, "x-") == 0)
+        for (Entries::const_iterator it = entries_.begin(); it != entries_.end(); ++it) {
+            if (it->first == "compute.json")
+                REQUIRE(loomora_editor_set_compute(e_, it->second.bytes.empty() ? nullptr : &it->second.bytes[0],
+                                                   it->second.bytes.size()) == 0);
+            else if (it->first.compare(0, 2, "x-") == 0)
                 REQUIRE(loomora_editor_set_extension(e_, it->first.c_str(), it->second.bytes.empty() ? nullptr : &it->second.bytes[0],
                                                      it->second.bytes.size()) == 0);
+        }
     }
 
     // ---- one item at a time (the matrix identifier says which entry holds it) ----

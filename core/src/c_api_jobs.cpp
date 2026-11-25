@@ -32,7 +32,7 @@ void give(loomora_report **out, const loomora::format::Report &report) {
     *out = r;
 }
 
-// The ids of the items the editor holds, in every kind a jobs.json id may name.
+// The ids of the items the editor holds, in every kind a compute.json id may name.
 loomora::jobs::ItemIds ids_of(const loomora_editor *e) {
     const loomora::format::model::IdLists &order = e->editor.manifest().order;
     loomora::jobs::ItemIds ids;

@@ -1,4 +1,4 @@
-// Validation and normalisation of the compute parameters entry x-loomora/jobs.json (spec 004, T016;
+// Validation and normalisation of the compute parameters entry compute.json (ADR 0029; spec 004, T016;
 // the frozen schema, the closed token lists and the practical maxima are in ADR 0025). The module is
 // independent of the editor: the caller gives the ids of the items that exist. No exception other than
 // FormatError leaves validate().
@@ -16,7 +16,7 @@ namespace loomora {
 namespace jobs {
 
 // The archive entry of the compute parameters.
-extern const char *const kEntryName; // "x-loomora/jobs.json"
+extern const char *const kEntryName; // "compute.json"
 
 // The items an id of the document may name.
 struct ItemIds {
