@@ -52,10 +52,15 @@ const std::uint32_t kMaxFailures = 50;
 const int kBlueCandidates = 16;
 // Poisson disk: candidates drawn around an active point in one turn (research R7).
 const int kPoissonCandidates = 30;
+// Weighted Voronoi halftoning: Lloyd iterations (research R7).
+const int kLloydIterations = 10;
 // Largest ratio of the variable Poisson radius to d_min (research R7).
 const double kMaxRadiusRatio = 4.0;
 // Sentinel for "no accepted nail yet" in the best-candidate ranking.
 const std::int64_t kNoDistance = std::numeric_limits<std::int64_t>::max();
+// Sentinel for "no site" in the Lloyd nearest search.
+const std::size_t kNoSite = static_cast<std::size_t>(-1);
+
 std::int64_t square(std::int64_t v) { return v * v; }
 
 std::int64_t abs64(std::int64_t v) { return v < 0 ? -v : v; }
@@ -341,6 +346,125 @@ PointUm annulus_point(double px, double py, double r_mm, Prng &prng) {
     return q;
 }
 
+// The sites of one Lloyd iteration, kept in square buckets over the working grid (cell units), about
+// one site per bucket. nearest() returns the site closest to a point; ties go to the lowest index.
+class SiteBuckets {
+  public:
+    SiteBuckets(const std::vector<double> &sx, const std::vector<double> &sy, double width,
+                double height)
+        : sx_(sx), sy_(sy), side_(1.0), nbx_(1), nby_(1) {
+        const double sites = static_cast<double>(sx.size());
+        side_ = std::sqrt(width * height / sites);
+        if (side_ < 1.0)
+            side_ = 1.0;
+        nbx_ = static_cast<std::int64_t>(width / side_) + 1;
+        nby_ = static_cast<std::int64_t>(height / side_) + 1;
+        buckets_.resize(static_cast<std::size_t>(nbx_ * nby_));
+        for (std::size_t j = 0; j < sx_.size(); ++j)
+            buckets_[bucket(bucket_x(sx_[j]), bucket_y(sy_[j]))].push_back(j);
+    }
+
+    std::size_t nearest(double x, double y) const {
+        const std::int64_t bx = bucket_x(x);
+        const std::int64_t by = bucket_y(y);
+        const std::int64_t last = std::max(nbx_, nby_);
+        std::size_t best = kNoSite;
+        double best_d2 = 0.0;
+        for (std::int64_t r = 0; r <= last; ++r) {
+            for (std::int64_t i = bx - r; i <= bx + r; ++i) {
+                scan(i, by - r, x, y, best, best_d2);
+                if (r > 0)
+                    scan(i, by + r, x, y, best, best_d2);
+            }
+            for (std::int64_t j = by - r + 1; j <= by + r - 1; ++j) {
+                scan(bx - r, j, x, y, best, best_d2);
+                scan(bx + r, j, x, y, best, best_d2);
+            }
+            // Buckets outside ring r hold sites farther than r * side_ from (x, y).
+            const double reach = static_cast<double>(r) * side_;
+            if (best != kNoSite && best_d2 <= reach * reach)
+                break;
+        }
+        return best;
+    }
+
+  private:
+    std::int64_t bucket_x(double x) const { return bucket_coord(x, nbx_); }
+    std::int64_t bucket_y(double y) const { return bucket_coord(y, nby_); }
+
+    std::int64_t bucket_coord(double v, std::int64_t n) const {
+        if (!(v > 0.0))
+            return 0;
+        const std::int64_t b = static_cast<std::int64_t>(v / side_);
+        return b >= n ? n - 1 : b;
+    }
+
+    std::size_t bucket(std::int64_t bx, std::int64_t by) const {
+        return static_cast<std::size_t>(by * nbx_ + bx);
+    }
+
+    void scan(std::int64_t bx, std::int64_t by, double x, double y, std::size_t &best,
+              double &best_d2) const {
+        if (bx < 0 || by < 0 || bx >= nbx_ || by >= nby_)
+            return;
+        for (std::size_t j : buckets_[bucket(bx, by)]) {
+            const double dx = x - sx_[j];
+            const double dy = y - sy_[j];
+            const double d2 = dx * dx + dy * dy;
+            if (best == kNoSite || d2 < best_d2 || (d2 == best_d2 && j < best)) {
+                best = j;
+                best_d2 = d2;
+            }
+        }
+    }
+
+    std::vector<double> sx_;
+    std::vector<double> sy_;
+    double side_;
+    std::int64_t nbx_;
+    std::int64_t nby_;
+    std::vector<std::vector<std::size_t> > buckets_;
+};
+
+// One Lloyd iteration (research R7). Each cell of rho > 0 (its centre in cell units) is assigned to its
+// nearest site; each site moves to the rho-weighted centroid of its cells. A site without cells keeps its
+// place, and so does a site whose centroid falls on a cell of rho 0.
+void lloyd_step(const DensityField &field, std::vector<double> &sx, std::vector<double> &sy) {
+    const std::size_t n = sx.size();
+    const SiteBuckets sites(sx, sy, static_cast<double>(field.width),
+                            static_cast<double>(field.height));
+    std::vector<double> acc_x(n, 0.0);
+    std::vector<double> acc_y(n, 0.0);
+    std::vector<double> acc_w(n, 0.0);
+    for (std::uint32_t row = 0; row < field.height; ++row) {
+        for (std::uint32_t column = 0; column < field.width; ++column) {
+            const std::size_t cell = static_cast<std::size_t>(row) * field.width + column;
+            const double w = field.rho[cell];
+            if (!(w > 0.0))
+                continue;
+            const double cx = static_cast<double>(column) + 0.5;
+            const double cy = static_cast<double>(row) + 0.5;
+            const std::size_t j = sites.nearest(cx, cy);
+            acc_x[j] += w * cx;
+            acc_y[j] += w * cy;
+            acc_w[j] += w;
+        }
+    }
+    for (std::size_t j = 0; j < n; ++j) {
+        if (!(acc_w[j] > 0.0))
+            continue;
+        const double nx = acc_x[j] / acc_w[j];
+        const double ny = acc_y[j] / acc_w[j];
+        const std::size_t cell = static_cast<std::size_t>(clamp_cell(ny, field.height)) *
+                                     field.width +
+                                 clamp_cell(nx, field.width);
+        if (field.rho[cell] > 0.0) {
+            sx[j] = nx;
+            sy[j] = ny;
+        }
+    }
+}
+
 } // namespace
 
 DensityResult blue_noise(const DensityField &field, const FrameBox &frame, std::int64_t d_min_um,
@@ -484,6 +608,50 @@ DensityResult poisson_disk(const DensityField &field, const FrameBox &frame, std
             return result;
         }
     }
+    return result;
+}
+
+DensityResult voronoi_halftoning(const DensityField &field, const FrameBox &frame,
+                                 std::uint32_t count, Prng &prng, const DensityHooks &hooks) {
+    DensityResult result = {0, DensityEnd::kCount};
+    if (count == 0)
+        return result;
+    const std::vector<double> cum = cumulative_of(field);
+    if (!usable_input(field, frame, cum)) {
+        result.end = DensityEnd::kNoRoom;
+        return result;
+    }
+    const Lattice lattice(field, frame);
+
+    // N sites from the density, in cell units; the index is the site order of the check pass.
+    std::vector<double> sx(count);
+    std::vector<double> sy(count);
+    for (std::uint32_t j = 0; j < count; ++j) {
+        const CellPoint c = draw_cell_point(field.width, cum, prng);
+        sx[j] = c.column;
+        sy[j] = c.row;
+    }
+
+    for (int it = 0; it < kLloydIterations; ++it) {
+        if (!hooks.attempt()) {
+            result.end = DensityEnd::kCancelled;
+            return result;
+        }
+        lloyd_step(field, sx, sy);
+    }
+
+    if (!hooks.attempt()) {
+        result.end = DensityEnd::kCancelled;
+        return result;
+    }
+    for (std::uint32_t j = 0; j < count; ++j) {
+        const PointUm q = lattice.point_at(sx[j], sy[j]);
+        if (hooks.accepts(q)) {
+            hooks.add(q);
+            ++result.placed;
+        }
+    }
+    result.end = result.placed == count ? DensityEnd::kCount : DensityEnd::kMinDistance;
     return result;
 }
 
