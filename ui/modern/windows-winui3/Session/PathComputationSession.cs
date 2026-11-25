@@ -372,6 +372,18 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         return bytes == null ? null : Encoding.UTF8.GetString(bytes);
     }
 
+    // The first nail of a layout of the project, read from the saved file (the default start nail, FR-004); null when the
+    // layout is not in the saved file or has no nail.
+    public static unsafe uint? FirstNail(ProjectSession session, uint layout)
+    {
+        nint reader = session.ReaderHandle;
+        if (reader == 0)
+            return null;
+        Native.LoomoraNail nail;
+        long read = Native.LayoutReadNails(reader, layout, 0, (nuint)1, &nail);
+        return read == 1 ? nail.Id : null;
+    }
+
     // The text of a NUL-terminated UTF-8 buffer.
     private static string Text(byte[] buffer)
     {
