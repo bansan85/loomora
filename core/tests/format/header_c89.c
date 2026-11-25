@@ -7,6 +7,8 @@
 #include "loomora_image.h"
 #include "loomora_export.h"
 #include "loomora_workshop.h"
+/* The spec 005 header is not included by loomora.h: it is included here, after loomora.h, as C89. */
+#include "loomora_placement.h"
 
 int loomora_header_c89_check(void);
 
@@ -150,6 +152,19 @@ int loomora_header_c89_check(void) {
     /* The machine files (spec 004, T075): declared and callable as C89; a NULL project is LOOMORA_ERR_INVALID. */
     if (loomora_export_machine(0, 0, LOOMORA_MACHINE_GCODE, "{}", 0, 0, 0) != LOOMORA_ERR_INVALID)
         return 28;
+    /* The placement block (spec 005): the six functions are declared and callable as C89; a NULL editor or handle
+       is LOOMORA_ERR_INVALID. */
+    if (loomora_placement_check(0, 0, 0, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 29;
+    if (loomora_placement_run(0, 0, 0, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 30;
+    if (loomora_placement_count(0) != LOOMORA_ERR_INVALID)
+        return 31;
+    if (loomora_placement_read(0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 32;
+    if (loomora_placement_report(0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 33;
+    loomora_placement_free(0);
     loomora_nail_list_free(0);
     loomora_project_close(0);
     loomora_report_free(0);
