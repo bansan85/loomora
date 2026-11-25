@@ -1,9 +1,10 @@
-// Density field and density placement methods (spec 005, T046 to T049; research R7): the field
+// Density field and density placement methods (spec 005, T046 to T050; research R7): the field
 // rho(p) = (1 - s) + s * d(p), with s = density / 100 and d the darkness of a cell of the working grid
-// (raster.hpp), stored on the working grid as doubles, row 0 at the top; and the three methods that
-// place nails from it: blue noise (best-candidate), Poisson disk (Bridson) and weighted Voronoi
-// halftoning (Lloyd). Only + - * / and sqrt are used (ADR 0031, decision 1). Internal header, never
-// installed.
+// (raster.hpp), stored on the working grid as doubles, row 0 at the top; the three methods that place
+// nails from it: blue noise (best-candidate), Poisson disk (Bridson) and weighted Voronoi halftoning
+// (Lloyd); and the contour part (T050): the nails of the selected contours at the quantiles of rho, and
+// the sharing of the count between the zones. Only + - * / and sqrt are used (ADR 0031, decision 1).
+// Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_DENSITY_HPP
 #define LOOMORA_PLACEMENT_DENSITY_HPP
 
@@ -11,6 +12,7 @@
 #include <functional>
 #include <vector>
 
+#include "placement/geometry.hpp"
 #include "placement/prng.hpp"
 #include "placement/raster.hpp"
 
@@ -105,6 +107,51 @@ DensityResult poisson_disk(const DensityField &field, const FrameBox &frame, std
 // attempt() is called once per Lloyd iteration and once for the check pass.
 DensityResult voronoi_halftoning(const DensityField &field, const FrameBox &frame,
                                  std::uint32_t count, Prng &prng, const DensityHooks &hooks);
+
+// The nails of one contour zone (see contour_density_placement).
+struct ContourZoneResult {
+    std::uint32_t share;        // nails the allocation gives the zone, before the cap of its length
+    std::uint32_t placed;       // nails kept, after the cap and the minimum distance (nails.size())
+    std::vector<PointUm> nails; // the kept nails in generation order (each one also given to hooks.add)
+    // kCount: every nail left after the cap was placed (the cap itself shows as placed below share);
+    // kMinDistance: a nail left after the cap was refused by hooks.accepts; kNoRoom: the contour has no
+    // mass (rho 0 along all of it) but nails were asked; kCancelled: hooks.attempt returned false.
+    DensityEnd end;
+};
+
+// The result of contour_density_placement.
+struct ContourPlacement {
+    std::vector<ContourZoneResult> contours; // one per contour, in the order of the input
+    // Nails the allocation gives the interior zone. No cap and no nail is placed here: the caller places
+    // them with one of the methods above (T051).
+    std::uint32_t interior_share;
+};
+
+// Contour part of the density placement (T050; research R7). The contours (the outer one, then each
+// exclusion polygon, by index) take their nails at the equal-mass quantiles of rho along them, as the
+// edge placement does with its weight: nail k sits at the mass (2k + 1) / (2n) of the contour, the mass
+// of a point being rho of the cell that holds it (the field itself, not floored). The count is shared
+// between the contour zones and the interior zone in proportion to their expected counts, E = mean_rho *
+// L / d_min for a contour of length L and E = mean_rho * A / d_min^2 for the interior of area A, with the
+// largest-remainder rule of R5 (ties to the lower zone index; the contours come first, the interior is
+// the last zone). A contour gets at most floor(L / d_min) nails: the count above is dropped, not moved to
+// another zone. Each nail is kept when hooks.accepts takes it, in generation order (one attempt per nail
+// left after the cap). The ratios are computed from integer micrometres (a ratio of two lengths is a
+// number of spacings); the masses, the means and the shares are doubles, with + - * / only.
+//   field: rho on the working grid of the picture.
+//   frame: the frame box the grid covers, in millimetres.
+//   d_min_um: the minimum distance between two nails of the run, in micrometres (at least 1).
+//   count: the nails requested for the whole density placement, contours and interior together.
+//   contours: the selected contours, closed polygons in millimetres (frame convention); fewer than two
+//     vertices gives a contour of no length.
+//   interior_area_mm2: area of the interior zone (support minus exclusions) in mm2; 0 when not selected.
+//   interior_mean_rho: mean of rho over the interior zone, computed by the caller.
+//   hooks: accepts, add and attempt of the run (a nail placed here is in the same run as the others).
+ContourPlacement contour_density_placement(const DensityField &field, const FrameBox &frame,
+                                           std::int64_t d_min_um, std::uint32_t count,
+                                           const std::vector<std::vector<Point> > &contours,
+                                           double interior_area_mm2, double interior_mean_rho,
+                                           const DensityHooks &hooks);
 
 } // namespace placement
 } // namespace loomora
