@@ -96,9 +96,8 @@ bool same_nail(const loomora_nail &a, const loomora_nail &b) {
 
 // True when a computed 2D nail reads back as stored. A 2D nail keeps id, kind, position, diameter and label
 // (spec 002, data-model: 2D nail); the 3D fields are not stored, so the read gives their defaults: zero for z,
-// length, side and the face, and the unit normal (0, 0, 1) of the model for axis. The placement output gives
-// zero for every 3D field (contracts/c-api-placement.md), so the axis differs by that default: a finding of
-// T031, reported and not hidden.
+// length, side and the face, and the unit normal (0, 0, 1) for axis. The placement output gives the same
+// defaults (contracts/c-api-placement.md: axis (0, 0, 1) for a 2D nail), so the axis reads back as computed.
 bool same_2d_nail(const loomora_nail &stored, const loomora_nail &computed) {
     return stored.id == computed.id && stored.kind == computed.kind && stored.flags == computed.flags &&
            stored.x == computed.x && stored.y == computed.y && stored.diameter == computed.diameter &&
