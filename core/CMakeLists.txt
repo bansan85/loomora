@@ -37,6 +37,21 @@ file(GLOB_RECURSE LOOMORA_PLACEMENT_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_placement*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_PLACEMENT_SOURCES})
 
+# The floating-point rule of the placement (spec 005, research R4, rule 2): no contraction of a
+# multiply and an add into one fused operation, so that the same nails come from every compiler. It
+# is set on the sources of src/placement/ (any depth) only, as source properties, never globally: the
+# rest of the backend keeps its flags. MSVC gets /fp:precise (its default, written out); GCC and Clang
+# get -ffp-contract=off.
+file(GLOB_RECURSE LOOMORA_PLACEMENT_MATH_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/placement/*.cpp")
+if(LOOMORA_PLACEMENT_MATH_SOURCES)
+  if(MSVC)
+    set_source_files_properties(${LOOMORA_PLACEMENT_MATH_SOURCES} PROPERTIES COMPILE_OPTIONS /fp:precise)
+  else()
+    set_source_files_properties(${LOOMORA_PLACEMENT_MATH_SOURCES} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+  endif()
+endif()
+
 # Internal headers are included as "format/report.hpp", "internal/config.hpp"; RapidJSON is a
 # SYSTEM include so -pedantic-errors -Werror never applies to it; zlib is the C library
 # loomora_zlib (cmake/loomora_zlib.cmake, its own flags).
