@@ -1,11 +1,51 @@
 // Path computation, request (spec 006): the parsing and the validation of the computation request (member
 // names, defaults and refusals of data-model.md), with the messages "<field>: <message>" (FR-010, FR-011).
-// The declarations are added with the implementation (T038).
+// The declarations used by the path tests are here; the definitions come with the implementation (T038).
 #ifndef LOOMORA_PATH_REQUEST_HPP
 #define LOOMORA_PATH_REQUEST_HPP
 
+#include <cstddef>
+#include <cstdint>
+
+#include "../../include/loomora.h"
+#include "path/canvas.hpp"
+
 namespace loomora {
 namespace path {
+
+// Engine of the request: "gpu" is refused (field engine, research D15).
+enum Engine { kEngineAuto, kEngineCpu };
+
+// Weaving strategy of the request: "interleaved" is refused (field strategy).
+enum Strategy { kSequential };
+
+// The members of the computation request that this feature reads (data-model.md, request table). A member absent
+// from the JSON takes its default; the members with a default that depends on the spool say so with a flag.
+struct Request {
+    std::uint32_t frame;
+    std::uint32_t layout;
+    std::uint32_t image;
+    std::uint32_t spool;           // the one id of "spools"
+    bool has_start_nail;           // false when "start_nail" is null or absent: the first nail of the layout
+    std::uint32_t start_nail;
+    std::uint32_t line_count;      // default 3000
+    double max_length_m;           // default 300
+    double error_threshold_pct;    // default 1
+    bool has_transparency;         // false: the opacity of the spool
+    double transparency;
+    bool has_string_diameter;      // false: the diameter_mm of the spool
+    double string_diameter_mm;
+    double contrast;               // default 0
+    Resolution resolution;         // default standard
+    Engine engine;                 // default auto
+    Strategy strategy;             // default sequential
+};
+
+// Parses the request of loomora_path_job_create (`len` bytes of JSON) and checks it with the rules that need no
+// project. Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM and writes "<field>: <message>" to msg (cap bytes,
+// NUL-terminated). The rules that need the project (existence and kind of frame, layout, image and spool, nail
+// count, target, start nail) are checked by loomora_path_validate.
+std::int32_t parse_request(const char *json, std::size_t len, Request *out, char *msg, std::size_t cap);
 
 } // namespace path
 } // namespace loomora
