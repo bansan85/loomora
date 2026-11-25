@@ -183,11 +183,15 @@ void encode_mesh(const MeshInput &m, std::vector<std::uint8_t> &out, const std::
     out = sink.take();
 }
 
-// Checks a frame that may still wait for its mesh (surface mesh before frame_set_mesh).
+// Checks a frame that may still wait for its mesh (surface mesh before frame_set_mesh). The waiting mesh
+// is checked when it is given (encode_mesh); here it stands for the smallest mesh the rules allow.
 void check_staged_frame(const model::Frame &f, const std::string &entry) {
     model::Frame copy = f;
-    if (copy.kind == model::kFrame3D && copy.surface == model::kSurfaceMesh && !copy.has_mesh)
+    if (copy.kind == model::kFrame3D && copy.surface == model::kSurfaceMesh && !copy.has_mesh) {
         copy.has_mesh = true;
+        copy.mesh.vertices = 3;
+        copy.mesh.triangles = 1;
+    }
     Report report;
     model::check_frame(copy, entry, report);
     throw_if_errors(report);
