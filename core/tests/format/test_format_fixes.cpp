@@ -1,0 +1,95 @@
+// ADR 0030 (format corrections of spec 004): one test case per correction. The reader cases assemble
+// their archive here with the test-side ZIP builder (no code of the writer): a project of spools only,
+// whose manifest and spools.json carry the values under test, with the sizes and SHA-256 the reader
+// checks. The model cases call the check functions of the model directly.
+#include <catch2/catch.hpp>
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "../../include/loomora.h"
+#include "../basic_project.hpp"
+#include "format/sha256.hpp"
+#include "zip_builder.hpp"
+
+using basic_project::Bytes;
+
+namespace {
+
+// The text of spools.json with one spool of identifier `id` (JSON text).
+std::string spools_text(const std::string &id) {
+    return "{\"spools\":[{\"id\":" + id + ",\"name\":\"Black\",\"color\":\"#000000\",\"opacity\":1,"
+           "\"diameter_mm\":0.3,\"available_length_mm\":200000,\"material\":\"cotton\",\"domain\":\"exterior\"}]}";
+}
+
+// The archive of a project of spools only: `count`, `order` and `next` are the spool counts, identifiers
+// and next_id as JSON text (for example "1", "[4294967295]", "4294967296").
+Bytes spools_archive(const std::string &spools, const std::string &count, const std::string &order,
+                     const std::string &next) {
+    const std::string sha = loomora::format::sha256_hex(spools.data(), spools.size());
+    const std::string manifest =
+        "{\"format\":{\"name\":\"loomora\",\"major\":1,\"minor\":0},\"min_reader\":\"1.0\","
+        "\"project_id\":\"9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\",\"title\":\"Living room\","
+        "\"created_at\":\"2026-11-17T09:00:00Z\",\"modified_at\":\"2026-11-17T09:00:00Z\","
+        "\"generator\":{\"application\":\"Loomora\",\"version\":\"0.1.0\",\"platform\":\"windows\","
+        "\"architecture\":\"x86_64\"},\"profile\":\"full\",\"editable\":true,"
+        "\"counts\":{\"frames\":0,\"layouts\":0,\"images\":0,\"spools\":" + count + ",\"results\":0},"
+        "\"next_id\":{\"frame\":1,\"layout\":1,\"image\":1,\"spool\":" + next + ",\"result\":1},"
+        "\"order\":{\"frames\":[],\"layouts\":[],\"images\":[],\"spools\":" + order + ",\"results\":[]},"
+        "\"required_features\":[],\"entries\":{\"spools.json\":{\"size\":" + std::to_string(spools.size()) +
+        ",\"sha256\":\"" + sha + "\"}},\"extensions\":{}}";
+    std::vector<ziptest::Entry> entries;
+    entries.push_back(ziptest::file("manifest.json", manifest, 8));
+    entries.push_back(ziptest::file("spools.json", spools, 8));
+    return ziptest::build(ziptest::with_mimetype(entries)).bytes;
+}
+
+std::string report_text(const loomora_report *r, std::size_t index, int32_t field) {
+    const std::int64_t n = loomora_report_text(r, index, field, nullptr, 0);
+    REQUIRE(n >= 0);
+    std::string s(static_cast<std::size_t>(n), '\0');
+    if (n > 0)
+        REQUIRE(loomora_report_text(r, index, field, reinterpret_cast<std::uint8_t *>(&s[0]), s.size()) == n);
+    return s;
+}
+
+// Opens `archive` through the C API: returns the return code, `project` receives the handle (null when
+// refused) and `code` the code of the first issue of the report ("" when the report is empty).
+int32_t open_archive(const Bytes &archive, loomora_project **project, std::string &code) {
+    loomora_report *report = nullptr;
+    *project = nullptr;
+    const int32_t rc = loomora_project_open_memory(archive.data(), archive.size(), nullptr, nullptr, project, &report);
+    code.clear();
+    if (report != nullptr) {
+        if (loomora_report_count(report) > 0)
+            code = report_text(report, 0, 1);
+        loomora_report_free(report);
+    }
+    return rc;
+}
+
+} // namespace
+
+TEST_CASE("format fixes: item ids 4294967295 and 0 are valid", "[format]") {
+    loomora_project *p = nullptr;
+    std::string code;
+    // The largest identifier: next_id is one past it, 4294967296.
+    const Bytes top = spools_archive(spools_text("4294967295"), "1", "[4294967295]", "4294967296");
+    REQUIRE(open_archive(top, &p, code) == 0);
+    CHECK(code.empty());
+    REQUIRE(p != nullptr);
+    uint32_t ids[1] = {0};
+    CHECK(loomora_project_ids(p, LOOMORA_KIND_SPOOL, ids, 1) == 1);
+    CHECK(ids[0] == 4294967295u);
+    loomora_project_close(p);
+
+    // The identifier 0 with next_id 1 (the minimum).
+    const Bytes zero = spools_archive(spools_text("0"), "1", "[0]", "1");
+    REQUIRE(open_archive(zero, &p, code) == 0);
+    CHECK(code.empty());
+    REQUIRE(p != nullptr);
+    CHECK(loomora_project_ids(p, LOOMORA_KIND_SPOOL, ids, 1) == 1);
+    CHECK(ids[0] == 0u);
+    loomora_project_close(p);
+}
