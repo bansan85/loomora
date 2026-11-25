@@ -67,8 +67,8 @@ Assembled by the UI from the page and from the spec 004 shape and image modules;
 |---|---|---|
 | `params` | `compute_nails` above, plus `min_distance_mm` and `nail_diameter_mm` of the chosen layout | JSON text, at most 4096 bytes |
 | `width_mm`, `height_mm` | frame dimensions | finite, > 0 |
-| `outline` | resolved outline of the frame | closed polygon, 3 to 100000 vertices, finite, non-degenerate (area > 0) |
-| `exclusions` | resolved exclusion polygons | each inside the outline (checked by the frame validator, spec 002) |
+| `outline` | resolved outline of the frame | closed polygon, 3 to 100000 vertices, finite, non-degenerate (area > 0), each coordinate at most 1,000,000 mm in absolute value (research R5; `LOOMORA_ERR_INVALID_ITEM`, `field = "outline"` beyond) |
+| `exclusions` | resolved exclusion polygons | each inside the outline (checked by the frame validator, spec 002), each coordinate at most 1,000,000 mm in absolute value (research R5; `field = "exclusions"` beyond) |
 | `gray` | adjusted picture as 8-bit luminance, row 0 at the top | present for `edge`, `density`, `mesh`; side at most 4096; `NULL` for `outline` |
 
 A refusal of `loomora_placement_check` has the message `<field>: <why>`: the JSON name of the first refused member (also written to `field`), then `": "`, then the reason in English, for example `computed_name: a layout of the frame already has this name`.

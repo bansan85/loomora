@@ -523,6 +523,54 @@ TEST_CASE("placement run: an outline has 3 to 100000 finite vertices and an area
     REQUIRE(o.handle == NULL);
 }
 
+TEST_CASE("placement run: a frame coordinate beyond 1,000,000 mm is refused with its field", "[placement][c_api]") {
+    Fixture f;
+
+    // The limit is inclusive: a square whose corners lie at exactly 1,000,000 mm on both axes is accepted.
+    Call at_limit = call_of(spec_for(f, "outline"));
+    at_limit.outline.clear();
+    add_point(at_limit.outline, -1000000.0, -1000000.0);
+    add_point(at_limit.outline, 1000000.0, -1000000.0);
+    add_point(at_limit.outline, 1000000.0, 1000000.0);
+    add_point(at_limit.outline, -1000000.0, 1000000.0);
+    Outcome o = run_call(f.editor, at_limit, NULL);
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+    loomora_placement_free(o.handle);
+
+    // One millimetre more is refused, on x and on y, positive and negative.
+    Call past_x = call_of(spec_for(f, "outline"));
+    past_x.outline.clear();
+    add_point(past_x.outline, -100.0, -100.0);
+    add_point(past_x.outline, 1000001.0, -100.0);
+    add_point(past_x.outline, 100.0, 100.0);
+    o = run_call(f.editor, past_x, NULL);
+    REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(o.field == "outline");
+    REQUIRE(o.handle == NULL);
+
+    Call past_y = call_of(spec_for(f, "outline"));
+    past_y.outline.clear();
+    add_point(past_y.outline, -100.0, -100.0);
+    add_point(past_y.outline, 100.0, -100.0);
+    add_point(past_y.outline, 100.0, -1000001.0);
+    o = run_call(f.editor, past_y, NULL);
+    REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(o.field == "outline");
+    REQUIRE(o.handle == NULL);
+
+    // An exclusion vertex is checked the same way, and the refusal names the exclusions.
+    Call past_exclusion = call_of(spec_for(f, "outline"));
+    past_exclusion.exclusion_counts.push_back(3);
+    add_point(past_exclusion.exclusions, -10.0, -10.0);
+    add_point(past_exclusion.exclusions, 10.0, -10.0);
+    add_point(past_exclusion.exclusions, -1000001.0, 10.0);
+    o = run_call(f.editor, past_exclusion, NULL);
+    REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(o.field == "exclusions");
+    REQUIRE(o.handle == NULL);
+}
+
 TEST_CASE("placement run: the width and height are finite and greater than 0", "[placement][c_api]") {
     Fixture f;
     Call zero_width = call_of(spec_for(f, "outline"));

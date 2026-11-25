@@ -29,7 +29,7 @@ bool point_in_polygon(double x, double y, const std::vector<Point> &polygon);
 
 // Rounds a coordinate in millimetres to the nearest micrometre, ties away from zero (research R4,
 // rule 4): 62.5 um gives 63 and -62.5 um gives -63. The value must be finite and its magnitude in
-// micrometres below 2^63; the frame limit of 10,000 mm is far below that.
+// micrometres below 2^63; the frame limit of 1,000,000 mm (research R5) is far below that.
 std::int64_t round_to_um(double mm);
 
 } // namespace placement
