@@ -113,6 +113,95 @@ Phase 0 output. Each decision names the requirement it answers and the alternati
 - **Rationale**: the owner's instruction (the C++11 port of Clipper2 is part of the spec); a port of the whole library is easier to justify and to test than a partial one (Clarifications).
 - **Alternatives rejected**: a partial port of the used functions only (rejected by the owner, FR-023); Clipper 6.4.2 (no C++11 work, but obsolete); a rewrite of the operations by hand (more code to prove, no reference to compare with).
 
+### Spike S-CL1 result
+
+Status: done (T021), read-only, 2026-11-25. Base: fork branch `cpp11` = `origin/main` = `884ba82` (upstream commit of 2026-06-26), working tree clean. Nothing was committed, written or checked out in the fork. Checks: grep over the 11 library files, and `g++` 13.3 (WSL Ubuntu 24.04) with `-fsyntax-only` (no output file) in four configurations (default, `CLIPPER2_HI_PRECISION`, `USINGZ`, both). The host clang 23 cannot run the C++11 check: its MSVC standard library refuses C++11 mode.
+
+**1. Scope (FR-023 "whole library")**
+
+- `CPP/Clipper2Lib/`: 8 headers (4,098 lines) and 3 sources (5,591 lines), 11 files, 9,689 lines. Headers: `clipper.core.h` 1,362, `clipper.export.h` 833, `clipper.engine.h` 767, `clipper.h` 794, `clipper.offset.h` 138, `clipper.minkowski.h` 118, `clipper.rectclip.h` 80, `clipper.version.h` 6. Sources: `clipper.engine.cpp` 3,436, `clipper.offset.cpp` 1,126, `clipper.rectclip.cpp` 1,029.
+- Outside the library: `CPP/Tests/` (18 files, 3,319 lines), `CPP/Utils/`, `CPP/Examples/`, `CPP/BenchMark/` (3,845 lines together), `DLL/` (Windows wrapper). Proposal: the port covers `Clipper2Lib/` only; the tests and tools stay on C++17. To confirm with the owner.
+- `CPP/CMakeLists.txt` forces `CMAKE_CXX_STANDARD 17` (lines 5-8); the loomora target sets 11 itself (T024).
+- `CLIPPER2_USINGZ` defaults to ON, so the same sources also build `Clipper2Z` (`USINGZ` branches). `CLIPPER2_HI_PRECISION` defaults to OFF. Both are in the matrix below.
+
+**2. C++14/17 constructs in `Clipper2Lib`**
+
+Compiler result: C++17, default configuration: 0 errors, 0 warnings with `-Wall -Wextra`, and 0 errors with `-pedantic-errors`. C++11, default configuration: 74 error lines (57 for C++14). Over the four configurations: 128 distinct error lines in the library files. Several errors are cascades (one missing include and one C++17 `if constexpr` produce dozens of messages), so the error count overstates the work.
+
+Language features (grep, then compiler):
+
+| Construct | Standard | Lines | Where (file: line) |
+|---|---|---|---|
+| `if constexpr` | C++17 | 11 | core.h 148, 202, 432, 585, 1061, 1078, 1120, 1145, 1159, 1264; clipper.h 504 |
+| `std::is_integral_v`, `std::is_floating_point_v` | C++17 | 16 | core.h 148-149, 202-203, 432-433, 585, 945, 1049, 1051, 1061, 1078, 1120, 1145, 1159, 1264 |
+| `static_assert` without message | C++17 | 1 | core.h 945 |
+| `[[maybe_unused]]` | C++17 | 1 | core.h 95 |
+| structured binding `const auto [a, b]` | C++17 | 1 | offset.cpp 251 |
+| generic lambda `(const auto&)` | C++14 | 9 | core.h 562, 566, 601; engine.h 504, 579; clipper.h 165, 185, 787; engine.cpp 767 |
+| lambdas `wide` and `mid` returning int64 or double under `if constexpr` (deduced return) | C++14/17 | 2 | core.h 1059-1063, 1118-1122 |
+| `constexpr void` | C++14 | 1 | clipper.h 340 (`MakePathGeneric`, not instantiated by the default build) |
+| struct with default member initialisers, built with `return {...}` | C++14 | 1 | core.h 741-742 (`UInt128Struct`), return at core.h 761 |
+
+Library names:
+
+| Name | Standard | Lines | Where (file: line) |
+|---|---|---|---|
+| `std::make_unique` | C++14 | 9 | engine.h 485, 555, 560; engine.cpp 718, 759, 876, 1034, 1105; offset.cpp 369 |
+| `std::common_type_t`, `std::remove_const_t` | C++14 | 2 | core.h 947, 1143 |
+| `std::void_t` | C++17 | 1 | core.h 124 |
+| `std::clamp` | C++17 | 7 | core.h 1138, 1140, 1147, 1148, 1152, 1153 (HI_PRECISION only); engine.cpp 2635 (default build) |
+| `std::optional`, `#include <optional>` | C++17 | 2 (+4 uses) | clipper.offset.h 15; offset.cpp 926-936 |
+| `emplace_back` return value used as a pointer (C++17 for `vector` and `deque`) | C++17 | 5 | engine.h 485, 555, 560; rectclip.cpp 328, 339 (`std::deque`, rectclip.h 47) |
+| `std::numeric_limits` with no library header including `<limits>` | C++11 fix | 1 include | core.h, engine.h 662, engine.cpp 116-145, 2370 (builds in C++17 only through transitive includes) |
+
+Checked and absent (grep and compiler): auto return type deduction of functions, init-capture lambdas, `[*this]`, `decltype(auto)`, fold expressions, inline variables, `template<auto>`, nested namespace definitions, binary literals, digit separators, `[[nodiscard]]`, `std::string_view`, `std::variant`, `std::any`, `std::byte`, `std::filesystem`, `std::size`/`data`/`empty`, `std::enable_if_t`, `std::exchange`, `std::integer_sequence`, `std::shared_mutex`. Valid in C++11 and used: `noexcept`, `override`, `alignof`, variadic templates, `= default`, `nullptr`, `enum class`, `static_assert` with message (engine.h 260, 267), `std::max_align_t` (engine.h 260, 267; engine.cpp 911), single-return `constexpr` operators (engine.h 41, 46).
+
+Toolchain-specific, not C++14/17: `_Pragma("clang fp contract(off)")` (core.h 28-32, used by 15 `CLIPPER2_NO_FP_CONTRACT` sites; GCC has no equivalent and needs `-ffp-contract=off`); `__int128_t` under `__SIZEOF_INT128__` (core.h 773, 800; no pedantic error with g++); intrinsics `emmintrin.h` on x86_64 (core.h 34-36) and `intrin.h`, `arm64_neon.h` on MSVC (core.h 40-44).
+
+**3. Clipper2 calls used by the path computation** (all in `namespace Clipper2Lib`; `#include "clipper2/clipper.h"` brings the rest)
+
+| Need (D16) | Name in the fork | Location and signature |
+|---|---|---|
+| Integer points and paths | `Point64` (= `Point<int64_t>`), `Path64`, `Paths64`, `Rect64` | core.h 265, 287, 289, 313; `Point(const T2 x_, const T2 y_)` core.h 218 |
+| Region = outline minus exclusions | `Difference(const Paths64&, const Paths64&, FillRule)` | clipper.h 112 (via `BooleanOp`, clipper.h 22) |
+| same, engine level | `class Clipper64`: `AddSubject(const Paths64&)`, `AddClip(const Paths64&)`, `bool Execute(ClipType, FillRule, Paths64& closed_paths)` | engine.h 583; 593, 601; 606 (open-path overload 613) |
+| enums | `ClipType::Difference`; `FillRule::EvenOdd, NonZero, Positive, Negative` | engine.h 32; core.h 130 |
+| Containment of the widened rectangle (difference empty) | no dedicated function: `Difference(rect, region, fill).empty()` | not suitable: `PointInPolygon(const Point<T>&, const Path<T>&)` (core.h 1277, one point, enum at 1274); `Path2ContainsPath1` (clipper.h 716, one path in one path) |
+| Open-path offset with butt ends (tangent segment, delta `e/2 + 1 um`) | `class ClipperOffset`: `explicit ClipperOffset(double miter_limit = 2.0, double arc_tolerance = 0.0, bool preserve_collinear = false, bool reverse_solution = false)`, `void AddPath(const Path64&, JoinType, EndType)`, `void Execute(double delta, Paths64& sols_64)` | offset.h 32; 98; 109; 113 |
+| enums | `EndType::Butt` (`enum class EndType {Polygon, Joined, Butt, Square, Round}`); `JoinType` | offset.h 23, 19 |
+| one-call form | `InflatePaths(const Paths64&, double delta, JoinType, EndType, double miter_limit = 2.0, double arc_tolerance = 0.0)` | clipper.h 132 |
+| errors | `ClipperBase::ErrorCode()`; `ClipperOffset::ErrorCode()`; `Execute` returns `bool` | engine.h 399; offset.h |
+| output settings (change vertex order if touched) | `PreserveCollinear`, `ReverseSolution` | engine.h 400-402; offset.h constructor |
+| scanline or fill helper | none exported. The sweep is private to `ClipperBase` (engine.h 290 onward); `StripeIndex::PointInPolygon` (engine.h 76) is an internal accelerator | the mask fill (D2) stays our code and reads the `Paths64` result |
+| area, orientation (if needed) | `Area(const Path<T>&)`, `IsPositive` | core.h 892, 925 |
+
+**4. Size of the change (estimate, not a diff)**
+
+- About 65 lines changed and 15 added, in 7 of the 11 files (`clipper.core.h`, `clipper.engine.h`, `clipper.h`, `clipper.offset.h`, `clipper.engine.cpp`, `clipper.offset.cpp`, `clipper.rectclip.cpp`), about 1% of the 9,689 lines.
+- By category: includes 2 (add `<limits>`, remove `<optional>`); `std::is_*_v` 16 lines, 11 of them `if constexpr` (one-line change: `if constexpr (X)` becomes `if (X)`, valid when both branches compile for every `T`, to confirm in the four configurations); `void_t` 1 line + 4 for a `voider` helper; generic lambdas 9 (give the parameter type, e.g. `Point<T2>`, `Path<T>`, `std::unique_ptr<PolyPath64>`); `make_unique` 9 (`std::unique_ptr<T>(new T(...))`); `clamp` 7 (+5 for a `Clamp` helper); `optional` about 5 (`std::unique_ptr`); `emplace_back` 5 sites (two statements each, +5); structured binding 1 (+1); `common_type_t`/`remove_const_t` 2; `static_assert` message 1; `[[maybe_unused]]` 1; `UInt128Struct` 2; `constexpr void` 1; `wide` and `mid` 2 (one trailing return type each with `std::conditional`).
+- No-reindent rules: keep each `if constexpr` on its line (no tag-dispatch overloads, which move bodies); `#if CLIPPER2_HI_PRECISION` and `#ifdef USINGZ` blocks keep their content and indentation; helpers go above the function they serve; `emplace_back` becomes two statements at the same indent; generic lambdas keep their bodies.
+
+**5. Licence (ADR 0031)**
+
+- `LICENSE` at the fork root, first line: "Boost Software License - Version 1.0 - August 17th, 2003". The README badge says Boost_1.0; the headers give `https://www.boost.org/LICENSE_1_0.txt` and "Angus Johnson 2010-2025".
+- Allows use, reproduction, modification, distribution and sublicensing, commercial use included. The C++11 port is a derivative work, and linking it into the product (static target `loomora_clipper2`) is allowed. Object-code distribution needs no notice.
+- Conditions: the copyright notices and the licence text stay in every copy of the source, the port included (the file headers and the root `LICENSE` are kept). ADR 0031 can record "Boost Software License 1.0" instead of "expected".
+- The fork history holds upstream commits by other authors under the same licence; no extra notice is needed beyond the file headers.
+
+**6. Three main risks of the C++11 port**
+
+1. Exact floating-point code. The exact sign predicate (`CrossProductSignExact`, core.h 941 onward, with `std::fma`, `std::ldexp`, `std::ilogb`) and the rounding (`RoundToInt64`) assume no FMA contraction and IEEE doubles. `_Pragma("clang fp contract(off)")` is clang-only and its support in clang 3.4 is unverified; GCC needs `-ffp-contract=off` on `loomora_clipper2` (T024). The fork has no x87 handling, so the i686 targets (T026, T027) can differ silently from the C++17 reference (FR-022, D19).
+2. Restructured `if constexpr` and lambdas (about 25 lines). The change is line-local, but the discarded branches become compiled for every type, so each branch must be valid for all instantiations. The path computation uses only `Paths64` in the default build; the double path (`PathsD`, `ClipperD`, `InflatePaths` on `PathsD`), `USINGZ` and `HI_PRECISION` are not exercised by loomora's tests, so the acceptance corpus (T016) must cover them.
+3. Verification gap and the Mavericks floor. The C++11 compile cannot run on this host (the MSVC standard library rejects C++11), and g++ errors cascade (74 lines in the default build). The owner's `clang++ -std=c++11 -pedantic-errors` needs an installed libc++ or libstdc++, and is not done here. On the D18 floor (clang 3.4 with Xcode 5.1 libc++), `<optional>`, `std::max_align_t` and the clang pragma are unverified. `<optional>` is included by `clipper.offset.h`, which every consumer includes, so it must be removed in the port itself, not only for Mavericks.
+
+**Open items for the owner**
+
+- Confirm the scope: `Clipper2Lib/` (11 files) is "the whole library", and the tests and tools stay on C++17.
+- Confirm that the `USINGZ` variant (same sources, built by default upstream) is part of the port.
+- T022 starts from `cpp11` at `884ba82`, which is upstream `main`, not a port commit yet.
+
+- **Port base** (validated by the owner, 2026-11-25): commit 884ba82, the head of the fork's `main`. The fork has no commit of its own; the port starts from it on the local branch `cpp11`.
+
 ## D18 - macOS Mavericks floor (FR-020, FR-021)
 
 - **Decision**: the floor is clang 3.4 of Xcode 5.1 with libc++, the toolchain shipped with Mavericks. The Mavericks build and the Mavericks unit tests run natively in a Mavericks virtual machine (ADR 0019), not through osxcross. Recorded in ADR 0027 (gate G5).
