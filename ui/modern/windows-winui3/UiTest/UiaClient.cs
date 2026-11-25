@@ -13,6 +13,7 @@
 // calls), so every member is asynchronous.
 using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Loomora.WinUI.UiTest;
@@ -23,6 +24,8 @@ internal static partial class UiaClient
     private const int AutomationIdPropertyId = 30011;
     private const int ValuePatternId = 10002;
     private const int CallTimeoutMs = 10000;
+    // The lookup retries until this deadline; it must stay below CallTimeoutMs.
+    private const int LookupTimeoutMs = 2500;
 
     // The top-level window of the application under test (set by the runner).
     internal static IntPtr WindowHandle { get; set; }
@@ -55,8 +58,15 @@ internal static partial class UiaClient
         IUIAutomationElement window = automation.ElementFromHandle(WindowHandle);
         IUIAutomationCondition condition =
             automation.CreatePropertyCondition(AutomationIdPropertyId, automationId);
-        IUIAutomationElement element = window.FindFirst(TreeScopeDescendants, condition)
-                                       ?? throw new PeerException("the UI Automation client does not see the control");
+        DateTime deadline = DateTime.UtcNow.AddMilliseconds(LookupTimeoutMs);
+        IUIAutomationElement? element = window.FindFirst(TreeScopeDescendants, condition);
+        while (element == null && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(50);
+            element = window.FindFirst(TreeScopeDescendants, condition);
+        }
+        if (element == null)
+            throw new PeerException("the UI Automation client does not see the control");
         return (IUIAutomationValuePattern?)element.GetCurrentPattern(ValuePatternId)
                ?? throw new PeerException("the control has no value peer");
     }
