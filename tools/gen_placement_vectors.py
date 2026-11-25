@@ -18,7 +18,8 @@ operation enters a value, and no transcendental function is used (research R4, r
   outline_quantile    equal-mass quantile positions along the outline; the mass of each sample interval
                       comes from the picture (outline weight, sampling step; R6)
   zone_allocation     largest-remainder allocation of the count between the contours, then the caps (R5)
-  density_allocation  the same allocation, the expected count of each zone in its own unit (R7)
+  density_allocation  the same allocation, shares = expected count of each zone (mean density x length / d_min,
+                      or x area / d_min^2) (R7)
   rounding            round half away from zero, the rule of the positions (R4, rule 4)
 
 Positions are in micrometres (0.001 mm, frame convention of spec 002), integers, round half away from
@@ -590,46 +591,54 @@ def zone_allocation_section():
             "cases": cases}
 
 
-def density_case(name, count, density_percent, d_min, zones):
-    """Owner decision 8 (the mixed-units point of R7): each zone is brought to its own unit before sharing.
+def density_case(name, count, d_min, zones):
+    """Density shares as R7 gives them (owner correction B of decision 8).
 
-    zones: ("contour", length in um) or ("interior", area in um2). The expected count of a contour is
-    s x length in mm; the expected count of the interior is s x area in mm2, with s = density / 100. R7 does not
-    define nails per mm or per mm2, so the density parameter s of R7 is the per-unit density of every zone (the
-    same s for all zones: the shares are then the lengths in mm and the areas in mm2). The interior has no cap.
+    zones: ("contour", length in um, mean_rho) or ("interior", area in um2, mean_rho), mean_rho being the mean of
+    the density field rho over the zone (an input of the case, an exact rational; rho = 1 at density 0 %).
+    Expected count of a contour: E = mean_rho x M / d_min, M the length in mm, d_min in mm (dimensionless: the number
+    of spacings d_min the zone holds at that density). Expected count of the interior: E = mean_rho x A / d_min^2,
+    A the area in mm2. The shares are the E_z, then the largest remainder; a contour keeps its cap
+    floor(length / d_min) and the excess is dropped (decision 7). The interior has no cap.
     """
-    s = Fraction(density_percent, 100)
+    d_mm = Fraction(d_min, 1000)
     shares = []
     caps = []
     out = []
-    for kind, size_um in zones:
+    for kind, size_um, mean_rho in zones:
+        mean_rho = Fraction(mean_rho)
         if kind == "contour":
             measure = Fraction(size_um, 1000)  # mm
+            expected = mean_rho * measure / d_mm
             cap = size_um // d_min  # floor(L / d_min), as in R5 (both in um)
             unit = "mm"
         else:
             measure = Fraction(size_um, 10 ** 6)  # mm2
+            expected = mean_rho * measure / (d_mm * d_mm)
             cap = None
             unit = "mm2"
-        expected = s * measure
         shares.append(expected)
         caps.append(cap)
         out.append({"kind": kind, "input_um_or_um2": size_um, "unit": unit, "measure": frac_str(measure),
-                    "expected": frac_str(expected), "cap": cap})
-    case = {"name": name, "count": count, "density_percent": density_percent, "d_min_um": d_min, "zones": out}
+                    "mean_rho": frac_str(mean_rho), "expected": frac_str(expected), "cap": cap})
+    case = {"name": name, "count": count, "d_min_um": d_min, "zones": out}
     case.update(place_zones(count, shares, caps))
     return case
 
 
 def density_allocation_section():
     cases = [
-        density_case("contour_and_interior_mm", 20, 50, 2000,
-                     [("contour", 16000), ("interior", 12000000)]),  # expected 8 and 6, the contour is capped at 8
-        density_case("two_contours_and_interior_mm", 12, 100, 2000,
-                     [("contour", 16000), ("contour", 12000), ("interior", 12000000)]),  # expected 16, 12, 12
+        # E = 1 x 16 / 2 = 8 for the contour (cap 8); E = 1/2 x 12 / 4 = 3/2 for the interior. Before the cap: 10, 2.
+        density_case("contour_and_interior_mm", 12, 2000,
+                     [("contour", 16000, Fraction(1)), ("interior", 12000000, Fraction(1, 2))]),
+        # E = 8 (cap 8), 1/2 x 12 / 2 = 3 (cap 6), 1 x 12 / 4 = 3: shares 8, 3, 3 give 7, 3, 2.
+        density_case("two_contours_and_interior_mm", 12, 2000,
+                     [("contour", 16000, Fraction(1)), ("contour", 12000, Fraction(1, 2)),
+                      ("interior", 12000000, Fraction(1))]),
     ]
-    return {"rule": "expected count of a contour = (density / 100) x length in mm; of the interior = (density / 100) "
-                    "x area in mm2 (owner decision 8); the shares are the expected counts, then the largest "
+    return {"rule": "mean_rho is an input of each zone (the mean of the density field over the zone). Expected count "
+                    "of a contour = mean_rho x length in mm / d_min (mm); of the interior = mean_rho x area in mm2 / "
+                    "d_min^2 (R7, owner correction B); the shares are the expected counts, then the largest "
                     "remainder; a contour is capped at floor(length / d_min); the excess is dropped",
             "cases": cases}
 
@@ -669,8 +678,9 @@ CONVENTIONS = {
                         "at the top edge, clamped to the raster; pixels outside the raster are not counted",
     "zones": "largest remainder, then the caps floor(length / d_min); the excess is dropped, not redistributed, "
              "so the count placed may be lower than requested (owner decision 7; R5 does not state the cap rule)",
-    "density": "expected count = (density / 100) x length in mm for a contour, (density / 100) x area in mm2 for the "
-               "interior (owner decision 8); the shares are the expected counts; then the same allocation and caps",
+    "density": "expected count = mean_rho x length in mm / d_min for a contour, mean_rho x area in mm2 / d_min^2 for "
+               "the interior (R7, owner correction B; mean_rho is an input of each case); the shares are the expected "
+               "counts; then the same largest remainder, caps and drop",
 }
 
 

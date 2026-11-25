@@ -10,7 +10,7 @@
     "outline_arc": "nail k at arc length (k + 1/2) L / n; a vertex belongs to the edge it starts",
     "outline_quantile": "sampling step min(d_min, nail diameter) // 10 um, raised when the sample count would exceed 1000000; sample j at arc length j step, mass rho_j = (51 + 2 w_j) / 510 on [j step, (j + 1) step); w_j = max of the floored Sobel strength of the blurred picture, 0 below 16) within Euclidean distance 2 px of the pixel of the sample point; the raster covers the bounding box of the outline; a point maps to the cell that contains it, row 0 at the top edge, clamped to the raster; pixels outside the raster are not counted",
     "zones": "largest remainder, then the caps floor(length / d_min); the excess is dropped, not redistributed, so the count placed may be lower than requested (owner decision 7; R5 does not state the cap rule)",
-    "density": "expected count = (density / 100) x length in mm for a contour, (density / 100) x area in mm2 for the interior (owner decision 8); the shares are the expected counts; then the same allocation and caps"
+    "density": "expected count = mean_rho x length in mm / d_min for a contour, mean_rho x area in mm2 / d_min^2 for the interior (R7, owner correction B; mean_rho is an input of each case); the shares are the expected counts; then the same largest remainder, caps and drop"
   },
   "prng": {
     "splitmix64_seed0_outputs": ["e220a8397b1dcdaf", "6e789e6aa1b965f4", "06c45d188009454f", "f88bb8a8724c81ec"],
@@ -1048,12 +1048,11 @@
     ]
   },
   "density_allocation": {
-    "rule": "expected count of a contour = (density / 100) x length in mm; of the interior = (density / 100) x area in mm2 (owner decision 8); the shares are the expected counts, then the largest remainder; a contour is capped at floor(length / d_min); the excess is dropped",
+    "rule": "mean_rho is an input of each zone (the mean of the density field over the zone). Expected count of a contour = mean_rho x length in mm / d_min (mm); of the interior = mean_rho x area in mm2 / d_min^2 (R7, owner correction B); the shares are the expected counts, then the largest remainder; a contour is capped at floor(length / d_min); the excess is dropped",
     "cases": [
       {
         "name": "contour_and_interior_mm",
-        "count": 20,
-        "density_percent": 50,
+        "count": 12,
         "d_min_um": 2000,
         "zones": [
           {
@@ -1061,6 +1060,7 @@
             "input_um_or_um2": 16000,
             "unit": "mm",
             "measure": "16/1",
+            "mean_rho": "1/1",
             "expected": "8/1",
             "cap": 8
           },
@@ -1069,20 +1069,20 @@
             "input_um_or_um2": 12000000,
             "unit": "mm2",
             "measure": "12/1",
-            "expected": "6/1",
+            "mean_rho": "1/2",
+            "expected": "3/2",
             "cap": null
           }
         ],
-        "allocation_before_cap": [11, 9],
-        "allocation": [8, 9],
-        "excess_dropped": 3,
-        "placed": 17,
+        "allocation_before_cap": [10, 2],
+        "allocation": [8, 2],
+        "excess_dropped": 2,
+        "placed": 10,
         "placed_lower_than_requested": true
       },
       {
         "name": "two_contours_and_interior_mm",
         "count": 12,
-        "density_percent": 100,
         "d_min_um": 2000,
         "zones": [
           {
@@ -1090,7 +1090,8 @@
             "input_um_or_um2": 16000,
             "unit": "mm",
             "measure": "16/1",
-            "expected": "16/1",
+            "mean_rho": "1/1",
+            "expected": "8/1",
             "cap": 8
           },
           {
@@ -1098,7 +1099,8 @@
             "input_um_or_um2": 12000,
             "unit": "mm",
             "measure": "12/1",
-            "expected": "12/1",
+            "mean_rho": "1/2",
+            "expected": "3/1",
             "cap": 6
           },
           {
@@ -1106,12 +1108,13 @@
             "input_um_or_um2": 12000000,
             "unit": "mm2",
             "measure": "12/1",
-            "expected": "12/1",
+            "mean_rho": "1/1",
+            "expected": "3/1",
             "cap": null
           }
         ],
-        "allocation_before_cap": [5, 4, 3],
-        "allocation": [5, 4, 3],
+        "allocation_before_cap": [7, 3, 2],
+        "allocation": [7, 3, 2],
         "excess_dropped": 0,
         "placed": 12,
         "placed_lower_than_requested": false
