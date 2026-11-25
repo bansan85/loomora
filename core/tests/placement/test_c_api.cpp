@@ -579,6 +579,58 @@ TEST_CASE("placement run: the same input gives the same report and the same nail
     loomora_placement_free(second.handle);
 }
 
+TEST_CASE("placement run: the outline gives count, read and reason none, and the editor gains one layout",
+          "[placement][c_api]") {
+    Fixture f;
+    const std::string before = layouts_text(f.editor);
+    const Outcome o = run_call(f.editor, call_of(spec_for(f, "outline")), NULL);
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+
+    // The run writes nothing to the editor: its layouts are those of the fixture.
+    REQUIRE(layouts_text(f.editor) == before);
+
+    // count and read give the 100 nails, in generation order, each on the 200 mm square of the call.
+    REQUIRE(loomora_placement_count(o.handle) == 100);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    REQUIRE(nails.size() == 100u);
+    for (size_t k = 0; k < nails.size(); ++k) {
+        INFO(k);
+        REQUIRE(nails[k].id == k + 1);
+        REQUIRE(nails[k].kind == 1u);
+        const double x = nails[k].x;
+        const double y = nails[k].y;
+        const bool on_square = (std::fabs(std::fabs(x) - 100.0) <= 0.001 && std::fabs(y) <= 100.001) ||
+                               (std::fabs(std::fabs(y) - 100.0) <= 0.001 && std::fabs(x) <= 100.001);
+        REQUIRE(on_square);
+    }
+
+    // The report: every requested nail is placed, so the reason is none.
+    expect_report(o.handle, 100);
+    rapidjson::Document doc;
+    doc.Parse(report_text(o.handle).c_str());
+    REQUIRE(std::string(doc["reason"].GetString()) == "none");
+
+    // The caller adds the nails as a layout (the page's write, data-model.md section 5): the editor gains one
+    // layout, with the expected nail count.
+    uint32_t added = 0;
+    REQUIRE(loomora_editor_add_layout(f.editor, f.frame, "{\"name\":\"Outline 100\"}", &nails[0], nails.size(),
+                                      &added) == 0);
+    rapidjson::Document layouts;
+    layouts.Parse(layouts_text(f.editor).c_str());
+    REQUIRE_FALSE(layouts.HasParseError());
+    REQUIRE(layouts.Size() == 2u);
+    bool found = false;
+    for (rapidjson::SizeType i = 0; i < layouts.Size(); ++i) {
+        if (layouts[i]["id"].GetUint() == added) {
+            found = true;
+            REQUIRE(layouts[i]["nail_count"].GetUint() == 100u);
+        }
+    }
+    REQUIRE(found);
+    loomora_placement_free(o.handle);
+}
+
 TEST_CASE("placement read: count, read and report of a handle with nails", "[placement][c_api]") {
     loomora_placement *h = new_placement_handle(line_result(), 2.0);
     REQUIRE(loomora_placement_count(h) == static_cast<int64_t>(kLineNails));
