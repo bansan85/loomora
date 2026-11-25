@@ -1,0 +1,38 @@
+// Polygon geometry of the placement (spec 005, research R4 and R5): arc length of a closed polyline
+// and the even-odd point-in-polygon test, in millimetres, and the rounding of a millimetre
+// coordinate to the integer micrometre grid, half away from zero. Only + - * / and sqrt are used:
+// no transcendental function (research R4, rule 1). Internal header, never installed.
+#ifndef LOOMORA_PLACEMENT_GEOMETRY_HPP
+#define LOOMORA_PLACEMENT_GEOMETRY_HPP
+
+#include <cstdint>
+#include <vector>
+
+namespace loomora {
+namespace placement {
+
+// A point in millimetres, frame convention (spec 002 FR-015: origin at the centre of the bounding
+// box, X to the right, Y up).
+struct Point {
+    double x;
+    double y;
+};
+
+// Length of the closed polyline in millimetres: the last vertex is joined to the first one. A
+// polygon with fewer than two vertices has length 0.
+double closed_arc_length(const std::vector<Point> &polygon);
+
+// Even-odd rule: true when (x, y) is inside the closed polygon, whatever its orientation. A polygon
+// with fewer than three vertices contains no point. The result for a point on the boundary is not
+// specified.
+bool point_in_polygon(double x, double y, const std::vector<Point> &polygon);
+
+// Rounds a coordinate in millimetres to the nearest micrometre, ties away from zero (research R4,
+// rule 4): 62.5 um gives 63 and -62.5 um gives -63. The value must be finite and its magnitude in
+// micrometres below 2^63; the frame limit of 10,000 mm is far below that.
+std::int64_t round_to_um(double mm);
+
+} // namespace placement
+} // namespace loomora
+
+#endif
