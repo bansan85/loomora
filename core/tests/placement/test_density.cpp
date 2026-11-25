@@ -7,8 +7,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "placement/density.hpp"
+#include "placement/grid.hpp"
+#include "placement/prng.hpp"
 #include "placement/raster.hpp"
 
 using loomora::placement::DensityField;
@@ -149,4 +152,210 @@ TEST_CASE("the field is sampled on the working grid of the box rule", "[placemen
     REQUIRE(pairs.width == 1024);
     REQUIRE(pairs.height == 1);
     REQUIRE(pairs.rho[0] == Approx(1.0 - 128.0 / 255.0));
+}
+
+// ---- The blue noise placement method (T047) ----
+
+namespace {
+
+using loomora::placement::DensityEnd;
+using loomora::placement::DensityHooks;
+using loomora::placement::DensityResult;
+using loomora::placement::DistanceGrid;
+using loomora::placement::FrameBox;
+using loomora::placement::PointUm;
+using loomora::placement::Prng;
+using loomora::placement::blue_noise;
+
+enum class Method { kBlue };
+
+const Method kAllMethods[] = {Method::kBlue};
+
+// The frame of the tests: 10 by 5 mm, centred on the origin.
+const FrameBox kFrame = {10.0, 5.0};
+
+// A field of width by height cells, every rho equal to value.
+DensityField flat_field(std::uint32_t width, std::uint32_t height, double value) {
+    DensityField field;
+    field.width = width;
+    field.height = height;
+    field.rho.assign(static_cast<std::size_t>(width) * height, value);
+    field.no_detail = false;
+    return field;
+}
+
+// The hooks of a run: accepts is the d_min test of Context::accepts (a DistanceGrid), add keeps the
+// point, attempt is true for the first `limit` calls.
+class Recorder {
+  public:
+    Recorder(std::int64_t d_um, std::uint64_t limit) : grid_(d_um), attempts_(0), limit_(limit) {}
+
+    DensityHooks hooks() {
+        DensityHooks h;
+        h.accepts = [this](const PointUm &p) { return grid_.accepts(p.x, p.y); };
+        h.add = [this](const PointUm &p) {
+            grid_.insert(p.x, p.y, static_cast<std::uint32_t>(nails_.size()));
+            nails_.push_back(p);
+        };
+        h.attempt = [this]() { return ++attempts_ <= limit_; };
+        return h;
+    }
+
+    const std::vector<PointUm> &nails() const { return nails_; }
+
+  private:
+    DistanceGrid grid_;
+    std::vector<PointUm> nails_;
+    std::uint64_t attempts_;
+    std::uint64_t limit_;
+};
+
+struct Run {
+    std::vector<PointUm> nails;
+    DensityResult result;
+};
+
+Run run(Method method, const DensityField &field, const FrameBox &frame, std::int64_t d_um,
+        std::uint32_t count, std::uint64_t seed, std::uint64_t attempts = 1000000) {
+    Recorder recorder(d_um, attempts);
+    Prng prng(seed);
+    const DensityHooks hooks = recorder.hooks();
+    Run out;
+    switch (method) {
+    case Method::kBlue:
+        out.result = blue_noise(field, frame, d_um, count, prng, hooks);
+        break;
+    }
+    out.nails = recorder.nails();
+    return out;
+}
+
+// True when two runs gave the same points in the same order.
+bool same_points(const std::vector<PointUm> &a, const std::vector<PointUm> &b) {
+    if (a.size() != b.size())
+        return false;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        if (a[i].x != b[i].x || a[i].y != b[i].y)
+            return false;
+    return true;
+}
+
+// True when every pair of points is at least d_um apart (squared integer distances).
+bool all_apart(const std::vector<PointUm> &points, std::int64_t d_um) {
+    for (std::size_t i = 0; i < points.size(); ++i)
+        for (std::size_t j = i + 1; j < points.size(); ++j) {
+            const std::int64_t dx = points[i].x - points[j].x;
+            const std::int64_t dy = points[i].y - points[j].y;
+            if (dx * dx + dy * dy < d_um * d_um)
+                return false;
+        }
+    return true;
+}
+
+// Number of points on the left (x below zero) of the frame.
+std::size_t count_left(const std::vector<PointUm> &points) {
+    std::size_t left = 0;
+    for (const PointUm &p : points)
+        if (p.x < 0)
+            ++left;
+    return left;
+}
+
+} // namespace
+
+TEST_CASE("each density method gives the same points for the same seed", "[placement][density]") {
+    const DensityField field = flat_field(16, 8, 1.0);
+    for (Method method : kAllMethods) {
+        const Run first = run(method, field, kFrame, 500, 40, 7);
+        const Run second = run(method, field, kFrame, 500, 40, 7);
+        REQUIRE_FALSE(first.nails.empty());
+        REQUIRE(same_points(first.nails, second.nails));
+        REQUIRE(first.result.end == second.result.end);
+    }
+}
+
+TEST_CASE("no two nails of a density method are closer than d_min", "[placement][density]") {
+    // Left half rho 0.2, right half rho 1: the variable radius of the Poisson disk changes.
+    DensityField field = flat_field(16, 8, 1.0);
+    for (std::uint32_t row = 0; row < 8; ++row)
+        for (std::uint32_t column = 0; column < 8; ++column)
+            field.rho[row * 16 + column] = 0.2;
+    for (Method method : kAllMethods) {
+        const Run run_result = run(method, field, kFrame, 400, 60, 3);
+        REQUIRE_FALSE(run_result.nails.empty());
+        REQUIRE(all_apart(run_result.nails, 400));
+        REQUIRE(run_result.result.placed == run_result.nails.size());
+    }
+}
+
+TEST_CASE("the count of a density method never exceeds the request", "[placement][density]") {
+    const DensityField field = flat_field(16, 8, 1.0);
+    for (Method method : kAllMethods) {
+        const Run run_result = run(method, field, kFrame, 200, 10, 11);
+        REQUIRE(run_result.nails.size() <= 10);
+        REQUIRE(run_result.result.placed == run_result.nails.size());
+        // Plenty of room: every request is met.
+        REQUIRE(run_result.nails.size() == 10);
+    }
+}
+
+TEST_CASE("a density method places no nail where rho is zero", "[placement][density]") {
+    // 4 by 2 cells: the left two columns (x below zero) have rho 0, the right two have rho 1.
+    DensityField field = flat_field(4, 2, 1.0);
+    for (std::uint32_t row = 0; row < 2; ++row)
+        for (std::uint32_t column = 0; column < 2; ++column)
+            field.rho[row * 4 + column] = 0.0;
+    for (Method method : kAllMethods) {
+        const Run run_result = run(method, field, kFrame, 500, 20, 5);
+        REQUIRE_FALSE(run_result.nails.empty());
+        for (const PointUm &p : run_result.nails)
+            REQUIRE(p.x >= 0);
+    }
+}
+
+TEST_CASE("a field with no positive rho gives no nail and no_room", "[placement][density]") {
+    const DensityField field = flat_field(4, 4, 0.0);
+    for (Method method : kAllMethods) {
+        const Run run_result = run(method, field, kFrame, 500, 20, 2);
+        REQUIRE(run_result.nails.empty());
+        REQUIRE(run_result.result.placed == 0);
+        REQUIRE(run_result.result.end == DensityEnd::kNoRoom);
+    }
+}
+
+TEST_CASE("a uniform field spreads the nails over both halves of the frame",
+          "[placement][density]") {
+    const DensityField field = flat_field(16, 8, 1.0);
+    for (Method method : kAllMethods) {
+        // 120 nails: near the saturation of the Poisson disk here, so its cluster covers the frame.
+        const Run run_result = run(method, field, kFrame, 500, 120, 9);
+        const std::size_t left = count_left(run_result.nails);
+        const std::size_t right = run_result.nails.size() - left;
+        INFO("method " << static_cast<int>(method) << " left " << left << " right " << right);
+        REQUIRE(left >= 5);
+        REQUIRE(right >= 5);
+    }
+}
+
+TEST_CASE("50 failed iterations end a rejection method with no_room", "[placement][density]") {
+    // A frame of 1 by 1 mm holds only a few nails at 0.6 mm: the rejection methods run out of room.
+    const FrameBox small = {1.0, 1.0};
+    const DensityField field = flat_field(1, 1, 1.0);
+    const Method rejection[] = {Method::kBlue};
+    for (Method method : rejection) {
+        const Run run_result = run(method, field, small, 600, 100, 4);
+        REQUIRE(run_result.result.end == DensityEnd::kNoRoom);
+        REQUIRE(run_result.nails.size() < 100);
+        REQUIRE(run_result.nails.size() >= 1);
+        REQUIRE(all_apart(run_result.nails, 600));
+    }
+}
+
+TEST_CASE("an attempt that asks to stop cancels a density method", "[placement][density]") {
+    const DensityField field = flat_field(16, 8, 1.0);
+    for (Method method : kAllMethods) {
+        const Run run_result = run(method, field, kFrame, 500, 20, 1, 0);
+        REQUIRE(run_result.result.end == DensityEnd::kCancelled);
+        REQUIRE(run_result.nails.empty());
+    }
 }
