@@ -159,7 +159,7 @@ Result place(const Params &params, const Geometry &geometry, loomora_progress_fn
              void *user);
 
 // The records of loomora_nail of a result (research R11): ids 1..N in generation order, x and y as
-// k / 1000 mm, diameter diameter_mm, kind as placed, flags 0, the 2D fields 0.
+// k / 1000 mm, diameter diameter_mm, kind as placed, flags 0, the 2D fields 0 except axis (0, 0, 1).
 std::vector<loomora_nail> to_records(const Result &result, double diameter_mm);
 
 // The name of a reason, as the report writes it.
