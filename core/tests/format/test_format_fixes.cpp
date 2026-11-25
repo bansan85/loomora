@@ -260,3 +260,23 @@ TEST_CASE("format fixes: name limits count UTF-8 bytes", "[format]") {
     CHECK(open_archive(too_long, &p, code) != 0);
     CHECK(p == nullptr);
 }
+
+TEST_CASE("format fixes: a mesh given for a frame without one is refused", "[format]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    const std::string frame =
+        "{\"name\":\"Square 50\",\"kind\":\"2d\",\"dimensions\":{\"width_mm\":500,\"height_mm\":500},"
+        "\"background\":\"#ffffff\",\"outline\":{\"type\":\"rectangle\",\"params\":{\"width_mm\":500,\"height_mm\":500},"
+        "\"polyline\":[[-250,-250],[250,-250],[250,250],[-250,250]]},\"exclusions\":[],\"surface\":\"plane\"}";
+    uint32_t id = 0;
+    REQUIRE(loomora_editor_add_frame(e, frame.c_str(), &id) == 0);
+
+    // The same frame with a mesh description: the frame has no mesh, so the description is refused (it used to be
+    // dropped without a word).
+    const std::string with_mesh = frame.substr(0, frame.size() - 1) +
+        ",\"mesh\":{\"vertices\":4,\"triangles\":4,\"watertight\":true,\"manifold\":true,\"has_normals\":false}}";
+    CHECK(loomora_editor_replace_item(e, LOOMORA_KIND_FRAME, id, with_mesh.c_str(), 0) == LOOMORA_ERR_INVALID_ITEM);
+    // The frame without it is replaced by itself: nothing to refuse.
+    CHECK(loomora_editor_replace_item(e, LOOMORA_KIND_FRAME, id, frame.c_str(), 0) == 0);
+    loomora_editor_close(e);
+}
