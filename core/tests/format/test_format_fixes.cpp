@@ -172,3 +172,12 @@ TEST_CASE("format fixes: a mesh has at least 3 vertices and 1 triangle", "[forma
     f.mesh.triangles = 1;
     CHECK(frame_check(f).empty());
 }
+
+TEST_CASE("format fixes: a mesh source name is at most 256 bytes", "[format]") {
+    Frame f = mesh_frame();
+    f.mesh.has_source = true;
+    f.mesh.source_name = std::string(256, 'm');
+    CHECK(frame_check(f).empty());
+    f.mesh.source_name = std::string(257, 'm');
+    CHECK(frame_check(f) == "schema.value");
+}
