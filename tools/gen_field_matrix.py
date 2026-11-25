@@ -130,7 +130,9 @@ WEBP_1X1 = base64.b64decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
 KNOWN_KEYWORDS = set(["$schema", "title", "type", "enum", "const", "pattern", "minimum", "maximum",
                       "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "maxBytes", "minItems", "maxItems",
                       "uniqueItems", "required", "properties", "items", "additionalProperties", "propertyNames",
-                      "allOf", "if", "then", "not", "definitions", "oneOf", "$ref"])
+                      "allOf", "if", "then", "not", "definitions", "oneOf", "$ref", "description"])
+# "description" is an annotation: it documents a rule (for example the byte limits of ADR 0030) and adds
+# no value to the matrix.
 
 _DERIVED = "derived from the content"
 _FIXED = "fixed by the format version (1.0)"
@@ -976,8 +978,9 @@ def build_model():
                                     ("source", OrderedDict([("name", u"model.stl"), ("sha256", sha256(stl))])),
                                     ("attached_source", "frames/%d/mesh-source.stl" % fid[case])])
             elif tc == "min":
-                mesh_full = mesh_light = mesh_bin([], [])
-                mesh = OrderedDict([("vertices", 0), ("triangles", 0), ("watertight", False), ("manifold", False),
+                # the smallest mesh the rules allow (ADR 0030): 3 vertices and 1 triangle
+                mesh_full = mesh_light = mesh_bin([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)], [(0, 1, 2)])
+                mesh = OrderedDict([("vertices", 3), ("triangles", 1), ("watertight", False), ("manifold", False),
                                     ("has_uvs", False), ("has_normals", False),
                                     ("source", OrderedDict([("name", u""), ("sha256", sha256(b""))]))])
             elif tc == "max":
@@ -995,7 +998,7 @@ def build_model():
                 mesh_full = mesh_light = mesh_bin(tet_v, tet_t, tet_n)
                 mesh = OrderedDict([("vertices", 4), ("triangles", 4), ("watertight", True), ("manifold", True),
                                     ("has_uvs", False), ("has_normals", True),
-                                    ("source", OrderedDict([("name", text_value(tc, u"model.stl"))]))])
+                                    ("source", OrderedDict([("name", text_value(tc, u"model.stl", 256))]))])
             if mesh is not None:
                 f["mesh"] = mesh
         m.frames.append(dict(case=case, id=fid[case], doc=f, mesh=mesh_full, mesh_light=mesh_light,
@@ -1050,7 +1053,7 @@ def build_model():
     img_rows = [("typical", "gray", "landscape", "png", 64, 48, True, True),
                 ("min", "bw", "circle", "jpeg", 1, 1, False, False),
                 ("max", "color", "free", "png", 160, 160, True, True),
-                ("absent", "gray", "portrait", None, 12, 16, False, False),
+                ("absent", "gray", "portrait", "png", 12, 16, False, False),
                 ("text-combining", "color", "square", "webp", 1, 1, False, False),
                 ("text-emoji", "gray", "landscape", "png", 16, 16, False, False),
                 ("text-spaces", "bw", "circle", "png", 8, 8, False, False),
