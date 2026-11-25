@@ -32,11 +32,11 @@ std::string spools_text(const std::string &id) {
 // The archive of a project of spools only: `count`, `order` and `next` are the spool counts, identifiers
 // and next_id as JSON text (for example "1", "[4294967295]", "4294967296").
 Bytes spools_archive(const std::string &spools, const std::string &count, const std::string &order,
-                     const std::string &next) {
+                     const std::string &next, const std::string &title = "Living room") {
     const std::string sha = loomora::format::sha256_hex(spools.data(), spools.size());
     const std::string manifest =
         "{\"format\":{\"name\":\"loomora\",\"major\":1,\"minor\":0},\"min_reader\":\"1.0\","
-        "\"project_id\":\"9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\",\"title\":\"Living room\","
+        "\"project_id\":\"9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d\",\"title\":\"" + title + "\","
         "\"created_at\":\"2026-11-17T09:00:00Z\",\"modified_at\":\"2026-11-17T09:00:00Z\","
         "\"generator\":{\"application\":\"Loomora\",\"version\":\"0.1.0\",\"platform\":\"windows\","
         "\"architecture\":\"x86_64\"},\"profile\":\"full\",\"editable\":true,"
@@ -218,4 +218,45 @@ TEST_CASE("format fixes: a full project keeps the image source", "[format]") {
     CHECK(image_check(i, kProfileFull) == "schema.value");
     // A light project keeps no source: without one it is valid.
     CHECK(image_check(i, kProfileLight).empty());
+}
+
+namespace {
+
+// `s` repeated `n` times.
+std::string repeat(const std::string &s, std::size_t n) {
+    std::string r;
+    for (std::size_t i = 0; i < n; ++i)
+        r += s;
+    return r;
+}
+
+} // namespace
+
+TEST_CASE("format fixes: name limits count UTF-8 bytes", "[format]") {
+    // U+00E9 is 2 bytes in UTF-8: 128 of them are 256 bytes (the limit of a name), 129 of them are 258 bytes
+    // although they are only 129 characters, and 512 of them are the longest title (1024 bytes).
+    const std::string e = "\xC3\xA9";
+    Frame f = mesh_frame();
+    f.mesh.has_source = false;
+    f.name = repeat(e, 128);
+    CHECK(frame_check(f).empty());
+    f.name = repeat(e, 129);
+    CHECK(frame_check(f) == "schema.value");
+
+    Image i = picture();
+    i.name = repeat(e, 128);
+    CHECK(image_check(i, kProfileFull).empty());
+    i.name = repeat(e, 129);
+    CHECK(image_check(i, kProfileFull) == "schema.value");
+
+    loomora_project *p = nullptr;
+    std::string code;
+    const std::string spools = "{\"spools\":[]}";
+    const Bytes longest = spools_archive(spools, "0", "[]", "1", repeat(e, 512));
+    REQUIRE(open_archive(longest, &p, code) == 0);
+    CHECK(code.empty());
+    loomora_project_close(p);
+    const Bytes too_long = spools_archive(spools, "0", "[]", "1", repeat(e, 513));
+    CHECK(open_archive(too_long, &p, code) != 0);
+    CHECK(p == nullptr);
 }
