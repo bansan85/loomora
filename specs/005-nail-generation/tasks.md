@@ -82,16 +82,16 @@
 
 ### Tests for User Story 1 (written before the code they check)
 
-- [ ] T030 [P] [US1] Write `core/tests/placement/test_outline.cpp`: circle with 200 nails, spacing 1/200 of the length within 0.1 %; a rectangle and an irregular closed contour followed along all their sides and corners (FR-005, AS2); exclusion contours used when "Inner edges" is on; no nail inside a zone; each nail has its kind (`boundary` 1 on the outer contour, `exclusion_boundary` 2 on a zone contour); zone allocation by length with largest remainder, ties by index; count cap `floor(L / d_min)`.
+- [X] T030 [P] [US1] Write `core/tests/placement/test_outline.cpp`: circle with 200 nails, spacing 1/200 of the length within 0.1 %; a rectangle and an irregular closed contour followed along all their sides and corners (FR-005, AS2); exclusion contours used when "Inner edges" is on; no nail inside a zone; each nail has its kind (`boundary` 1 on the outer contour, `exclusion_boundary` 2 on a zone contour); zone allocation by length with largest remainder, ties by index; count cap `floor(L / d_min)`.
 - [ ] T031 [P] [US1] Write `core/tests/placement/test_roundtrip.cpp`: run the outline placement, add the result as a layout with `loomora_editor_add_layout`, save with `loomora_editor_save_path`, reopen with `loomora_project_open_path`; the reopened nails are identical to the computed ones (SC-009); the existing layouts of the frame are unchanged (FR-003).
 - [ ] T032 [US1] Extend `core/tests/placement/test_c_api.cpp` with one `loomora_placement_run` call for the outline placement (with its editor), checking records and report, before the outline code exists.
 - [ ] T033 [US1] **[UI]** Write the scenario `tests/ui/scenarios/nails-outline-200.json` in the format of the existing scenarios (for example `tests/ui/scenarios/disabled-features.json`), run by `tools/run_ui_tests.py`: circle support, outline placement, 200 nails, Generate nails; the new layout holds 200 nails and the report reads "200 nails created". Before any UI code of this story.
 
 ### Implementation for User Story 1
 
-- [ ] T034 [US1] Implement `core/src/placement/outline.hpp` and `core/src/placement/outline.cpp`: arc-length walk with mid-step offset, interpolation on segments, Euclidean minimum-distance check with drop and reason `min_distance` (research R5). Passes T030 (part). Depends on T030.
-- [ ] T035 [US1] Add zone allocation to `core/src/placement/outline.cpp`: nails shared between the selected contours by length, largest remainder, ties by index (research R5). Passes T030 (part). Depends on T034.
-- [ ] T036 [US1] Wire the outline placement into `core/src/placement/placement.cpp` (reasons `no_zone` and `min_distance`). Passes T032. Depends on T034, T035.
+- [X] T034 [US1] Implement `core/src/placement/outline.hpp` and `core/src/placement/outline.cpp`: arc-length walk with mid-step offset, interpolation on segments, Euclidean minimum-distance check with drop and reason `min_distance` (research R5). Passes T030 (part). Depends on T030.
+- [X] T035 [US1] Add zone allocation to `core/src/placement/outline.cpp`: nails shared between the selected contours by length, largest remainder, ties by index (research R5). Passes T030 (part). Depends on T034.
+- [X] T036 [US1] Wire the outline placement into `core/src/placement/placement.cpp` (reasons `no_zone` and `min_distance`). Passes T032. Depends on T034, T035.
 
 ### UI for User Story 1
 
