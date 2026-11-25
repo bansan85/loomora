@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <deque>
 #include <functional>
 #include <limits>
 #include <unordered_map>
@@ -49,6 +50,10 @@ namespace {
 const std::uint32_t kMaxFailures = 50;
 // Best-candidate: candidates drawn for each nail (research R7).
 const int kBlueCandidates = 16;
+// Poisson disk: candidates drawn around an active point in one turn (research R7).
+const int kPoissonCandidates = 30;
+// Largest ratio of the variable Poisson radius to d_min (research R7).
+const double kMaxRadiusRatio = 4.0;
 // Sentinel for "no accepted nail yet" in the best-candidate ranking.
 const std::int64_t kNoDistance = std::numeric_limits<std::int64_t>::max();
 std::int64_t square(std::int64_t v) { return v * v; }
@@ -292,6 +297,50 @@ class NailIndex {
     std::unordered_map<CellKey, std::vector<Entry>, CellKeyHash> cells_;
 };
 
+// Radius of a Poisson candidate at p, in micrometres (research R7): d_min * clamp(sqrt(rho_max / rho),
+// 1, 4) with rho floored at kDensityFloor for the variable rule, d_min for the constant one. False when
+// the cell of p has rho 0: nothing is sampled there.
+bool poisson_radius(const DensityField &field, const Lattice &lattice, const PointUm &p,
+                    double rho_max, std::int64_t d_um, bool variable, std::int64_t &radius_um) {
+    const double rho = field.rho[lattice.cell_index(p)];
+    if (!(rho > 0.0))
+        return false;
+    double ratio = 1.0;
+    if (variable) {
+        ratio = std::sqrt(rho_max / density_for_radius(rho));
+        if (ratio < 1.0)
+            ratio = 1.0;
+        if (ratio > kMaxRadiusRatio)
+            ratio = kMaxRadiusRatio;
+    }
+    radius_um = round_to_um(static_cast<double>(d_um) / 1000.0 * ratio);
+    if (radius_um < d_um)
+        radius_um = d_um;
+    return true;
+}
+
+// A point of the annulus of radii [r, 2r] around (px, py), in millimetres, rounded to the micrometre.
+// The area is uniform: the radius is r * sqrt(1 + 3u). The direction is a point of the square [-1, 1]^2
+// drawn until it lies in the unit disc (two draws per try), normalised with sqrt: no trigonometric
+// function is needed (ADR 0031).
+PointUm annulus_point(double px, double py, double r_mm, Prng &prng) {
+    double a = 0.0;
+    double b = 0.0;
+    double s2 = 0.0;
+    do {
+        a = 2.0 * prng.next_uniform() - 1.0;
+        b = 2.0 * prng.next_uniform() - 1.0;
+        s2 = a * a + b * b;
+    } while (s2 > 1.0 || s2 == 0.0);
+    const double u = prng.next_uniform();
+    const double radius = r_mm * std::sqrt(1.0 + 3.0 * u);
+    const double s = std::sqrt(s2);
+    PointUm q;
+    q.x = round_to_um(px + radius * a / s);
+    q.y = round_to_um(py + radius * b / s);
+    return q;
+}
+
 } // namespace
 
 DensityResult blue_noise(const DensityField &field, const FrameBox &frame, std::int64_t d_min_um,
@@ -338,6 +387,97 @@ DensityResult blue_noise(const DensityField &field, const FrameBox &frame, std::
             hooks.add(best);
             index.insert(best, 0);
             ++result.placed;
+            failures = 0;
+        } else if (++failures >= kMaxFailures) {
+            result.end = DensityEnd::kNoRoom;
+            return result;
+        }
+    }
+    return result;
+}
+
+DensityResult poisson_disk(const DensityField &field, const FrameBox &frame, std::int64_t d_min_um,
+                           std::uint32_t count, PoissonRadius radius, Prng &prng,
+                           const DensityHooks &hooks) {
+    DensityResult result = {0, DensityEnd::kCount};
+    if (count == 0)
+        return result;
+    const std::vector<double> cum = cumulative_of(field);
+    if (!usable_input(field, frame, cum)) {
+        result.end = DensityEnd::kNoRoom;
+        return result;
+    }
+    const std::int64_t d = d_min_um < 1 ? 1 : d_min_um;
+    const bool variable = radius == PoissonRadius::kVariable;
+    const Lattice lattice(field, frame);
+    double rho_max = 0.0;
+    for (std::size_t i = 0; i < field.rho.size(); ++i)
+        rho_max = std::max(rho_max, density_for_radius(field.rho[i]));
+
+    // The cell side is 2 d_min, and conflicts read every radius up to 4 d_min (plus rounding).
+    NailIndex index(2 * d);
+    const std::int64_t reach =
+        static_cast<std::int64_t>(kMaxRadiusRatio * static_cast<double>(d)) + 1;
+
+    // A candidate is kept when it is in the frame, its cell has rho > 0, the hooks accept it and no
+    // nail of this run is closer than the larger of the two radii. On success it is recorded.
+    struct Active {
+        PointUm p;
+        std::int64_t radius;
+    };
+    std::deque<Active> active;
+
+    std::uint32_t failures = 0;
+    while (result.placed < count) {
+        if (!hooks.attempt()) {
+            result.end = DensityEnd::kCancelled;
+            return result;
+        }
+        bool ok = false;
+        if (active.empty()) {
+            // Seed: one candidate drawn from the density.
+            const CellPoint c = draw_cell_point(field.width, cum, prng);
+            const PointUm q = lattice.point_at(c.column, c.row);
+            std::int64_t r = 0;
+            if (lattice.inside_frame(q) &&
+                poisson_radius(field, lattice, q, rho_max, d, variable, r) &&
+                hooks.accepts(q) && !index.conflicts(q, r, reach)) {
+                hooks.add(q);
+                index.insert(q, r);
+                ++result.placed;
+                active.push_back(Active{q, r});
+                ok = true;
+            }
+        } else {
+            // One turn of the front active point: up to 30 candidates in its annulus.
+            const Active front = active.front();
+            active.pop_front();
+            const double px = static_cast<double>(front.p.x) / 1000.0;
+            const double py = static_cast<double>(front.p.y) / 1000.0;
+            const double base_mm = static_cast<double>(front.radius) / 1000.0;
+            bool born = false;
+            Active child = Active{PointUm{0, 0}, 0};
+            for (int k = 0; k < kPoissonCandidates && !born; ++k) {
+                const PointUm q = annulus_point(px, py, base_mm, prng);
+                std::int64_t r = 0;
+                if (lattice.inside_frame(q) &&
+                    poisson_radius(field, lattice, q, rho_max, d, variable, r) &&
+                    hooks.accepts(q) && !index.conflicts(q, r, reach)) {
+                    hooks.add(q);
+                    index.insert(q, r);
+                    ++result.placed;
+                    child = Active{q, r};
+                    born = true;
+                }
+            }
+            if (born) {
+                // The front point stays active, after the new point is queued.
+                active.push_back(front);
+                active.push_back(child);
+                ok = true;
+            }
+        }
+        if (ok) {
             failures = 0;
         } else if (++failures >= kMaxFailures) {
             result.end = DensityEnd::kNoRoom;
