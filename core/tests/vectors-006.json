@@ -1,0 +1,4273 @@
+{
+ "format": "loomora-path-vectors",
+ "version": 1,
+ "spec": "006-path-computation",
+ "generator": "tools/gen_path_vectors.py",
+ "conventions": {
+  "units": "micrometres inside the computation; the case data are millimetres",
+  "frame": "origin at the centre of the bounding box, Y up (spec 002 FR-015); row 0 of a raster is the top",
+  "rotation": "CW is clockwise seen with Y up (the angle decreases); CCW the opposite",
+  "fixed_point": "Q16 (65536 = 1.0); E is the sum of squared Q16 residuals over the mask (Q32)",
+  "luma": "(77 R + 150 G + 29 B + 128) >> 8; box filter: integer block mean rounded half up",
+  "support": "dark when the background luma is below 128; darkness 1 - L/255 on light, L/255 on dark",
+  "contrast": "d' = clamp(0.5 + (1 + p/100) (d - 0.5), 0, 1), rounded half away from zero",
+  "widening": "e/2 + 1 um, butt ends; nail blocking: centre distance < nail radius + e/2 + 1 um",
+  "start_arc": "zero for the first candidate (no arrival point)",
+  "steps": "first step is the start nail; each following step is a nail visit with its rotation",
+  "error_percent": "100 * sqrt(E / E0), 0 when E0 is 0"
+ },
+ "cases": [
+  {
+   "id": "disc-6-light-disc",
+   "purpose": "circular support, six nails, light support, disc target",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       32.0,
+       0.0
+      ],
+      [
+       29.56,
+       12.25
+      ],
+      [
+       22.63,
+       22.63
+      ],
+      [
+       12.25,
+       29.56
+      ],
+      [
+       0,
+       32.0
+      ],
+      [
+       -12.25,
+       29.56
+      ],
+      [
+       -22.63,
+       22.63
+      ],
+      [
+       -29.56,
+       12.25
+      ],
+      [
+       -32.0,
+       0.0
+      ],
+      [
+       -29.56,
+       -12.25
+      ],
+      [
+       -22.63,
+       -22.63
+      ],
+      [
+       -12.25,
+       -29.56
+      ],
+      [
+       0,
+       -32.0
+      ],
+      [
+       12.25,
+       -29.56
+      ],
+      [
+       22.63,
+       -22.63
+      ],
+      [
+       29.56,
+       -12.25
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 26.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 13.25,
+       "y_mm": 22.77,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": -12.75,
+       "y_mm": 22.77,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": -25.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": -12.75,
+       "y_mm": -22.27,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": 13.25,
+       "y_mm": -22.27,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.6,
+     "contrast": 0,
+     "error_threshold_pct": 1,
+     "max_length_m": 300,
+     "line_count": 60,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.6,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "disc",
+      "cx": 32,
+      "cy": 32,
+      "r": 20,
+      "inside": [
+       0,
+       0,
+       0
+      ],
+      "outside": [
+       255,
+       255,
+       255
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "disc-6-light-disc",
+    "purpose": "circular support, six nails, light support, disc target",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 64,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 3140
+    },
+    "alpha_q16": 39322,
+    "initial_error_q32": 5428838662144,
+    "target_sum_q16": 82837504,
+    "stop_reason": "no_improvement",
+    "lines": 19,
+    "length_um": 990631,
+    "result_length_mm": 991,
+    "final_error_q32": 4098607882116,
+    "final_error_percent": 86.88898377,
+    "error_q32_after_line": [
+     5304627778036,
+     5180416893928,
+     5090737882424,
+     4985081634524,
+     4868601848836,
+     4790261729252,
+     4693882799456,
+     4624304643844,
+     4554726488232,
+     4492363919620,
+     4425878360664,
+     4364031303472,
+     4313007469492,
+     4258375842012,
+     4210444447400,
+     4185191623068,
+     4151176205612,
+     4126438263548,
+     4098607882116
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      3,
+      "CCW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "square-8-light-ramp",
+   "purpose": "square support, eight nails on the axes and corners, ramp target",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       -32,
+       -32
+      ],
+      [
+       32,
+       -32
+      ],
+      [
+       32,
+       32
+      ],
+      [
+       -32,
+       32
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 26.25,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 26.25,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": -25.75,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": -25.75,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": 26.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": -25.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": 0.25,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": 0.25,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.5,
+     "contrast": 0,
+     "error_threshold_pct": 1,
+     "max_length_m": 300,
+     "line_count": 80,
+     "start_nail": 0,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.5,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "ramp",
+      "axis": "x"
+     }
+    }
+   },
+   "expected": {
+    "id": "square-8-light-ramp",
+    "purpose": "square support, eight nails on the axes and corners, ramp target",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 64,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 4096
+    },
+    "alpha_q16": 32768,
+    "initial_error_q32": 5939793870848,
+    "target_sum_q16": 134711168,
+    "stop_reason": "no_improvement",
+    "lines": 22,
+    "length_um": 1064459,
+    "result_length_mm": 1065,
+    "final_error_q32": 4355211182080,
+    "final_error_percent": 85.628615545,
+    "error_q32_after_line": [
+     5864720416768,
+     5725920083968,
+     5622208315392,
+     5554200297472,
+     5465171476480,
+     5327053176832,
+     5230993326080,
+     5127093010432,
+     5054865129472,
+     4962922381312,
+     4887520329728,
+     4829580214272,
+     4760620613632,
+     4708411031552,
+     4670699061248,
+     4614906429440,
+     4558199504896,
+     4512432373760,
+     4461604225024,
+     4407811883008,
+     4383010570240,
+     4355211182080
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "rect-12-dark-bars-colour",
+   "purpose": "dark support, two-tone target with a coloured tone, box filter factor 2, contrast",
+   "input": {
+    "frame": {
+     "background": "#101010",
+     "outline_mm": [
+      [
+       -48,
+       -32
+      ],
+      [
+       48,
+       -32
+      ],
+      [
+       48,
+       32
+      ],
+      [
+       -48,
+       32
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 42.25,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 42.25,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": -41.75,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": -41.75,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": 0.25,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": 0.25,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": 42.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": -41.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 8,
+       "x_mm": 21.25,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 9,
+       "x_mm": 21.25,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 10,
+       "x_mm": -20.75,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 11,
+       "x_mm": -20.75,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.4,
+     "contrast": 25,
+     "error_threshold_pct": 1,
+     "max_length_m": 300,
+     "line_count": 100,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.4,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 2,
+     "pattern": {
+      "kind": "bars",
+      "block": 16,
+      "first": [
+       240,
+       240,
+       240
+      ],
+      "second": [
+       200,
+       40,
+       40
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "rect-12-dark-bars-colour",
+    "purpose": "dark support, two-tone target with a coloured tone, box filter factor 2, contrast",
+    "support": "dark",
+    "background_luma": 16,
+    "canvas": {
+     "nx": 96,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 6144
+    },
+    "alpha_q16": 26214,
+    "initial_error_q32": 14432542863360,
+    "target_sum_q16": 263006208,
+    "stop_reason": "line_limit",
+    "lines": 100,
+    "length_um": 5885912,
+    "result_length_mm": 5886,
+    "final_error_q32": 8889889987404,
+    "final_error_percent": 78.483211396,
+    "error_q32_after_line": [
+     14272065159312,
+     14106455435628,
+     13971972530112,
+     13848397060284,
+     13696530917376,
+     13580675994828,
+     13449147511968,
+     13309460288604,
+     13179831324612,
+     13068346905000,
+     12923424640980,
+     12808738076412,
+     12712767940848,
+     12587189616564,
+     12483338399184,
+     12385628492868,
+     12257023395288,
+     12165233291736,
+     12064568910336,
+     11930553819864,
+     11827037512548,
+     11751374471508,
+     11662172895600,
+     11579009662164,
+     11465331969600,
+     11384814777324,
+     11286517782264,
+     11194654961076,
+     11132837892696,
+     11070187166688,
+     10998208713060,
+     10937210412756,
+     10848270976848,
+     10789948496808,
+     10729300730112,
+     10677850197744,
+     10622275678896,
+     10559259582156,
+     10504226801832,
+     10456606868856,
+     10412466162816,
+     10365210761724,
+     10320617235048,
+     10283918736036,
+     10235026847352,
+     10199234880888,
+     10151234687628,
+     10098949606356,
+     10065614468400,
+     10033024646892,
+     9970358978904,
+     9938850904320,
+     9914229090252,
+     9882721330236,
+     9860395443144,
+     9820305062244,
+     9787788377796,
+     9751514073732,
+     9724787065752,
+     9688878184848,
+     9643641471468,
+     9608375462700,
+     9575142349632,
+     9540169256100,
+     9513340380516,
+     9481934592960,
+     9458394892812,
+     9435864064668,
+     9412880468316,
+     9387527178792,
+     9362525733576,
+     9328663589364,
+     9307975238424,
+     9287198756016,
+     9262284655848,
+     9244242346068,
+     9224372868060,
+     9205526522472,
+     9176767195500,
+     9148929447912,
+     9135288206592,
+     9124044654996,
+     9112070047368,
+     9096337820124,
+     9085810749576,
+     9061174412952,
+     9048454488876,
+     9047021317068,
+     9034023629448,
+     9018729333288,
+     9007748708112,
+     8994121884492,
+     8974983305232,
+     8967395295936,
+     8941384664148,
+     8923620380052,
+     8914394467608,
+     8906265034356,
+     8893267294308,
+     8889889987404
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      8,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      11,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      10,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      11,
+      "CCW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      11,
+      "CCW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      8,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      11,
+      "CCW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      4,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      11,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      11,
+      "CW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      4,
+      "CCW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      11,
+      "CCW"
+     ],
+     [
+      4,
+      "CCW"
+     ],
+     [
+      11,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      9,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      4,
+      "CCW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      4,
+      "CCW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "square-16-exclusion-hole",
+   "purpose": "exclusion: a square hole in the support, strings must avoid it",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       -32,
+       -32
+      ],
+      [
+       32,
+       -32
+      ],
+      [
+       32,
+       32
+      ],
+      [
+       -32,
+       32
+      ]
+     ],
+     "exclusions_mm": [
+      [
+       [
+        -8,
+        -8
+       ],
+       [
+        8,
+        -8
+       ],
+       [
+        8,
+        8
+       ],
+       [
+        -8,
+        8
+       ]
+      ]
+     ]
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 26.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 24.27,
+       "y_mm": 10.2,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": 18.63,
+       "y_mm": 18.63,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": 10.2,
+       "y_mm": 24.27,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": 0.25,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": -9.7,
+       "y_mm": 24.27,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": -18.13,
+       "y_mm": 18.63,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": -23.77,
+       "y_mm": 10.2,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 8,
+       "x_mm": -25.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 9,
+       "x_mm": -23.77,
+       "y_mm": -9.7,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 10,
+       "x_mm": -18.13,
+       "y_mm": -18.13,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 11,
+       "x_mm": -9.7,
+       "y_mm": -23.77,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 12,
+       "x_mm": 0.25,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 13,
+       "x_mm": 10.2,
+       "y_mm": -23.77,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 14,
+       "x_mm": 18.63,
+       "y_mm": -18.13,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 15,
+       "x_mm": 24.27,
+       "y_mm": -9.7,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.5,
+     "contrast": 0,
+     "error_threshold_pct": 1,
+     "max_length_m": 300,
+     "line_count": 150,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.5,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "disc",
+      "cx": 32,
+      "cy": 30,
+      "r": 18,
+      "inside": [
+       0,
+       0,
+       0
+      ],
+      "outside": [
+       255,
+       255,
+       255
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "square-16-exclusion-hole",
+    "purpose": "exclusion: a square hole in the support, strings must avoid it",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 64,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 3840
+    },
+    "alpha_q16": 32768,
+    "initial_error_q32": 3281355014144,
+    "target_sum_q16": 50069504,
+    "stop_reason": "no_improvement",
+    "lines": 24,
+    "length_um": 1211279,
+    "result_length_mm": 1212,
+    "final_error_q32": 2348273369088,
+    "final_error_percent": 84.595588612,
+    "error_q32_after_line": [
+     3205119344640,
+     3126736191488,
+     3067680391168,
+     3018288267264,
+     2967822401536,
+     2910914084864,
+     2854005768192,
+     2804613644288,
+     2742336618496,
+     2690797010944,
+     2644626112512,
+     2594160246784,
+     2555505541120,
+     2525440770048,
+     2507187159040,
+     2465311227904,
+     2447057616896,
+     2430951489536,
+     2413771620352,
+     2410550394880,
+     2388001816576,
+     2369748205568,
+     2353642078208,
+     2348273369088
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      11,
+      "CCW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      10,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      14,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      8,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      12,
+      "CCW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      13,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      13,
+      "CCW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      14,
+      "CCW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      15,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      9,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "disc-24-length-limit",
+   "purpose": "length limit: the string budget stops the computation",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       32.0,
+       0.0
+      ],
+      [
+       29.56,
+       12.25
+      ],
+      [
+       22.63,
+       22.63
+      ],
+      [
+       12.25,
+       29.56
+      ],
+      [
+       0,
+       32.0
+      ],
+      [
+       -12.25,
+       29.56
+      ],
+      [
+       -22.63,
+       22.63
+      ],
+      [
+       -29.56,
+       12.25
+      ],
+      [
+       -32.0,
+       0.0
+      ],
+      [
+       -29.56,
+       -12.25
+      ],
+      [
+       -22.63,
+       -22.63
+      ],
+      [
+       -12.25,
+       -29.56
+      ],
+      [
+       0,
+       -32.0
+      ],
+      [
+       12.25,
+       -29.56
+      ],
+      [
+       22.63,
+       -22.63
+      ],
+      [
+       29.56,
+       -12.25
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 27.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 26.33,
+       "y_mm": 7.24,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": 23.63,
+       "y_mm": 13.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": 19.34,
+       "y_mm": 19.34,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": 13.75,
+       "y_mm": 23.63,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": 7.24,
+       "y_mm": 26.33,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": 0.25,
+       "y_mm": 27.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": -6.74,
+       "y_mm": 26.33,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 8,
+       "x_mm": -13.25,
+       "y_mm": 23.63,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 9,
+       "x_mm": -18.84,
+       "y_mm": 19.34,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 10,
+       "x_mm": -23.13,
+       "y_mm": 13.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 11,
+       "x_mm": -25.83,
+       "y_mm": 7.24,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 12,
+       "x_mm": -26.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 13,
+       "x_mm": -25.83,
+       "y_mm": -6.74,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 14,
+       "x_mm": -23.13,
+       "y_mm": -13.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 15,
+       "x_mm": -18.84,
+       "y_mm": -18.84,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 16,
+       "x_mm": -13.25,
+       "y_mm": -23.13,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 17,
+       "x_mm": -6.74,
+       "y_mm": -25.83,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 18,
+       "x_mm": 0.25,
+       "y_mm": -26.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 19,
+       "x_mm": 7.24,
+       "y_mm": -25.83,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 20,
+       "x_mm": 13.75,
+       "y_mm": -23.13,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 21,
+       "x_mm": 19.34,
+       "y_mm": -18.84,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 22,
+       "x_mm": 23.63,
+       "y_mm": -13.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 23,
+       "x_mm": 26.33,
+       "y_mm": -6.74,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.5,
+     "contrast": -10,
+     "error_threshold_pct": 1,
+     "max_length_m": 0.25,
+     "line_count": 500,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.5,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "disc",
+      "cx": 32,
+      "cy": 32,
+      "r": 24,
+      "inside": [
+       0,
+       0,
+       0
+      ],
+      "outside": [
+       255,
+       255,
+       255
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "disc-24-length-limit",
+    "purpose": "length limit: the string budget stops the computation",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 64,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 3140
+    },
+    "alpha_q16": 32768,
+    "initial_error_q32": 7006981220068,
+    "target_sum_q16": 116693308,
+    "stop_reason": "length_limit",
+    "lines": 4,
+    "length_um": 223826,
+    "result_length_mm": 224,
+    "final_error_q32": 6444772320996,
+    "final_error_percent": 95.904351479,
+    "error_q32_after_line": [
+     6867824830180,
+     6701610264292,
+     6570184828644,
+     6444772320996
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      11,
+      "CW"
+     ],
+     [
+      19,
+      "CW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      20,
+      "CW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "square-10-error-threshold",
+   "purpose": "error threshold: stop at 30 percent of the initial error",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       -32,
+       -32
+      ],
+      [
+       32,
+       -32
+      ],
+      [
+       32,
+       32
+      ],
+      [
+       -32,
+       32
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 24.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 19.67,
+       "y_mm": 14.36,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": 7.67,
+       "y_mm": 23.08,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": -7.17,
+       "y_mm": 23.08,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": -19.17,
+       "y_mm": 14.36,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": -23.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": -19.17,
+       "y_mm": -13.86,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": -7.17,
+       "y_mm": -22.58,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 8,
+       "x_mm": 7.67,
+       "y_mm": -22.58,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 9,
+       "x_mm": 19.67,
+       "y_mm": -13.86,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.5,
+     "contrast": 0,
+     "error_threshold_pct": 80,
+     "max_length_m": 300,
+     "line_count": 500,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.5,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "disc",
+      "cx": 32,
+      "cy": 32,
+      "r": 20,
+      "inside": [
+       0,
+       0,
+       0
+      ],
+      "outside": [
+       255,
+       255,
+       255
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "square-10-error-threshold",
+    "purpose": "error threshold: stop at 30 percent of the initial error",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 64,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 4096
+    },
+    "alpha_q16": 32768,
+    "initial_error_q32": 5428838662144,
+    "target_sum_q16": 82837504,
+    "stop_reason": "error_threshold",
+    "lines": 23,
+    "length_um": 1150601,
+    "result_length_mm": 1151,
+    "final_error_q32": 3447784996864,
+    "final_error_percent": 79.692347519,
+    "error_q32_after_line": [
+     5309653319680,
+     5190467977216,
+     5085241278464,
+     4974645870592,
+     4853313044480,
+     4753455054848,
+     4647154614272,
+     4556960301056,
+     4453881085952,
+     4362613030912,
+     4268123750400,
+     4174708211712,
+     4099546284032,
+     4017941905408,
+     3953517395968,
+     3877281726464,
+     3795677347840,
+     3744137740288,
+     3691524390912,
+     3630321106944,
+     3562675372032,
+     3499324604416,
+     3447784996864
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      9,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      9,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      9,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "disc-6-no-improvement",
+   "purpose": "no improvement: a small target is covered, no line has a positive gain",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       32.0,
+       0.0
+      ],
+      [
+       29.56,
+       12.25
+      ],
+      [
+       22.63,
+       22.63
+      ],
+      [
+       12.25,
+       29.56
+      ],
+      [
+       0,
+       32.0
+      ],
+      [
+       -12.25,
+       29.56
+      ],
+      [
+       -22.63,
+       22.63
+      ],
+      [
+       -29.56,
+       12.25
+      ],
+      [
+       -32.0,
+       0.0
+      ],
+      [
+       -29.56,
+       -12.25
+      ],
+      [
+       -22.63,
+       -22.63
+      ],
+      [
+       -12.25,
+       -29.56
+      ],
+      [
+       0,
+       -32.0
+      ],
+      [
+       12.25,
+       -29.56
+      ],
+      [
+       22.63,
+       -22.63
+      ],
+      [
+       29.56,
+       -12.25
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 26.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 13.25,
+       "y_mm": 22.77,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": -12.75,
+       "y_mm": 22.77,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": -25.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": -12.75,
+       "y_mm": -22.27,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": 13.25,
+       "y_mm": -22.27,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 1.0,
+     "contrast": 0,
+     "error_threshold_pct": 0,
+     "max_length_m": 300,
+     "line_count": 200,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 1.0,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "disc",
+      "cx": 32,
+      "cy": 32,
+      "r": 4,
+      "inside": [
+       0,
+       0,
+       0
+      ],
+      "outside": [
+       255,
+       255,
+       255
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "disc-6-no-improvement",
+    "purpose": "no improvement: a small target is covered, no line has a positive gain",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 64,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 3140
+    },
+    "alpha_q16": 65536,
+    "initial_error_q32": 223338299392,
+    "target_sum_q16": 3407872,
+    "stop_reason": "no_improvement",
+    "lines": 0,
+    "length_um": 0,
+    "result_length_mm": 0,
+    "final_error_q32": 223338299392,
+    "final_error_percent": 100.0,
+    "error_q32_after_line": [],
+    "steps": [
+     [
+      0,
+      "CW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "disc-8-dark-start-nail",
+   "purpose": "dark support, start at nail 5 instead of the first nail",
+   "input": {
+    "frame": {
+     "background": "#1a1a2e",
+     "outline_mm": [
+      [
+       32.0,
+       0.0
+      ],
+      [
+       29.56,
+       12.25
+      ],
+      [
+       22.63,
+       22.63
+      ],
+      [
+       12.25,
+       29.56
+      ],
+      [
+       0,
+       32.0
+      ],
+      [
+       -12.25,
+       29.56
+      ],
+      [
+       -22.63,
+       22.63
+      ],
+      [
+       -29.56,
+       12.25
+      ],
+      [
+       -32.0,
+       0.0
+      ],
+      [
+       -29.56,
+       -12.25
+      ],
+      [
+       -22.63,
+       -22.63
+      ],
+      [
+       -12.25,
+       -29.56
+      ],
+      [
+       0,
+       -32.0
+      ],
+      [
+       12.25,
+       -29.56
+      ],
+      [
+       22.63,
+       -22.63
+      ],
+      [
+       29.56,
+       -12.25
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 27.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 19.34,
+       "y_mm": 19.34,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": 0.25,
+       "y_mm": 27.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": -18.84,
+       "y_mm": 19.34,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": -26.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": -18.84,
+       "y_mm": -18.84,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": 0.25,
+       "y_mm": -26.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": 19.34,
+       "y_mm": -18.84,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.5,
+     "contrast": 0,
+     "error_threshold_pct": 1,
+     "max_length_m": 300,
+     "line_count": 80,
+     "start_nail": 5,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.5,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "disc",
+      "cx": 40,
+      "cy": 24,
+      "r": 12,
+      "inside": [
+       255,
+       255,
+       255
+      ],
+      "outside": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "disc-8-dark-start-nail",
+    "purpose": "dark support, start at nail 5 instead of the first nail",
+    "support": "dark",
+    "background_luma": 28,
+    "canvas": {
+     "nx": 64,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 3140
+    },
+    "alpha_q16": 32768,
+    "initial_error_q32": 1924145348608,
+    "target_sum_q16": 29360128,
+    "stop_reason": "no_improvement",
+    "lines": 7,
+    "length_um": 376032,
+    "result_length_mm": 377,
+    "final_error_q32": 1702954532864,
+    "final_error_percent": 94.076811322,
+    "error_q32_after_line": [
+     1880121933824,
+     1844688453632,
+     1824287358976,
+     1769526525952,
+     1734093045760,
+     1720134402048,
+     1702954532864
+    ],
+    "steps": [
+     [
+      5,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "lshape-18-interior-nails",
+   "purpose": "non-convex outline, nails of two kinds, a 3 mm nail, vertical ramp",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       -32,
+       -32
+      ],
+      [
+       32,
+       -32
+      ],
+      [
+       32,
+       0
+      ],
+      [
+       0,
+       0
+      ],
+      [
+       0,
+       32
+      ],
+      [
+       -32,
+       32
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": -23.75,
+       "y_mm": -23.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": -11.75,
+       "y_mm": -23.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": 0.25,
+       "y_mm": -23.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": 12.25,
+       "y_mm": -23.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": 24.25,
+       "y_mm": -23.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": 24.25,
+       "y_mm": -9.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": -21.75,
+       "y_mm": 22.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": -11.75,
+       "y_mm": 22.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 8,
+       "x_mm": -21.75,
+       "y_mm": 10.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 9,
+       "x_mm": -21.75,
+       "y_mm": 2.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 10,
+       "x_mm": -6,
+       "y_mm": 22,
+       "diameter_mm": 3,
+       "kind": "boundary"
+      },
+      {
+       "id": 11,
+       "x_mm": -5.75,
+       "y_mm": 12.25,
+       "diameter_mm": 2,
+       "kind": "interior"
+      },
+      {
+       "id": 12,
+       "x_mm": -5.75,
+       "y_mm": 2.25,
+       "diameter_mm": 2,
+       "kind": "interior"
+      },
+      {
+       "id": 13,
+       "x_mm": -3.75,
+       "y_mm": -9.75,
+       "diameter_mm": 2,
+       "kind": "interior"
+      },
+      {
+       "id": 14,
+       "x_mm": 8.25,
+       "y_mm": -9.75,
+       "diameter_mm": 2,
+       "kind": "interior"
+      },
+      {
+       "id": 15,
+       "x_mm": 16.25,
+       "y_mm": -9.75,
+       "diameter_mm": 2,
+       "kind": "interior"
+      },
+      {
+       "id": 16,
+       "x_mm": -11.75,
+       "y_mm": 12.25,
+       "diameter_mm": 2,
+       "kind": "interior"
+      },
+      {
+       "id": 17,
+       "x_mm": -27.75,
+       "y_mm": -9.75,
+       "diameter_mm": 2,
+       "kind": "interior"
+      },
+      {
+       "id": 18,
+       "x_mm": -15.75,
+       "y_mm": -9.75,
+       "diameter_mm": 2,
+       "kind": "interior"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.3,
+     "contrast": 0,
+     "error_threshold_pct": 1,
+     "max_length_m": 300,
+     "line_count": 30,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.3,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "ramp",
+      "axis": "y"
+     }
+    }
+   },
+   "expected": {
+    "id": "lshape-18-interior-nails",
+    "purpose": "non-convex outline, nails of two kinds, a 3 mm nail, vertical ramp",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 64,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 3072
+    },
+    "alpha_q16": 19661,
+    "initial_error_q32": 3335132053664,
+    "target_sum_q16": 84009184,
+    "stop_reason": "line_limit",
+    "lines": 30,
+    "length_um": 1139546,
+    "result_length_mm": 1140,
+    "final_error_q32": 2542996419252,
+    "final_error_percent": 87.320528815,
+    "error_q32_after_line": [
+     3291065421822,
+     3245515583801,
+     3206792280912,
+     3162927842794,
+     3123095600522,
+     3087522638646,
+     3054109811179,
+     3014689525840,
+     2982303238505,
+     2954469416398,
+     2932780167977,
+     2911517268341,
+     2886780958140,
+     2871713396892,
+     2849313816202,
+     2834271853576,
+     2814004390370,
+     2793501958553,
+     2770960622053,
+     2741860651207,
+     2706386643144,
+     2698527296021,
+     2678846674343,
+     2674393044962,
+     2650581391591,
+     2624227846174,
+     2598927835442,
+     2575100531915,
+     2558544377374,
+     2542996419252
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      17,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      8,
+      "CCW"
+     ],
+     [
+      15,
+      "CCW"
+     ],
+     [
+      9,
+      "CCW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      16,
+      "CW"
+     ],
+     [
+      14,
+      "CCW"
+     ],
+     [
+      9,
+      "CW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      12,
+      "CCW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      12,
+      "CCW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      17,
+      "CW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      12,
+      "CCW"
+     ],
+     [
+      16,
+      "CW"
+     ],
+     [
+      10,
+      "CCW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "square-16-min-step-30",
+   "purpose": "minimum step 30 mm: short chords are forbidden",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       -32,
+       -32
+      ],
+      [
+       32,
+       -32
+      ],
+      [
+       32,
+       32
+      ],
+      [
+       -32,
+       32
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 30,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 26.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 24.27,
+       "y_mm": 10.2,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": 18.63,
+       "y_mm": 18.63,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": 10.2,
+       "y_mm": 24.27,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": 0.25,
+       "y_mm": 26.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": -9.7,
+       "y_mm": 24.27,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": -18.13,
+       "y_mm": 18.63,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": -23.77,
+       "y_mm": 10.2,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 8,
+       "x_mm": -25.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 9,
+       "x_mm": -23.77,
+       "y_mm": -9.7,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 10,
+       "x_mm": -18.13,
+       "y_mm": -18.13,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 11,
+       "x_mm": -9.7,
+       "y_mm": -23.77,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 12,
+       "x_mm": 0.25,
+       "y_mm": -25.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 13,
+       "x_mm": 10.2,
+       "y_mm": -23.77,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 14,
+       "x_mm": 18.63,
+       "y_mm": -18.13,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 15,
+       "x_mm": 24.27,
+       "y_mm": -9.7,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.5,
+     "contrast": 0,
+     "error_threshold_pct": 1,
+     "max_length_m": 300,
+     "line_count": 100,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.5,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "disc",
+      "cx": 32,
+      "cy": 32,
+      "r": 16,
+      "inside": [
+       0,
+       0,
+       0
+      ],
+      "outside": [
+       255,
+       255,
+       255
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "square-16-min-step-30",
+    "purpose": "minimum step 30 mm: short chords are forbidden",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 64,
+     "ny": 64,
+     "pixel_um": 1000,
+     "mask_pixels": 4096
+    },
+    "alpha_q16": 32768,
+    "initial_error_q32": 3487513444352,
+    "target_sum_q16": 53215232,
+    "stop_reason": "no_improvement",
+    "lines": 23,
+    "length_um": 1271932,
+    "result_length_mm": 1272,
+    "final_error_q32": 2371895689216,
+    "final_error_percent": 82.468832745,
+    "error_q32_after_line": [
+     3404835323904,
+     3324304687104,
+     3243774050304,
+     3172907089920,
+     3107408838656,
+     3035468136448,
+     2973191110656,
+     2905545375744,
+     2835752157184,
+     2757369004032,
+     2703681912832,
+     2652142305280,
+     2608118890496,
+     2566242959360,
+     2524367028224,
+     2490007289856,
+     2468532453376,
+     2440615165952,
+     2420214071296,
+     2412697878528,
+     2388001816576,
+     2376190656512,
+     2371895689216
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      9,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      9,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      13,
+      "CW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      14,
+      "CCW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      14,
+      "CCW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      12,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      11,
+      "CCW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      8,
+      "CW"
+     ],
+     [
+      15,
+      "CCW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      10,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      12,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "disc-8-thin-string-contrast",
+   "purpose": "string 0.8 mm (80 px canvas), negative contrast, grey bars",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       32.0,
+       0.0
+      ],
+      [
+       29.56,
+       12.25
+      ],
+      [
+       22.63,
+       22.63
+      ],
+      [
+       12.25,
+       29.56
+      ],
+      [
+       0,
+       32.0
+      ],
+      [
+       -12.25,
+       29.56
+      ],
+      [
+       -22.63,
+       22.63
+      ],
+      [
+       -29.56,
+       12.25
+      ],
+      [
+       -32.0,
+       0.0
+      ],
+      [
+       -29.56,
+       -12.25
+      ],
+      [
+       -22.63,
+       -22.63
+      ],
+      [
+       -12.25,
+       -29.56
+      ],
+      [
+       0,
+       -32.0
+      ],
+      [
+       12.25,
+       -29.56
+      ],
+      [
+       22.63,
+       -22.63
+      ],
+      [
+       29.56,
+       -12.25
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 27.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 19.34,
+       "y_mm": 19.34,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": 0.25,
+       "y_mm": 27.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": -18.84,
+       "y_mm": 19.34,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": -26.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": -18.84,
+       "y_mm": -18.84,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": 0.25,
+       "y_mm": -26.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": 19.34,
+       "y_mm": -18.84,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 0.8,
+     "transparency": 0.25,
+     "contrast": -40,
+     "error_threshold_pct": 1,
+     "max_length_m": 300,
+     "line_count": 150,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 0.8,
+     "opacity": 0.25,
+     "available_length_mm": null
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "bars",
+      "block": 10,
+      "first": [
+       60,
+       60,
+       60
+      ],
+      "second": [
+       200,
+       200,
+       200
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "disc-8-thin-string-contrast",
+    "purpose": "string 0.8 mm (80 px canvas), negative contrast, grey bars",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 80,
+     "ny": 80,
+     "pixel_um": 800,
+     "mask_pixels": 4896
+    },
+    "alpha_q16": 16384,
+    "initial_error_q32": 5704562338704,
+    "target_sum_q16": 158544720,
+    "stop_reason": "no_improvement",
+    "lines": 96,
+    "length_um": 4147923,
+    "result_length_mm": 4148,
+    "final_error_q32": 3394593418128,
+    "final_error_percent": 77.140547551,
+    "error_q32_after_line": [
+     5650221525904,
+     5596319673232,
+     5544978934672,
+     5487300537232,
+     5430695881616,
+     5380428884880,
+     5329283902352,
+     5263431429008,
+     5201873922960,
+     5154048011152,
+     5105928498064,
+     5057808984976,
+     5003177454480,
+     4962160503696,
+     4915310488464,
+     4869632060304,
+     4825393884048,
+     4782766320528,
+     4742921022352,
+     4702658816912,
+     4663470353296,
+     4629034724240,
+     4595410725776,
+     4560510938000,
+     4527221762960,
+     4494134635408,
+     4459436895120,
+     4425276025744,
+     4393818418064,
+     4363921025936,
+     4332706622352,
+     4301249014672,
+     4274035977104,
+     4247852575632,
+     4218153823120,
+     4190842874768,
+     4163977243536,
+     4144236293008,
+     4117462215568,
+     4092744067984,
+     4074076859280,
+     4050138852240,
+     4028433329040,
+     4006238382992,
+     3986680343440,
+     3964836014992,
+     3943430646672,
+     3920348310416,
+     3902129531792,
+     3879040904080,
+     3856969067408,
+     3841971514256,
+     3824251595664,
+     3803717659536,
+     3787646364560,
+     3769427585936,
+     3749092617104,
+     3731988573072,
+     3715342396304,
+     3695954914192,
+     3684863699856,
+     3670551260048,
+     3652120505232,
+     3643116972944,
+     3628160412560,
+     3618155785104,
+     3598645193616,
+     3591435447184,
+     3575733349264,
+     3562845268880,
+     3548422171536,
+     3533020294032,
+     3519099366288,
+     3513269611408,
+     3500069022608,
+     3494871034768,
+     3486284213136,
+     3481758821264,
+     3466549291920,
+     3463242738576,
+     3452006165392,
+     3448598817680,
+     3443299576720,
+     3440555092880,
+     3435511868304,
+     3431823240080,
+     3425987128208,
+     3420823808912,
+     3420593122192,
+     3416651787152,
+     3413465394064,
+     3412255927184,
+     3409028574096,
+     3404522220432,
+     3397081852816,
+     3394593418128
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      2,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      4,
+      "CCW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      4,
+      "CCW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      4,
+      "CCW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      5,
+      "CCW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      1,
+      "CCW"
+     ],
+     [
+      3,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      0,
+      "CW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      6,
+      "CCW"
+     ],
+     [
+      1,
+      "CW"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "square-12-small-canvas",
+   "purpose": "small square support (40 px canvas), positive contrast",
+   "input": {
+    "frame": {
+     "background": "#ffffff",
+     "outline_mm": [
+      [
+       -20,
+       -20
+      ],
+      [
+       20,
+       -20
+      ],
+      [
+       20,
+       20
+      ],
+      [
+       -20,
+       20
+      ]
+     ],
+     "exclusions_mm": []
+    },
+    "layout": {
+     "min_distance_mm": 5,
+     "nails": [
+      {
+       "id": 0,
+       "x_mm": 14.25,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 1,
+       "x_mm": 12.37,
+       "y_mm": 7.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 2,
+       "x_mm": 7.25,
+       "y_mm": 12.37,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 3,
+       "x_mm": 0.25,
+       "y_mm": 14.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 4,
+       "x_mm": -6.75,
+       "y_mm": 12.37,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 5,
+       "x_mm": -11.87,
+       "y_mm": 7.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 6,
+       "x_mm": -13.75,
+       "y_mm": 0.25,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 7,
+       "x_mm": -11.87,
+       "y_mm": -6.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 8,
+       "x_mm": -6.75,
+       "y_mm": -11.87,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 9,
+       "x_mm": 0.25,
+       "y_mm": -13.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 10,
+       "x_mm": 7.25,
+       "y_mm": -11.87,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      },
+      {
+       "id": 11,
+       "x_mm": 12.37,
+       "y_mm": -6.75,
+       "diameter_mm": 2,
+       "kind": "boundary"
+      }
+     ]
+    },
+    "request": {
+     "string_diameter_mm": 1,
+     "transparency": 0.5,
+     "contrast": 50,
+     "error_threshold_pct": 1,
+     "max_length_m": 300,
+     "line_count": 60,
+     "start_nail": null,
+     "resolution": "standard",
+     "engine": "cpu"
+    },
+    "spool": {
+     "diameter_mm": 1,
+     "opacity": 0.5,
+     "available_length_mm": 600
+    },
+    "target": {
+     "raster_factor": 1,
+     "pattern": {
+      "kind": "disc",
+      "cx": 20,
+      "cy": 20,
+      "r": 12,
+      "inside": [
+       0,
+       0,
+       0
+      ],
+      "outside": [
+       255,
+       255,
+       255
+      ]
+     }
+    }
+   },
+   "expected": {
+    "id": "square-12-small-canvas",
+    "purpose": "small square support (40 px canvas), positive contrast",
+    "support": "light",
+    "background_luma": 255,
+    "canvas": {
+     "nx": 40,
+     "ny": 40,
+     "pixel_um": 1000,
+     "mask_pixels": 1600
+    },
+    "alpha_q16": 32768,
+    "initial_error_q32": 1924145348608,
+    "target_sum_q16": 29360128,
+    "stop_reason": "length_limit",
+    "lines": 19,
+    "length_um": 579497,
+    "result_length_mm": 580,
+    "final_error_q32": 979252543488,
+    "final_error_percent": 71.339229841,
+    "error_q32_after_line": [
+     1851130904576,
+     1757715365888,
+     1692217114624,
+     1607391510528,
+     1548335710208,
+     1478542491648,
+     1424855400448,
+     1375463276544,
+     1320702443520,
+     1273457803264,
+     1231581872128,
+     1181116006400,
+     1146756268032,
+     1112396529664,
+     1082331758592,
+     1052266987520,
+     1031865892864,
+     999653638144,
+     979252543488
+    ],
+    "steps": [
+     [
+      0,
+      "CW"
+     ],
+     [
+      5,
+      "CW"
+     ],
+     [
+      10,
+      "CW"
+     ],
+     [
+      4,
+      "CCW"
+     ],
+     [
+      11,
+      "CCW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      9,
+      "CW"
+     ],
+     [
+      1,
+      "CW"
+     ],
+     [
+      7,
+      "CW"
+     ],
+     [
+      2,
+      "CCW"
+     ],
+     [
+      8,
+      "CW"
+     ],
+     [
+      3,
+      "CCW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      7,
+      "CCW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      4,
+      "CW"
+     ],
+     [
+      0,
+      "CCW"
+     ],
+     [
+      6,
+      "CW"
+     ],
+     [
+      10,
+      "CW"
+     ],
+     [
+      7,
+      "CCW"
+     ]
+    ]
+   }
+  }
+ ]
+}
