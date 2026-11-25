@@ -338,7 +338,8 @@ bool Search::select(std::size_t state, Candidate &best, bool &positive) {
 }
 
 // The lines of the run. Stop conditions in the order of data-model.md: line limit, length limit, error threshold,
-// no candidate with a positive gain (no_improvement), no candidate fitting the budget (length_limit), then the
+// error threshold is checked before the length cap (owner decision 2026-11-25); then no candidate with a positive
+// gain (no_improvement), no candidate fitting the budget (length_limit), then the
 // callback (user). The callback is called after each drawn line.
 GreedyResult Search::run(std::size_t max_lines, GreedyCallback callback, void *user) {
     GreedyResult result;
@@ -357,13 +358,13 @@ GreedyResult Search::run(std::size_t max_lines, GreedyCallback callback, void *u
             stop = kStopLineLimit;
             break;
         }
-        if (length_ >= in_.max_length) {
-            stop = kStopLengthLimit;
-            break;
-        }
         if (energy0_ > 0 && 100.0 * std::sqrt(static_cast<double>(energy) / static_cast<double>(energy0_)) <
                                 in_.error_threshold_percent) {
             stop = kStopErrorThreshold;
+            break;
+        }
+        if (length_ >= in_.max_length) {
+            stop = kStopLengthLimit;
             break;
         }
 
