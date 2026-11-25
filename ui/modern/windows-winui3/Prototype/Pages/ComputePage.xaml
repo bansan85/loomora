@@ -339,27 +339,28 @@
                                            ValueChanged="SavedNumber_ValueChanged"
                                            AutomationProperties.Name="Hatching step"
                                            AutomationProperties.AutomationId="compute.hatch-step-number" />
-                                <StackPanel x:Name="PolygonPanel" Spacing="16" Visibility="Collapsed">
-                                    <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" SelectedIndex="0"
-                                              HorizontalAlignment="Stretch" SelectionChanged="SavedChoice_SelectionChanged"
-                                              AutomationProperties.Name="Polygon shape"
-                                              AutomationProperties.AutomationId="compute.polygon-shape-combo">
-                                        <ComboBoxItem Content="Squares" />
-                                        <ComboBoxItem Content="Diamonds" />
-                                        <ComboBoxItem Content="Honeycomb" />
-                                    </ComboBox>
-                                    <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Value="10" Minimum="1" Maximum="100"
-                                               SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
-                                               AutomationProperties.Name="Cell size (mm)"
-                                               AutomationProperties.AutomationId="compute.cell-size-number" />
-                                </StackPanel>
-                                <TextBlock x:Name="TriangulationHint" Text="Fills the shapes with triangles. No extra parameter."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                                           AutomationProperties.AutomationId="compute.triangulation-hint-text" />
-                                <TextBlock x:Name="EulerianHint" Text="One continuous line through the whole shape. No extra parameter."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                                           AutomationProperties.AutomationId="compute.eulerian-hint-text" />
                             </StackPanel>
+                            <!-- Each panel and hint is a sibling of the hatching panel, so that it shows for its own pattern. -->
+                            <StackPanel x:Name="PolygonPanel" Spacing="16" Visibility="Collapsed">
+                                <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" SelectedIndex="0"
+                                          HorizontalAlignment="Stretch" SelectionChanged="SavedChoice_SelectionChanged"
+                                          AutomationProperties.Name="Polygon shape"
+                                          AutomationProperties.AutomationId="compute.polygon-shape-combo">
+                                    <ComboBoxItem Content="Squares" />
+                                    <ComboBoxItem Content="Diamonds" />
+                                    <ComboBoxItem Content="Honeycomb" />
+                                </ComboBox>
+                                <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Value="10" Minimum="1" Maximum="100"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                           AutomationProperties.Name="Cell size (mm)"
+                                           AutomationProperties.AutomationId="compute.cell-size-number" />
+                            </StackPanel>
+                            <TextBlock x:Name="TriangulationHint" Text="Fills the shapes with triangles. No extra parameter."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="compute.triangulation-hint-text" />
+                            <TextBlock x:Name="EulerianHint" Text="One continuous line through the whole shape. No extra parameter."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="compute.eulerian-hint-text" />
                         </StackPanel>
                     </Expander>
 
