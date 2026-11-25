@@ -128,7 +128,7 @@ WEBP_1X1 = base64.b64decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
 # Schema keywords the walker understands: a schema using another one makes the generator fail, so the
 # matrix is reviewed when the contract gains a new kind of constraint.
 KNOWN_KEYWORDS = set(["$schema", "title", "type", "enum", "const", "pattern", "minimum", "maximum",
-                      "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "minItems", "maxItems",
+                      "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "maxBytes", "minItems", "maxItems",
                       "uniqueItems", "required", "properties", "items", "additionalProperties", "propertyNames",
                       "allOf", "if", "then", "not", "definitions", "oneOf", "$ref"])
 
@@ -160,12 +160,35 @@ CONTEXT_ENUM = {"image.target.format": ["png"], "image.thumbnail.format": ["png"
 # Fields that cannot take a value at all.
 NEVER_SET = {"result.settings.format": "settings.json is a JSON entry, not an image"}
 
-# Compute parameters of `x-loomora/jobs.json` (spec 004 data-model.md). The data model fixes the member
-# names; the ranges and the token lists below are the ones frozen by ADR 0025 (the jobs.json schema, practical
-# maxima: gamma 3, blur 10, line_count 100000), and `edge`, `density` and `mesh` are free objects there.
-# compute_path follows ADR 0026: mode is photo or vector, algorithm is greedy, least_squares or metaheuristic,
-# max_length_m, error_threshold_pct and start_nail (null or a nail id) are required, nail_count is not stored.
-_TOKEN = {"type": "string", "pattern": "^[a-z0-9_-]+$"}
+# Compute parameters of `x-loomora/jobs.json` (spec 004 data-model.md; ADR 0025, ADR 0026 and ADR 0028). The member
+# names are those of the data model; the ranges and the closed token lists are those of ADR 0025 and ADR 0026 (practical
+# maxima: gamma 3, blur 10, line_count 100000). A token is a closed enumeration: a value outside its list is refused by
+# the backend, so the matrix holds the values of the lists only. The members of an adjustments object are all optional
+# (ADR 0025: an absent member takes its default). An object named like a token (or like the placement) is required for
+# that value and refused for every other one (_present_for). A rule between two members is an allOf of if/then, which
+# validate() reads; a refused member is written as {"not": {}}.
+
+
+def _name():
+    """A name of 1 to 256 bytes of UTF-8 (ADR 0028, the name limit of spec 002)."""
+    return {"type": "string", "minLength": 1, "maxBytes": 256}
+
+
+def _present_for(field, value, member):
+    """The rules of an object named like a token of `field`: `member` is required when `field` is `value`, and refused
+    for any other value (ADR 0025 decision 6, ADR 0026 point 4, ADR 0028 point 2)."""
+    yes = {"properties": {field: {"const": value}}, "required": [field]}
+    other = {"properties": {field: {"not": {"const": value}}}, "required": [field]}
+    return [{"if": yes, "then": {"required": [member]}},
+            {"if": other, "then": {"properties": {member: {"not": {}}}}}]
+
+
+# The interior target needs a placement that uses it: density or mesh (ADR 0028 point 1).
+_INTERIOR_PLACEMENT = {
+    "if": {"properties": {"targets": {"properties": {"interior": {"const": True}}, "additionalProperties": {}}},
+           "required": ["targets"]},
+    "then": {"properties": {"placement": {"enum": ["density", "mesh"]}}}}
+
 JOBS_SCHEMA = {
     "type": "object", "required": ["version"],
     "properties": {
@@ -182,8 +205,6 @@ JOBS_SCHEMA = {
                        "type": "object", "required": ["adjustments"],
                        "properties": {"adjustments": {
                            "type": "object",
-                           "required": ["brightness", "contrast", "gamma", "blur", "threshold", "grayscale",
-                                        "invert", "invert_mode", "type", "mode"],
                            "properties": {
                                "brightness": {"type": "number", "minimum": -100, "maximum": 100},
                                "contrast": {"type": "number", "minimum": -100, "maximum": 100},
@@ -193,25 +214,47 @@ JOBS_SCHEMA = {
                                "grayscale": {"type": "boolean"},
                                "invert": {"type": "boolean"},
                                "invert_mode": {"enum": ["auto", "manual"]},
-                               "type": _TOKEN,
-                               "mode": _TOKEN}}}}},
+                               "type": {"enum": ["solid_shapes", "photograph"]},
+                               "mode": {"enum": ["gray", "color"]}}}}}},
         "compute_nails": {
-            "type": "object", "required": ["frame", "layout", "image", "placement"],
+            "type": "object", "required": ["frame", "layout", "image", "placement", "targets", "computed_name"],
             "properties": {
                 "frame": {"type": "integer", "minimum": 0, "maximum": U32},
                 "layout": {"type": "integer", "minimum": 0, "maximum": U32},
                 "image": {"type": "integer", "minimum": 0, "maximum": U32},
-                "placement": _TOKEN,
-                "edge": {"type": "object"}, "density": {"type": "object"}, "mesh": {"type": "object"}}},
+                "placement": {"enum": ["outline", "edge", "density", "mesh"]},
+                "targets": {"type": "object", "required": ["outer", "exclusions", "interior"],
+                            "properties": {"outer": {"type": "boolean"}, "exclusions": {"type": "boolean"},
+                                           "interior": {"type": "boolean"}}},
+                "computed_name": _name(),
+                "edge": {"type": "object"}, "density": {"type": "object"}, "mesh": {"type": "object"}},
+            "allOf": ([_INTERIOR_PLACEMENT] + _present_for("placement", "edge", "edge")
+                      + _present_for("placement", "density", "density")
+                      + _present_for("placement", "mesh", "mesh"))},
         "compute_path": {
             "type": "object",
             "required": ["mode", "algorithm", "fill_pattern", "max_length_m", "error_threshold_pct", "start_nail",
                          "line_count", "transparency", "string_diameter_mm", "contrast", "resolution", "engine",
-                         "strategy"],
+                         "strategy", "seed", "compare_strategies"],
             "properties": {
                 "mode": {"enum": ["photo", "vector"]},
                 "algorithm": {"enum": ["greedy", "least_squares", "metaheuristic"]},
-                "fill_pattern": _TOKEN,
+                "fill_pattern": {"enum": ["none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path"]},
+                "hatching": {"type": "object", "required": ["angle_deg", "step_mm"],
+                             "properties": {"angle_deg": {"type": "number", "minimum": 0, "maximum": 180},
+                                            "step_mm": {"type": "number", "minimum": 1, "maximum": 100}}},
+                "polygonal_patterns": {"type": "object", "required": ["shape", "cell_size_mm"],
+                                       "properties": {"shape": {"enum": ["squares", "diamonds", "honeycomb"]},
+                                                      "cell_size_mm": {"type": "number", "minimum": 1,
+                                                                       "maximum": 100}}},
+                "least_squares": {"type": "object", "required": ["regularisation_lambda", "non_negative"],
+                                  "properties": {"regularisation_lambda": {"type": "number", "minimum": 0,
+                                                                           "maximum": 1000},
+                                                 "non_negative": {"type": "boolean"}}},
+                "metaheuristic": {"type": "object", "required": ["variant", "iterations"],
+                                  "properties": {"variant": {"enum": ["genetic_algorithm", "simulated_annealing"]},
+                                                 "iterations": {"type": "integer", "minimum": 1,
+                                                                "maximum": 1000000}}},
                 "max_length_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
                 "error_threshold_pct": {"type": "number", "minimum": 0, "maximum": 100},
                 "start_nail": {"type": ["integer", "null"], "minimum": 0, "maximum": U32},
@@ -219,9 +262,21 @@ JOBS_SCHEMA = {
                 "transparency": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
                 "string_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
                 "contrast": {"type": "number", "minimum": -100, "maximum": 100},
-                "resolution": _TOKEN,
+                "resolution": {"enum": ["standard", "high_quality", "low_memory"]},
                 "engine": {"enum": ["auto", "cpu", "gpu"]},
-                "strategy": {"enum": ["sequential", "interleaved"]}}}}}
+                "strategy": {"enum": ["sequential", "interleaved"]},
+                "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+                "compare_strategies": {"type": "boolean"},
+                "frame": {"type": "integer", "minimum": 0, "maximum": U32},
+                "layout": {"type": "integer", "minimum": 0, "maximum": U32},
+                "image": {"type": "integer", "minimum": 0, "maximum": U32},
+                "spools": {"type": "array", "uniqueItems": True,
+                           "items": {"type": "integer", "minimum": 0, "maximum": U32}},
+                "result_name": _name()},
+            "allOf": (_present_for("fill_pattern", "hatching", "hatching")
+                      + _present_for("fill_pattern", "polygonal_patterns", "polygonal_patterns")
+                      + _present_for("algorithm", "least_squares", "least_squares")
+                      + _present_for("algorithm", "metaheuristic", "metaheuristic"))}}}
 
 # kind -> (schema file, path inside it); jobs has no schema file in spec 002.
 KIND_SCHEMAS = OrderedDict([
@@ -387,6 +442,8 @@ def validate(node, inst, path, rec, errs, partial=False):
             errs.append("%s: %r does not match %s" % (path, inst, node["pattern"]))
         if "maxLength" in node and len(inst) > node["maxLength"]:
             errs.append("%s: longer than %d" % (path, node["maxLength"]))
+        if "maxBytes" in node and len(inst.encode("utf-8")) > node["maxBytes"]:
+            errs.append("%s: longer than %d bytes" % (path, node["maxBytes"]))
         if "minLength" in node and len(inst) < node["minLength"]:
             errs.append("%s: shorter than %d" % (path, node["minLength"]))
     if isinstance(inst, (int, float)) and not isinstance(inst, bool):
@@ -505,9 +562,14 @@ def value_failures(key, node, vals, lens):
                 out.append("%s: no combining character" % key)
             if not any(len(v) > 2 and v[0] == u" " and v[-1] == u" " for v in vals):
                 out.append("%s: no text with leading and trailing spaces" % key)
-            want = node.get("maxLength", UNLIMITED_TEXT)
-            if not any(len(v) >= want for v in vals):
-                out.append("%s: longest allowed length (%d) never set" % (key, want))
+            if "maxBytes" in node:
+                want = node["maxBytes"]
+                if not any(len(v.encode("utf-8")) >= want for v in vals):
+                    out.append("%s: longest allowed length (%d bytes) never set" % (key, want))
+            else:
+                want = node.get("maxLength", UNLIMITED_TEXT)
+                if not any(len(v) >= want for v in vals):
+                    out.append("%s: longest allowed length (%d) never set" % (key, want))
     elif t == "array":
         sizes = lens or set()
         lo, hi = node.get("minItems", 0), node.get("maxItems")
@@ -1127,51 +1189,163 @@ def _od(*pairs):
     return OrderedDict(pairs)
 
 
+# The compute_path members in the order of the document (ADR 0025, 0026 and 0028).
+PATH_ORDER = ("mode", "algorithm", "fill_pattern", "hatching", "polygonal_patterns", "least_squares", "metaheuristic",
+              "max_length_m", "error_threshold_pct", "start_nail", "line_count", "transparency", "string_diameter_mm",
+              "contrast", "resolution", "engine", "strategy", "seed", "compare_strategies", "frame", "layout", "image",
+              "spools", "result_name")
+# The members that the cases share with the typical one.
+PATH_TYPICAL = dict(mode="photo", max_length_m=500, error_threshold_pct=5, start_nail=None, line_count=3000,
+                    transparency=0.5, string_diameter_mm=0.3, contrast=10, engine="auto", strategy="sequential",
+                    seed=42, compare_strategies=False)
+# The free-text members of the text cases take the texts of the text cases, the same as the manifest's.
+JOBS_TEXT = OrderedDict([("text-combining", TEXTS["text-combining"]), ("text-emoji", TEXTS["text-emoji"]),
+                         ("text-spaces", TEXTS["text-spaces"]), ("text-longest", longest(256))])
+
+
+def _path(**kw):
+    unknown = [k for k in kw if k not in PATH_ORDER]
+    if unknown:
+        raise MatrixError("compute_path has no member %s (see PATH_ORDER)" % ", ".join(sorted(unknown)))
+    return _od(*[(k, kw[k]) for k in PATH_ORDER if k in kw])
+
+
+def _path_other(**kw):
+    """compute_path of the cases that change the fill pattern or the algorithm: the typical values, the frame, the
+    layout and the image chosen (item 1), no spool and no result name."""
+    values = dict(PATH_TYPICAL, resolution="standard", frame=1, layout=1, image=1)
+    values.update(kw)
+    return _path(**values)
+
+
+def _hatching(angle, step):
+    return _od(("angle_deg", angle), ("step_mm", step))
+
+
+def _polygonal(shape, cell):
+    return _od(("shape", shape), ("cell_size_mm", cell))
+
+
+def _least_squares(lam, non_negative):
+    return _od(("regularisation_lambda", lam), ("non_negative", non_negative))
+
+
+def _metaheuristic(variant, iterations):
+    return _od(("variant", variant), ("iterations", iterations))
+
+
+def _targets(outer, exclusions, interior):
+    return _od(("outer", outer), ("exclusions", exclusions), ("interior", interior))
+
+
+def _nails(placement, targets, name, obj=None, frame=1, layout=1, image=1):
+    """compute_nails. `obj` is the object named like the placement (edge, density or mesh), None for outline."""
+    pairs = [("frame", frame), ("layout", layout), ("image", image), ("placement", placement),
+             ("targets", targets), ("computed_name", name)]
+    if obj is not None:
+        pairs.append(obj)
+    return _od(*pairs)
+
+
+def _layouts():
+    return _od(("1", _od(("min_distance_mm", 2.5), ("nail_diameter_mm", 2))),
+               ("2", _od(("min_distance_mm", 3), ("nail_diameter_mm", 2.5))))
+
+
+def _images(first_empty=False):
+    """Picture "1" is a photograph in grey, picture "2" a solid shape in colour. With `first_empty`, picture "1" has no
+    adjustment member: every member is optional, and an absent one takes its default."""
+    first = _od() if first_empty else _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128,
+                                           grayscale=True, invert=False, invert_mode="auto", type="photograph",
+                                           mode="gray")
+    second = _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100, grayscale=False, invert=True,
+                  invert_mode="manual", type="solid_shapes", mode="color")
+    return _od(("1", _od(("adjustments", first))), ("2", _od(("adjustments", second))))
+
+
+def _jobs(layouts, images, nails, path):
+    return _od(("version", 1), ("network", _od(("mode", "local"))), ("layouts", layouts), ("images", images),
+               ("compute_nails", nails), ("compute_path", path))
+
+
+def _typical(case):
+    """The typical case, and the text cases (the same values, with a text in the two names)."""
+    text = JOBS_TEXT.get(case)
+    name = text if text is not None else u"Computed nails"
+    extra = {} if text is None else {"result_name": text}
+    path = _path(**dict(PATH_TYPICAL, fill_pattern="hatching", hatching=_hatching(45, 5),
+                        algorithm="least_squares", least_squares=_least_squares(0.1, False),
+                        resolution="high_quality", frame=1, layout=1, image=1, spools=[1, 2], **extra))
+    nails = _nails("edge", _targets(True, False, False), name, ("edge", _od(("count", 200))))
+    return _jobs(_layouts(), _images(), nails, path)
+
+
 def jobs_doc(case):
+    """The jobs file of a case. The typical case, the text cases and the smallest and largest cases (the first and the
+    last value of each closed token list, the smallest and the largest numbers) come first; the other cases hold the
+    fill pattern, the algorithm and the placement that the three others do not reach, with their own object."""
     if case == "empty":
         return _od(("version", 1))
-    if case == "typical":
-        return _od(
-            ("version", 1), ("network", _od(("mode", "local"))),
-            ("layouts", _od(("1", _od(("min_distance_mm", 2.5), ("nail_diameter_mm", 2))),
-                            ("2", _od(("min_distance_mm", 3), ("nail_diameter_mm", 2.5))))),
-            ("images", _od(
-                ("1", _od(("adjustments", _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128,
-                                                grayscale=True, invert=False, invert_mode="auto", type="photo", mode="gray")))),
-                ("2", _od(("adjustments", _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100,
-                                                grayscale=False, invert=True, invert_mode="manual", type="logo", mode="color")))))),
-            ("compute_nails", _od(("frame", 1), ("layout", 1), ("image", 1), ("placement", "edge"),
-                                  ("edge", _od(("count", 200))), ("density", _od(("levels", 3))),
-                                  ("mesh", _od(("subdivisions", 2))))),
-            ("compute_path", _od(("mode", "photo"), ("algorithm", "greedy"), ("fill_pattern", "none"),
-                                 ("max_length_m", 500), ("error_threshold_pct", 5), ("start_nail", None),
-                                 ("line_count", 3000), ("transparency", 0.5), ("string_diameter_mm", 0.3), ("contrast", 10),
-                                 ("resolution", "standard"), ("engine", "auto"), ("strategy", "sequential"))))
+    if case == "typical" or case in JOBS_TEXT:
+        return _typical(case)
     if case == "min":
-        return _od(
-            ("version", 1), ("network", _od(("mode", "local"))),
-            ("layouts", _od(("0", _od(("min_distance_mm", 0), ("nail_diameter_mm", EPS))))),
-            ("images", _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
-                                                          grayscale=False, invert=False, invert_mode="auto", type="a", mode="a")))))),
-            ("compute_nails", _od(("frame", 0), ("layout", 0), ("image", 0), ("placement", "a"))),
-            ("compute_path", _od(("mode", "photo"), ("algorithm", "least_squares"), ("fill_pattern", "a"),
-                                 ("max_length_m", EPS), ("error_threshold_pct", 0), ("start_nail", 0), ("line_count", 1),
-                                 ("transparency", EPS), ("string_diameter_mm", EPS), ("contrast", -100),
-                                 ("resolution", "a"), ("engine", "cpu"), ("strategy", "interleaved"))))
-    z = "z" * 64
-    return _od(
-        ("version", 1), ("network", _od(("mode", "local"))),
-        ("layouts", _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))),
-        ("images", _od((str(U32), _od(("adjustments", _adj(brightness=100, contrast=100, gamma=3, blur=10, threshold=255,
-                                                           grayscale=True, invert=True, invert_mode="manual", type=z, mode=z)))))),
-        ("compute_nails", _od(("frame", U32), ("layout", U32), ("image", U32), ("placement", z),
-                              ("edge", _od(("count", 100000))), ("density", _od(("levels", 255))),
-                              ("mesh", _od(("subdivisions", 8))))),
-        ("compute_path", _od(("mode", "vector"), ("algorithm", "metaheuristic"), ("fill_pattern", z),
-                             ("max_length_m", 100000), ("error_threshold_pct", 100), ("start_nail", U32),
-                             ("line_count", 100000),
-                             ("transparency", 1), ("string_diameter_mm", 100), ("contrast", 100),
-                             ("resolution", z), ("engine", "gpu"), ("strategy", "sequential"))))
+        layouts = _od(("0", _od(("min_distance_mm", 0), ("nail_diameter_mm", EPS))))
+        images = _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
+                                                    grayscale=False, invert=False, invert_mode="auto",
+                                                    type="solid_shapes", mode="gray")))))
+        nails = _nails("outline", _targets(False, False, False), u"x", frame=0, layout=0, image=0)
+        path = _path(**dict(PATH_TYPICAL, algorithm="greedy", fill_pattern="none", max_length_m=EPS,
+                            error_threshold_pct=0, start_nail=0, line_count=1, transparency=EPS,
+                            string_diameter_mm=EPS, contrast=-100, resolution="standard", engine="cpu",
+                            strategy="interleaved", seed=0, compare_strategies=True, frame=0, layout=0, image=0,
+                            spools=[], result_name=u"x"))
+        return _jobs(layouts, images, nails, path)
+    if case == "max":
+        layouts = _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))
+        big = _adj(brightness=100, contrast=100, gamma=3, blur=10, threshold=255, grayscale=True, invert=True,
+                   invert_mode="manual", type="photograph", mode="color")
+        images = _od((str(U32), _od(("adjustments", big))))
+        # interior is true: the placement is mesh (ADR 0028 point 1)
+        nails = _nails("mesh", _targets(False, False, True), longest(256), ("mesh", _od(("subdivisions", 8))),
+                       frame=U32, layout=U32, image=U32)
+        path = _path(**dict(PATH_TYPICAL, mode="vector", algorithm="metaheuristic", fill_pattern="eulerian_path",
+                            metaheuristic=_metaheuristic("simulated_annealing", 1000000), max_length_m=100000,
+                            error_threshold_pct=100, start_nail=U32, line_count=100000, transparency=1,
+                            string_diameter_mm=100, contrast=100, resolution="low_memory", engine="gpu",
+                            strategy="sequential", seed=2147483647, compare_strategies=True, frame=U32,
+                            layout=U32, image=U32, spools=[0, 1, U32], result_name=longest(256)))
+        return _jobs(layouts, images, nails, path)
+    if case == "triangulation":
+        # nothing chosen for the frame, the layout, the image and the spools: the page takes the first ones
+        path = _path(**dict(PATH_TYPICAL, fill_pattern="triangulation", algorithm="greedy", resolution="standard"))
+        nails = _nails("density", _targets(False, True, False), u"Computed nails", ("density", _od(("levels", 3))))
+        return _jobs(_layouts(), _images(first_empty=True), nails, path)
+    if case == "hatching-min":
+        path = _path_other(fill_pattern="hatching", hatching=_hatching(0, 1), algorithm="least_squares",
+                           least_squares=_least_squares(0, True))
+        nails = _nails("edge", _targets(True, False, False), u"Computed nails", ("edge", _od(("count", 100))))
+        return _jobs(_layouts(), _images(), nails, path)
+    if case == "hatching-max":
+        path = _path_other(fill_pattern="hatching", hatching=_hatching(180, 100), algorithm="metaheuristic",
+                           metaheuristic=_metaheuristic("genetic_algorithm", 1))
+        nails = _nails("outline", _targets(True, False, False), u"Computed nails")
+        return _jobs(_layouts(), _images(), nails, path)
+    if case == "polygon-squares":
+        path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("squares", 1),
+                           algorithm="least_squares", least_squares=_least_squares(1000, False))
+        nails = _nails("outline", _targets(True, True, False), u"Computed nails")
+        return _jobs(_layouts(), _images(), nails, path)
+    if case == "polygon-diamonds":
+        path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("diamonds", 100),
+                           algorithm="metaheuristic", metaheuristic=_metaheuristic("genetic_algorithm", 10000))
+        nails = _nails("density", _targets(False, True, False), u"Computed nails", ("density", _od(("levels", 3))))
+        return _jobs(_layouts(), _images(), nails, path)
+    if case == "polygon-honeycomb":
+        path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("honeycomb", 10),
+                           algorithm="greedy")
+        nails = _nails("edge", _targets(True, True, False), u"Computed nails", ("edge", _od(("count", 200))))
+        return _jobs(_layouts(), _images(), nails, path)
+    raise MatrixError("no jobs case %s" % case)
 
 
 def manifest_fields(case):
@@ -1308,27 +1482,46 @@ def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False
 
 
 VARIANTS = [
-    ("text-combining", dict(manifest_case="text-combining")),
-    ("text-emoji", dict(manifest_case="text-emoji")),
-    ("text-spaces", dict(manifest_case="text-spaces")),
-    ("text-longest", dict(manifest_case="text-longest")),
+    ("text-combining", dict(manifest_case="text-combining", jobs="text-combining")),
+    ("text-emoji", dict(manifest_case="text-emoji", jobs="text-emoji")),
+    ("text-spaces", dict(manifest_case="text-spaces", jobs="text-spaces")),
+    ("text-longest", dict(manifest_case="text-longest", jobs="text-longest")),
     ("min", dict(manifest_case="min", jobs="min")),
     ("max", dict(manifest_case="max", jobs="max")),
     ("jobs-empty", dict(jobs="empty")),
     ("empty", dict(empty=True)),
     ("light", dict(light=True)),
+    ("jobs-triangulation", dict(jobs="triangulation")),
+    ("jobs-hatching-min", dict(jobs="hatching-min")),
+    ("jobs-hatching-max", dict(jobs="hatching-max")),
+    ("jobs-polygon-squares", dict(jobs="polygon-squares")),
+    ("jobs-polygon-diamonds", dict(jobs="polygon-diamonds")),
+    ("jobs-polygon-honeycomb", dict(jobs="polygon-honeycomb")),
 ]
 VARIANT_TEXT = {
-    "text-combining": "title and generator with a combining character",
-    "text-emoji": "title and generator with an emoji outside the BMP",
-    "text-spaces": "title and generator with leading and trailing spaces",
-    "text-longest": "title (1024) and generator at the longest length",
-    "min": "smallest values of the manifest and of jobs.json, no extensions member",
-    "max": "largest values of the manifest and of jobs.json",
+    "text-combining": "title, generator, computed name and result name with a combining character",
+    "text-emoji": "title, generator, computed name and result name with an emoji outside the BMP",
+    "text-spaces": "title, generator, computed name and result name with leading and trailing spaces",
+    "text-longest": "title (1024), generator, computed name and result name (256 bytes) at the longest length",
+    "min": "smallest values of the manifest and of jobs.json (the first value of each closed token list), no "
+           "extensions member",
+    "max": "largest values of the manifest and of jobs.json (the last value of each closed token list)",
     "jobs-empty": "jobs.json holds only its version",
     "empty": "no frame, image, spool or result: zero counts, next_id 1, no jobs.json",
     "light": "light profile: no source or target image, no settings, no mesh source or construction, no UV "
-             "section, no jobs.json, no unknown extension entry"}
+             "section, no jobs.json, no unknown extension entry",
+    "jobs-triangulation": "jobs.json: triangulation fill pattern, density placement, nothing chosen for the frame, "
+                          "layout, image and spools",
+    "jobs-hatching-min": "jobs.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), "
+                         "edge placement",
+    "jobs-hatching-max": "jobs.json: hatching at its largest angle and step, metaheuristic (genetic algorithm, one "
+                         "iteration), outline placement",
+    "jobs-polygon-squares": "jobs.json: polygonal patterns, squares of 1 mm, least squares at lambda 1000, outline "
+                            "placement",
+    "jobs-polygon-diamonds": "jobs.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, "
+                             "10000 iterations), density placement",
+    "jobs-polygon-honeycomb": "jobs.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
+}
 
 
 def build_all():
@@ -1474,8 +1667,9 @@ def build_document(schema_dir):
         ("unbounded", "numbers without upper bound: lengths up to %d mm, thread length up to %d mm, pictures up to "
                       "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
         ("text", "free text: maxLength of the schema, %d when it sets none" % UNLIMITED_TEXT),
-        ("jobs", "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and tokens are defined in "
-                 "the generator and are frozen by ADR 0025 (practical maxima: gamma 3, blur 10, line_count 100000)"),
+        ("jobs", "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and closed token lists are defined "
+                 "in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 10, "
+                 "line_count 100000)"),
         ("compare", "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored"),
         ("exempt", OrderedDict(sorted(EXEMPT_VALUES.items()))),
         ("never set", OrderedDict(sorted(NEVER_SET.items())))])
@@ -1561,8 +1755,8 @@ UI_RULES = [
     ("result.name", "typed", "the Rename item of the menu of a result row (project.result<N>-actions-button)"),
     ("result.id", "derived", "allocated by the editor"),
     ("result.*", "unreachable", "produced by Compute path (blocked: T083, T086, T087), not typed"),
-    ("jobs.compute_path.*", "blocked", "x-loomora/jobs.json: its members are fixed by ADR 0026 (mode photo or vector, algorithm, max_length_m, error_threshold_pct, start_nail, no nail_count) but the Compute path page that types them is not built (T083, T086, T087)"),
-    ("jobs.*", "blocked", "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"),
+    ("jobs.compute_path.*", "blocked", "x-loomora/jobs.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"),
+    ("jobs.*", "blocked", "x-loomora/jobs.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"),
 ]
 
 # The case lists of the scenario. A case that no control can type has its reason in the SKIPPED table.
@@ -1628,12 +1822,11 @@ UI_SETTINGS_NOT_TYPED = OrderedDict([
 
 # What the scenario leaves out until a decision of the owner.
 UI_BLOCKED = OrderedDict([
-    ("jobs", "every field of x-loomora/jobs.json (layouts nail diameter and minimum distance, image type and mode, "
-             "compute_nails, compute_path with the weaving strategy, network.mode): the token values of the matrix "
-             "wait for an owner decision (the compute_path members are fixed by ADR 0026, its page is not built), "
-             "so the scenario types and compares none of them"),
+    ("jobs", "every field of x-loomora/jobs.json (layouts, images and their adjustments, compute_nails, compute_path, "
+             "network.mode): no scenario types them yet, so the scenario compares none of them (the members are frozen by "
+             "ADR 0025, 0026 and 0028)"),
     ("compute-nails", "Compute nails: the pages are not built (T083, T086, T087)"),
-    ("compute-path", "Compute path: its parameters are fixed by ADR 0026, the page is not built (T083, T086, T087)"),
+    ("compute-path", "Compute path: its parameters are frozen by ADR 0026 and ADR 0028; no scenario types them yet (T083, T086, T087)"),
     ("network", "Network: its only project field is network.mode of jobs.json; the remote controls are disabled "
                 "(scenario disabled-features)")])
 
