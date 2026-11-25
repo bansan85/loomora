@@ -560,7 +560,7 @@
     "jobs": "every field of compute.json (layouts, images and their adjustments, compute_nails, compute_path, network.mode): no scenario types them yet, so the scenario compares none of them (the members are frozen by ADR 0025, 0026 and 0028)",
     "compute-nails": "Compute nails: the pages are not built (T083, T086, T087)",
     "compute-path": "Compute path: its parameters are frozen by ADR 0026 and ADR 0028; no scenario types them yet (T083, T086, T087)",
-    "network": "Network: its only project field is network.mode of jobs.json; the remote controls are disabled (scenario disabled-features)"
+    "network": "Network: its only project field is network.mode of compute.json; the remote controls are disabled (scenario disabled-features)"
   },
   "fields": {
     "manifest.format": {
