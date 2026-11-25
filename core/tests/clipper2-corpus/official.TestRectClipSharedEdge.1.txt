@@ -1,0 +1,11 @@
+case official.TestRectClipSharedEdge.1
+in 2
+path 3 1
+0 100
+11 122
+0 144
+path 3 1
+11 122
+0 100
+11 78
+op RectClip left=-10 top=115 right=30 bottom=150

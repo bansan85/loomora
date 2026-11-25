@@ -1,0 +1,11 @@
+case official.TestOffsetsSinglePointDeltaCallbackNormals.1
+in 3
+path 1 1
+0 0
+path 3 1
+100 0
+200 0
+200 100
+path 1 1
+500 500
+op Inflate delta=1.0 join=Square end=Polygon miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0

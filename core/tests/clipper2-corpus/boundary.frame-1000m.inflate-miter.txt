@@ -1,0 +1,8 @@
+case boundary.frame-1000m.inflate-miter
+in 1
+path 4 1
+0 0
+1000000000 0
+1000000000 1000000000
+0 1000000000
+op Inflate delta=1000.0 join=Miter end=Polygon miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0

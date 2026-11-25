@@ -1,0 +1,3 @@
+case boundary.empty-input.clip-union
+in 0
+op Clip Union NonZero subjects=0 open=0 reverse=0 preserve=1 tree=0

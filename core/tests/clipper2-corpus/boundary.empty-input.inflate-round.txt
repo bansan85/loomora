@@ -1,0 +1,3 @@
+case boundary.empty-input.inflate-round
+in 0
+op Inflate delta=10.0 join=Round end=Polygon miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0

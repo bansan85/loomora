@@ -1,0 +1,10 @@
+case reference.lshape-18-interior-nails.region
+in 1
+path 6 1
+-32000 -32000
+32000 -32000
+32000 0
+0 0
+0 32000
+-32000 32000
+op Clip Difference NonZero subjects=1 open=0 reverse=0 preserve=1 tree=0

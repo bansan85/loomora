@@ -1,0 +1,8 @@
+case official.TestOffsets12.1
+in 1
+path 4 1
+667680768 -36382704
+737202688 -87034880
+742581888 -86055680
+747603968 -84684800
+op Inflate delta=-249561088.0 join=Miter end=Polygon miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0

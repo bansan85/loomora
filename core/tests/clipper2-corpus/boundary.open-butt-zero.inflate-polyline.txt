@@ -1,0 +1,7 @@
+case boundary.open-butt-zero.inflate-polyline
+in 1
+path 3 0
+0 0
+1000 0
+1000 1000
+op Inflate delta=0.0 join=Round end=Butt miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0

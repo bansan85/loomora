@@ -1,0 +1,10 @@
+case official.TestOffsetsJoinedTwoPointPathOrder.2
+in 2
+path 2 0
+0 0
+100 0
+path 3 0
+0 1000
+500 1000
+500 1500
+op Inflate delta=20.0 join=Miter end=Joined miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0
