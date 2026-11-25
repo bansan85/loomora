@@ -268,7 +268,7 @@ public sealed partial class LayoutsPage : Page
         MinDistanceBox.Text = shown.MinDistanceMm.ToString("R", CultureInfo.InvariantCulture);
     }
 
-    // The parameters (jobs.json) and the nails of an existing layout, both read off the UI thread; the parameters
+    // The parameters (compute.json) and the nails of an existing layout, both read off the UI thread; the parameters
     // are shown first, then the nails are attached.
     private async Task LoadAsync(LayoutInfo layout, int token)
     {
