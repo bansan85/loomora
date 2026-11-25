@@ -216,10 +216,17 @@
                        AutomationProperties.Name="What is saved"
                        AutomationProperties.AutomationId="nails.not-saved-text" />
 
-            <Button x:Name="GenerateButton" Content="Generate nails" Tag="window"
-                    Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
-                    AutomationProperties.Name="Generate nails"
-                    AutomationProperties.AutomationId="nails.generate-nails-button" />
+            <!-- Enabled by loomora_placement_check (the page holds no rule): its message is shown beside the button. -->
+            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Left">
+                <Button x:Name="GenerateButton" Content="Generate nails" Tag="window" IsEnabled="False"
+                        Style="{StaticResource AccentButtonStyle}"
+                        AutomationProperties.Name="Generate nails"
+                        AutomationProperties.AutomationId="nails.generate-nails-button" />
+                <TextBlock x:Name="GenerateReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                           AutomationProperties.Name="Why Generate nails is disabled" AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="nails.generate-reason-text" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>

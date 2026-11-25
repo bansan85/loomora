@@ -495,6 +495,13 @@ internal static unsafe partial class Native
     internal static partial long JobsValidate([MarshalAs(UnmanagedType.LPUTF8Str)] string json, nint editor,
                                               byte* buffer, nuint capacity, out nint report);
 
+    // The nail placement check (loomora_placement.h, spec 005): 0 when every rule of the parameters holds, otherwise
+    // the code, with the JSON name of the refused member in field and the English reason in message (both NUL-terminated).
+    [LibraryImport(Library, EntryPoint = "loomora_placement_check")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PlacementCheck(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string paramsJson,
+                                               int hasPicture, byte* field, nuint fieldCap, byte* message, nuint messageCap);
+
     // ---- Nail table import and validation (loomora_nails.h, spec 004) ---------------------------
     internal const int NailsCsv = 1;
     internal const int NailsTsv = 2;

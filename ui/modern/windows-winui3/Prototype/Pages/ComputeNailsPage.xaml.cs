@@ -1,13 +1,12 @@
 // The Compute nails page (spec 004, T086), bound to the project. The support, the nail layout and the image are the
 // project's own (the session's items); the placement and the parameters of the chosen placement are saved in
-// compute.json (compute_nails, ADR 0025, 0026 and 0028: the target zones and the computed name too) through
-// Session/JobsEntry.cs, so that they survive a save and a restart. "Generate nails" is disabled with its reason from
-// Session/Unavailable.cs ("nails.generate"): the nail positioning algorithms are not available in this version. A
-// light project is read-only (Session/ReadOnly.cs).
+// compute.json (compute_nails, ADR 0025, 0026, 0028 and 0033: the target zones, the computed name, the number of nails
+// and the seed too) through Session/JobsEntry.cs, so that they survive a save and a restart. "Generate nails" is enabled
+// by the backend's check of the parameters (loomora_placement_check, Session/PlacementCheck.cs): the page holds no rule.
+// A light project is read-only (Session/ReadOnly.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -54,6 +53,14 @@ public sealed partial class ComputeNailsPage : Page
     private int _generation = -1;
     private string? _projectId;
 
+    // The seed of compute_nails: the one stored, else drawn once, when the page first needs it (research R12).
+    private string? _seed;
+
+    // The control the last refusal of the check named (marked until the next answer), and the number of the last check:
+    // an answer that arrives after a newer check is dropped.
+    private Control? _marked;
+    private int _checkTicket;
+
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
 
@@ -75,9 +82,6 @@ public sealed partial class ComputeNailsPage : Page
         PlacementIcon1.Data = PlacementIcons.Draw(1);
         PlacementIcon2.Data = PlacementIcons.Draw(2);
         PlacementIcon3.Data = PlacementIcons.Draw(3);
-
-        // "Generate nails" is unavailable in this version: disabled, with its reason, and never enabled again.
-        Unavailable.Apply(GenerateButton, "nails.generate");
 
         foreach (Control control in EditingControls())
             _helps[control] = AutomationProperties.GetHelpText(control);
@@ -147,8 +151,12 @@ public sealed partial class ComputeNailsPage : Page
             ImageBox.SelectedItem = images.FirstOrDefault(image => image.Id == imageId) ?? images.FirstOrDefault();
 
             // A project that holds no compute_nails object shows the defaults, not the values of the previous project.
+            // Its seed is the one stored, if any: a seed is drawn only for a project that holds none.
             if (reload)
+            {
+                _seed = stored?.Seed;
                 ShowParameters(stored ?? ComputeNailsParams.Default);
+            }
         }
         finally
         {
@@ -226,6 +234,7 @@ public sealed partial class ComputeNailsPage : Page
         }
         StatusText.Text = string.Join(" ", lines);
         StatusText.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        CheckPlacement();
     }
 
     // ---- the controls ----
@@ -259,29 +268,36 @@ public sealed partial class ComputeNailsPage : Page
 
     private void Parameter_Changed(object sender, SelectionChangedEventArgs e)
     {
-        Save();
+        ParameterChanged();
     }
 
     private void Number_Changed(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        Save();
+        ParameterChanged();
     }
 
     // The target zones are saved as they are ticked.
     private void Target_Click(object sender, RoutedEventArgs e)
     {
-        Save();
+        ParameterChanged();
     }
 
-    // The name of the computed nails is saved as it is typed; an empty or too long name is refused by Problem().
+    // The name of the computed nails is saved as it is typed; a name the backend refuses is shown, not saved.
     private void ComputedName_TextChanged(object sender, TextChangedEventArgs e)
     {
-        Save();
+        ParameterChanged();
     }
 
     private void PlacementRadios_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdatePlacement();
+        ParameterChanged();
+    }
+
+    // Any change of a parameter: the state of Generate nails is checked again, then the parameters are saved.
+    private void ParameterChanged()
+    {
+        ApplyState();
         Save();
     }
 
@@ -307,58 +323,14 @@ public sealed partial class ComputeNailsPage : Page
 
     // ---- saving ----
 
-    // The reason a value cannot be saved, worded like the backend's check (ADR 0025, 0026 and 0028: the name of the
-    // computed nails 1 to 256 bytes, integers 0 to 255 with the high threshold at least the low one, a percent 0 to 100,
-    // a spacing 1 to 100 mm); null when every value is acceptable.
-    private string? Problem()
+    // The parameters as the controls hold them now. The page holds no rule: the backend checks them (the save, and
+    // loomora_placement_check). The seed is drawn once, the first time it is needed.
+    private ComputeNailsParams CurrentParameters(uint frame, uint layout, uint image)
     {
-        int nameBytes = Encoding.UTF8.GetByteCount(ComputedNailsBox.Text);
-        if (nameBytes == 0)
-            return "The name of the computed nails must not be empty.";
-        if (nameBytes > 256)
-            return "The name of the computed nails must be at most 256 bytes in UTF-8.";
-        switch (PlacementRadios.SelectedIndex)
-        {
-            case EdgesIndex:
-                if (!IsWhole(LowThresholdBox.Value, 0, 255))
-                    return "Low threshold must be a whole number from 0 to 255.";
-                if (!IsWhole(HighThresholdBox.Value, 0, 255))
-                    return "High threshold must be a whole number from 0 to 255.";
-                if (HighThresholdBox.Value < LowThresholdBox.Value)
-                    return "High threshold must be at least the low threshold.";
-                break;
-            case DensityIndex:
-                if (double.IsNaN(DensityBox.Value) || DensityBox.Value < 0 || DensityBox.Value > 100)
-                    return "Density must be a number from 0 to 100 percent.";
-                break;
-            case MeshIndex:
-                if (double.IsNaN(GridSpacingBox.Value) || GridSpacingBox.Value < 1 || GridSpacingBox.Value > 100)
-                    return "Grid spacing must be a number from 1 to 100 mm.";
-                break;
-        }
-        return null;
-    }
-
-    private static bool IsWhole(double value, double min, double max) =>
-        !double.IsNaN(value) && value >= min && value <= max && Math.Abs(value - Math.Round(value)) < 1e-9;
-
-    private async void Save()
-    {
-        if (_loading || !Session.HasProject || Session.IsReadOnly)
-            return;
-        string? problem = Problem();
-        ProblemText.Text = problem == null ? string.Empty : problem + " It is not saved.";
-        ProblemText.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
-        if (problem != null)
-            return;
-        if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout
-            || ImageBox.SelectedItem is not ImageItem image)
-            return;
-
         // The interior is a target only for the placements that fill the support; it is stored false otherwise.
         bool densityOrMesh = PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex;
-        var parameters = new ComputeNailsParams(
-            frame.Id, layout.Id, image.Id, Placements[Math.Clamp(PlacementRadios.SelectedIndex, 0, Placements.Length - 1)],
+        return new ComputeNailsParams(
+            frame, layout, image, Placements[Math.Clamp(PlacementRadios.SelectedIndex, 0, Placements.Length - 1)],
             Detectors[Math.Clamp(EdgeDetectorBox.SelectedIndex, 0, Detectors.Length - 1)],
             double.IsNaN(LowThresholdBox.Value) ? 50 : (int)Math.Round(LowThresholdBox.Value),
             double.IsNaN(HighThresholdBox.Value) ? 150 : (int)Math.Round(HighThresholdBox.Value),
@@ -367,20 +339,115 @@ public sealed partial class ComputeNailsPage : Page
             MeshMethods[Math.Clamp(MeshBox.SelectedIndex, 0, MeshMethods.Length - 1)],
             double.IsNaN(GridSpacingBox.Value) ? 10 : GridSpacingBox.Value,
             OuterCheck.IsChecked == true, InnerCheck.IsChecked == true, InteriorCheck.IsChecked == true && densityOrMesh,
-            ComputedNailsBox.Text);
+            ComputedNailsBox.Text,
+            double.IsNaN(NailCountBox.Value) ? 200 : (int)Math.Round(NailCountBox.Value),
+            _seed ??= JobsEntry.NewSeed());
+    }
 
-        (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(Session, parameters);
-        if (!result.Succeeded && !result.Cancelled)
+    private async void Save()
+    {
+        if (_loading || !Session.HasProject || Session.IsReadOnly)
+            return;
+        if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout
+            || ImageBox.SelectedItem is not ImageItem image)
+            return;
+
+        (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(
+            Session, CurrentParameters(frame.Id, layout.Id, image.Id));
+        if (result.Succeeded || result.Cancelled)
         {
-            string reason = refused ?? result.Reason;
-            ProblemText.Text = reason + " It is not saved.";
-            ProblemText.Visibility = Visibility.Visible;
-            Notice.Error("Save the nail parameters", reason, result.Unchanged.Length > 0 ? result.Unchanged : Unchanged,
-                         "Change the value, then try again.");
+            ProblemText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        // The backend refused the value and named its field: nothing is saved.
+        string reason = refused ?? result.Reason;
+        ProblemText.Text = reason + " It is not saved.";
+        ProblemText.Visibility = Visibility.Visible;
+        Notice.Error("Save the nail parameters", reason, result.Unchanged.Length > 0 ? result.Unchanged : Unchanged,
+                     "Change the value, then try again.");
+    }
+
+    // ---- Generate nails ----
+
+    // Asks the backend whether the parameters can compute nails (loomora_placement_check, with the minimum distance and
+    // the nail diameter of the chosen layout). Generate nails is enabled on 0; otherwise its message is shown beside it
+    // and the control named by the field is marked. A light project cannot create a layout: Generate nails stays
+    // disabled there, with the reason of the project.
+    private async void CheckPlacement()
+    {
+        int ticket = ++_checkTicket;
+        if (!Session.HasProject || SupportBox.SelectedItem is not FrameInfo frame
+            || NailLayoutBox.SelectedItem is not LayoutInfo layout)
+        {
+            ShowCheck(false, string.Empty, string.Empty);
+            return;
+        }
+        if (ReadOnly.Reason(Session) is string readOnly)
+        {
+            ShowCheck(false, readOnly, string.Empty);
+            return;
+        }
+        bool hasPicture = ImageBox.SelectedItem is ImageItem;
+        ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id,
+                                                          (ImageBox.SelectedItem as ImageItem)?.Id ?? 0);
+        LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
+        SessionResult ensured = await Session.EnsureEditorAsync();
+        if (ticket != _checkTicket)
+            return;
+        if (!ensured.Succeeded)
+        {
+            ShowCheck(false, ensured.Reason, string.Empty);
+            return;
+        }
+        PlacementAnswer answer = PlacementBackend.Check(Session.EditorHandle,
+            JobsEntry.PlacementJson(parameters, nailParams, hasPicture), hasPicture);
+        ShowCheck(answer.Passed, answer.Message, answer.Field);
+    }
+
+    // Shows an answer of the check: Generate nails enabled or not, its message beside it, and the control named by
+    // `field` marked (the mark of the previous answer is removed).
+    private void ShowCheck(bool passed, string message, string field)
+    {
+        GenerateButton.IsEnabled = passed;
+        GenerateReasonText.Text = message;
+        GenerateReasonText.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (_marked != null)
+        {
+            _marked.ClearValue(Control.BorderBrushProperty);
+            _marked.ClearValue(Control.BorderThicknessProperty);
+        }
+        _marked = FieldControl(field);
+        if (_marked != null && Application.Current.Resources.TryGetValue("SystemFillColorCriticalBrush", out object? brush)
+            && brush is Microsoft.UI.Xaml.Media.Brush critical)
+        {
+            _marked.BorderBrush = critical;
+            _marked.BorderThickness = new Thickness(2);
         }
     }
 
-    // ---- the number of nails (not saved: it has no member in compute.json) ----
+    // The control of a member of compute_nails (its JSON name, as the check names it), or null when no control shows it.
+    private Control? FieldControl(string field) => field switch
+    {
+        "frame" => SupportBox,
+        "layout" or "min_distance_mm" or "nail_diameter_mm" => NailLayoutBox,
+        "image" => ImageBox,
+        "placement" => PlacementRadios,
+        "edge.detector" => EdgeDetectorBox,
+        "edge.low_threshold" => LowThresholdBox,
+        "edge.high_threshold" => HighThresholdBox,
+        "density.method" => DensityMethodBox,
+        "density.percent" => DensityBox,
+        "mesh.method" => MeshBox,
+        "mesh.grid_spacing_mm" => GridSpacingBox,
+        "targets.outer" => OuterCheck,
+        "targets.exclusions" => InnerCheck,
+        "targets.interior" => InteriorCheck,
+        "count" => NailCountBox,
+        "computed_name" => ComputedNailsBox,
+        _ => null,
+    };
+
+    // ---- the number of nails (compute_nails.count, saved with the other parameters) ----
 
     private void SetNailCount(double nails)
     {
@@ -410,6 +477,7 @@ public sealed partial class ComputeNailsPage : Page
         _syncingCount = true;
         NailCountBox.Value = Math.Round(NailsAt(e.NewValue));
         _syncingCount = false;
+        ParameterChanged();
     }
 
     private void NailCountBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
@@ -419,5 +487,6 @@ public sealed partial class ComputeNailsPage : Page
         _syncingCount = true;
         NailCountSlider.Value = PositionOf(args.NewValue);
         _syncingCount = false;
+        ParameterChanged();
     }
 }
