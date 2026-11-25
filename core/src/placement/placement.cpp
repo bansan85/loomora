@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "loomora.h"
+#include "placement/outline.hpp"
 
 namespace loomora {
 namespace placement {
@@ -97,7 +98,7 @@ MethodFn method_of(Placement placement) {
     // Each method is wired here by its task: its function replaces the NULL of its case.
     switch (placement) {
     case kOutline:
-        return NULL; // T036 (Phase 3): outline placement
+        return place_outline; // T036 (Phase 3): outline placement, outline.cpp
     case kEdge:
         return NULL; // T056 (Phase 5): edge placement
     case kDensity:
