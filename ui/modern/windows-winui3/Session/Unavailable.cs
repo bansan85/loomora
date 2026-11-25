@@ -1,6 +1,6 @@
 // The one table of the disabled features: each is shown disabled (not hidden), with its
 // reason as help text, and listed under Settings > Features not available here.
-// Source: specs/004-winui3-functional-ui/contracts/ui-session.md.
+// Source: docs/implementation/specs/004-winui3-functional-ui/contracts/ui-session.md.
 using System;
 using System.Collections.Generic;
 using System.Linq;

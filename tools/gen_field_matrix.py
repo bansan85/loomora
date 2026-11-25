@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Field matrix of the `.loomora` format for the round-trip tests (spec 004, T009).
 
-Generates, from the JSON schemas of spec 002, the "Field matrix" of specs/004-winui3-functional-ui/
+Generates, from the JSON schemas of spec 002, the "Field matrix" of docs/implementation/specs/004-winui3-functional-ui/
 data-model.md: one project description in which every kind (project, frame, layout, nail, image, spool,
 result, jobs, unknown `x-` entry) and every field of the schemas takes a typical value, the smallest and
 the largest allowed value, an empty or absent value when it is optional, and, for free text, a value with a

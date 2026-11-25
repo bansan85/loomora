@@ -4,7 +4,7 @@
 // (ProjectSession.IsReadOnly, ProjectSession.ReadOnlyReason, from LOOMORA_ERR_READ_ONLY_PROJECT); this
 // file only applies it to a control, so each page does it the same way. A page calls Apply for its
 // editing controls whenever the session changes (ProjectState.Changed), in the task that binds it.
-// Source: specs/004-winui3-functional-ui/contracts/ui-session.md ("every page is read-only when the
+// Source: docs/implementation/specs/004-winui3-functional-ui/contracts/ui-session.md ("every page is read-only when the
 // project is light"), research.md D4.
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;

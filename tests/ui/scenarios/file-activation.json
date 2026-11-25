@@ -3,7 +3,7 @@
   "description": "A second launch with a path and a file drop open the file in the running instance, with the unsaved-changes prompt of Open, and refuse an invalid file.",
   "assumptions": [
     "the files are fixtures written by python tools/gen_ui_scenarios.py --fixtures into tests/ui/fixtures/corpus/ (not committed): valid-two-frames (two frames), valid-basic (one frame, told from the first by the Supports list; both are titled Reference) and invalid-entry.sha256 (refused)",
-    "launch and drop are steps of specs/004-winui3-functional-ui/contracts/ui-test-mode.md: launch starts a second instance of the application with the path as its command-line argument and passes when that instance exits within the timeout while the first is still running; drop drops the file on the main window as a file drag and drop does. The path is relative to the work directory",
+    "launch and drop are steps of docs/implementation/specs/004-winui3-functional-ui/contracts/ui-test-mode.md: launch starts a second instance of the application with the path as its command-line argument and passes when that instance exits within the timeout while the first is still running; drop drops the file on the main window as a file drag and drop does. The path is relative to the work directory",
     "the first launch of the scenario has no open project: the file is opened by the running instance as Open does (FR-014)",
     "a path that arrives by launch or drop is handled as Open: an unsaved project asks first (Cancel keeps the project and the session, Discard opens the file) and an invalid file is refused with its report and the current project stays",
     "same-bytes: activating a file never writes it"

@@ -3,7 +3,7 @@
 // rule of the project (principle II): the data comes from the session (the editor when there is one, else the
 // reader), the changes go through the editor, and a change that removes results asks first through
 // ProjectSession.EditWithDependentsAsync (the dependents dialog), which the backend decides.
-// Source: specs/004-winui3-functional-ui/tasks.md T063 and T064, data-model.md, ADR 0025 (the layouts keys of
+// Source: docs/implementation/specs/004-winui3-functional-ui/tasks.md T063 and T064, data-model.md, ADR 0025 (the layouts keys of
 // compute.json), core/include/loomora_nails.h.
 using System;
 using System.Collections.Generic;
