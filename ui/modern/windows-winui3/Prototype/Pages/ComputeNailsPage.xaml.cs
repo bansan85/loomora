@@ -1,11 +1,13 @@
 // The Compute nails page (spec 004, T086), bound to the project. The support, the nail layout and the image are the
 // project's own (the session's items); the placement and the parameters of the chosen placement are saved in
-// x-loomora/jobs.json (compute_nails, ADR 0025 and 0026) through Session/JobsEntry.cs, so that they survive a save and
-// a restart. "Generate nails" is disabled with its reason from Session/Unavailable.cs ("nails.generate"): the nail
-// positioning algorithms are not available in this version. A light project is read-only (Session/ReadOnly.cs).
+// x-loomora/jobs.json (compute_nails, ADR 0025, 0026 and 0028: the target zones and the computed name too) through
+// Session/JobsEntry.cs, so that they survive a save and a restart. "Generate nails" is disabled with its reason from
+// Session/Unavailable.cs ("nails.generate"): the nail positioning algorithms are not available in this version. A
+// light project is read-only (Session/ReadOnly.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -144,8 +146,9 @@ public sealed partial class ComputeNailsPage : Page
             ImageBox.ItemsSource = images;
             ImageBox.SelectedItem = images.FirstOrDefault(image => image.Id == imageId) ?? images.FirstOrDefault();
 
-            if (stored != null)
-                ShowParameters(stored);
+            // A project that holds no compute_nails object shows the defaults, not the values of the previous project.
+            if (reload)
+                ShowParameters(stored ?? ComputeNailsParams.Default);
         }
         finally
         {
@@ -177,6 +180,10 @@ public sealed partial class ComputeNailsPage : Page
         DensityBox.Value = stored.DensityPercent;
         MeshBox.SelectedIndex = Math.Max(0, Array.IndexOf(MeshMethods, stored.MeshMethod));
         GridSpacingBox.Value = stored.GridSpacingMm;
+        OuterCheck.IsChecked = stored.Outer;
+        InnerCheck.IsChecked = stored.Exclusions;
+        InteriorCheck.IsChecked = stored.Interior;
+        ComputedNailsBox.Text = stored.ComputedName;
     }
 
     // The editing controls: disabled with the reason as help text while there is no project or the project is light
@@ -260,6 +267,18 @@ public sealed partial class ComputeNailsPage : Page
         Save();
     }
 
+    // The target zones are saved as they are ticked.
+    private void Target_Click(object sender, RoutedEventArgs e)
+    {
+        Save();
+    }
+
+    // The name of the computed nails is saved as it is typed; an empty or too long name is refused by Problem().
+    private void ComputedName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        Save();
+    }
+
     private void PlacementRadios_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdatePlacement();
@@ -274,8 +293,11 @@ public sealed partial class ComputeNailsPage : Page
         EdgesPanel.Visibility = VisibilityOf(placement == EdgesIndex);
         DensityPanel.Visibility = VisibilityOf(placement == DensityIndex);
         MeshPanel.Visibility = VisibilityOf(placement == MeshIndex);
-        InteriorCheck.IsEnabled = Session.HasProject && !Session.IsReadOnly
-            && (placement == DensityIndex || placement == MeshIndex);
+        // The interior is kept unchecked while its control is disabled, so that the stored value is the one used (ADR 0028).
+        bool interior = placement == DensityIndex || placement == MeshIndex;
+        InteriorCheck.IsEnabled = Session.HasProject && !Session.IsReadOnly && interior;
+        if (!interior)
+            InteriorCheck.IsChecked = false;
     }
 
     private static Visibility VisibilityOf(bool shown)
@@ -285,11 +307,16 @@ public sealed partial class ComputeNailsPage : Page
 
     // ---- saving ----
 
-    // The reason a value of the chosen placement cannot be saved, worded like the backend's check (ADR 0025 and 0026:
-    // integers 0 to 255 with the high threshold at least the low one, a percent 0 to 100, a spacing 1 to 100 mm);
-    // null when every value is acceptable.
+    // The reason a value cannot be saved, worded like the backend's check (ADR 0025, 0026 and 0028: the name of the
+    // computed nails 1 to 256 bytes, integers 0 to 255 with the high threshold at least the low one, a percent 0 to 100,
+    // a spacing 1 to 100 mm); null when every value is acceptable.
     private string? Problem()
     {
+        int nameBytes = Encoding.UTF8.GetByteCount(ComputedNailsBox.Text);
+        if (nameBytes == 0)
+            return "The name of the computed nails must not be empty.";
+        if (nameBytes > 256)
+            return "The name of the computed nails must be at most 256 bytes in UTF-8.";
         switch (PlacementRadios.SelectedIndex)
         {
             case EdgesIndex:
@@ -328,6 +355,8 @@ public sealed partial class ComputeNailsPage : Page
             || ImageBox.SelectedItem is not ImageItem image)
             return;
 
+        // The interior is a target only for the placements that fill the support; it is stored false otherwise.
+        bool densityOrMesh = PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex;
         var parameters = new ComputeNailsParams(
             frame.Id, layout.Id, image.Id, Placements[Math.Clamp(PlacementRadios.SelectedIndex, 0, Placements.Length - 1)],
             Detectors[Math.Clamp(EdgeDetectorBox.SelectedIndex, 0, Detectors.Length - 1)],
@@ -336,7 +365,9 @@ public sealed partial class ComputeNailsPage : Page
             DensityMethods[Math.Clamp(DensityMethodBox.SelectedIndex, 0, DensityMethods.Length - 1)],
             double.IsNaN(DensityBox.Value) ? 50 : DensityBox.Value,
             MeshMethods[Math.Clamp(MeshBox.SelectedIndex, 0, MeshMethods.Length - 1)],
-            double.IsNaN(GridSpacingBox.Value) ? 10 : GridSpacingBox.Value);
+            double.IsNaN(GridSpacingBox.Value) ? 10 : GridSpacingBox.Value,
+            OuterCheck.IsChecked == true, InnerCheck.IsChecked == true, InteriorCheck.IsChecked == true && densityOrMesh,
+            ComputedNailsBox.Text);
 
         (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(Session, parameters);
         if (!result.Succeeded && !result.Cancelled)
