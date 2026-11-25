@@ -86,7 +86,7 @@
                                    AutomationProperties.HeadingLevel="Level2" />
 
                         <TextBox x:Name="ResultNameBox" Header="Name" PlaceholderText="Name of the result"
-                                 MinWidth="240" HorizontalAlignment="Stretch"
+                                 MinWidth="240" HorizontalAlignment="Stretch" TextChanged="ResultName_TextChanged"
                                  AutomationProperties.Name="Name of the result"
                                  AutomationProperties.HelpText="The name the saved result will get."
                                  AutomationProperties.AutomationId="compute.result-name-box" />
@@ -331,31 +331,36 @@
                             <StackPanel x:Name="HatchPanel" Spacing="16">
                                 <NumberBox x:Name="HatchAngleBox" Header="Hatching angle (degrees)" Value="45"
                                            Minimum="0" Maximum="180" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="SavedNumber_ValueChanged"
                                            AutomationProperties.Name="Hatching angle"
                                            AutomationProperties.AutomationId="compute.hatch-angle-number" />
                                 <NumberBox x:Name="HatchStepBox" Header="Hatching step (mm)" Value="5"
                                            Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="SavedNumber_ValueChanged"
                                            AutomationProperties.Name="Hatching step"
                                            AutomationProperties.AutomationId="compute.hatch-step-number" />
-                                <StackPanel x:Name="PolygonPanel" Spacing="16" Visibility="Collapsed">
-                                    <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" SelectedIndex="0"
-                                              HorizontalAlignment="Stretch" AutomationProperties.Name="Polygon shape"
-                                              AutomationProperties.AutomationId="compute.polygon-shape-combo">
-                                        <ComboBoxItem Content="Squares" />
-                                        <ComboBoxItem Content="Diamonds" />
-                                        <ComboBoxItem Content="Honeycomb" />
-                                    </ComboBox>
-                                    <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Value="10" Minimum="1" Maximum="100"
-                                               SpinButtonPlacementMode="Compact" AutomationProperties.Name="Cell size (mm)"
-                                               AutomationProperties.AutomationId="compute.cell-size-number" />
-                                </StackPanel>
-                                <TextBlock x:Name="TriangulationHint" Text="Fills the shapes with triangles. No extra parameter."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                                           AutomationProperties.AutomationId="compute.triangulation-hint-text" />
-                                <TextBlock x:Name="EulerianHint" Text="One continuous line through the whole shape. No extra parameter."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                                           AutomationProperties.AutomationId="compute.eulerian-hint-text" />
                             </StackPanel>
+                            <!-- Each panel and hint is a sibling of the hatching panel, so that it shows for its own pattern. -->
+                            <StackPanel x:Name="PolygonPanel" Spacing="16" Visibility="Collapsed">
+                                <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" SelectedIndex="0"
+                                          HorizontalAlignment="Stretch" SelectionChanged="SavedChoice_SelectionChanged"
+                                          AutomationProperties.Name="Polygon shape"
+                                          AutomationProperties.AutomationId="compute.polygon-shape-combo">
+                                    <ComboBoxItem Content="Squares" />
+                                    <ComboBoxItem Content="Diamonds" />
+                                    <ComboBoxItem Content="Honeycomb" />
+                                </ComboBox>
+                                <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Value="10" Minimum="1" Maximum="100"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                           AutomationProperties.Name="Cell size (mm)"
+                                           AutomationProperties.AutomationId="compute.cell-size-number" />
+                            </StackPanel>
+                            <TextBlock x:Name="TriangulationHint" Text="Fills the shapes with triangles. No extra parameter."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="compute.triangulation-hint-text" />
+                            <TextBlock x:Name="EulerianHint" Text="One continuous line through the whole shape. No extra parameter."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="compute.eulerian-hint-text" />
                         </StackPanel>
                     </Expander>
 
@@ -419,29 +424,33 @@
                                        Style="{StaticResource Hint}" TextWrapping="Wrap"
                                        AutomationProperties.AutomationId="compute.greedy-params-hint-text" />
                             <StackPanel x:Name="LeastSquaresParams" Spacing="16" Visibility="Collapsed">
-                                <NumberBox Header="Regularisation λ" Value="0.1" Minimum="0" Maximum="1000" SmallChange="0.01"
+                                <NumberBox x:Name="LambdaBox" Header="Regularisation λ" Value="0.1" Minimum="0" Maximum="1000" SmallChange="0.01"
                                            SpinButtonPlacementMode="Compact" ValueChanged="Lambda_ValueChanged"
                                            AutomationProperties.Name="Regularisation lambda"
                                            AutomationProperties.HelpText="Keeps the solution smooth. Zero means no regularisation."
                                            AutomationProperties.AutomationId="compute.regularisation-lambda-number" />
-                                <CheckBox Content="Non-negative (NNLS)" AutomationProperties.Name="Non-negative least squares"
+                                <CheckBox x:Name="NonNegativeCheck" Content="Non-negative (NNLS)" Click="SavedToggle_Click"
+                                          AutomationProperties.Name="Non-negative least squares"
                                           AutomationProperties.HelpText="Every string weight is zero or more."
                                           AutomationProperties.AutomationId="compute.non-negative-least-squares-check" />
                             </StackPanel>
                             <StackPanel x:Name="MetaheuristicParams" Spacing="16" Visibility="Collapsed">
-                                <RadioButtons Header="Variant" SelectedIndex="0" AutomationProperties.Name="Metaheuristic variant"
+                                <RadioButtons x:Name="MetaheuristicVariantRadios" Header="Variant" SelectedIndex="0"
+                                    SelectionChanged="SavedChoice_SelectionChanged" AutomationProperties.Name="Metaheuristic variant"
                                     AutomationProperties.AutomationId="compute.metaheuristic-variant-group">
                                     <RadioButton Content="Genetic algorithm"
                                         AutomationProperties.AutomationId="compute.genetic-algorithm-radio" AutomationProperties.Name="Genetic algorithm" />
                                     <RadioButton Content="Simulated annealing"
                                         AutomationProperties.AutomationId="compute.simulated-annealing-radio" AutomationProperties.Name="Simulated annealing" />
                                 </RadioButtons>
-                                <NumberBox Header="Iterations" Value="10000" Minimum="1" Maximum="1000000"
-                                           SpinButtonPlacementMode="Compact" AutomationProperties.Name="Iterations"
+                                <NumberBox x:Name="IterationsBox" Header="Iterations" Value="10000" Minimum="1" Maximum="1000000"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                           AutomationProperties.Name="Iterations"
                                            AutomationProperties.AutomationId="compute.iterations-number" />
                             </StackPanel>
                             <NumberBox x:Name="SeedBox" Header="Seed" Value="42" Minimum="0" Maximum="2147483647"
-                                       SpinButtonPlacementMode="Compact" AutomationProperties.Name="Seed"
+                                       SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                       AutomationProperties.Name="Seed"
                                        AutomationProperties.HelpText="A fixed seed gives the same result on every run."
                                        AutomationProperties.AutomationId="compute.seed-number" />
                         </StackPanel>
@@ -452,7 +461,7 @@
                                AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
                                AutomationProperties.AutomationId="compute.problem-text" />
                     <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               Text="Saved in the project: the picture type, the fill pattern, the algorithm, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine. The hatching, the polygonal pattern and the algorithm parameters are not saved in this version."
+                               Text="Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine."
                                AutomationProperties.Name="What is saved"
                                AutomationProperties.AutomationId="compute.not-saved-text" />
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
@@ -470,7 +479,8 @@
                                        AutomationProperties.Name="Number of lines"
                                        AutomationProperties.HelpText="Typically 2,000 to 5,000 lines."
                                        AutomationProperties.AutomationId="compute.lines-number" />
-                            <NumberBox x:Name="MaxLengthBox" Header="Maximum string length (m)" Value="300" Minimum="0" Maximum="100000"
+                            <!-- No minimum: a typed 0 or negative value stays visible and is refused by Problem(), it is not clamped. -->
+                            <NumberBox x:Name="MaxLengthBox" Header="Maximum string length (m)" Value="300" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
                                        ValueChanged="SavedNumber_ValueChanged"
                                        AutomationProperties.Name="Maximum string length (m)"

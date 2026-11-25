@@ -166,15 +166,15 @@
 
             <StackPanel Spacing="8">
                 <TextBlock Text="Target zone" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <CheckBox x:Name="OuterCheck" IsChecked="True" Content="Outer edge"
+                <CheckBox x:Name="OuterCheck" IsChecked="True" Content="Outer edge" Click="Target_Click"
                           AutomationProperties.Name="Outer edge"
                           AutomationProperties.AutomationId="nails.outer-check" />
-                <CheckBox x:Name="InnerCheck" Content="Inner edges (exclusion zones)"
+                <CheckBox x:Name="InnerCheck" Content="Inner edges (exclusion zones)" Click="Target_Click"
                           AutomationProperties.Name="Inner edges (exclusion zones)"
                           AutomationProperties.HelpText="Nails are kept out of the exclusion zones of the layout."
                           AutomationProperties.AutomationId="nails.inner-check" />
                 <!-- Disabled for the outline and the strong edges placements, which stay on the outline. -->
-                <CheckBox x:Name="InteriorCheck" Content="Interior"
+                <CheckBox x:Name="InteriorCheck" Content="Interior" Click="Target_Click"
                           AutomationProperties.Name="Interior"
                           AutomationProperties.AutomationId="nails.interior-check" />
             </StackPanel>
@@ -200,6 +200,7 @@
 
             <StackPanel Spacing="8">
                 <TextBox x:Name="ComputedNailsBox" Header="Computed nails" Text="Computed nails" MaxWidth="360" HorizontalAlignment="Left"
+                         TextChanged="ComputedName_TextChanged"
                          AutomationProperties.Name="Computed nails"
                          AutomationProperties.HelpText="The name of the nails this computation creates, for the nail layout chosen above."
                          AutomationProperties.AutomationId="nails.computed-nails-box" />
@@ -211,7 +212,7 @@
                        AutomationProperties.AutomationId="nails.problem-text" />
 
             <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       Text="The support, the nail layout, the image, the placement and its parameters are saved in the project. The number of nails, the target zones and the name of the computed nails are not saved in this version."
+                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones and the name of the computed nails. The number of nails comes from the nail layout."
                        AutomationProperties.Name="What is saved"
                        AutomationProperties.AutomationId="nails.not-saved-text" />
 
