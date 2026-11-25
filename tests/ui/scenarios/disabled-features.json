@@ -1,6 +1,6 @@
 {
   "name": "disabled-features",
-  "description": "The ten features of Session/Unavailable.cs (research D13, FR-031 to FR-033, SC-007) are shown disabled with their reason and cannot be invoked: Network (remote server), Compute nails (Generate nails), Compute path (Start computation, Stop, Save result), Nail positioning (the whole Augmented reality group), Transfer (navigation item), the 3D support choice and the 3D row, the SVG file choice of a free silhouette, Workshop (Voice mode), Settings (Voice and Language). Network keeps This device selected and saved; the Compute parameters stay editable and are saved in the project; Settings lists the ten with their reasons.",
+  "description": "The ten features of Session/Unavailable.cs (research D13, FR-031 to FR-033, SC-007) are shown disabled with their reason and cannot be invoked: Network (remote server), Compute nails (Generate nails), Compute path (Start computation, Stop, Save result), Nail positioning (the whole Augmented reality group), Transfer (navigation item), the 3D support choice and the 3D row, the SVG file choice of a free silhouette, Workshop (Voice mode), Settings (Voice and Language). Network keeps This device selected and saved; the Compute parameters stay editable and are saved in the project; Settings lists the ten with their reasons. The outer and exclusion targets and the name of the computed nails of the Compute nails page are saved in the project and checked after the restart, the interior target only unchecked (see the assumptions).",
   "assumptions": [
     "the reason texts and the feature locations are those of ui/modern/windows-winui3/Session/Unavailable.cs, copied exactly; expect_disabled checks that the reason is in the help text, that the control is disabled and named, and that an invoke is refused (contract)",
     "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): refgen/basic.loomora (title Living room, one frame Square 50, one layout Circle 200, one image Portrait, three spools, one result) is editable and is the project of every page step; refgen/multi.loomora (title Several items, frames Square 50, Wide 60 and the 3D frame Cube 100) is used for the 3D support steps only",
@@ -12,6 +12,7 @@
     "Compute path: Save computation of T087 is compute.save-result-button, named Save result in automation-ids.md; the same control is assumed. The parameters that have a member in compute_path (ADR 0026 and ADR 0028 point 2: picture type as mode, fill pattern, hatching angle and step, number of lines, weaving strategy, resolution, engine) are saved in compute.json and must be the same after the restart. The hatching angle and step are the members compute_path.hatching.angle_deg and compute_path.hatching.step_mm (ADR 0028 point 2, present when the fill pattern is hatching): they are editable, checked in the session and checked again after the restart. The ids compute.transparency-number, compute.string-diameter-number, compute.contrast-number, compute.maximum-string-length-number, compute.error-threshold-number and compute.start-nail-number are saved too and are covered by roundtrip-matrix (T096), not here",
     "Compute path: the fill pattern controls are shown for solid shapes only (the photograph shows the algorithm instead), so the step chooses Solid shapes first; the page opens on the picture type saved in compute_path.mode (photo or vector), else on the type saved for the image",
     "Compute nails: the combo items are the ComboBoxItem contents of ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml (Sobel, Poisson disk sampling, Delaunay triangulation); the support, layout and image names are those of the basic fixture (the items of an ItemsSource combo are named after their ToString(), see the rules of contracts/ui-test-mode.md). Only the parameters of the chosen placement are stored (ADR 0025 decision 6: the other objects are refused), and the controls of a placement are shown only while it is chosen, so the steps choose each placement before setting its parameters and end on Along the strong edges of the image, the one placement checked after the restart. The number of nails (nails.nail-count-number) has no member in compute_nails (ADR 0026 point 1, kept by ADR 0028 section 1: it is the chosen layout's count): it is checked in the session only, and starts from the chosen layout's count",
+    "Nail targets: the outer and exclusion checks are stored whatever the placement, so they are set before the restart and checked after it. The interior is stored only for the density and mesh placements (Save and UpdatePlacement in ComputeNailsPage.xaml.cs force it unchecked otherwise), and this scenario ends on the strong edges placement, so the interior is only read (expect false, the control is disabled) before and after the restart; a checked interior across the restart needs the density or mesh placement to be the one checked after the restart, which would change the edges checks above",
     "Positioning: the Augmented reality group (positioning.augmented-reality-button and the panel with ar-back-button, the three millimetre boxes, Export marker sheet and Start placement session) is in a panel that is Visibility Collapsed in the current XAML (PositioningPage.xaml, ArPanel); the runner finds no collapsed control. T088 must show the group disabled, not collapsed, for these steps to pass. The planned notice positioning.planned-notice is an InfoBar, not a control: its text is not checked here",
     "Transfer: shell.nav-transfer stays visible and unselectable (T089); go on it is not used because go fails when the item is unavailable",
     "Support SVG: the button supports.choose-svg-file-button (accessible name Choose SVG file, in FreeSvgPanel of SupportsPage.xaml) is collapsed unless the shape is Free silhouette, so the step first sets shape.shape-combo (ShapeConfigPanel) to Free silhouette, checks the button disabled with the reason of Unavailable.cs (support.svg), then sets the shape back to Square, the shape of Square 50 (the ComboBoxItem names of ShapeConfigPanel.xaml); the revert is not checked in the session",
@@ -80,6 +81,13 @@
     {"expect": "nails.high-threshold-number", "value": 120},
     {"set": "nails.nail-count-number", "value": 180},
     {"expect": "nails.nail-count-number", "value": 180},
+    {"set": "nails.outer-check", "value": false},
+    {"expect": "nails.outer-check", "value": false},
+    {"set": "nails.inner-check", "value": true},
+    {"expect": "nails.inner-check", "value": true},
+    {"expect": "nails.interior-check", "value": false},
+    {"set": "nails.computed-nails-box", "value": "Ring B"},
+    {"expect": "nails.computed-nails-box", "value": "Ring B"},
 
     {"go": "shell.nav-compute"},
     {"expect_disabled": "compute.start-computation-button", "reason": "The path computation algorithms are not available in this version."},
@@ -157,6 +165,10 @@
     {"expect": "nails.edge-detector-combo", "value": "Sobel"},
     {"expect": "nails.low-threshold-number", "value": 40},
     {"expect": "nails.high-threshold-number", "value": 120},
+    {"expect": "nails.computed-nails-box", "value": "Ring B"},
+    {"expect": "nails.outer-check", "value": false},
+    {"expect": "nails.inner-check", "value": true},
+    {"expect": "nails.interior-check", "value": false},
 
     {"go": "shell.nav-compute"},
     {"invoke": "compute.weaving-and-limits-section"},
