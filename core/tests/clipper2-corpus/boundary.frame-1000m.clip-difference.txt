@@ -1,0 +1,13 @@
+case boundary.frame-1000m.clip-difference
+in 2
+path 4 1
+-500000000 -500000000
+500000000 -500000000
+500000000 500000000
+-500000000 500000000
+path 4 1
+-500000000 -500000000
+0 -500000000
+0 0
+-500000000 0
+op Clip Difference NonZero subjects=1 open=0 reverse=0 preserve=1 tree=0

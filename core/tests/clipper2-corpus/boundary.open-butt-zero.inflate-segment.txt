@@ -1,0 +1,6 @@
+case boundary.open-butt-zero.inflate-segment
+in 1
+path 2 0
+0 0
+1000 0
+op Inflate delta=0.0 join=Miter end=Butt miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0

@@ -1,0 +1,13 @@
+case boundary.touching-one-vertex.clip-union
+in 2
+path 4 1
+0 0
+1000 0
+1000 1000
+0 1000
+path 4 1
+1000 1000
+2000 1000
+2000 2000
+1000 2000
+op Clip Union NonZero subjects=1 open=0 reverse=0 preserve=1 tree=0

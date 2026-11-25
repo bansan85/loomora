@@ -1,0 +1,13 @@
+case official.TestOffsettingOrientation3.2
+in 1
+path 9 1
+33058 3177
+33032 3337
+33017 3570
+33040 17609
+33118 18033
+32723 17588
+32698 3608
+32710 3376
+32737 3177
+op Inflate delta=-8.0 join=Round end=Polygon miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0

@@ -1,0 +1,13 @@
+case boundary.frame-1000m.corner-intersection
+in 2
+path 4 1
+0 0
+1000000000 0
+1000000000 1000000000
+0 1000000000
+path 4 1
+999999000 999999000
+1000000000 999999000
+1000000000 1000000000
+999999000 1000000000
+op Clip Intersection NonZero subjects=1 open=0 reverse=0 preserve=1 tree=0

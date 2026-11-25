@@ -1,0 +1,18 @@
+case official.TestNegativeOrientation.1
+in 3
+path 4 1
+0 0
+0 100
+100 100
+100 0
+path 4 1
+10 10
+10 110
+110 110
+110 10
+path 4 1
+50 50
+50 150
+150 150
+150 50
+op Clip Union Negative subjects=2 open=0 reverse=0 preserve=1 tree=0

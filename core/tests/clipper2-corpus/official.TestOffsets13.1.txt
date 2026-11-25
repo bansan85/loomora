@@ -1,0 +1,7 @@
+case official.TestOffsets13.1
+in 1
+path 3 1
+0 0
+0 10
+10 0
+op Inflate delta=2.0 join=Miter end=Polygon miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0
