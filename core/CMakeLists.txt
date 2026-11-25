@@ -29,6 +29,14 @@ file(GLOB_RECURSE LOOMORA_MODULE_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_jobs*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_MODULE_SOURCES})
 
+# The placement module (spec 005): every .cpp of src/placement/ (any depth) and every
+# src/c_api_placement*.cpp is picked up by glob (CONFIGURE_DEPENDS), so a new file needs no edit
+# here. A folder without a .cpp yet is an empty glob and builds.
+file(GLOB_RECURSE LOOMORA_PLACEMENT_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/placement/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_placement*.cpp")
+list(APPEND LOOMORA_SOURCES ${LOOMORA_PLACEMENT_SOURCES})
+
 # Internal headers are included as "format/report.hpp", "internal/config.hpp"; RapidJSON is a
 # SYSTEM include so -pedantic-errors -Werror never applies to it; zlib is the C library
 # loomora_zlib (cmake/loomora_zlib.cmake, its own flags).
