@@ -1,8 +1,8 @@
-// The compute parameters of the project (ADR 0025, amended by ADR 0026): the extension entry x-loomora/jobs.json.
+// The compute parameters of the project (ADR 0025, amended by ADR 0026 and ADR 0029): the entry compute.json.
 // It is read through the session (ProjectSession.ReadEntry: the entry the editor holds, else the one of the saved
 // file) and written the one way every page writes it: the whole text is checked and normalised against the items of
-// the editor (ProjectSession.CheckJobsAsync, loomora_jobs_validate), then stored (ProjectSession.SetEntryAsync,
-// loomora_editor_set_extension), so that the Images, Nail layouts, Spools, Network and Compute pages all start
+// the editor (ProjectSession.CheckJobsAsync, loomora_jobs_validate), then stored (ProjectSession.SetComputeAsync,
+// loomora_editor_set_compute), so that the Images, Nail layouts, Spools, Network and Compute pages all start
 // from what the others stored. A member this class does not edit is kept as it is. This file handles
 // compute_path (the Compute path page and the weaving strategy of the Spools page), compute_nails (the Compute nails
 // page) and network.mode (the Network page).
@@ -70,7 +70,7 @@ internal sealed record ComputeNailsParams(
 internal static class JobsEntry
 {
     // The entry of the project and the closed token lists the pages use.
-    internal const string EntryName = "x-loomora/jobs.json";
+    internal const string EntryName = "compute.json";
     internal const string Sequential = "sequential";
     internal const string Interleaved = "interleaved";
     // The network mode: "local" is the only one the project accepts (network.mode, ADR 0025).
@@ -318,7 +318,7 @@ internal static class JobsEntry
                 return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message);
             if (current != null && Encoding.UTF8.GetString(check.Normalised) == current)
                 return (SessionResult.Ok(), null);
-            return (await session.SetEntryAsync(EntryName, check.Normalised), null);
+            return (await session.SetComputeAsync(check.Normalised), null);
         }
         finally
         {

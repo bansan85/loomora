@@ -1,5 +1,5 @@
 // The Compute path page (spec 004, T087), bound to the project. The image, the support, the nail layout and the spools
-// are the project's own items (the session's). The parameters that have a member in x-loomora/jobs.json (compute_path,
+// are the project's own items (the session's). The parameters that have a member in compute.json (compute_path,
 // ADR 0025, 0026 and 0028: mode, algorithm, fill pattern and its parameters, number of lines, maximum string length,
 // error threshold, start nail, transparency, string diameter, contrast, resolution, engine, weaving strategy, seed,
 // comparison, the image, support, layout and spools, and the name of the result) are edited here, validated the way

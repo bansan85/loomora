@@ -1,6 +1,6 @@
 // The Compute nails page (spec 004, T086), bound to the project. The support, the nail layout and the image are the
 // project's own (the session's items); the placement and the parameters of the chosen placement are saved in
-// x-loomora/jobs.json (compute_nails, ADR 0025, 0026 and 0028: the target zones and the computed name too) through
+// compute.json (compute_nails, ADR 0025, 0026 and 0028: the target zones and the computed name too) through
 // Session/JobsEntry.cs, so that they survive a save and a restart. "Generate nails" is disabled with its reason from
 // Session/Unavailable.cs ("nails.generate"): the nail positioning algorithms are not available in this version. A
 // light project is read-only (Session/ReadOnly.cs).
@@ -380,7 +380,7 @@ public sealed partial class ComputeNailsPage : Page
         }
     }
 
-    // ---- the number of nails (not saved: it has no member in jobs.json) ----
+    // ---- the number of nails (not saved: it has no member in compute.json) ----
 
     private void SetNailCount(double nails)
     {

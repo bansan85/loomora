@@ -1,7 +1,7 @@
 // The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP picture (the picker
 // answer, then Services/Pictures.cs decodes it), shows the type and the mode that loomora_image_detect suggests
 // (the person accepts them or changes them), and adds the picture with loomora_editor_add_image: the source bytes,
-// the upright PNG as target and the 256 px PNG thumbnail. The type and the mode are stored in x-loomora/jobs.json
+// the upright PNG as target and the 256 px PNG thumbnail. The type and the mode are stored in compute.json
 // (ADR 0025, the images section). Remove asks through the dependents dialog. Every change goes through
 // ProjectSession.EditAsync or EditWithDependentsAsync; with no project, or a light one, the editing controls are
 // disabled with the reason as their help text.
@@ -32,7 +32,7 @@ internal sealed record ImageItem(uint Id, string Name, string Summary)
 public sealed partial class ImagesPage : Page
 {
     // The jobs entry of the project (ADR 0025): its images section keeps the type and the mode of each picture.
-    private const string JobsEntry = "x-loomora/jobs.json";
+    private const string JobsEntry = "compute.json";
 
     // The detected type and mode (core/include/loomora_image.h, LOOMORA_IMAGE_TYPE_* and LOOMORA_IMAGE_MODE_*).
     private const int TypeSolidShapes = 1;
@@ -218,7 +218,7 @@ public sealed partial class ImagesPage : Page
             return null;
         }
 
-        // The picture has its identifier now: its type and mode go to jobs.json with the pictures of the project.
+        // The picture has its identifier now: its type and mode go to compute.json with the pictures of the project.
         string type = TypeToken(chosen.Value.Type);
         string mode = ModeToken(chosen.Value.Mode);
         JsonObject next = Pruned(before, Session.Items(Native.KindImage));
@@ -338,7 +338,7 @@ public sealed partial class ImagesPage : Page
             return;
         }
 
-        // The entry of the removed picture leaves jobs.json as well, so that the file does not keep it.
+        // The entry of the removed picture leaves compute.json as well, so that the file does not keep it.
         JsonObject? before = JobsBase(out string? problem);
         if (before == null)
         {
@@ -355,7 +355,7 @@ public sealed partial class ImagesPage : Page
                 "Saving the project prunes its entry.");
     }
 
-    // ---- jobs.json (x-loomora/jobs.json, ADR 0025) ----
+    // ---- compute.json (ADR 0025 and 0029) ----
 
     // The jobs entry this page writes from: the entry as the project holds it now (the one the session staged, else the
     // one of the file), shared with every page that writes it. An empty one when the project has none; null with a
@@ -382,14 +382,14 @@ public sealed partial class ImagesPage : Page
     private static JsonObject NewJobs() => new JsonObject { ["version"] = 1 };
 
     // Stores a jobs entry through the session: loomora_jobs_validate checks it against the pictures of the editor and
-    // normalises it, then loomora_editor_set_extension stores the normalised text (one edit: the session is Dirty only
+    // normalises it, then loomora_editor_set_compute stores the normalised text (one edit: the session is Dirty only
     // when it works). Nothing is staged when the check refuses the entry; the reason names the field.
     private static async Task<SessionResult> StoreJobsAsync(JsonObject jobs)
     {
         JobsCheck check = await Session.CheckJobsAsync(jobs.ToJsonString());
         if (!check.Succeeded || check.Normalised == null)
             return SessionResult.Fail(Native.ErrInvalidItem, check.Message, NothingImported);
-        return await Session.SetEntryAsync(JobsEntry, check.Normalised);
+        return await Session.SetComputeAsync(check.Normalised);
     }
 
     // A copy of the jobs entry whose images are the pictures in `pictures` only: the entry of a removed picture
