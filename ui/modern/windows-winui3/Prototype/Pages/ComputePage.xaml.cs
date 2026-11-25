@@ -1,14 +1,16 @@
 // The Compute path page (spec 004, T087), bound to the project. The image, the support, the nail layout and the spools
 // are the project's own items (the session's). The parameters that have a member in x-loomora/jobs.json (compute_path,
-// ADR 0025 and 0026: mode, algorithm, fill pattern, number of lines, maximum string length, error threshold, start
-// nail, transparency, string diameter, contrast, resolution, engine, weaving strategy) are edited here, validated the
-// way the backend validates them and saved through Session/JobsEntry.cs, so that they survive a save and a restart.
+// ADR 0025, 0026 and 0028: mode, algorithm, fill pattern and its parameters, number of lines, maximum string length,
+// error threshold, start nail, transparency, string diameter, contrast, resolution, engine, weaving strategy, seed,
+// comparison, the image, support, layout and spools, and the name of the result) are edited here, validated the way
+// the backend validates them and saved through Session/JobsEntry.cs, so that they survive a save and a restart.
 // "Start computation", "Stop" and "Save result" are disabled with their reason from Session/Unavailable.cs
 // ("compute.start"): the path computation algorithms are not available in this version. A light project is
 // read-only (Session/ReadOnly.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -52,6 +54,8 @@ public sealed partial class ComputePage : Page
     private static readonly string[] Algorithms = { JobsEntry.Greedy, JobsEntry.LeastSquares, JobsEntry.Metaheuristic };
     private static readonly string[] Resolutions = { JobsEntry.StandardResolution, "high_quality", "low_memory" };
     private static readonly string[] Engines = { JobsEntry.AutoEngine, "cpu", "gpu" };
+    private static readonly string[] PolygonShapes = { "squares", "diamonds", "honeycomb" };
+    private static readonly string[] Variants = { JobsEntry.GeneticVariant, "simulated_annealing" };
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -115,8 +119,9 @@ public sealed partial class ComputePage : Page
     private IEnumerable<Control> EditingControls() => new Control[]
     {
         ResultNameBox, ImageBox, SupportBox, LayoutBox, SpoolPicker, PictureTypeRadios, FillPatternRadios, HatchAngleBox,
-        HatchStepBox, PolygonShapeBox, CellSizeBox, AlgorithmBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox,
-        StartNailBox, TransparencyBox, StringDiameterBox, ContrastBox, ResolutionBox, EngineBox,
+        HatchStepBox, PolygonShapeBox, CellSizeBox, AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
+        IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox, TransparencyBox, StringDiameterBox,
+        ContrastBox, ResolutionBox, EngineBox,
     };
 
     private ImageItem? SelectedImage => ImageBox.SelectedItem as ImageItem;
@@ -148,10 +153,14 @@ public sealed partial class ComputePage : Page
         _loading = true;
         try
         {
-            uint? imageId = reload ? null : SelectedImage?.Id;
-            uint? frameId = reload ? null : SelectedFrame?.Id;
-            uint? layoutId = reload ? null : SelectedLayout?.Info.Id;
-            HashSet<uint>? chosenSpools = reload ? null : SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(s => s.Id).ToHashSet();
+            // A reload takes the items and the parameters the project holds; otherwise the choices on the page are kept.
+            (ComputePathParams saved, bool stored) = JobsEntry.ComputePath(Session);
+            uint? imageId = reload ? saved.Image : SelectedImage?.Id;
+            uint? frameId = reload ? saved.Frame : SelectedFrame?.Id;
+            uint? layoutId = reload ? saved.Layout : SelectedLayout?.Info.Id;
+            HashSet<uint>? chosenSpools = reload
+                ? saved.Spools?.ToHashSet()
+                : SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(s => s.Id).ToHashSet();
 
             IReadOnlyList<ImageItem> images = Array.Empty<ImageItem>();
             IReadOnlyList<SpoolItem> spools = Array.Empty<SpoolItem>();
@@ -178,18 +187,20 @@ public sealed partial class ComputePage : Page
                     SpoolPicker.SelectedItems.Add(spool);
 
             if (reload)
-                ShowParameters();
+                ShowParameters(saved, stored);
+
+            // Inside the loading guard: these set the controls, and what they set must not be saved again.
+            UpdateWeaving();
+            UpdatePictureType();
+            UpdateFillPattern();
+            UpdateAlgorithm();
+            UpdateEngine();
+            UpdateLayer();
         }
         finally
         {
             _loading = false;
         }
-        UpdateWeaving();
-        UpdatePictureType();
-        UpdateFillPattern();
-        UpdateAlgorithm();
-        UpdateEngine();
-        UpdateLayer();
         ApplyState();
     }
 
@@ -206,15 +217,26 @@ public sealed partial class ComputePage : Page
 
     // Shows the parameters the project holds (the defaults for a member it does not hold). With none saved, the picture
     // type follows the type saved for the image.
-    private void ShowParameters()
+    private void ShowParameters(ComputePathParams p, bool stored)
     {
-        (ComputePathParams p, bool stored) = JobsEntry.ComputePath(Session);
         string mode = p.Mode;
         if (!stored && SelectedImage is ImageItem image)
             mode = JobsEntry.ImageType(Session, image.Id) == "solid_shapes" ? JobsEntry.ModeVector : JobsEntry.ModePhoto;
         PictureTypeRadios.SelectedIndex = mode == JobsEntry.ModeVector ? 0 : 1;
         FillPatternRadios.SelectedIndex = Math.Max(0, Array.IndexOf(FillPatterns, p.FillPattern));
         AlgorithmBox.SelectedIndex = Math.Max(0, Array.IndexOf(Algorithms, p.Algorithm));
+        HatchAngleBox.Value = p.Hatching.AngleDeg;
+        HatchStepBox.Value = p.Hatching.StepMm;
+        PolygonShapeBox.SelectedIndex = Math.Max(0, Array.IndexOf(PolygonShapes, p.Polygonal.Shape));
+        CellSizeBox.Value = p.Polygonal.CellSizeMm;
+        _lambdaStep.Set(p.LeastSquares.RegularisationLambda);
+        LambdaBox.Value = p.LeastSquares.RegularisationLambda;
+        NonNegativeCheck.IsChecked = p.LeastSquares.NonNegative;
+        MetaheuristicVariantRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Variants, p.Metaheuristic.Variant));
+        IterationsBox.Value = p.Metaheuristic.Iterations;
+        SeedBox.Value = p.Seed;
+        CompareCheck.IsChecked = p.CompareStrategies;
+        ResultNameBox.Text = p.ResultName ?? string.Empty;
         LinesBox.Value = p.LineCount;
         MaxLengthBox.Value = p.MaxLengthM;
         ErrorThresholdBox.Value = p.ErrorThresholdPct;
@@ -225,6 +247,7 @@ public sealed partial class ComputePage : Page
         ResolutionBox.SelectedIndex = Math.Max(0, Array.IndexOf(Resolutions, p.Resolution));
         EngineBox.SelectedIndex = Math.Max(0, Array.IndexOf(Engines, p.Engine));
         _strategy = p.Strategy == JobsEntry.Interleaved ? JobsEntry.Interleaved : JobsEntry.Sequential;
+        UpdateCompare();
     }
 
     // The editing controls: disabled with the reason as help text while there is no project or the project is light
@@ -290,6 +313,7 @@ public sealed partial class ComputePage : Page
         if (_loading)
             return;
         UpdateJob();
+        Save();
     }
 
     private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -306,6 +330,7 @@ public sealed partial class ComputePage : Page
             _loading = false;
         }
         ApplyState();
+        Save();
     }
 
     private void SpoolPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -314,6 +339,13 @@ public sealed partial class ComputePage : Page
             return;
         UpdateJob();
         UpdateWeaving();
+        Save();
+    }
+
+    // The name of the result is saved as it is typed; an empty name is not stored, a name over 256 bytes is refused.
+    private void ResultName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        Save();
     }
 
     // Interleaving mixes two or more spools: with one spool, only the sequential order is possible, and the
@@ -338,10 +370,8 @@ public sealed partial class ComputePage : Page
             _forcing = false;
         }
         if (!several)
-        {
             CompareCheck.IsChecked = false;
-            UpdateCompare();
-        }
+        UpdateCompare();
     }
 
     private void Weaving_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -468,12 +498,20 @@ public sealed partial class ComputePage : Page
     private void Lambda_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         _lambdaStep.Changed(sender);
+        Save();
     }
 
-    // Comparing shows the sequential and the interleaved previews side by side.
+    // The check boxes of the parameters are saved as they are ticked.
+    private void SavedToggle_Click(object sender, RoutedEventArgs e)
+    {
+        Save();
+    }
+
+    // Comparing shows the sequential and the interleaved previews side by side, and is saved.
     private void CompareCheck_Click(object sender, RoutedEventArgs e)
     {
         UpdateCompare();
+        Save();
     }
 
     private void UpdateCompare()
@@ -507,11 +545,41 @@ public sealed partial class ComputePage : Page
             return "String diameter must be above 0 and at most 100 mm.";
         if (double.IsNaN(ContrastBox.Value) || ContrastBox.Value < -100 || ContrastBox.Value > 100)
             return "Contrast must be from -100 to 100.";
+        // The name of the result: at most 256 bytes of UTF-8; an empty name is not stored (ADR 0028, point 2).
+        if (Encoding.UTF8.GetByteCount(ResultNameBox.Text) > 256)
+            return "Name of the result must be at most 256 bytes in UTF-8.";
+        if (!IsWhole(SeedBox.Value, 0, 2147483647))
+            return "Seed must be a whole number from 0 to 2147483647.";
+        // Only the chosen fill pattern and algorithm are saved, so only their values are checked.
+        string fill = FillPatternChosen();
+        if (fill == JobsEntry.HatchingPattern)
+        {
+            if (!InRange(HatchAngleBox.Value, 0, 180))
+                return "Hatching angle must be a number from 0 to 180 degrees.";
+            if (!InRange(HatchStepBox.Value, 1, 100))
+                return "Hatching step must be a number from 1 to 100 mm.";
+        }
+        if (fill == JobsEntry.PolygonalPattern && !InRange(CellSizeBox.Value, 1, 100))
+            return "Cell size must be a number from 1 to 100 mm.";
+        string algorithm = AlgorithmChosen();
+        if (algorithm == JobsEntry.LeastSquares && !InRange(LambdaBox.Value, 0, 1000))
+            return "Regularisation lambda must be a number from 0 to 1000.";
+        if (algorithm == JobsEntry.Metaheuristic && !IsWhole(IterationsBox.Value, 1, 1000000))
+            return "Iterations must be a whole number from 1 to 1000000.";
         return null;
     }
 
+    private static bool InRange(double value, double min, double max) => !double.IsNaN(value) && value >= min && value <= max;
+
     private static bool IsWhole(double value, double min, double max) =>
         !double.IsNaN(value) && value >= min && value <= max && Math.Abs(value - Math.Round(value)) < 1e-9;
+
+    // The fill pattern saved: the one chosen for solid shapes, "none" for a photograph.
+    private string FillPatternChosen() => PictureTypeRadios.SelectedIndex == 0
+        ? FillPatterns[Math.Clamp(FillPatternRadios.SelectedIndex, 0, FillPatterns.Length - 1)]
+        : JobsEntry.NoFillPattern;
+
+    private string AlgorithmChosen() => Algorithms[Math.Clamp(AlgorithmBox.SelectedIndex, 0, Algorithms.Length - 1)];
 
     private async void Save()
     {
@@ -524,16 +592,28 @@ public sealed partial class ComputePage : Page
             return;
 
         bool vector = PictureTypeRadios.SelectedIndex == 0;
+        // The spools chosen (none is an empty list); the comparison only with at least two of them (ADR 0028, point 5).
+        uint[] spools = SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(spool => spool.Id).ToArray();
+        string? resultName = ResultNameBox.Text.Length == 0 ? null : ResultNameBox.Text;
         var parameters = new ComputePathParams(
             vector ? JobsEntry.ModeVector : JobsEntry.ModePhoto,
-            Algorithms[Math.Clamp(AlgorithmBox.SelectedIndex, 0, Algorithms.Length - 1)],
-            vector ? FillPatterns[Math.Clamp(FillPatternRadios.SelectedIndex, 0, FillPatterns.Length - 1)]
-                   : JobsEntry.NoFillPattern,
+            AlgorithmChosen(),
+            FillPatternChosen(),
             MaxLengthBox.Value, ErrorThresholdBox.Value,
             double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value),
             (int)Math.Round(LinesBox.Value), TransparencyBox.Value, StringDiameterBox.Value, ContrastBox.Value,
             Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
-            Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], _strategy);
+            Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], _strategy,
+            SelectedFrame?.Id, SelectedLayout?.Info.Id, SelectedImage?.Id, spools, resultName,
+            new HatchingParams(HatchAngleBox.Value, HatchStepBox.Value),
+            new PolygonalParams(
+                PolygonShapes[Math.Clamp(PolygonShapeBox.SelectedIndex, 0, PolygonShapes.Length - 1)], CellSizeBox.Value),
+            new LeastSquaresParams(LambdaBox.Value, NonNegativeCheck.IsChecked == true),
+            new MetaheuristicParams(
+                Variants[Math.Clamp(MetaheuristicVariantRadios.SelectedIndex, 0, Variants.Length - 1)],
+                (int)Math.Round(IterationsBox.Value)),
+            (uint)Math.Round(SeedBox.Value),
+            CompareCheck.IsChecked == true && spools.Length >= 2);
 
         (SessionResult result, string? refused) = await JobsEntry.SetComputePathAsync(Session, parameters);
         if (!result.Succeeded && !result.Cancelled)
