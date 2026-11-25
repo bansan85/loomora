@@ -26,7 +26,7 @@
 
 **Purpose**: settle the three unknowns of Triangle (research R15), draft the three ADRs and the schema edit, and get the owner's acceptance of all of them before any code. Nothing in Phase 2 starts before T001 to T010 are done.
 
-- [ ] T001 Pin the SHA-256 of `http://www.netlib.org/voronoi/triangle.zip` and add its `FetchContent` declaration (`URL_HASH SHA256=<pinned>`) to `core/CMakeLists.txt`. Triangle is never copied into the repository (research R15).
+- [X] T001 Pin the SHA-256 of `http://www.netlib.org/voronoi/triangle.zip` and add its `FetchContent` declaration (`URL_HASH SHA256=<pinned>`) to `core/CMakeLists.txt`. Triangle is never copied into the repository (research R15).
 - [ ] T002 [P] Read Triangle's C source from the downloaded archive: find the user criterion that decides refinement by a size function (`-u`; the name must be verified) and the default minimum angle of its `-q` option (20° is expected, research R8). Record the name, the signature and the angle in `specs/005-nail-generation/research.md` (R15).
 - [ ] T003 [P] List every `exit()`, `printf`, `fprintf` and `abort` path of Triangle's source. Define in `specs/005-nail-generation/research.md` (R15) the input checks of the wrapper that keep those paths unreachable, without editing the source (risk 2).
 - [ ] T004 Build Triangle as C inside the backend target in `core/CMakeLists.txt`, with the project's warning flags and the C standard set on that target only. Record the warnings in `specs/005-nail-generation/research.md` (R15). Depends on T001.

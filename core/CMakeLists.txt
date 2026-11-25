@@ -37,6 +37,31 @@ if(NOT LOOMORA_RAPIDJSON_DIR)
   set(LOOMORA_RAPIDJSON_DIR "${PROJECT_SOURCE_DIR}/third_party/rapidjson/include")
 endif()
 
+# Triangle 1.6 (Jonathan Richard Shewchuk; spec 005, research R15): the Delaunay refinement of the
+# placement (core/src/placement/delaunay_refine.cpp). The archive is downloaded at configure time from
+# netlib and checked against its pinned SHA-256 (a mismatch stops the configure); it is never stored in
+# the repository. Its C sources are compiled unmodified by the C static library loomora_triangle, which
+# sets its own C standard: the C++11 target property of libloomora never applies to it.
+if(POLICY CMP0135)
+  cmake_policy(SET CMP0135 NEW)
+endif()
+include(FetchContent)
+FetchContent_Declare(triangle
+  URL "http://www.netlib.org/voronoi/triangle.zip"
+  URL_HASH SHA256=1766327add038495fa3499e9b7cc642179229750f7201b94f8e1b7bee76f8480)
+FetchContent_MakeAvailable(triangle)  # no CMakeLists.txt in the archive: only downloaded and extracted
+add_library(loomora_triangle STATIC "${triangle_SOURCE_DIR}/triangle.c")
+target_include_directories(loomora_triangle SYSTEM PUBLIC "${triangle_SOURCE_DIR}")
+# TRILIBRARY: triangulate() is the entry point, no main(). ANSI_DECLARATORS: prototypes. NO_TIMER: no
+# <sys/time.h>. SINGLE stays undefined: REAL is double (research R4). Default triunsuitable() for now;
+# the wrapper will define EXTERNAL_TEST and its own size criterion (research R15).
+target_compile_definitions(loomora_triangle PRIVATE TRILIBRARY ANSI_DECLARATORS NO_TIMER)
+set_target_properties(loomora_triangle PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF
+                                                  POSITION_INDEPENDENT_CODE ON)
+if(NOT MSVC OR CMAKE_C_COMPILER_ID STREQUAL "Clang")
+  target_compile_options(loomora_triangle PRIVATE -Wall -Wextra -pedantic -ffp-contract=off)
+endif()
+
 # Fuzz targets (core/fuzz, libFuzzer; Clang only): OFF by default.
 option(LOOMORA_BUILD_FUZZ "Build the fuzz targets of core/fuzz (Clang with libFuzzer)" OFF)
 
@@ -64,7 +89,7 @@ endif()
 target_include_directories(loomora PUBLIC include)
 target_include_directories(loomora PRIVATE src)
 target_include_directories(loomora SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
-target_link_libraries(loomora PRIVATE loomora_zlib)
+target_link_libraries(loomora PRIVATE loomora_zlib loomora_triangle)
 set_target_properties(loomora PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
                                          CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -79,7 +104,7 @@ if(LOOMORA_BUILD_SHARED)
   target_include_directories(loomora_shared PUBLIC include)
   target_include_directories(loomora_shared PRIVATE src)
   target_include_directories(loomora_shared SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
-  target_link_libraries(loomora_shared PRIVATE loomora_zlib)
+  target_link_libraries(loomora_shared PRIVATE loomora_zlib loomora_triangle)
   target_compile_definitions(loomora_shared PRIVATE LOOMORA_BUILD_SHARED_LIB)
   target_compile_definitions(loomora_shared INTERFACE LOOMORA_USE_DLL)
   set_target_properties(loomora_shared PROPERTIES
