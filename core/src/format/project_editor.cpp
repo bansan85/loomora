@@ -17,7 +17,8 @@ namespace format {
 
 namespace {
 
-const std::uint32_t kNoMoreIds = 0xFFFFFFFFu;
+// The largest identifier: every identifier is 32-bit, and the counter of the next one is 64-bit.
+const std::uint64_t kMaxIdentifier = 0xFFFFFFFFull;
 
 std::string dec(std::uint64_t value) {
     char buf[24];
@@ -61,11 +62,12 @@ void require_utf8(const std::string &text, const char *what) {
     }
 }
 
-// The next identifier of a kind, without taking it (the counter moves once the item is staged).
-std::uint32_t peek_id(std::uint32_t counter, const char *what) {
-    if (counter == 0 || counter == kNoMoreIds)
+// The next identifier of a kind, without taking it (the counter moves once the item is staged). A
+// counter above the largest identifier means that every identifier of the kind is taken.
+std::uint32_t peek_id(std::uint64_t counter, const char *what) {
+    if (counter == 0 || counter > kMaxIdentifier)
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, std::string("no identifier left for a ") + what);
-    return counter;
+    return static_cast<std::uint32_t>(counter);
 }
 
 std::vector<std::uint8_t> clean_thumbnail(const ByteSpan &thumb, ItemKind kind, std::uint32_t id,
@@ -182,11 +184,15 @@ void encode_mesh(const MeshInput &m, std::vector<std::uint8_t> &out, const std::
     out = sink.take();
 }
 
-// Checks a frame that may still wait for its mesh (surface mesh before frame_set_mesh).
+// Checks a frame that may still wait for its mesh (surface mesh before frame_set_mesh). The waiting mesh
+// is checked when it is given (encode_mesh); here it stands for the smallest mesh the rules allow.
 void check_staged_frame(const model::Frame &f, const std::string &entry) {
     model::Frame copy = f;
-    if (copy.kind == model::kFrame3D && copy.surface == model::kSurfaceMesh && !copy.has_mesh)
+    if (copy.kind == model::kFrame3D && copy.surface == model::kSurfaceMesh && !copy.has_mesh) {
         copy.has_mesh = true;
+        copy.mesh.vertices = 3;
+        copy.mesh.triangles = 1;
+    }
     Report report;
     model::check_frame(copy, entry, report);
     throw_if_errors(report);
@@ -893,9 +899,12 @@ void ProjectEditor::replace_frame_json(std::uint32_t id, const std::string &json
         invalid_item("edit.immutable", entry, kItemFrame, id,
                      "the kind of a frame cannot change: remove the frame and add another");
     // What the editor owns of the mesh description stays; the optional description (watertight,
-    // manifold, source, construction) is the caller's when it is given.
+    // manifold, source, construction) is the caller's when it is given. A description given for a frame
+    // without a mesh is refused: frame_set_mesh gives the mesh.
     const model::MeshInfo extras = nf.mesh;
     const bool given = nf.has_mesh;
+    if (given && !old.has_mesh)
+        invalid_item("schema.value", entry, kItemFrame, id, "the frame has no mesh yet: use frame_set_mesh");
     nf.has_mesh = old.has_mesh;
     nf.mesh = old.mesh;
     if (given && old.has_mesh) {

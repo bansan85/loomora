@@ -283,6 +283,8 @@ TEST_CASE("model: surface, body and mesh follow the frame kind", "[model]") {
     CHECK(check(f) == "schema.value");
     f = frame2d();
     f.has_mesh = true;
+    f.mesh.vertices = 8; // a valid mesh: only the kind is wrong (ADR 0030: at least 3 vertices and 1 triangle)
+    f.mesh.triangles = 12;
     CHECK(check(f) == "schema.value");
     f = frame2d();
     f.body = kBodySolid;
