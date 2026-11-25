@@ -40,7 +40,7 @@ bool parse_number(const std::string &s, std::size_t from, std::size_t to, std::u
     return true;
 }
 
-void check_order(const std::vector<std::uint32_t> &order, std::uint64_t count, std::uint32_t next_id,
+void check_order(const std::vector<std::uint32_t> &order, std::uint64_t count, std::uint64_t next_id,
                  const char *kind, Report &report) {
     const std::string k(kind);
     if (count != order.size())
@@ -105,6 +105,14 @@ void check_manifest(const Manifest &m, Report &report) {
         add_value_error(report, kEntry, kItemNone, 0, "modified_at must be an ISO 8601 UTC time");
     if (m.profile == kProfileLight && m.editable)
         add_value_error(report, kEntry, kItemNone, 0, "a light project is not editable");
+
+    const std::uint64_t nexts[5] = {m.next_id.frame, m.next_id.layout, m.next_id.image, m.next_id.spool,
+                                    m.next_id.result};
+    const char *const kinds[5] = {"frame", "layout", "image", "spool", "result"};
+    for (int k = 0; k < 5; ++k)
+        if (nexts[k] < kNextIdMin || nexts[k] > kNextIdMax)
+            add_value_error(report, kEntry, kItemNone, 0,
+                            "next_id." + std::string(kinds[k]) + " must be from 1 to 4294967296");
 
     check_order(m.order.frames, m.counts.frames, m.next_id.frame, "frames", report);
     check_order(m.order.layouts, m.counts.layouts, m.next_id.layout, "layouts", report);

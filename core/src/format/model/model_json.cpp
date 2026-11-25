@@ -114,11 +114,11 @@ void parse_manifest(const Value &root, Manifest &m, const std::string &entry) {
     }
     {
         const Fields n = f.object("next_id");
-        m.next_id.frame = n.u32("frame");
-        m.next_id.layout = n.u32("layout");
-        m.next_id.image = n.u32("image");
-        m.next_id.spool = n.u32("spool");
-        m.next_id.result = n.u32("result");
+        m.next_id.frame = n.u64("frame");
+        m.next_id.layout = n.u64("layout");
+        m.next_id.image = n.u64("image");
+        m.next_id.spool = n.u64("spool");
+        m.next_id.result = n.u64("result");
     }
     {
         const Fields o = f.object("order");
