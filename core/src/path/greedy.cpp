@@ -1,8 +1,425 @@
 // Path computation, greedy search (spec 006): see greedy.hpp.
+//
+// Exact lazy greedy (research D7) over the states (nail, rotation). Each visited state keeps a max-heap of its
+// admissible candidates keyed by an upper bound of their gain. The gain of a segment never grows while the residual
+// is updated (every covered residual only decreases, and the gain is increasing in the residual), so a stored key
+// stays an upper bound. The top of a heap is re-evaluated on the current residual and accepted when it still beats
+// the next key in the tie order (larger gain, then smaller nail index, then clockwise): that is the argmax of the
+// full scan. Candidates that do not fit the string budget are set aside for the selection and put back afterwards.
+//
+// The string length follows research D5 and the generator tools/gen_path_vectors.py: the tangent is computed here in
+// double with the effective radius R + e / 2 (the geometry module keeps the rounded length only), and each step adds
+// the rounded sum of the arc around the current nail and of the unrounded tangent length.
 #include "path/greedy.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
 
 namespace loomora {
 namespace path {
+
+namespace {
+
+const double kTwoPi = 6.283185307179586;
+
+// Rounds half away from zero (research D3).
+std::int64_t round_half_away(double value) {
+    const double whole = value < 0.0 ? -std::floor(-value + 0.5) : std::floor(value + 0.5);
+    return static_cast<std::int64_t>(whole);
+}
+
+// Floor of n / d for d > 0, also for negative n.
+std::int64_t floor_div(std::int64_t n, std::int64_t d) {
+    return n >= 0 ? n / d : -((-n + d - 1) / d);
+}
+
+// The product of two unsigned 64-bit integers as a high and a low word (C++11 has no 128-bit integer).
+struct Wide {
+    std::uint64_t hi;
+    std::uint64_t lo;
+};
+
+Wide multiply(std::uint64_t a, std::uint64_t b) {
+    const std::uint64_t low32 = 0xffffffffu;
+    const std::uint64_t a0 = a & low32, a1 = a >> 32;
+    const std::uint64_t b0 = b & low32, b1 = b >> 32;
+    const std::uint64_t p00 = a0 * b0, p01 = a0 * b1, p10 = a1 * b0, p11 = a1 * b1;
+    const std::uint64_t mid = (p00 >> 32) + (p01 & low32) + (p10 & low32);
+    Wide w;
+    w.lo = (mid << 32) | (p00 & low32);
+    w.hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+    return w;
+}
+
+bool at_most(const Wide &x, const Wide &y) { return x.hi < y.hi || (x.hi == y.hi && x.lo <= y.lo); }
+
+// True when the centre (cx, cy) lies within e / 2 of the segment a-b (research D4). The four coordinates are doubled
+// (2 x the centre, 2 x the points), so the centre of a pixel is a whole number; the test then reads "distance of the
+// doubled points <= e", exact in integers.
+bool covers(std::int64_t cx, std::int64_t cy, std::int64_t ax, std::int64_t ay, std::int64_t bx, std::int64_t by,
+            std::int64_t e) {
+    const std::int64_t dx = bx - ax, dy = by - ay;
+    const std::int64_t px = cx - ax, py = cy - ay;
+    const std::int64_t dot = px * dx + py * dy;
+    const std::int64_t len2 = dx * dx + dy * dy;
+    const std::int64_t e2 = e * e;
+    if (dot <= 0)
+        return px * px + py * py <= e2;
+    if (dot >= len2) {
+        const std::int64_t qx = cx - bx, qy = cy - by;
+        return qx * qx + qy * qy <= e2;
+    }
+    const std::int64_t cross = px * dy - py * dx;
+    const std::uint64_t mag = static_cast<std::uint64_t>(cross < 0 ? -cross : cross);
+    return at_most(multiply(mag, mag), multiply(static_cast<std::uint64_t>(e2), static_cast<std::uint64_t>(len2)));
+}
+
+// The tangent from one effective circle to the next (research D5), in double: the unit normal m at the departure
+// nail and the unrounded tangent length. rho is -1 for clockwise and +1 for counter-clockwise. The arrival normal is
+// m for an external tangent (equal rotations) and -m for an internal one.
+struct TangentPair {
+    double mx;
+    double my;
+    double length;
+};
+
+bool tangent_pair(const NailGeometry &from, Rotation rf, const NailGeometry &to, Rotation rt, double half_e,
+                  TangentPair &out) {
+    const double ri = static_cast<double>(from.radius) + half_e;
+    const double rj = static_cast<double>(to.radius) + half_e;
+    const double dx = static_cast<double>(to.centre.x - from.centre.x);
+    const double dy = static_cast<double>(to.centre.y - from.centre.y);
+    const double dist2 = dx * dx + dy * dy;
+    const double dist = std::sqrt(dist2);
+    const bool external = rf == rt;
+    const double span = external ? ri - rj : ri + rj;
+    const double len2 = dist2 - span * span;
+    if (!(len2 > 0.0) || !(dist > 0.0))
+        return false;
+    const double rho = rf == kClockwise ? -1.0 : 1.0;
+    const double ux = dx / dist, uy = dy / dist;
+    const double a = span / dist;
+    const double b = -rho * std::sqrt(std::max(0.0, 1.0 - a * a));
+    out.mx = a * ux + b * (-uy);
+    out.my = a * uy + b * ux;
+    out.length = std::sqrt(len2);
+    return true;
+}
+
+// A candidate segment from the state that owns it, with its geometry. The gain is an upper bound of the gain on the
+// current residual (exact right after an evaluation).
+struct Candidate {
+    std::int64_t gain;
+    std::size_t nail;       // arrival nail
+    Rotation rotation;      // arrival rotation
+    Point leave;            // rounded departure point, on the owning nail
+    Point arrive;           // rounded arrival point
+    double length;          // unrounded tangent length, micrometres
+    double leave_angle;     // angle of the departure normal
+    double arrive_angle;    // angle of the arrival normal
+};
+
+// a < b when a has the lower priority: the top of a heap is the best candidate (larger gain, then smaller nail index,
+// then clockwise), research D7.
+struct LowerPriority {
+    bool operator()(const Candidate &a, const Candidate &b) const {
+        if (a.gain != b.gain)
+            return a.gain < b.gain;
+        if (a.nail != b.nail)
+            return a.nail > b.nail;
+        return a.rotation > b.rotation;
+    }
+};
+
+class Search {
+public:
+    explicit Search(const GreedyInput &input);
+    GreedyResult run(std::size_t max_lines, GreedyCallback callback, void *user);
+
+private:
+    void build(std::size_t state);
+    bool make_candidate(std::size_t i, Rotation ri, std::size_t j, Rotation rj, Candidate &out) const;
+    void visit(const Candidate &c, bool apply, std::int64_t &count, std::int64_t &sum);
+    std::int64_t gain_of(const Candidate &c);
+    std::int64_t step_length(const Candidate &c) const;
+    bool select(std::size_t state, Candidate &best, bool &positive);
+    double half_e() const { return static_cast<double>(e_) / 2.0; }
+
+    const GreedyInput &in_;
+    std::size_t nails_;
+    std::int64_t width_;
+    std::int64_t height_;
+    std::int64_t pixel_;
+    std::int64_t origin_x_;
+    std::int64_t origin_y_;
+    std::int64_t e_;
+    std::int64_t alpha_;
+    std::vector<std::int64_t> residual_;
+    std::vector<std::uint8_t> mask_;
+    std::vector<std::vector<Candidate> > heaps_;
+    std::vector<char> built_;
+    std::int64_t energy0_;
+
+    // The state of the string: the current nail and rotation, the arrival normal angle of the last segment, the
+    // length drawn so far (micrometres, whole).
+    std::size_t cur_;
+    Rotation cur_rot_;
+    bool arrived_;
+    double arrival_angle_;
+    std::int64_t length_;
+};
+
+Search::Search(const GreedyInput &input)
+    : in_(input),
+      nails_(input.nails.size()),
+      width_(input.canvas.width),
+      height_(input.canvas.height),
+      pixel_(input.canvas.pixel_um),
+      origin_x_(input.canvas.origin_x),
+      origin_y_(input.canvas.origin_y),
+      e_(input.string_diameter),
+      alpha_(input.transparency),
+      residual_(input.canvas.residual),
+      mask_(input.canvas.mask),
+      heaps_(2 * input.nails.size()),
+      built_(2 * input.nails.size(), static_cast<char>(0)),
+      energy0_(0),
+      cur_(input.start_nail),
+      cur_rot_(kClockwise),
+      arrived_(false),
+      arrival_angle_(0.0),
+      length_(0) {
+    for (std::size_t p = 0; p < residual_.size(); ++p) {
+        if (mask_[p])
+            energy0_ += residual_[p] * residual_[p];
+    }
+}
+
+// Builds the heap of a state from the admissible candidates with a positive gain on the current residual. A later
+// residual can only lower these gains, so the keys stay upper bounds.
+void Search::build(std::size_t state) {
+    built_[state] = static_cast<char>(1);
+    if (in_.admissibility == nullptr)
+        return;
+    const std::size_t i = state / 2;
+    const Rotation ri = static_cast<Rotation>(state % 2);
+    std::vector<Candidate> &heap = heaps_[state];
+    for (std::size_t j = 0; j < nails_; ++j) {
+        if (j == i)
+            continue;
+        for (int r = 0; r < 2; ++r) {
+            const Rotation rj = static_cast<Rotation>(r);
+            if (!in_.admissibility->admissible(i, ri, j, rj))
+                continue;
+            Candidate c = Candidate();
+            if (!make_candidate(i, ri, j, rj, c))
+                continue;
+            c.gain = gain_of(c);
+            if (c.gain > 0)
+                heap.push_back(c);
+        }
+    }
+    std::make_heap(heap.begin(), heap.end(), LowerPriority());
+}
+
+bool Search::make_candidate(std::size_t i, Rotation ri, std::size_t j, Rotation rj, Candidate &out) const {
+    const double he = half_e();
+    TangentPair tp;
+    if (!tangent_pair(in_.nails[i], ri, in_.nails[j], rj, he, tp))
+        return false;
+    const double sign = ri == rj ? 1.0 : -1.0;
+    const double r_i = static_cast<double>(in_.nails[i].radius) + he;
+    const double r_j = static_cast<double>(in_.nails[j].radius) + he;
+    const double cix = static_cast<double>(in_.nails[i].centre.x), ciy = static_cast<double>(in_.nails[i].centre.y);
+    const double cjx = static_cast<double>(in_.nails[j].centre.x), cjy = static_cast<double>(in_.nails[j].centre.y);
+    out.nail = j;
+    out.rotation = rj;
+    out.leave.x = round_half_away(cix + r_i * tp.mx);
+    out.leave.y = round_half_away(ciy + r_i * tp.my);
+    out.arrive.x = round_half_away(cjx + r_j * (sign * tp.mx));
+    out.arrive.y = round_half_away(cjy + r_j * (sign * tp.my));
+    out.length = tp.length;
+    out.leave_angle = std::atan2(tp.my, tp.mx);
+    out.arrive_angle = std::atan2(sign * tp.my, sign * tp.mx);
+    return true;
+}
+
+// Visits the masked pixels whose centre lies within e / 2 of the segment of c (research D4). With apply false the
+// count and the sum of their residuals are returned; with apply true the transparency is subtracted from each.
+void Search::visit(const Candidate &c, bool apply, std::int64_t &count, std::int64_t &sum) {
+    const std::int64_t lo_x = std::min(c.leave.x, c.arrive.x) - e_;
+    const std::int64_t hi_x = std::max(c.leave.x, c.arrive.x) + e_;
+    const std::int64_t lo_y = std::min(c.leave.y, c.arrive.y) - e_;
+    const std::int64_t hi_y = std::max(c.leave.y, c.arrive.y) + e_;
+    const std::int64_t x0 = std::max<std::int64_t>(0, floor_div(lo_x - origin_x_, pixel_) - 1);
+    const std::int64_t x1 = std::min<std::int64_t>(width_ - 1, floor_div(hi_x - origin_x_, pixel_) + 1);
+    const std::int64_t y0 = std::max<std::int64_t>(0, floor_div(lo_y - origin_y_, pixel_) - 1);
+    const std::int64_t y1 = std::min<std::int64_t>(height_ - 1, floor_div(hi_y - origin_y_, pixel_) + 1);
+    count = 0;
+    sum = 0;
+    for (std::int64_t iy = y0; iy <= y1; ++iy) {
+        const std::int64_t cy = 2 * origin_y_ + (2 * iy + 1) * pixel_;
+        for (std::int64_t ix = x0; ix <= x1; ++ix) {
+            const std::size_t idx = static_cast<std::size_t>(iy * width_ + ix);
+            if (!mask_[idx])
+                continue;
+            const std::int64_t cx = 2 * origin_x_ + (2 * ix + 1) * pixel_;
+            if (!covers(cx, cy, 2 * c.leave.x, 2 * c.leave.y, 2 * c.arrive.x, 2 * c.arrive.y, e_))
+                continue;
+            if (apply) {
+                residual_[idx] -= alpha_;
+            } else {
+                ++count;
+                sum += residual_[idx];
+            }
+        }
+    }
+}
+
+// Gain of the candidate on the current residual: sum of c (2 r - c) over the covered masked pixels, c being the
+// transparency (research D1, D4), in Q32.
+std::int64_t Search::gain_of(const Candidate &c) {
+    std::int64_t count = 0, sum = 0;
+    visit(c, false, count, sum);
+    return alpha_ * (2 * sum - count * alpha_);
+}
+
+// Length of the step to the candidate from the current state (research D5): the arc around the current nail from the
+// arrival point to the departure point, in the current rotation, then the tangent. Rounded to whole micrometres.
+std::int64_t Search::step_length(const Candidate &c) const {
+    double arc = 0.0;
+    if (arrived_) {
+        const double direction = cur_rot_ == kClockwise ? -1.0 : 1.0;
+        double sweep = std::fmod(direction * (c.leave_angle - arrival_angle_), kTwoPi);
+        if (sweep < 0.0)
+            sweep += kTwoPi;
+        if (sweep > kTwoPi - 1e-9)
+            sweep = 0.0;
+        arc = (static_cast<double>(in_.nails[cur_].radius) + half_e()) * sweep;
+    }
+    return round_half_away(arc + c.length);
+}
+
+// Finds the best candidate of the state that fits the string budget. `positive` tells whether the state has a
+// candidate with a gain above zero, fitting or not. The chosen candidate is removed from the heap; the caller puts it
+// back.
+bool Search::select(std::size_t state, Candidate &best, bool &positive) {
+    std::vector<Candidate> &heap = heaps_[state];
+    std::vector<Candidate> aside;
+    bool found = false;
+    while (!heap.empty()) {
+        std::pop_heap(heap.begin(), heap.end(), LowerPriority());
+        Candidate top = heap.back();
+        heap.pop_back();
+        top.gain = gain_of(top);
+        if (top.gain <= 0)
+            continue;
+        if (!heap.empty() && LowerPriority()(top, heap.front())) {
+            heap.push_back(top);
+            std::push_heap(heap.begin(), heap.end(), LowerPriority());
+            continue;
+        }
+        if (length_ + step_length(top) <= in_.max_length) {
+            best = top;
+            found = true;
+            break;
+        }
+        aside.push_back(top);
+    }
+    positive = found || !aside.empty();
+    for (std::size_t k = 0; k < aside.size(); ++k) {
+        heap.push_back(aside[k]);
+        std::push_heap(heap.begin(), heap.end(), LowerPriority());
+    }
+    return found;
+}
+
+// The lines of the run. Stop conditions in the order of data-model.md: line limit, length limit, error threshold,
+// no candidate with a positive gain (no_improvement), no candidate fitting the budget (length_limit), then the
+// callback (user). The callback is called after each drawn line.
+GreedyResult Search::run(std::size_t max_lines, GreedyCallback callback, void *user) {
+    GreedyResult result;
+    GreedyStep start;
+    start.kind = kStepStart;
+    start.nail = cur_;
+    start.winding = kClockwise;
+    result.steps.push_back(start);
+
+    std::int64_t energy = energy0_;
+    std::size_t lines = 0;
+    bool cancelled = false;
+    StopReason stop = kStopNone;
+    for (;;) {
+        if (lines >= max_lines) {
+            stop = kStopLineLimit;
+            break;
+        }
+        if (length_ >= in_.max_length) {
+            stop = kStopLengthLimit;
+            break;
+        }
+        if (energy0_ > 0 && 100.0 * std::sqrt(static_cast<double>(energy) / static_cast<double>(energy0_)) <
+                                in_.error_threshold_percent) {
+            stop = kStopErrorThreshold;
+            break;
+        }
+
+        const std::size_t state = 2 * cur_ + static_cast<std::size_t>(cur_rot_);
+        if (!built_[state])
+            build(state);
+        Candidate best = Candidate();
+        bool positive = false;
+        if (!select(state, best, positive)) {
+            stop = positive ? kStopLengthLimit : kStopNoImprovement;
+            break;
+        }
+        if (cancelled) {
+            stop = kStopUser;
+            break;
+        }
+
+        // Draw the line: the length, the error (E - gain, exact), the residual, the new state. The candidate stays in
+        // the heap of its state, with its gain before the update as an upper bound.
+        const std::int64_t step = step_length(best);
+        std::int64_t count = 0, sum = 0;
+        visit(best, true, count, sum);
+        energy -= best.gain;
+        length_ += step;
+        ++lines;
+        heaps_[state].push_back(best);
+        std::push_heap(heaps_[state].begin(), heaps_[state].end(), LowerPriority());
+        cur_ = best.nail;
+        cur_rot_ = best.rotation;
+        arrived_ = true;
+        arrival_angle_ = best.arrive_angle;
+
+        GreedyStep record;
+        record.kind = kStepSegment;
+        record.nail = best.nail;
+        record.winding = best.rotation;
+        result.steps.push_back(record);
+
+        if (callback != nullptr && callback(user, lines, max_lines) != 0)
+            cancelled = true;
+    }
+
+    result.stop = stop;
+    result.lines = lines;
+    result.length_um = static_cast<double>(length_);
+    result.error_percent =
+        energy0_ > 0 ? 100.0 * std::sqrt(static_cast<double>(energy) / static_cast<double>(energy0_)) : 0.0;
+    return result;
+}
+
+} // namespace
+
+GreedyResult run_greedy(const GreedyInput &input, std::size_t max_lines, GreedyCallback callback, void *user) {
+    Search search(input);
+    return search.run(max_lines, callback, user);
+}
 
 } // namespace path
 } // namespace loomora
