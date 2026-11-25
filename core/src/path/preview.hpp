@@ -1,7 +1,7 @@
 // Path computation, preview (spec 006, FR-008, research D4, D10): the RGBA8 drawing of the string on white, in
 // the spool colour, with the longer side at most max_side pixels, rasterised with integer lines. The input is
-// the minimal set the drawing needs (the nail of each step and the frame box), so the drawing does not depend on
-// the job (T051).
+// the minimal set the drawing needs (the nail and the rotation of each step, the string diameter and the frame
+// box), so the drawing does not depend on the job (T051).
 #ifndef LOOMORA_PATH_PREVIEW_HPP
 #define LOOMORA_PATH_PREVIEW_HPP
 
@@ -9,20 +9,32 @@
 #include <cstdint>
 #include <vector>
 
+#include "path/geometry.hpp"
+
 namespace loomora {
 namespace path {
 
-// A nail position in millimetres: the frame centre is the origin, X to the right, Y up (requirements §4).
+// A nail in millimetres: the frame centre is the origin, X to the right, Y up (requirements §4). The radius is half
+// the nail diameter.
 struct PreviewPoint {
     double x;
     double y;
+    double radius;
 };
 
-// What the preview draws. The string joins consecutive steps: `visits` holds the nail of each step in order
-// (visits[0] is the start). The frame bounding box fills the drawing; `alpha` is the coverage of one layer of
-// string (the page transparency, research D4), 0 to 1.
+// One step of the string: the nail, and the rotation of the string on it (geometry.hpp).
+struct PreviewVisit {
+    PreviewPoint nail;
+    Rotation rotation;
+};
+
+// What the preview draws. The string joins consecutive steps: between two of them it is the tangent of their nail
+// circles (radius nail radius + string_diameter_mm / 2), on the side given by the rotation of each step. `visits`
+// holds the steps in order (visits[0] is the start). The frame bounding box fills the drawing; `alpha` is the
+// coverage of one layer of string (the page transparency, research D4), 0 to 1.
 struct PreviewInput {
-    std::vector<PreviewPoint> visits;
+    std::vector<PreviewVisit> visits;
+    double string_diameter_mm;
     double half_width_mm;
     double half_height_mm;
     std::uint8_t spool_rgb[3];
@@ -37,8 +49,8 @@ struct PreviewImage {
 };
 
 // The drawing with its longer side equal to max_side pixels (at least 1; a zero is taken as 1) and the other side
-// rounded. A pixel crossed by k chords takes k layers of string: the channel is 255 - (1 - (1 - alpha)^k) (255 -
-// spool), rounded half up, so one layer of #101010 at alpha 0.6 gives 112. Pixels no chord crosses are white.
+// rounded. A pixel crossed by k string segments takes k layers of string: the channel is 255 - (1 - (1 - alpha)^k)
+// (255 - spool), rounded half up, so one layer of #101010 at alpha 0.6 gives 112. Pixels no segment crosses are white.
 PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side);
 
 } // namespace path

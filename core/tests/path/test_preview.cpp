@@ -1,13 +1,16 @@
 // Path computation, preview and thumbnail (spec 006, T048, FR-008; research D10, D11; contracts/c-api-path.md).
-// Public C API (loomora_path.h) only, plus zlib (third_party/zlib) to inflate the thumbnail's IDAT.
+// Public C API (loomora_path.h) only, plus zlib (third_party/zlib) to inflate the thumbnail's IDAT, and the preview
+// header for the one case that needs a finer drawing than the page preview (the side of a segment).
 // Expected values are derived from the contract and the reference fixture, not from the implementation:
 //   - the frame is a 500 mm circle; its bounding box is the canvas, the frame origin is the centre, X to the
 //     right, Y up (requirements §4, research D2), so the top row of a w x h drawing is Y = +250 mm;
-//   - the nails are on a 240 mm circle at angles 2 pi i / N (fixture, N = 24); the string joins consecutive steps;
+//   - the nails are on a 240 mm circle at angles 2 pi i / N (fixture, N = 24), 2 mm in diameter; the string between
+//     consecutive steps is the tangent of their nail circles of radius 1 mm + 0.1 mm (half the 0.2 mm string), on
+//     the side of each rotation (research D5), not the chord between the nail centres;
 //   - the drawing is on white (alpha 255 everywhere); the spool is #101010 with opacity 0.6 (fixture), so one
 //     layer of string gives 255 - 0.6 * (255 - 16) = 111.6, i.e. about 112 (a tolerance of 2 covers the rounding),
 //     and no painted pixel is darker than the spool colour (16) or lighter than one layer;
-//   - a pixel farther than 3 px from both chords is white; each chord has a painted pixel near its middle;
+//   - a pixel farther than 3 px from every segment is white; each segment has a painted pixel near its middle;
 //   - a three-step drawing at 256 px is a nearly empty image: its PNG is far below 64 KiB, so its width is 256.
 // Fails until the preview (T052) and the C API (T053) exist. The tolerances are in pixels and documented below.
 #include <catch2/catch.hpp>
@@ -24,6 +27,7 @@
 
 #include "../../include/loomora.h"
 #include "fixtures/reference_project.hpp"
+#include "path/preview.hpp"
 
 #ifndef LOOMORA_PATH_TEST_PROJECT
 #define LOOMORA_PATH_TEST_PROJECT "path-preview.loomora"
@@ -37,8 +41,9 @@ const std::uint32_t kThreeSteps = 2;   // start + two segments
 const std::uint32_t kDenseLines = 3000; // the default line count: a dense drawing
 const std::uint64_t kAvailableBytes = 512ull * 1024ull * 1024ull;
 const double kFramePx = 500.0;         // bounding box of the frame in millimetres
-const double kNearPx = 3.0;            // a pixel farther than this from both chords is white
-const double kMidPx = 1.5;             // a painted pixel this close to a chord's middle shows the chord
+const double kNearPx = 3.0;            // a pixel farther than this from every segment is white
+const double kMidPx = 1.5;             // a painted pixel this close to a segment's middle shows the segment
+const double kReachMm = 1.1;           // nail radius (1 mm) plus half the string diameter (0.1 mm)
 const int kSpoolGrey = 16;             // #101010
 const int kOneLayer = 112;             // 255 - 0.6 * (255 - 16) = 111.6, rounded; tolerance 2
 
@@ -47,7 +52,7 @@ struct Pt {
     double y;
 };
 
-struct Chord {
+struct Segment {
     Pt a;
     Pt b;
 };
@@ -81,16 +86,39 @@ double distance_to_segment(Pt p, Pt a, Pt b) {
     return std::sqrt(qx * qx + qy * qy);
 }
 
-// The chords of a sequence of steps, in millimetres: one per pair of consecutive steps.
-std::vector<Chord> chords_of(const std::vector<loomora_step> &steps, std::uint32_t nail_count) {
-    std::vector<Chord> chords;
+// The string from nail c1 (rotation rot1) to nail c2 (rotation rot2) in millimetres, both nails of radius kReachMm
+// (research D5). The normal m of the tangent line at c1 satisfies m . u = s / d, with s = 0 for equal rotations
+// (external tangent: the string reaches c2 at c2 + kReachMm m) and s = 2 kReachMm otherwise (internal tangent: at
+// c2 - kReachMm m). The sign of h is + for a clockwise departure (rotation 0) and - for a counter-clockwise one.
+Segment tangent_mm(Pt c1, unsigned rot1, Pt c2, unsigned rot2) {
+    const double dx = c2.x - c1.x;
+    const double dy = c2.y - c1.y;
+    const double d = std::sqrt(dx * dx + dy * dy);
+    const bool external = rot1 == rot2;
+    const double s = external ? 0.0 : 2.0 * kReachMm;
+    const double h = (rot1 == 0 ? 1.0 : -1.0) * std::sqrt(d * d - s * s) / d;
+    const double ux = dx / d;
+    const double uy = dy / d;
+    const double k = s / d;
+    const double mx = k * ux - h * uy;
+    const double my = k * uy + h * ux;
+    const double sign = external ? 1.0 : -1.0;
+    Segment out;
+    out.a.x = c1.x + kReachMm * mx;
+    out.a.y = c1.y + kReachMm * my;
+    out.b.x = c2.x + sign * kReachMm * mx;
+    out.b.y = c2.y + sign * kReachMm * my;
+    return out;
+}
+
+// The string of a sequence of steps, in millimetres: one tangent segment per pair of consecutive steps.
+std::vector<Segment> segments_of(const std::vector<loomora_step> &steps, std::uint32_t nail_count) {
+    std::vector<Segment> segments;
     for (std::size_t i = 1; i < steps.size(); ++i) {
-        Chord c;
-        c.a = nail_mm(steps[i - 1].nail, nail_count);
-        c.b = nail_mm(steps[i].nail, nail_count);
-        chords.push_back(c);
+        segments.push_back(tangent_mm(nail_mm(steps[i - 1].nail, nail_count), steps[i - 1].rotation,
+                                      nail_mm(steps[i].nail, nail_count), steps[i].rotation));
     }
-    return chords;
+    return segments;
 }
 
 // The reference project with 24 nails, saved and opened through the C API.
@@ -201,13 +229,14 @@ bool painted_near(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h,
     return false;
 }
 
-// Checks an RGBA8 drawing of the chords (millimetres) of size w x h: on white, the strings in the spool colour.
-void check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h, const std::vector<Chord> &chords) {
+// Checks an RGBA8 drawing of the segments (millimetres) of size w x h: on white, the strings in the spool colour.
+void check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h,
+                   const std::vector<Segment> &segments) {
     REQUIRE(rgba.size() == static_cast<std::size_t>(w) * h * 4);
-    std::vector<Chord> px(chords.size());
-    for (std::size_t k = 0; k < chords.size(); ++k) {
-        px[k].a = to_px(chords[k].a, w);
-        px[k].b = to_px(chords[k].b, w);
+    std::vector<Segment> px(segments.size());
+    for (std::size_t k = 0; k < segments.size(); ++k) {
+        px[k].a = to_px(segments[k].a, w);
+        px[k].b = to_px(segments[k].b, w);
     }
     std::size_t painted = 0;
     std::size_t far_violations = 0;
@@ -247,12 +276,12 @@ void check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h
     CHECK(colour_violations == 0);
     REQUIRE(painted > 0);
     REQUIRE(one_layer);
-    // Every chord is drawn: a painted pixel lies at its middle.
+    // Every segment is drawn: a painted pixel lies at its middle.
     for (std::size_t k = 0; k < px.size(); ++k) {
         Pt mid;
         mid.x = (px[k].a.x + px[k].b.x) / 2.0;
         mid.y = (px[k].a.y + px[k].b.y) / 2.0;
-        INFO("chord " << k);
+        INFO("segment " << k);
         REQUIRE(painted_near(rgba, w, h, mid, kMidPx));
     }
 }
@@ -397,7 +426,7 @@ TEST_CASE("path preview: a three-step sequence is drawn on white in the spool co
     REQUIRE(steps[0].type == 1);
     REQUIRE(steps[1].type == 0);
     REQUIRE(steps[2].type == 0);
-    const std::vector<Chord> chords = chords_of(steps, ids.nails);
+    const std::vector<Segment> segments = segments_of(steps, ids.nails);
 
     uint32_t w = 0;
     uint32_t h = 0;
@@ -406,7 +435,7 @@ TEST_CASE("path preview: a three-step sequence is drawn on white in the spool co
     REQUIRE(h > 0);
     REQUIRE(std::max(w, h) <= 256);
     REQUIRE(w == h); // the frame bounding box is square
-    check_drawing(rgba, w, h, chords);
+    check_drawing(rgba, w, h, segments);
 
     loomora_path_job_free(job);
     loomora_project_close(project);
@@ -462,7 +491,7 @@ TEST_CASE("path thumbnail: a PNG of at most 64 KiB whose IDAT inflates to the dr
     REQUIRE(decoded.width == 256);
     const std::vector<loomora_step> steps = steps_of(job);
     REQUIRE(steps.size() == 3);
-    check_drawing(decoded.rgba, decoded.width, decoded.height, chords_of(steps, ids.nails));
+    check_drawing(decoded.rgba, decoded.width, decoded.height, segments_of(steps, ids.nails));
 
     loomora_path_job_free(job);
     loomora_project_close(project);
@@ -485,4 +514,52 @@ TEST_CASE("path thumbnail: a dense drawing uses the 128 px or 64 px fallback and
 
     loomora_path_job_free(job);
     loomora_project_close(project);
+}
+
+namespace {
+
+// Two nails at (-50, 0) and (50, 0) mm, radius 1 mm, joined by one string segment with the given rotations (0 CW,
+// 1 CCW), drawn at 1000 px: 2 px per millimetre, the top row is Y = +250 mm.
+loomora::path::PreviewImage two_nail_drawing(unsigned rot1, unsigned rot2) {
+    loomora::path::PreviewVisit a;
+    a.nail = loomora::path::PreviewPoint{-50.0, 0.0, 1.0};
+    a.rotation = static_cast<loomora::path::Rotation>(rot1);
+    loomora::path::PreviewVisit b;
+    b.nail = loomora::path::PreviewPoint{50.0, 0.0, 1.0};
+    b.rotation = static_cast<loomora::path::Rotation>(rot2);
+    loomora::path::PreviewInput in;
+    in.visits.push_back(a);
+    in.visits.push_back(b);
+    in.string_diameter_mm = 0.2;
+    in.half_width_mm = 250.0;
+    in.half_height_mm = 250.0;
+    in.spool_rgb[0] = in.spool_rgb[1] = in.spool_rgb[2] = 16;
+    in.alpha = 0.6;
+    return loomora::path::make_preview(in, 1000);
+}
+
+bool painted_at(const loomora::path::PreviewImage &img, std::uint32_t x, std::uint32_t y) {
+    const std::uint8_t *p = &img.rgba[(static_cast<std::size_t>(y) * img.width + x) * 4];
+    return !(p[0] == 255 && p[1] == 255 && p[2] == 255);
+}
+
+} // namespace
+
+TEST_CASE("path preview: the string is the tangent of the nail circles, on the side of each rotation", "[path]") {
+    // The tangent leaves a clockwise nail on its top side (Y = +1.1 mm, row 497) when it goes to the right, and a
+    // counter-clockwise one on the bottom side (row 502). The chord between the centres (row 500) is not drawn. A
+    // clockwise then counter-clockwise pair gives an internal tangent that crosses the middle (rows 499 or 500).
+    const loomora::path::PreviewImage cw = two_nail_drawing(0, 0);
+    REQUIRE(painted_at(cw, 500, 497));
+    REQUIRE_FALSE(painted_at(cw, 500, 500));
+    REQUIRE_FALSE(painted_at(cw, 500, 502));
+
+    const loomora::path::PreviewImage ccw = two_nail_drawing(1, 1);
+    REQUIRE(painted_at(ccw, 500, 502));
+    REQUIRE_FALSE(painted_at(ccw, 500, 500));
+    REQUIRE_FALSE(painted_at(ccw, 500, 497));
+
+    const loomora::path::PreviewImage internal = two_nail_drawing(0, 1);
+    REQUIRE((painted_at(internal, 500, 499) || painted_at(internal, 500, 500)));
+    REQUIRE_FALSE(painted_at(internal, 500, 497));
 }

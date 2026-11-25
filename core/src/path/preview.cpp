@@ -3,6 +3,8 @@
 
 #include <cmath>
 
+#include "path/geometry.hpp"
+
 namespace loomora {
 namespace path {
 
@@ -54,6 +56,37 @@ std::uint8_t layered_channel(std::uint32_t layers, double alpha, std::uint8_t sp
     return static_cast<std::uint8_t>(std::floor(v + 0.5));
 }
 
+// One piece of string in millimetres, from (ax, ay) to (bx, by).
+struct Segment {
+    double ax;
+    double ay;
+    double bx;
+    double by;
+};
+
+// The string between two consecutive steps (research D5): the tangent of their effective circles, radius R + e / 2
+// in micrometres as the job computes it, read on the side of each rotation. A pair without a tangent (not produced
+// by a job) gives the segment between the two nail centres.
+Segment string_between(const PreviewVisit &from, const PreviewVisit &to, double string_diameter_mm) {
+    const std::int64_t half_e = mm_to_um(string_diameter_mm) / 2;
+    const Circle c_from = {{mm_to_um(from.nail.x), mm_to_um(from.nail.y)}, mm_to_um(from.nail.radius) + half_e};
+    const Circle c_to = {{mm_to_um(to.nail.x), mm_to_um(to.nail.y)}, mm_to_um(to.nail.radius) + half_e};
+    Tangent t;
+    Segment s;
+    if (tangent(c_from, from.rotation, c_to, to.rotation, t)) {
+        s.ax = static_cast<double>(t.leave.x) / 1000.0;
+        s.ay = static_cast<double>(t.leave.y) / 1000.0;
+        s.bx = static_cast<double>(t.arrive.x) / 1000.0;
+        s.by = static_cast<double>(t.arrive.y) / 1000.0;
+    } else {
+        s.ax = from.nail.x;
+        s.ay = from.nail.y;
+        s.bx = to.nail.x;
+        s.by = to.nail.y;
+    }
+    return s;
+}
+
 } // namespace
 
 PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side) {
@@ -74,15 +107,14 @@ PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side) {
     const double scale_x = static_cast<double>(w) / box_w;
     const double scale_y = static_cast<double>(h) / box_h;
 
-    // Layers per pixel: one for each chord that crosses it.
+    // Layers per pixel: one for each string segment that crosses it.
     std::vector<std::uint32_t> layers(static_cast<std::size_t>(w * h), 0u);
     for (std::size_t i = 1; i < input.visits.size(); ++i) {
-        const PreviewPoint &a = input.visits[i - 1];
-        const PreviewPoint &b = input.visits[i];
-        const std::int64_t x0 = pixel_of(a.x + input.half_width_mm, scale_x, w);
-        const std::int64_t y0 = pixel_of(input.half_height_mm - a.y, scale_y, h);
-        const std::int64_t x1 = pixel_of(b.x + input.half_width_mm, scale_x, w);
-        const std::int64_t y1 = pixel_of(input.half_height_mm - b.y, scale_y, h);
+        const Segment s = string_between(input.visits[i - 1], input.visits[i], input.string_diameter_mm);
+        const std::int64_t x0 = pixel_of(s.ax + input.half_width_mm, scale_x, w);
+        const std::int64_t y0 = pixel_of(input.half_height_mm - s.ay, scale_y, h);
+        const std::int64_t x1 = pixel_of(s.bx + input.half_width_mm, scale_x, w);
+        const std::int64_t y1 = pixel_of(input.half_height_mm - s.by, scale_y, h);
         draw_line(x0, y0, x1, y1, [&](std::int64_t x, std::int64_t y) { ++layers[static_cast<std::size_t>(y * w + x)]; });
     }
 

@@ -91,7 +91,8 @@ std::vector<loomora::path::JobStep> all_steps(const loomora::path::Job &job) {
     return steps;
 }
 
-// The input of the drawing: the nail of each step, in order, and the frame box, the spool colour and the transparency.
+// The input of the drawing: the nail and the rotation of each step, in order, the string diameter, the frame box, the
+// spool colour and the transparency.
 loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     loomora::path::PreviewInput in;
     const std::vector<loomora::path::JobStep> steps = all_steps(*h.job);
@@ -100,8 +101,12 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
         const std::map<std::uint32_t, loomora::path::PreviewPoint>::const_iterator it = h.nails.find(steps[i].nail);
         if (it == h.nails.end())
             throw std::runtime_error("a step names a nail outside the layout");
-        in.visits.push_back(it->second);
+        loomora::path::PreviewVisit visit;
+        visit.nail = it->second;
+        visit.rotation = static_cast<loomora::path::Rotation>(steps[i].rotation);
+        in.visits.push_back(visit);
     }
+    in.string_diameter_mm = h.job->source().string_diameter_mm;
     in.half_width_mm = h.frame_half_width_mm;
     in.half_height_mm = h.frame_half_height_mm;
     std::memcpy(in.spool_rgb, h.spool_rgb, sizeof in.spool_rgb);
@@ -326,6 +331,7 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
             loomora::path::PreviewPoint at;
             at.x = table.x[i];
             at.y = table.y[i];
+            at.radius = table.diameter[i] / 2.0;
             h->nails[table.id[i]] = at;
         }
         *job = h.release();
