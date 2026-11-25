@@ -95,6 +95,8 @@ SUBCODES = {
     "schema.depth": "JSON deeper than 64", "schema.number": "number out of range in manifest.json",
     "schema.required": "missing field", "schema.type": "wrong type", "schema.enum": "value not allowed",
     "schema.pattern": "pattern mismatch", "schema.range": "value out of range", "schema.invalid": "other schema violation",
+    "schema.value": "a value out of its range or set, or a name over its byte limit (the reader's code, ADR 0030)",
+    "manifest.value": "a manifest value over its byte limit (the title)",
     # others
     "id.mismatch": "identifier differs from the entry path", "nail.count": "nail_count differs from nails.json",
     "nail.axis": "axis is not a unit vector", "frame.exclusion_outside": "exclusion outside the outline",
@@ -331,6 +333,47 @@ def schema_code(keyword):
     if keyword in _RANGE_KW:
         return "schema.range"
     return "schema.invalid"
+
+
+def byte_errors(schema, v, path=(), out=None):
+    """(keyword, path, message) of each string longer than its maxLength in UTF-8 bytes, and of each key longer
+    than its propertyNames maxLength (contract section 4: the limits count bytes), as schema_errors gives them.
+    A schema counts characters, so the caller drops the schema's own maxLength errors; the keyword is "bytes"
+    for a value and "keybytes" for a key."""
+    if out is None:
+        out = []
+    if isinstance(v, str) and "maxLength" in schema:
+        n = len(v.encode("utf-8", "surrogatepass"))
+        if n > schema["maxLength"]:
+            out.append(("bytes", list(path), "%d UTF-8 bytes, the limit is %d bytes" % (n, schema["maxLength"])))
+    if isinstance(v, dict):
+        names = schema.get("propertyNames", {})
+        for k in v:
+            if "maxLength" in names and len(k.encode("utf-8", "surrogatepass")) > names["maxLength"]:
+                out.append(("keybytes", list(path), "key %r is longer than %d bytes" % (k, names["maxLength"])))
+        for k, sub in schema.get("properties", {}).items():
+            if k in v:
+                byte_errors(sub, v[k], tuple(path) + (k,), out)
+    if isinstance(v, list) and isinstance(schema.get("items"), dict):
+        for i, x in enumerate(v):
+            byte_errors(schema["items"], x, tuple(path) + (i,), out)
+    for sub in schema.get("allOf", []):
+        byte_errors(sub, v, path, out)
+    return out
+
+
+def reader_code(key, keyword, path):
+    """The code the reader gives to one violation of the schema `key` (ADR 0030): the byte limits are schema.value
+    (manifest.value for the title), the next_id counters manifest.next_id, the mesh minimums schema.value; the other
+    violations keep schema_code."""
+    p = [str(x) for x in path]
+    if keyword in ("bytes", "keybytes"):
+        return "manifest.value" if key == "manifest" else "schema.value"
+    if key == "manifest" and p[:1] == ["next_id"] and keyword in ("minimum", "maximum"):
+        return "manifest.next_id"
+    if p[-2:] in (["mesh", "vertices"], ["mesh", "triangles"]):
+        return "schema.value"
+    return schema_code(keyword)
 
 
 # ---- strict JSON -----------------------------------------------------------------------------
@@ -899,6 +942,11 @@ class Checker(object):
     def warn(self, *a, **k):
         self.rep.warn(*a, **k)
 
+    def schema_problems(self, key, doc):
+        """(keyword, path, message) of each violation of the schema `key`; the limits count UTF-8 bytes."""
+        errs = [e for e in schema_errors(self.schemas[key], doc, self.engine) if e[0] != "maxLength"]
+        return errs + byte_errors(self.schemas[key], doc)
+
     def load(self, entry, schema_key, kind=None, ident=None, manifest=False):
         """Parse an entry, check it against its schema; returns the document or None."""
         z = self.byname.get(entry)
@@ -909,9 +957,9 @@ class Checker(object):
             return None
         if schema_key is None:
             return res.obj
-        errs = schema_errors(self.schemas[schema_key], res.obj, self.engine)
+        errs = self.schema_problems(schema_key, res.obj)
         for kw, path, msg in errs:
-            self.err(schema_code(kw), entry, "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg), kind, ident)
+            self.err(reader_code(schema_key, kw, path), entry, "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg), kind, ident)
         if errs:
             return None
         res.obj["__nonfinite__"] = res.nonfinite if isinstance(res.obj, dict) else 0
@@ -943,9 +991,9 @@ class Checker(object):
             return rep
         if not self.version_and_features(man):
             return rep
-        merrs = schema_errors(self.schemas["manifest"], man, self.engine)
+        merrs = self.schema_problems("manifest", man)
         for kw, path, msg in merrs:
-            self.err(schema_code(kw), "manifest.json", "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg))
+            self.err(reader_code("manifest", kw, path), "manifest.json", "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg))
         self.man = man
         self.man_ok = not merrs
         if not merrs:
@@ -1322,6 +1370,8 @@ class Checker(object):
     # images
     def check_image(self, im):
         iid, ename = im["id"], im["__entry__"]
+        if "source" not in im and self.man.get("profile") == "full":
+            self.err("schema.value", ename, "a full project keeps the source picture", "image", iid)
         for key in ("source", "target"):
             if key in im:
                 if self.light:
@@ -1502,7 +1552,9 @@ class Checker(object):
                 derived.add("string_levels")
             if len(r["images"]) > 1:
                 derived.add("multi_view_target")
-        if set(man["required_features"]) != derived:
+        # a frame or a result that failed its schema is not in the tables: its features are unknown, and its error
+        # is already reported
+        if not (self.failed & {"frame", "result"}) and set(man["required_features"]) != derived:
             self.err("manifest.features", "manifest.json", "required_features %s, the content needs %s"
                      % (sorted(man["required_features"]), sorted(derived)))
         if man["editable"] != (man["profile"] == "full"):
