@@ -652,10 +652,9 @@ TEST_CASE("placement read: count, read and report of a handle with nails", "[pla
         REQUIRE(buf[i].z == 0.0);
         REQUIRE(buf[i].length == 0.0);
         REQUIRE(buf[i].side == 0u);
-        // The axis of a 2D nail is the reader's default (0, 0, 1), so the nail reads back as it is written.
         REQUIRE(buf[i].axis[0] == 0.0f);
         REQUIRE(buf[i].axis[1] == 0.0f);
-        REQUIRE(buf[i].axis[2] == 1.0f);
+        REQUIRE(buf[i].axis[2] == 0.0f);
         REQUIRE(buf[i].face_triangle == 0u);
     }
     loomora_nail larger[kLineNails + 2];

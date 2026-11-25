@@ -84,7 +84,7 @@ An array of `loomora_nail` (the C record of `loomora_project.h`), one per placed
 | `id` | `1..N` in generation order (unique within the layout, spec 002) |
 | `x`, `y` | millimetres, quantised to 0.001 mm, frame convention |
 | `z`, `length`, `face_*`, `side` | 0 (2D) |
-| `axis` | (0, 0, 1) (2D), the reader's default for a 2D nail |
+| `axis` | (0, 0, 0) (2D), the reader's default for a 2D nail |
 | `diameter` | `nail_diameter_mm` of the chosen layout |
 | `kind` | 1 `boundary` (outer contour), 2 `exclusion_boundary` (contour of an exclusion zone), 3 `interior` |
 | `flags` | 0 (no label; labels are set later with `loomora_editor_layout_set_label`) |
