@@ -173,8 +173,6 @@ public sealed partial class ComputeNailsPage : Page
         List<LayoutInfo> own = _layouts.Where(layout => layout.Frame == support).ToList();
         NailLayoutBox.ItemsSource = own;
         NailLayoutBox.SelectedItem = own.FirstOrDefault(layout => layout.Id == keep) ?? own.FirstOrDefault();
-        if (NailLayoutBox.SelectedItem is LayoutInfo chosen && chosen.NailCount > 0)
-            SetNailCount(chosen.NailCount);
     }
 
     // Shows the saved placement and the parameters of the placement.
@@ -192,6 +190,7 @@ public sealed partial class ComputeNailsPage : Page
         InnerCheck.IsChecked = stored.Exclusions;
         InteriorCheck.IsChecked = stored.Interior;
         ComputedNailsBox.Text = stored.ComputedName;
+        SetNailCount(stored.Count);
     }
 
     // The editing controls: disabled with the reason as help text while there is no project or the project is light
@@ -260,8 +259,6 @@ public sealed partial class ComputeNailsPage : Page
     {
         if (_loading)
             return;
-        if (NailLayoutBox.SelectedItem is LayoutInfo chosen && chosen.NailCount > 0)
-            SetNailCount(chosen.NailCount);
         ApplyState();
         Save();
     }

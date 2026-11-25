@@ -212,7 +212,7 @@
                        AutomationProperties.AutomationId="nails.problem-text" />
 
             <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones and the name of the computed nails. The number of nails comes from the nail layout."
+                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails."
                        AutomationProperties.Name="What is saved"
                        AutomationProperties.AutomationId="nails.not-saved-text" />
 
