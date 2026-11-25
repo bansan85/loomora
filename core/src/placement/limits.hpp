@@ -22,6 +22,10 @@ constexpr std::uint32_t kMaxRasterSide = 4096;
 constexpr std::uint32_t kMinPolygonVertices = 3;
 constexpr std::uint32_t kMaxPolygonVertices = 100000;
 
+// Largest absolute value of a coordinate of an outline or exclusion vertex, in millimetres (research R5,
+// 2026-11-25): a vertex beyond it is refused, the limit itself is accepted.
+constexpr double kMaxFrameCoordinateMm = 1000000.0;
+
 // Size of the parameters JSON text, in bytes (research R10).
 constexpr std::size_t kMaxParamsBytes = 4096;
 

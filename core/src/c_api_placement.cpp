@@ -139,10 +139,13 @@ void name_rule(const loomora_editor *e, const lp::Params &params) {
     }
 }
 
-// A finite point of an outline or an exclusion, in millimetres.
+// A finite point of an outline or an exclusion, in millimetres, each coordinate within kMaxFrameCoordinateMm
+// (research R5).
 lp::Point point_of(const loomora_point &p, const char *field) {
     if (!std::isfinite(p.x) || !std::isfinite(p.y))
         refuse(field, "must be finite");
+    if (std::fabs(p.x) > lp::kMaxFrameCoordinateMm || std::fabs(p.y) > lp::kMaxFrameCoordinateMm)
+        refuse(field, "each coordinate must be at most 1,000,000 mm in absolute value");
     lp::Point q = {p.x, p.y};
     return q;
 }

@@ -40,6 +40,7 @@ Each decision below answers one question the spec leaves open or the constitutio
 - **Decision**: walk the closed polygon by arc length; nail `k` sits at arc length `(k + 0.5) L / n` from the first vertex (mid-step offset, so no nail sits on the seam). Positions are linear interpolations on the segment. On a circle polygon this gives equal angular spacing.
 - **Allocation between zones**: nails are shared between the selected contours (outer, each exclusion zone) in proportion to their length, with largest-remainder rounding, ties by contour index.
 - **Minimum distance**: `n_z` is first capped at `floor(L_z / d_min)`; the count above the cap is dropped, not redistributed (decided 2026-11-25), and the report gives the placed count. After placement, the check uses the Euclidean distance (chords at corners are shorter than the arc), and a nail that breaks it is dropped with reason `min_distance`.
+- **Frame limit** (decided 2026-11-25): each coordinate, in millimetres, of an outline or exclusion vertex must be at most 1,000,000 in absolute value; a vertex beyond it is refused with `LOOMORA_ERR_INVALID_ITEM` and the field name (`outline` or `exclusions`), and the limit itself is accepted.
 - **Rationale**: equal arc length is the definition of "evenly along the outline" in the spec (FR-005).
 
 ## R6 - Edge placement (Canny and Sobel) and the edge weighting
