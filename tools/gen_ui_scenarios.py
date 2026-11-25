@@ -106,7 +106,8 @@ LONG_STEPS = 1210                    # the scenario goes to step 1,204: a few st
 # The fixtures of nails/ (nails-outline-200.json): written by circle_outline_bytes(), checked by check_circle_outline().
 NAILS_FIXTURES = ("nails/circle-outline.loomora",)
 CIRCLE_TITLE = "Circle outline"
-CIRCLE_FRAME = "Circle 200"            # a 2D frame: a circle of 200 mm (ShapeSpec Circle, 200 x 200 mm), no exclusion zone
+CIRCLE_FRAME = "Circle 200"            # the name the scenario selects: a 2D frame, a circle of 400 mm diameter, no exclusion zone
+CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
 CIRCLE_LAYOUT = "Circle 5 mm"
 CIRCLE_NAILS = 12
 CIRCLE_RADIUS_MM = 50                  # the nails sit on a circle of this radius, inside the frame
@@ -937,8 +938,10 @@ def circle_outline_bytes():
                   doc=OrderedDict([("id", 1), ("name", CIRCLE_LAYOUT), ("frame", 1), ("nail_count", CIRCLE_NAILS)]))
     model.frames = [dict(case="circle", id=1, mesh=None, mesh_light=None, mesh_src=None, layouts=[layout],
                          doc=OrderedDict([("id", 1), ("name", CIRCLE_FRAME), ("kind", "2d"),
-                                          ("dimensions", OrderedDict([("width_mm", 200), ("height_mm", 200)])),
-                                          ("background", "#ffffff"), ("outline", gfm.shape("circle", 200, 200)),
+                                          ("dimensions", OrderedDict([("width_mm", CIRCLE_DIAMETER_MM),
+                                                                      ("height_mm", CIRCLE_DIAMETER_MM)])),
+                                          ("background", "#ffffff"),
+                                          ("outline", gfm.shape("circle", CIRCLE_DIAMETER_MM, CIRCLE_DIAMETER_MM)),
                                           ("exclusions", []), ("surface", "plane")]))]
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", CIRCLE_MIN_DISTANCE_MM),
@@ -969,6 +972,8 @@ def check_circle_outline(data):
         frame = j("frames/1/frame.json")
         if frame["name"] != CIRCLE_FRAME or frame["kind"] != "2d" or frame["exclusions"] != []:
             raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], CIRCLE_FRAME))
+        if frame["dimensions"] != {"width_mm": CIRCLE_DIAMETER_MM, "height_mm": CIRCLE_DIAMETER_MM}:
+            raise Fail("%s: the frame is %r, expected a circle of %d mm" % (label, frame["dimensions"], CIRCLE_DIAMETER_MM))
         layout = j("frames/1/layouts/1/layout.json")
         if layout["name"] != CIRCLE_LAYOUT or layout["nail_count"] != CIRCLE_NAILS:
             raise Fail("%s: the layout is %r with %r nails" % (label, layout["name"], layout["nail_count"]))
