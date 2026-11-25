@@ -1,7 +1,7 @@
 // The supports of the project as the supports page uses them: the frames read from the session, the JSON the shape
 // module takes (loomora_shape_validate, loomora_shape_resolve, loomora_shape_frame_json) and the editor calls that
 // store a frame (add, replace, remove, display order). The page holds no rule of the project: the ranges of the
-// parameters, the outline and the frame JSON all come from the backend. Source: specs/004-winui3-functional-ui,
+// parameters, the outline and the frame JSON all come from the backend. Source: docs/implementation/specs/004-winui3-functional-ui,
 // tasks.md T062, core/include/loomora_shape.h.
 using System;
 using System.Collections.Generic;

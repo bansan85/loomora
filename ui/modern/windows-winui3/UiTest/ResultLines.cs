@@ -1,4 +1,4 @@
-// Result lines of the --ui-test mode (specs/004-winui3-functional-ui/contracts/ui-test-mode.md):
+// Result lines of the --ui-test mode (docs/implementation/specs/004-winui3-functional-ui/contracts/ui-test-mode.md):
 //   PASS <scenario>/<step> <what was checked>
 //   FAIL <scenario>/<step> <kind>.<field>: expected <x>, read <y>
 //   SKIP <scenario>/<step> <reason>

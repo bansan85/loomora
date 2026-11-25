@@ -2,7 +2,7 @@
 // before New, Open, Close, the window close and the quit when the project has unsaved changes. The
 // rules (what each answer does, when the action may go on) are ProjectSession.ResolveUnsavedAsync; this
 // file only shows the dialog, offers the Save as picker for a project with no file name yet, and
-// reports a failed save in the notice bar. Source: specs/004-winui3-functional-ui/contracts/ui-session.md.
+// reports a failed save in the notice bar. Source: docs/implementation/specs/004-winui3-functional-ui/contracts/ui-session.md.
 using System;
 using System.IO;
 using System.Threading.Tasks;
