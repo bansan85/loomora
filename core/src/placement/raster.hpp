@@ -29,10 +29,11 @@ struct Raster {
 // width times height bytes.
 bool is_valid_raster(const Raster &raster);
 
-// The working grid of a valid raster: the raster itself when both sides are at most kMaxWorkingSide,
-// otherwise a box filter to min(width, 1024) by min(height, 1024) cells. Cell i of a side of n pixels
-// covers the pixels [i * n / cells, (i + 1) * n / cells) with integer division, so the boxes partition
-// the side. A cell holds the mean of its pixels, rounded half up.
+// The working grid of a valid raster, with square cells: box = ceil(max(width, height) / 1024) pixels
+// per cell side, and the grid is ceil(width / box) by ceil(height / box) cells, so its longer side is at
+// most 1024. Cell (column, row) covers the pixels [column * box, min((column + 1) * box, width)) by
+// [row * box, min((row + 1) * box, height)): the last row or column of cells may be partial. A cell
+// holds the mean of its pixels, rounded half up. A raster whose sides are at most 1024 is its own grid.
 Raster working_grid(const Raster &raster);
 
 // Darkness d = 1 - Y / 255 of a luma value (research R3): 1 for black, 0 for white.
