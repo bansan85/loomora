@@ -67,6 +67,7 @@ _TIME_RE = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):
 THUMB_SIDE, THUMB_BYTES = 256, 64 * 1024
 JSON_DEPTH = 64
 MAX_NAME = 512
+MAX_ID = 4294967295                # the largest item identifier (ADR 0030, point 1)
 SUBCODES = {
     # ZIP container (reading of zip.*)
     "zip.not_zip": "not a ZIP archive (no end of central directory record)",
@@ -95,6 +96,11 @@ SUBCODES = {
     "schema.depth": "JSON deeper than 64", "schema.number": "number out of range in manifest.json",
     "schema.required": "missing field", "schema.type": "wrong type", "schema.enum": "value not allowed",
     "schema.pattern": "pattern mismatch", "schema.range": "value out of range", "schema.invalid": "other schema violation",
+    "schema.value": "a value out of its range or set, or a name over its byte limit (the reader's code, ADR 0030)",
+    "manifest.value": "a manifest value over its byte limit (the title)",
+    "jobs.missing": "compute.json: required member missing", "jobs.type": "compute.json: wrong type",
+    "jobs.token": "compute.json: value not in the closed list", "jobs.value": "compute.json: value out of its range or limit",
+    "jobs.key": "compute.json: a key is not an item identifier", "jobs.unknown": "compute.json: unknown member",
     # others
     "id.mismatch": "identifier differs from the entry path", "nail.count": "nail_count differs from nails.json",
     "nail.axis": "axis is not a unit vector", "frame.exclusion_outside": "exclusion outside the outline",
@@ -195,7 +201,7 @@ def _load_schemas(schema_dir):
     # Unknown required features are reported as feature.unsupported (section 8: before schemas).
     man["properties"]["required_features"]["items"].pop("enum", None)
     out["manifest"] = man
-    for k in ("frame", "image", "result", "spools"):
+    for k in ("frame", "image", "result", "spools", "compute"):
         out[k] = rd(k + ".schema.json")
     lay = rd("layout.schema.json")
     for k in ("layout", "nails"):
@@ -285,6 +291,8 @@ def _mini(schema, v, path, out, root):
                 _mini(schema["items"], x, path + [i], out, root)
     for sub in schema.get("allOf", []):
         _mini(sub, v, path, out, root)
+    if "anyOf" in schema and not any(_valid(sub, v, path, root) for sub in schema["anyOf"]):
+        out.append(("anyOf", path, "%r is not valid under any of the given schemas" % (v,)))
     if "if" in schema:
         probe = []
         _mini(schema["if"], v, path, probe, root)
@@ -297,6 +305,12 @@ def _mini(schema, v, path, out, root):
         _mini(schema["not"], v, path, probe, root)
         if not probe:
             out.append(("not", path, "%r should not be valid under the forbidden schema" % (v,)))
+
+
+def _valid(schema, v, path, root):
+    probe = []
+    _mini(schema, v, path, probe, root)
+    return not probe
 
 
 def schema_errors(schema, instance, engine="auto"):
@@ -331,6 +345,59 @@ def schema_code(keyword):
     if keyword in _RANGE_KW:
         return "schema.range"
     return "schema.invalid"
+
+
+def byte_errors(schema, v, path=(), out=None):
+    """(keyword, path, message) of each string longer than its maxLength in UTF-8 bytes, and of each key longer
+    than its propertyNames maxLength (contract section 4: the limits count bytes), as schema_errors gives them.
+    A schema counts characters, so the caller drops the schema's own maxLength errors; the keyword is "bytes"
+    for a value and "keybytes" for a key."""
+    if out is None:
+        out = []
+    if isinstance(v, str) and "maxLength" in schema:
+        n = len(v.encode("utf-8", "surrogatepass"))
+        if n > schema["maxLength"]:
+            out.append(("bytes", list(path), "%d UTF-8 bytes, the limit is %d bytes" % (n, schema["maxLength"])))
+    if isinstance(v, dict):
+        names = schema.get("propertyNames", {})
+        for k in v:
+            if "maxLength" in names and len(k.encode("utf-8", "surrogatepass")) > names["maxLength"]:
+                out.append(("keybytes", list(path), "key %r is longer than %d bytes" % (k, names["maxLength"])))
+        for k, sub in schema.get("properties", {}).items():
+            if k in v:
+                byte_errors(sub, v[k], tuple(path) + (k,), out)
+    if isinstance(v, list) and isinstance(schema.get("items"), dict):
+        for i, x in enumerate(v):
+            byte_errors(schema["items"], x, tuple(path) + (i,), out)
+    for sub in schema.get("allOf", []):
+        byte_errors(sub, v, path, out)
+    return out
+
+
+def reader_code(key, keyword, path):
+    """The code the reader gives to one violation of the schema `key` (ADR 0030): the byte limits are schema.value
+    (manifest.value for the title), the next_id counters manifest.next_id, the mesh minimums schema.value; the other
+    violations keep schema_code."""
+    p = [str(x) for x in path]
+    if key == "compute":  # the reader's jobs.* codes (core/src/jobs/jobs.cpp)
+        if keyword == "required":
+            return "jobs.missing"
+        if keyword == "type":
+            return "jobs.type"
+        if keyword == "enum":
+            return "jobs.token"
+        if keyword == "additionalProperties":
+            return "jobs.unknown"
+        if keyword == "keybytes" or (keyword == "pattern" and p[-1:] in (["layouts"], ["images"])):
+            return "jobs.key"
+        return "jobs.value"
+    if keyword in ("bytes", "keybytes"):
+        return "manifest.value" if key == "manifest" else "schema.value"
+    if key == "manifest" and p[:1] == ["next_id"] and keyword in ("minimum", "maximum"):
+        return "manifest.next_id"
+    if p[-2:] in (["mesh", "vertices"], ["mesh", "triangles"]):
+        return "schema.value"
+    return schema_code(keyword)
 
 
 # ---- strict JSON -----------------------------------------------------------------------------
@@ -443,7 +510,7 @@ _ORDER_SUB = {"frame": 0, "mesh": 1, "meshsrc": 2, "layout": 3, "nails": 4, "ima
 
 def classify(name):
     """(kind, ids) of a defined entry, (None, ()) for an unknown one."""
-    if name in ("mimetype", "manifest.json", "spools.json"):
+    if name in ("mimetype", "manifest.json", "spools.json", "compute.json"):
         return name.split(".")[0], ()
     for kind, rx in _NAME_RX:
         m = rx.match(name)
@@ -460,6 +527,8 @@ def order_key(name, index):
         return (1,)
     if kind == "spools":
         return (2,)
+    if kind == "compute":
+        return (2, 1)
     if kind in ("layout", "nails"):
         return (3, ids[0], 3, ids[1], _ORDER_SUB[kind])
     if kind in ("frame", "mesh", "meshsrc"):
@@ -899,6 +968,11 @@ class Checker(object):
     def warn(self, *a, **k):
         self.rep.warn(*a, **k)
 
+    def schema_problems(self, key, doc):
+        """(keyword, path, message) of each violation of the schema `key`; the limits count UTF-8 bytes."""
+        errs = [e for e in schema_errors(self.schemas[key], doc, self.engine) if e[0] != "maxLength"]
+        return errs + byte_errors(self.schemas[key], doc)
+
     def load(self, entry, schema_key, kind=None, ident=None, manifest=False):
         """Parse an entry, check it against its schema; returns the document or None."""
         z = self.byname.get(entry)
@@ -909,9 +983,9 @@ class Checker(object):
             return None
         if schema_key is None:
             return res.obj
-        errs = schema_errors(self.schemas[schema_key], res.obj, self.engine)
+        errs = self.schema_problems(schema_key, res.obj)
         for kw, path, msg in errs:
-            self.err(schema_code(kw), entry, "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg), kind, ident)
+            self.err(reader_code(schema_key, kw, path), entry, "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg), kind, ident)
         if errs:
             return None
         res.obj["__nonfinite__"] = res.nonfinite if isinstance(res.obj, dict) else 0
@@ -943,9 +1017,9 @@ class Checker(object):
             return rep
         if not self.version_and_features(man):
             return rep
-        merrs = schema_errors(self.schemas["manifest"], man, self.engine)
+        merrs = self.schema_problems("manifest", man)
         for kw, path, msg in merrs:
-            self.err(schema_code(kw), "manifest.json", "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg))
+            self.err(reader_code("manifest", kw, path), "manifest.json", "%s: %s" % (".".join(str(p) for p in path) or "<root>", msg))
         self.man = man
         self.man_ok = not merrs
         if not merrs:
@@ -1025,6 +1099,15 @@ class Checker(object):
                     self.err("id.duplicate", "spools.json", "spool %d appears twice" % s["id"], "spool", s["id"])
                 seen.add(s["id"])
                 self.spools[s["id"]] = s
+        # compute.json (ADR 0029): an official entry of the full and light profiles, checked against its schema;
+        # the keys of layouts and images are item identifiers
+        cp = self.load("compute.json", "compute")
+        if cp is not None:
+            for plural in ("layouts", "images"):
+                for key in cp.get(plural, {}):
+                    if int(key) > MAX_ID:
+                        self.err("jobs.key", "compute.json", "the key %s must be an item identifier (decimal digits, at most "
+                                 "4294967295)" % key)
         # unknown entries and light-forbidden entries
         for z in self.files:
             kind, ids = classify(z.name)
@@ -1322,6 +1405,8 @@ class Checker(object):
     # images
     def check_image(self, im):
         iid, ename = im["id"], im["__entry__"]
+        if "source" not in im and self.man.get("profile") == "full":
+            self.err("schema.value", ename, "a full project keeps the source picture", "image", iid)
         for key in ("source", "target"):
             if key in im:
                 if self.light:
@@ -1502,7 +1587,9 @@ class Checker(object):
                 derived.add("string_levels")
             if len(r["images"]) > 1:
                 derived.add("multi_view_target")
-        if set(man["required_features"]) != derived:
+        # a frame or a result that failed its schema is not in the tables: its features are unknown, and its error
+        # is already reported
+        if not (self.failed & {"frame", "result"}) and set(man["required_features"]) != derived:
             self.err("manifest.features", "manifest.json", "required_features %s, the content needs %s"
                      % (sorted(man["required_features"]), sorted(derived)))
         if man["editable"] != (man["profile"] == "full"):
@@ -1939,6 +2026,22 @@ def selftest():
         obj = json.loads(buf.getvalue())
         check(st == 0 and obj["valid"] and obj["warnings"] == 1 and obj["issues"][0]["code"] == "warn.light_project",
               "--json output: %s" % buf.getvalue())
+    # compute.json (ADR 0029): an official entry, checked against its schema; the keys are item identifiers
+    for doc, want in (({"version": 1}, []), ({"version": 2}, ["jobs.value"]),
+                      ({"version": 1, "layouts": {"4294967295": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, []),
+                      ({"version": 1, "layouts": {"4294967296": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, ["jobs.key"])):
+        cp = pf.basic_project()
+        cp.set("compute.json", doc)
+        rep = check_bytes(cp.build(), "compute")
+        check(rep.codes("error") == want and not rep.warnings, "compute.json %r: %s" % (doc, rep.codes()))
+    # the limit of computed_name counts UTF-8 bytes (129 characters of 2 bytes); the reader's code is jobs.value
+    got = byte_errors(schemas["compute"], {"compute_nails": {"computed_name": "é" * 129}})
+    check([k for k, _, _ in got] == ["bytes"] and reader_code("compute", "bytes", ["compute_nails", "computed_name"])
+          == "jobs.value", "computed_name byte limit: %s" % got)
+    # the built-in validator enforces anyOf (the compute schema uses it)
+    check(schema_errors({"anyOf": [{"type": "integer"}, {"type": "null"}]}, "x", "mini") != []
+          and schema_errors({"anyOf": [{"type": "integer"}, {"type": "null"}]}, None, "mini") == [],
+          "built-in validator and anyOf")
     # hostile corpus (without the truncation sweep)
     import gen_invalid_corpus as gic
     n = gic.selftest(quick=True, engines=("mini", "jsonschema") if have_js else ("mini",), say=lambda s: None)
