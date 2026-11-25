@@ -18,7 +18,8 @@ Usage:
                                                          (the outputs of the host program loomora_refgen) and pictures/ (a small JPEG with
                          EXIF orientation 6, generated here: see picture_jpeg), and workshop/ (long-result.loomora,
                          see long_result_bytes), and large/ and usual/ (the performance projects of
-                         tools/gen_large_project.py: large-project.json, usual-project-timing.json)
+                         tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
+                         (circle-outline.loomora, see circle_outline_bytes)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
                                                          against the real outputs of loomora_refgen in DIR
   python tools/gen_ui_scenarios.py --check-image-fields FILE --images JSON
@@ -55,6 +56,7 @@ Exit status: 0 on success, 1 on a failed check, 2 on a usage error.
 import argparse
 import io
 import json
+import math
 import os
 import re
 import stat
@@ -100,6 +102,16 @@ def picture_fixture_names():
 WORKSHOP_FIXTURES = ("workshop/long-result.loomora",)
 LONG_RESULT = "Long result"
 LONG_STEPS = 1210                    # the scenario goes to step 1,204: a few steps beyond 1,200
+
+# The fixtures of nails/ (nails-outline-200.json): written by circle_outline_bytes(), checked by check_circle_outline().
+NAILS_FIXTURES = ("nails/circle-outline.loomora",)
+CIRCLE_TITLE = "Circle outline"
+CIRCLE_FRAME = "Circle 200"            # a 2D frame: a circle of 200 mm (ShapeSpec Circle, 200 x 200 mm), no exclusion zone
+CIRCLE_LAYOUT = "Circle 5 mm"
+CIRCLE_NAILS = 12
+CIRCLE_RADIUS_MM = 50                  # the nails sit on a circle of this radius, inside the frame
+CIRCLE_MIN_DISTANCE_MM = 5             # the layout settings of compute.json
+CIRCLE_NAIL_DIAMETER_MM = 2
 
 # The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
 # (about 14 MB and 1 MB; the large one takes about 10 s to write).
@@ -908,6 +920,71 @@ def check_workshop(data):
     return named[0]
 
 
+# ---- the outline project (nails-outline-200) -----------------------------------------------------
+def circle_outline_bytes():
+    """nails/circle-outline.loomora, the project of the nails-outline-200 scenario: one 2D frame CIRCLE_FRAME, one nail
+    layout CIRCLE_LAYOUT of CIRCLE_NAILS interior nails on a circle of CIRCLE_RADIUS_MM, its minimum distance and nail
+    diameter in compute.json, and no picture, no spool and no result. Built with the entries of the field matrix
+    (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
+    import gen_field_matrix as gfm
+    model = gfm.Model()
+    nails = [OrderedDict([("id", k),
+                          ("x", gfm.num(CIRCLE_RADIUS_MM * math.cos(2 * math.pi * k / CIRCLE_NAILS))),
+                          ("y", gfm.num(CIRCLE_RADIUS_MM * math.sin(2 * math.pi * k / CIRCLE_NAILS))),
+                          ("diameter", CIRCLE_NAIL_DIAMETER_MM), ("kind", "interior")])
+             for k in range(CIRCLE_NAILS)]
+    layout = dict(case="circle", id=1, nails=OrderedDict([("nails", nails)]),
+                  doc=OrderedDict([("id", 1), ("name", CIRCLE_LAYOUT), ("frame", 1), ("nail_count", CIRCLE_NAILS)]))
+    model.frames = [dict(case="circle", id=1, mesh=None, mesh_light=None, mesh_src=None, layouts=[layout],
+                         doc=OrderedDict([("id", 1), ("name", CIRCLE_FRAME), ("kind", "2d"),
+                                          ("dimensions", OrderedDict([("width_mm", 200), ("height_mm", 200)])),
+                                          ("background", "#ffffff"), ("outline", gfm.shape("circle", 200, 200)),
+                                          ("exclusions", []), ("surface", "plane")]))]
+    jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
+                        ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", CIRCLE_MIN_DISTANCE_MM),
+                                                                   ("nail_diameter_mm", CIRCLE_NAIL_DIAMETER_MM)]))]))])
+    entries = gfm.assemble(model, "typical", jobs)
+    entries["manifest.json"]["json"]["title"] = CIRCLE_TITLE
+    buf = io.BytesIO()
+    gfm.write_loomora(buf, entries)
+    return buf.getvalue()
+
+
+def check_circle_outline(data):
+    """nails/circle-outline.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the title and the
+    counts of the manifest, the frame, the layout and its nails (on the circle, at least the minimum distance apart) and
+    the layout settings of compute.json. Returns the number of nails."""
+    label = NAILS_FIXTURES[0]
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        if z.testzip() is not None:
+            raise Fail("%s: an entry fails its CRC-32" % label)
+
+        def j(name):
+            return json.loads(z.read(name).decode("utf-8"))
+        man = j("manifest.json")
+        want = {"frames": 1, "layouts": 1, "images": 0, "spools": 0, "results": 0}
+        if man["title"] != CIRCLE_TITLE or dict(man["counts"]) != want:
+            raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
+        frame = j("frames/1/frame.json")
+        if frame["name"] != CIRCLE_FRAME or frame["kind"] != "2d" or frame["exclusions"] != []:
+            raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], CIRCLE_FRAME))
+        layout = j("frames/1/layouts/1/layout.json")
+        if layout["name"] != CIRCLE_LAYOUT or layout["nail_count"] != CIRCLE_NAILS:
+            raise Fail("%s: the layout is %r with %r nails" % (label, layout["name"], layout["nail_count"]))
+        pts = [(n["x"], n["y"]) for n in j("frames/1/layouts/1/nails.json")["nails"]]
+        if len(pts) != CIRCLE_NAILS or any(abs(math.hypot(x, y) - CIRCLE_RADIUS_MM) > 0.01 for x, y in pts):
+            raise Fail("%s: the layout does not hold %d nails on the circle of %d mm" % (label, CIRCLE_NAILS, CIRCLE_RADIUS_MM))
+        if min(math.hypot(a[0] - b[0], a[1] - b[1]) for i, a in enumerate(pts) for b in pts[i + 1:]) < CIRCLE_MIN_DISTANCE_MM:
+            raise Fail("%s: two nails are closer than %d mm" % (label, CIRCLE_MIN_DISTANCE_MM))
+        compute = j("compute.json")["layouts"]["1"]
+        if compute != {"min_distance_mm": CIRCLE_MIN_DISTANCE_MM, "nail_diameter_mm": CIRCLE_NAIL_DIAMETER_MM}:
+            raise Fail("%s: the layout settings of compute.json are %r" % (label, compute))
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+    return len(pts)
+
+
 # ---- scenario text -------------------------------------------------------------------------------
 def dumps_scenario(name, description, assumptions, files, steps):
     lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
@@ -1061,7 +1138,8 @@ def check_fixture_names(cases):
     """Every fixture that a committed scenario lists must still be produced."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
-    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names()) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
+    known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names()) | set(WORKSHOP_FIXTURES)
+             | set(rel for rel, _ in PERF_FIXTURES) | set(NAILS_FIXTURES))
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1071,7 +1149,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES and PERF_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES and NAILS_FIXTURES do not produce"
                            % (fname, path))
     return checked
 
@@ -1095,6 +1173,8 @@ def do_check():
     print("ok the image fields checker accepts 1 project and refuses %d kinds of bad one" % (check_image_fields_checker() - 1))
     print("ok %s holds the result %s of %d steps (zip, manifest, sequence.bin read record by record)"
           % (WORKSHOP_FIXTURES[0], LONG_RESULT, check_workshop(long_result_bytes())))
+    print("ok %s holds the frame %s and the layout %s of %d nails (zip, manifest, nails, compute.json read back)"
+          % (NAILS_FIXTURES[0], CIRCLE_FRAME, CIRCLE_LAYOUT, check_circle_outline(circle_outline_bytes())))
 
 
 def do_write():
@@ -1141,6 +1221,14 @@ def do_fixtures(outdir, refgen_exe):
         with open(path, "wb") as f:
             f.write(data)
     print("wrote %d workshop project into %s" % (len(WORKSHOP_FIXTURES), os.path.join(outdir, "workshop")))
+    for rel in NAILS_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = circle_outline_bytes()
+        check_circle_outline(data)
+        with open(path, "wb") as f:
+            f.write(data)
+    print("wrote %d outline project into %s" % (len(NAILS_FIXTURES), os.path.join(outdir, "nails")))
     import gen_large_project as glp
     for rel, kind in PERF_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
