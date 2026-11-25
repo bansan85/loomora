@@ -193,8 +193,8 @@ def describe(data):
             raise Fail("entry for id %s (%s): %d candidates" % (ident, pattern, len(hits)))
         return hits[0]
 
-    if "jobs.json" in names:
-        raise Fail("a fixture with a jobs.json entry: the Images page adds its type and mode to the row, describe() does not know them")
+    if "compute.json" in names:
+        raise Fail("a fixture with a compute.json entry: the Images page adds its type and mode to the row, describe() does not know them")
     frames = []
     frame_3d = {}
     for i in order.get("frames", []):

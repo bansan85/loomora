@@ -675,7 +675,8 @@ TEST_CASE("unknown entries are kept in a full export and dropped from a light on
     const rapidjson::Value &files = doc["files"];
     for (rapidjson::Value::ConstMemberIterator it = files.MemberBegin(); it != files.MemberEnd(); ++it)
         if (it->value["code"].IsString() && std::string(it->value["code"].GetString()) == "warn.unknown_entry" &&
-            std::string(it->value["kind"].GetString()) == "warning")
+            std::string(it->value["kind"].GetString()) == "warning" &&
+            std::string(it->value["entry"].GetString()) == "x-acme/note.txt")
             file = it->name.GetString();
     REQUIRE(!file.empty());
     Bytes bytes;
