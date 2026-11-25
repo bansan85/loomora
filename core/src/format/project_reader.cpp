@@ -15,6 +15,8 @@
 namespace loomora {
 namespace format {
 
+const char *const kComputeName = "compute.json";
+
 namespace {
 
 const std::uint64_t kManifestMaxBytes = 256ull * 1024 * 1024;
@@ -101,6 +103,8 @@ EntryClass classify_entry(const std::string &name) {
             c.role = kRoleManifest;
         else if (name == "spools.json")
             c.role = kRoleSpools;
+        else if (name == kComputeName)
+            c.role = kRoleCompute;
     } else if (p.size() == 3 && p[0] == "frames" && parse_id(p[1], c.id)) {
         if (p[2] == "frame.json")
             c.role = kRoleFrameJson;
@@ -748,13 +752,14 @@ namespace {
 struct NullHandler : rapidjson::BaseReaderHandler<rapidjson::UTF8<>, NullHandler> {};
 } // namespace
 
-// settings.json is a free JSON object, but section 4 still rejects bad syntax, depth over 64 and non-finite numbers in every JSON entry.
+// settings.json and compute.json are free JSON objects, but section 4 still rejects bad syntax, depth over 64 and non-finite
+// numbers in every JSON entry. compute.json is not an item: its content is validated by the caller (jobs::validate).
 void ReaderPass::check_free_json() {
     const std::vector<ZipEntry> &entries = r.zip_.entries();
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const ZipEntry &e = entries[i];
         const EntryClass c = classify_entry(e.name);
-        if (c.role != kRoleSettings || bad.count(e.name) != 0)
+        if ((c.role != kRoleSettings && c.role != kRoleCompute) || bad.count(e.name) != 0)
             continue;
         try {
             std::unique_ptr<ZipEntryStream> s = r.zip_.open_entry(e, nullptr);
@@ -762,7 +767,8 @@ void ReaderPass::check_free_json() {
             NullHandler h;
             json::parse_sax(br, h, e.name);
         } catch (const FormatError &ex) {
-            if (!recover(ex, "schema.syntax", e.name, kItemResult, c.id))
+            const bool setting = c.role == kRoleSettings;
+            if (!recover(ex, "schema.syntax", e.name, setting ? kItemResult : kItemNone, setting ? c.id : 0))
                 throw;
             complete = false;
         }

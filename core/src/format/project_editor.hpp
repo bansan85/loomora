@@ -234,6 +234,15 @@ class ProjectEditor {
     // that does not exist is not an error. Never has dependents.
     void set_extension(const std::string &name, const ByteSpan &data);
 
+    // ---- compute.json (ADR 0029) ---------------------------------------------------------------
+    // Sets (`data.data` not null: the bytes, which must be well-formed JSON, LOOMORA_ERR_INVALID otherwise) or
+    // removes (null) the official entry compute.json. Its content is not validated here: the caller validates it
+    // with jobs::validate first. Never has dependents.
+    void set_compute(const ByteSpan &data);
+    bool has_compute() const { return has_compute_; }
+    // The bytes of compute.json (the entry of the opened archive, or the one set); valid when has_compute().
+    const Blob &compute() const { return compute_; }
+
     // ---- editing (dependency rules in the file comment) ---------------------------------------
     // What `operation` (kOpRemove, kOpChange) on an item would remove: layouts first, then results,
     // each in increasing identifier. NOT_FOUND for an unknown item, INVALID for an unknown operation.
@@ -307,6 +316,8 @@ class ProjectEditor {
     bool spools_kept_ = false;
     std::vector<std::string> unknown_;
     std::map<std::string, std::vector<std::uint8_t>> extensions_;
+    bool has_compute_ = false; // compute.json is kept (from the archive) or set
+    Blob compute_;
     model::Manifest manifest_;
     std::map<std::uint32_t, StagedFrame> frames_;
     std::map<std::uint32_t, StagedLayout> layouts_;
