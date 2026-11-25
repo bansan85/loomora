@@ -75,8 +75,7 @@ LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora
 LOOMORA_API int64_t loomora_placement_count(const loomora_placement *p);
 
 /* Writes up to cap records of the result, in generation order (id 1 to N, kind 1, 2 or 3, flags 0, the 3D
-   fields zero except axis, which is (0, 0, 1), positions quantised to 0.001 mm), and returns the number
-   written. Returns
+   fields zero, positions quantised to 0.001 mm), and returns the number written. Returns
    LOOMORA_ERR_CAPACITY when cap is smaller than the count (nothing is written), LOOMORA_ERR_INVALID for a
    NULL handle, or for a NULL buf when the result has nails and cap holds them. */
 LOOMORA_API int64_t loomora_placement_read(const loomora_placement *p, loomora_nail *buf, size_t cap);

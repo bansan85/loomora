@@ -96,14 +96,15 @@ bool same_nail(const loomora_nail &a, const loomora_nail &b) {
 
 // True when a computed 2D nail reads back as stored. A 2D nail keeps id, kind, position, diameter and label
 // (spec 002, data-model: 2D nail); the 3D fields are not stored, so the read gives their defaults: zero for z,
-// length, side and the face, and the unit normal (0, 0, 1) for axis. The placement output gives the same
-// defaults (contracts/c-api-placement.md: axis (0, 0, 1) for a 2D nail), so the axis reads back as computed.
+// length, side, the face and the axis (the model defaults of format/model/layout.hpp, all zero in a 2D table).
+// The placement output gives zero for every 3D field too (contracts/c-api-placement.md), so a computed 2D nail
+// reads back as it is written.
 bool same_2d_nail(const loomora_nail &stored, const loomora_nail &computed) {
     return stored.id == computed.id && stored.kind == computed.kind && stored.flags == computed.flags &&
            stored.x == computed.x && stored.y == computed.y && stored.diameter == computed.diameter &&
            stored.z == 0.0 && stored.length == 0.0 && stored.side == 0u && stored.face_u == 0.0f &&
            stored.face_v == 0.0f && stored.face_triangle == 0u && stored.axis[0] == 0.0f &&
-           stored.axis[1] == 0.0f && stored.axis[2] == 1.0f;
+           stored.axis[1] == 0.0f && stored.axis[2] == 0.0f;
 }
 
 // The compute_nails block of the run (data-model.md section 3): the outline placement of the frame, with the

@@ -161,9 +161,6 @@ std::vector<loomora_nail> to_records(const Result &result, double diameter_mm) {
         record.x = static_cast<double>(nail.x_um) / 1000.0;
         record.y = static_cast<double>(nail.y_um) / 1000.0;
         record.diameter = diameter_mm;
-        // The axis of a 2D nail is the reader's default (Nail in format/model/layout.hpp: {0, 0, 1}), so the
-        // nail reads back as it is written. The other 3D fields stay zero.
-        record.axis[2] = 1.0f;
         records.push_back(record);
     }
     return records;
