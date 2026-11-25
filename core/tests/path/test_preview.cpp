@@ -1,6 +1,6 @@
 // Path computation, preview and thumbnail (spec 006, T048, FR-008; research D10, D11; contracts/c-api-path.md).
 // Public C API (loomora_path.h) only, plus zlib (third_party/zlib) to inflate the thumbnail's IDAT, and the preview
-// header for the one case that needs a finer drawing than the page preview (the side of a segment).
+// and PNG headers for the two cases that need a drawing of their own (the side of a segment, the 64 KiB fallback).
 // Expected values are derived from the contract and the reference fixture, not from the implementation:
 //   - the frame is a 500 mm circle; its bounding box is the canvas, the frame origin is the centre, X to the
 //     right, Y up (requirements §4, research D2), so the top row of a w x h drawing is Y = +250 mm;
@@ -27,6 +27,7 @@
 
 #include "../../include/loomora.h"
 #include "fixtures/reference_project.hpp"
+#include "path/png.hpp"
 #include "path/preview.hpp"
 
 #ifndef LOOMORA_PATH_TEST_PROJECT
@@ -497,7 +498,7 @@ TEST_CASE("path thumbnail: a PNG of at most 64 KiB whose IDAT inflates to the dr
     loomora_project_close(project);
 }
 
-TEST_CASE("path thumbnail: a dense drawing uses the 128 px or 64 px fallback and stays within 64 KiB", "[path]") {
+TEST_CASE("path thumbnail: a dense job drawing stays within 64 KiB at 256, 128 or 64 px", "[path]") {
     fx::Ids ids = fx::Ids();
     loomora_project *project = open_reference(&ids);
     loomora_path_job *job = create_job(project, ids, kDenseLines, noise_pixels());
@@ -562,4 +563,51 @@ TEST_CASE("path preview: the string is the tangent of the nail circles, on the s
     const loomora::path::PreviewImage internal = two_nail_drawing(0, 1);
     REQUIRE((painted_at(internal, 500, 499) || painted_at(internal, 500, 500)));
     REQUIRE_FALSE(painted_at(internal, 500, 497));
+}
+
+namespace {
+
+// 80000 pseudo-random segments on the frame (a fixed linear congruential sequence, random rotations), with a low
+// alpha so that the layer counts stay distinct: the 256 px drawing gives a PNG of about 69.6 KB, above 64 KiB.
+loomora::path::PreviewInput noisy_input() {
+    loomora::path::PreviewInput in;
+    std::uint32_t s = 777u;
+    for (std::uint32_t i = 0; i < 80000u; ++i) {
+        s = s * 1103515245u + 12345u;
+        const double x = static_cast<double>((s >> 8) % 50001u) / 100.0 - 250.0;
+        s = s * 1103515245u + 12345u;
+        const double y = static_cast<double>((s >> 8) % 50001u) / 100.0 - 250.0;
+        s = s * 1103515245u + 12345u;
+        loomora::path::PreviewVisit v;
+        v.nail = loomora::path::PreviewPoint{x, y, 1.0};
+        v.rotation = static_cast<loomora::path::Rotation>((s >> 16) & 1u);
+        in.visits.push_back(v);
+    }
+    in.string_diameter_mm = 0.2;
+    in.half_width_mm = 250.0;
+    in.half_height_mm = 250.0;
+    in.spool_rgb[0] = in.spool_rgb[1] = in.spool_rgb[2] = 16;
+    in.alpha = 0.005;
+    return in;
+}
+
+} // namespace
+
+TEST_CASE("path thumbnail: a drawing whose 256 px PNG exceeds 64 KiB falls back to 128 px or 64 px", "[path]") {
+    const loomora::path::PreviewInput in = noisy_input();
+
+    // The precondition: the 256 px PNG is above 64 KiB, so the thumbnail takes the fallback.
+    const std::vector<std::uint8_t> full = loomora::path::encode_png_rgba(loomora::path::make_preview(in, 256));
+    REQUIRE(full.size() > 65536);
+
+    const std::vector<std::uint8_t> png = loomora::path::thumbnail_png(in);
+    REQUIRE(png.size() <= 65536);
+    // The IHDR chunk follows the 8-byte signature: its length, then the type "IHDR", then width and height.
+    REQUIRE(png.size() >= 33);
+    REQUIRE(std::memcmp(&png[12], "IHDR", 4) == 0);
+    const std::uint32_t width = be32(&png[16]);
+    const std::uint32_t height = be32(&png[20]);
+    INFO("thumbnail width " << width);
+    REQUIRE(width == height);
+    REQUIRE((width == 128 || width == 64));
 }
