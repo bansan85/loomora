@@ -193,14 +193,42 @@ bool derived(const std::string &field) {
 
 } // namespace
 
-TEST_CASE("field_matrix.lossy_double", "[field_matrix]") {
+namespace {
+
+// True for the member `prefix` and the members below it.
+bool within(const std::string &field, const std::string &prefix) {
+    return field == prefix || field.compare(0, prefix.size() + 1, prefix + ".") == 0;
+}
+
+// The project a field is rewritten in. A value that a choice makes present is held only by the project that makes
+// that choice (ADR 0025 decision 6 for the placement objects; the same for the fill pattern, the algorithm and the
+// optional result name, which the typical project does not hold): the density object in "matrix-density", the mesh
+// object in "matrix-mesh", the polygonal patterns in "jobs-polygon-squares", the metaheuristic in "jobs-hatching-max",
+// the result name in "max". Every other field (the edge and outline objects included) is in the typical "matrix".
+std::string project_of(const std::string &field) {
+    if (within(field, "jobs.compute_nails.density"))
+        return "matrix-density";
+    if (within(field, "jobs.compute_nails.mesh"))
+        return "matrix-mesh";
+    if (within(field, "jobs.compute_path.polygonal_patterns"))
+        return "jobs-polygon-squares";
+    if (within(field, "jobs.compute_path.metaheuristic"))
+        return "jobs-hatching-max";
+    if (field == "jobs.compute_path.result_name")
+        return "max";
+    return "matrix";
+}
+
+// Rewrites, in the project built from `project`, every field that project_of gives to it. A field with no value in
+// that project fails: it is not skipped.
+void check_project(const std::string &project, const std::vector<std::string> &fields, const Ignore &ig,
+                   std::size_t &checked, std::vector<std::string> &not_applicable) {
     fstest::ScratchDir dir("flossy");
-    Builder builder(buildable_entries("matrix"));
+    Builder builder(buildable_entries(project));
     builder.build_all();
     const std::string path = dir.file("a.loomora");
     save_editor(builder.editor(), path);
     const Entries expected = remap(builder.entries(), builder.ids());
-    const Ignore ig = producer_ignore();
 
     Opened o(path);
     const Source actual = read_all(o.get());
@@ -211,12 +239,10 @@ TEST_CASE("field_matrix.lossy_double", "[field_matrix]") {
         REQUIRE(base.empty());
     }
 
-    const std::vector<std::string> fields = Matrix::get().fields();
-    REQUIRE(fields.size() > 150);
-    std::size_t checked = 0;
-    std::vector<std::string> not_applicable;
     for (std::size_t fi = 0; fi < fields.size(); ++fi) {
         const std::string &field = fields[fi];
+        if (project_of(field) != project)
+            continue;
         if (ig.count(field)) // set by the producer, not compared (see producer_ignore)
             continue;
         const std::size_t dot = field.find('.');
@@ -312,6 +338,18 @@ TEST_CASE("field_matrix.lossy_double", "[field_matrix]") {
             }
         }
     }
+}
+
+} // namespace
+
+TEST_CASE("field_matrix.lossy_double", "[field_matrix]") {
+    const std::vector<std::string> fields = Matrix::get().fields();
+    REQUIRE(fields.size() > 150);
+    const Ignore ig = producer_ignore();
+    std::size_t checked = 0;
+    std::vector<std::string> not_applicable;
+    for (const char *project : {"matrix", "matrix-density", "matrix-mesh"})
+        check_project(project, fields, ig, checked, not_applicable);
     CAPTURE(checked, not_applicable.size());
     CHECK(checked > 3 * fields.size() / 2);
     // What does not apply is truncating or reordering a value that cannot be (a boolean, an object, one item);
