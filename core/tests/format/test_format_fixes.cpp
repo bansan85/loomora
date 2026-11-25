@@ -93,3 +93,29 @@ TEST_CASE("format fixes: item ids 4294967295 and 0 are valid", "[format]") {
     CHECK(ids[0] == 0u);
     loomora_project_close(p);
 }
+
+TEST_CASE("format fixes: next_id is from 1 to 4294967296", "[format]") {
+    // A project without spools: the counter of the spools alone changes. 0 is refused, 1 is the minimum,
+    // 4294967296 (one past the largest identifier) is the maximum, and 4294967297 is refused.
+    const std::string none = "{\"spools\":[]}";
+    loomora_project *p = nullptr;
+    std::string code;
+    const Bytes zero = spools_archive(none, "0", "[]", "0");
+    CHECK(open_archive(zero, &p, code) != 0);
+    CHECK(code == "manifest.next_id");
+    CHECK(p == nullptr);
+
+    const Bytes one = spools_archive(none, "0", "[]", "1");
+    REQUIRE(open_archive(one, &p, code) == 0);
+    CHECK(code.empty());
+    loomora_project_close(p);
+
+    const Bytes max = spools_archive(none, "0", "[]", "4294967296");
+    REQUIRE(open_archive(max, &p, code) == 0);
+    CHECK(code.empty());
+    loomora_project_close(p);
+
+    const Bytes above = spools_archive(none, "0", "[]", "4294967297");
+    CHECK(open_archive(above, &p, code) != 0);
+    CHECK(p == nullptr);
+}
