@@ -276,3 +276,10 @@ Toolchain-specific, not C++14/17: `_Pragma("clang fp contract(off)")` (core.h 28
 - **nanoflann**: pinned at v1.9.0 (C++11), not v1.2.3. The plan's "C++03 compatible" rule is amended: the backend is C++11 by constitution, and the tag compiles with -std=c++11 -pedantic-errors. The pin is commit d0717a6.
 - **ADR 0031 and ADR 0027**: accepted by the owner (gate G2); the docs branches carry the accepted status.
 - **Corpus**: frozen as generated (see the contract, section "Corpus status").
+
+## Owner answers 4 (2026-11-25)
+
+- **Mavericks virtual machine**: not now (gate G3 stays open). The Mavericks, latest macOS and iOS records stay not_tested with their reason.
+- **Fixtures** `tests/ui/fixtures/path-reference*.loomora`: git-ignored; the tests regenerate them with the fixture executable.
+- **Implementation choices confirmed**: (a) clockwise is a decreasing angle with Y up; (b) a support is dark when its luma is below 128; (c) the high-quality canvas pixel is e/2 rounded half up; (d) the stop order is error threshold before length limit (data-model.md amended).
+- **Windows 2000 floor**: the project shim ui/legacy/windows-win32/getthreadid_shim.cpp (ADR 0002) is accepted as the mechanism for the dumper and the target. The record stays import-level until a run on Windows 2000.

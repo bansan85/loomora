@@ -93,8 +93,8 @@ A job copies everything it reads from the project at creation: closing the proje
 Checked in this order after each accepted line. Spec FR-005 lists the same conditions; this section is the reference for their order.
 
 1. `lines ≥ line_count` → `line_limit`
-2. `length_mm ≥` the length cap of the request (see `max_length_m`) or no admissible candidate fits the remaining budget while one has `ΔE > 0` → `length_limit`
-3. `error_percent < error_threshold_pct` → `error_threshold`
+2. `error_percent < error_threshold_pct` → `error_threshold` (owner decision 2026-11-25: checked before the length limit)
+3. `length_mm ≥` the length cap of the request (see `max_length_m`) or no admissible candidate fits the remaining budget while one has `ΔE > 0` → `length_limit`
 4. no candidate with `ΔE > 0` → `no_improvement`
 5. the callback returned non-zero → `user` (cancelled)
 
