@@ -291,9 +291,13 @@ public sealed partial class ComputeNailsPage : Page
         ParameterChanged();
     }
 
-    // Any change of a parameter: the state of Generate nails is checked again, then the parameters are saved.
+    // Any change of a parameter: the state of Generate nails is checked again, then the parameters are saved. The events
+    // raised while the XAML is parsed (the first selection of a combo box that has items) are not changes: they stop here,
+    // because ApplyState reads every control, and the later ones are not assigned yet.
     private void ParameterChanged()
     {
+        if (_loading)
+            return;
         ApplyState();
         Save();
     }
