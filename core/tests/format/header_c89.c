@@ -7,6 +7,8 @@
 #include "loomora_image.h"
 #include "loomora_export.h"
 #include "loomora_workshop.h"
+/* The spec 006 header is included by loomora.h as well; including it again proves its guard */
+#include "loomora_path.h"
 
 int loomora_header_c89_check(void);
 
