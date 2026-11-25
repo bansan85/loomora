@@ -1,7 +1,8 @@
-// C binding of the nail placement (spec 005, T025; contracts/c-api-placement.md): loomora_placement_run and the
-// read functions of its result. A thin layer over placement/: the parameters are checked by placement/params.cpp,
-// the computation is placement::place, and the name rule reads the layouts of the editor here. A try / catch
-// wraps every call, so no exception crosses a function declared here; no C++ type appears in a signature.
+// C binding of the nail placement (spec 005, T025-T026; contracts/c-api-placement.md): loomora_placement_check,
+// loomora_placement_run and the read functions of its result. A thin layer over placement/: the parameters are
+// checked by placement/params.cpp, the computation is placement::place, and the name rule reads the layouts of
+// the editor here. A try / catch wraps every call, so no exception crosses a function declared here; no C++
+// type appears in a signature.
 #include "../include/loomora.h"
 #include "../include/loomora_placement.h"
 
@@ -34,16 +35,26 @@ using loomora::format::Issue;
 using loomora::format::json::Document;
 using loomora::format::json::Value;
 
-// Copies the field a refusal is about into `field`: the text before ": " of its message ("<field>: <why>", the
-// convention of placement/params.cpp). NUL-terminated, truncated to cap - 1; nothing when field is NULL.
-void write_field(char *field, size_t cap, const std::string &message) {
-    if (field == NULL || cap == 0)
+// Copies `text` into the caller's buffer `dst` of `cap` bytes: NUL-terminated, truncated to cap - 1; nothing
+// when dst is NULL or cap is 0.
+void copy_text(char *dst, size_t cap, const std::string &text) {
+    if (dst == NULL || cap == 0)
         return;
+    const size_t n = text.size() < cap - 1 ? text.size() : cap - 1;
+    std::memcpy(dst, text.data(), n);
+    dst[n] = '\0';
+}
+
+// The field a refusal is about: the text before ": " of its message ("<field>: <why>", the convention of
+// placement/params.cpp), or nothing when the message has no such separator.
+std::string field_of(const std::string &message) {
     const size_t colon = message.find(": ");
-    const std::string name = colon == std::string::npos ? std::string() : message.substr(0, colon);
-    const size_t n = name.size() < cap - 1 ? name.size() : cap - 1;
-    std::memcpy(field, name.data(), n);
-    field[n] = '\0';
+    return colon == std::string::npos ? std::string() : message.substr(0, colon);
+}
+
+// The message of a refusal: the issue's text, or the text of the exception when it carries no issue.
+std::string refusal_text(const FormatError &err) {
+    return err.has_issue() ? err.issue().message : std::string(err.what());
 }
 
 // Throws the refusal of one input member: LOOMORA_ERR_INVALID_ITEM, message "<field>: <why>".
@@ -72,6 +83,17 @@ bool is_utf8(const char *text, size_t len) {
     } catch (const loomora::InvalidUtf8 &) {
         return false;
     }
+}
+
+// The parameters of params_json, shared by run and check: the text is at most kMaxParamsBytes bytes and must be
+// UTF-8 (false otherwise: LOOMORA_ERR_INVALID); parse_params applies the rules of params.cpp and throws the
+// refusal of the first member refused.
+bool params_of(const char *params_json, lp::Params &params) {
+    const size_t len = bounded_length(params_json);
+    if (len <= lp::kMaxParamsBytes && !is_utf8(params_json, len))
+        return false;
+    params = lp::parse_params(params_json, len);
+    return true;
 }
 
 // The picture rule (data-model.md section 1): edge, density and mesh need a picture. Shared by run and check.
@@ -193,6 +215,29 @@ loomora_placement *new_placement_handle(const lp::Result &result, double diamete
 
 extern "C" {
 
+int32_t loomora_placement_check(const loomora_editor *e, const char *params_json, int32_t has_picture, char *field,
+                                size_t field_cap, char *message, size_t message_cap) {
+    if (LOOMORA_UNLIKELY(e == NULL || params_json == NULL))
+        return LOOMORA_ERR_INVALID;
+    try {
+        lp::Params params = lp::Params();
+        if (!params_of(params_json, params))
+            return LOOMORA_ERR_INVALID;
+        picture_rule(params, has_picture != 0);
+        name_rule(e, params);
+        return 0;
+    } catch (const FormatError &err) {
+        const std::string text = refusal_text(err);
+        copy_text(field, field_cap, field_of(text));
+        copy_text(message, message_cap, text);
+        return err.code();
+    } catch (const std::bad_alloc &) {
+        return LOOMORA_ERR_INTERNAL;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
 int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_input *in,
                               loomora_progress_fn progress, void *user, loomora_placement **out, char *field,
                               size_t field_cap) {
@@ -202,10 +247,9 @@ int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_i
                          (in->exclusion_total != 0 && (in->exclusions == NULL || in->exclusion_counts == NULL))))
         return LOOMORA_ERR_INVALID;
     try {
-        const size_t len = bounded_length(in->params_json);
-        if (len <= lp::kMaxParamsBytes && !is_utf8(in->params_json, len))
+        lp::Params params = lp::Params();
+        if (!params_of(in->params_json, params))
             return LOOMORA_ERR_INVALID;
-        const lp::Params params = lp::parse_params(in->params_json, len);
         picture_rule(params, in->gray != NULL);
         name_rule(e, params);
         const lp::Geometry geometry = geometry_of(*in);
@@ -215,7 +259,7 @@ int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_i
         *out = new_placement_handle(result, params.nail_diameter_mm);
         return 0;
     } catch (const FormatError &err) {
-        write_field(field, field_cap, err.has_issue() ? err.issue().message : std::string(err.what()));
+        copy_text(field, field_cap, field_of(refusal_text(err)));
         return err.code();
     } catch (const std::bad_alloc &) {
         return LOOMORA_ERR_INTERNAL;
