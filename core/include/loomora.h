@@ -104,4 +104,7 @@ LOOMORA_API size_t loomora_probe_record(const char *platform_id, int32_t ui_vari
 #include "loomora_export.h"
 #include "loomora_workshop.h"
 
+/* The path computation API (spec 006). LOOMORA_ABI_VERSION above is unchanged. */
+#include "loomora_path.h"
+
 #endif
