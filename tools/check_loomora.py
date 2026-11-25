@@ -2027,9 +2027,31 @@ def selftest():
         check(st == 0 and obj["valid"] and obj["warnings"] == 1 and obj["issues"][0]["code"] == "warn.light_project",
               "--json output: %s" % buf.getvalue())
     # compute.json (ADR 0029): an official entry, checked against its schema; the keys are item identifiers
+    # compute_nails (ADR 0033): count and seed required, the picture required for edge, density and mesh only,
+    # min_distance_mm greater than 0; the codes are the reader's (jobs.*), the rules are those of the compute schema
+    nails = {"frame": 0, "layout": 0, "placement": "outline", "computed_name": "Nails", "count": 200,
+             "seed": "a3f19c07e5b2d468", "targets": {"outer": True, "exclusions": False, "interior": False}}
+    edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
+
+    def jobs(member):
+        return {"version": 1, "compute_nails": member}
+
+    def without(doc, member):
+        return dict((k, v) for k, v in doc.items() if k != member)
     for doc, want in (({"version": 1}, []), ({"version": 2}, ["jobs.value"]),
                       ({"version": 1, "layouts": {"4294967295": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, []),
-                      ({"version": 1, "layouts": {"4294967296": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, ["jobs.key"])):
+                      ({"version": 1, "layouts": {"4294967296": {"min_distance_mm": 1, "nail_diameter_mm": 1}}}, ["jobs.key"]),
+                      ({"version": 1, "layouts": {"0": {"min_distance_mm": 0, "nail_diameter_mm": 1}}}, ["jobs.value"]),
+                      (jobs(nails), []),
+                      (jobs(dict(nails, image=0)), []),
+                      (jobs(dict(nails, placement="edge", image=0, edge=edge)), []),
+                      (jobs(dict(nails, placement="edge", edge=edge)), ["jobs.missing"]),
+                      (jobs(without(nails, "count")), ["jobs.missing"]),
+                      (jobs(dict(nails, count=4)), ["jobs.value"]),
+                      (jobs(dict(nails, count=100001)), ["jobs.value"]),
+                      (jobs(without(nails, "seed")), ["jobs.missing"]),
+                      (jobs(dict(nails, seed="A3F19C07E5B2D468")), ["jobs.value"]),
+                      (jobs(dict(nails, seed="a3f19c07e5b2d46")), ["jobs.value"])):
         cp = pf.basic_project()
         cp.set("compute.json", doc)
         rep = check_bytes(cp.build(), "compute")
