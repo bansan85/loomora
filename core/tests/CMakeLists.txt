@@ -144,6 +144,8 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     target_link_options(loomora_tests PRIVATE ${LOOMORA_SANITIZE_FLAGS})
   endif()
   add_test(NAME loomora_tests COMMAND loomora_tests)
+  # The path computation tests (spec 006): every test of core/tests/path/ is tagged [path].
+  add_test(NAME loomora_path COMMAND loomora_tests "[path]")
   # The nail table fixtures of nails_io/test_nails_import.cpp (spec 004, T050).
   target_compile_definitions(loomora_tests PRIVATE
     NAILS_IO_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/nails_io/fixtures")
