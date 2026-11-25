@@ -41,6 +41,11 @@ int32_t set(loomora_editor *e, const char *name, const char *text) {
                                         text == nullptr ? 0 : std::strlen(text));
 }
 
+// The official entry compute.json (ADR 0029): a null text removes it.
+int32_t set_compute(loomora_editor *e, const char *text) {
+    return loomora_editor_set_compute(e, text == nullptr ? nullptr : u8(text), text == nullptr ? 0 : std::strlen(text));
+}
+
 // An archive opened with the reader.
 struct Opened {
     Bytes bytes;
@@ -211,6 +216,94 @@ TEST_CASE("jobs: absent from a light export, present in a full export", "[jobs]"
     const Opened again(export_memory(full.p, LOOMORA_PROFILE_FULL));
     REQUIRE(again.has(kName));
     CHECK(again.text(kName) == kJobs1);
+}
+
+const char kCompute[] = "compute.json";
+
+TEST_CASE("compute.json: stored, read back, replaced and removed", "[jobs]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(multi_project::build_small(&e, nullptr) == 0);
+    {
+        const Opened s(save_memory(e));
+        CHECK_FALSE(s.has(kCompute)); // without the entry the project has no compute parameters
+    }
+    REQUIRE(set_compute(e, kJobs1) == 0);
+    {
+        const Opened s(save_memory(e));
+        REQUIRE(s.has(kCompute));
+        CHECK(s.text(kCompute) == kJobs1);
+    }
+    REQUIRE(set_compute(e, kJobs2) == 0); // replace
+    {
+        const Opened s(save_memory(e));
+        CHECK(s.text(kCompute) == kJobs2);
+    }
+    REQUIRE(set_compute(e, nullptr) == 0); // an empty data (null, length 0) removes it
+    {
+        const Opened s(save_memory(e));
+        CHECK_FALSE(s.has(kCompute));
+    }
+    CHECK(set_compute(e, nullptr) == 0); // removing an absent entry is not an error
+    loomora_editor_close(e);
+}
+
+TEST_CASE("compute.json: a text that is not well-formed JSON is refused", "[jobs]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(multi_project::build_small(&e, nullptr) == 0);
+    REQUIRE(set_compute(e, kJobs1) == 0);
+    const char *const bad[] = {"", "{", "{\"version\":1,}", "[1,2", "not json", "{\"version\":1} x"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("text " << bad[i]);
+        CHECK(set_compute(e, bad[i]) == LOOMORA_ERR_INVALID);
+    }
+    CHECK(loomora_editor_set_compute(e, nullptr, 3) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_editor_set_compute(nullptr, u8(kJobs1), std::strlen(kJobs1)) == LOOMORA_ERR_INVALID);
+    {
+        const Opened s(save_memory(e)); // the refused calls staged nothing: the earlier text is still the entry
+        CHECK(s.text(kCompute) == kJobs1);
+    }
+    loomora_editor_close(e);
+}
+
+TEST_CASE("compute.json: kept by a light export and by a full one", "[jobs]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(multi_project::build_small(&e, nullptr) == 0);
+    REQUIRE(set_compute(e, kJobs1) == 0);
+    const Opened full(save_memory(e));
+    loomora_editor_close(e);
+    REQUIRE(full.has(kCompute));
+
+    const Opened light(export_memory(full.p, LOOMORA_PROFILE_LIGHT));
+    REQUIRE(light.has(kCompute));
+    CHECK(light.text(kCompute) == kJobs1);
+    const Opened again(export_memory(full.p, LOOMORA_PROFILE_FULL));
+    REQUIRE(again.has(kCompute));
+    CHECK(again.text(kCompute) == kJobs1);
+}
+
+TEST_CASE("compute.json: survives a reopen for edit, and its removal is staged", "[jobs]") {
+    fstest::ScratchDir dir("compute");
+    const std::string path = dir.file("a.loomora");
+    {
+        loomora_editor *e = nullptr;
+        REQUIRE(multi_project::build_small(&e, nullptr) == 0);
+        REQUIRE(set_compute(e, kJobs1) == 0);
+        REQUIRE(loomora_editor_save_path(e, path.c_str(), basic_project::kModifiedAt, 0, nullptr, nullptr, nullptr) == 0);
+        loomora_editor_close(e);
+    }
+    loomora_editor *e = nullptr;
+    REQUIRE(loomora_editor_open_path(path.c_str(), nullptr, nullptr, &e, nullptr) == 0);
+    {
+        const Opened s(save_memory(e)); // kept and copied on rewrite
+        REQUIRE(s.has(kCompute));
+        CHECK(s.text(kCompute) == kJobs1);
+    }
+    REQUIRE(set_compute(e, nullptr) == 0); // removes the entry kept from the opened file
+    {
+        const Opened s(save_memory(e));
+        CHECK_FALSE(s.has(kCompute));
+    }
+    loomora_editor_close(e);
 }
 
 TEST_CASE("jobs: setting the entry removes no result", "[jobs]") {

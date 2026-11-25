@@ -265,6 +265,15 @@ LOOMORA_API int32_t loomora_editor_frame_set_attached_source(loomora_editor *e, 
 LOOMORA_API int32_t loomora_editor_set_extension(loomora_editor *e, const char *name, const uint8_t *data,
                                                  size_t len);
 
+/* The compute parameters of the project, the official entry compute.json at the root of the archive (ADR 0029; the
+   content and its rules are those of loomora_jobs_validate). `data` is UTF-8 JSON text that must be well-formed JSON
+   (an empty text is not): anything else is refused with LOOMORA_ERR_INVALID. The caller validates the content with
+   loomora_jobs_validate first. Sets the entry (replacing one kept from the opened file), or removes it when data is
+   NULL (len must be 0; removing an absent entry is not an error). A project without the entry has no compute
+   parameters (the page defaults apply). The entry is kept and copied by every save and by a light or a full export.
+   Never has dependents: no result is removed. */
+LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t *data, size_t len);
+
 /* Validates and normalises the text of x-loomora/jobs.json (the compute parameters; ADR 0025) against the items
    of `e` (read only: nothing is staged, use loomora_editor_set_extension to store the result). `json` is a
    NUL-terminated UTF-8 JSON object. Variable-size result: returns the length of the normalised JSON (compact,

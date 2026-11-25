@@ -8,6 +8,7 @@
 #include "format/codec/mesh_codec.hpp"
 #include "format/io/memory_io.hpp"
 #include "format/item_json.hpp"
+#include "format/json/json_in.hpp"
 #include "format/zip/zip_reader.hpp"
 #include "utf8.hpp"
 
@@ -552,6 +553,10 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base) : base_(
     for (std::size_t i = 0; i < entries.size(); ++i)
         if (classify_entry(entries[i].name).role == kRoleUnknown)
             unknown_.push_back(entries[i].name);
+    if (r.find_entry(kComputeName) != nullptr) {
+        has_compute_ = true;
+        compute_.from_archive = kComputeName;
+    }
 }
 
 // ---- lookups ---------------------------------------------------------------------------------------
@@ -826,6 +831,26 @@ void ProjectEditor::set_extension(const std::string &name, const ByteSpan &data)
         return;
     }
     extensions_[name].assign(data.data, data.data + data.len);
+}
+
+void ProjectEditor::set_compute(const ByteSpan &data) {
+    if (data.data == nullptr) {
+        has_compute_ = false;
+        compute_ = Blob();
+        return;
+    }
+    // Well-formed JSON is the only rule here: the caller validated the content with jobs::validate.
+    try {
+        json::Document doc;
+        json::parse_document(reinterpret_cast<const char *>(data.data), data.len, doc, kComputeName);
+    } catch (const FormatError &e) {
+        if (e.has_issue())
+            throw FormatError(LOOMORA_ERR_INVALID, e.issue());
+        throw FormatError(LOOMORA_ERR_INVALID, e.what());
+    }
+    compute_ = Blob();
+    compute_.bytes.assign(data.data, data.data + data.len);
+    has_compute_ = true;
 }
 
 // ---- replace ---------------------------------------------------------------------------------------
