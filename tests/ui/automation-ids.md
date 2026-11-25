@@ -264,7 +264,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | NumberBox `NailCountBox` | `nails.nail-count-number` | Spinner/Edit | Number of nails |
 | TextBox `ComputedNailsBox` | `nails.computed-nails-box` | Edit | Computed nails |
 | TextBlock `ProblemText` | `nails.problem-text` | Text | Value not saved |
-| TextBlock `NotSavedText` | `nails.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones and the name of the computed nails. The number of nails comes from the nail layout." | `nails.not-saved-text` | Text | What is saved |
 | Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (disabled: "Generate nails. " and the reason of `nails.generate`) |
 
 ## Compute path (`compute.`)
@@ -318,7 +318,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox "Iterations" | `compute.iterations-number` | Spinner/Edit | Iterations |
 | NumberBox `SeedBox` | `compute.seed-number` | Spinner/Edit | Seed |
 | TextBlock `ProblemText` | `compute.problem-text` | Text | Value not saved |
-| TextBlock `NotSavedText` | `compute.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
 | TextBlock `NailsText` | `compute.nails-text` | Text | Nails of the job |
 | Expander "Weaving and limits" | `compute.weaving-and-limits-section` | Group | Weaving and limits |
 | NumberBox `LinesBox` | `compute.lines-number` | Spinner/Edit | Number of lines |
