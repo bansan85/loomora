@@ -40,7 +40,7 @@ bool parse_number(const std::string &s, std::size_t from, std::size_t to, std::u
     return true;
 }
 
-void check_order(const std::vector<std::uint32_t> &order, std::uint64_t count, std::uint32_t next_id,
+void check_order(const std::vector<std::uint32_t> &order, std::uint64_t count, std::uint64_t next_id,
                  const char *kind, Report &report) {
     const std::string k(kind);
     if (count != order.size())

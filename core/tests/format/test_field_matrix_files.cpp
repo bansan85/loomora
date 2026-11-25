@@ -754,12 +754,9 @@ TEST_CASE("field_matrix.save_then_edit", "[field_matrix][files]") {
     CHECK((*parse(to_string(manifest_bytes(o.get()))))["modified_at"] == "2026-11-19T10:00:00Z");
 }
 
-// KNOWN FAILURE (reported with T012): the schema of the manifest allows next_id up to 4294967296 (a project holding
-// an item of identifier 4294967295 needs it, and the schemas allow that identifier), but the reader refuses the
-// file: "next_id.frame must be an integer from 0 to 4294967295" (model/project.cpp reads it as a u32). The matrix
-// as the generator writes it (matrix-max-id.loomora) is therefore unreadable; the other reference files use
-// 4294967294 as their largest identifier. The case is marked as failing until the reader or the schema changes.
-TEST_CASE("field_matrix.id_max", "[field_matrix][files][!shouldfail]") {
+// Reported with T012 as a known failure, fixed by ADR 0030: the next_id counter of the manifest is 64-bit
+// (up to 4294967296, one past the identifier 4294967295), so the reader opens the matrix-max-id file.
+TEST_CASE("field_matrix.id_max", "[field_matrix][files]") {
     if (!have_reference_files())
         FAIL("no reference files: the known failure cannot be shown");
     loomora_project *p = nullptr;

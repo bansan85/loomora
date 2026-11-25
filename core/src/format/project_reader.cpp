@@ -1032,7 +1032,7 @@ void ReaderPass::check_content() {
         const char *name;
         const std::vector<std::uint32_t> *order;
         std::uint64_t count;
-        std::uint32_t next;
+        std::uint64_t next;
         std::vector<std::uint32_t> found;
     };
     Row rows[5];
@@ -1041,7 +1041,7 @@ void ReaderPass::check_content() {
                                                    &m.order.spools, &m.order.results};
     const std::uint64_t counts[5] = {m.counts.frames, m.counts.layouts, m.counts.images, m.counts.spools,
                                      m.counts.results};
-    const std::uint32_t nexts[5] = {m.next_id.frame, m.next_id.layout, m.next_id.image, m.next_id.spool,
+    const std::uint64_t nexts[5] = {m.next_id.frame, m.next_id.layout, m.next_id.image, m.next_id.spool,
                                     m.next_id.result};
     for (int k = 0; k < 5; ++k) {
         rows[k].name = names[k];
