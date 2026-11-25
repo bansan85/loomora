@@ -104,6 +104,11 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     "${CMAKE_CURRENT_SOURCE_DIR}/exports/test_*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/workshop/test_*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/jobs/test_*.cpp")
+  # The tests of the placement module (spec 005) are every placement/test_*.cpp, picked up by glob
+  # (CONFIGURE_DEPENDS) like the format tests: a new test file needs no edit here. An empty folder is
+  # an empty glob.
+  file(GLOB LOOMORA_PLACEMENT_TESTS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/placement/test_*.cpp")
   # The headers of the public C API are compiled as C89 and as C++98 by two tiny libraries
   # (format/header_c89.c, format/header_cpp98.cpp) that test_c_header.cpp calls.
   add_library(loomora_header_c89 STATIC format/header_c89.c)
@@ -121,7 +126,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
 
   add_executable(loomora_tests
     test_main.cpp test_greet.cpp test_eol.cpp test_probe.cpp ${LOOMORA_FORMAT_TESTS}
-    ${LOOMORA_MODULE_TESTS}
+    ${LOOMORA_MODULE_TESTS} ${LOOMORA_PLACEMENT_TESTS}
     "${LOOMORA_VECTORS_INC}")
   add_dependencies(loomora_tests loomora_vectors)
   target_include_directories(loomora_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
