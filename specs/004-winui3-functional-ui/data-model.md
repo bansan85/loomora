@@ -15,6 +15,8 @@ The persistent project data is the model of spec 002 (`docs/implementation/specs
 
 ## `x-loomora/jobs.json` (new)
 
+Replaced by the official entry `compute.json` (ADR 0029, 2026-11-25): this section keeps the former name.
+
 UTF-8 JSON object, `"version": 1`. Unknown members are kept. Tiny (a few KB).
 
 ```text

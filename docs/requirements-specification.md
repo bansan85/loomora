@@ -598,8 +598,8 @@ The byte-level specification is `docs/implementation/specs/002-loomora-file-form
 | `images/<iid>/thumb.png` | yes | Thumbnail |
 | `results/<rid>/result.json`, `sequence.bin`, `thumb.png` | per result | A result: the frame, the layout, the image or images (3D: the views, §3.6.5) and the spools it uses, its weaving sequence and its thumbnail |
 | `results/<rid>/settings.json` | no (full only) | Computation parameters for reproducibility (algorithm, seed, resolution, preprocessing, engine versions); not interpreted |
-| `x-loomora/jobs.json` | no (full only) | The compute parameters of the project (spec 004, ADR 0025): see below |
-| `x-<namespace>/…` | no | Unknown entries: kept and copied on rewrite |
+| `compute.json` | no (full and light) | The compute parameters of the project (spec 004, ADR 0029, which replaces `x-loomora/jobs.json` of ADR 0025): see below |
+| `x-<namespace>/…` | no | Third-party extension entries: kept and copied on rewrite; `x-loomora/` is reserved for the product |
 
 A result refers to **one frame, one layout of that frame, one or more images and a selection of spools**; the spool numbers of its `sequence.bin` are indices into that selection.
 
@@ -613,9 +613,9 @@ A result refers to **one frame, one layout of that frame, one or more images and
 - `required_features`: list of features the reader must handle (empty for a planar project; derived from the content: `surface_mesh`, `string_levels`, `multi_view_target`, §3.6); a reader that does not handle one rejects the file and names it.
 - `extensions`: free object with keys prefixed by a namespace (ignored by readers that do not know it).
 
-**`spools.json`** — array of `{ id, name, color, opacity, diameter_mm, available_length_mm?, material?, domain? }` (`domain`: `exterior` | `interior` | `both`, §3.6.4).
+**`spools.json`** — an object `{ "spools": [ … ] }` whose array holds `{ id, name, color, opacity, diameter_mm, available_length_mm?, material?, domain? }` (`domain`: `exterior` | `interior` | `both`, §3.6.4).
 
-**`nails.json`** (one per layout) — array of `{ id, x, y, diameter, kind, label? }`; a 3D nail adds `z`, `axis`, `length`, `side`, `face` (§3.6.3):
+**`nails.json`** (one per layout) — an object `{ "nails": [ … ] }` whose array holds `{ id, x, y, diameter, kind, label? }`; a 3D nail adds `z`, `axis`, `length`, `side`, `face` (§3.6.3):
 - `id`: unique u32 within the layout, not necessarily contiguous;
 - `kind`: `boundary` | `exclusion_boundary` | `interior`;
 - `label`: number displayed on the template and in the player, if it differs from `id`;
@@ -640,19 +640,13 @@ Semantics: the records are in weaving order.
 
 The step list of the machine JSON (§8.3) can be reconstructed losslessly from this encoding. About 3 bytes per step (≈ 15 KB for 5,000 steps), which suits Bluetooth.
 
-**`x-loomora/jobs.json`: the compute parameters** (option A of spec 004, ADR 0025). The parameters that the Compute pages, the per-image adjustments and the layouts need even when no result exists are kept in one extension entry, so the format version does not change.
-- A UTF-8 JSON object with `"version": 1`. Every member but `version` is optional: an absent member, or an absent entry, takes its default. Unknown members are kept.
-- Members: `network` (`mode`: `local`); `layouts` (per layout identifier: `min_distance_mm`, `nail_diameter_mm`); `images` (per image identifier: `adjustments`, with `brightness`, `contrast`, `gamma`, `blur`, `threshold`, `grayscale`, `invert`, `invert_mode`, `type` and `mode`); `compute_nails` (`frame`, `layout`, `image`, `placement`, and the object `edge`, `density` or `mesh` that its placement requires, refused for any other placement); `compute_path` (`mode`, `fill_pattern`, `nail_count`, `line_count`, `transparency`, `string_diameter_mm`, `contrast`, `resolution`, `engine`, `strategy`).
-- Numbers are finite and within their ranges, and tokens come from closed lists; the ranges and lists are those of ADR 0025. A value out of range, a token outside its list or a missing required member is refused with `LOOMORA_ERR_INVALID_ITEM`, and the message names the field.
-- A `layouts` or `images` entry whose identifier names no item is removed, and `compute_nails` is removed as a whole when one of its three identifiers names no item; each removal is a warning, never an error.
-- Changing the entry removes no result: it is not an input of a stored result.
-- Kept and copied by every save and by a full export; not part of a `light` export.
+**`compute.json`: the compute parameters** (ADR 0029, which replaces the extension entry `x-loomora/jobs.json` of ADR 0025). The parameters that the Compute pages, the per-image adjustments and the layouts need even when no result exists are kept in this official entry, at the root of the archive, in the `full` and `light` profiles, so the format version does not change. Its members, closed lists and ranges are those of ADR 0025, 0026 and 0028, and its official schema is `docs/implementation/specs/002-loomora-file-format/contracts/schemas/compute.schema.json` (contract §4.7); they are not repeated here. Every top-level member but `version` is optional. A value out of range, a token outside its list or a missing required member is refused with `LOOMORA_ERR_INVALID_ITEM`, and the message names the field. An identifier that names no item is pruned with a warning, never an error. Changing the entry removes no result: it is not an input of a stored result.
 
 **No weaving progress in the file.** There is no `progress.json` and no field for the position, the string consumed or the bookmarks. The application keeps them (§10.2), keyed by `project_id` and the result identifier. Opening a project in use mode never changes a byte of it, nor its modification time.
 
 **Export profiles and result subsets**
 - `full`: everything, including the source and target images, the mesh source and the parameters. Only a `full` project can be edited.
-- `light`: without the source and target images, `settings.json`, the mesh source, the mesh UVs and the extension entries (`x-` entries, such as `x-loomora/jobs.json`), and **read-only**; used for Bluetooth and small terminals. The mesh geometry (positions, indices, normals) keeps identical values; thumbnails are kept.
+- `light`: without the source and target images, `settings.json`, the mesh source, the mesh UVs and the third-party extension entries (`x-<namespace>/`, other than the official `compute.json`), and **read-only**; used for Bluetooth and small terminals. The mesh geometry (positions, indices, normals) keeps identical values; thumbnails and `compute.json` are kept.
 - Both profiles can be exported with **a subset of the results**: the file then holds the chosen results and exactly the frames, layouts, images and spools they use; `project_id` is kept.
 - The EXIF / GPS metadata of embedded images is **always stripped**.
 
