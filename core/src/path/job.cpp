@@ -204,8 +204,8 @@ bool choose_level(Resolution requested, std::int64_t width_um, std::int64_t heig
     return false;
 }
 
-// The greedy callback of one advance. The run starts from line 0 at every call (research D8, run_greedy is one-shot),
-// so only the lines past those already reported are passed on; a non-zero return of cb cancels the run.
+// The greedy callback of one advance. The search counts the lines of the whole run, so only the lines past those
+// already reported are passed on; a non-zero return of cb cancels the run.
 struct Forward {
     JobCallback cb;
     void *user;
@@ -239,7 +239,8 @@ struct Job::Impl {
     std::uint32_t canvas_h;
     std::vector<std::uint32_t> nail_ids; // identifier of each nail index
     std::unique_ptr<AdmissibilityTable> table;
-    GreedyInput input; // canvas, table, nails and string of the run (start nail and budget included)
+    GreedyInput input;                     // canvas, table, nails and string of the run, moved into search at the first run
+    std::unique_ptr<GreedySearch> search;  // the run, kept between the advance calls (research D8)
     JobSource source;
     std::uint32_t phase;
     std::uint32_t stop_reason;
@@ -437,12 +438,20 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
     if (max_lines == 0 || s.phase == kJobFinished || s.phase == kJobStopped)
         return 0;
     try {
+        // Prepare (research D6): one bounded chunk of the admissibility table per call. The lines wait until the table
+        // is complete, and no callback is called before.
         if (!s.table->complete()) {
-            while (!s.table->build_step(kChunkPairs)) {
+            s.table->build_step(kChunkPairs);
+            if (!s.table->complete()) {
+                s.phase = kJobPrepare;
+                return 0;
             }
         }
+        if (!s.search)
+            s.search.reset(new GreedySearch(std::move(s.input)));
         s.phase = kJobRun;
 
+        // Run: only the lines this call needs are drawn, the search keeps the state of the previous calls.
         const std::uint64_t target = std::min(s.line_count, s.lines + static_cast<std::uint64_t>(max_lines));
         Forward forward;
         forward.cb = cb;
@@ -450,41 +459,46 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
         forward.reported = s.lines;
         forward.total = s.line_count;
         forward.cancelled = false;
-        const GreedyResult r = run_greedy(s.input, static_cast<std::size_t>(target), &forward_line, &forward);
+        const StopReason stop = s.search->run(static_cast<std::size_t>(target), &forward_line, &forward);
 
-        s.lines = r.lines;
-        s.length_um = r.length_um;
-        s.error_percent = r.error_percent;
-        s.steps.clear();
-        if (r.lines > 0) {
-            s.steps.reserve(r.steps.size());
-            for (std::size_t i = 0; i < r.steps.size(); ++i) {
+        s.lines = s.search->lines();
+        s.length_um = s.search->length_um();
+        s.error_percent = s.search->error_percent();
+        // The records of the lines drawn by this call (the start record is written with the first line, so the
+        // records of a job with no line are none).
+        if (s.lines > 0) {
+            const std::vector<GreedyStep> &records = s.search->steps();
+            for (std::size_t i = s.steps.size(); i < records.size(); ++i) {
                 JobStep st;
-                st.nail = s.nail_ids[r.steps[i].nail];
+                st.nail = s.nail_ids[records[i].nail];
                 st.spool_index = 0;
-                st.rotation = static_cast<std::uint8_t>(r.steps[i].winding);
-                st.type = r.steps[i].kind == kStepStart ? 1 : 0;
+                st.rotation = static_cast<std::uint8_t>(records[i].winding);
+                st.type = records[i].kind == kStepStart ? 1 : 0;
                 st.level = 0;
                 s.steps.push_back(st);
             }
         }
 
-        if (forward.cancelled || r.stop == kStopUser) {
+        if (forward.cancelled || stop == kStopUser) {
             s.phase = kJobStopped;
             s.stop_reason = 5;
             return LOOMORA_ERR_CANCELLED;
         }
-        if (r.stop == kStopLineLimit && target < s.line_count) {
+        if (stop == kStopLineLimit && target < s.line_count) {
             s.phase = kJobRun; // the budget of this call is used up, the computation goes on
             s.stop_reason = 0;
         } else {
             s.phase = kJobFinished;
-            s.stop_reason = static_cast<std::uint32_t>(r.stop);
+            s.stop_reason = static_cast<std::uint32_t>(stop);
         }
         return 0;
     } catch (const std::bad_alloc &) {
+        // The search or the table may be partly updated: the job stops at the progress and the steps of the last
+        // complete call, and computes no further line.
+        s.phase = kJobStopped;
         return LOOMORA_ERR_NO_MEMORY;
     } catch (...) {
+        s.phase = kJobStopped;
         return LOOMORA_ERR_INTERNAL;
     }
 }
@@ -568,7 +582,9 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
 std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint64_t nails) {
     const std::uint64_t pixels = nx * ny;
     const std::uint64_t pairs = nails * nails;
-    return pixels * 4 + pixels / 8 + nx * 4 + pairs * 4 / 8 + pairs * 4 * 12;
+    // The residual is an int64 per pixel (GreedyCanvas::residual, Q16 darkness): 8 bytes per pixel. The data model
+    // (data-model.md, "Memory estimate") still gives 4.
+    return pixels * 8 + pixels / 8 + nx * 4 + pairs * 4 / 8 + pairs * 4 * 12;
 }
 
 } // namespace path

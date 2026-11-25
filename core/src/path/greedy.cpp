@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace loomora {
@@ -136,8 +137,14 @@ struct LowerPriority {
 
 class Search {
 public:
-    explicit Search(const GreedyInput &input);
-    GreedyResult run(std::size_t max_lines, GreedyCallback callback, void *user);
+    explicit Search(GreedyInput input);
+    StopReason run(std::size_t max_lines, GreedyCallback callback, void *user);
+    const std::vector<GreedyStep> &steps() const { return steps_; }
+    std::size_t lines() const { return lines_; }
+    double length_um() const { return static_cast<double>(length_); }
+    double error_percent() const {
+        return energy0_ > 0 ? 100.0 * std::sqrt(static_cast<double>(energy_) / static_cast<double>(energy0_)) : 0.0;
+    }
 
 private:
     void build(std::size_t state);
@@ -148,7 +155,8 @@ private:
     bool select(std::size_t state, Candidate &best, bool &positive);
     double half_e() const { return static_cast<double>(e_) / 2.0; }
 
-    const GreedyInput &in_;
+    // The input: the canvas residual and mask are moved to residual_ and mask_ (in_ keeps the rest).
+    GreedyInput in_;
     std::size_t nails_;
     std::int64_t width_;
     std::int64_t height_;
@@ -170,32 +178,51 @@ private:
     bool arrived_;
     double arrival_angle_;
     std::int64_t length_;
+
+    // The state of the run: the records, the residual energy E (exact), the lines drawn in all, the user cancel and
+    // the final stop (kStopNone while the run can go on).
+    std::vector<GreedyStep> steps_;
+    std::int64_t energy_;
+    std::size_t lines_;
+    bool cancelled_;
+    StopReason stop_;
 };
 
-Search::Search(const GreedyInput &input)
-    : in_(input),
-      nails_(input.nails.size()),
-      width_(input.canvas.width),
-      height_(input.canvas.height),
-      pixel_(input.canvas.pixel_um),
-      origin_x_(input.canvas.origin_x),
-      origin_y_(input.canvas.origin_y),
-      e_(input.string_diameter),
-      alpha_(input.transparency),
-      residual_(input.canvas.residual),
-      mask_(input.canvas.mask),
-      heaps_(2 * input.nails.size()),
-      built_(2 * input.nails.size(), static_cast<char>(0)),
+Search::Search(GreedyInput input)
+    : in_(std::move(input)),
+      nails_(in_.nails.size()),
+      width_(in_.canvas.width),
+      height_(in_.canvas.height),
+      pixel_(in_.canvas.pixel_um),
+      origin_x_(in_.canvas.origin_x),
+      origin_y_(in_.canvas.origin_y),
+      e_(in_.string_diameter),
+      alpha_(in_.transparency),
+      residual_(std::move(in_.canvas.residual)),
+      mask_(std::move(in_.canvas.mask)),
+      heaps_(2 * in_.nails.size()),
+      built_(2 * in_.nails.size(), static_cast<char>(0)),
       energy0_(0),
-      cur_(input.start_nail),
+      cur_(in_.start_nail),
       cur_rot_(kClockwise),
       arrived_(false),
       arrival_angle_(0.0),
-      length_(0) {
+      length_(0),
+      steps_(),
+      energy_(0),
+      lines_(0),
+      cancelled_(false),
+      stop_(kStopNone) {
     for (std::size_t p = 0; p < residual_.size(); ++p) {
         if (mask_[p])
             energy0_ += residual_[p] * residual_[p];
     }
+    energy_ = energy0_;
+    GreedyStep start;
+    start.kind = kStepStart;
+    start.nail = cur_;
+    start.winding = kClockwise;
+    steps_.push_back(start);
 }
 
 // Builds the heap of a state from the admissible candidates with a positive gain on the current residual. A later
@@ -337,35 +364,25 @@ bool Search::select(std::size_t state, Candidate &best, bool &positive) {
     return found;
 }
 
-// The lines of the run. Stop conditions in the order of data-model.md: line limit, length limit, error threshold,
-// error threshold is checked before the length cap (owner decision 2026-11-25); then no candidate with a positive
-// gain (no_improvement), no candidate fitting the budget (length_limit), then the
-// callback (user). The callback is called after each drawn line.
-GreedyResult Search::run(std::size_t max_lines, GreedyCallback callback, void *user) {
-    GreedyResult result;
-    GreedyStep start;
-    start.kind = kStepStart;
-    start.nail = cur_;
-    start.winding = kClockwise;
-    result.steps.push_back(start);
-
-    std::int64_t energy = energy0_;
-    std::size_t lines = 0;
-    bool cancelled = false;
-    StopReason stop = kStopNone;
+// The lines of the run, resumed from the state left by the previous call. Stop conditions in the order of
+// data-model.md: line limit (the call returns, the run can go on), error threshold (checked before the length cap,
+// owner decision 2026-11-25), length limit; then no candidate with a positive gain (no_improvement), no candidate
+// fitting the budget (length_limit), then the user cancel, checked before a line is drawn. The other stops are final:
+// every later call returns them. The callback is called after each drawn line.
+StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *user) {
+    if (stop_ != kStopNone)
+        return stop_;
     for (;;) {
-        if (lines >= max_lines) {
-            stop = kStopLineLimit;
-            break;
-        }
-        if (energy0_ > 0 && 100.0 * std::sqrt(static_cast<double>(energy) / static_cast<double>(energy0_)) <
+        if (lines_ >= max_lines)
+            return kStopLineLimit;
+        if (energy0_ > 0 && 100.0 * std::sqrt(static_cast<double>(energy_) / static_cast<double>(energy0_)) <
                                 in_.error_threshold_percent) {
-            stop = kStopErrorThreshold;
-            break;
+            stop_ = kStopErrorThreshold;
+            return stop_;
         }
         if (length_ >= in_.max_length) {
-            stop = kStopLengthLimit;
-            break;
+            stop_ = kStopLengthLimit;
+            return stop_;
         }
 
         const std::size_t state = 2 * cur_ + static_cast<std::size_t>(cur_rot_);
@@ -374,12 +391,12 @@ GreedyResult Search::run(std::size_t max_lines, GreedyCallback callback, void *u
         Candidate best = Candidate();
         bool positive = false;
         if (!select(state, best, positive)) {
-            stop = positive ? kStopLengthLimit : kStopNoImprovement;
-            break;
+            stop_ = positive ? kStopLengthLimit : kStopNoImprovement;
+            return stop_;
         }
-        if (cancelled) {
-            stop = kStopUser;
-            break;
+        if (cancelled_) {
+            stop_ = kStopUser;
+            return stop_;
         }
 
         // Draw the line: the length, the error (E - gain, exact), the residual, the new state. The candidate stays in
@@ -387,9 +404,9 @@ GreedyResult Search::run(std::size_t max_lines, GreedyCallback callback, void *u
         const std::int64_t step = step_length(best);
         std::int64_t count = 0, sum = 0;
         visit(best, true, count, sum);
-        energy -= best.gain;
+        energy_ -= best.gain;
         length_ += step;
-        ++lines;
+        ++lines_;
         heaps_[state].push_back(best);
         std::push_heap(heaps_[state].begin(), heaps_[state].end(), LowerPriority());
         cur_ = best.nail;
@@ -401,25 +418,46 @@ GreedyResult Search::run(std::size_t max_lines, GreedyCallback callback, void *u
         record.kind = kStepSegment;
         record.nail = best.nail;
         record.winding = best.rotation;
-        result.steps.push_back(record);
+        steps_.push_back(record);
 
-        if (callback != nullptr && callback(user, lines, max_lines) != 0)
-            cancelled = true;
+        if (callback != nullptr && callback(user, lines_, max_lines) != 0)
+            cancelled_ = true;
     }
-
-    result.stop = stop;
-    result.lines = lines;
-    result.length_um = static_cast<double>(length_);
-    result.error_percent =
-        energy0_ > 0 ? 100.0 * std::sqrt(static_cast<double>(energy) / static_cast<double>(energy0_)) : 0.0;
-    return result;
 }
 
 } // namespace
 
+// The pimpl of GreedySearch: the search of the anonymous namespace, owned by the public class.
+struct GreedySearch::Impl {
+    Search search;
+    explicit Impl(GreedyInput input) : search(std::move(input)) {}
+};
+
+GreedySearch::GreedySearch(GreedyInput input) : impl_(new Impl(std::move(input))) {}
+
+GreedySearch::~GreedySearch() {}
+
+StopReason GreedySearch::run(std::size_t max_lines, GreedyCallback callback, void *user) {
+    return impl_->search.run(max_lines, callback, user);
+}
+
+const std::vector<GreedyStep> &GreedySearch::steps() const { return impl_->search.steps(); }
+
+std::size_t GreedySearch::lines() const { return impl_->search.lines(); }
+
+double GreedySearch::length_um() const { return impl_->search.length_um(); }
+
+double GreedySearch::error_percent() const { return impl_->search.error_percent(); }
+
 GreedyResult run_greedy(const GreedyInput &input, std::size_t max_lines, GreedyCallback callback, void *user) {
-    Search search(input);
-    return search.run(max_lines, callback, user);
+    GreedySearch search(input);
+    GreedyResult result;
+    result.stop = search.run(max_lines, callback, user);
+    result.steps = search.steps();
+    result.lines = search.lines();
+    result.length_um = search.length_um();
+    result.error_percent = search.error_percent();
+    return result;
 }
 
 } // namespace path

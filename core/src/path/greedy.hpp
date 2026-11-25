@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "admissibility.hpp"
@@ -76,6 +77,33 @@ typedef int (*GreedyCallback)(void *user, std::size_t lines, std::size_t max_lin
 
 // Exact lazy greedy selection (research D7), at most max_lines lines.
 GreedyResult run_greedy(const GreedyInput &input, std::size_t max_lines, GreedyCallback callback, void *user);
+
+// The same run, resumable: the state of the run (nail, rotation, residual, length, energy, candidate heaps) is kept
+// between calls, so run(m) after run(n) draws the lines n + 1 .. m that run_greedy(input, m) would draw. The search
+// owns its input: the canvas residual and mask are moved in, so a caller that moves its input pays no copy. One
+// thread at a time.
+class GreedySearch {
+public:
+    explicit GreedySearch(GreedyInput input);
+    ~GreedySearch();
+    GreedySearch(const GreedySearch &) = delete;
+    GreedySearch &operator=(const GreedySearch &) = delete;
+
+    // Draws lines until max_lines lines have been drawn in all, or the run stops. Returns kStopLineLimit when the call
+    // stops at the limit and the run can go on; any other stop is final and is returned by every later call. The
+    // callback is called after each line with the lines drawn in all and max_lines (non-zero cancels the run).
+    StopReason run(std::size_t max_lines, GreedyCallback callback, void *user);
+
+    // The records so far: the start first, then one per line (lines() + 1 records).
+    const std::vector<GreedyStep> &steps() const;
+    std::size_t lines() const;
+    double length_um() const;      // string used, micrometres
+    double error_percent() const;  // 100 * sqrt(E / E0)
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
 
 } // namespace path
 } // namespace loomora
