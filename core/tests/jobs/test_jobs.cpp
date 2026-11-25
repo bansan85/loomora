@@ -3,7 +3,9 @@
 // LOOMORA_ERR_INVALID; the entry survives a save, a reopen for edit and a save again; dropped from a light
 // export and kept by a full one; setting it removes no result. Everything goes through the public C API.
 // The loomora_jobs_validate cases (T016: the frozen schema of ADR 0025, ranges, closed token lists, edge /
-// density / mesh rules, pruned ids, unknown members kept) follow, on the same public C API.
+// density / mesh rules, pruned ids, unknown members kept) follow, on the same public C API, then the cases of
+// ADR 0028 (targets and computed_name, the pattern and algorithm objects, seed, compare_strategies, the item ids,
+// spools and result_name of compute_path, and the defaults an old file is read with).
 #include <catch2/catch.hpp>
 
 #include <cstdint>
@@ -292,9 +294,37 @@ std::string replaced(std::string text, const std::string &from, const std::strin
     return text;
 }
 
+// `text` with the first occurrence of `from` after the compute_path object replaced by `to`.
+std::string in_path(const std::string &text, const std::string &from, const std::string &to) {
+    const std::size_t start = text.find("\"compute_path\"");
+    REQUIRE(start != std::string::npos);
+    const std::size_t at = text.find(from, start);
+    REQUIRE(at != std::string::npos);
+    return text.substr(0, at) + to + text.substr(at + from.size());
+}
+
+// `text` with the member `object` (`"name":{...}`) added at the end of compute_path.
+std::string add_to_path(const std::string &text, const std::string &object) {
+    return in_path(text, "\"strategy\":\"sequential\"", "\"strategy\":\"sequential\"," + object);
+}
+
+std::string quoted(const std::string &s) { return "\"" + s + "\""; }
+std::string ascii(std::size_t n) { return std::string(n, 'a'); }
+// `n` times "é" (two bytes of UTF-8).
+std::string utf8_e(std::size_t n) {
+    std::string s;
+    for (std::size_t i = 0; i < n; ++i)
+        s += "\xc3\xa9";
+    return s;
+}
+
 const char kEdge[] = ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}";
 const char kDensity[] = ",\"density\":{\"method\":\"blue_noise\",\"percent\":40}";
 const char kMesh[] = ",\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":10}";
+// The members of ADR 0028 as the page writes them for the placement edge and the algorithm greedy (the defaults).
+const char kTargets[] = ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}";
+const char kComputedName[] = ",\"computed_name\":\"Computed nails\"";
+const char kSeedCompare[] = ",\"seed\":42,\"compare_strategies\":false";
 
 // A complete valid document over the items of build_small: every member of the schema, placement "edge".
 struct Doc {
@@ -305,17 +335,21 @@ struct Doc {
     std::string frame() const { return std::to_string(ids.frame_a); }
     std::string layout() const { return std::to_string(ids.layout_a1); }
     std::string image() const { return std::to_string(ids.image[0]); }
+    std::string spool(int i) const { return std::to_string(ids.spool[i]); }
     std::string valid() const {
         return "{\"version\":1,\"network\":{\"mode\":\"local\"},\"layouts\":{\"" + layout() +
                "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2}},\"images\":{\"" + image() +
                "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,\"threshold\":128,"
                "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"photograph\","
                "\"mode\":\"gray\"}}},\"compute_nails\":{\"frame\":" + frame() + ",\"layout\":" + layout() +
-               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + "},\"compute_path\":{\"mode\":\"photo\","
+               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + kTargets + kComputedName +
+               "},\"compute_path\":{\"mode\":\"photo\","
                "\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"max_length_m\":500,"
                "\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,\"transparency\":0.2,"
                "\"string_diameter_mm\":0.5,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
-               "\"strategy\":\"sequential\"}}";
+               "\"strategy\":\"sequential\",\"frame\":" + frame() + ",\"layout\":" + layout() + ",\"image\":" +
+               image() + ",\"spools\":[" + spool(0) + "," + spool(1) + "],\"result_name\":\"Run 1\"" + kSeedCompare +
+               "}}";
     }
     // `valid()` with the first occurrence of `from` replaced by `to`.
     std::string with(const std::string &from, const std::string &to) const { return replaced(valid(), from, to); }
@@ -677,9 +711,10 @@ TEST_CASE("jobs_validate: an item removed from the editor makes its id dangling"
     REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.ids.image[0], 1) == 0);
     const Validated v = validate(d.e, d.valid());
     REQUIRE(v.status >= 0);
-    CHECK(v.warnings == 2); // images.<id> and compute_nails.image
+    CHECK(v.warnings == 3); // images.<id>, compute_nails.image and compute_path.image
     CHECK(v.json.find("\"images\"") != std::string::npos);
     CHECK(v.json.find("compute_nails") == std::string::npos);
+    CHECK(v.json.find("\"image\":") == std::string::npos);
 }
 
 TEST_CASE("jobs_validate: compute_path start_nail, and nail_count of an old file", "[jobs]") {
@@ -741,4 +776,289 @@ TEST_CASE("jobs_validate: unknown members are kept", "[jobs]") {
     REQUIRE(set(d.e, kName, v.json.c_str()) == 0);
     const Opened s(save_memory(d.e));
     CHECK(s.text(kName) == texts[0]);
+}
+
+// ---- loomora_jobs_validate, ADR 0028 ---------------------------------------------------------------------------
+
+namespace {
+
+// The objects of a pattern and of an algorithm, as the page writes them.
+const char kHatching[] = "\"hatching\":{\"angle_deg\":45,\"step_mm\":5}";
+const char kPolygonal[] = "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10}";
+const char kLeastSquares[] = "\"least_squares\":{\"regularisation_lambda\":0.1,\"non_negative\":false}";
+const char kMetaheuristic[] = "\"metaheuristic\":{\"variant\":\"genetic_algorithm\",\"iterations\":10000}";
+
+} // namespace
+
+TEST_CASE("jobs_validate: targets is a closed object of three booleans", "[jobs]") {
+    Doc d;
+    d.accept(d.with("\"outer\":true", "\"outer\":false"));
+    d.accept(d.with("\"exclusions\":false", "\"exclusions\":true"));
+    d.refuse(d.with("\"outer\":true", "\"outer\":1"), "compute_nails.targets.outer");
+    d.refuse(d.with("\"exclusions\":false", "\"exclusions\":\"false\""), "compute_nails.targets.exclusions");
+    d.refuse(d.with("\"interior\":false", "\"interior\":null"), "compute_nails.targets.interior");
+    d.refuse(d.with(kTargets, ",\"targets\":{\"outer\":true,\"exclusions\":false}"), "compute_nails.targets.interior");
+    d.refuse(d.with(kTargets, ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false,\"edge\":true}"),
+             "compute_nails.targets.edge");
+    d.refuse(d.with(kTargets, ",\"targets\":[true,false,false]"), "compute_nails.targets");
+}
+
+TEST_CASE("jobs_validate: targets.interior is true only for the placement density or mesh", "[jobs]") {
+    Doc d;
+    const std::string interior = "\"interior\":true";
+    d.refuse(d.with("\"interior\":false", interior), "compute_nails.targets.interior"); // edge
+    d.refuse(replaced(d.placed("outline", ""), "\"interior\":false", interior), "compute_nails.targets.interior");
+    d.accept(replaced(d.placed("density", kDensity), "\"interior\":false", interior));
+    d.accept(replaced(d.placed("mesh", kMesh), "\"interior\":false", interior));
+    d.accept(d.placed("outline", "")); // interior false, as the page keeps it
+}
+
+TEST_CASE("jobs_validate: computed_name is 1 to 256 bytes of UTF-8", "[jobs]") {
+    Doc d;
+    const std::string from = "\"computed_name\":\"Computed nails\"";
+    d.accept(d.with(from, "\"computed_name\":\"Nails 1\""));
+    d.accept(d.with(from, "\"computed_name\":" + quoted(ascii(256))));
+    d.refuse(d.with(from, "\"computed_name\":" + quoted(ascii(257))), "compute_nails.computed_name");
+    d.accept(d.with(from, "\"computed_name\":" + quoted(utf8_e(128)))); // 256 bytes
+    d.refuse(d.with(from, "\"computed_name\":" + quoted(utf8_e(129))), "compute_nails.computed_name"); // 258 bytes
+    d.refuse(d.with(from, "\"computed_name\":\"\""), "compute_nails.computed_name");
+    d.refuse(d.with(from, "\"computed_name\":1"), "compute_nails.computed_name");
+    d.refuse(d.with(from, "\"computed_name\":null"), "compute_nails.computed_name");
+    const std::string text = d.with(from, "\"computed_name\":\"Nails 1\"");
+    CHECK(validate(d.e, text).json == text);
+}
+
+TEST_CASE("jobs_validate: hatching is present exactly when fill_pattern is hatching", "[jobs]") {
+    Doc d;
+    const std::string hatch_base = replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\"");
+    d.refuse(add_to_path(d.valid(), kHatching), "compute_path.hatching"); // fill_pattern none
+    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\""),
+                         kHatching),
+             "compute_path.hatching");
+    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"triangulation\""),
+                         kHatching),
+             "compute_path.hatching");
+    d.accept(add_to_path(hatch_base, kHatching));
+    d.refuse(add_to_path(hatch_base, kPolygonal), "compute_path.polygonal_patterns");
+}
+
+TEST_CASE("jobs_validate: hatching angle_deg from 0 to 180, step_mm from 1 to 100, both required", "[jobs]") {
+    Doc d;
+    const std::string base = replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\"");
+    struct Hatch {
+        static std::string make(const std::string &angle, const std::string &step) {
+            return "\"hatching\":{\"angle_deg\":" + angle + ",\"step_mm\":" + step + "}";
+        }
+    };
+    d.accept(add_to_path(base, Hatch::make("0", "1")));
+    d.accept(add_to_path(base, Hatch::make("180", "100")));
+    d.accept(add_to_path(base, Hatch::make("12.5", "2.5")));
+    d.refuse(add_to_path(base, Hatch::make("-0.1", "5")), "compute_path.hatching.angle_deg");
+    d.refuse(add_to_path(base, Hatch::make("180.1", "5")), "compute_path.hatching.angle_deg");
+    d.refuse(add_to_path(base, Hatch::make("\"45\"", "5")), "compute_path.hatching.angle_deg");
+    d.refuse(add_to_path(base, Hatch::make("45", "0.99")), "compute_path.hatching.step_mm");
+    d.refuse(add_to_path(base, Hatch::make("45", "100.1")), "compute_path.hatching.step_mm");
+    d.refuse(add_to_path(base, Hatch::make("45", "null")), "compute_path.hatching.step_mm");
+    d.refuse(add_to_path(base, "\"hatching\":{\"angle_deg\":45}"), "compute_path.hatching.step_mm");
+    d.refuse(add_to_path(base, "\"hatching\":{\"step_mm\":5}"), "compute_path.hatching.angle_deg");
+    d.refuse(add_to_path(base, "\"hatching\":{\"angle_deg\":45,\"step_mm\":5,\"offset\":1}"),
+             "compute_path.hatching.offset");
+    d.refuse(add_to_path(base, "\"hatching\":5"), "compute_path.hatching");
+    d.refuse(add_to_path(base, "\"hatching\":[45,5]"), "compute_path.hatching");
+}
+
+TEST_CASE("jobs_validate: polygonal_patterns is present exactly when fill_pattern is polygonal_patterns", "[jobs]") {
+    Doc d;
+    const std::string base =
+        replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\"");
+    struct Poly {
+        static std::string make(const std::string &shape, const std::string &cell) {
+            return "\"polygonal_patterns\":{\"shape\":" + shape + ",\"cell_size_mm\":" + cell + "}";
+        }
+    };
+    d.accept(add_to_path(base, Poly::make("\"squares\"", "10")));
+    d.accept(add_to_path(base, Poly::make("\"diamonds\"", "1")));
+    d.accept(add_to_path(base, Poly::make("\"honeycomb\"", "100")));
+    d.refuse(add_to_path(base, Poly::make("\"hexagons\"", "10")), "compute_path.polygonal_patterns.shape");
+    d.refuse(add_to_path(base, Poly::make("\"Squares\"", "10")), "compute_path.polygonal_patterns.shape");
+    d.refuse(add_to_path(base, Poly::make("1", "10")), "compute_path.polygonal_patterns.shape");
+    d.refuse(add_to_path(base, Poly::make("\"squares\"", "0.5")), "compute_path.polygonal_patterns.cell_size_mm");
+    d.refuse(add_to_path(base, Poly::make("\"squares\"", "100.5")), "compute_path.polygonal_patterns.cell_size_mm");
+    d.refuse(add_to_path(base, "\"polygonal_patterns\":{\"shape\":\"squares\"}"),
+             "compute_path.polygonal_patterns.cell_size_mm");
+    d.refuse(add_to_path(base, "\"polygonal_patterns\":{\"cell_size_mm\":10}"),
+             "compute_path.polygonal_patterns.shape");
+    d.refuse(add_to_path(base, "\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":10,\"angle\":1}"),
+             "compute_path.polygonal_patterns.angle");
+    d.refuse(add_to_path(d.valid(), kPolygonal), "compute_path.polygonal_patterns"); // fill_pattern none
+}
+
+TEST_CASE("jobs_validate: least_squares is present exactly when algorithm is least_squares", "[jobs]") {
+    Doc d;
+    const std::string base = replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"least_squares\"");
+    struct Ls {
+        static std::string make(const std::string &lambda, const std::string &non_negative) {
+            return "\"least_squares\":{\"regularisation_lambda\":" + lambda + ",\"non_negative\":" + non_negative + "}";
+        }
+    };
+    d.accept(add_to_path(base, Ls::make("0", "true")));
+    d.accept(add_to_path(base, Ls::make("1000", "false")));
+    d.accept(add_to_path(base, Ls::make("0.1", "false")));
+    d.refuse(add_to_path(base, Ls::make("-0.1", "false")), "compute_path.least_squares.regularisation_lambda");
+    d.refuse(add_to_path(base, Ls::make("1000.1", "false")), "compute_path.least_squares.regularisation_lambda");
+    d.refuse(add_to_path(base, Ls::make("1", "\"yes\"")), "compute_path.least_squares.non_negative");
+    d.refuse(add_to_path(base, "\"least_squares\":{\"regularisation_lambda\":1}"),
+             "compute_path.least_squares.non_negative");
+    d.refuse(add_to_path(base, "\"least_squares\":{\"non_negative\":true}"),
+             "compute_path.least_squares.regularisation_lambda");
+    d.refuse(add_to_path(d.valid(), Ls::make("1", "true")), "compute_path.least_squares"); // greedy takes none
+    d.refuse(add_to_path(replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"metaheuristic\""),
+                         Ls::make("1", "true")),
+             "compute_path.least_squares");
+}
+
+TEST_CASE("jobs_validate: metaheuristic is present exactly when algorithm is metaheuristic", "[jobs]") {
+    Doc d;
+    const std::string base = replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"metaheuristic\"");
+    struct Mh {
+        static std::string make(const std::string &variant, const std::string &iterations) {
+            return "\"metaheuristic\":{\"variant\":" + variant + ",\"iterations\":" + iterations + "}";
+        }
+    };
+    d.accept(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1")));
+    d.accept(add_to_path(base, Mh::make("\"simulated_annealing\"", "1000000")));
+    d.refuse(add_to_path(base, Mh::make("\"tabu\"", "10")), "compute_path.metaheuristic.variant");
+    d.refuse(add_to_path(base, Mh::make("\"Genetic_algorithm\"", "10")), "compute_path.metaheuristic.variant");
+    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "0")), "compute_path.metaheuristic.iterations");
+    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1000001")), "compute_path.metaheuristic.iterations");
+    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "1.5")), "compute_path.metaheuristic.iterations");
+    d.refuse(add_to_path(base, Mh::make("\"genetic_algorithm\"", "\"10\"")), "compute_path.metaheuristic.iterations");
+    d.refuse(add_to_path(d.valid(), Mh::make("\"genetic_algorithm\"", "10")), "compute_path.metaheuristic");
+}
+
+TEST_CASE("jobs_validate: seed and compare_strategies", "[jobs]") {
+    Doc d;
+    d.accept(d.with("\"seed\":42", "\"seed\":0"));
+    d.accept(d.with("\"seed\":42", "\"seed\":2147483647"));
+    d.refuse(d.with("\"seed\":42", "\"seed\":-1"), "compute_path.seed");
+    d.refuse(d.with("\"seed\":42", "\"seed\":2147483648"), "compute_path.seed");
+    d.refuse(d.with("\"seed\":42", "\"seed\":1.5"), "compute_path.seed");
+    d.refuse(d.with("\"seed\":42", "\"seed\":\"42\""), "compute_path.seed");
+    d.refuse(d.with("\"seed\":42", "\"seed\":null"), "compute_path.seed");
+    d.accept(d.with("\"compare_strategies\":false", "\"compare_strategies\":true"));
+    d.refuse(d.with("\"compare_strategies\":false", "\"compare_strategies\":\"true\""),
+             "compute_path.compare_strategies");
+    d.refuse(d.with("\"compare_strategies\":false", "\"compare_strategies\":1"), "compute_path.compare_strategies");
+}
+
+TEST_CASE("jobs_validate: compute_path frame, layout and image are pruned when they name no item", "[jobs]") {
+    Doc d;
+    const std::string gone = "4000";
+    const char *const members[3] = {"frame", "layout", "image"};
+    const std::string kept[3] = {d.frame(), d.layout(), d.image()};
+    for (int i = 0; i < 3; ++i) {
+        INFO(members[i]);
+        const std::string key = std::string("\"") + members[i] + "\":" + kept[i];
+        const Validated v = validate(d.e, in_path(d.valid(), key, std::string("\"") + members[i] + "\":" + gone));
+        REQUIRE(v.status >= 0);
+        CHECK(v.errors == 0);
+        CHECK(v.warnings == 1);
+        CHECK(v.mentions("jobs.pruned"));
+        CHECK(v.mentions(std::string("compute_path.") + members[i]));
+        // Only that member goes: the other members of compute_path and compute_nails stay.
+        CHECK(v.json == in_path(d.valid(), key + ",", ""));
+    }
+    // A refusal wins over the pruning: nothing is pruned when another member of compute_path is wrong.
+    const Validated w =
+        validate(d.e, in_path(in_path(d.valid(), "\"frame\":" + d.frame(), "\"frame\":" + gone), "\"seed\":42",
+                              "\"seed\":-1"));
+    CHECK(w.status == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(w.warnings == 0);
+    CHECK(w.mentions("compute_path.seed"));
+    // An id of the wrong type is refused, not pruned; null is not an id.
+    d.refuse(in_path(d.valid(), "\"frame\":" + d.frame(), "\"frame\":null"), "compute_path.frame");
+    d.refuse(in_path(d.valid(), "\"layout\":" + d.layout(), "\"layout\":-1"), "compute_path.layout");
+    d.refuse(in_path(d.valid(), "\"image\":" + d.image(), "\"image\":4294967296"), "compute_path.image");
+    // The three are optional: absent, nothing is chosen and nothing is pruned.
+    d.accept(in_path(d.valid(),
+                     "\"frame\":" + d.frame() + ",\"layout\":" + d.layout() + ",\"image\":" + d.image() + ",", ""));
+}
+
+TEST_CASE("jobs_validate: compute_path spools is an array of distinct ids, kept in order", "[jobs]") {
+    Doc d;
+    const std::string s0 = d.spool(0), s1 = d.spool(1);
+    const std::string from = "\"spools\":[" + s0 + "," + s1 + "]";
+    d.accept(in_path(d.valid(), from, "\"spools\":[]")); // present and empty: none
+    d.accept(in_path(d.valid(), from, "\"spools\":[0,4294967295]"));
+    const std::string reversed = in_path(d.valid(), from, "\"spools\":[" + s1 + "," + s0 + "]");
+    CHECK(validate(d.e, reversed).json == reversed);
+    d.refuse(in_path(d.valid(), from, "\"spools\":[" + s0 + "," + s0 + "]"), "compute_path.spools");
+    d.refuse(in_path(d.valid(), from, "\"spools\":[-1]"), "compute_path.spools[0]");
+    d.refuse(in_path(d.valid(), from, "\"spools\":[4294967296]"), "compute_path.spools[0]");
+    d.refuse(in_path(d.valid(), from, "\"spools\":[1.5]"), "compute_path.spools[0]");
+    d.refuse(in_path(d.valid(), from, "\"spools\":[\"1\"]"), "compute_path.spools[0]");
+    d.refuse(in_path(d.valid(), from, "\"spools\":[" + s0 + ",null]"), "compute_path.spools[1]");
+    d.refuse(in_path(d.valid(), from, "\"spools\":5"), "compute_path.spools");
+    d.refuse(in_path(d.valid(), from, "\"spools\":{}"), "compute_path.spools");
+    // Absent: the page chooses every spool, so nothing is written.
+    const Validated v = validate(d.e, in_path(d.valid(), from + ",", ""));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json.find("spools") == std::string::npos);
+}
+
+TEST_CASE("jobs_validate: compute_path result_name is 1 to 256 bytes of UTF-8", "[jobs]") {
+    Doc d;
+    const std::string from = "\"result_name\":\"Run 1\"";
+    d.accept(d.with(from, "\"result_name\":" + quoted(ascii(256))));
+    d.refuse(d.with(from, "\"result_name\":" + quoted(ascii(257))), "compute_path.result_name");
+    d.accept(d.with(from, "\"result_name\":" + quoted(utf8_e(128)))); // 256 bytes
+    d.refuse(d.with(from, "\"result_name\":" + quoted(utf8_e(129))), "compute_path.result_name"); // 258 bytes
+    d.refuse(d.with(from, "\"result_name\":\"\""), "compute_path.result_name");
+    d.refuse(d.with(from, "\"result_name\":3"), "compute_path.result_name");
+    d.refuse(d.with(from, "\"result_name\":null"), "compute_path.result_name");
+    // Absent: an empty name, which is not stored.
+    const std::string text = d.with(",\"result_name\":\"Run 1\"", "");
+    const Validated v = validate(d.e, text);
+    REQUIRE(v.status >= 0);
+    CHECK(v.json == text);
+}
+
+TEST_CASE("jobs_validate: an entry saved before ADR 0028 is read with the defaults of the page", "[jobs]") {
+    Doc d;
+    // compute_nails without targets and computed_name, compute_path without seed and compare_strategies: the
+    // defaults are written at the end of each object, in this order, so the normalised text is the complete one.
+    const std::string old = replaced(replaced(d.valid(), kTargets, ""), kComputedName, "");
+    const Validated v = validate(d.e, replaced(old, kSeedCompare, ""));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+    CHECK(v.json == d.valid());
+    CHECK(validate(d.e, v.json).json == v.json); // written once, the text is accepted and unchanged
+
+    // The object of the chosen pattern and algorithm is supplied with its defaults, the other objects are not.
+    const Validated h =
+        validate(d.e, replaced(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\""),
+                               "\"algorithm\":\"greedy\"", "\"algorithm\":\"least_squares\""));
+    REQUIRE(h.status >= 0);
+    CHECK(h.errors == 0);
+    CHECK(h.json.find(kHatching) != std::string::npos);
+    CHECK(h.json.find(kLeastSquares) != std::string::npos);
+    CHECK(h.json.find("\"polygonal_patterns\"") == std::string::npos);
+    CHECK(h.json.find("\"metaheuristic\"") == std::string::npos);
+    CHECK(validate(d.e, h.json).json == h.json);
+
+    const Validated p =
+        validate(d.e, replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"polygonal_patterns\""));
+    REQUIRE(p.status >= 0);
+    CHECK(p.json.find(kPolygonal) != std::string::npos);
+    const Validated m =
+        validate(d.e, replaced(d.valid(), "\"algorithm\":\"greedy\"", "\"algorithm\":\"metaheuristic\""));
+    REQUIRE(m.status >= 0);
+    CHECK(m.json.find(kMetaheuristic) != std::string::npos);
+
+    // An object of the old entry that is present is checked as usual: a member missing from it is refused.
+    d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\""),
+                         "\"hatching\":{\"angle_deg\":45}"),
+             "compute_path.hatching.step_mm");
 }
