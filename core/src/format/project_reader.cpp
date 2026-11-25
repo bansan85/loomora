@@ -670,6 +670,14 @@ void ReaderPass::check_manifest_fields() {
         error("manifest.value", e, "created_at must be an ISO 8601 UTC time");
     if (!model::is_iso8601_utc(m.modified_at))
         error("manifest.value", e, "modified_at must be an ISO 8601 UTC time");
+    {
+        const std::uint64_t nexts[5] = {m.next_id.frame, m.next_id.layout, m.next_id.image, m.next_id.spool,
+                                        m.next_id.result};
+        const char *const kinds[5] = {"frame", "layout", "image", "spool", "result"};
+        for (int k = 0; k < 5; ++k)
+            if (nexts[k] < model::kNextIdMin || nexts[k] > model::kNextIdMax)
+                error("manifest.next_id", e, "next_id." + std::string(kinds[k]) + " must be from 1 to 4294967296");
+    }
     if ((m.profile == model::kProfileLight) == m.editable)
         error("manifest.profile", e, "editable must be false for a light project and true for a full one");
     {
