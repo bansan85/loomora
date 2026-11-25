@@ -13,6 +13,44 @@ extern "C" {
 /* Version of the path computation API: 1. Never fails. */
 LOOMORA_API uint32_t loomora_path_api_version(void);
 
+/* Opaque handle of one computation (a job), freed with loomora_path_job_free. */
+typedef struct loomora_path_job loomora_path_job;
+
+/* Progress of a job: fixed layout, 48 bytes. */
+typedef struct {
+    uint32_t phase;        /* 0 prepare, 1 run, 2 finished, 3 stopped */
+    uint32_t stop_reason;  /* 0 none, 1 line_limit, 2 length_limit, 3 error_threshold,
+                              4 no_improvement, 5 user */
+    uint64_t lines;        /* segment records added */
+    double   length_mm;    /* string used: tangents plus arcs */
+    double   error_percent;/* 100 * sqrt(E / E0) */
+    uint32_t level;        /* resolution level used: 0 standard, 1 high_quality, 2 low_memory */
+    uint32_t canvas_w, canvas_h;
+    uint32_t reserved;
+} loomora_path_progress;
+
+/* Job lifecycle (contracts/c-api-path.md). */
+LOOMORA_API int32_t loomora_path_job_create(const loomora_project *p, const char *request_json,
+                                            const uint8_t *target_rgba, uint32_t target_w,
+                                            uint32_t target_h, uint64_t available_bytes,
+                                            loomora_path_job **job);
+LOOMORA_API void loomora_path_job_free(loomora_path_job *job);
+LOOMORA_API int32_t loomora_path_job_advance(loomora_path_job *job, uint32_t max_lines,
+                                             loomora_progress_fn cb, void *user);
+
+/* Progress, steps, preview, thumbnail, settings and result object (contracts/c-api-path.md). */
+LOOMORA_API int32_t loomora_path_job_progress(const loomora_path_job *job, loomora_path_progress *out);
+LOOMORA_API int64_t loomora_path_job_step_count(const loomora_path_job *job);
+LOOMORA_API int64_t loomora_path_job_read_steps(const loomora_path_job *job, uint64_t first,
+                                                size_t count, loomora_step *out);
+LOOMORA_API int64_t loomora_path_job_preview(const loomora_path_job *job, uint32_t max_side,
+                                             uint8_t *rgba, size_t cap, uint32_t *w, uint32_t *h);
+LOOMORA_API int64_t loomora_path_job_thumbnail_png(const loomora_path_job *job, uint8_t *buf,
+                                                   size_t cap);
+LOOMORA_API int64_t loomora_path_job_settings(const loomora_path_job *job, char *buf, size_t cap);
+LOOMORA_API int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *name,
+                                                 const char *created_at, char *buf, size_t cap);
+
 #ifdef __cplusplus
 }
 #endif
