@@ -1,12 +1,100 @@
-// Path computation, job (spec 006): the state of one computation (prepare, run, finished, stopped), created
-// from a request and a copy of the project data it needs, advanced by the caller one line at a time, with the
-// progress, the steps and the result object (FR-001, FR-003, FR-004). The declarations are added with the
-// implementation (T051).
+// Path computation, job (spec 006): the state of one computation (prepare, run, finished, stopped), created from a
+// request and the project it names, advanced by the caller a bounded number of lines per call, with the progress, the
+// steps and the result object (FR-001, FR-003, FR-004; research D2, D8, D9, D10, D11; data-model.md "Job"). The job
+// copies everything it reads from the project at creation, so closing the project does not affect it. A job is used
+// by one thread at a time.
 #ifndef LOOMORA_PATH_JOB_HPP
 #define LOOMORA_PATH_JOB_HPP
 
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+
 namespace loomora {
+namespace format {
+class ProjectReader;
+}
 namespace path {
+
+// Phases of a job (data-model; loomora_path_progress.phase).
+enum JobPhase { kJobPrepare = 0, kJobRun = 1, kJobFinished = 2, kJobStopped = 3 };
+
+// Progress callback of advance, the signature of loomora_progress_fn: lines drawn and the line limit. A non-zero
+// return cancels the run.
+typedef int32_t (*JobCallback)(void *user, uint64_t done, uint64_t total);
+
+// One record of the sequence (loomora_step): type 0 segment, 1 start; rotation 0 clockwise, 1 counter-clockwise.
+struct JobStep {
+    std::uint32_t nail;        // identifier of the nail in its layout
+    std::uint32_t spool_index; // always 0 (one spool per computation)
+    std::uint8_t rotation;
+    std::uint8_t type;
+    std::uint8_t level;        // always 0 (research D10)
+};
+
+// The progress of a job (loomora_path_progress). The stop reason uses the numbers of loomora_path.h: 0 none,
+// 1 line_limit, 2 length_limit, 3 error_threshold, 4 no_improvement, 5 user.
+struct JobProgress {
+    std::uint32_t phase;
+    std::uint32_t stop_reason;
+    std::uint64_t lines;
+    double length_mm;
+    double error_percent;
+    std::uint32_t level;       // 0 standard, 1 high_quality, 2 low_memory
+    std::uint32_t canvas_w;
+    std::uint32_t canvas_h;
+};
+
+// The project values the job copied at creation, for the settings and the preview.
+struct JobSource {
+    std::string spool_color;     // "#rrggbb" of the spool
+    double spool_diameter_mm;    // the spool's diameter_mm
+    double min_distance_mm;      // compute.json, layouts.<lid>.min_distance_mm
+    double string_diameter_mm;   // the diameter used by the computation
+};
+
+class Job {
+public:
+    // Creates a job from the request (`len` bytes of JSON, research D8) and the RGBA8 target (target_w by target_h
+    // pixels, straight alpha, rows from the top). Checks the request against the project (existence and kind of the
+    // frame, layout, image and spool, at least 2 nails, the start nail, the image target) and the target (aspect ratio
+    // within 1 % of the frame box, research D11), applies the image adjustments of compute.json (research D2), and
+    // chooses the highest resolution level whose canvas fits available_bytes (research D9). Returns 0 and *out, or a
+    // LOOMORA_ERR_* code with "<field>: <message>" written to msg (cap bytes, NUL-terminated).
+    static std::int32_t create(const format::ProjectReader &project, const char *json, std::size_t len,
+                               const std::uint8_t *target_rgba, std::uint32_t target_w, std::uint32_t target_h,
+                               std::uint64_t available_bytes, std::unique_ptr<Job> *out, char *msg, std::size_t cap);
+    ~Job();
+
+    // Prepares the admissibility table (no callback), then runs at most max_lines lines, calling cb after each new
+    // line with (lines drawn, line limit). Returns 0; LOOMORA_ERR_CANCELLED when cb returns non-zero (the lines drawn
+    // stay and the job is stopped). A finished or stopped job, or max_lines 0, changes nothing and returns 0.
+    std::int32_t advance(std::uint32_t max_lines, JobCallback cb, void *user);
+
+    JobProgress progress() const;
+    const JobSource &source() const;
+
+    // Number of step records: 0 with no line, else lines + 1.
+    std::uint64_t step_count() const;
+    // Copies the steps [first, first + count) into out and returns how many were copied.
+    std::size_t read_steps(std::uint64_t first, std::size_t count, JobStep *out) const;
+
+    // The result object (data-model "Result object") as JSON text. name: 1 to 256 bytes; the job must be finished or
+    // stopped with at least one line. Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM with msg.
+    std::int32_t result_json(const std::string &name, const std::string &created_at, std::string *out, char *msg,
+                             std::size_t cap) const;
+
+    // Estimate in bytes of a computation with a canvas of nx by ny pixels and nails nails (data-model "Memory estimate").
+    static std::uint64_t estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint64_t nails);
+
+private:
+    Job();
+    Job(const Job &);
+    Job &operator=(const Job &);
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
 
 } // namespace path
 } // namespace loomora
