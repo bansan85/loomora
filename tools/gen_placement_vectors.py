@@ -8,14 +8,16 @@ operation enters a value, and no transcendental function is used (research R4, r
 
   prng                SplitMix64 seeding of xoshiro256**, the outputs, and the uniform doubles of the
                       top 53 bits: uniform = (x >> 11) * 2**-53 (R4, rule 3)
-  gaussian            integer separable Gaussian [1 4 6 4 1], shift 8 after both passes (R6)
+  gaussian            integer separable Gaussian [1 4 6 4 1]: exact horizontal sums, then one shift of 8
+                      with rounding, (sum + 128) >> 8, after the vertical pass (R6)
   sobel               integer Sobel gradients and edge strength m = min(255, (|gx| + |gy|) >> 2) (R6)
   canny               the Canny pipeline on a 16 x 16 case: blur, Sobel, non-maximum suppression,
                       hysteresis (R6)
   outline_arc         equal arc-length positions, nail k at arc length (k + 1/2) L / n (R5)
-  outline_quantile    equal-mass quantile positions along the outline, F(s_k) = (k + 1/2) / n (R6)
+  outline_quantile    equal-mass quantile positions along the outline; the mass of each sample interval
+                      comes from the picture (outline weight, sampling step; R6)
   zone_allocation     largest-remainder allocation of the count between the contours, then the caps (R5)
-  density_allocation  the same allocation with the masses of R7
+  density_allocation  the same allocation, the expected count of each zone in its own unit (R7)
   rounding            round half away from zero, the rule of the positions (R4, rule 4)
 
 Positions are in micrometres (0.001 mm, frame convention of spec 002), integers, round half away from
@@ -44,9 +46,15 @@ MASK64 = (1 << 64) - 1
 GOLDEN_GAMMA = 0x9E3779B97F4A7C15
 GAUSS = (1, 4, 6, 4, 1)
 GAUSS_SHIFT = 8
-SOBEL_EDGE_FLOOR = 16  # the Sobel detector drops the strengths below this value (R6)
+SOBEL_EDGE_FLOOR = 16  # the Sobel strengths below this value are dropped (R6, owner decision 5)
 ALPHA = Fraction(1, 10)  # edge mass rho = alpha + w / 255 (R6)
-SAMPLE_UM = 250  # outline samples every 0.25 mm of arc length (R6)
+# rho = alpha + w / 255 = (51 + 2 w) / 510 exactly: 510 = lcm(10, 255), so 1020 is not needed (checked in
+# self_checks). The integers of the outline weight are therefore 51 + 2 w over the fixed denominator 510.
+RHO_NUMERATOR_BASE = 51
+RHO_DENOMINATOR = 510
+EDGE_RADIUS_SQ = 4  # the outline weight looks at the pixels within Euclidean distance 2 px (decision 4)
+SAMPLE_DIVISOR = 10  # outline sampling step = min(d_min, nail diameter) / 10 (decision 6)
+MAX_SAMPLES = 1000000  # the outline is sampled at most this many times (decision 6)
 SPLITMIX_SEED0 = (0xE220A8397B1DCDAF, 0x6E789E6AA1B965F4, 0x06C45D188009454F, 0xF88BB8A8724C81EC)
 
 
@@ -133,8 +141,19 @@ def pixel(img, w, h, x, y):
     return img[clamp(y, 0, h - 1)][clamp(x, 0, w - 1)]
 
 
+def round_shift(value, shift):
+    """value / 2^shift rounded half up, for a value >= 0: (value + 2^(shift-1)) >> shift (owner decision 1)."""
+    assert value >= 0, "the Gaussian sums are never negative"
+    return (value + (1 << (shift - 1))) >> shift
+
+
 def gaussian_stages(img, w, h):
-    """Return (horizontal sums, blurred picture). The horizontal pass keeps its sums, no shift."""
+    """Return (horizontal sums, blurred picture). Integers only; the borders are clamped to the edge pixel.
+
+    The horizontal pass keeps its exact sums (no shift: the sums are at most 16 * 255). The vertical pass
+    divides by 2^8 once, with rounding half up: (sum + 128) >> 8. A shift of 8 after each pass would divide
+    the picture by 2^16 and is not the 2D kernel of [1 4 6 4 1] (its sum is 256).
+    """
     horiz = []
     for y in range(h):
         horiz.append([sum(GAUSS[k] * pixel(img, w, h, x + k - 2, y) for k in range(5)) for x in range(w)])
@@ -143,7 +162,7 @@ def gaussian_stages(img, w, h):
         row = []
         for x in range(w):
             acc = sum(GAUSS[k] * horiz[clamp(y + k - 2, 0, h - 1)][x] for k in range(5))
-            row.append(acc >> GAUSS_SHIFT)
+            row.append(round_shift(acc, GAUSS_SHIFT))
         blurred.append(row)
     return horiz, blurred
 
@@ -168,12 +187,24 @@ def sobel_stages(img, w, h):
 
 
 def sobel_detector_edges(m):
-    """The Sobel detector: the strength itself, the values below the floor of 16 dropped."""
+    """The Sobel detector: the strength itself, the values below the floor of 16 dropped.
+
+    The same floor applies to the strength used for the outline weight (owner decision 5)."""
     return [[v if v >= SOBEL_EDGE_FLOOR else 0 for v in row] for row in m]
 
 
 def canny_stages(img, w, h, low, high):
-    """Canny on a picture: blur, Sobel, non-maximum suppression, hysteresis. Outputs 0 or 255."""
+    """Canny on a picture: blur, Sobel, non-maximum suppression, hysteresis. Outputs 0 or 255.
+
+    Rules of the reference (owner decision 3; the comparisons are integers, no tolerance):
+      - non-maximum suppression: a pixel is a candidate only if m > 0; it is kept when m >= the neighbour at
+        -d (ties keep the pixel) and m > the neighbour at +d (ties drop it);
+      - a neighbour outside the picture reads as 0 (decision 2);
+      - hysteresis: a pixel that survived the suppression is strong when m >= high (an edge at once); a
+        surviving pixel with m >= low becomes an edge when it is 8-connected to an edge, the growth being
+        breadth-first from the strong pixels.
+    The borders of the blur and of the Sobel are clamped to the edge pixel (decision 2).
+    """
     assert 0 <= low <= high <= 255, "thresholds must satisfy 0 <= low <= high <= 255"
     _, blurred = gaussian_stages(img, w, h)
     gx, gy, m = sobel_stages(blurred, w, h)
@@ -333,14 +364,64 @@ def arc_positions(poly, n):
     return total, out
 
 
-def quantile_positions(poly, n, weights):
-    """Nails at the equal-mass quantiles; the mass density is piecewise constant on each sample interval."""
+def sample_step_um(length_um, d_min_um, diameter_um):
+    """Outline sampling step in micrometres (owner decision 6).
+
+    step = min(d_min, nail diameter) / 10, rounded down to whole micrometres (a finer step, never a coarser
+    one). When length / step exceeds MAX_SAMPLES, the step is raised to ceil(length / MAX_SAMPLES).
+    """
+    step = min(d_min_um, diameter_um) // SAMPLE_DIVISOR
+    assert step >= 1, "min(d_min, diameter) must be at least 10 um"
+    if length_um > MAX_SAMPLES * step:  # length / step > MAX_SAMPLES
+        step = -(-length_um // MAX_SAMPLES)  # ceil(length / MAX_SAMPLES)
+    return step
+
+
+def outline_box(poly):
+    """Frame of the outline: its bounding box (x0, y0, x1, y1) in micrometres (R3: the raster covers it)."""
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def pixel_of_point(x, y, box, w, h):
+    """Pixel (i, j) of a point of the frame (R3, decision 4): the cell that contains the point, column i from
+    the left edge of the box, row j from the top edge (the top row is at the top edge y1). A point on the
+    right or bottom edge of the box belongs to the last cell (clamped). Integer result: floor of an exact
+    rational."""
+    x0, y0, x1, y1 = box
+    i = math.floor((x - x0) * w / (x1 - x0))
+    j = math.floor((y1 - y) * h / (y1 - y0))
+    return clamp(i, 0, w - 1), clamp(j, 0, h - 1)
+
+
+def outline_weight(floored, w, h, i, j):
+    """w = the maximum of the floored Sobel strength over the pixels within Euclidean distance 2 px of (i, j),
+    the pixel itself included. The pixels outside the raster are not counted (decision 4 says nothing else)."""
+    best = 0
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            if dx * dx + dy * dy <= EDGE_RADIUS_SQ and 0 <= i + dx < w and 0 <= j + dy < h:
+                best = max(best, floored[j + dy][i + dx])
+    return best
+
+
+def quantile_positions(poly, n, sample_weights, step_um):
+    """Nails at the equal-mass quantiles of the outline (R6).
+
+    Sample j sits at arc length j * step (its left end) and its weight w_j gives the mass density
+    rho_j = (51 + 2 w_j) / 510 on [j * step, (j + 1) * step) (the last interval ends at the perimeter).
+    Nail k sits at the mass F = (k + 1/2) / n of the total mass.
+    """
     segs = segment_lengths(poly)
-    assert sum(segs) == SAMPLE_UM * len(weights), "one weight per 0.25 mm of outline"
-    rho = [ALPHA + Fraction(w, 255) for w in weights]
+    length = sum(segs)
+    starts = list(range(0, length, step_um))
+    lengths = [min(step_um, length - s0) for s0 in starts]
+    assert len(sample_weights) == len(starts), "one weight per sample"
+    rho = [Fraction(RHO_NUMERATOR_BASE + 2 * w, RHO_DENOMINATOR) for w in sample_weights]
     cum = [Fraction(0)]
-    for r in rho:
-        cum.append(cum[-1] + SAMPLE_UM * r)
+    for ln, r in zip(lengths, rho):
+        cum.append(cum[-1] + ln * r)
     total = cum[-1]
     out = []
     for k in range(n):
@@ -348,30 +429,25 @@ def quantile_positions(poly, n, weights):
         j = 0
         while j + 1 < len(rho) and cum[j + 1] <= tau:
             j += 1
-        s = SAMPLE_UM * j + (tau - cum[j]) / rho[j]
-        x, y = point_at(poly, segs, s)
+        s = starts[j] + (tau - cum[j]) / rho[j]
+        x, y = point_at(poly, segs, Fraction(s))
         out.append([round_half_away(x), round_half_away(y)])
     return total, out
 
 
-def contour_mass(poly, weights):
-    """Total mass of a contour, the integral of rho along it (R7): exact rational."""
-    return quantile_positions(poly, 1, weights)[0]
-
-
-def pseudo_weights(count):
-    return [(j * j * 7 + 13) % 256 for j in range(count)]
-
-
-def bump_weights(count):
-    return [255 if 20 <= j < 28 else 0 for j in range(count)]
-
-
-def flat_weights(count):
-    return [0] * count
-
-
-WEIGHTS = {"flat": flat_weights, "bump": bump_weights, "pseudo": pseudo_weights}
+def edge_weights(poly, picture, step_um):
+    """Sample weights of an outline from a picture: the floored Sobel strength (the Sobel section's m, floor 16)
+    around the pixel of each sample (decision 4). The picture covers the bounding box of the outline."""
+    w, h, img = picture
+    floored = sobel_detector_edges(sobel_stages(img, w, h)[2])
+    box = outline_box(poly)
+    segs = segment_lengths(poly)
+    weights = []
+    for s0 in range(0, sum(segs), step_um):
+        x, y = point_at(poly, segs, Fraction(s0))
+        i, j = pixel_of_point(x, y, box, w, h)
+        weights.append(outline_weight(floored, w, h, i, j))
+    return weights
 
 ARC_CASES = (
     ("square_centred_n5", "square_centred", 5),
@@ -381,12 +457,23 @@ ARC_CASES = (
     ("square_centred_n2_vertex_hit", "square_centred", 2),  # n = 2 only for the vertex case
 )
 
+def picture_of(w, h, fn):
+    return (w, h, rows_of(w, h, fn))
+
+
+# The pictures of the outline cases; their raster covers the bounding box of the outline.
+OUTLINE_PICTURES = {
+    "flat4x4": picture_of(4, 4, lambda x, y: 77),  # no edge: every weight is 0, the arc positions
+    "step8x8": picture_of(8, 8, lambda x, y: 0 if x < 4 else 255),  # a vertical step between columns 3 and 4
+    "disc16x16": picture_of(16, 16, disc_and_bar),
+}
+
+# (name, polygon, count, picture, d_min um, nail diameter um): the sampling step is min(d_min, diameter) / 10
 QUANTILE_CASES = (
-    ("square_flat_n5", "square_centred", 5, "flat"),
-    ("square_bump_n5", "square_centred", 5, "bump"),
-    ("square_pseudo_n5", "square_centred", 5, "pseudo"),
-    ("triangle_pseudo_n7", "triangle_3_4_5", 7, "pseudo"),
-    ("stepped_pseudo_n12", "stepped_pythagorean", 12, "pseudo"),
+    ("square_flat_n5", "square_centred", 5, "flat4x4", 2000, 1500),  # step 150 um, 107 samples
+    ("square_step_n5", "square_centred", 5, "step8x8", 2000, 1500),
+    ("triangle_disc_n7", "triangle_3_4_5", 7, "disc16x16", 1500, 1000),  # step 100 um, 120 samples
+    ("stepped_disc_n12", "stepped_pythagorean", 12, "disc16x16", 2000, 1600),  # step 160 um, 188 samples
 )
 
 
@@ -403,14 +490,25 @@ def outline_arc_section():
 
 def outline_quantile_section():
     cases = []
-    for name, poly_name, n, kind in QUANTILE_CASES:
+    for name, poly_name, n, picture_name, d_min, diameter in QUANTILE_CASES:
         poly = POLYGONS[poly_name]
-        weights = WEIGHTS[kind](sum(segment_lengths(poly)) // SAMPLE_UM)
-        total, positions = quantile_positions(poly, n, weights)
+        length = sum(segment_lengths(poly))
+        step = sample_step_um(length, d_min, diameter)
+        weights = edge_weights(poly, OUTLINE_PICTURES[picture_name], step)
+        total, positions = quantile_positions(poly, n, weights, step)
+        pw, ph, img = OUTLINE_PICTURES[picture_name]
         cases.append({"name": name, "polygon_um": [list(p) for p in poly], "count": n,
+                      "d_min_um": d_min, "nail_diameter_um": diameter, "perimeter_um": length,
+                      "step_um": step, "samples": len(weights),
+                      "picture": {"name": picture_name, "width": pw, "height": ph, "input": img},
                       "weights": weights, "total_mass": frac_str(total), "positions_um": positions})
-    return {"sample_um": SAMPLE_UM, "alpha": frac_str(ALPHA),
-            "rule": "rho_j = alpha + w_j / 255 on [250 j, 250 (j + 1)) um; nail k at F = (k + 1/2) / n of the total mass",
+    return {"alpha": frac_str(ALPHA), "rho": "(51 + 2 w) / 510 = alpha + w / 255",
+            "step": "min(d_min, nail diameter) // 10 um, raised to ceil(length / 1000000) when length / step "
+                    "exceeds 1000000 (see sample_step_um)",
+            "weight": "w = max of the floored Sobel strength (the m of the Sobel section, 0 below 16) within "
+                      "Euclidean distance 2 px of the pixel of the sample point s_j = j * step",
+            "rule": "sample j covers [j step, (j + 1) step) (the last one ends at the perimeter); nail k at "
+                    "F = (k + 1/2) / n of the total mass",
             "cases": cases}
 
 
@@ -439,22 +537,33 @@ def allocate(count, shares):
     return base
 
 
+def place_zones(count, shares, caps):
+    """Owner decision 7: the largest-remainder allocation comes first; a zone above its cap keeps the cap and
+    the excess is DROPPED (not redistributed), so the count placed may be lower than the count requested."""
+    before = allocate(count, shares)
+    capped = [b if c is None else min(b, c) for b, c in zip(before, caps)]
+    placed = sum(capped)
+    return {
+        "allocation_before_cap": before,
+        "allocation": capped,
+        "excess_dropped": sum(before) - placed,
+        "placed": placed,
+        "placed_lower_than_requested": placed < count,
+    }
+
+
 def zone_case(name, count, zones, d_min=None):
     """zones: list of (share, contour length in um or None for the interior)."""
     shares = [z[0] for z in zones]
     caps = [z[1] // d_min if (d_min is not None and z[1] is not None) else None for z in zones]
-    before = allocate(count, shares)
-    capped = [b if c is None else min(b, c) for b, c in zip(before, caps)]
     case = {
         "name": name,
         "count": count,
         "d_min_um": d_min,
         "zones": [{"share": share_json(z[0]), "length_um": z[1], "cap": c}
                   for z, c in zip(zones, caps)],
-        "allocation_before_cap": before,
-        "allocation": capped,
-        "excess_not_moved": sum(before) - sum(capped),
     }
+    case.update(place_zones(count, shares, caps))
     if sum(shares, Fraction(0)) == 0:
         case["no_zone"] = True
     return case
@@ -465,27 +574,57 @@ def zone_allocation_section():
         zone_case("outer_and_two_exclusions", 10, [(16000, 16000), (8000, 8000), (4000, 4000)]),
         zone_case("outer_and_two_exclusions_capped", 10, [(16000, 16000), (8000, 8000), (4000, 4000)], 3000),
         zone_case("equal_lengths_ties_by_index", 5, [(1000, 1000), (1000, 1000), (1000, 1000)]),
-        zone_case("cap_binds_excess_not_moved", 10, [(3000, 3000), (9000, 9000)], 2000),
+        zone_case("cap_binds_excess_dropped", 10, [(3000, 3000), (9000, 9000)], 2000),
         zone_case("zero_length_zone", 6, [(0, 0), (5000, 5000), (5000, 5000)], 2000),
         zone_case("no_zone_selected", 5, [(0, 0), (0, 0)]),
     ]
     return {"rule": "allocation = largest remainder of count * share / sum(share), ties by zone index; "
-                    "then each contour is capped at floor(length / d_min); the excess is not moved",
+                    "then each contour is capped at floor(length / d_min); the excess is dropped, not "
+                    "redistributed, so the count placed may be lower than the count requested",
             "cases": cases}
 
 
+def density_case(name, count, density_percent, d_min, zones):
+    """Owner decision 8 (the mixed-units point of R7): each zone is brought to its own unit before sharing.
+
+    zones: ("contour", length in um) or ("interior", area in um2). The expected count of a contour is
+    s x length in mm; the expected count of the interior is s x area in mm2, with s = density / 100. R7 does not
+    define nails per mm or per mm2, so the density parameter s of R7 is the per-unit density of every zone (the
+    same s for all zones: the shares are then the lengths in mm and the areas in mm2). The interior has no cap.
+    """
+    s = Fraction(density_percent, 100)
+    shares = []
+    caps = []
+    out = []
+    for kind, size_um in zones:
+        if kind == "contour":
+            measure = Fraction(size_um, 1000)  # mm
+            cap = size_um // d_min  # floor(L / d_min), as in R5 (both in um)
+            unit = "mm"
+        else:
+            measure = Fraction(size_um, 10 ** 6)  # mm2
+            cap = None
+            unit = "mm2"
+        expected = s * measure
+        shares.append(expected)
+        caps.append(cap)
+        out.append({"kind": kind, "input_um_or_um2": size_um, "unit": unit, "measure": frac_str(measure),
+                    "expected": frac_str(expected), "cap": cap})
+    case = {"name": name, "count": count, "density_percent": density_percent, "d_min_um": d_min, "zones": out}
+    case.update(place_zones(count, shares, caps))
+    return case
+
+
 def density_allocation_section():
-    square = POLYGONS["square_centred"]
-    triangle = POLYGONS["triangle_3_4_5"]
-    m_square = contour_mass(square, pseudo_weights(64))
-    m_triangle = contour_mass(triangle, pseudo_weights(48))
     cases = [
-        zone_case("outer_and_interior", 20, [(m_square, 16000), (Fraction(6000), None)], 2000),
-        zone_case("outer_and_exclusion_no_interior", 12,
-                  [(m_square, 16000), (m_triangle, 12000), (Fraction(0), None)], 2000),
+        density_case("contour_and_interior_mm", 20, 50, 2000,
+                     [("contour", 16000), ("interior", 12000000)]),  # expected 8 and 6, the contour is capped at 8
+        density_case("two_contours_and_interior_mm", 12, 100, 2000,
+                     [("contour", 16000), ("contour", 12000), ("interior", 12000000)]),  # expected 16, 12, 12
     ]
-    return {"rule": "as zone_allocation; the shares are masses: integral of rho along a contour, and the interior "
-                    "mass given as an exact rational (the interior is not capped)",
+    return {"rule": "expected count of a contour = (density / 100) x length in mm; of the interior = (density / 100) "
+                    "x area in mm2 (owner decision 8); the shares are the expected counts, then the largest "
+                    "remainder; a contour is capped at floor(length / d_min); the excess is dropped",
             "cases": cases}
 
 
@@ -506,7 +645,8 @@ CONVENTIONS = {
     "units": "positions in micrometres (0.001 mm), integers; frame of spec 002: origin at the centre of the "
              "bounding box, X right, Y up",
     "prng": "SplitMix64 (gamma 0x9E3779B97F4A7C15) gives the four words of the xoshiro256** state",
-    "gaussian": "raw horizontal sums, then the vertical sum >> 8; no rounding term; borders clamped",
+    "gaussian": "raw horizontal sums, then the vertical sum with rounding half up: (sum + 128) >> 8 (one shift "
+                "of 8 for the 2D kernel, whose sum is 256); borders clamped to the edge pixel",
     "sobel": "gx = right - left and gy = bottom - top (y down); m = min(255, (|gx| + |gy|) >> 2); borders clamped; "
              "detector edges = m where m >= 16, else 0",
     "canny": "non-maximum suppression on m > 0; sector horizontal if 2|gy| < |gx|, vertical if 2|gx| < |gy|, "
@@ -514,10 +654,16 @@ CONVENTIONS = {
              "neighbour at +d; a neighbour outside the picture is 0; hysteresis: candidates m >= low, strong "
              "m >= high, 8-connected growth from the strong pixels; output 255 for an edge, 0 otherwise",
     "outline_arc": "nail k at arc length (k + 1/2) L / n; a vertex belongs to the edge it starts",
-    "outline_quantile": "the mass of each 0.25 mm sample interval is constant (rho_j); the sample weight w_j "
-                        "is given, not derived from the picture (the edge weighting of R6 is not in these vectors)",
-    "zones": "largest remainder, then the caps floor(length / d_min); the excess is not moved (R5 and R7; "
-             "R5 does not state it)",
+    "outline_quantile": "sampling step min(d_min, nail diameter) // 10 um, raised when the sample count would "
+                        "exceed 1000000; sample j at arc length j step, mass rho_j = (51 + 2 w_j) / 510 on "
+                        "[j step, (j + 1) step); w_j = max of the floored Sobel strength (m of the Sobel section, "
+                        "0 below 16) within Euclidean distance 2 px of the pixel of the sample point; the raster "
+                        "covers the bounding box of the outline; a point maps to the cell that contains it, row 0 "
+                        "at the top edge, clamped to the raster; pixels outside the raster are not counted",
+    "zones": "largest remainder, then the caps floor(length / d_min); the excess is dropped, not redistributed, "
+             "so the count placed may be lower than requested (owner decision 7; R5 does not state the cap rule)",
+    "density": "expected count = (density / 100) x length in mm for a contour, (density / 100) x area in mm2 for the "
+               "interior (owner decision 8); the shares are the expected counts; then the same allocation and caps",
 }
 
 
@@ -529,10 +675,39 @@ def self_checks():
     _, flat = gaussian_stages(rows_of(4, 4, lambda x, y: 77), 4, 4)
     assert all(v == 77 for row in flat for v in row), "a constant picture must stay constant"
     _, impulse = gaussian_stages(rows_of(5, 5, lambda x, y: 255 if (x, y) == (2, 2) else 0), 5, 5)
-    assert impulse[2][2] == (6 * 6 * 255) >> 8, "impulse response at the centre"
+    # decision 1: the shift rounds half up; the centre of the impulse is 6 * 6 * 255 = 9180, 9180 / 256 = 35.9
+    assert round_shift(128, 8) == 1 and round_shift(127, 8) == 0, "a half rounds up, below a half rounds down"
+    assert round_shift(384, 8) == 2 and round_shift(383, 8) == 1
+    assert impulse[2][2] == 36 == round_shift(6 * 6 * 255, 8), "impulse response at the centre, rounded"
     assert round_half_away(Fraction(5, 2)) == 3 and round_half_away(Fraction(-5, 2)) == -3
+    # decision 4: rho = alpha + w / 255 = (51 + 2 w) / 510 for every weight; 510 = lcm(10, 255), not 1020
+    assert all(Fraction(RHO_NUMERATOR_BASE + 2 * w, RHO_DENOMINATOR) == ALPHA + Fraction(w, 255)
+               for w in range(256)), "rho = (51 + 2 w) / 510"
+    assert RHO_DENOMINATOR == 10 * 255 // math.gcd(10, 255), "510 must be lcm(10, 255)"
+    # decision 4: the weight reads the pixels within Euclidean distance 2 (distance 2 yes, 2.83 no)
+    probe = rows_of(9, 9, lambda x, y: 255 if (x, y) == (4, 4) else 0)
+    assert outline_weight(probe, 9, 9, 4, 2) == 255 and outline_weight(probe, 9, 9, 4, 1) == 0
+    assert outline_weight(probe, 9, 9, 2, 2) == 0 and outline_weight(probe, 9, 9, 3, 3) == 255
+    # decision 4 (R3): the cell of a point, row 0 at the top edge, the right and bottom edges clamped
+    box = (0, 0, 4000, 4000)
+    assert pixel_of_point(0, 4000, box, 8, 8) == (0, 0) and pixel_of_point(4000, 0, box, 8, 8) == (7, 7)
+    assert pixel_of_point(499, 3600, box, 8, 8) == (0, 0)
+    # decision 6: step = min(d_min, diameter) / 10 in whole micrometres; raised above MAX_SAMPLES samples
+    assert sample_step_um(16000, 2000, 1500) == 150 and sample_step_um(16000, 1500, 2000) == 150
+    assert sample_step_um(12000, 1500, 1000) == 100 and sample_step_um(16000, 2005, 2005) == 200
+    assert sample_step_um(10 ** 9, 1500, 1500) == 1000, "1e9 / 150 is above the limit: step = ceil(1e9 / 1e6)"
+    assert sample_step_um(MAX_SAMPLES * 150, 1500, 1500) == 150, "exactly MAX_SAMPLES samples: not raised"
+    assert sample_step_um(MAX_SAMPLES * 150 + 1, 1500, 1500) == 151
+    for length in (10 ** 9, MAX_SAMPLES * 150 + 1):
+        assert -(-length // sample_step_um(length, 1500, 1500)) <= MAX_SAMPLES, "the sample count is bounded"
+    # decision 7: a zone above its cap keeps the cap; the excess is dropped, the count placed is lower
+    dropped = place_zones(10, [1, 1], [3, None])
+    assert dropped["allocation"] == [3, 5] and dropped["excess_dropped"] == 2 and dropped["placed_lower_than_requested"]
+    # the outline mass of a flat picture is uniform: the quantile positions are the arc-length positions
     square = POLYGONS["square_centred"]
-    assert quantile_positions(square, 5, flat_weights(64))[1] == arc_positions(square, 5)[1], \
+    flat_weights_square = edge_weights(square, OUTLINE_PICTURES["flat4x4"], 150)
+    assert all(w == 0 for w in flat_weights_square), "a flat picture has no edge"
+    assert quantile_positions(square, 5, flat_weights_square, 150)[1] == arc_positions(square, 5)[1], \
         "flat mass must give the equal arc-length positions"
 
 
