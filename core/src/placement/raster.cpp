@@ -8,16 +8,6 @@
 namespace loomora {
 namespace placement {
 
-namespace {
-
-// First pixel of cell i when n pixels are box-filtered into cells cells (the end of cell i is the
-// start of cell i + 1). Every box holds at least one pixel because n is at least cells.
-std::uint64_t cell_start(std::uint64_t i, std::uint64_t n, std::uint64_t cells) {
-    return i * n / cells;
-}
-
-} // namespace
-
 bool is_valid_raster(const Raster &raster) {
     if (raster.width == 0 || raster.height == 0)
         return false;
@@ -28,29 +18,33 @@ bool is_valid_raster(const Raster &raster) {
 }
 
 Raster working_grid(const Raster &raster) {
-    const std::uint32_t columns = raster.width < kMaxWorkingSide ? raster.width : kMaxWorkingSide;
-    const std::uint32_t rows = raster.height < kMaxWorkingSide ? raster.height : kMaxWorkingSide;
-    if (columns == raster.width && rows == raster.height)
+    // Square cells: one box side for both axes, the smallest that brings the longer side down to at
+    // most kMaxWorkingSide cells. A side of at most 1024 pixels gives a box of 1 (the raster itself).
+    const std::uint32_t longest = raster.width > raster.height ? raster.width : raster.height;
+    const std::uint32_t box = (longest + kMaxWorkingSide - 1) / kMaxWorkingSide;
+    if (box == 1)
         return raster;
 
+    // Cell (column, row) covers the pixels [column * box, min((column + 1) * box, width)) by
+    // [row * box, min((row + 1) * box, height)): the last row or column of cells may be partial.
     Raster grid;
-    grid.width = columns;
-    grid.height = rows;
-    grid.luma.resize(static_cast<std::size_t>(columns) * rows);
-    for (std::uint32_t row = 0; row < rows; ++row) {
-        const std::uint64_t top = cell_start(row, raster.height, rows);
-        const std::uint64_t bottom = cell_start(row + 1u, raster.height, rows);
-        for (std::uint32_t column = 0; column < columns; ++column) {
-            const std::uint64_t left = cell_start(column, raster.width, columns);
-            const std::uint64_t right = cell_start(column + 1u, raster.width, columns);
+    grid.width = (raster.width + box - 1) / box;
+    grid.height = (raster.height + box - 1) / box;
+    grid.luma.resize(static_cast<std::size_t>(grid.width) * grid.height);
+    for (std::uint32_t row = 0; row < grid.height; ++row) {
+        const std::uint32_t top = row * box;
+        const std::uint32_t bottom = top + box < raster.height ? top + box : raster.height;
+        for (std::uint32_t column = 0; column < grid.width; ++column) {
+            const std::uint32_t left = column * box;
+            const std::uint32_t right = left + box < raster.width ? left + box : raster.width;
             std::uint64_t sum = 0;
-            for (std::uint64_t y = top; y < bottom; ++y)
-                for (std::uint64_t x = left; x < right; ++x)
-                    sum += raster.luma[static_cast<std::size_t>(y * raster.width + x)];
-            const std::uint64_t count = (bottom - top) * (right - left);
+            for (std::uint32_t y = top; y < bottom; ++y)
+                for (std::uint32_t x = left; x < right; ++x)
+                    sum += raster.luma[static_cast<std::size_t>(y) * raster.width + x];
+            const std::uint64_t count = static_cast<std::uint64_t>(bottom - top) * (right - left);
             // round(sum / count) half up, in integers: floor((2 sum + count) / (2 count)).
             const std::uint64_t mean = (2 * sum + count) / (2 * count);
-            grid.luma[static_cast<std::size_t>(row) * columns + column] =
+            grid.luma[static_cast<std::size_t>(row) * grid.width + column] =
                 static_cast<std::uint8_t>(mean);
         }
     }

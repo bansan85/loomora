@@ -49,15 +49,33 @@ TEST_CASE("a raster of at most 1024 by 1024 is its own working grid", "[placemen
     REQUIRE(same.luma == full.luma);
 }
 
-TEST_CASE("a larger raster is reduced to at most 1024 by 1024 cells", "[placement][raster]") {
-    // A constant picture: every box has the same mean, whatever the box size.
+TEST_CASE("a larger raster is reduced to square cells, at most 1024 on its longer side",
+          "[placement][raster]") {
+    // Width 2048, height 1030: box 2 on both axes, so the grid is 1024 by 515. A constant picture:
+    // every box has the same mean, whatever the box size.
     const Raster big = make_raster(2048, 1030, 77);
     const Raster grid = working_grid(big);
     REQUIRE(grid.width == 1024);
-    REQUIRE(grid.height == 1024);
-    REQUIRE(grid.luma.size() == static_cast<std::size_t>(1024) * 1024);
+    REQUIRE(grid.height == 515);
+    REQUIRE(grid.luma.size() == static_cast<std::size_t>(1024) * 515);
     REQUIRE(std::all_of(grid.luma.begin(), grid.luma.end(),
                         [](std::uint8_t value) { return value == 77; }));
+}
+
+TEST_CASE("a wide raster keeps square cells: 2000 by 500 gives 1000 by 250", "[placement][raster]") {
+    // The longer side is 2000, so the box is 2 on both axes. A white 2 by 2 block at the bottom right
+    // (pixels 1998 and 1999 by 498 and 499) fills exactly one cell, the last one of the grid.
+    Raster wide = make_raster(2000, 500, 0);
+    for (std::size_t y = 498; y < 500; ++y)
+        for (std::size_t x = 1998; x < 2000; ++x)
+            wide.luma[y * 2000 + x] = 255;
+    const Raster grid = working_grid(wide);
+    REQUIRE(grid.width == 1000);
+    REQUIRE(grid.height == 250);
+    REQUIRE(grid.luma.size() == static_cast<std::size_t>(1000) * 250);
+    REQUIRE(grid.luma[249 * 1000 + 999] == 255);
+    REQUIRE(grid.luma[249 * 1000 + 998] == 0);
+    REQUIRE(grid.luma[248 * 1000 + 999] == 0);
 }
 
 TEST_CASE("box filter takes the mean of its pixels, rounded half up", "[placement][raster]") {
@@ -83,18 +101,31 @@ TEST_CASE("box filter takes the mean of its pixels, rounded half up", "[placemen
     REQUIRE(grid.luma[1023] == 1);
 }
 
-TEST_CASE("the boxes cover every pixel when the side is not a multiple of the grid",
-          "[placement][raster]") {
-    // Width 1025 into 1024 cells: the last cell covers pixels 1023 and 1024, the one before it
-    // covers pixel 1022 only. A white last pixel on black therefore raises the last cell (mean 127.5,
-    // rounded to 128) and leaves the cell before it at 0.
+TEST_CASE("a partial last column of cells is a cell too", "[placement][raster]") {
+    // Width 1025, height 1: box 2, so the grid is 513 by 1. The last cell covers pixel 1024 alone,
+    // and the cell before it covers pixels 1022 and 1023. A white last pixel on black gives the last
+    // cell 255 and leaves the cell before it at 0.
     Raster row = make_raster(1025, 1, 0);
     row.luma[1024] = 255;
     const Raster grid = working_grid(row);
-    REQUIRE(grid.width == 1024);
-    REQUIRE(grid.luma[1023] == 128);
-    REQUIRE(grid.luma[1022] == 0);
+    REQUIRE(grid.width == 513);
+    REQUIRE(grid.height == 1);
+    REQUIRE(grid.luma[512] == 255);
+    REQUIRE(grid.luma[511] == 0);
     REQUIRE(grid.luma[0] == 0);
+}
+
+TEST_CASE("a partial last row and column meet in the corner cell", "[placement][raster]") {
+    // 1025 by 1025: box 2, so the grid is 513 by 513. Only the corner pixel (1024, 1024) is white, so
+    // only the corner cell, partial in both directions, is 255.
+    Raster square = make_raster(1025, 1025, 0);
+    square.luma[static_cast<std::size_t>(1024) * 1025 + 1024] = 255;
+    const Raster grid = working_grid(square);
+    REQUIRE(grid.width == 513);
+    REQUIRE(grid.height == 513);
+    REQUIRE(grid.luma[static_cast<std::size_t>(512) * 513 + 512] == 255);
+    REQUIRE(grid.luma[static_cast<std::size_t>(512) * 513 + 511] == 0);
+    REQUIRE(grid.luma[static_cast<std::size_t>(511) * 513 + 512] == 0);
 }
 
 TEST_CASE("a pixel maps to the centre of its cell, the top row at +height/2",
