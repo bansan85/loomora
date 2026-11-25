@@ -17,8 +17,6 @@ internal static class Unavailable
     {
         new UnavailableFeature("network.remote", "Network: \"A remote server\" and its controls",
             "Remote computation is not available in this version."),
-        new UnavailableFeature("nails.generate", "Compute nails: Generate nails",
-            "The nail positioning algorithms are not available in this version."),
         new UnavailableFeature("compute.start", "Compute path: Start computation",
             "The path computation algorithms are not available in this version."),
         new UnavailableFeature("positioning.ar", "Nail positioning: Augmented reality group",
