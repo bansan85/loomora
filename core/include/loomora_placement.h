@@ -45,6 +45,17 @@ typedef struct {
     uint32_t gray_height;
 } loomora_placement_input;
 
+/* Checks the parameters of params_json, the picture and the name, without any computation and without any
+   output: the rules of data-model.md sections 1 and 2; the picture rule, with has_picture (1 when a picture
+   is selected, 0 otherwise); the name rule through the editor `e` (computed_name is not empty, and no layout
+   of the frame named by "frame" has that name). The editor is left unchanged. Returns 0 when every rule
+   passes, and then writes nothing to field or message. Otherwise returns LOOMORA_ERR_INVALID_ITEM, writes the
+   JSON name of the first refused member into `field` and the English refusal ("<field>: <why>") into
+   `message`, both NUL-terminated and truncated to their cap (either may be NULL when its cap is 0).
+   LOOMORA_ERR_INVALID for a NULL editor or params_json, or a params_json that is not UTF-8. */
+LOOMORA_API int32_t loomora_placement_check(const loomora_editor *e, const char *params_json, int32_t has_picture,
+                                            char *field, size_t field_cap, char *message, size_t message_cap);
+
 /* Places the nails of the parameters in the frame of `in`, after the rules of data-model.md sections 1 and
    2, the picture rule and the outline and raster rules are applied, and the name rule through the editor
    `e`: computed_name is not empty and no layout of the frame named by "frame" has that name. Nothing is

@@ -1,7 +1,6 @@
 // C API of the placement (spec 005, T015; contracts/c-api-placement.md): loomora_placement_run with its
 // editor, the name rule through the editor, the read functions of a result (count, read, report, free)
-// and the rules of the handle. The rows of loomora_placement_check (T026) are tagged [check]; they are
-// compiled only once that function exists (LOOMORA_PLACEMENT_CHECK_TESTS, defined by T026 below).
+// and the rules of the handle. The rows of loomora_placement_check are tagged [check].
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -646,8 +645,7 @@ TEST_CASE("placement read: a NULL handle is refused and free accepts NULL", "[pl
     loomora_placement_free(NULL);
 }
 
-#ifdef LOOMORA_PLACEMENT_CHECK_TESTS
-// The rows of loomora_placement_check (contracts/c-api-placement.md, Check): compiled by T026.
+// The rows of loomora_placement_check (contracts/c-api-placement.md, Check).
 
 namespace {
 
@@ -732,4 +730,3 @@ TEST_CASE("check: a name used by another frame is accepted", "[placement][c_api]
     std::string message;
     REQUIRE(check_call(f.editor, render(s), 0, field, message) == 0);
 }
-#endif
