@@ -84,7 +84,7 @@ LOOMORA_API void loomora_placement_free(loomora_placement *p);
 - `count` returns the number of placed nails (0 or more); `read` writes up to `cap` records and returns the number written, or `LOOMORA_ERR_CAPACITY` (a negative code) when `cap` is smaller than the count.
 - `report` writes the JSON report of data-model.md section 4 and returns its length, or `LOOMORA_ERR_CAPACITY` when it does not fit (the caller retries with the returned required size; the function returns the required length when `buf` is `NULL`).
 - `free` accepts `NULL`.
-- Records returned by `read`: `id` 1..N, `kind` 1, 2 or 3, `flags` 0, 2D fields zero, positions quantised to 0.001 mm.
+- Records returned by `read`: `id` 1..N, `kind` 1, 2 or 3, `flags` 0, 2D fields zero except `axis` = (0, 0, 1), the reader's default for a 2D nail, positions quantised to 0.001 mm.
 
 ## Behaviour contract
 
