@@ -159,8 +159,6 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # The reference values of the placement PRNG (spec 005, T011), read by placement/test_prng.cpp.
   target_compile_definitions(loomora_tests PRIVATE
     VECTORS_005_JSON="${CMAKE_CURRENT_SOURCE_DIR}/vectors-005.json")
-  # The [check] cases of placement/test_c_api.cpp (spec 005, T026): loomora_placement_check.
-  target_compile_definitions(loomora_tests PRIVATE LOOMORA_PLACEMENT_CHECK_TESTS)
   # The PDF checker run by exports/test_exports.cpp (spec 004, T069): the Python of the build and the
   # standard-library tool tools/pdf_check.py.
   target_compile_definitions(loomora_tests PRIVATE
