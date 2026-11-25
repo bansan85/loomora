@@ -32,10 +32,19 @@ internal sealed record ComputePathParams(
 }
 
 // The members of compute_nails: the ids of the support, the nail layout and the image, the placement and the
-// parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6).
+// parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6), the target
+// zones and the name of the computed nails (ADR 0028, point 1). Frame, Layout and Image are not read from Default
+// (the page takes the first item when nothing is stored).
 internal sealed record ComputeNailsParams(
     uint Frame, uint Layout, uint Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
-    string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm);
+    string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm,
+    bool Outer, bool Exclusions, bool Interior, string ComputedName)
+{
+    // The values of a project that holds no compute_nails object (the defaults of the page, ADR 0028, point 1).
+    public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
+        0, 0, 0, JobsEntry.PlacementOutline, "canny", 50, 150, "blue_noise", 50, "adaptive_grid", 10,
+        true, false, false, "Computed nails");
+}
 
 internal static class JobsEntry
 {
@@ -139,11 +148,15 @@ internal static class JobsEntry
         JsonObject edge = nails["edge"] as JsonObject ?? new JsonObject();
         JsonObject density = nails["density"] as JsonObject ?? new JsonObject();
         JsonObject mesh = nails["mesh"] as JsonObject ?? new JsonObject();
+        JsonObject targets = nails["targets"] as JsonObject ?? new JsonObject();
+        ComputeNailsParams defaults = ComputeNailsParams.Default;
         return new ComputeNailsParams(frame, layout, image, placement,
             Token(edge, "detector") ?? "canny", (int?)Number(edge, "low_threshold") ?? 50,
             (int?)Number(edge, "high_threshold") ?? 150, Token(density, "method") ?? "blue_noise",
             Number(density, "percent") ?? 50, Token(mesh, "method") ?? "adaptive_grid",
-            Number(mesh, "grid_spacing_mm") ?? 10);
+            Number(mesh, "grid_spacing_mm") ?? 10,
+            Flag(targets, "outer") ?? defaults.Outer, Flag(targets, "exclusions") ?? defaults.Exclusions,
+            Flag(targets, "interior") ?? defaults.Interior, Token(nails, "computed_name") ?? defaults.ComputedName);
     }
 
     // Saves compute_nails: the three ids, the placement, and the one parameter object the placement needs (the
@@ -157,6 +170,13 @@ internal static class JobsEntry
             nails["layout"] = parameters.Layout;
             nails["image"] = parameters.Image;
             nails["placement"] = parameters.Placement;
+            nails["targets"] = new JsonObject
+            {
+                ["outer"] = parameters.Outer,
+                ["exclusions"] = parameters.Exclusions,
+                ["interior"] = parameters.Interior,
+            };
+            nails["computed_name"] = parameters.ComputedName;
             nails.Remove("edge");
             nails.Remove("density");
             nails.Remove("mesh");
@@ -325,4 +345,7 @@ internal static class JobsEntry
 
     private static uint? Id(JsonObject obj, string member) =>
         obj[member] is JsonValue value && value.TryGetValue(out uint id) ? id : null;
+
+    private static bool? Flag(JsonObject obj, string member) =>
+        obj[member] is JsonValue value && value.TryGetValue(out bool flag) ? flag : null;
 }
