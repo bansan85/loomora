@@ -320,7 +320,10 @@ void export_to(const loomora_project *p, const std::string &path, int profile, c
 
 TEST_CASE("field_matrix.roundtrip", "[field_matrix]") {
     const std::vector<std::string> variants = {"matrix",     "text-combining", "text-emoji", "text-spaces",
-                                               "text-longest", "min",         "max",        "jobs-empty", "empty"};
+                                               "text-longest", "min",         "max",        "jobs-empty", "empty",
+                                               "jobs-triangulation", "jobs-hatching-min", "jobs-hatching-max",
+                                               "jobs-polygon-squares", "jobs-polygon-diamonds",
+                                               "jobs-polygon-honeycomb"};
     for (std::size_t v = 0; v < variants.size(); ++v) {
         SECTION(variants[v]) {
             Saved s(variants[v] == "matrix" ? "matrix" : variants[v]);
@@ -588,7 +591,7 @@ TEST_CASE("field_matrix.ids_never_reused", "[field_matrix]") {
 
 TEST_CASE("field_matrix.unknown_kept", "[field_matrix]") {
     Saved s;
-    const std::string notes = "x-acme/notes.txt", jobs = "x-loomora/jobs.json";
+    const std::string notes = "x-acme/notes.txt", jobs = "compute.json";
     const Bytes want_notes = s.expected.find(notes)->second.bytes;
     {
         Opened o(s.path);
@@ -886,40 +889,43 @@ TEST_CASE("field_matrix.3d", "[field_matrix]") {
     }
 }
 
-// KNOWN FAILURE (reported with T010): the schema of frame.json allows a mesh with 0 vertices and 0 triangles
-// (minimum 0, and the matrix uses it for the frame "3d-min"), but loomora_editor_frame_set_mesh refuses a mesh
-// with fewer than 3 vertices or no triangle (LOOMORA_ERR_INVALID_ITEM, project_editor.cpp encode_mesh). The rule
-// of the editor is stricter than the schema: one of the two has to change (an owner decision, not a silent
-// patch). The test states the matrix's expectation and is marked as failing until then.
-TEST_CASE("field_matrix.mesh_empty", "[field_matrix][!shouldfail]") {
+// ADR 0030: a mesh has at least 3 vertices and 1 triangle. The matrix's smallest mesh (frame "3d-min") has exactly
+// that and the editor takes it; a mesh of 0 vertices is refused (LOOMORA_ERR_INVALID_ITEM).
+TEST_CASE("field_matrix.mesh_minimum", "[field_matrix]") {
     const Entries all = Matrix::get().entries("matrix");
     const Value &doc = *all.find("frames/12/frame.json")->second.doc;
     REQUIRE(std::string(doc["mesh"]["source"]["name"].GetString()).empty());
+    REQUIRE(doc["mesh"]["vertices"].GetUint() == 3u);
+    REQUIRE(doc["mesh"]["triangles"].GetUint() == 1u);
     loomora_editor *e = nullptr;
     std::uint8_t random[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
-    REQUIRE(loomora_editor_create(random, "Empty mesh", "2026-11-17T09:00:00Z", &e) == 0);
+    REQUIRE(loomora_editor_create(random, "Smallest mesh", "2026-11-17T09:00:00Z", &e) == 0);
     Document d;
     d.CopyFrom(doc, d.GetAllocator());
     d.RemoveMember("id");
     d.RemoveMember("mesh");
-    std::uint32_t id = 0;
     const std::string json = dump(d);
+    std::uint32_t id = 0;
     REQUIRE(loomora_editor_add_frame(e, json.c_str(), &id) == 0);
+    const float xyz[9] = {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+    const std::uint32_t abc[3] = {0, 1, 2};
     loomora_mesh_info info = loomora_mesh_info();
-    const std::int32_t rc = loomora_editor_frame_set_mesh(e, id, &info, nullptr, nullptr, nullptr, nullptr);
+    info.vertices = 3;
+    info.triangles = 1;
+    CHECK(loomora_editor_frame_set_mesh(e, id, &info, xyz, abc, nullptr, nullptr) == 0);
+    REQUIRE(loomora_editor_add_frame(e, json.c_str(), &id) == 0);
+    loomora_mesh_info empty = loomora_mesh_info();
+    CHECK(loomora_editor_frame_set_mesh(e, id, &empty, nullptr, nullptr, nullptr, nullptr) == LOOMORA_ERR_INVALID_ITEM);
     loomora_editor_close(e);
-    CHECK(rc == 0);
 }
 
-// KNOWN FAILURE (reported with T010): frame.json has no limit for mesh.source.name in the schema, the reader
-// accepts any length and the matrix uses 1024 bytes for the frame "3d-text-longest", but loomora_editor_add_frame
-// reads the name with the 256-byte limit of an item name (item_json.cpp) and refuses it. The harness builds the
-// frame with the first 256 bytes (buildable() in field_matrix_build.hpp); this case states the matrix's value.
-TEST_CASE("field_matrix.mesh_source_name_longest", "[field_matrix][!shouldfail]") {
+// ADR 0030: a mesh source name is at most 256 bytes. The matrix's longest one (frame "3d-text-longest") has 256 bytes,
+// and the editor takes it.
+TEST_CASE("field_matrix.mesh_source_name_longest", "[field_matrix]") {
     const Entries all = Matrix::get().entries("matrix");
     Document d;
     d.CopyFrom(*all.find("frames/20/frame.json")->second.doc, d.GetAllocator());
-    REQUIRE(d["mesh"]["source"]["name"].GetStringLength() == 1024);
+    REQUIRE(d["mesh"]["source"]["name"].GetStringLength() == 256);
     d.RemoveMember("id");
     d["mesh"].RemoveMember("vertices");
     d["mesh"].RemoveMember("triangles");
@@ -935,14 +941,12 @@ TEST_CASE("field_matrix.mesh_source_name_longest", "[field_matrix][!shouldfail]"
     CHECK(rc == 0);
 }
 
-// KNOWN FAILURE (reported with T010): `source` is optional in image.json and the matrix has a full-profile image
-// without one (the "absent" case), but loomora_editor_add_image requires a source picture
-// (LOOMORA_ERR_INVALID_ITEM for a NULL source). The harness gives that image a small PNG source (buildable() in
-// field_matrix_build.hpp); this case states the matrix's value.
-TEST_CASE("field_matrix.image_without_source", "[field_matrix][!shouldfail]") {
+// ADR 0030: a full project keeps the source picture of each image. The matrix's full-profile image without a
+// source is gone (the "absent" row has one now), and the editor refuses an image given without its source.
+TEST_CASE("field_matrix.image_without_source", "[field_matrix]") {
     const Entries all = Matrix::get().entries("matrix");
     const Value &doc = *all.find("images/2/image.json")->second.doc;
-    REQUIRE_FALSE(doc.HasMember("source"));
+    REQUIRE(doc.HasMember("source"));
     const Bytes thumb = all.find("images/2/thumb.png")->second.bytes;
     loomora_editor *e = nullptr;
     std::uint8_t random[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
@@ -951,5 +955,5 @@ TEST_CASE("field_matrix.image_without_source", "[field_matrix][!shouldfail]") {
     std::uint32_t id = 0;
     const std::int32_t rc = loomora_editor_add_image(e, json.c_str(), nullptr, 0, nullptr, 0, &thumb[0], thumb.size(), &id);
     loomora_editor_close(e);
-    CHECK(rc == 0);
+    CHECK(rc == LOOMORA_ERR_INVALID_ITEM);
 }

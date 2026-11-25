@@ -4,7 +4,7 @@
 // colour, name length) are the backend's: a refused value comes back as the reason of the call. A changed
 // spool keeps every member of the spool it replaces except the ones the person changed, so the colour,
 // opacity, material and domain that the page does not edit (or that the person left alone) are kept as they
-// were. Source: specs/004-winui3-functional-ui/tasks.md T065, contracts/ui-session.md (Spools).
+// were. Source: docs/implementation/specs/004-winui3-functional-ui/tasks.md T065, contracts/ui-session.md (Spools).
 using System;
 using System.Collections.Generic;
 using System.Text.Encodings.Web;

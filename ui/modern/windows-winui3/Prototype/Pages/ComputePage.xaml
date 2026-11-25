@@ -6,7 +6,7 @@
     xmlns:proto="using:Loomora.WinUI.Prototype">
 
     <Page.Resources>
-        <!-- Image of the project: a placeholder thumbnail, since no picture file is read in this prototype. -->
+        <!-- Image of the project: its name and summary, with a picture icon. -->
         <DataTemplate x:Key="ImageItemTemplate">
             <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
@@ -59,13 +59,15 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
-                <TextBlock Text="A job uses the inputs of the project: an image and a nail layout, with the spools. It generates the string path. Nothing is computed in this prototype."
+                <TextBlock Text="A job uses the inputs of the project: an image and a nail layout, with the spools. It generates the string path. Computing is not available in this version."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project" MaxWidth="960" HorizontalAlignment="Left"
-                     AutomationProperties.AutomationId="compute.sample-data-notice" />
+            <!-- Why the job cannot be built or the parameters saved (no project, nothing to choose, read-only). -->
+            <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                       MaxWidth="960" HorizontalAlignment="Left"
+                       AutomationProperties.Name="Status" AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.AutomationId="compute.status-text" />
 
             <!-- Wide: the job and its preview on the left, the parameters on the right. Narrow: one below the other. -->
             <Grid x:Name="Columns" ColumnSpacing="32" RowSpacing="28" MaxWidth="960" HorizontalAlignment="Left">
@@ -86,7 +88,7 @@
                         <TextBox x:Name="ResultNameBox" Header="Name" PlaceholderText="Name of the result"
                                  MinWidth="240" HorizontalAlignment="Stretch" TextChanged="ResultName_TextChanged"
                                  AutomationProperties.Name="Name of the result"
-                                 AutomationProperties.HelpText="The name the saved result gets. Save result needs one."
+                                 AutomationProperties.HelpText="The name the saved result will get."
                                  AutomationProperties.AutomationId="compute.result-name-box" />
 
                         <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
@@ -101,7 +103,7 @@
                                 AutomationProperties.AutomationId="compute.edit-image-for-this-job-button" />
 
                         <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Stretch"
-                                  DisplayMemberPath="Name"
+                                  DisplayMemberPath="Name" PlaceholderText="Choose a support"
                                   SelectionChanged="SupportBox_SelectionChanged"
                                   AutomationProperties.Name="Support of the job"
                                   AutomationProperties.HelpText="The nail layout is placed on this support."
@@ -138,14 +140,12 @@
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="StartButton" Content="Start computation" Style="{StaticResource AccentButtonStyle}"
-                                IsEnabled="False" AutomationProperties.Name="Start computation"
-                                AutomationProperties.HelpText="Available when the image, the nail layout and at least one spool are chosen."
+                                AutomationProperties.Name="Start computation"
                                 AutomationProperties.AutomationId="compute.start-computation-button" />
-                        <Button Content="Stop" AutomationProperties.Name="Stop"
+                        <Button x:Name="StopButton" Content="Stop" AutomationProperties.Name="Stop"
                             AutomationProperties.AutomationId="compute.stop-button" />
-                        <Button x:Name="SaveResultButton" Content="Save result" IsEnabled="False"
+                        <Button x:Name="SaveResultButton" Content="Save result"
                                 AutomationProperties.Name="Save result"
-                                AutomationProperties.HelpText="Available when the result has a name."
                                 AutomationProperties.AutomationId="compute.save-result-button" />
                     </StackPanel>
 
@@ -331,31 +331,36 @@
                             <StackPanel x:Name="HatchPanel" Spacing="16">
                                 <NumberBox x:Name="HatchAngleBox" Header="Hatching angle (degrees)" Value="45"
                                            Minimum="0" Maximum="180" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="SavedNumber_ValueChanged"
                                            AutomationProperties.Name="Hatching angle"
                                            AutomationProperties.AutomationId="compute.hatch-angle-number" />
                                 <NumberBox x:Name="HatchStepBox" Header="Hatching step (mm)" Value="5"
                                            Minimum="1" Maximum="100" SpinButtonPlacementMode="Compact"
+                                           ValueChanged="SavedNumber_ValueChanged"
                                            AutomationProperties.Name="Hatching step"
                                            AutomationProperties.AutomationId="compute.hatch-step-number" />
-                                <StackPanel x:Name="PolygonPanel" Spacing="16" Visibility="Collapsed">
-                                    <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" SelectedIndex="0"
-                                              HorizontalAlignment="Stretch" AutomationProperties.Name="Polygon shape"
-                                              AutomationProperties.AutomationId="compute.polygon-shape-combo">
-                                        <ComboBoxItem Content="Squares" />
-                                        <ComboBoxItem Content="Diamonds" />
-                                        <ComboBoxItem Content="Honeycomb" />
-                                    </ComboBox>
-                                    <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Value="10" Minimum="1" Maximum="100"
-                                               SpinButtonPlacementMode="Compact" AutomationProperties.Name="Cell size (mm)"
-                                               AutomationProperties.AutomationId="compute.cell-size-number" />
-                                </StackPanel>
-                                <TextBlock x:Name="TriangulationHint" Text="Fills the shapes with triangles. No extra parameter."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                                           AutomationProperties.AutomationId="compute.triangulation-hint-text" />
-                                <TextBlock x:Name="EulerianHint" Text="One continuous line through the whole shape. No extra parameter."
-                                           Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                                           AutomationProperties.AutomationId="compute.eulerian-hint-text" />
                             </StackPanel>
+                            <!-- Each panel and hint is a sibling of the hatching panel, so that it shows for its own pattern. -->
+                            <StackPanel x:Name="PolygonPanel" Spacing="16" Visibility="Collapsed">
+                                <ComboBox x:Name="PolygonShapeBox" Header="Polygon shape" SelectedIndex="0"
+                                          HorizontalAlignment="Stretch" SelectionChanged="SavedChoice_SelectionChanged"
+                                          AutomationProperties.Name="Polygon shape"
+                                          AutomationProperties.AutomationId="compute.polygon-shape-combo">
+                                    <ComboBoxItem Content="Squares" />
+                                    <ComboBoxItem Content="Diamonds" />
+                                    <ComboBoxItem Content="Honeycomb" />
+                                </ComboBox>
+                                <NumberBox x:Name="CellSizeBox" Header="Cell size (mm)" Value="10" Minimum="1" Maximum="100"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                           AutomationProperties.Name="Cell size (mm)"
+                                           AutomationProperties.AutomationId="compute.cell-size-number" />
+                            </StackPanel>
+                            <TextBlock x:Name="TriangulationHint" Text="Fills the shapes with triangles. No extra parameter."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="compute.triangulation-hint-text" />
+                            <TextBlock x:Name="EulerianHint" Text="One continuous line through the whole shape. No extra parameter."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                       AutomationProperties.AutomationId="compute.eulerian-hint-text" />
                         </StackPanel>
                     </Expander>
 
@@ -419,34 +424,46 @@
                                        Style="{StaticResource Hint}" TextWrapping="Wrap"
                                        AutomationProperties.AutomationId="compute.greedy-params-hint-text" />
                             <StackPanel x:Name="LeastSquaresParams" Spacing="16" Visibility="Collapsed">
-                                <NumberBox Header="Regularisation λ" Value="0.1" Minimum="0" Maximum="1000" SmallChange="0.01"
+                                <NumberBox x:Name="LambdaBox" Header="Regularisation λ" Value="0.1" Minimum="0" Maximum="1000" SmallChange="0.01"
                                            SpinButtonPlacementMode="Compact" ValueChanged="Lambda_ValueChanged"
                                            AutomationProperties.Name="Regularisation lambda"
                                            AutomationProperties.HelpText="Keeps the solution smooth. Zero means no regularisation."
                                            AutomationProperties.AutomationId="compute.regularisation-lambda-number" />
-                                <CheckBox Content="Non-negative (NNLS)" AutomationProperties.Name="Non-negative least squares"
+                                <CheckBox x:Name="NonNegativeCheck" Content="Non-negative (NNLS)" Click="SavedToggle_Click"
+                                          AutomationProperties.Name="Non-negative least squares"
                                           AutomationProperties.HelpText="Every string weight is zero or more."
                                           AutomationProperties.AutomationId="compute.non-negative-least-squares-check" />
                             </StackPanel>
                             <StackPanel x:Name="MetaheuristicParams" Spacing="16" Visibility="Collapsed">
-                                <RadioButtons Header="Variant" SelectedIndex="0" AutomationProperties.Name="Metaheuristic variant"
+                                <RadioButtons x:Name="MetaheuristicVariantRadios" Header="Variant" SelectedIndex="0"
+                                    SelectionChanged="SavedChoice_SelectionChanged" AutomationProperties.Name="Metaheuristic variant"
                                     AutomationProperties.AutomationId="compute.metaheuristic-variant-group">
                                     <RadioButton Content="Genetic algorithm"
                                         AutomationProperties.AutomationId="compute.genetic-algorithm-radio" AutomationProperties.Name="Genetic algorithm" />
                                     <RadioButton Content="Simulated annealing"
                                         AutomationProperties.AutomationId="compute.simulated-annealing-radio" AutomationProperties.Name="Simulated annealing" />
                                 </RadioButtons>
-                                <NumberBox Header="Iterations" Value="10000" Minimum="1" Maximum="1000000"
-                                           SpinButtonPlacementMode="Compact" AutomationProperties.Name="Iterations"
+                                <NumberBox x:Name="IterationsBox" Header="Iterations" Value="10000" Minimum="1" Maximum="1000000"
+                                           SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                           AutomationProperties.Name="Iterations"
                                            AutomationProperties.AutomationId="compute.iterations-number" />
                             </StackPanel>
                             <NumberBox x:Name="SeedBox" Header="Seed" Value="42" Minimum="0" Maximum="2147483647"
-                                       SpinButtonPlacementMode="Compact" AutomationProperties.Name="Seed"
+                                       SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                       AutomationProperties.Name="Seed"
                                        AutomationProperties.HelpText="A fixed seed gives the same result on every run."
                                        AutomationProperties.AutomationId="compute.seed-number" />
                         </StackPanel>
                     </Expander>
 
+                    <TextBlock x:Name="ProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                               Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                               AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
+                               AutomationProperties.AutomationId="compute.problem-text" />
+                    <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                               Text="Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine."
+                               AutomationProperties.Name="What is saved"
+                               AutomationProperties.AutomationId="compute.not-saved-text" />
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                AutomationProperties.Name="Nails of the job"
                                AutomationProperties.HelpText="The number of nails comes from the nail layout."
@@ -462,17 +479,27 @@
                                        AutomationProperties.Name="Number of lines"
                                        AutomationProperties.HelpText="Typically 2,000 to 5,000 lines."
                                        AutomationProperties.AutomationId="compute.lines-number" />
-                            <NumberBox Header="Maximum string length (m)" Value="300" Minimum="1" Maximum="100000"
+                            <!-- No minimum: a typed 0 or negative value stays visible and is refused by Problem(), it is not clamped. -->
+                            <NumberBox x:Name="MaxLengthBox" Header="Maximum string length (m)" Value="300" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                                       ValueChanged="SavedNumber_ValueChanged"
                                        AutomationProperties.Name="Maximum string length (m)"
                                        AutomationProperties.HelpText="Weaving stops when this length of string is used."
                                        AutomationProperties.AutomationId="compute.maximum-string-length-number" />
-                            <NumberBox Header="Error threshold (%)" Value="1" Minimum="0" Maximum="100" SmallChange="0.1"
+                            <NumberBox x:Name="ErrorThresholdBox" Header="Error threshold (%)" Value="1" Minimum="0" Maximum="100" SmallChange="0.1"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
+                                       ValueChanged="SavedNumber_ValueChanged"
                                        AutomationProperties.Name="Error threshold (%)"
                                        AutomationProperties.HelpText="Weaving stops when the residual error falls below this value (stop criterion)."
                                        AutomationProperties.AutomationId="compute.error-threshold-number" />
+                            <NumberBox x:Name="StartNailBox" Header="Start nail" PlaceholderText="First nail of the layout"
+                                       Minimum="0" Maximum="4294967295" SpinButtonPlacementMode="Compact" Width="200"
+                                       HorizontalAlignment="Left" ValueChanged="SavedNumber_ValueChanged"
+                                       AutomationProperties.Name="Start nail"
+                                       AutomationProperties.HelpText="The number of the nail the path starts from. Empty: the first nail of the layout."
+                                       AutomationProperties.AutomationId="compute.start-nail-number" />
                             <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0"
+                                          SelectionChanged="Weaving_SelectionChanged"
                                           AutomationProperties.Name="Weaving strategy"
                                           AutomationProperties.HelpText="Chooses the order in which the spools are woven."
                                           AutomationProperties.AutomationId="compute.weaving-group">
@@ -538,8 +565,24 @@
                               AutomationProperties.Name="Quality and engine"
                               AutomationProperties.AutomationId="compute.quality-and-engine-section">
                         <StackPanel Spacing="20">
+                            <NumberBox x:Name="TransparencyBox" Header="Transparency" Value="1" Minimum="0" Maximum="1" SmallChange="0.05"
+                                       SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                       AutomationProperties.Name="Transparency"
+                                       AutomationProperties.HelpText="How much of the picture one string covers, above 0 and up to 1."
+                                       AutomationProperties.AutomationId="compute.transparency-number" />
+                            <NumberBox x:Name="StringDiameterBox" Header="String diameter (mm)" Value="0.3" Minimum="0" Maximum="100" SmallChange="0.1"
+                                       SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                       AutomationProperties.Name="String diameter (mm)"
+                                       AutomationProperties.HelpText="Above 0 and up to 100 mm."
+                                       AutomationProperties.AutomationId="compute.string-diameter-number" />
+                            <NumberBox x:Name="ContrastBox" Header="Contrast" Value="0" Minimum="-100" Maximum="100"
+                                       SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
+                                       AutomationProperties.Name="Contrast"
+                                       AutomationProperties.HelpText="From -100 to 100."
+                                       AutomationProperties.AutomationId="compute.contrast-number" />
                             <ComboBox x:Name="ResolutionBox" Header="Resolution" HorizontalAlignment="Stretch"
-                                      SelectedIndex="0" AutomationProperties.Name="Resolution"
+                                      SelectedIndex="0" SelectionChanged="SavedChoice_SelectionChanged"
+                                      AutomationProperties.Name="Resolution"
                                       AutomationProperties.AutomationId="compute.resolution-combo">
                                 <ComboBoxItem Content="1 px per string" />
                                 <ComboBoxItem Content="2 px, high quality" />

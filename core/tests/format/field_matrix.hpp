@@ -304,7 +304,7 @@ inline std::string entry_kind(const std::string &name) {
         return "manifest";
     if (name == "spools.json")
         return "spools";
-    if (name == "x-loomora/jobs.json")
+    if (name == "compute.json")
         return "jobs";
     if (t[0] == "frames" && last == "frame.json" && t.size() == 3)
         return "frame";

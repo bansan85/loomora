@@ -3,7 +3,7 @@
 // the bytes into a partial file next to the destination, and the destination is replaced only when the whole file
 // is written. A cancelled or failed export removes the partial file: no file is written, and a file already at the
 // destination stays intact. The export runs on a worker thread as the session operation, so the progress dialog
-// shows its progress and its Cancel button. Source: specs/004-winui3-functional-ui/tasks.md T082.
+// shows its progress and its Cancel button. Source: docs/implementation/specs/004-winui3-functional-ui/tasks.md T082.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -199,7 +199,7 @@ internal static unsafe class ResultFileBackend
 }
 
 // A result of the open project as the path export page lists it: its identifier, its name, and whether it depends
-// on a 3D frame (listed disabled, "3D, planned", and not exported).
+// on a 3D frame (not offered by the path export, FR-013).
 internal sealed record ResultChoice(uint Id, string Name, bool Is3D);
 
 internal static class ResultChoices

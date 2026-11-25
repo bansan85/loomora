@@ -697,6 +697,75 @@ def _():
     return _mesh_project(pf.mesh_bin(pos, idx, nrm, flags=3), lambda d: d["mesh"].update(has_uvs=True)).build()
 
 
+# ---- corrections of ADR 0029 and ADR 0030 ----------------------------------------------------
+@case("valid", variant="max-id", severity=None, note="a spool with the identifier 4294967295, the largest one (ADR 0030): next_id.spool is 4294967296")
+def _():
+    p = pf.basic_project()
+    p.set("spools.json", OrderedDict([("spools", [pf.spool(4294967295)])]))
+    pf.add_result(p, 1, 1, 1, [OrderedDict([("image", 1)])],
+                  [OrderedDict([("spool", 4294967295), ("length_mm", 1000)])], pf.SEQ_2D)
+    return p.build()
+
+
+@case("invalid", "manifest.next_id", "zero", entry="manifest.json", note="next_id.frame is 0: every counter is at least 1 (ADR 0030, point 1)")
+def _():
+    p = pf.Project()
+    p.set("spools.json", OrderedDict([("spools", [])]))
+    return p.build(edit_manifest=lambda m: m["next_id"].update(frame=0))
+
+
+def _bare_mesh(verts, tris):
+    """A 3D frame with a mesh and nothing that refers to it (no layout, result or image), so that the
+    mesh is the only thing the file gets wrong."""
+    pos, idx, nrm, _uv = pf.mesh_arrays(verts, tris, True, False)
+    frame = pf.mesh3d_project().doc("frames/1/frame.json")
+    frame["mesh"].update(vertices=len(verts), triangles=len(tris))
+    p = pf.Project()
+    p.set("spools.json", OrderedDict([("spools", [pf.spool(1)])]))
+    p.set("frames/1/frame.json", frame)
+    p.set("frames/1/mesh.bin", pf.mesh_bin(pos, idx, nrm))
+    return p
+
+
+@case("invalid", "schema.value", "two-vertices", entry="frames/1/frame.json", note="a mesh of 2 vertices and 1 triangle: a mesh has at least 3 vertices (ADR 0030, point 2)")
+def _():
+    return _bare_mesh(pf.TETRA_V[:2], [(0, 1, 0)]).build()
+
+
+@case("invalid", "schema.value", "no-triangle", entry="frames/1/frame.json", note="a mesh of 4 vertices and no triangle: a mesh has at least 1 triangle (ADR 0030, point 2)")
+def _():
+    return _bare_mesh(pf.TETRA_V, []).build()
+
+
+@case("invalid", "schema.value", "source-bytes", entry="frames/1/frame.json", note="mesh.source.name of 257 UTF-8 bytes (129 characters): the limit counts bytes (ADR 0030, points 3 and 5)")
+def _():
+    p = _bare_mesh(pf.TETRA_V, pf.TETRA_T)
+    p.doc("frames/1/frame.json")["mesh"]["source"] = OrderedDict([("name", "é" * 128 + "a")])
+    return p.build()
+
+
+@case("invalid", "schema.value", "full-no-source", entry="images/1/image.json", note="a full project whose image has no source picture (ADR 0030, point 4)")
+def _():
+    p = pf.basic_project()
+    p.remove("images/1/source.png")
+    p.set("images/1/image.json", pf.image_doc(1))
+    return p.build()
+
+
+@case("invalid", "schema.parse", "compute", entry="compute.json", note="compute.json cut in the middle of its object (ADR 0029, contract section 4.7)")
+def _():
+    p = pf.basic_project()
+    p.set("compute.json", b'{"version": 1, "layouts": [')
+    return p.build()
+
+
+@case("warning", "warn.unknown_entry", "reserved", severity="warning", entry="x-loomora/jobs.json", note="the extension entry of the development builds, in the reserved namespace but not an official entry (ADR 0029): kept, its parameters are not read")
+def _():
+    p = pf.basic_project()
+    p.set("x-loomora/jobs.json", b'{"version": 1, "network": {"mode": "off"}}')
+    return p.build()
+
+
 # ---- ZIP container ---------------------------------------------------------------------------
 def _with_items(extra=None, listed=None, edit_items=None, zkw=None):
     """The basic project plus `listed` unknown entries (in the manifest) and `extra` raw ZipItems

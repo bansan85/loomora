@@ -1,6 +1,6 @@
 // The one table of the disabled features: each is shown disabled (not hidden), with its
 // reason as help text, and listed under Settings > Features not available here.
-// Source: specs/004-winui3-functional-ui/contracts/ui-session.md.
+// Source: docs/implementation/specs/004-winui3-functional-ui/contracts/ui-session.md.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,6 +27,8 @@ internal static class Unavailable
             "Transfer to a phone or a machine is not available in this version."),
         new UnavailableFeature("support.3d", "Supports: 3D support choice and actions on a 3D frame",
             "3D supports are planned and not available in this version."),
+        new UnavailableFeature("support.svg", "Supports: Choose SVG file for a free silhouette",
+            "SVG supports are not available in this version."),
         new UnavailableFeature("workshop.voice-mode", "Workshop: Voice mode",
             "Speech recognition is not available in this version."),
         new UnavailableFeature("settings.voice", "Settings: Voice option",

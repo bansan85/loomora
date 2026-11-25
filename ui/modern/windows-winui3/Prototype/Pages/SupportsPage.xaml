@@ -97,10 +97,6 @@
                     <TextBlock Text="The nails sit on a support. A project holds several supports: flat (2D) ones now, 3D ones in a later version."
                                Style="{StaticResource Lead}" />
 
-                    <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                             Message="Sample data, not your project"
-                             AutomationProperties.AutomationId="supports.sample-data-notice" />
-
                     <ListView x:Name="SupportList" SelectionMode="Single"
                               ItemTemplate="{StaticResource SupportItemTemplate}"
                               SelectionChanged="SupportList_SelectionChanged"
@@ -144,8 +140,8 @@
                         <pages:ShapeConfigPanel x:Name="SupportShape"
                             AutomationProperties.AutomationId="supports.support-shape-panel" AutomationProperties.Name="Support shape" />
 
-                        <!-- A free silhouette takes its outline from an SVG file. The prototype reads no file: the
-                             picker only keeps a sample name, and nothing is drawn from it. -->
+                        <!-- A free silhouette takes its outline from an SVG file. This version reads no file: the
+                             picker only says so (ChooseSvg_Click), and the outline stays the one of the project. -->
                         <StackPanel x:Name="FreeSvgPanel" Spacing="8" Visibility="Collapsed">
                             <Button x:Name="ChooseSvgButton" Content="Choose SVG file…" Tag="window" Click="ChooseSvg_Click"
                                     HorizontalAlignment="Left" AutomationProperties.Name="Choose SVG file"

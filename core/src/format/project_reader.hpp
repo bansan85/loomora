@@ -65,7 +65,8 @@ enum EntryRole {
     kRoleMimetype,
     kRoleManifest,
     kRoleSpools,        // spools.json
-    kRoleFrameJson,     // frames/<fid>/frame.json            id = fid
+    kRoleCompute,       // compute.json (ADR 0029; syntax checked, its content is the caller's to validate)
+    kRoleFrameJson,    // frames/<fid>/frame.json            id = fid
     kRoleMesh,          // frames/<fid>/mesh.bin              id = fid
     kRoleMeshSource,    // frames/<fid>/mesh-source.<ext>     id = fid
     kRoleLayoutJson,    // frames/<fid>/layouts/<lid>/layout.json   id = lid, parent = fid
@@ -79,6 +80,9 @@ enum EntryRole {
     kRoleResultThumb,   // results/<rid>/thumb.png
     kRoleSettings       // results/<rid>/settings.json
 };
+
+// The archive entry of the compute parameters (ADR 0029): "compute.json", at the root of the archive.
+extern const char *const kComputeName;
 
 struct EntryClass {
     EntryRole role;

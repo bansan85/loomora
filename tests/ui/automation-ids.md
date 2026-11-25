@@ -58,7 +58,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `project.sample-data-notice` | Group | Sample data notice |
 | InfoBar `UnsavedBar` | `project.unsaved-changes-notice` | Group | Unsaved changes notice |
 | Button "New project" | `project.new-project-button` | Button | New project |
 | Button "Open project" | `project.open-project-button` | Button | Open project |
@@ -100,7 +99,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `images.sample-data-notice` | Group | Sample data notice |
 | ListView `ImageList` | `images.image-list` | List | Images of the project |
 | Button "Import image" | `images.import-image-button` | Button | Import image |
 | Button `RemoveImageButton` | `images.remove-image-button` | Button | Remove image |
@@ -112,6 +110,10 @@ Source: `ui/modern/windows-winui3/Prototype/ImageEditorWindow.xaml` (a secondary
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
+| Button `RotateLeftButton` (added id) | `imgedit.rotate-left-button` | Button | Rotate left |
+| Button `RotateRightButton` (added id) | `imgedit.rotate-right-button` | Button | Rotate right |
+| Button "Cancel" (added id) | `imgedit.cancel-button` | Button | Cancel |
+| Button `PrimaryButton` (added id) | `imgedit.confirm-button` | Button | none set: its content, "Add to project" for an import and "Apply to this job" for a job |
 
 ## Supports (`supports.`)
 
@@ -123,7 +125,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | TextBlock `EditorTitle` | `supports.editor-title-text` | Text | text shown |
 | Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for a free silhouette: it is imported from an SVG file. |
-| InfoBar "Sample data notice" | `supports.sample-data-notice` | Group | Sample data notice |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project |
 | Button "Add support" | `supports.add-support-button` | Button | Add support |
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name |
@@ -200,7 +201,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
 | TextBlock `EditorTitle` | `spools.editor-title-text` | Text | text shown |
-| InfoBar "Sample data notice" | `spools.sample-data-notice` | Group | Sample data notice |
 | ListView `SpoolList` | `spools.spool-list` | List | Spools |
 | Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
 | Button `RemoveSpoolButton` | `spools.remove-spool-button` | Button | Remove spool |
@@ -227,7 +227,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NetworkPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `network.sample-data-notice` | Group | Sample data notice |
 | RadioButtons `LocationRadios` | `network.location-group` | Group | Computation location |
 | RadioButton "This device" | `network.this-device-radio` | RadioButton | This device |
 | RadioButton "A remote server" | `network.a-remote-server-radio` | RadioButton | A remote server |
@@ -242,7 +241,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `nails.sample-data-notice` | Group | Sample data notice |
+| TextBlock `StatusText` | `nails.status-text` | Text | Status |
 | ComboBox `SupportBox` | `nails.support-combo` | ComboBox | Support |
 | ComboBox `NailLayoutBox` | `nails.nail-layout-combo` | ComboBox | Nail layout |
 | RadioButtons `PlacementRadios` | `nails.placement-group` | Group | Placement |
@@ -264,7 +263,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | Slider `NailCountSlider` | `nails.nail-count-slider` | Slider | Number of nails (slider) |
 | NumberBox `NailCountBox` | `nails.nail-count-number` | Spinner/Edit | Number of nails |
 | TextBox `ComputedNailsBox` | `nails.computed-nails-box` | Edit | Computed nails |
-| Button "Generate nails" | `nails.generate-nails-button` | Button | Generate nails |
+| TextBlock `ProblemText` | `nails.problem-text` | Text | Value not saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones and the name of the computed nails. The number of nails comes from the nail layout." | `nails.not-saved-text` | Text | What is saved |
+| Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (disabled: "Generate nails. " and the reason of `nails.generate`) |
 
 ## Compute path (`compute.`)
 
@@ -272,7 +273,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `compute.sample-data-notice` | Group | Sample data notice |
+| TextBlock `StatusText` | `compute.status-text` | Text | Status |
 | TextBox `ResultNameBox` | `compute.result-name-box` | Edit | Name of the result |
 | ComboBox `ImageBox` | `compute.image-combo` | ComboBox | Image of the job |
 | Button `EditJobButton` | `compute.edit-image-for-this-job-button` | Button | Edit image for this job |
@@ -281,9 +282,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | ListView `SpoolPicker` | `compute.spool-list` | List | Spools of the job |
 | TextBlock `JobText` | `compute.job-text` | Text | Job summary |
 | TextBlock `ReadyText` | `compute.ready-text` | Text | Readiness |
-| Button `StartButton` | `compute.start-computation-button` | Button | Start computation |
-| Button "Stop" | `compute.stop-button` | Button | Stop |
-| Button `SaveResultButton` | `compute.save-result-button` | Button | Save result |
+| Button `StartButton` | `compute.start-computation-button` | Button | Start computation (disabled: the name ends with the reason of `compute.start`) |
+| Button `StopButton` | `compute.stop-button` | Button | Stop (disabled: the name ends with the reason of `compute.start`) |
+| Button `SaveResultButton` | `compute.save-result-button` | Button | Save result (disabled: the name ends with the reason of `compute.start`) |
 | TextBlock `SourceText` | `compute.source-text` | Text | text shown |
 | Slider `LayerSlider` | `compute.layer-slider` | Slider | Layer |
 | TextBlock `LayerText` | `compute.layer-text` | Text | text shown |
@@ -316,17 +317,23 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | RadioButton "Simulated annealing" | `compute.simulated-annealing-radio` | RadioButton | Simulated annealing (added) |
 | NumberBox "Iterations" | `compute.iterations-number` | Spinner/Edit | Iterations |
 | NumberBox `SeedBox` | `compute.seed-number` | Spinner/Edit | Seed |
+| TextBlock `ProblemText` | `compute.problem-text` | Text | Value not saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
 | TextBlock `NailsText` | `compute.nails-text` | Text | Nails of the job |
 | Expander "Weaving and limits" | `compute.weaving-and-limits-section` | Group | Weaving and limits |
 | NumberBox `LinesBox` | `compute.lines-number` | Spinner/Edit | Number of lines |
-| NumberBox "Maximum string length (m)" | `compute.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |
-| NumberBox "Error threshold (%)" | `compute.error-threshold-number` | Spinner/Edit | Error threshold (%) |
+| NumberBox `MaxLengthBox` | `compute.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |
+| NumberBox `ErrorThresholdBox` | `compute.error-threshold-number` | Spinner/Edit | Error threshold (%) |
+| NumberBox `StartNailBox` | `compute.start-nail-number` | Spinner/Edit | Start nail |
 | RadioButtons `WeavingRadios` | `compute.weaving-group` | Group | Weaving strategy |
 | RadioButton `SequentialRadio` | `compute.sequential-radio` | RadioButton | Sequential |
 | RadioButton `InterleavedRadio` | `compute.interleaved-radio` | RadioButton | Interleaved |
 | TextBlock `WeavingHint` | `compute.weaving-hint-text` | Text | Interleaved needs at least two spools. With one spool, the weaving is sequential. |
 | CheckBox `CompareCheck` | `compute.compare-check` | CheckBox | Compare sequential and interleaved |
 | Expander "Quality and engine" | `compute.quality-and-engine-section` | Group | Quality and engine |
+| NumberBox `TransparencyBox` | `compute.transparency-number` | Spinner/Edit | Transparency |
+| NumberBox `StringDiameterBox` | `compute.string-diameter-number` | Spinner/Edit | String diameter (mm) |
+| NumberBox `ContrastBox` | `compute.contrast-number` | Spinner/Edit | Contrast |
 | ComboBox `ResolutionBox` | `compute.resolution-combo` | ComboBox | Resolution |
 | ComboBox `EngineBox` | `compute.engine-combo` | ComboBox | Engine |
 | TextBlock `EngineText` | `compute.engine-text` | Text | Engine used |
@@ -337,7 +344,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `workshop.sample-data-notice` | Group | Sample data notice |
 | ListView `InProgressList` | `workshop.in-progress-list` | List | Paths in progress |
 | ListView `AvailableList` | `workshop.available-list` | List | Available results |
 | Button `BackButton` | `workshop.back-button` | Button | Back to the paths |
@@ -396,7 +402,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `positioning.sample-data-notice` | Group | Sample data notice |
 | Button "Nail template" | `positioning.nail-template-button` | Button | Nail template |
 | Button "Nail files" | `positioning.nail-files-button` | Button | Nail files |
 | Button "Augmented reality" | `positioning.augmented-reality-button` | Button | Augmented reality |
@@ -433,7 +438,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PathExportPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `path-export.sample-data-notice` | Group | Sample data notice |
 | ComboBox `PathBox` | `path-export.path-combo` | ComboBox | Path to export |
 | Button "Text or CSV list" | `path-export.text-or-csv-list-button` | Button | Text or CSV list |
 | Button "Illustrated data sheet" | `path-export.illustrated-data-sheet-button` | Button | Illustrated data sheet |
@@ -452,7 +456,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/TransferPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `transfer.sample-data-notice` | Group | Sample data notice |
 | RadioButtons `ProfileRadios` | `transfer.profile-group` | Group | Export profile |
 | ListView `ResultList` | `transfer.result-list` | List | Results to send |
 | TextBlock `QrText` | `transfer.qr-text` | Text | QR code placeholder |

@@ -1,7 +1,7 @@
 // The steps of a scenario that act on files, run by the supervisor (never by the application
 // process): the fixtures copied into the work directory, `lock` / `unlock` (a file held with
 // exclusive access, from the supervisor, so it stays held across a restart of the application),
-// `expect_file` and `expect_no_file`.
+// `expect_file`, `expect_no_file` and `delete` (removes a file of the work directory).
 //
 // expect_file checks: "validate" (the backend validates the file, as --validate-project does),
 // "matrix:<kind>" (python tools/gen_field_matrix.py --check <file> --variant <case> --kind <kind>,
@@ -13,8 +13,21 @@
 // "image-fields" (python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json>: the
 // image.name, image.width_px and image.height_px of every image of the project are the ones of the
 // "images" array of the step, in the order of the import, and each field that differs is named in the
-// failure) and "same-bytes" (the file still has the bytes and the modification time of its fixture). Without
-// "check" the file must exist.
+// failure), "no-settings" (python tools/gen_ui_scenarios.py --check-no-settings <file>: no application setting
+// is written into the project), "content:<format>" (python tools/check_exports_content.py <format> <file>, the content
+// of an export file of a result against the project it was made from: text-list, csv-list, illustrated-sheet,
+// weaving-gcode, structured-svg, machine-json, machine-csv or pdf-template; the optional "project" of the step names the
+// project file, work-relative, and the optional "result" the result name, "Result typical" by default; without
+// "project" the checker builds the field matrix project itself) and "same-bytes" (the file still has the bytes and the
+// modification time of its fixture). Without "check" the file must exist.
+// The step passes once the file exists and its check passes: the file is read again every 100 ms until then,
+// up to the step's timeout_ms (5000 ms by default).
+//
+// expect_progress looks at the progress records in the private application data folder (the "progress"
+// subfolder of the run's application data, not the work directory): every file there is a record
+// `progress-*.json` that parses as a progress record (no temporary or partial file beside it), and, with "step",
+// there is exactly one record and it holds that step. It reads again until the timeout, because a save runs on a
+// worker thread after the click that asked for it.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -48,7 +61,7 @@ internal sealed class UiTestFiles
     }
 
     internal bool Handles(string kind) =>
-        kind is "lock" or "unlock" or "expect_file" or "expect_no_file";
+        kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_progress" or "delete";
 
     // The path of a step: relative to the work directory.
     private string Resolve(string path) => Path.GetFullPath(Path.Combine(_work, path));
@@ -114,6 +127,12 @@ internal sealed class UiTestFiles
                 case "expect_no_file":
                     ExpectNoFile(step.GetProperty("expect_no_file").GetString()!, label);
                     break;
+                case "expect_progress":
+                    ExpectProgress(step, label);
+                    break;
+                case "delete":
+                    Delete(step.GetProperty("delete").GetString()!, label);
+                    break;
                 default:
                     ExpectFile(step, label);
                     break;
@@ -140,6 +159,26 @@ internal sealed class UiTestFiles
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         _locks[full] = new FileStream(full, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         _lines.Pass(_scenario, label, "locked " + path + " with exclusive access");
+    }
+
+    // Removes a file of the work directory (a project that a recent entry still names, for example). A file that is
+    // not there is a failure: the step must not pass when it did nothing.
+    private void Delete(string path, string label)
+    {
+        string full = Resolve(path);
+        if (!full.StartsWith(_work + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            _lines.FailExpected(_scenario, label, path, "a path inside the work directory", "outside");
+            return;
+        }
+        if (!File.Exists(full))
+        {
+            _lines.FailExpected(_scenario, label, path, "the file present", "missing");
+            return;
+        }
+        File.SetAttributes(full, FileAttributes.Normal);
+        File.Delete(full);
+        _lines.Pass(_scenario, label, "deleted " + path);
     }
 
     private void Unlock(string path, string label)
@@ -177,15 +216,112 @@ internal sealed class UiTestFiles
             _lines.FailExpected(_scenario, label, pattern, "no matching file", string.Join(", ", found));
     }
 
+    // The progress records of the run: "" when the folder holds only whole records (and, with "step", one record
+    // that has the step), else what is wrong. `step` is -1 when the step does not matter.
+    private static string ProgressProblem(string folder, long step, out string summary)
+    {
+        summary = string.Empty;
+        if (!Directory.Exists(folder))
+            return "no progress folder in the application data";
+        var steps = new List<long>();
+        foreach (string file in Directory.EnumerateFileSystemEntries(folder))
+        {
+            string name = Path.GetFileName(file);
+            if (!name.StartsWith("progress-", StringComparison.Ordinal) || !name.EndsWith(".json", StringComparison.Ordinal) ||
+                !File.Exists(file))
+                return "the file " + name + " is not a progress record (a temporary or partial file is left)";
+            try
+            {
+                using JsonDocument record = JsonDocument.Parse(File.ReadAllBytes(file));
+                JsonElement root = record.RootElement;
+                if (root.ValueKind != JsonValueKind.Object ||
+                    !root.TryGetProperty("version", out JsonElement version) || version.ValueKind != JsonValueKind.Number ||
+                    !root.TryGetProperty("project_id", out JsonElement project) || project.ValueKind != JsonValueKind.String ||
+                    !root.TryGetProperty("result_id", out JsonElement result) || result.ValueKind != JsonValueKind.Number ||
+                    !root.TryGetProperty("step", out JsonElement stepElement) || !stepElement.TryGetInt64(out long read) ||
+                    !root.TryGetProperty("bookmarks", out JsonElement marks) || marks.ValueKind != JsonValueKind.Array ||
+                    !root.TryGetProperty("updated_at", out JsonElement updated) || updated.ValueKind != JsonValueKind.String)
+                    return "the record " + name + " does not have the members of a progress record";
+                steps.Add(read);
+            }
+            catch (JsonException e)
+            {
+                return "the record " + name + " does not parse: " + e.Message;
+            }
+            catch (IOException e)
+            {
+                return "the record " + name + " cannot be read: " + e.Message;
+            }
+        }
+        summary = steps.Count + " record(s), step " + string.Join(", ", steps);
+        if (steps.Count == 0)
+            return "no progress record in the progress folder";
+        if (step >= 0 && (steps.Count != 1 || steps[0] != step))
+            return "expected one record at step " + step + ", read " + summary;
+        return string.Empty;
+    }
+
+    private void ExpectProgress(JsonElement step, string label)
+    {
+        long wanted = step.TryGetProperty("step", out JsonElement stepElement) && stepElement.TryGetInt64(out long given)
+            ? given
+            : -1;
+        int timeout = ScenarioRunner.TimeoutOf(step, ScenarioRunner.DefaultTimeoutMs);
+        string folder = Path.Combine(UiTestMode.ApplicationDataFolder(), "progress");
+        DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
+        string problem;
+        string summary;
+        while (true)
+        {
+            problem = ProgressProblem(folder, wanted, out summary);
+            if (problem.Length == 0 || DateTime.UtcNow >= end)
+                break;
+            System.Threading.Thread.Sleep(100);
+        }
+        if (problem.Length == 0)
+            _lines.Pass(_scenario, label, "the progress folder holds whole records only (" + summary + ")");
+        else
+            _lines.FailExpected(_scenario, label, "progress", "whole progress records" +
+                                (wanted >= 0 ? " at step " + wanted : string.Empty), problem);
+    }
+
+    // One reading of an expected file: Text is the PASS text, or the FAIL text of the line (the text that
+    // ResultLines.FailExpected writes for the field, the expected and the read values).
+    private readonly record struct CheckResult(bool Passed, string Text)
+    {
+        internal static CheckResult Pass(string what) => new CheckResult(true, what);
+
+        internal static CheckResult Expected(string field, string expected, string read) =>
+            new CheckResult(false, field + ": expected " + expected + ", read " + read);
+    }
+
+    // The step passes when the file exists and its check passes. The file is read again every 100 ms until then (a save
+    // writes it a moment after the click), up to the step's timeout_ms, 5000 ms by default; only the last reading is written.
     private void ExpectFile(JsonElement step, string label)
     {
         string path = step.GetProperty("expect_file").GetString()!;
         string full = Resolve(path);
-        if (!File.Exists(full))
+        int timeout = ScenarioRunner.TimeoutOf(step, ScenarioRunner.DefaultTimeoutMs);
+        DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
+        CheckResult result;
+        while (true)
         {
-            _lines.FailExpected(_scenario, label, path, "the file present", "missing");
-            return;
+            result = ReadFile(step, path, full);
+            if (result.Passed || DateTime.UtcNow >= end)
+                break;
+            System.Threading.Thread.Sleep(100);
         }
+        if (result.Passed)
+            _lines.Pass(_scenario, label, result.Text);
+        else
+            _lines.Fail(_scenario, label, result.Text);
+    }
+
+    // One reading of the expected file: it must exist, and then its check must pass.
+    private CheckResult ReadFile(JsonElement step, string path, string full)
+    {
+        if (!File.Exists(full))
+            return CheckResult.Expected(path, "the file present", "missing");
         string check = step.TryGetProperty("check", out JsonElement checkElement)
             ? checkElement.GetString() ?? string.Empty
             : string.Empty;
@@ -203,57 +339,54 @@ internal sealed class UiTestFiles
                 if (id.ValueKind == JsonValueKind.Number)
                     results.Add(id.GetRawText());
         if (check.Length == 0)
-            _lines.Pass(_scenario, label, path + " exists");
-        else if (check == "validate")
-            Validate(path, full, label);
-        else if (check == "same-bytes")
-            SameBytes(path, full, label);
-        else if (check == "image-fields")
-            ImageFields(path, full, step, label, ScenarioRunner.TimeoutOf(step, 30000));
-        else if (check == "image-upright")
-            ImageUpright(path, full, label, ScenarioRunner.TimeoutOf(step, 30000));
-        else if (check.StartsWith("matrix:", StringComparison.Ordinal) && check.Length > "matrix:".Length)
-            Matrix(path, full, check.Substring("matrix:".Length), variant, ignore, results, label,
-                   ScenarioRunner.TimeoutOf(step, 30000));
-        else
-            _lines.FailExpected(_scenario, label, path, "check validate, matrix:<kind>, image-fields, image-upright or same-bytes",
-                                "check " + check);
+            return CheckResult.Pass(path + " exists");
+        if (check == "validate")
+            return Validate(path, full);
+        if (check == "same-bytes")
+            return SameBytes(path, full);
+        if (check == "image-fields")
+            return ImageFields(path, full, step, ScenarioRunner.TimeoutOf(step, 30000));
+        if (check == "no-settings")
+            return NoSettings(path, full, ScenarioRunner.TimeoutOf(step, 30000));
+        if (check == "image-upright")
+            return ImageUpright(path, full, ScenarioRunner.TimeoutOf(step, 30000));
+        if (check.StartsWith("content:", StringComparison.Ordinal) && check.Length > "content:".Length)
+            return Content(path, full, check.Substring("content:".Length), step, ScenarioRunner.TimeoutOf(step, 30000));
+        if (check.StartsWith("matrix:", StringComparison.Ordinal) && check.Length > "matrix:".Length)
+            return Matrix(path, full, check.Substring("matrix:".Length), variant, ignore, results,
+                          ScenarioRunner.TimeoutOf(step, 30000));
+        return CheckResult.Expected(path, "check validate, matrix:<kind>, content:<format>, image-fields, image-upright, no-settings or same-bytes",
+                                    "check " + check);
     }
 
     // The backend validates the file: the summary line of `loomora validate --quiet`.
-    private void Validate(string path, string full, string label)
+    private CheckResult Validate(string path, string full)
     {
         int status = ProjectProbe.Run(ProjectProbe.Validate, full, out string line);
         if (status == 0)
-            _lines.Pass(_scenario, label, path + " is valid (" + line + ")");
-        else
-            _lines.FailExpected(_scenario, label, path, "a valid project", line.Length != 0 ? line : "status " + status);
+            return CheckResult.Pass(path + " is valid (" + line + ")");
+        return CheckResult.Expected(path, "a valid project", line.Length != 0 ? line : "status " + status);
     }
 
     // Unchanged since the fixture was copied: the same bytes and the same modification time.
-    private void SameBytes(string path, string full, string label)
+    private CheckResult SameBytes(string path, string full)
     {
         if (!_sources.TryGetValue(Relative(full), out string? source))
-        {
-            _lines.FailExpected(_scenario, label, path, "a file listed in the scenario's files", "not a fixture");
-            return;
-        }
+            return CheckResult.Expected(path, "a file listed in the scenario's files", "not a fixture");
         var problems = new List<string>();
         if (!File.ReadAllBytes(full).AsSpan().SequenceEqual(File.ReadAllBytes(source)))
             problems.Add("the bytes differ");
         if (File.GetLastWriteTimeUtc(full) != File.GetLastWriteTimeUtc(source))
             problems.Add("the modification time differs");
         if (problems.Count == 0)
-            _lines.Pass(_scenario, label, path + " has the bytes and the modification time of its fixture");
-        else
-            _lines.FailExpected(_scenario, label, path, "the bytes and modification time of its fixture",
-                                string.Join(", ", problems));
+            return CheckResult.Pass(path + " has the bytes and the modification time of its fixture");
+        return CheckResult.Expected(path, "the bytes and modification time of its fixture", string.Join(", ", problems));
     }
 
     // The independent checker compares the entries of `kind` of the archive with the matrix variant
     // `variant` (the base matrix when none is given): the part of the matrix the scenario covers.
-    private void Matrix(string path, string full, string kind, string variant, List<string> ignore,
-                        List<string> results, string label, int timeoutMs)
+    private CheckResult Matrix(string path, string full, string kind, string variant, List<string> ignore,
+                               List<string> results, int timeoutMs)
     {
         var arguments = new List<string>
         {
@@ -284,18 +417,68 @@ internal sealed class UiTestFiles
         }
         catch (Win32Exception e)
         {
-            _lines.FailExpected(_scenario, label, path, "python to run the independent checker", e.Message);
-            return;
+            return CheckResult.Expected(path, "python to run the independent checker", e.Message);
         }
         if (status == 0)
-            _lines.Pass(_scenario, label, what);
-        else
-            _lines.FailExpected(_scenario, label, path, "exit status 0 of gen_field_matrix.py --check",
-                                "status " + status + ": " + Summarize(output));
+            return CheckResult.Pass(what);
+        return CheckResult.Expected(path, "exit status 0 of gen_field_matrix.py --check",
+                                    "status " + status + ": " + Summarize(output));
+    }
+
+    // The independent checker of the settings (tools/gen_ui_scenarios.py --check-no-settings): no application setting
+    // is written into the saved project.
+    private CheckResult NoSettings(string path, string full, int timeoutMs)
+    {
+        var arguments = new List<string> { Path.Combine("tools", "gen_ui_scenarios.py"), "--check-no-settings", full };
+        int status;
+        string output;
+        try
+        {
+            status = RunPython(arguments, timeoutMs, out output);
+        }
+        catch (Win32Exception e)
+        {
+            return CheckResult.Expected(path, "python to run the independent checker", e.Message);
+        }
+        if (status == 0)
+            return CheckResult.Pass(path + " holds no application setting");
+        return CheckResult.Expected(path, "exit status 0 of gen_ui_scenarios.py --check-no-settings",
+                                    "status " + status + ": " + Summarize(output));
+    }
+
+    // The independent checker of the content of an export file (tools/check_exports_content.py <format> <file>):
+    // the file against the project it was made from. Its failure names the format and the first problems.
+    private CheckResult Content(string path, string full, string format, JsonElement step, int timeoutMs)
+    {
+        var arguments = new List<string> { Path.Combine("tools", "check_exports_content.py"), format, full };
+        if (step.TryGetProperty("project", out JsonElement projectElement) && projectElement.GetString() is { Length: > 0 } project)
+        {
+            arguments.Add("--project");
+            arguments.Add(Resolve(project));
+        }
+        if (step.TryGetProperty("result", out JsonElement resultElement) && resultElement.GetString() is { Length: > 0 } result)
+        {
+            arguments.Add("--result");
+            arguments.Add(result);
+        }
+        int status;
+        string output;
+        try
+        {
+            status = RunPython(arguments, timeoutMs, out output);
+        }
+        catch (Win32Exception e)
+        {
+            return CheckResult.Expected(path, "python to run the independent checker", e.Message);
+        }
+        if (status == 0)
+            return CheckResult.Pass(path + " holds the content of a " + format + " export of its result");
+        return CheckResult.Expected(path, "exit status 0 of check_exports_content.py " + format,
+                                    "status " + status + ": " + Summarize(output));
     }
 
     // The independent checker of the pictures of a saved project (tools/gen_ui_scenarios.py --check-upright).
-    private void ImageUpright(string path, string full, string label, int timeoutMs)
+    private CheckResult ImageUpright(string path, string full, int timeoutMs)
     {
         var arguments = new List<string> { Path.Combine("tools", "gen_ui_scenarios.py"), "--check-upright", full };
         int status;
@@ -306,25 +489,20 @@ internal sealed class UiTestFiles
         }
         catch (Win32Exception e)
         {
-            _lines.FailExpected(_scenario, label, path, "python to run the independent checker", e.Message);
-            return;
+            return CheckResult.Expected(path, "python to run the independent checker", e.Message);
         }
         if (status == 0)
-            _lines.Pass(_scenario, label, path + " holds upright pictures and no metadata");
-        else
-            _lines.FailExpected(_scenario, label, path, "exit status 0 of gen_ui_scenarios.py --check-upright",
-                                "status " + status + ": " + Summarize(output));
+            return CheckResult.Pass(path + " holds upright pictures and no metadata");
+        return CheckResult.Expected(path, "exit status 0 of gen_ui_scenarios.py --check-upright",
+                                    "status " + status + ": " + Summarize(output));
     }
 
     // The independent checker of the name and the size of the images of a saved project
     // (tools/gen_ui_scenarios.py --check-image-fields): its failure names each field that differs.
-    private void ImageFields(string path, string full, JsonElement step, string label, int timeoutMs)
+    private CheckResult ImageFields(string path, string full, JsonElement step, int timeoutMs)
     {
         if (!step.TryGetProperty("images", out JsonElement images) || images.ValueKind != JsonValueKind.Array)
-        {
-            _lines.FailExpected(_scenario, label, path, "an images array on the step", "none");
-            return;
-        }
+            return CheckResult.Expected(path, "an images array on the step", "none");
         var arguments = new List<string>
         {
             Path.Combine("tools", "gen_ui_scenarios.py"), "--check-image-fields", full, "--images", images.GetRawText(),
@@ -337,14 +515,12 @@ internal sealed class UiTestFiles
         }
         catch (Win32Exception e)
         {
-            _lines.FailExpected(_scenario, label, path, "python to run the independent checker", e.Message);
-            return;
+            return CheckResult.Expected(path, "python to run the independent checker", e.Message);
         }
         if (status == 0)
-            _lines.Pass(_scenario, label, path + " holds the name and the size of its " + images.GetArrayLength() + " images");
-        else
-            _lines.FailExpected(_scenario, label, path, "exit status 0 of gen_ui_scenarios.py --check-image-fields",
-                                "status " + status + ": " + Summarize(output));
+            return CheckResult.Pass(path + " holds the name and the size of its " + images.GetArrayLength() + " images");
+        return CheckResult.Expected(path, "exit status 0 of gen_ui_scenarios.py --check-image-fields",
+                                    "status " + status + ": " + Summarize(output));
     }
 
     private static string Summarize(string output)

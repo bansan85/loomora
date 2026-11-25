@@ -132,8 +132,12 @@ internal static class FileDrop
                 throw new PeerException("the drop was refused (HRESULT 0x" + status.ToString("X8") + ")");
             return;
         }
-        throw new PeerException(anyTarget
-            ? "the main window accepts no file drop (no drop effect)"
-            : "the main window is not a drop target");
+        throw new PeerException(anyTarget ? NoEffectMessage : NoTargetMessage);
     }
+
+    private const string NoEffectMessage = "the main window accepts no file drop (no drop effect)";
+    private const string NoTargetMessage = "the main window is not a drop target";
+
+    // True when Drop failed because no window of the tree registers an OLE drop target.
+    internal static bool IsNoTarget(PeerException e) => e.Message == NoTargetMessage;
 }

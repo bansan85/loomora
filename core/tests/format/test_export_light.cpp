@@ -323,6 +323,108 @@ TEST_CASE("a light export keeps the mesh geometry identical and drops the UVs", 
     CHECK(sha_of(mf, 24 + vc * 12 + tc * 12, vc * 12) == sha_of(ml, 24 + vc * 12 + tc * 12, vc * 12)); // normals
 }
 
+// The 3D frame of the cube, with a construction (a light export drops it, so frame.json is rewritten), with or
+// without UVs. The editor writes "has_uvs" only when the mesh has UVs.
+static int32_t build_cube_project(bool uvs, Bytes &saved) {
+    loomora_editor *e = nullptr;
+    int32_t rc = basic_project::create(&e, "Cube construction");
+    if (rc != 0)
+        return rc;
+    const std::string json =
+        std::string("{\"name\":\"Cube 100\",\"kind\":\"3d\",\"dimensions\":{\"width_mm\":100,") +
+        "\"height_mm\":100,\"depth_mm\":100},\"background\":\"#ffffff\",\"outline\":{\"type\":\"rectangle\"," +
+        "\"params\":{\"width_mm\":100,\"height_mm\":100},\"polyline\":[]},\"exclusions\":[],\"surface\":\"csg\"," +
+        "\"body\":\"solid\",\"mesh\":{\"watertight\":true,\"manifold\":true,\"construction\":" +
+        "{\"primitive\":\"box\",\"size\":[100,100,100]}}}";
+    std::uint32_t id = 0;
+    rc = loomora_editor_add_frame(e, json.c_str(), &id);
+    if (rc == 0) {
+        const multi_project::Cube cube;
+        const loomora_mesh_info info = cube.info(true, uvs);
+        rc = loomora_editor_frame_set_mesh(e, id, &info, &cube.xyz[0], &cube.abc[0], &cube.normals[0],
+                                           uvs ? &cube.uvs[0] : nullptr);
+    }
+    if (rc == 0)
+        saved = save_memory(e);
+    loomora_editor_close(e);
+    return rc;
+}
+
+// The "mesh" object of the first frame.json of `archive`.
+static bool mesh_member(const Archive &archive, const char *member, bool *value) {
+    const std::set<std::string> names = archive.names();
+    for (std::set<std::string>::const_iterator it = names.begin(); it != names.end(); ++it) {
+        if (it->compare(0, 7, "frames/") != 0 || it->size() < 11 || it->compare(it->size() - 11, 11, "/frame.json") != 0)
+            continue;
+        rapidjson::Document d;
+        const std::string text = archive.text(*it);
+        d.Parse(text.c_str());
+        REQUIRE(d.IsObject());
+        REQUIRE(d.HasMember("mesh"));
+        const rapidjson::Value &m = d["mesh"];
+        if (!m.HasMember(member))
+            return false;
+        *value = m[member].GetBool();
+        return true;
+    }
+    FAIL("no frame.json in the archive");
+    return false;
+}
+
+TEST_CASE("a light export writes has_uvs only where the source has it", "[format][export][light][mesh]") {
+    SECTION("a mesh without UVs: the member stays absent from the source, the full save and the light export") {
+        Bytes full;
+        REQUIRE(build_cube_project(false, full) == 0);
+        bool v = false;
+        CHECK_FALSE(mesh_member(Archive(full), "has_uvs", &v));
+        Proj p(full);
+        REQUIRE(p.rc == 0);
+        Bytes light;
+        REQUIRE(export_memory(p.p, LOOMORA_PROFILE_LIGHT, std::vector<std::uint32_t>(), light) == 0);
+        const Archive a(light);
+        // the construction is dropped, so frame.json is written again by the light export
+        const std::set<std::string> names = a.names();
+        bool checked = false;
+        for (std::set<std::string>::const_iterator it = names.begin(); it != names.end(); ++it) {
+            if (it->size() < 11 || it->compare(it->size() - 11, 11, "/frame.json") != 0)
+                continue;
+            rapidjson::Document d;
+            const std::string text = a.text(*it);
+            d.Parse(text.c_str());
+            REQUIRE(d.IsObject());
+            CHECK_FALSE(d["mesh"].HasMember("construction"));
+            checked = true;
+        }
+        CHECK(checked);
+        CHECK_FALSE(mesh_member(a, "has_uvs", &v));
+        Proj q(light);
+        REQUIRE(q.rc == 0);
+        const std::vector<std::uint32_t> ids = q.ids(LOOMORA_KIND_FRAME);
+        REQUIRE(ids.size() == 1);
+        CHECK(q.item(LOOMORA_KIND_FRAME, ids[0]).find("has_uvs") == std::string::npos);
+    }
+
+    SECTION("a mesh with UVs: the member is kept, true in the full file, false once the light export drops the UVs") {
+        Bytes full;
+        REQUIRE(build_cube_project(true, full) == 0);
+        bool v = false;
+        REQUIRE(mesh_member(Archive(full), "has_uvs", &v));
+        CHECK(v);
+        Proj p(full);
+        REQUIRE(p.rc == 0);
+        Bytes again;
+        REQUIRE(export_memory(p.p, LOOMORA_PROFILE_FULL, std::vector<std::uint32_t>(), again) == 0);
+        v = false;
+        REQUIRE(mesh_member(Archive(again), "has_uvs", &v));
+        CHECK(v);
+        Bytes light;
+        REQUIRE(export_memory(p.p, LOOMORA_PROFILE_LIGHT, std::vector<std::uint32_t>(), light) == 0);
+        v = true;
+        REQUIRE(mesh_member(Archive(light), "has_uvs", &v));
+        CHECK_FALSE(v);
+    }
+}
+
 TEST_CASE("a subset export holds the chosen results and what they use", "[format][export][subset]") {
     const Fixture f;
     Proj p(f.full);
@@ -573,7 +675,8 @@ TEST_CASE("unknown entries are kept in a full export and dropped from a light on
     const rapidjson::Value &files = doc["files"];
     for (rapidjson::Value::ConstMemberIterator it = files.MemberBegin(); it != files.MemberEnd(); ++it)
         if (it->value["code"].IsString() && std::string(it->value["code"].GetString()) == "warn.unknown_entry" &&
-            std::string(it->value["kind"].GetString()) == "warning")
+            std::string(it->value["kind"].GetString()) == "warning" &&
+            std::string(it->value["entry"].GetString()) == "x-acme/note.txt")
             file = it->name.GetString();
     REQUIRE(!file.empty());
     Bytes bytes;

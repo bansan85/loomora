@@ -278,11 +278,12 @@ def names_field(line, field):
     return False
 
 
-def run_lossy_double(name, path, args, scenarios_dir):
+def run_lossy_double(name, path, args, scenarios_dir, emit=None):
     """The lossy-double scenario: the named scenario runs on the test-double build once as it is (the baseline) and
     once per field with the double dropping that field. Each field must make it fail more than the baseline does,
     with a new FAIL line that names the field (a baseline that is red for other reasons proves nothing about a
-    field it already names). Returns (status, lines)."""
+    field it already names). Returns (status, lines). `emit`, when given, is called with each result line as soon
+    as it is known (a field takes minutes), and with "progress:" detail lines that are not part of the result."""
     scenario, fields, error = lossy_double_spec(path)
     if error:
         return FAIL, ["FAIL %s/spec %s" % (name, error)]
@@ -304,8 +305,15 @@ def run_lossy_double(name, path, args, scenarios_dir):
         return SKIP, [line for line in base_out if line.startswith("SKIP ")] + [
             "SKIP %s/baseline %s did not run on the test-double build" % (name, scenario)]
     baseline = failures_of(base_out)
-    lines = ["PASS %s/baseline %s ran on the test-double build without the loss (%d FAIL line(s) of its own)"
-             % (name, scenario, len(baseline))]
+    lines = []
+
+    def add(line):
+        lines.append(line)
+        if emit:
+            emit(line)
+
+    add("PASS %s/baseline %s ran on the test-double build without the loss (%d FAIL line(s) of its own)"
+        % (name, scenario, len(baseline)))
     statuses = [PASS]
     for field in fields:
         safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in field)
@@ -316,23 +324,28 @@ def run_lossy_double(name, path, args, scenarios_dir):
         label = "%s/%s" % (name, field)
         if status == SKIP:
             statuses.append(SKIP)
-            lines.extend(line for line in out if line.startswith("SKIP "))
-            lines.append("SKIP %s %s did not run on the test-double build" % (label, scenario))
+            for line in out:
+                if line.startswith("SKIP "):
+                    add(line)
+            add("SKIP %s %s did not run on the test-double build" % (label, scenario))
         elif any(LOSSY_ERROR_MARKER in line for line in failures):
             statuses.append(FAIL)
-            lines.append("FAIL %s the double could not drop the field: %s" % (
+            add("FAIL %s the double could not drop the field: %s" % (
                 label, next(line for line in failures if LOSSY_ERROR_MARKER in line)))
         elif not new:
             statuses.append(FAIL)
-            lines.append("FAIL %s: expected %s to fail with a new FAIL line, read %d FAIL line(s), all of the baseline"
-                         % (label, scenario, len(failures)))
+            add("FAIL %s: expected %s to fail with a new FAIL line, read %d FAIL line(s), all of the baseline"
+                % (label, scenario, len(failures)))
         elif not any(names_field(line, field) for line in new):
             statuses.append(FAIL)
-            lines.append("FAIL %s: expected a new FAIL line of %s naming the field, read %d new FAIL line(s) that do "
-                         "not" % (label, scenario, len(new)))
+            add("FAIL %s: expected a new FAIL line of %s naming the field, read %d new FAIL line(s) that do "
+                "not" % (label, scenario, len(new)))
         else:
             statuses.append(PASS)
-            lines.append("PASS %s %s failed and named the field (%d new FAIL line(s))" % (label, scenario, len(new)))
+            add("PASS %s %s failed and named the field (%d new FAIL line(s))" % (label, scenario, len(new)))
+            if emit:
+                named = next(line for line in new if names_field(line, field))
+                emit("progress: %s new FAIL line: %s" % (label, named))
     return worst(statuses), lines
 
 
@@ -376,9 +389,19 @@ def main(argv=None):
     if warning:
         print("run_ui_tests: warning: " + warning, file=sys.stderr)
     statuses = []
+
+    shown = []
+
+    def live(line):  # printed at once: the lossy-double scenario runs for an hour
+        print(line, flush=True)
+        if not line.startswith("progress: "):  # a progress line is not a result line
+            shown.append(line)
+
     for name, path in scenarios:
         if lossy_double_spec(path) != (None, None, None):
-            status, lines = run_lossy_double(name, path, args, args.scenarios_dir)
+            del shown[:]
+            status, lines = run_lossy_double(name, path, args, args.scenarios_dir, live)
+            lines = lines[len(shown):]  # the result lines not printed live yet
         else:
             status, lines = run_scenario(args.exe, name, path, args.log_dir, args.timeout, args.fixtures)
         for line in lines:

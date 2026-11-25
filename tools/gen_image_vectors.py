@@ -63,6 +63,42 @@ def pic_translucent(w, h):
     return picture(w, h, lambda x, y: (200 - 20 * x, 30 * y + 10, 120, 0 if (x + y) % 3 == 0 else 100 + 15 * x))
 
 
+def pic_exif_stored():
+    # 32 x 16, as stored in a file whose EXIF orientation is 6: a white top half, a black bottom half and a red
+    # 6 x 4 marker at the top-left corner, so that the eight orientations all give a different picture.
+    white, black, red = (255, 255, 255, 255), (0, 0, 0, 255), (255, 0, 0, 255)
+
+    def fn(x, y):
+        if x < 6 and y < 4:
+            return red
+        return white if y < 8 else black
+    return picture(32, 16, fn)
+
+
+def exif_upright(pic, orientation):
+    """The picture as displayed for an EXIF orientation 1 to 8, by the definition of the tag: where each stored
+    pixel (x, y) lands, written down directly (not through crop_rotate, so the two models stay independent)."""
+    w, h, px = pic
+    where = {
+        1: lambda x, y: (x, y),                  # upright
+        2: lambda x, y: (w - 1 - x, y),          # mirrored left to right
+        3: lambda x, y: (w - 1 - x, h - 1 - y),  # turned by 180 degrees
+        4: lambda x, y: (x, h - 1 - y),          # mirrored top to bottom
+        5: lambda x, y: (y, x),                  # transposed (mirrored about the main diagonal)
+        6: lambda x, y: (h - 1 - y, x),          # to turn 90 degrees clockwise
+        7: lambda x, y: (h - 1 - y, w - 1 - x),  # transversed (mirrored about the anti-diagonal)
+        8: lambda x, y: (y, w - 1 - x),          # to turn 90 degrees counterclockwise
+    }[orientation]
+    ow, oh = (h, w) if orientation >= 5 else (w, h)
+    out = [None] * (ow * oh)
+    for y in range(h):
+        for x in range(w):
+            dx, dy = where(x, y)
+            out[dy * ow + dx] = px[y * w + x]
+    assert None not in out
+    return (ow, oh, out)
+
+
 def detect_picture(name):
     black, white, mid = (0, 0, 0, 255), (255, 255, 255, 255), (128, 128, 128, 255)
     if name == "checker":
@@ -342,6 +378,16 @@ def build():
     thb("translucent 10x7 to 3", trans, 3)
     thb("already small", a, 256)
     thb("16x8 to 1", grad16x8, 1)
+
+    # The eight EXIF orientations of a stored 32 x 16 picture: the test applies the flip and the quarter turn
+    # that loomora_image_crop_rotate offers and compares with the upright picture of the tag's definition.
+    stored = add("exif stored 32x16", pic_exif_stored())
+    seen = set()
+    for orientation in range(1, 9):
+        res = exif_upright(pictures[stored], orientation)
+        assert tuple(res[2]) not in seen
+        seen.add(tuple(res[2]))
+        add("expected exif %d" % orientation, res)
 
     detect_cases = []  # name, input, type, mode
     for name in ("checker", "gray ramp", "colour ramp", "disc on transparent", "one red pixel",

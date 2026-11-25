@@ -59,6 +59,11 @@ internal static class UiTestMode
 
     // The private application data folder of the run, next to the work directory and never inside
     // it (a file of it must not show in the work directory's checks). Shared by the restarts.
+    // The theme that the content of the main window had at the moment the application was about to show it
+    // (read just before Activate, once, so a theme applied after the first window is shown does not count).
+    // Read by the step `expect_first_window_theme`.
+    internal static string FirstWindowTheme { get; set; } = string.Empty;
+
     internal static string ApplicationDataFolder() => WorkDirectory().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + "-appdata";
 
     // The environment variable that tells an application process of the run (the segment and the
@@ -159,6 +164,7 @@ internal sealed class UiTestApp : App
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         _window = UiTestMode.CreateMainWindow();
+        UiTestMode.FirstWindowTheme = (_window.Content as FrameworkElement)?.RequestedTheme.ToString() ?? string.Empty;
         _window.Activate();
         _ = RunAsync();
     }

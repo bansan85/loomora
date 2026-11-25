@@ -1,10 +1,10 @@
 // The nail layouts of the open project for the nail layouts page: what it lists, the nails of one layout, the
-// layout parameters kept in x-loomora/jobs.json, and every change (add, save, remove, import). The page holds no
+// layout parameters kept in compute.json, and every change (add, save, remove, import). The page holds no
 // rule of the project (principle II): the data comes from the session (the editor when there is one, else the
 // reader), the changes go through the editor, and a change that removes results asks first through
 // ProjectSession.EditWithDependentsAsync (the dependents dialog), which the backend decides.
-// Source: specs/004-winui3-functional-ui/tasks.md T063 and T064, data-model.md, ADR 0025 (the layouts keys of
-// jobs.json), core/include/loomora_nails.h.
+// Source: docs/implementation/specs/004-winui3-functional-ui/tasks.md T063 and T064, data-model.md, ADR 0025 (the layouts keys of
+// compute.json), core/include/loomora_nails.h.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -62,9 +62,12 @@ internal sealed class LayoutInfo
     public bool Is3D { get; }
     public long NailCount { get; }
     public string Json { get; }
+
+    // The name, which is what a list or a combo box reads for the layout.
+    public override string ToString() => Name;
 }
 
-// The parameters of a layout in jobs.json ("layouts"), in mm. Stored is false when the project has no entry for it
+// The parameters of a layout in compute.json ("layouts"), in mm. Stored is false when the project has no entry for it
 // (the defaults are shown).
 internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm, bool Stored);
 
@@ -78,7 +81,7 @@ internal sealed record ImportOutcome(bool Succeeded, NailSet? Nails, IReadOnlyLi
 
 internal sealed class LayoutStore
 {
-    internal const string JobsEntry = "x-loomora/jobs.json";
+    internal const string JobsEntry = "compute.json";
     internal const double DefaultMinDistanceMm = 2;
     internal const double DefaultNailDiameterMm = 1.2;
 
@@ -172,13 +175,18 @@ internal sealed class LayoutStore
         return layouts;
     }
 
-    // The parameters of a layout from jobs.json (the staged text when this session set it), or the defaults.
-    internal LayoutParams ParamsOf(uint layout)
+    // The parameters of a layout from compute.json (the staged text when this session set it), or the defaults.
+    internal LayoutParams ParamsOf(uint layout) => ParseParams(session.ReadEntry(JobsEntry), layout);
+
+    // The same, with the read of compute.json off the UI thread (it can be large).
+    internal async Task<LayoutParams> ParamsOfAsync(uint layout) =>
+        ParseParams(await session.ReadEntryAsync(JobsEntry), layout);
+
+    private static LayoutParams ParseParams(byte[]? bytes, uint layout)
     {
         double min = DefaultMinDistanceMm;
         double diameter = DefaultNailDiameterMm;
         bool stored = false;
-        byte[]? bytes = session.ReadEntry(JobsEntry);
         if (bytes != null)
         {
             try
@@ -275,7 +283,7 @@ internal sealed class LayoutStore
             await session.EditAsync(handle => Native.EditorRemoveItem(handle, Native.KindLayout, id, 0));
             return SessionResult.Fail(refused.Code, refused.Reason, "The layout was not added.");
         }
-        SessionResult stored = await session.SetEntryAsync(JobsEntry, check!.Normalised);
+        SessionResult stored = await session.SetComputeAsync(check!.Normalised);
         if (!stored.Succeeded)
         {
             await session.EditAsync(handle => Native.EditorRemoveItem(handle, Native.KindLayout, id, 0));
@@ -339,7 +347,7 @@ internal sealed class LayoutStore
         SessionResult? failure = await SetLabelsAsync(existing.Id, nails.LabelChanges());
         if (failure == null && normalisedJobs != null)
         {
-            SessionResult stored = await session.SetEntryAsync(JobsEntry, normalisedJobs);
+            SessionResult stored = await session.SetComputeAsync(normalisedJobs);
             if (!stored.Succeeded)
                 failure = stored;
         }
@@ -432,7 +440,7 @@ internal sealed class LayoutStore
         return result.Succeeded ? null : result;
     }
 
-    // The jobs.json text with the parameters of the layout set; null (and the reason) when the current text cannot
+    // The compute.json text with the parameters of the layout set; null (and the reason) when the current text cannot
     // be read, which is never overwritten.
     private string? BuildJobs(uint layout, double minDistance, double diameter, out string problem)
     {

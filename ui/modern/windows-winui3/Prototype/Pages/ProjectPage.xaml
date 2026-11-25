@@ -45,14 +45,14 @@
 
         <!-- Recent project (RecentEntry): a 48 px thumbnail of its drawing (a placeholder, since no picture file is read in this prototype), its title and its path. -->
         <DataTemplate x:Key="RecentItemTemplate">
-            <StackPanel Orientation="Horizontal" Spacing="12">
+            <!-- The row shows the title; the path of the file is its tooltip, so a row is one text. -->
+            <StackPanel Orientation="Horizontal" Spacing="12" ToolTipService.ToolTip="{Binding Path}">
                 <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                     <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="{Binding Path}" Style="{StaticResource Hint}" />
                 </StackPanel>
             </StackPanel>
         </DataTemplate>
@@ -61,11 +61,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="32" MaxWidth="720" HorizontalAlignment="Left">
             <TextBlock Text="Start a new project, or open one you saved." Style="{StaticResource Lead}" />
-
-            <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project"
-                     AutomationProperties.Name="Sample data notice"
-                     AutomationProperties.AutomationId="project.sample-data-notice" />
 
             <InfoBar x:Name="UnsavedBar" Severity="Warning" IsOpen="False" IsClosable="False"
                      Message="Unsaved changes"

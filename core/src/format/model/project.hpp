@@ -56,8 +56,12 @@ struct Generator { // informational
 struct Counts {
     std::uint64_t frames = 0, layouts = 0, images = 0, spools = 0, results = 0;
 };
+// The range of each next_id counter (ADR 0030): from 1 to 4294967296, one past the largest identifier
+// (identifiers are 32-bit, 4294967295 included). The counter is 64-bit.
+const std::uint64_t kNextIdMin = 1;
+const std::uint64_t kNextIdMax = 4294967296ull;
 struct NextIds {
-    std::uint32_t frame = 1, layout = 1, image = 1, spool = 1, result = 1;
+    std::uint64_t frame = 1, layout = 1, image = 1, spool = 1, result = 1;
 };
 struct IdLists {
     std::vector<std::uint32_t> frames, layouts, images, spools, results;

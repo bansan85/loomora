@@ -31,6 +31,7 @@
  "_loomora_editor_dependents",
  "_loomora_editor_set_order",
  "_loomora_editor_set_extension",
+ "_loomora_editor_set_compute",
  "_loomora_editor_items_json",
  "_loomora_jobs_validate",
  "_loomora_shape_resolve",

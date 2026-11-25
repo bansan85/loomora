@@ -1,243 +1,443 @@
-// The compute parameters of the project (ADR 0025): the extension entry x-loomora/jobs.json. It is read from
-// the staged copy this class keeps while an editor is open (the editor cannot read an entry back), else from
-// the reader, and written through loomora_editor_set_extension after loomora_jobs_validate has checked and
-// normalised it against the items of the editor. A member this class does not edit is kept as it is. This
-// file handles the weaving strategy (compute_path.strategy, saved by the Spools page) and the network mode
-// (network.mode, saved by the Network page); the other pages that save their own part of the entry go through
-// the same read, validate and set steps.
-// Source: docs/implementation/adr/0025-compute-parameters-extension-entry.md, tasks.md T065.
+// The compute parameters of the project (ADR 0025, amended by ADR 0026 and ADR 0029): the entry compute.json.
+// It is read through the session (ProjectSession.ReadEntry: the entry the editor holds, else the one of the saved
+// file) and written the one way every page writes it: the whole text is checked and normalised against the items of
+// the editor (ProjectSession.CheckJobsAsync, loomora_jobs_validate), then stored (ProjectSession.SetComputeAsync,
+// loomora_editor_set_compute), so that the Images, Nail layouts, Spools, Network and Compute pages all start
+// from what the others stored. A member this class does not edit is kept as it is. This file handles
+// compute_path (the Compute path page and the weaving strategy of the Spools page), compute_nails (the Compute nails
+// page) and network.mode (the Network page).
+// Source: docs/implementation/adr/0025-compute-parameters-extension-entry.md, 0026-compute-parameters-amendment.md and
+// 0028-compute-parameters-stored.md, tasks.md T065, T086, T087.
 using System;
-using System.Runtime.InteropServices;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Loomora.WinUI.Session;
 
-internal static partial class JobsEntry
+// The object of the hatching fill pattern of compute_path (ADR 0028, point 2): written only for "hatching".
+internal sealed record HatchingParams(double AngleDeg, double StepMm);
+
+// The object of the polygonal_patterns fill pattern of compute_path: written only for "polygonal_patterns".
+internal sealed record PolygonalParams(string Shape, double CellSizeMm);
+
+// The object of the least_squares algorithm of compute_path: written only for "least_squares".
+internal sealed record LeastSquaresParams(double RegularisationLambda, bool NonNegative);
+
+// The object of the metaheuristic algorithm of compute_path: written only for "metaheuristic".
+internal sealed record MetaheuristicParams(string Variant, int Iterations);
+
+// The members of compute_path (ADR 0026, point 1; ADR 0028, points 2 and 3). `nail_count` is not one of them: the
+// number of nails is the chosen layout's. StartNail is null for the first nail of the layout chosen on the page. Frame,
+// Layout and Image are null when nothing is chosen; Spools is null when every spool is chosen (absent in the file) and
+// empty when none is; ResultName is null when the name is empty (absent in the file).
+internal sealed record ComputePathParams(
+    string Mode, string Algorithm, string FillPattern, double MaxLengthM, double ErrorThresholdPct, uint? StartNail,
+    int LineCount, double Transparency, double StringDiameterMm, double Contrast, string Resolution, string Engine,
+    string Strategy, uint? Frame, uint? Layout, uint? Image, uint[]? Spools, string? ResultName,
+    HatchingParams Hatching, PolygonalParams Polygonal, LeastSquaresParams LeastSquares,
+    MetaheuristicParams Metaheuristic, uint Seed, bool CompareStrategies)
 {
-    // The entry of the project and the two weaving strategies (the closed list of compute_path.strategy).
-    internal const string EntryName = "x-loomora/jobs.json";
+    // The values of a project that never saved the Compute path page (the defaults of the page, ADR 0028).
+    public static ComputePathParams Default { get; } = new ComputePathParams(
+        JobsEntry.ModePhoto, JobsEntry.Greedy, JobsEntry.NoFillPattern, 300, 1, null, 3000, 1, 0.3, 0,
+        JobsEntry.StandardResolution, JobsEntry.AutoEngine, JobsEntry.Sequential,
+        null, null, null, null, null,
+        new HatchingParams(45, 5), new PolygonalParams(JobsEntry.SquaresShape, 10),
+        new LeastSquaresParams(0.1, false), new MetaheuristicParams(JobsEntry.GeneticVariant, 10000),
+        42, false);
+}
+
+// The members of compute_nails: the ids of the support, the nail layout and the image, the placement and the
+// parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6), the target
+// zones and the name of the computed nails (ADR 0028, point 1). Frame, Layout and Image are not read from Default
+// (the page takes the first item when nothing is stored).
+internal sealed record ComputeNailsParams(
+    uint Frame, uint Layout, uint Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
+    string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm,
+    bool Outer, bool Exclusions, bool Interior, string ComputedName)
+{
+    // The values of a project that holds no compute_nails object (the defaults of the page, ADR 0028, point 1).
+    public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
+        0, 0, 0, JobsEntry.PlacementOutline, "canny", 50, 150, "blue_noise", 50, "adaptive_grid", 10,
+        true, false, false, "Computed nails");
+}
+
+internal static class JobsEntry
+{
+    // The entry of the project and the closed token lists the pages use.
+    internal const string EntryName = "compute.json";
     internal const string Sequential = "sequential";
     internal const string Interleaved = "interleaved";
     // The network mode: "local" is the only one the project accepts (network.mode, ADR 0025).
     internal const string LocalNetwork = "local";
 
-    // compute_path has no optional member: a project that never saved a compute page gets these values (the
-    // defaults of the compute page) for the members the person did not choose, so that the entry is valid.
-    private static readonly (string Member, Func<JsonNode> Value)[] PathDefaults =
+    // compute_path.mode: the drawing mode (ADR 0026 and the owner's decision of 2026-11-24).
+    internal const string ModePhoto = "photo";
+    internal const string ModeVector = "vector";
+    // compute_path.algorithm.
+    internal const string Greedy = "greedy";
+    internal const string LeastSquares = "least_squares";
+    internal const string Metaheuristic = "metaheuristic";
+    // compute_path.fill_pattern; "none" is the value for a photograph.
+    internal const string NoFillPattern = "none";
+    internal const string HatchingPattern = "hatching";
+    internal const string PolygonalPattern = "polygonal_patterns";
+    // The defaults of compute_path.polygonal_patterns.shape and compute_path.metaheuristic.variant (ADR 0028).
+    internal const string SquaresShape = "squares";
+    internal const string GeneticVariant = "genetic_algorithm";
+    internal const string StandardResolution = "standard";
+    internal const string AutoEngine = "auto";
+    // compute_nails.placement.
+    internal const string PlacementOutline = "outline";
+    internal const string PlacementEdge = "edge";
+    internal const string PlacementDensity = "density";
+    internal const string PlacementMesh = "mesh";
+
+    private const string Unchanged = "The project is unchanged.";
+
+    // One change of the entry at a time: a change reads the entry, awaits the editor and the check, then stores.
+    private static readonly SemaphoreSlim Gate = new SemaphoreSlim(1, 1);
+
+    // ---- compute_path ----
+
+    // The parameters of the compute path as the project holds them (the defaults for a member it does not hold or
+    // cannot read); Stored tells whether the project holds a compute_path object at all.
+    public static (ComputePathParams Params, bool Stored) ComputePath(ProjectSession session)
     {
-        ("mode", () => "greedy"),
-        ("fill_pattern", () => "none"),
-        ("nail_count", () => 200),
-        ("line_count", () => 3000),
-        ("transparency", () => 1),
-        ("string_diameter_mm", () => 0.3),
-        ("contrast", () => 0),
-        ("resolution", () => "standard"),
-        ("engine", () => "auto"),
-    };
+        if (ReadRoot(session)?["compute_path"] is not JsonObject path)
+            return (ComputePathParams.Default, false);
+        return (FromObject(path), true);
+    }
 
-    // The entry staged by this session for the editor it was staged on; forgotten when the editor changes.
-    private static nint stagedEditor;
-    private static string? stagedText;
-    private static ProjectSession? watched;
+    // The members of a compute_path object, and the defaults for the members it does not hold. A project saved before
+    // ADR 0026 holds the algorithm in `mode`: it is read as the algorithm, with the drawing mode "photo".
+    private static ComputePathParams FromObject(JsonObject path)
+    {
+        ComputePathParams defaults = ComputePathParams.Default;
+        string mode = Token(path, "mode") ?? defaults.Mode;
+        string? algorithm = Token(path, "algorithm");
+        if (algorithm == null && (mode == Greedy || mode == LeastSquares || mode == Metaheuristic))
+        {
+            algorithm = mode;
+            mode = ModePhoto;
+        }
+        uint? start = path["start_nail"] is JsonValue value && value.TryGetValue(out uint nail) ? nail : null;
+        JsonObject hatching = Child(path, "hatching");
+        JsonObject polygonal = Child(path, "polygonal_patterns");
+        JsonObject leastSquares = Child(path, "least_squares");
+        JsonObject metaheuristic = Child(path, "metaheuristic");
+        return new ComputePathParams(
+            mode, algorithm ?? defaults.Algorithm, Token(path, "fill_pattern") ?? defaults.FillPattern,
+            Number(path, "max_length_m") ?? defaults.MaxLengthM,
+            Number(path, "error_threshold_pct") ?? defaults.ErrorThresholdPct, start,
+            (int?)Number(path, "line_count") ?? defaults.LineCount, Number(path, "transparency") ?? defaults.Transparency,
+            Number(path, "string_diameter_mm") ?? defaults.StringDiameterMm, Number(path, "contrast") ?? defaults.Contrast,
+            Token(path, "resolution") ?? defaults.Resolution, Token(path, "engine") ?? defaults.Engine,
+            Token(path, "strategy") ?? defaults.Strategy,
+            Id(path, "frame"), Id(path, "layout"), Id(path, "image"), Ids(path["spools"]), Token(path, "result_name"),
+            new HatchingParams(Number(hatching, "angle_deg") ?? defaults.Hatching.AngleDeg,
+                               Number(hatching, "step_mm") ?? defaults.Hatching.StepMm),
+            new PolygonalParams(Token(polygonal, "shape") ?? defaults.Polygonal.Shape,
+                                Number(polygonal, "cell_size_mm") ?? defaults.Polygonal.CellSizeMm),
+            new LeastSquaresParams(
+                Number(leastSquares, "regularisation_lambda") ?? defaults.LeastSquares.RegularisationLambda,
+                Flag(leastSquares, "non_negative") ?? defaults.LeastSquares.NonNegative),
+            new MetaheuristicParams(Token(metaheuristic, "variant") ?? defaults.Metaheuristic.Variant,
+                                    (int?)Number(metaheuristic, "iterations") ?? defaults.Metaheuristic.Iterations),
+            Id(path, "seed") ?? defaults.Seed, Flag(path, "compare_strategies") ?? defaults.CompareStrategies);
+    }
 
-    [LibraryImport("loomora", EntryPoint = "loomora_jobs_validate")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
-    private static unsafe partial long ValidateRaw([MarshalAs(UnmanagedType.LPUTF8Str)] string json, nint editor,
-                                            byte* buffer, nuint capacity, out nint report);
+    // Saves every member of compute_path from `parameters`; the members of the object this class does not know are kept.
+    public static Task<(SessionResult Result, string? Problem)> SetComputePathAsync(ProjectSession session,
+                                                                                     ComputePathParams parameters) =>
+        UpdateAsync(session, root =>
+        {
+            JsonObject path = root["compute_path"] as JsonObject ?? new JsonObject();
+            Fill(path, parameters);
+            root["compute_path"] = path;
+        });
 
     // The weaving strategy of the project: "sequential" or "interleaved" ("sequential" when none is saved).
-    public static string Strategy(ProjectSession session)
-    {
-        try
-        {
-            if (Parse(CurrentText(session)) is JsonObject root && root["compute_path"] is JsonObject path &&
-                path["strategy"] is JsonValue value && value.TryGetValue(out string? strategy) &&
-                strategy == Interleaved)
-                return Interleaved;
-        }
-        catch (JsonException)
-        {
-            // an unreadable entry is shown as the default
-        }
-        return Sequential;
-    }
+    public static string Strategy(ProjectSession session) => ComputePath(session).Params.Strategy == Interleaved
+        ? Interleaved : Sequential;
 
-    // Saves the weaving strategy (one of the two tokens above) in compute_path.strategy. Creates the editor
-    // first when needed; a light project is refused with its reason. `problem` is the reason of a refusal by
-    // the validation (the field and why), which is more exact than the status code, or null.
-    public static async Task<(SessionResult Result, string? Problem)> SetStrategyAsync(ProjectSession session,
-                                                                                         string strategy)
-    {
-        Watch(session);
-        string? problem = null;
-        SessionResult result = await session.EditAsync(editor =>
+    // Saves the weaving strategy (one of the two tokens above) in compute_path.strategy, completing the object with
+    // the defaults for the members the person did not choose. `problem` is the reason of a refusal by the validation
+    // (the field and why), which is more exact than the status code, or null.
+    public static Task<(SessionResult Result, string? Problem)> SetStrategyAsync(ProjectSession session,
+                                                                                  string strategy) =>
+        UpdateAsync(session, root =>
         {
-            JsonObject root;
-            try
-            {
-                root = Parse(CurrentText(session)) as JsonObject ?? new JsonObject();
-            }
-            catch (JsonException)
-            {
-                problem = "The saved compute parameters cannot be read.";
-                return Native.ErrInvalidItem;
-            }
-            Merge(root, strategy);
-            return Store(editor, root.ToJsonString(), out problem);
+            // The whole object is written from the members it holds and the defaults of the others, so that the
+            // strategy is saved with every member the check requires (ADR 0028, point 4).
+            JsonObject path = root["compute_path"] as JsonObject ?? new JsonObject();
+            Fill(path, FromObject(path) with { Strategy = strategy });
+            root["version"] = 1;
+            root["compute_path"] = path;
         });
-        return (result, problem);
+
+    // ---- compute_nails ----
+
+    // The parameters of the nails computation as the project holds them, or null when it holds none (or one that
+    // cannot be read). The members of the objects of the placements other than the stored one are the defaults.
+    public static ComputeNailsParams? ComputeNails(ProjectSession session)
+    {
+        if (ReadRoot(session)?["compute_nails"] is not JsonObject nails)
+            return null;
+        if (Id(nails, "frame") is not uint frame || Id(nails, "layout") is not uint layout ||
+            Id(nails, "image") is not uint image || Token(nails, "placement") is not string placement)
+            return null;
+        JsonObject edge = nails["edge"] as JsonObject ?? new JsonObject();
+        JsonObject density = nails["density"] as JsonObject ?? new JsonObject();
+        JsonObject mesh = nails["mesh"] as JsonObject ?? new JsonObject();
+        JsonObject targets = nails["targets"] as JsonObject ?? new JsonObject();
+        ComputeNailsParams defaults = ComputeNailsParams.Default;
+        return new ComputeNailsParams(frame, layout, image, placement,
+            Token(edge, "detector") ?? "canny", (int?)Number(edge, "low_threshold") ?? 50,
+            (int?)Number(edge, "high_threshold") ?? 150, Token(density, "method") ?? "blue_noise",
+            Number(density, "percent") ?? 50, Token(mesh, "method") ?? "adaptive_grid",
+            Number(mesh, "grid_spacing_mm") ?? 10,
+            Flag(targets, "outer") ?? defaults.Outer, Flag(targets, "exclusions") ?? defaults.Exclusions,
+            Flag(targets, "interior") ?? defaults.Interior, Token(nails, "computed_name") ?? defaults.ComputedName);
     }
 
-    // The network mode of the project ("local", the only one accepted), or null when the entry does not hold one yet.
-    public static string? NetworkMode(ProjectSession session)
+    // Saves compute_nails: the three ids, the placement, and the one parameter object the placement needs (the
+    // others are removed: what is stored is what is used). The members this class does not know are kept.
+    public static Task<(SessionResult Result, string? Problem)> SetComputeNailsAsync(ProjectSession session,
+                                                                                       ComputeNailsParams parameters) =>
+        UpdateAsync(session, root =>
+        {
+            JsonObject nails = root["compute_nails"] as JsonObject ?? new JsonObject();
+            nails["frame"] = parameters.Frame;
+            nails["layout"] = parameters.Layout;
+            nails["image"] = parameters.Image;
+            nails["placement"] = parameters.Placement;
+            nails["targets"] = new JsonObject
+            {
+                ["outer"] = parameters.Outer,
+                ["exclusions"] = parameters.Exclusions,
+                ["interior"] = parameters.Interior,
+            };
+            nails["computed_name"] = parameters.ComputedName;
+            nails.Remove("edge");
+            nails.Remove("density");
+            nails.Remove("mesh");
+            switch (parameters.Placement)
+            {
+                case PlacementEdge:
+                    nails["edge"] = new JsonObject
+                    {
+                        ["detector"] = parameters.Detector,
+                        ["low_threshold"] = parameters.LowThreshold,
+                        ["high_threshold"] = parameters.HighThreshold,
+                    };
+                    break;
+                case PlacementDensity:
+                    nails["density"] = new JsonObject
+                    {
+                        ["method"] = parameters.DensityMethod,
+                        ["percent"] = parameters.DensityPercent,
+                    };
+                    break;
+                case PlacementMesh:
+                    nails["mesh"] = new JsonObject
+                    {
+                        ["method"] = parameters.MeshMethod,
+                        ["grid_spacing_mm"] = parameters.GridSpacingMm,
+                    };
+                    break;
+            }
+            root["version"] = 1;
+            root["compute_nails"] = nails;
+        });
+
+    // ---- images ----
+
+    // The picture type saved for an image (images.<id>.adjustments.type: "solid_shapes" or "photograph"), or null.
+    public static string? ImageType(ProjectSession session, uint image)
     {
-        try
-        {
-            if (Parse(CurrentText(session)) is JsonObject root && root["network"] is JsonObject network &&
-                network["mode"] is JsonValue value && value.TryGetValue(out string? mode))
-                return mode;
-        }
-        catch (JsonException)
-        {
-            // an unreadable entry holds no network mode
-        }
+        if (ReadRoot(session)?["images"] is JsonObject images &&
+            images[image.ToString(CultureInfo.InvariantCulture)] is JsonObject entry &&
+            entry["adjustments"] is JsonObject adjustments)
+            return Token(adjustments, "type");
         return null;
     }
 
+    // ---- network ----
+
+    // The network mode of the project ("local", the only one accepted), or null when the entry does not hold one yet.
+    public static string? NetworkMode(ProjectSession session) =>
+        ReadRoot(session)?["network"] is JsonObject network ? Token(network, "mode") : null;
+
     // Saves the network mode in network.mode (only "local" is accepted, ADR 0025); the other members of network are
     // kept. The same steps as SetStrategyAsync.
-    public static async Task<(SessionResult Result, string? Problem)> SetNetworkModeAsync(ProjectSession session,
-                                                                                          string mode)
-    {
-        Watch(session);
-        string? problem = null;
-        SessionResult result = await session.EditAsync(editor =>
+    public static Task<(SessionResult Result, string? Problem)> SetNetworkModeAsync(ProjectSession session, string mode) =>
+        UpdateAsync(session, root =>
         {
-            JsonObject root;
-            try
-            {
-                root = Parse(CurrentText(session)) as JsonObject ?? new JsonObject();
-            }
-            catch (JsonException)
-            {
-                problem = "The saved parameters of the project (" + EntryName + ") cannot be read.";
-                return Native.ErrInvalidItem;
-            }
             root["version"] = 1;
             if (root["network"] is JsonObject network)
                 network["mode"] = mode;
             else
                 root["network"] = new JsonObject { ["mode"] = mode };
-            return Store(editor, root.ToJsonString(), out problem);
         });
-        return (result, problem);
-    }
 
-    // Makes the compute_path object complete and sets its strategy; "version" is 1 as ADR 0025 requires.
-    private static void Merge(JsonObject root, string strategy)
-    {
-        root["version"] = 1;
-        JsonObject path = root["compute_path"] as JsonObject ?? new JsonObject();
-        foreach ((string member, Func<JsonNode> value) in PathDefaults)
-            if (!path.ContainsKey(member))
-                path[member] = value();
-        path["strategy"] = strategy;
-        root["compute_path"] = path;
-    }
+    // ---- internals ----
 
-    // Validates and normalises `text` against the editor, then sets it as the entry. Returns the status.
-    private static unsafe int Store(nint editor, string text, out string? problem)
+    // Reads the entry, lets `change` edit it, checks and normalises the result against the items of the editor, and
+    // stores it. Nothing is stored when the normalised text equals the current one (the project stays as it is), when
+    // the entry cannot be read (it is never overwritten) or when the check refuses it (the reason names the field).
+    private static async Task<(SessionResult Result, string? Problem)> UpdateAsync(ProjectSession session,
+                                                                                   Action<JsonObject> change)
     {
-        problem = null;
-        long needed = ValidateRaw(text, editor, null, 0, out nint report);
-        if (needed < 0)
+        await Gate.WaitAsync();
+        try
         {
-            problem = FirstError(report);
-            Native.ReportFree(report);
-            return (int)needed;
+            SessionResult ensured = await session.EnsureEditorAsync();
+            if (!ensured.Succeeded)
+                return (ensured, null);
+            JsonObject root;
+            string? current = Text(session);
+            try
+            {
+                root = current == null ? new JsonObject { ["version"] = 1 } : JsonNode.Parse(current) as JsonObject
+                    ?? throw new JsonException();
+            }
+            catch (JsonException)
+            {
+                string unreadable = "The saved parameters of the project (" + EntryName + ") cannot be read.";
+                return (SessionResult.Fail(Native.ErrInvalidItem, unreadable, Unchanged), unreadable);
+            }
+            change(root);
+            JobsCheck check = await session.CheckJobsAsync(root.ToJsonString());
+            if (!check.Succeeded || check.Normalised == null)
+                return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message);
+            if (current != null && Encoding.UTF8.GetString(check.Normalised) == current)
+                return (SessionResult.Ok(), null);
+            return (await session.SetComputeAsync(check.Normalised), null);
         }
-        Native.ReportFree(report);
-        byte[] normalised = new byte[needed];
-        long written;
-        fixed (byte* pointer = normalised.Length > 0 ? normalised : new byte[1])
+        finally
         {
-            written = ValidateRaw(text, editor, pointer, (nuint)normalised.Length, out report);
-            Native.ReportFree(report);
+            Gate.Release();
         }
-        if (written != needed)
-            return Native.ErrInvalidItem;
-        int rc;
-        fixed (byte* pointer = normalised.Length > 0 ? normalised : new byte[1])
-            rc = Native.EditorSetExtension(editor, EntryName, pointer, (nuint)normalised.Length);
-        if (rc == 0)
-        {
-            stagedEditor = editor;
-            stagedText = Encoding.UTF8.GetString(normalised);
-        }
-        return rc;
-    }
-
-    // The message of the first error of a report (the field and why), or null.
-    private static unsafe string? FirstError(nint report)
-    {
-        if (report == 0)
-            return null;
-        long count = Native.ReportCount(report);
-        for (long i = 0; i < count; i++)
-        {
-            if (Native.ReportIssue(report, (nuint)i, out int severity, out _, out _) != 0 || severity != 2)
-                continue;
-            long length = Native.ReportText(report, (nuint)i, 3, null, 0);
-            if (length <= 0)
-                continue;
-            byte[] bytes = new byte[length];
-            fixed (byte* pointer = bytes)
-                if (Native.ReportText(report, (nuint)i, 3, pointer, (nuint)bytes.Length) == length)
-                    return Encoding.UTF8.GetString(bytes);
-        }
-        return null;
     }
 
     // The text of the entry as the project holds it now, or null when there is none.
-    private static unsafe string? CurrentText(ProjectSession session)
+    private static string? Text(ProjectSession session)
     {
-        if (session.EditorHandle != 0 && session.EditorHandle == stagedEditor && stagedText != null)
-            return stagedText;
-        nint reader = session.ReaderHandle;
-        if (reader == 0)
+        byte[]? bytes = session.ReadEntry(EntryName);
+        return bytes == null ? null : Encoding.UTF8.GetString(bytes);
+    }
+
+    // The entry as an object, or null when there is none or it cannot be read (a page then shows the defaults).
+    private static JsonObject? ReadRoot(ProjectSession session)
+    {
+        if (!session.HasProject)
             return null;
-        lock (BlockSources.ReaderLock)
+        try
         {
-            long size = Native.ProjectEntrySize(reader, EntryName);
-            if (size <= 0)
-                return null;
-            byte[] bytes = new byte[size];
-            fixed (byte* pointer = bytes)
-                if (Native.ProjectReadEntry(reader, EntryName, 0, pointer, (nuint)bytes.Length) != size)
-                    return null;
-            return Encoding.UTF8.GetString(bytes);
+            string? text = Text(session);
+            return text == null ? null : JsonNode.Parse(text) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
-    private static JsonNode? Parse(string? text) => text == null ? null : JsonNode.Parse(text);
-
-    // The staged copy belongs to one editor: it is dropped as soon as the session has another one, or none.
-    private static void Watch(ProjectSession session)
+    // Sets every member of compute_path from `p`. The members that are not chosen are removed: the frame, layout,
+    // image, spools and result name when there is none, and the object of each fill pattern or algorithm that is not
+    // the chosen one, so that what is stored is what is used (ADR 0028, points 2 and 3). The members this class does
+    // not know are kept.
+    private static void Fill(JsonObject path, ComputePathParams p)
     {
-        if (ReferenceEquals(watched, session))
-            return;
-        watched = session;
-        session.Changed += (sender, e) =>
+        path["mode"] = p.Mode;
+        path["algorithm"] = p.Algorithm;
+        path["fill_pattern"] = p.FillPattern;
+        path["max_length_m"] = p.MaxLengthM;
+        path["error_threshold_pct"] = p.ErrorThresholdPct;
+        path["start_nail"] = p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null;
+        path["line_count"] = p.LineCount;
+        path["transparency"] = p.Transparency;
+        path["string_diameter_mm"] = p.StringDiameterMm;
+        path["contrast"] = p.Contrast;
+        path["resolution"] = p.Resolution;
+        path["engine"] = p.Engine;
+        path["strategy"] = p.Strategy;
+        path["seed"] = p.Seed;
+        path["compare_strategies"] = p.CompareStrategies;
+        SetOrRemove(path, "frame", p.Frame.HasValue ? JsonValue.Create(p.Frame.Value) : null);
+        SetOrRemove(path, "layout", p.Layout.HasValue ? JsonValue.Create(p.Layout.Value) : null);
+        SetOrRemove(path, "image", p.Image.HasValue ? JsonValue.Create(p.Image.Value) : null);
+        SetOrRemove(path, "spools", p.Spools == null ? null : IdArray(p.Spools));
+        SetOrRemove(path, "result_name", string.IsNullOrEmpty(p.ResultName) ? null : JsonValue.Create(p.ResultName));
+        SetOrRemove(path, HatchingPattern, p.FillPattern != HatchingPattern ? null : new JsonObject
         {
-            if (session.EditorHandle != stagedEditor)
-            {
-                stagedEditor = 0;
-                stagedText = null;
-            }
-        };
+            ["angle_deg"] = p.Hatching.AngleDeg,
+            ["step_mm"] = p.Hatching.StepMm,
+        });
+        SetOrRemove(path, PolygonalPattern, p.FillPattern != PolygonalPattern ? null : new JsonObject
+        {
+            ["shape"] = p.Polygonal.Shape,
+            ["cell_size_mm"] = p.Polygonal.CellSizeMm,
+        });
+        SetOrRemove(path, LeastSquares, p.Algorithm != LeastSquares ? null : new JsonObject
+        {
+            ["regularisation_lambda"] = p.LeastSquares.RegularisationLambda,
+            ["non_negative"] = p.LeastSquares.NonNegative,
+        });
+        SetOrRemove(path, Metaheuristic, p.Algorithm != Metaheuristic ? null : new JsonObject
+        {
+            ["variant"] = p.Metaheuristic.Variant,
+            ["iterations"] = p.Metaheuristic.Iterations,
+        });
+    }
+
+    private static string? Token(JsonObject obj, string member) =>
+        obj[member] is JsonValue value && value.TryGetValue(out string? text) ? text : null;
+
+    private static double? Number(JsonObject obj, string member) =>
+        obj[member] is JsonValue value && value.TryGetValue(out double number) ? number : null;
+
+    private static uint? Id(JsonObject obj, string member) =>
+        obj[member] is JsonValue value && value.TryGetValue(out uint id) ? id : null;
+
+    private static bool? Flag(JsonObject obj, string member) =>
+        obj[member] is JsonValue value && value.TryGetValue(out bool flag) ? flag : null;
+
+    // The object a member holds, or an empty one when it holds none (or holds something else).
+    private static JsonObject Child(JsonObject obj, string member) => obj[member] as JsonObject ?? new JsonObject();
+
+    // The ids of a JSON array (the spools of compute_path); null when the node is absent or is not an array.
+    private static uint[]? Ids(JsonNode? node)
+    {
+        if (node is not JsonArray array)
+            return null;
+        var ids = new List<uint>();
+        foreach (JsonNode? item in array)
+            if (item is JsonValue value && value.TryGetValue(out uint id))
+                ids.Add(id);
+        return ids.ToArray();
+    }
+
+    private static JsonArray IdArray(uint[] ids)
+    {
+        var array = new JsonArray();
+        foreach (uint id in ids)
+            array.Add(JsonValue.Create(id));
+        return array;
+    }
+
+    // Sets the member to `value`, or removes it when `value` is null (nothing is chosen for it).
+    private static void SetOrRemove(JsonObject obj, string member, JsonNode? value)
+    {
+        if (value == null)
+            obj.Remove(member);
+        else
+            obj[member] = value;
     }
 }

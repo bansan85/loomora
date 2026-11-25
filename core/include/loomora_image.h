@@ -91,7 +91,7 @@ LOOMORA_API int64_t loomora_image_thumbnail(const uint8_t *rgba, int32_t width, 
                                             int32_t *out_height, uint8_t *out, size_t cap);
 
 /* Types and modes reported by loomora_image_detect; they are the "solid_shapes" / "photograph" types
-   and the "gray" / "color" modes of x-loomora/jobs.json. */
+   and the "gray" / "color" modes of compute.json. */
 #define LOOMORA_IMAGE_TYPE_SOLID_SHAPES 1 /* flat black and white areas */
 #define LOOMORA_IMAGE_TYPE_PHOTOGRAPH 2   /* shades */
 #define LOOMORA_IMAGE_MODE_GRAY 1
