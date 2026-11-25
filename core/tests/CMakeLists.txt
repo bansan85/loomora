@@ -124,6 +124,20 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     ${LOOMORA_MODULE_TESTS}
     "${LOOMORA_VECTORS_INC}")
   add_dependencies(loomora_tests loomora_vectors)
+  # The path computation tests (spec 006, T010): one line per Catch2 file of path/, every test tagged [path].
+  # spike_admissibility.cpp (a timing spike with its own main) and fixtures/loomora_path_fixture.cpp (a
+  # program with its own main) are not tests and are not listed.
+  target_sources(loomora_tests PRIVATE
+    path/test_geometry.cpp
+    path/test_canvas.cpp
+    path/test_request.cpp
+    path/test_admissibility.cpp
+    path/test_lazy_equals_full.cpp
+    path/test_greedy_vectors.cpp
+    path/test_job_chunks.cpp
+    path/test_preview.cpp
+    path/test_c_api_path.cpp
+    path/test_result_round_trip.cpp)
   target_include_directories(loomora_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
                                                    "${LOOMORA_CATCH2_DIR}"
                                                    "${PROJECT_SOURCE_DIR}/core/src")
@@ -146,6 +160,9 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   add_test(NAME loomora_tests COMMAND loomora_tests)
   # The path computation tests (spec 006): every test of core/tests/path/ is tagged [path].
   add_test(NAME loomora_path COMMAND loomora_tests "[path]")
+  # The vectors of the greedy search (spec 006, T044): core/tests/vectors-006.json.
+  target_compile_definitions(loomora_tests PRIVATE
+    LOOMORA_PATH_VECTORS_JSON="${CMAKE_CURRENT_SOURCE_DIR}/vectors-006.json")
   # The nail table fixtures of nails_io/test_nails_import.cpp (spec 004, T050).
   target_compile_definitions(loomora_tests PRIVATE
     NAILS_IO_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/nails_io/fixtures")
