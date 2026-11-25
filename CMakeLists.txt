@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.13)
+cmake_minimum_required(VERSION 3.14)
 # CMP0091 NEW makes MSVC_RUNTIME_LIBRARY (the /MT of loomora.dll) take effect.
 if(POLICY CMP0091)
   cmake_policy(SET CMP0091 NEW)
