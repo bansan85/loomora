@@ -16,7 +16,8 @@ namespace format {
 
 namespace {
 
-const std::uint32_t kNoMoreIds = 0xFFFFFFFFu;
+// The largest identifier: every identifier is 32-bit, and the counter of the next one is 64-bit.
+const std::uint64_t kMaxIdentifier = 0xFFFFFFFFull;
 
 std::string dec(std::uint64_t value) {
     char buf[24];
@@ -60,11 +61,12 @@ void require_utf8(const std::string &text, const char *what) {
     }
 }
 
-// The next identifier of a kind, without taking it (the counter moves once the item is staged).
-std::uint32_t peek_id(std::uint32_t counter, const char *what) {
-    if (counter == 0 || counter == kNoMoreIds)
+// The next identifier of a kind, without taking it (the counter moves once the item is staged). A
+// counter above the largest identifier means that every identifier of the kind is taken.
+std::uint32_t peek_id(std::uint64_t counter, const char *what) {
+    if (counter == 0 || counter > kMaxIdentifier)
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, std::string("no identifier left for a ") + what);
-    return counter;
+    return static_cast<std::uint32_t>(counter);
 }
 
 std::vector<std::uint8_t> clean_thumbnail(const ByteSpan &thumb, ItemKind kind, std::uint32_t id,
