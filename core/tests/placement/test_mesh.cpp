@@ -16,6 +16,7 @@
 #include "placement/mesh.hpp"
 #include "placement/outline.hpp"
 #include "placement/placement.hpp"
+#include "placement/sizing.hpp"
 
 using loomora::placement::EdgeStrength;
 using loomora::placement::Geometry;
@@ -27,6 +28,7 @@ using loomora::placement::PointUm;
 using loomora::placement::adaptive_grid;
 using loomora::placement::kKindInterior;
 using loomora::placement::point_in_polygon;
+using loomora::placement::target_size_um;
 
 namespace {
 
@@ -247,4 +249,16 @@ TEST_CASE("an edge map that does not match the picture is refused", "[placement]
     hooks.add = [](const PlacedNail &) {};
     hooks.attempt = []() -> bool { return true; };
     REQUIRE_THROWS_AS(adaptive_grid(geometry, edges, kSpacing, kDMin, hooks), std::invalid_argument);
+}
+
+TEST_CASE("the target size is s over the root of rho, capped at 4 s and floored at 0.02", "[placement][mesh]") {
+    const std::int64_t s = kSpacing; // 10 mm
+    REQUIRE(target_size_um(1.0, s) == 10000.0);
+    REQUIRE(target_size_um(0.25, s) == 20000.0);
+    REQUIRE(target_size_um(0.5, s) == Approx(14142.1356).epsilon(1e-6));
+    // The cap is reached at rho = 1/16 and below: s / sqrt(1/16) = 4 s.
+    REQUIRE(target_size_um(0.0625, s) == 40000.0);
+    REQUIRE(target_size_um(0.02, s) == 40000.0); // 7.07 s, capped at 4 s
+    REQUIRE(target_size_um(0.0, s) == 40000.0);  // floored: no division by zero
+    REQUIRE(target_size_um(-0.5, s) == 40000.0); // floored
 }
