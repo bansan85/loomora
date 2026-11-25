@@ -85,7 +85,9 @@ Pattern pattern_of(const Fields &f) {
     if (f.has("axis"))
         p.axis_x = f.string("axis", 4) == "x";
     const char *const names[4] = {"inside", "outside", "first", "second"};
-    for (std::size_t k = 0; k < 4 && f.has(names[k]); ++k) {
+    for (std::size_t k = 0; k < 4; ++k) {
+        if (!f.has(names[k]))
+            continue;
         for (std::size_t c = 0; c < 3; ++c)
             p.colour[k][c] = whole(num(at(f.get(names[k]), c)));
     }
