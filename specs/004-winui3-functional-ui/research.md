@@ -16,6 +16,8 @@ All unknowns of the Technical Context are resolved below. Each decision has its 
 
 ## D3 - Where the compute parameters are stored
 
+Replaced by the official entry `compute.json` (ADR 0029, 2026-11-25); the decision below is the one of ADR 0025, kept as history.
+
 The project must keep the parameters of the Compute nails and Compute path pages and the per-image adjustments even when no result exists (FR-022, FR-034). The format has `settings.json` only per result, and only in full profile.
 
 - **Decision (recommended, option A)**: one extension entry `x-loomora/jobs.json` in the project (spec 002 already reserves `x-<namespace>/` entries: kept and copied on rewrite, ignored by readers that do not know them), written through a new `loomora_editor_set_extension`, read through the existing `loomora_project_read_entry`. No format version change. Dropped from `light` exports (extension entries are kept in a full export only). Changing it removes no result. A backend `jobs` module validates and normalises it (unknown ids pruned on save).
