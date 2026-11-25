@@ -479,7 +479,8 @@
                                        AutomationProperties.Name="Number of lines"
                                        AutomationProperties.HelpText="Typically 2,000 to 5,000 lines."
                                        AutomationProperties.AutomationId="compute.lines-number" />
-                            <NumberBox x:Name="MaxLengthBox" Header="Maximum string length (m)" Value="300" Minimum="0" Maximum="100000"
+                            <!-- No minimum: a typed 0 or negative value stays visible and is refused by Problem(), it is not clamped. -->
+                            <NumberBox x:Name="MaxLengthBox" Header="Maximum string length (m)" Value="300" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="200" HorizontalAlignment="Left"
                                        ValueChanged="SavedNumber_ValueChanged"
                                        AutomationProperties.Name="Maximum string length (m)"
