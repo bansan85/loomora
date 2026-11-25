@@ -5,7 +5,7 @@
     "The source is the fixture matrix/matrix.loomora (python tools/gen_ui_scenarios.py --fixtures writes it with tools/gen_field_matrix.py --build). Result 1 is the one named Result typical (gen_field_matrix.py, the case typical, text_value of Result <case>).",
     "CONTRACT GAP: expect_file accepts validate, matrix:<kind> and same-bytes only (the matrix kinds compare .loomora project files). None of the eight files is a .loomora file, so the check of each is a placeholder named content:<format> (content:text-list, content:csv-list, content:illustrated-sheet, content:weaving-gcode, content:structured-svg, content:machine-json, content:machine-csv, content:pdf-template). The runner refuses these names until the contract lists them and an independent comparison exists (the same status as image-upright in roundtrip-matrix). The contract's expect_file keys are check, case, results and ignore; there is no kind key (the kind is part of matrix:<kind>).",
     "The result is chosen by set on path-export.path-combo with the name Result typical (the convention of roundtrip-matrix: set on a list or combo id selects the item by its name).",
-    "SAMPLE BINDING: the Path export page (PathExportPage.xaml.cs, PathBox.ItemsSource = SampleData.PathRows) and the Nail positioning page (PositioningPage.xaml.cs, PrinterBox.ItemsSource = SampleData.Printers) still show sample data, and the export buttons have no handler in code-behind yet. The scenario passes only once the pages are bound to the project's results and the buttons write the files.",
+    "The Nail positioning page lists its printers from Printing.Printers() (PositioningPage.xaml.cs). The Path export page reads its path rows from ResultChoices.Of(Session) (PathExportPage.xaml.cs).",
     "path-export.text-or-csv-list-button is the one button of both the text list and the CSV list. The scenario assumes that the format follows the extension of the file the picker returns: text-list.txt for the text list, list.csv for the CSV list.",
     "The illustrated data sheet has no extension fixed by the page: the scenario assumes illustrated-sheet.pdf. Change the pick and the expect_file together if the format is different.",
     "The machine file is one of the radios of path-export.machine-file-group, chosen with set on its radio id before each export; path-export.export-machine-file-button writes it, through the save picker (pick).",
@@ -54,6 +54,7 @@
     {"set": "positioning.pdf-file-radio", "value": true},
     {"pick": "template.pdf"},
     {"invoke": "positioning.template-export-button", "timeout_ms": 10000},
+    {"expect": "shell.notice-bar", "contains": "Nail template exported to \"template.pdf\"", "timeout_ms": 10000},
     {"expect_file": "template.pdf", "check": "content:pdf-template"}
   ]
 }

@@ -19,6 +19,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Loomora.WinUI.Prototype;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -41,7 +42,7 @@ internal sealed partial class ScenarioRunner
     {
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
         "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
-        "timer", "timer_stop", "heartbeat",
+        "timer", "timer_stop", "heartbeat", "second_window", "expect_progress", "delete", "expect_first_window_theme",
         "expect_named", "expect_live", "expect_announced", "expect_tab_order"
     };
 
@@ -61,6 +62,7 @@ internal sealed partial class ScenarioRunner
     private readonly Queue<(string Label, string Button)> _answers = new Queue<(string, string)>();
     private readonly Dictionary<string, Stopwatch> _timers = new Dictionary<string, Stopwatch>();
     private Heartbeat? _heartbeat;
+    private string _currentStep = string.Empty; // "<n> <step text>" of the step being run, for the heartbeat report
 
     internal string Name { get; }
 
@@ -192,6 +194,7 @@ internal sealed partial class ScenarioRunner
     {
         string kind = KindOf(step);
         string label = StepLabel(index, kind);
+        _currentStep = index.ToString(CultureInfo.InvariantCulture) + " " + step.GetRawText();
         if (kind.Length == 0)
         {
             _lines.Fail(Name, label, "step.kind: expected one of " + KindList + ", read " + step.GetRawText());
@@ -274,7 +277,10 @@ internal sealed partial class ScenarioRunner
                 case "heartbeat":
                     HeartbeatStep(step, label);
                     break;
-                default: // lock, unlock, expect_file, expect_no_file
+                case "expect_first_window_theme":
+                    ExpectFirstWindowTheme(step, label);
+                    break;
+                default: // lock, unlock, expect_file, expect_no_file, expect_progress, second_window
                     await HostAsync(index, label);
                     break;
             }
@@ -323,7 +329,7 @@ internal sealed partial class ScenarioRunner
     private void HeartbeatStep(JsonElement step, string label)
     {
         string action = step.GetProperty("heartbeat").GetString()!;
-        _heartbeat ??= new Heartbeat(_window.DispatcherQueue);
+        _heartbeat ??= new Heartbeat(_window.DispatcherQueue, () => _currentStep);
         if (action == "start")
         {
             _heartbeat.Start();
@@ -337,10 +343,23 @@ internal sealed partial class ScenarioRunner
         long longest = _heartbeat.Stop();
         int max = step.TryGetProperty("max_ms", out JsonElement limit) && limit.TryGetInt32(out int given) ? given : 1000;
         string measured = longest.ToString(CultureInfo.InvariantCulture) + " ms";
+        _lines.Note("heartbeat: longest gap " + measured + " during step " + _heartbeat.LongestGapStep);
         if (longest <= max)
             _lines.Pass(Name, label, "the UI thread was never blocked more than " + max + " ms (longest gap " + measured + ")");
         else
             _lines.FailExpected(Name, label, "heartbeat", "the UI thread blocked at most " + max + " ms", measured);
+    }
+
+    // `{"expect_first_window_theme": "Dark"}`: the theme (Default, Light or Dark) of the content of the main window when
+    // this application process was about to show it, so a setting applied only after the first window is shown fails.
+    private void ExpectFirstWindowTheme(JsonElement step, string label)
+    {
+        string wanted = step.GetProperty("expect_first_window_theme").GetString()!;
+        string read = UiTestMode.FirstWindowTheme;
+        if (read == wanted)
+            _lines.Pass(Name, label, "the first window of this session had the theme " + wanted);
+        else
+            _lines.FailExpected(Name, label, "first-window-theme", wanted, read.Length != 0 ? read : "none read");
     }
 
     // Drops the file on the main window as a file drag and drop does (UiTest/FileDrop.cs).
@@ -350,8 +369,20 @@ internal sealed partial class ScenarioRunner
         string path = Path.GetFullPath(Path.Combine(_workDirectory, given));
         if (!File.Exists(path))
             throw new PeerException("the file " + given + " does not exist in the work directory");
-        FileDrop.Drop(WinRT.Interop.WindowNative.GetWindowHandle(_window), path);
-        _lines.Pass(Name, label, "dropped " + given + " on the main window");
+        try
+        {
+            FileDrop.Drop(WinRT.Interop.WindowNative.GetWindowHandle(_window), path);
+            _lines.Pass(Name, label, "dropped " + given + " on the main window");
+        }
+        catch (PeerException e) when (FileDrop.IsNoTarget(e) && ShellWindow.Current is ShellWindow shell)
+        {
+            // The window registers no OLE target the runner can reach: the Drop handler's own method
+            // runs with the same paths. It is not awaited (the real drop does not wait for the open,
+            // and the unsaved-changes prompt it may show is answered by a later `answer` step).
+            _ = shell.OpenDroppedAsync(new[] { path });
+            _lines.Pass(Name, label, "dropped " + given + " on the main window (no OLE drop target was " +
+                                     "reachable: the handler method of the drop was called directly)");
+        }
     }
 
     // The supervisor does the step and answers when it is done.
@@ -516,6 +547,10 @@ internal sealed partial class ScenarioRunner
             return;
         }
         Peers.Invoke(element);
+        // A button of a dialog (its template parts) closes the dialog, which takes a moment to finish closing, as
+        // after an `answer`: the next step waits for it (SettleAnswersAsync).
+        if (element is Button { Name: "PrimaryButton" or "SecondaryButton" or "CloseButton" })
+            _lastAnswer = DateTime.UtcNow;
         await IdleAsync();
         _lines.Pass(Name, label, "invoked " + id);
     }

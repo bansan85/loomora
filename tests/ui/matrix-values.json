@@ -43,7 +43,38 @@
       "max": "the name has 256 characters: a file name holds 255",
       "absent": "same name as typical: only the optional members of the picture differ, which the import does not choose",
       "text-longest": "the name has 256 characters: a file name holds 255"
-    }
+    },
+    "orientation": {
+      "file": "pictures/exif-orientation-6.jpg",
+      "name": "exif-orientation-6"
+    },
+    "expected": [
+      {
+        "name": "exif-orientation-6",
+        "width_px": 16,
+        "height_px": 32
+      },
+      {
+        "name": "Picture",
+        "width_px": 16,
+        "height_px": 32
+      },
+      {
+        "name": "Café résumé Å",
+        "width_px": 16,
+        "height_px": 32
+      },
+      {
+        "name": "Loom 🧵 🧶 weave 🧵",
+        "width_px": 16,
+        "height_px": 32
+      },
+      {
+        "name": "  padded  text  ",
+        "width_px": 16,
+        "height_px": 32
+      }
+    ]
   },
   "frames": {
     "list": "supports.support-list",
@@ -526,10 +557,10 @@
     }
   },
   "blocked": {
-    "jobs": "every field of x-loomora/jobs.json (layouts nail diameter and minimum distance, image type and mode, compute_nails, compute_path with the weaving strategy, network.mode): the token values of the matrix wait for an owner decision, so the scenario types and compares none of them",
-    "compute-nails": "Compute nails: ADR 0025 amendment, T083, T086, T087",
-    "compute-path": "Compute path: ADR 0025 amendment, T083, T086, T087",
-    "network": "Network: its only project field is network.mode of jobs.json; the remote controls are disabled (scenario disabled-features)"
+    "jobs": "every field of compute.json (layouts, images and their adjustments, compute_nails, compute_path, network.mode): no scenario types them yet, so the scenario compares none of them (the members are frozen by ADR 0025, 0026 and 0028)",
+    "compute-nails": "Compute nails: the pages are not built (T083, T086, T087)",
+    "compute-path": "Compute path: its parameters are frozen by ADR 0026 and ADR 0028; no scenario types them yet (T083, T086, T087)",
+    "network": "Network: its only project field is network.mode of compute.json; the remote controls are disabled (scenario disabled-features)"
   },
   "fields": {
     "manifest.format": {
@@ -1046,279 +1077,391 @@
     },
     "result.created_at": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.frame": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.layout": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].image": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.position": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.position[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.target": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.target[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.up": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.up[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.projection": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.size": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.fov_deg": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.images[].view.weight": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.spools": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.spools[]": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.spools[].spool": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.spools[].length_mm": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.steps": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.levels": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.thumbnail": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.thumbnail.entry": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.thumbnail.format": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.thumbnail.size": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.settings": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.settings.entry": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.settings.size": {
       "class": "unreachable",
-      "detail": "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "jobs.version": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.network": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.network.mode": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.layouts": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.layouts.*": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.layouts.*.min_distance_mm": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.layouts.*.nail_diameter_mm": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.brightness": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.contrast": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.gamma": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.blur": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.threshold": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.grayscale": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.invert": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.invert_mode": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.type": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.images.*.adjustments.mode": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_nails": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_nails.frame": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_nails.layout": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_nails.image": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_nails.placement": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.compute_nails.targets": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.compute_nails.targets.outer": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.compute_nails.targets.exclusions": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.compute_nails.targets.interior": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.compute_nails.computed_name": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_nails.edge": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_nails.density": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_nails.mesh": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_path": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_path.mode": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.algorithm": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.fill_pattern": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
-    "jobs.compute_path.nail_count": {
+    "jobs.compute_path.hatching": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.hatching.angle_deg": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.hatching.step_mm": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.polygonal_patterns": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.polygonal_patterns.shape": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.polygonal_patterns.cell_size_mm": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.least_squares": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.least_squares.regularisation_lambda": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.least_squares.non_negative": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.metaheuristic": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.metaheuristic.variant": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.metaheuristic.iterations": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.max_length_m": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.error_threshold_pct": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.start_nail": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.line_count": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.transparency": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.string_diameter_mm": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.contrast": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.resolution": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.engine": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.strategy": {
       "class": "blocked",
-      "detail": "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.seed": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.compare_strategies": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.frame": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.layout": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.image": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.spools": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.spools[]": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
+    },
+    "jobs.compute_path.result_name": {
+      "class": "blocked",
+      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     }
   }
 }

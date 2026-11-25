@@ -8,6 +8,7 @@
 #include "format/codec/mesh_codec.hpp"
 #include "format/io/memory_io.hpp"
 #include "format/item_json.hpp"
+#include "format/json/json_in.hpp"
 #include "format/zip/zip_reader.hpp"
 #include "utf8.hpp"
 
@@ -16,7 +17,8 @@ namespace format {
 
 namespace {
 
-const std::uint32_t kNoMoreIds = 0xFFFFFFFFu;
+// The largest identifier: every identifier is 32-bit, and the counter of the next one is 64-bit.
+const std::uint64_t kMaxIdentifier = 0xFFFFFFFFull;
 
 std::string dec(std::uint64_t value) {
     char buf[24];
@@ -60,11 +62,12 @@ void require_utf8(const std::string &text, const char *what) {
     }
 }
 
-// The next identifier of a kind, without taking it (the counter moves once the item is staged).
-std::uint32_t peek_id(std::uint32_t counter, const char *what) {
-    if (counter == 0 || counter == kNoMoreIds)
+// The next identifier of a kind, without taking it (the counter moves once the item is staged). A
+// counter above the largest identifier means that every identifier of the kind is taken.
+std::uint32_t peek_id(std::uint64_t counter, const char *what) {
+    if (counter == 0 || counter > kMaxIdentifier)
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, std::string("no identifier left for a ") + what);
-    return counter;
+    return static_cast<std::uint32_t>(counter);
 }
 
 std::vector<std::uint8_t> clean_thumbnail(const ByteSpan &thumb, ItemKind kind, std::uint32_t id,
@@ -181,11 +184,15 @@ void encode_mesh(const MeshInput &m, std::vector<std::uint8_t> &out, const std::
     out = sink.take();
 }
 
-// Checks a frame that may still wait for its mesh (surface mesh before frame_set_mesh).
+// Checks a frame that may still wait for its mesh (surface mesh before frame_set_mesh). The waiting mesh
+// is checked when it is given (encode_mesh); here it stands for the smallest mesh the rules allow.
 void check_staged_frame(const model::Frame &f, const std::string &entry) {
     model::Frame copy = f;
-    if (copy.kind == model::kFrame3D && copy.surface == model::kSurfaceMesh && !copy.has_mesh)
+    if (copy.kind == model::kFrame3D && copy.surface == model::kSurfaceMesh && !copy.has_mesh) {
         copy.has_mesh = true;
+        copy.mesh.vertices = 3;
+        copy.mesh.triangles = 1;
+    }
     Report report;
     model::check_frame(copy, entry, report);
     throw_if_errors(report);
@@ -275,7 +282,7 @@ std::uint32_t ProjectEditor::add_frame(const model::Frame &frame) {
     // construction); the counts and flags come with frame_set_mesh, so the frame has no mesh yet.
     f.has_mesh = false;
     f.mesh.vertices = f.mesh.triangles = 0;
-    f.mesh.has_normals = f.mesh.has_uvs = false;
+    f.mesh.has_normals = f.mesh.has_uvs = f.mesh.uvs_member = false;
     f.mesh.attached_source.clear();
     check_staged_frame(f, frame_entry(f.id));
     StagedFrame staged;
@@ -552,6 +559,10 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base) : base_(
     for (std::size_t i = 0; i < entries.size(); ++i)
         if (classify_entry(entries[i].name).role == kRoleUnknown)
             unknown_.push_back(entries[i].name);
+    if (r.find_entry(kComputeName) != nullptr) {
+        has_compute_ = true;
+        compute_.from_archive = kComputeName;
+    }
 }
 
 // ---- lookups ---------------------------------------------------------------------------------------
@@ -810,6 +821,9 @@ void ProjectEditor::frame_set_attached_source(std::uint32_t frame, const std::st
 // ---- extension entries -----------------------------------------------------------------------------
 
 void ProjectEditor::set_extension(const std::string &name, const ByteSpan &data) {
+    // The namespace x-loomora/ is reserved for the official entries (ADR 0029); compute.json is set by set_compute.
+    if (name.compare(0, 10, "x-loomora/") == 0)
+        throw FormatError(LOOMORA_ERR_INVALID, "the namespace x-loomora/ is reserved for the official entries (ADR 0029)");
     std::string why;
     if (name.compare(0, 2, "x-") != 0)
         throw FormatError(LOOMORA_ERR_INVALID, "an extension entry name starts with \"x-\"");
@@ -826,6 +840,26 @@ void ProjectEditor::set_extension(const std::string &name, const ByteSpan &data)
         return;
     }
     extensions_[name].assign(data.data, data.data + data.len);
+}
+
+void ProjectEditor::set_compute(const ByteSpan &data) {
+    if (data.data == nullptr) {
+        has_compute_ = false;
+        compute_ = Blob();
+        return;
+    }
+    // Well-formed JSON is the only rule here: the caller validated the content with jobs::validate.
+    try {
+        json::Document doc;
+        json::parse_document(reinterpret_cast<const char *>(data.data), data.len, doc, kComputeName);
+    } catch (const FormatError &e) {
+        if (e.has_issue())
+            throw FormatError(LOOMORA_ERR_INVALID, e.issue());
+        throw FormatError(LOOMORA_ERR_INVALID, e.what());
+    }
+    compute_ = Blob();
+    compute_.bytes.assign(data.data, data.data + data.len);
+    has_compute_ = true;
 }
 
 // ---- replace ---------------------------------------------------------------------------------------
@@ -865,9 +899,12 @@ void ProjectEditor::replace_frame_json(std::uint32_t id, const std::string &json
         invalid_item("edit.immutable", entry, kItemFrame, id,
                      "the kind of a frame cannot change: remove the frame and add another");
     // What the editor owns of the mesh description stays; the optional description (watertight,
-    // manifold, source, construction) is the caller's when it is given.
+    // manifold, source, construction) is the caller's when it is given. A description given for a frame
+    // without a mesh is refused: frame_set_mesh gives the mesh.
     const model::MeshInfo extras = nf.mesh;
     const bool given = nf.has_mesh;
+    if (given && !old.has_mesh)
+        invalid_item("schema.value", entry, kItemFrame, id, "the frame has no mesh yet: use frame_set_mesh");
     nf.has_mesh = old.has_mesh;
     nf.mesh = old.mesh;
     if (given && old.has_mesh) {
@@ -1096,18 +1133,24 @@ void ProjectEditor::replace_thumbnail(int kind, std::uint32_t id, const ByteSpan
     if (kind != LOOMORA_KIND_IMAGE && kind != LOOMORA_KIND_RESULT)
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, "only an image or a result has a thumbnail");
     Blob *blob = nullptr;
+    model::EntryRef *ref = nullptr; // the thumbnail member of the item JSON
+    bool *json_kept = nullptr;
     std::string entry;
     if (kind == LOOMORA_KIND_IMAGE) {
         std::map<std::uint32_t, StagedImage>::iterator it = images_.find(id);
         if (it == images_.end())
             not_found("image " + dec(id) + " does not exist");
         blob = &it->second.thumbnail;
+        ref = &it->second.image.thumbnail;
+        json_kept = &it->second.json_kept;
         entry = image_entry(id);
     } else {
         std::map<std::uint32_t, StagedResult>::iterator it = results_.find(id);
         if (it == results_.end())
             not_found("result " + dec(id) + " does not exist");
         blob = &it->second.thumbnail;
+        ref = &it->second.result.thumbnail;
+        json_kept = &it->second.json_kept;
         entry = result_entry(id);
     }
     std::vector<std::uint8_t> fresh = clean_thumbnail(png, static_cast<ItemKind>(kind), id, entry);
@@ -1115,6 +1158,12 @@ void ProjectEditor::replace_thumbnail(int kind, std::uint32_t id, const ByteSpan
         return;
     blob->bytes = std::move(fresh);
     blob->from_archive.clear();
+    // The format and the size the JSON declared described the old picture.
+    if (!ref->format.empty() || ref->size >= 0) {
+        ref->format.clear();
+        ref->size = -1;
+        *json_kept = false;
+    }
 }
 
 // ---- remove, order ---------------------------------------------------------------------------------

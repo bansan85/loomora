@@ -50,6 +50,7 @@ public sealed partial class ProjectPage : Page
         RefreshRecents();
         ProjectState.Changed += ProjectState_Changed;
         Session.ReportChanged += Session_ReportChanged;
+        ResultRowSource.MenuClosed += ResultMenu_Closed;
         RefreshProjectState();
         ShowReport();
         Notice.WireAll(this);
@@ -60,15 +61,18 @@ public sealed partial class ProjectPage : Page
         RefreshProjectState();
     }
 
+    // The number of items of a kind in the open project; 0 when there is none.
+    private int ItemCount(int kind) => Session.HasProject ? Session.Items(kind).Count : 0;
+
     // Shows the title and the counts in the summary, the unsaved changes notice while the project is dirty,
     // and the state of the controls: the title and Save are disabled for a light (read-only) project, and
     // Save also when there is nothing to save, each with the reason as help text.
     private void RefreshProjectState()
     {
-        SummaryText.Text = "Project \"" + ProjectState.Title + "\" holds " + Count(SampleData.Images.Count, "image") + ", "
-            + Count(SampleData.SupportRows.Count, "support") + ", " + Count(SampleData.LayoutRows.Count, "nail layout")
-            + ", " + Count(SampleData.Spools.Count, "spool") + " and "
-            + Count(Session.HasProject ? Session.Items(Native.KindResult).Count : 0, "result") + ".";
+        SummaryText.Text = "Project \"" + ProjectState.Title + "\" holds " + Count(ItemCount(Native.KindImage), "image") + ", "
+            + Count(ItemCount(Native.KindFrame), "support") + ", " + Count(ItemCount(Native.KindLayout), "nail layout")
+            + ", " + Count(ItemCount(Native.KindSpool), "spool") + " and "
+            + Count(ItemCount(Native.KindResult), "result") + ".";
         UnsavedBar.IsOpen = ProjectState.IsDirty;
         if (Session.IsDirty)
             SavedBar.IsOpen = false;
@@ -130,14 +134,43 @@ public sealed partial class ProjectPage : Page
 
     // The results of the project in a list: thumbnail, name and facts, and the menu that renames or deletes each one
     // (the rows are read-only for a light project and for a result on a 3D frame). Only the latest call is shown.
+    // The list is replaced only when what the rows show has changed (the key of ResultRowSource.KeyOf), never while
+    // the menu of one of its rows is open, and a load of rows that are already being loaded is not started again.
     private int _resultsGeneration;
+    private string? _resultsKey;
+    private bool _resultsDeferred;
 
     private async void RefreshResults()
     {
+        if (ResultRowSource.IsMenuOpen)
+        {
+            _resultsDeferred = true;
+            return;
+        }
+        _resultsDeferred = false;
+        IReadOnlyList<ResultRecord> records = ResultItems.Read(Session);
+        string key = ResultRowSource.KeyOf(Session, records);
+        if (key == _resultsKey)
+            return;
+        _resultsKey = key;
         int generation = ++_resultsGeneration;
-        List<ResultRow> rows = await ResultRowSource.LoadAsync(Session, "project", forWorkshop: false);
-        if (generation == _resultsGeneration)
-            ResultsList.ItemsSource = rows;
+        List<ResultRow> rows = await ResultRowSource.LoadAsync(Session, "project", forWorkshop: false, records);
+        if (generation != _resultsGeneration)
+            return;
+        if (ResultRowSource.IsMenuOpen)
+        {
+            // A menu opened while the rows were loading: the list stays as it is and is rebuilt once the menu closed.
+            _resultsKey = null;
+            _resultsDeferred = true;
+            return;
+        }
+        ResultsList.ItemsSource = rows;
+    }
+
+    private void ResultMenu_Closed(object? sender, EventArgs e)
+    {
+        if (_resultsDeferred)
+            RefreshResults();
     }
 
     private void ResultActions_Click(object sender, RoutedEventArgs e)
@@ -164,21 +197,31 @@ public sealed partial class ProjectPage : Page
             }
             _checkedResults.IntersectWith(ids);
             _rowIds = ids.ToList();
+            HashSet<uint> on3D = ResultChoices.Of(Session).Where(choice => choice.Is3D).Select(choice => choice.Id).ToHashSet();
+            _checkedResults.ExceptWith(on3D);
             ResultRows.Children.Clear();
             foreach (uint id in _rowIds)
-                ResultRows.Children.Add(MakeResultRow(id));
+                ResultRows.Children.Add(MakeResultRow(id, on3D.Contains(id)));
         }
         ResultRows.Visibility = _selectedOnly && _rowIds.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         NoResultsText.Visibility = _selectedOnly && _rowIds.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private CheckBox MakeResultRow(uint id)
+    // A result on a 3D frame is listed disabled and unchecked, "3D, planned" (FR-013): it is not offered to a subset
+    // export. It still goes with All results, unchanged.
+    private CheckBox MakeResultRow(uint id, bool is3D)
     {
         string label = "Result " + id;
         long lines = Session.ReaderHandle == 0 ? -1 : Native.ResultStepCount(Session.ReaderHandle, id);
         string content = lines < 0 ? label : label + ": " + Count((int)Math.Min(lines, int.MaxValue), "line");
         var box = new CheckBox { Content = content, IsChecked = _checkedResults.Contains(id) };
         AutomationProperties.SetName(box, "Include " + label);
+        if (is3D)
+        {
+            box.IsEnabled = false;
+            box.IsChecked = false;
+            AutomationProperties.SetHelpText(box, "3D, planned. " + (Unavailable.Find("support.3d")?.Reason ?? string.Empty));
+        }
         AutomationProperties.SetAutomationId(box, "project.result" + id + "-check");
         box.Checked += (sender, e) => _checkedResults.Add(id);
         box.Unchecked += (sender, e) => _checkedResults.Remove(id);

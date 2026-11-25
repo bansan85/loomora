@@ -257,21 +257,34 @@ LOOMORA_API int32_t loomora_editor_frame_set_mesh(loomora_editor *e, uint32_t fr
 LOOMORA_API int32_t loomora_editor_frame_set_attached_source(loomora_editor *e, uint32_t frame, const char *name,
                                                              const uint8_t *data, size_t len);
 
-/* An extension entry of the archive: `name` is "x-<namespace>/<path>" (for example "x-loomora/jobs.json"), a
-   valid archive entry name; anything else is refused with LOOMORA_ERR_INVALID. Sets the entry (replacing one
+/* A third-party extension entry of the archive: `name` is "x-<namespace>/<path>" (for example "x-acme/notes.txt"), a
+   valid archive entry name; anything else is refused with LOOMORA_ERR_INVALID, and so is the reserved namespace
+   "x-loomora/" (ADR 0029: compute.json is set with loomora_editor_set_compute). Sets the entry (replacing one
    of the same name, including one kept from the opened file), or removes it when data is NULL (len must be
    0; removing an absent entry is not an error). The entry is kept and copied by every save and by a full
    export, and dropped from a light export. Never has dependents: no result is removed. */
 LOOMORA_API int32_t loomora_editor_set_extension(loomora_editor *e, const char *name, const uint8_t *data,
                                                  size_t len);
 
-/* Validates and normalises the text of x-loomora/jobs.json (the compute parameters; ADR 0025) against the items
+/* The compute parameters of the project, the official entry compute.json at the root of the archive (ADR 0029; the
+   content and its rules are those of loomora_jobs_validate). `data` is UTF-8 JSON text that must be well-formed JSON
+   (an empty text is not): anything else is refused with LOOMORA_ERR_INVALID. The caller validates the content with
+   loomora_jobs_validate first. Sets the entry (replacing one kept from the opened file), or removes it when data is
+   NULL (len must be 0; removing an absent entry is not an error). A project without the entry has no compute
+   parameters (the page defaults apply). The entry is kept and copied by every save and by a light or a full export.
+   Never has dependents: no result is removed. */
+LOOMORA_API int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t *data, size_t len);
+
+/* Validates and normalises the text of compute.json (the compute parameters; ADR 0025) against the items
    of `e` (read only: nothing is staged, use loomora_editor_set_extension to store the result). `json` is a
    NUL-terminated UTF-8 JSON object. Variable-size result: returns the length of the normalised JSON (compact,
    members in their input order, unknown members kept) and writes it to buf only when cap is at least that length
-   (no NUL is written), or returns a negative LOOMORA_ERR_*. A frame, layout or image id that names no item of
-   `e` is pruned (a layouts or images entry removed; the whole compute_nails object when one of its ids is
-   dangling) and each pruning is a warning of *report (code "jobs.pruned", with the item kind and id). Nothing is
+   (no NUL is written), or returns a negative LOOMORA_ERR_*. A frame, layout, image or spool id that names no item of
+   `e` is pruned: a layouts or images entry is removed, the whole compute_nails object is removed when one of its ids
+   is dangling, a frame, layout or image of compute_path is removed, and an entry of the spools of compute_path is
+   removed from the array (the others keep their order). Each pruning is a warning of *report (code "jobs.pruned",
+   with the item kind and id); the pruning is done by this call, not when the entry is stored, and
+   compute_path.start_nail is never pruned. Nothing is
    clamped or repaired: a syntax error, a value that is not finite, of the wrong type, out of range or not in a
    closed list, a missing required member, or a placement that does not match its edge, density or mesh object is
    refused with LOOMORA_ERR_INVALID_ITEM, and the message of the error issue of *report names the field (for

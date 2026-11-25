@@ -74,12 +74,12 @@ git submodule update --init third_party/catch2 third_party/zlib third_party/rapi
 
 ## Build and run
 
-`python tools/verify.py quick` (Windows host or WSL) builds what exists on the machine, runs ctest, the 15 reference vectors through each UI built there and the record checks. The quickstart has seven scenarios; the [build guide](docs/building/README.md) has the exact commands of each, the prerequisites and the environment variables.
+`python tools/verify.py quick` (Windows host or WSL) is a global sanity check of a few seconds to about a minute (`build`, `format-files`, `run-vectors-legacy`, `ui-project`, `ui-logic`, `field-matrix`), not the functional proof: for a change, `python tools/verify.py --changed` runs the checks that match the changed files. The quickstart has seven scenarios; the [build guide](docs/building/README.md) has the exact commands of each, the prerequisites and the environment variables.
 
 | Scenario | What | Entry point |
 |---|---|---|
 | 0 | spikes | status in `docs/implementation/validation/spikes.json`, procedures in `docs/implementation/validation/procedures/` |
-| 1 | backend and vectors | `python3 tools/check_std.py`, then CMake and ctest (or `verify.py quick`) |
+| 1 | backend and vectors | `python3 tools/check_std.py`, then CMake and ctest (or `verify.py ctest`) |
 | 2 | Legacy UI of a platform | `python3 tools/build.py <windows\|linux\|android> legacy`, then `python tools/run_vectors.py <platform-id> legacy` |
 | 3 | Modern UI of a platform | `python3 tools/build.py <windows\|linux\|android> modern`, then `python tools/run_vectors.py <platform-id> modern` |
 | 4 | Web, two paths | `python3 tools/build.py web legacy` and `web modern`, vectors under node or in Chrome |

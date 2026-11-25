@@ -11,10 +11,6 @@
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project"
-                     AutomationProperties.AutomationId="network.sample-data-notice" />
-
             <RadioButtons x:Name="LocationRadios" Header="Computation runs on" SelectedIndex="0"
                           AutomationProperties.Name="Computation location"
                           AutomationProperties.AutomationId="network.location-group">
@@ -41,7 +37,7 @@
                             AutomationProperties.Name="Disconnect"
                             AutomationProperties.AutomationId="network.disconnect-button" />
                 </StackPanel>
-                <TextBlock Text="Not connected in this prototype." Style="{StaticResource Hint}" />
+                <TextBlock x:Name="RemoteReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap" />
 
                 <ToggleSwitch x:Name="TlsToggle" Header="Encryption (TLS)" IsOn="False" IsEnabled="False"
                               OnContent="On" OffContent="Off"

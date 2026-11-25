@@ -15,6 +15,8 @@
 namespace loomora {
 namespace format {
 
+const char *const kComputeName = "compute.json";
+
 namespace {
 
 const std::uint64_t kManifestMaxBytes = 256ull * 1024 * 1024;
@@ -101,6 +103,8 @@ EntryClass classify_entry(const std::string &name) {
             c.role = kRoleManifest;
         else if (name == "spools.json")
             c.role = kRoleSpools;
+        else if (name == kComputeName)
+            c.role = kRoleCompute;
     } else if (p.size() == 3 && p[0] == "frames" && parse_id(p[1], c.id)) {
         if (p[2] == "frame.json")
             c.role = kRoleFrameJson;
@@ -670,6 +674,14 @@ void ReaderPass::check_manifest_fields() {
         error("manifest.value", e, "created_at must be an ISO 8601 UTC time");
     if (!model::is_iso8601_utc(m.modified_at))
         error("manifest.value", e, "modified_at must be an ISO 8601 UTC time");
+    {
+        const std::uint64_t nexts[5] = {m.next_id.frame, m.next_id.layout, m.next_id.image, m.next_id.spool,
+                                        m.next_id.result};
+        const char *const kinds[5] = {"frame", "layout", "image", "spool", "result"};
+        for (int k = 0; k < 5; ++k)
+            if (nexts[k] < model::kNextIdMin || nexts[k] > model::kNextIdMax)
+                error("manifest.next_id", e, "next_id." + std::string(kinds[k]) + " must be from 1 to 4294967296");
+    }
     if ((m.profile == model::kProfileLight) == m.editable)
         error("manifest.profile", e, "editable must be false for a light project and true for a full one");
     {
@@ -748,13 +760,14 @@ namespace {
 struct NullHandler : rapidjson::BaseReaderHandler<rapidjson::UTF8<>, NullHandler> {};
 } // namespace
 
-// settings.json is a free JSON object, but section 4 still rejects bad syntax, depth over 64 and non-finite numbers in every JSON entry.
+// settings.json and compute.json are free JSON objects, but section 4 still rejects bad syntax, depth over 64 and non-finite
+// numbers in every JSON entry. compute.json is not an item: its content is validated by the caller (jobs::validate).
 void ReaderPass::check_free_json() {
     const std::vector<ZipEntry> &entries = r.zip_.entries();
     for (std::size_t i = 0; i < entries.size(); ++i) {
         const ZipEntry &e = entries[i];
         const EntryClass c = classify_entry(e.name);
-        if (c.role != kRoleSettings || bad.count(e.name) != 0)
+        if ((c.role != kRoleSettings && c.role != kRoleCompute) || bad.count(e.name) != 0)
             continue;
         try {
             std::unique_ptr<ZipEntryStream> s = r.zip_.open_entry(e, nullptr);
@@ -762,7 +775,8 @@ void ReaderPass::check_free_json() {
             NullHandler h;
             json::parse_sax(br, h, e.name);
         } catch (const FormatError &ex) {
-            if (!recover(ex, "schema.syntax", e.name, kItemResult, c.id))
+            const bool setting = c.role == kRoleSettings;
+            if (!recover(ex, "schema.syntax", e.name, setting ? kItemResult : kItemNone, setting ? c.id : 0))
                 throw;
             complete = false;
         }
@@ -1032,7 +1046,7 @@ void ReaderPass::check_content() {
         const char *name;
         const std::vector<std::uint32_t> *order;
         std::uint64_t count;
-        std::uint32_t next;
+        std::uint64_t next;
         std::vector<std::uint32_t> found;
     };
     Row rows[5];
@@ -1041,7 +1055,7 @@ void ReaderPass::check_content() {
                                                    &m.order.spools, &m.order.results};
     const std::uint64_t counts[5] = {m.counts.frames, m.counts.layouts, m.counts.images, m.counts.spools,
                                      m.counts.results};
-    const std::uint32_t nexts[5] = {m.next_id.frame, m.next_id.layout, m.next_id.image, m.next_id.spool,
+    const std::uint64_t nexts[5] = {m.next_id.frame, m.next_id.layout, m.next_id.image, m.next_id.spool,
                                     m.next_id.result};
     for (int k = 0; k < 5; ++k) {
         rows[k].name = names[k];

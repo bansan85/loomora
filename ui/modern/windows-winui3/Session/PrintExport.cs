@@ -4,7 +4,7 @@
 // The backend makes the bytes (loomora_export_pdf_template, loomora_nails_export); this file calls it on a worker
 // thread, with progress and Cancel through the session operation (ProjectSession.BeginOperation), and writes the
 // bytes to a partial file that replaces the destination only when everything worked.
-// Source: specs/004-winui3-functional-ui/contracts/ui-session.md, research.md D7, core/include/loomora_export.h,
+// Source: docs/implementation/specs/004-winui3-functional-ui/contracts/ui-session.md, research.md D7, core/include/loomora_export.h,
 // core/include/loomora_nails.h.
 using System;
 using System.Collections.Generic;

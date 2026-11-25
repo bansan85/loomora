@@ -1,5 +1,5 @@
 // What the editor holds and the reader does not show yet. The reader shows the file as it was last opened or
-// saved; an extension entry (x-loomora/jobs.json) set through the editor cannot be read back from it, so the
+// saved; an entry set through the editor (compute.json) cannot be read back from it, so the
 // session keeps the staged bytes until the next save or until the handles are replaced. HandleGeneration
 // changes at the same moments, so a page that caches something read from the editor can tell that the cache
 // no longer matches (a new, opened or saved project).
@@ -13,6 +13,8 @@ internal sealed partial class ProjectSession
 {
     private readonly Dictionary<string, byte[]?> stagedEntries = new Dictionary<string, byte[]?>();
     private int handleGeneration;
+    // The official archive entry of the compute parameters (ADR 0029).
+    private const string ComputeEntryName = "compute.json";
 
     // Changes whenever the reader or the editor is replaced (New, Open, Close, a successful Save).
     public int HandleGeneration => handleGeneration;
@@ -32,16 +34,33 @@ internal sealed partial class ProjectSession
         return ExtensionBackend.ReadEntry(reader, name);
     }
 
-    // Sets (or, with null, removes) an extension entry through the editor; the project becomes Dirty.
-    public async Task<SessionResult> SetEntryAsync(string name, byte[]? data)
+    // ReadEntry with the read of the reader on a worker thread (under ReaderLock, which a reader close also takes),
+    // so that a large entry never blocks the UI thread. A staged value is returned at once. Null when the reader
+    // was replaced or closed meanwhile.
+    public Task<byte[]?> ReadEntryAsync(string name)
     {
-        SessionResult result = await EditAsync(handle => ExtensionBackend.SetEntry(handle, name, data));
+        if (stagedEntries.TryGetValue(name, out byte[]? staged))
+            return Task.FromResult(staged);
+        nint handle = reader;
+        if (handle == 0)
+            return Task.FromResult<byte[]?>(null);
+        return Task.Run(() =>
+        {
+            lock (BlockSources.ReaderLock)
+                return reader == handle ? ExtensionBackend.ReadEntry(handle, name) : null;
+        });
+    }
+
+    // Sets (or, with null, removes) compute.json through the editor; the project becomes Dirty.
+    public async Task<SessionResult> SetComputeAsync(byte[]? data)
+    {
+        SessionResult result = await EditAsync(handle => ExtensionBackend.SetCompute(handle, data));
         if (result.Succeeded)
-            stagedEntries[name] = data;
+            stagedEntries[ComputeEntryName] = data;
         return result;
     }
 
-    // Checks the text of x-loomora/jobs.json against the items of the editor (loomora_jobs_validate) without
+    // Checks the text of compute.json against the items of the editor (loomora_jobs_validate) without
     // staging anything. On success Normalised is the text to store; on a refusal Message names the field.
     public async Task<JobsCheck> CheckJobsAsync(string json)
     {
@@ -74,13 +93,13 @@ internal static unsafe class ExtensionBackend
         }
     }
 
-    internal static int SetEntry(nint editor, string name, byte[]? data)
+    internal static int SetCompute(nint editor, byte[]? data)
     {
         if (data == null)
-            return Native.EditorSetExtension(editor, name, null, 0);
+            return Native.EditorSetCompute(editor, null, 0);
         // A zero length array has no address to pin: an empty entry is stored through a one byte array.
         fixed (byte* pointer = data.Length > 0 ? data : new byte[1])
-            return Native.EditorSetExtension(editor, name, pointer, (nuint)data.Length);
+            return Native.EditorSetCompute(editor, pointer, (nuint)data.Length);
     }
 
     internal static JobsCheck ValidateJobs(nint editor, string json)

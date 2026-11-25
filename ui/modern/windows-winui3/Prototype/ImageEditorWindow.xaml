@@ -111,10 +111,12 @@
                             </VisualStateManager.VisualStateGroups>
                             <Button x:Name="RotateLeftButton" Content="Rotate left" HorizontalAlignment="Stretch"
                                     Margin="0,0,8,8" Click="RotateLeft_Click"
-                                    AutomationProperties.Name="Rotate left" />
+                                    AutomationProperties.Name="Rotate left"
+                                    AutomationProperties.AutomationId="imgedit.rotate-left-button" />
                             <Button x:Name="RotateRightButton" Content="Rotate right" Grid.Column="1" HorizontalAlignment="Stretch"
                                     Margin="0,0,0,8" Click="RotateRight_Click"
-                                    AutomationProperties.Name="Rotate right" />
+                                    AutomationProperties.Name="Rotate right"
+                                    AutomationProperties.AutomationId="imgedit.rotate-right-button" />
                             <ToggleButton x:Name="FlipHorizontalToggle" Content="Mirror horizontal" Grid.Row="1"
                                           HorizontalAlignment="Stretch" Margin="0,0,8,0" Click="Flip_Click"
                                           AutomationProperties.Name="Mirror horizontal" />
@@ -183,9 +185,11 @@
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
             <Grid>
                 <Button Content="Cancel" HorizontalAlignment="Left" Click="Cancel_Click"
-                        AutomationProperties.Name="Cancel" />
+                        AutomationProperties.Name="Cancel"
+                        AutomationProperties.AutomationId="imgedit.cancel-button" />
                 <Button x:Name="PrimaryButton" Style="{StaticResource AccentButtonStyle}"
-                        HorizontalAlignment="Right" Click="Primary_Click" />
+                        HorizontalAlignment="Right" Click="Primary_Click"
+                        AutomationProperties.AutomationId="imgedit.confirm-button" />
             </Grid>
         </Border>
     </Grid>

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Field matrix of the `.loomora` format for the round-trip tests (spec 004, T009).
 
-Generates, from the JSON schemas of spec 002, the "Field matrix" of specs/004-winui3-functional-ui/
+Generates, from the JSON schemas of spec 002, the "Field matrix" of docs/implementation/specs/004-winui3-functional-ui/
 data-model.md: one project description in which every kind (project, frame, layout, nail, image, spool,
 result, jobs, unknown `x-` entry) and every field of the schemas takes a typical value, the smallest and
 the largest allowed value, an empty or absent value when it is optional, and, for free text, a value with a
@@ -52,6 +52,12 @@ sequence.bin, thumb.png, settings.json) are compared with the matrix as strictly
 any other result in the file is reported as unexpected. The steps of a result are its sequence.bin: there is no
 separate kind for them. An identifier that is not a result of the matrix exits with status 2.
 
+--variant ui-images (with --kind images only) is not a variant of the matrix: it compares the image.name, image.width_px
+and image.height_px of every images/<id>/image.json with the images.expected member of the values file (--values), the
+pictures the Images part of roundtrip-matrix imports (the EXIF picture, then one per name variant, 16 x 32 px upright,
+in the order of the identifiers), because the images of the matrix each have their own size and mode. A failure names
+the entry and the field (images/2/image.json: image.name: expected ..., got ...).
+
 --check reads the archive with zipfile, json and hashlib only. A failure names the entry and `kind.field`
 (array positions as [i]); the sizes of the entries a JSON member points to (`source.size`, `thumbnail.size`)
 are compared with the size of the entry in the archive, and the `entries` of the manifest with the content
@@ -68,6 +74,7 @@ import base64
 import copy
 import fnmatch
 import hashlib
+import io
 import json
 import math
 import os
@@ -121,9 +128,11 @@ WEBP_1X1 = base64.b64decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
 # Schema keywords the walker understands: a schema using another one makes the generator fail, so the
 # matrix is reviewed when the contract gains a new kind of constraint.
 KNOWN_KEYWORDS = set(["$schema", "title", "type", "enum", "const", "pattern", "minimum", "maximum",
-                      "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "minItems", "maxItems",
+                      "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "maxBytes", "minItems", "maxItems",
                       "uniqueItems", "required", "properties", "items", "additionalProperties", "propertyNames",
-                      "allOf", "if", "then", "not", "definitions", "oneOf", "$ref"])
+                      "allOf", "if", "then", "not", "definitions", "oneOf", "$ref", "description"])
+# "description" is an annotation: it documents a rule (for example the byte limits of ADR 0030) and adds
+# no value to the matrix.
 
 _DERIVED = "derived from the content"
 _FIXED = "fixed by the format version (1.0)"
@@ -153,10 +162,35 @@ CONTEXT_ENUM = {"image.target.format": ["png"], "image.thumbnail.format": ["png"
 # Fields that cannot take a value at all.
 NEVER_SET = {"result.settings.format": "settings.json is a JSON entry, not an image"}
 
-# Compute parameters of `x-loomora/jobs.json` (spec 004 data-model.md). The data model fixes the member
-# names; the ranges and the token lists below are the ones frozen by ADR 0025 (the jobs.json schema, practical
-# maxima: gamma 3, blur 10, line_count 100000), and `edge`, `density` and `mesh` are free objects there.
-_TOKEN = {"type": "string", "pattern": "^[a-z0-9_-]+$"}
+# Compute parameters of `compute.json` (ADR 0029, which replaces `x-loomora/jobs.json`; spec 004 data-model.md; ADR 0025, ADR 0026 and ADR 0028). The member
+# names are those of the data model; the ranges and the closed token lists are those of ADR 0025 and ADR 0026 (practical
+# maxima: gamma 3, blur 10, line_count 100000). A token is a closed enumeration: a value outside its list is refused by
+# the backend, so the matrix holds the values of the lists only. The members of an adjustments object are all optional
+# (ADR 0025: an absent member takes its default). An object named like a token (or like the placement) is required for
+# that value and refused for every other one (_present_for). A rule between two members is an allOf of if/then, which
+# validate() reads; a refused member is written as {"not": {}}.
+
+
+def _name():
+    """A name of 1 to 256 bytes of UTF-8 (ADR 0028, the name limit of spec 002)."""
+    return {"type": "string", "minLength": 1, "maxBytes": 256}
+
+
+def _present_for(field, value, member):
+    """The rules of an object named like a token of `field`: `member` is required when `field` is `value`, and refused
+    for any other value (ADR 0025 decision 6, ADR 0026 point 4, ADR 0028 point 2)."""
+    yes = {"properties": {field: {"const": value}}, "required": [field]}
+    other = {"properties": {field: {"not": {"const": value}}}, "required": [field]}
+    return [{"if": yes, "then": {"required": [member]}},
+            {"if": other, "then": {"properties": {member: {"not": {}}}}}]
+
+
+# The interior target needs a placement that uses it: density or mesh (ADR 0028 point 1).
+_INTERIOR_PLACEMENT = {
+    "if": {"properties": {"targets": {"properties": {"interior": {"const": True}}, "additionalProperties": {}}},
+           "required": ["targets"]},
+    "then": {"properties": {"placement": {"enum": ["density", "mesh"]}}}}
+
 JOBS_SCHEMA = {
     "type": "object", "required": ["version"],
     "properties": {
@@ -173,8 +207,6 @@ JOBS_SCHEMA = {
                        "type": "object", "required": ["adjustments"],
                        "properties": {"adjustments": {
                            "type": "object",
-                           "required": ["brightness", "contrast", "gamma", "blur", "threshold", "grayscale",
-                                        "invert", "invert_mode", "type", "mode"],
                            "properties": {
                                "brightness": {"type": "number", "minimum": -100, "maximum": 100},
                                "contrast": {"type": "number", "minimum": -100, "maximum": 100},
@@ -184,30 +216,69 @@ JOBS_SCHEMA = {
                                "grayscale": {"type": "boolean"},
                                "invert": {"type": "boolean"},
                                "invert_mode": {"enum": ["auto", "manual"]},
-                               "type": _TOKEN,
-                               "mode": _TOKEN}}}}},
+                               "type": {"enum": ["solid_shapes", "photograph"]},
+                               "mode": {"enum": ["gray", "color"]}}}}}},
         "compute_nails": {
-            "type": "object", "required": ["frame", "layout", "image", "placement"],
+            "type": "object", "required": ["frame", "layout", "image", "placement", "targets", "computed_name"],
             "properties": {
                 "frame": {"type": "integer", "minimum": 0, "maximum": U32},
                 "layout": {"type": "integer", "minimum": 0, "maximum": U32},
                 "image": {"type": "integer", "minimum": 0, "maximum": U32},
-                "placement": _TOKEN,
-                "edge": {"type": "object"}, "density": {"type": "object"}, "mesh": {"type": "object"}}},
+                "placement": {"enum": ["outline", "edge", "density", "mesh"]},
+                "targets": {"type": "object", "required": ["outer", "exclusions", "interior"],
+                            "properties": {"outer": {"type": "boolean"}, "exclusions": {"type": "boolean"},
+                                           "interior": {"type": "boolean"}}},
+                "computed_name": _name(),
+                "edge": {"type": "object"}, "density": {"type": "object"}, "mesh": {"type": "object"}},
+            "allOf": ([_INTERIOR_PLACEMENT] + _present_for("placement", "edge", "edge")
+                      + _present_for("placement", "density", "density")
+                      + _present_for("placement", "mesh", "mesh"))},
         "compute_path": {
             "type": "object",
-            "required": ["mode", "fill_pattern", "nail_count", "line_count", "transparency",
-                         "string_diameter_mm", "contrast", "resolution", "engine", "strategy"],
+            "required": ["mode", "algorithm", "fill_pattern", "max_length_m", "error_threshold_pct", "start_nail",
+                         "line_count", "transparency", "string_diameter_mm", "contrast", "resolution", "engine",
+                         "strategy", "seed", "compare_strategies"],
             "properties": {
-                "mode": _TOKEN, "fill_pattern": _TOKEN,
-                "nail_count": {"type": "integer", "minimum": 3, "maximum": 100000},
+                "mode": {"enum": ["photo", "vector"]},
+                "algorithm": {"enum": ["greedy", "least_squares", "metaheuristic"]},
+                "fill_pattern": {"enum": ["none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path"]},
+                "hatching": {"type": "object", "required": ["angle_deg", "step_mm"],
+                             "properties": {"angle_deg": {"type": "number", "minimum": 0, "maximum": 180},
+                                            "step_mm": {"type": "number", "minimum": 1, "maximum": 100}}},
+                "polygonal_patterns": {"type": "object", "required": ["shape", "cell_size_mm"],
+                                       "properties": {"shape": {"enum": ["squares", "diamonds", "honeycomb"]},
+                                                      "cell_size_mm": {"type": "number", "minimum": 1,
+                                                                       "maximum": 100}}},
+                "least_squares": {"type": "object", "required": ["regularisation_lambda", "non_negative"],
+                                  "properties": {"regularisation_lambda": {"type": "number", "minimum": 0,
+                                                                           "maximum": 1000},
+                                                 "non_negative": {"type": "boolean"}}},
+                "metaheuristic": {"type": "object", "required": ["variant", "iterations"],
+                                  "properties": {"variant": {"enum": ["genetic_algorithm", "simulated_annealing"]},
+                                                 "iterations": {"type": "integer", "minimum": 1,
+                                                                "maximum": 1000000}}},
+                "max_length_m": {"type": "number", "exclusiveMinimum": 0, "maximum": 100000},
+                "error_threshold_pct": {"type": "number", "minimum": 0, "maximum": 100},
+                "start_nail": {"type": ["integer", "null"], "minimum": 0, "maximum": U32},
                 "line_count": {"type": "integer", "minimum": 1, "maximum": 100000},
                 "transparency": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
                 "string_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
                 "contrast": {"type": "number", "minimum": -100, "maximum": 100},
-                "resolution": _TOKEN,
+                "resolution": {"enum": ["standard", "high_quality", "low_memory"]},
                 "engine": {"enum": ["auto", "cpu", "gpu"]},
-                "strategy": {"enum": ["sequential", "interleaved"]}}}}}
+                "strategy": {"enum": ["sequential", "interleaved"]},
+                "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+                "compare_strategies": {"type": "boolean"},
+                "frame": {"type": "integer", "minimum": 0, "maximum": U32},
+                "layout": {"type": "integer", "minimum": 0, "maximum": U32},
+                "image": {"type": "integer", "minimum": 0, "maximum": U32},
+                "spools": {"type": "array", "uniqueItems": True,
+                           "items": {"type": "integer", "minimum": 0, "maximum": U32}},
+                "result_name": _name()},
+            "allOf": (_present_for("fill_pattern", "hatching", "hatching")
+                      + _present_for("fill_pattern", "polygonal_patterns", "polygonal_patterns")
+                      + _present_for("algorithm", "least_squares", "least_squares")
+                      + _present_for("algorithm", "metaheuristic", "metaheuristic"))}}}
 
 # kind -> (schema file, path inside it); jobs has no schema file in spec 002.
 KIND_SCHEMAS = OrderedDict([
@@ -324,6 +395,10 @@ def iter_fields(node, path=""):
 # ---- validation and coverage recording --------------------------------------------------------------------
 
 def _type_ok(t, v):
+    if isinstance(t, list):
+        return any(_type_ok(one, v) for one in t)
+    if t == "null":
+        return v is None
     if t == "object":
         return isinstance(v, dict)
     if t == "array":
@@ -369,6 +444,8 @@ def validate(node, inst, path, rec, errs, partial=False):
             errs.append("%s: %r does not match %s" % (path, inst, node["pattern"]))
         if "maxLength" in node and len(inst) > node["maxLength"]:
             errs.append("%s: longer than %d" % (path, node["maxLength"]))
+        if "maxBytes" in node and len(inst.encode("utf-8")) > node["maxBytes"]:
+            errs.append("%s: longer than %d bytes" % (path, node["maxBytes"]))
         if "minLength" in node and len(inst) < node["minLength"]:
             errs.append("%s: shorter than %d" % (path, node["minLength"]))
     if isinstance(inst, (int, float)) and not isinstance(inst, bool):
@@ -444,6 +521,14 @@ def value_failures(key, node, vals, lens):
     """The cases a field needs: smallest and largest, both booleans, every enum value, the four text cases."""
     out = []
     t = node.get("type")
+    nullable = 0
+    if isinstance(t, list) and "null" in t:
+        # integer or null (compute_path.start_nail): both a null and the numbers must be set
+        if None not in vals:
+            out.append("%s: null never set" % key)
+        vals = [v for v in vals if v is not None]
+        nullable = 1  # the null is the typical value: the numbers are the smallest and the largest
+        t = [one for one in t if one != "null"][0]
     if "const" in node:
         return out
     if "enum" in node:
@@ -464,7 +549,7 @@ def value_failures(key, node, vals, lens):
             out.append("%s: no value just above the exclusive minimum %r" % (key, node["exclusiveMinimum"]))
         if "exclusiveMaximum" in node and (not nums or nums[-1] < node["exclusiveMaximum"] - EPS - 1e-12):
             out.append("%s: no value just below the exclusive maximum %r" % (key, node["exclusiveMaximum"]))
-        if len(nums) < 3:
+        if len(nums) + nullable < 3:
             out.append("%s: needs a typical, a smallest and a largest value (found %d distinct)" % (key, len(nums)))
     elif t == "string":
         if "pattern" in node:
@@ -479,9 +564,14 @@ def value_failures(key, node, vals, lens):
                 out.append("%s: no combining character" % key)
             if not any(len(v) > 2 and v[0] == u" " and v[-1] == u" " for v in vals):
                 out.append("%s: no text with leading and trailing spaces" % key)
-            want = node.get("maxLength", UNLIMITED_TEXT)
-            if not any(len(v) >= want for v in vals):
-                out.append("%s: longest allowed length (%d) never set" % (key, want))
+            if "maxBytes" in node:
+                want = node["maxBytes"]
+                if not any(len(v.encode("utf-8")) >= want for v in vals):
+                    out.append("%s: longest allowed length (%d bytes) never set" % (key, want))
+            else:
+                want = node.get("maxLength", UNLIMITED_TEXT)
+                if not any(len(v) >= want for v in vals):
+                    out.append("%s: longest allowed length (%d) never set" % (key, want))
     elif t == "array":
         sizes = lens or set()
         lo, hi = node.get("minItems", 0), node.get("maxItems")
@@ -659,6 +749,55 @@ def _ring(cx, cy, rx, ry, n):
             for k in range(n)]
 
 
+def _round6(v):
+    """The rounding the backend shape module applies to every point it stores (core/src/shape/shape.cpp, round6)."""
+    return math.floor(v * 1e6 + 0.5) / 1e6 + 0.0
+
+
+def _fit(points, w, h):
+    """The points scaled into the bounding box w x h centred at the origin, rounded to 6 decimals, as the backend
+    shape module stores them. Written here from the format rules (the polyline is the resolved outline stored in
+    frame.json: the points of the curve fitted to the bounding box), not taken from the backend."""
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
+    minx, miny = min(xs), min(ys)
+    dx, dy = max(xs) - minx, max(ys) - miny
+    return [[num(_round6((x - minx) / dx * w - w / 2.0)), num(_round6((y - miny) / dy * h - h / 2.0))]
+            for x, y in points]
+
+
+def stored_heart(w, h):
+    """The outline of a heart as the application stores it: 192 points of the curve x = 16 sin^3 t,
+    y = 13 cos t - 5 cos 2t - 2 cos 3t - cos 4t (y flipped, the y axis points down), the parameters shape, width_mm
+    and height_mm."""
+    pts = []
+    for k in range(192):
+        t = 2 * math.pi * k / 192
+        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        pts.append((16 * math.sin(t) ** 3, -y))
+    out = OrderedDict([("type", "heart")])
+    out["params"] = OrderedDict([("shape", "heart"), ("width_mm", w), ("height_mm", h)])
+    out["polyline"] = _fit(pts, w, h)
+    return out
+
+
+def stored_star(points, inner_percent, w, h):
+    """The outline of a star as the application stores it: a regular star (the side of its square box is the
+    smaller of w and h) of `points` points whose inner radius is `inner_percent` % of the outer one, 2 x `points`
+    vertices starting at the top, fitted to the box; the parameters shape, width_mm, height_mm, points and
+    inner_percent (no outer or inner diameter)."""
+    side = min(w, h)
+    pts = []
+    for k in range(2 * points):
+        r = 1.0 if k % 2 == 0 else inner_percent / 100.0
+        t = -math.pi / 2 + k * math.pi / points
+        pts.append((r * math.cos(t), r * math.sin(t)))
+    out = OrderedDict([("type", "star")])
+    out["params"] = OrderedDict([("shape", "star"), ("width_mm", w), ("height_mm", h), ("points", points),
+                                 ("inner_percent", inner_percent)])
+    out["polyline"] = _fit(pts, side, side)
+    return out
+
+
 def shape(kind, w, h, cx=0, cy=0, n=16, with_params=True):
     """{"type", "params", "polyline"} of a shape of bounding box w x h centred at (cx, cy)."""
     if kind == "circle":
@@ -799,7 +938,12 @@ def build_model():
             f["kind"] = "2d"
             f["dimensions"] = OrderedDict([("width_mm", w), ("height_mm", h)])
             f["background"] = bg
-            f["outline"] = shape(kind, w, h, n=72 if case == "max" else 16)
+            if kind == "heart":
+                f["outline"] = stored_heart(w, h)
+            elif kind == "star":
+                f["outline"] = stored_star(5, 40, w, h)
+            else:
+                f["outline"] = shape(kind, w, h, n=72 if case == "max" else 16)
             if case == "typical":
                 f["exclusions"] = [shape("circle", 80, 80, 100, 100)]
             elif case == "max":
@@ -834,8 +978,9 @@ def build_model():
                                     ("source", OrderedDict([("name", u"model.stl"), ("sha256", sha256(stl))])),
                                     ("attached_source", "frames/%d/mesh-source.stl" % fid[case])])
             elif tc == "min":
-                mesh_full = mesh_light = mesh_bin([], [])
-                mesh = OrderedDict([("vertices", 0), ("triangles", 0), ("watertight", False), ("manifold", False),
+                # the smallest mesh the rules allow (ADR 0030): 3 vertices and 1 triangle
+                mesh_full = mesh_light = mesh_bin([(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)], [(0, 1, 2)])
+                mesh = OrderedDict([("vertices", 3), ("triangles", 1), ("watertight", False), ("manifold", False),
                                     ("has_uvs", False), ("has_normals", False),
                                     ("source", OrderedDict([("name", u""), ("sha256", sha256(b""))]))])
             elif tc == "max":
@@ -853,7 +998,7 @@ def build_model():
                 mesh_full = mesh_light = mesh_bin(tet_v, tet_t, tet_n)
                 mesh = OrderedDict([("vertices", 4), ("triangles", 4), ("watertight", True), ("manifold", True),
                                     ("has_uvs", False), ("has_normals", True),
-                                    ("source", OrderedDict([("name", text_value(tc, u"model.stl"))]))])
+                                    ("source", OrderedDict([("name", text_value(tc, u"model.stl", 256))]))])
             if mesh is not None:
                 f["mesh"] = mesh
         m.frames.append(dict(case=case, id=fid[case], doc=f, mesh=mesh_full, mesh_light=mesh_light,
@@ -908,7 +1053,7 @@ def build_model():
     img_rows = [("typical", "gray", "landscape", "png", 64, 48, True, True),
                 ("min", "bw", "circle", "jpeg", 1, 1, False, False),
                 ("max", "color", "free", "png", 160, 160, True, True),
-                ("absent", "gray", "portrait", None, 12, 16, False, False),
+                ("absent", "gray", "portrait", "png", 12, 16, False, False),
                 ("text-combining", "color", "square", "webp", 1, 1, False, False),
                 ("text-emoji", "gray", "landscape", "png", 16, 16, False, False),
                 ("text-spaces", "bw", "circle", "png", 8, 8, False, False),
@@ -1047,47 +1192,170 @@ def _od(*pairs):
     return OrderedDict(pairs)
 
 
+# The compute_path members in the order of the document (ADR 0025, 0026 and 0028).
+PATH_ORDER = ("mode", "algorithm", "fill_pattern", "hatching", "polygonal_patterns", "least_squares", "metaheuristic",
+              "max_length_m", "error_threshold_pct", "start_nail", "line_count", "transparency", "string_diameter_mm",
+              "contrast", "resolution", "engine", "strategy", "seed", "compare_strategies", "frame", "layout", "image",
+              "spools", "result_name")
+# The members that the cases share with the typical one.
+PATH_TYPICAL = dict(mode="photo", max_length_m=500, error_threshold_pct=5, start_nail=None, line_count=3000,
+                    transparency=0.5, string_diameter_mm=0.3, contrast=10, engine="auto", strategy="sequential",
+                    seed=42, compare_strategies=False)
+# The free-text members of the text cases take the texts of the text cases, the same as the manifest's.
+JOBS_TEXT = OrderedDict([("text-combining", TEXTS["text-combining"]), ("text-emoji", TEXTS["text-emoji"]),
+                         ("text-spaces", TEXTS["text-spaces"]), ("text-longest", longest(256))])
+
+
+def _path(**kw):
+    unknown = [k for k in kw if k not in PATH_ORDER]
+    if unknown:
+        raise MatrixError("compute_path has no member %s (see PATH_ORDER)" % ", ".join(sorted(unknown)))
+    return _od(*[(k, kw[k]) for k in PATH_ORDER if k in kw])
+
+
+def _path_other(**kw):
+    """compute_path of the cases that change the fill pattern or the algorithm: the typical values, the frame, the
+    layout and the image chosen (item 1), no spool and no result name."""
+    values = dict(PATH_TYPICAL, resolution="standard", frame=1, layout=1, image=1)
+    values.update(kw)
+    return _path(**values)
+
+
+def _hatching(angle, step):
+    return _od(("angle_deg", angle), ("step_mm", step))
+
+
+def _polygonal(shape, cell):
+    return _od(("shape", shape), ("cell_size_mm", cell))
+
+
+def _least_squares(lam, non_negative):
+    return _od(("regularisation_lambda", lam), ("non_negative", non_negative))
+
+
+def _metaheuristic(variant, iterations):
+    return _od(("variant", variant), ("iterations", iterations))
+
+
+def _targets(outer, exclusions, interior):
+    return _od(("outer", outer), ("exclusions", exclusions), ("interior", interior))
+
+
+def _nails(placement, targets, name, obj=None, frame=1, layout=1, image=1):
+    """compute_nails. `obj` is the object named like the placement (edge, density or mesh), None for outline."""
+    pairs = [("frame", frame), ("layout", layout), ("image", image), ("placement", placement),
+             ("targets", targets), ("computed_name", name)]
+    if obj is not None:
+        pairs.append(obj)
+    return _od(*pairs)
+
+
+def _layouts():
+    return _od(("1", _od(("min_distance_mm", 2.5), ("nail_diameter_mm", 2))),
+               ("2", _od(("min_distance_mm", 3), ("nail_diameter_mm", 2.5))))
+
+
+def _images(first_empty=False):
+    """Picture "1" is a photograph in grey, picture "2" a solid shape in colour. With `first_empty`, picture "1" has no
+    adjustment member: every member is optional, and an absent one takes its default."""
+    first = _od() if first_empty else _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128,
+                                           grayscale=True, invert=False, invert_mode="auto", type="photograph",
+                                           mode="gray")
+    second = _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100, grayscale=False, invert=True,
+                  invert_mode="manual", type="solid_shapes", mode="color")
+    return _od(("1", _od(("adjustments", first))), ("2", _od(("adjustments", second))))
+
+
+def _jobs(layouts, images, nails, path):
+    return _od(("version", 1), ("network", _od(("mode", "local"))), ("layouts", layouts), ("images", images),
+               ("compute_nails", nails), ("compute_path", path))
+
+
+def _typical(case, placement="edge", obj=None):
+    """The typical case, and the text cases (the same values, with a text in the two names). `placement` and `obj`
+    (the placement and the object named like it) give the same case another placement (ADR 0025 decision 6)."""
+    text = JOBS_TEXT.get(case)
+    name = text if text is not None else u"Computed nails"
+    extra = {} if text is None else {"result_name": text}
+    path = _path(**dict(PATH_TYPICAL, fill_pattern="hatching", hatching=_hatching(45, 5),
+                        algorithm="least_squares", least_squares=_least_squares(0.1, False),
+                        resolution="high_quality", frame=1, layout=1, image=1, spools=[1, 2], **extra))
+    if obj is None:
+        obj = ("edge", _od(("count", 200)))
+    nails = _nails(placement, _targets(True, False, False), name, obj)
+    return _jobs(_layouts(), _images(), nails, path)
+
+
 def jobs_doc(case):
+    """The jobs file of a case. The typical case, the text cases and the smallest and largest cases (the first and the
+    last value of each closed token list, the smallest and the largest numbers) come first; the other cases hold the
+    fill pattern, the algorithm and the placement that the three others do not reach, with their own object."""
     if case == "empty":
         return _od(("version", 1))
-    if case == "typical":
-        return _od(
-            ("version", 1), ("network", _od(("mode", "local"))),
-            ("layouts", _od(("1", _od(("min_distance_mm", 2.5), ("nail_diameter_mm", 2))),
-                            ("2", _od(("min_distance_mm", 3), ("nail_diameter_mm", 2.5))))),
-            ("images", _od(
-                ("1", _od(("adjustments", _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128,
-                                                grayscale=True, invert=False, invert_mode="auto", type="photo", mode="gray")))),
-                ("2", _od(("adjustments", _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100,
-                                                grayscale=False, invert=True, invert_mode="manual", type="logo", mode="color")))))),
-            ("compute_nails", _od(("frame", 1), ("layout", 1), ("image", 1), ("placement", "edge"),
-                                  ("edge", _od(("count", 200))), ("density", _od(("levels", 3))),
-                                  ("mesh", _od(("subdivisions", 2))))),
-            ("compute_path", _od(("mode", "greedy"), ("fill_pattern", "none"), ("nail_count", 200), ("line_count", 3000),
-                                 ("transparency", 0.5), ("string_diameter_mm", 0.3), ("contrast", 10),
-                                 ("resolution", "standard"), ("engine", "auto"), ("strategy", "sequential"))))
+    if case == "typical-density":
+        return _typical("typical", "density", ("density", _od(("levels", 3))))
+    if case == "typical-mesh":
+        return _typical("typical", "mesh", ("mesh", _od(("subdivisions", 8))))
+    if case == "typical" or case in JOBS_TEXT:
+        return _typical(case)
     if case == "min":
-        return _od(
-            ("version", 1), ("network", _od(("mode", "local"))),
-            ("layouts", _od(("0", _od(("min_distance_mm", 0), ("nail_diameter_mm", EPS))))),
-            ("images", _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
-                                                          grayscale=False, invert=False, invert_mode="auto", type="a", mode="a")))))),
-            ("compute_nails", _od(("frame", 0), ("layout", 0), ("image", 0), ("placement", "a"))),
-            ("compute_path", _od(("mode", "a"), ("fill_pattern", "a"), ("nail_count", 3), ("line_count", 1),
-                                 ("transparency", EPS), ("string_diameter_mm", EPS), ("contrast", -100),
-                                 ("resolution", "a"), ("engine", "cpu"), ("strategy", "interleaved"))))
-    z = "z" * 64
-    return _od(
-        ("version", 1), ("network", _od(("mode", "local"))),
-        ("layouts", _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))),
-        ("images", _od((str(U32), _od(("adjustments", _adj(brightness=100, contrast=100, gamma=3, blur=10, threshold=255,
-                                                           grayscale=True, invert=True, invert_mode="manual", type=z, mode=z)))))),
-        ("compute_nails", _od(("frame", U32), ("layout", U32), ("image", U32), ("placement", z),
-                              ("edge", _od(("count", 100000))), ("density", _od(("levels", 255))),
-                              ("mesh", _od(("subdivisions", 8))))),
-        ("compute_path", _od(("mode", z), ("fill_pattern", z), ("nail_count", 100000), ("line_count", 100000),
-                             ("transparency", 1), ("string_diameter_mm", 100), ("contrast", 100),
-                             ("resolution", z), ("engine", "gpu"), ("strategy", "sequential"))))
+        layouts = _od(("0", _od(("min_distance_mm", 0), ("nail_diameter_mm", EPS))))
+        images = _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
+                                                    grayscale=False, invert=False, invert_mode="auto",
+                                                    type="solid_shapes", mode="gray")))))
+        nails = _nails("outline", _targets(False, False, False), u"x", frame=0, layout=0, image=0)
+        path = _path(**dict(PATH_TYPICAL, algorithm="greedy", fill_pattern="none", max_length_m=EPS,
+                            error_threshold_pct=0, start_nail=0, line_count=1, transparency=EPS,
+                            string_diameter_mm=EPS, contrast=-100, resolution="standard", engine="cpu",
+                            strategy="interleaved", seed=0, compare_strategies=True, frame=0, layout=0, image=0,
+                            spools=[], result_name=u"x"))
+        return _jobs(layouts, images, nails, path)
+    if case == "max":
+        layouts = _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))
+        big = _adj(brightness=100, contrast=100, gamma=3, blur=10, threshold=255, grayscale=True, invert=True,
+                   invert_mode="manual", type="photograph", mode="color")
+        images = _od((str(U32), _od(("adjustments", big))))
+        # interior is true: the placement is mesh (ADR 0028 point 1)
+        nails = _nails("mesh", _targets(False, False, True), longest(256), ("mesh", _od(("subdivisions", 8))),
+                       frame=U32, layout=U32, image=U32)
+        path = _path(**dict(PATH_TYPICAL, mode="vector", algorithm="metaheuristic", fill_pattern="eulerian_path",
+                            metaheuristic=_metaheuristic("simulated_annealing", 1000000), max_length_m=100000,
+                            error_threshold_pct=100, start_nail=U32, line_count=100000, transparency=1,
+                            string_diameter_mm=100, contrast=100, resolution="low_memory", engine="gpu",
+                            strategy="sequential", seed=2147483647, compare_strategies=True, frame=U32,
+                            layout=U32, image=U32, spools=[0, 1, U32], result_name=longest(256)))
+        return _jobs(layouts, images, nails, path)
+    if case == "triangulation":
+        # nothing chosen for the frame, the layout, the image and the spools: the page takes the first ones
+        path = _path(**dict(PATH_TYPICAL, fill_pattern="triangulation", algorithm="greedy", resolution="standard"))
+        nails = _nails("density", _targets(False, True, False), u"Computed nails", ("density", _od(("levels", 3))))
+        return _jobs(_layouts(), _images(first_empty=True), nails, path)
+    if case == "hatching-min":
+        path = _path_other(fill_pattern="hatching", hatching=_hatching(0, 1), algorithm="least_squares",
+                           least_squares=_least_squares(0, True))
+        nails = _nails("edge", _targets(True, False, False), u"Computed nails", ("edge", _od(("count", 100))))
+        return _jobs(_layouts(), _images(), nails, path)
+    if case == "hatching-max":
+        path = _path_other(fill_pattern="hatching", hatching=_hatching(180, 100), algorithm="metaheuristic",
+                           metaheuristic=_metaheuristic("genetic_algorithm", 1))
+        nails = _nails("outline", _targets(True, False, False), u"Computed nails")
+        return _jobs(_layouts(), _images(), nails, path)
+    if case == "polygon-squares":
+        path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("squares", 1),
+                           algorithm="least_squares", least_squares=_least_squares(1000, False))
+        nails = _nails("outline", _targets(True, True, False), u"Computed nails")
+        return _jobs(_layouts(), _images(), nails, path)
+    if case == "polygon-diamonds":
+        path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("diamonds", 100),
+                           algorithm="metaheuristic", metaheuristic=_metaheuristic("genetic_algorithm", 10000))
+        nails = _nails("density", _targets(False, True, False), u"Computed nails", ("density", _od(("levels", 3))))
+        return _jobs(_layouts(), _images(), nails, path)
+    if case == "polygon-honeycomb":
+        path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("honeycomb", 10),
+                           algorithm="greedy")
+        nails = _nails("edge", _targets(True, True, False), u"Computed nails", ("edge", _od(("count", 200))))
+        return _jobs(_layouts(), _images(), nails, path)
+    raise MatrixError("no jobs case %s" % case)
 
 
 def manifest_fields(case):
@@ -1184,8 +1452,8 @@ def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False
     for name, data in model.unknown.items():
         if not light:           # a light export drops the entries this version does not define (spec 002)
             E[name] = spec_bytes(data)
-    if jobs is not None and not light and not empty:
-        E["x-loomora/jobs.json"] = spec_json(jobs)
+    if jobs is not None and not empty:    # compute.json is kept by a light export too (ADR 0029)
+        E["compute.json"] = spec_json(jobs)
 
     entries = OrderedDict()
     for name, spec in E.items():
@@ -1224,27 +1492,52 @@ def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False
 
 
 VARIANTS = [
-    ("text-combining", dict(manifest_case="text-combining")),
-    ("text-emoji", dict(manifest_case="text-emoji")),
-    ("text-spaces", dict(manifest_case="text-spaces")),
-    ("text-longest", dict(manifest_case="text-longest")),
+    ("text-combining", dict(manifest_case="text-combining", jobs="text-combining")),
+    ("text-emoji", dict(manifest_case="text-emoji", jobs="text-emoji")),
+    ("text-spaces", dict(manifest_case="text-spaces", jobs="text-spaces")),
+    ("text-longest", dict(manifest_case="text-longest", jobs="text-longest")),
     ("min", dict(manifest_case="min", jobs="min")),
     ("max", dict(manifest_case="max", jobs="max")),
     ("jobs-empty", dict(jobs="empty")),
     ("empty", dict(empty=True)),
-    ("light", dict(light=True)),
+    ("light", dict(light=True, jobs="typical")),
+    ("jobs-triangulation", dict(jobs="triangulation")),
+    ("jobs-hatching-min", dict(jobs="hatching-min")),
+    ("jobs-hatching-max", dict(jobs="hatching-max")),
+    ("jobs-polygon-squares", dict(jobs="polygon-squares")),
+    ("jobs-polygon-diamonds", dict(jobs="polygon-diamonds")),
+    ("jobs-polygon-honeycomb", dict(jobs="polygon-honeycomb")),
+    ("matrix-density", dict(jobs="typical-density")),
+    ("matrix-mesh", dict(jobs="typical-mesh")),
 ]
 VARIANT_TEXT = {
-    "text-combining": "title and generator with a combining character",
-    "text-emoji": "title and generator with an emoji outside the BMP",
-    "text-spaces": "title and generator with leading and trailing spaces",
-    "text-longest": "title (1024) and generator at the longest length",
-    "min": "smallest values of the manifest and of jobs.json, no extensions member",
-    "max": "largest values of the manifest and of jobs.json",
-    "jobs-empty": "jobs.json holds only its version",
-    "empty": "no frame, image, spool or result: zero counts, next_id 1, no jobs.json",
+    "text-combining": "title, generator, computed name and result name with a combining character",
+    "text-emoji": "title, generator, computed name and result name with an emoji outside the BMP",
+    "text-spaces": "title, generator, computed name and result name with leading and trailing spaces",
+    "text-longest": "title (1024), generator, computed name and result name (256 bytes) at the longest length",
+    "min": "smallest values of the manifest and of compute.json (the first value of each closed token list), no "
+           "extensions member",
+    "max": "largest values of the manifest and of compute.json (the last value of each closed token list)",
+    "jobs-empty": "compute.json holds only its version",
+    "empty": "no frame, image, spool or result: zero counts, next_id 1, no compute.json",
     "light": "light profile: no source or target image, no settings, no mesh source or construction, no UV "
-             "section, no jobs.json, no unknown extension entry"}
+             "section, no unknown extension entry (compute.json is kept, ADR 0029)",
+    "jobs-triangulation": "compute.json: triangulation fill pattern, density placement, nothing chosen for the frame, "
+                          "layout, image and spools",
+    "jobs-hatching-min": "compute.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), "
+                         "edge placement",
+    "jobs-hatching-max": "compute.json: hatching at its largest angle and step, metaheuristic (genetic algorithm, one "
+                         "iteration), outline placement",
+    "jobs-polygon-squares": "compute.json: polygonal patterns, squares of 1 mm, least squares at lambda 1000, outline "
+                            "placement",
+    "jobs-polygon-diamonds": "compute.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, "
+                             "10000 iterations), density placement",
+    "jobs-polygon-honeycomb": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
+    "matrix-density": "compute.json of the matrix with the density placement and its density object instead of edge (ADR "
+                      "0025 decision 6): the project the density field is rewritten in",
+    "matrix-mesh": "compute.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 "
+                   "decision 6): the project the mesh field is rewritten in",
+}
 
 
 def build_all():
@@ -1270,7 +1563,7 @@ _ENTRY_KINDS = [(re.compile(r"^manifest\.json$"), "manifest"), (re.compile(r"^fr
                 (re.compile(r"^frames/\d+/layouts/\d+/layout\.json$"), "layout"),
                 (re.compile(r"^images/\d+/image\.json$"), "image"),
                 (re.compile(r"^results/\d+/result\.json$"), "result"),
-                (re.compile(r"^x-loomora/jobs\.json$"), "jobs"), (re.compile(r"^spools\.json$"), "spools"),
+                (re.compile(r"^compute\.json$"), "jobs"), (re.compile(r"^spools\.json$"), "spools"),
                 (re.compile(r"^frames/\d+/layouts/\d+/nails\.json$"), "nails")]
 
 
@@ -1390,8 +1683,9 @@ def build_document(schema_dir):
         ("unbounded", "numbers without upper bound: lengths up to %d mm, thread length up to %d mm, pictures up to "
                       "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
         ("text", "free text: maxLength of the schema, %d when it sets none" % UNLIMITED_TEXT),
-        ("jobs", "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and tokens are defined in "
-                 "the generator and are frozen by ADR 0025 (practical maxima: gamma 3, blur 10, line_count 100000)"),
+        ("jobs", "compute.json (ADR 0029): its ranges and closed token lists are defined "
+                 "in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 10, "
+                 "line_count 100000)"),
         ("compare", "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored"),
         ("exempt", OrderedDict(sorted(EXEMPT_VALUES.items()))),
         ("never set", OrderedDict(sorted(NEVER_SET.items())))])
@@ -1476,8 +1770,9 @@ UI_RULES = [
     ("spool.available_length_mm", "typed", "spools.length-number (in metres)"),
     ("result.name", "typed", "the Rename item of the menu of a result row (project.result<N>-actions-button)"),
     ("result.id", "derived", "allocated by the editor"),
-    ("result.*", "unreachable", "produced by Compute path (blocked: ADR 0025 amendment, T083, T086, T087), not typed"),
-    ("jobs.*", "blocked", "x-loomora/jobs.json: the token values of the matrix wait for an owner decision"),
+    ("result.*", "unreachable", "produced by Compute path (blocked: T083, T086, T087), not typed"),
+    ("jobs.compute_path.*", "blocked", "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"),
+    ("jobs.*", "blocked", "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"),
 ]
 
 # The case lists of the scenario. A case that no control can type has its reason in the SKIPPED table.
@@ -1504,6 +1799,11 @@ UI_SPOOL_SKIPPED = OrderedDict([
     ("max", "the editor shows 2 mm and 10000 m (its largest values) for the 100 mm and 1000000 m of the matrix: Save would change values that results depend on"),
     ("text-longest", "its name is the one of the max spool, which a selection by name reaches first, and the max spool cannot be edited")])
 UI_IMAGE_CASES = ["typical", "text-combining", "text-emoji", "text-spaces"]
+# The picture the Images part imports to check the orientation (tools/gen_ui_scenarios.py --fixtures writes it): a
+# 32 x 16 px JPEG with EXIF orientation 6, so 16 x 32 px once upright, like the pictures of the name variants.
+UI_ORIENTATION_FILE = u"pictures/exif-orientation-6.jpg"
+UI_ORIENTATION_NAME = u"exif-orientation-6"
+UI_PICTURE_W, UI_PICTURE_H = 16, 32
 UI_IMAGE_SKIPPED = OrderedDict([
     ("min", "the name is empty: a file name cannot be empty"),
     ("max", "the name has 256 characters: a file name holds 255"),
@@ -1538,12 +1838,12 @@ UI_SETTINGS_NOT_TYPED = OrderedDict([
 
 # What the scenario leaves out until a decision of the owner.
 UI_BLOCKED = OrderedDict([
-    ("jobs", "every field of x-loomora/jobs.json (layouts nail diameter and minimum distance, image type and mode, "
-             "compute_nails, compute_path with the weaving strategy, network.mode): the token values of the matrix "
-             "wait for an owner decision, so the scenario types and compares none of them"),
-    ("compute-nails", "Compute nails: ADR 0025 amendment, T083, T086, T087"),
-    ("compute-path", "Compute path: ADR 0025 amendment, T083, T086, T087"),
-    ("network", "Network: its only project field is network.mode of jobs.json; the remote controls are disabled "
+    ("jobs", "every field of compute.json (layouts, images and their adjustments, compute_nails, compute_path, "
+             "network.mode): no scenario types them yet, so the scenario compares none of them (the members are frozen by "
+             "ADR 0025, 0026 and 0028)"),
+    ("compute-nails", "Compute nails: the pages are not built (T083, T086, T087)"),
+    ("compute-path", "Compute path: its parameters are frozen by ADR 0026 and ADR 0028; no scenario types them yet (T083, T086, T087)"),
+    ("network", "Network: its only project field is network.mode of compute.json; the remote controls are disabled "
                 "(scenario disabled-features)")])
 
 
@@ -1552,10 +1852,6 @@ def classify(field):
         if fnmatch.fnmatchcase(field, pattern):
             return cls, detail
     return None, None
-
-
-def _pct(inner, outer):
-    return num(inner * 100.0 / outer)
 
 
 def build_values(model, fields):
@@ -1586,6 +1882,14 @@ def build_values(model, fields):
         # The picture file is named after the image: the application names the image after its file.
         pictures.append(OrderedDict([("case", case), ("file", u"pictures/%s.jpg" % doc["name"]), ("name", doc["name"])]))
     out["images"] = OrderedDict([("list", "images.image-list"), ("pictures", pictures), ("skipped", UI_IMAGE_SKIPPED)])
+    # What the saved file holds for the pictures the Images part imports (the case "ui-images" of --check --kind images):
+    # the EXIF picture first, then one picture per name variant, in the order of the import (the order of the
+    # identifiers). Every picture is 16 x 32 px once its orientation is applied.
+    out["images"]["orientation"] = OrderedDict([("file", UI_ORIENTATION_FILE), ("name", UI_ORIENTATION_NAME)])
+    expected = [OrderedDict([("name", UI_ORIENTATION_NAME), ("width_px", UI_PICTURE_W), ("height_px", UI_PICTURE_H)])]
+    for pic in pictures:
+        expected.append(OrderedDict([("name", pic["name"]), ("width_px", UI_PICTURE_W), ("height_px", UI_PICTURE_H)]))
+    out["images"]["expected"] = expected
 
     frames = []
     for case in UI_FRAME_CASES:
@@ -1600,10 +1904,9 @@ def build_values(model, fields):
             params = outline["params"]
             controls = [("shape.shape-combo", "Star", "frame.outline.type"),
                         ("shape.points-number", params["points"], "frame.outline.params"),
-                        ("shape.inner-number", _pct(params["inner_diameter_mm"], params["outer_diameter_mm"]),
-                         "frame.outline.params"),
-                        ("shape.width-number", params["outer_diameter_mm"], "frame.dimensions.width_mm"),
-                        ("shape.height-number", params["outer_diameter_mm"], "frame.dimensions.height_mm")]
+                        ("shape.inner-number", params["inner_percent"], "frame.outline.params"),
+                        ("shape.width-number", params["width_mm"], "frame.dimensions.width_mm"),
+                        ("shape.height-number", params["height_mm"], "frame.dimensions.height_mm")]
         elif outline["type"] == "rectangle":
             controls = [("shape.shape-combo", "Rectangle", "frame.outline.type"),
                         ("shape.width-number", doc["dimensions"]["width_mm"], "frame.dimensions.width_mm"),
@@ -1707,6 +2010,12 @@ def run_values(args):
               file=sys.stderr)
         return 1
     doc = json.loads(data.decode("utf-8"), object_pairs_hook=OrderedDict)
+    try:
+        refused = ui_images_selftest(doc["images"]["expected"])
+    except MatrixError as exc:
+        print("FAIL %s" % exc, file=sys.stderr)
+        return 1
+    print("ok   the checker of the case ui-images accepts 1 project and refuses %d kinds of bad one" % refused)
     counts = OrderedDict()
     for entry in doc["fields"].values():
         counts[entry["class"]] = counts.get(entry["class"], 0) + 1
@@ -1845,7 +2154,7 @@ def readable_matrix():
     """The matrix with the identifier 4294967295 of the items (frame, layout, image, spool, result) replaced by
     4294967294, the content of the files --build writes for every variant (see build_files): the reader refuses
     a project holding an item 4294967295, so such a file cannot be a reference that is expected to pass. The nail
-    identifiers and the jobs.json values keep 4294967295. Regenerated with the generator code (so the binary
+    identifiers and the compute.json values keep 4294967295. Regenerated with the generator code (so the binary
     entries, the manifest `next_id` and the entry names follow), as build_files does."""
     if not _READABLE:
         saved = FIXED_IDS["max"]
@@ -1879,7 +2188,7 @@ def scope_of(name):
         return "project"
     if name == "spools.json":
         return "spools"
-    if name == "x-loomora/jobs.json":
+    if name == "compute.json":
         return "jobs"
     if name.endswith("/nails.json"):
         return "nails"
@@ -1898,6 +2207,18 @@ def result_id_of(name):
     """The result identifier of an entry results/<id>/..., None for any other entry."""
     m = re.match(r"^results/(\d+)/", name)
     return int(m.group(1)) if m else None
+
+
+def as_written(name, spec):
+    """The content the application writes for the entry `name` of the matrix. The matrix leaves the domain of a
+    spool out when the case is "absent" (the reader gives the default, exterior); the application writes the member
+    for every spool, with that default (owner decision of spec 004), so a saved file is expected to hold it."""
+    if name != "spools.json" or spec["compare"] != "json":
+        return spec
+    doc = copy.deepcopy(spec["json"])
+    for spool in doc["spools"]:
+        spool.setdefault("domain", "exterior")
+    return dict(spec, json=doc)
 
 
 def check_archive(path, matrix, variant, ignore, scope=None, results=None):
@@ -1935,6 +2256,7 @@ def check_archive(path, matrix, variant, ignore, scope=None, results=None):
     for name, spec in expected.items():
         if name not in names:
             continue
+        spec = as_written(name, spec)
         data = arc.read(name)
         mode = spec["compare"]
         local = []
@@ -1966,6 +2288,101 @@ def check_archive(path, matrix, variant, ignore, scope=None, results=None):
     return fails
 
 
+# The cases of --check that are not a variant of the matrix: what a UI scenario expects of the file it saved, built
+# from the values file (build_values) because the pictures it imports are not the images of the matrix (each image of
+# the matrix has its own size and mode). "ui-images" goes with --kind images.
+UI_CASES = ("ui-images",)
+
+
+def ui_images_problems(data, expected, label="the project"):
+    """The differences between the images/<id>/image.json entries of a project (bytes) and the expected images, a
+    list of (where, what) that name the field (`image.name`, `image.width_px`, `image.height_px`) the way check_archive
+    names the fields of the matrix. `expected` is a list of {name, width_px, height_px} in the order of the import,
+    which is the order of the identifiers. Only these three fields are compared: the others (colour mode, shape,
+    source, target, thumbnail) are the application's own, checked by the checks image-upright and validate."""
+    try:
+        arc = Archive(io.BytesIO(data))
+    except (zipfile.BadZipfile, IOError, OSError) as exc:
+        return [(label, "not a readable ZIP archive: %s" % exc)]
+    entries = sorted((int(m.group(1)), n) for n in arc.names()
+                     for m in [re.match(r"^images/(\d+)/image\.json$", n)] if m)
+    if len(entries) != len(expected):
+        return [("image", "expected %d images, got %d" % (len(expected), len(entries)))]
+    fails = []
+    for (_, entry), want in zip(entries, expected):
+        try:
+            got = json.loads(arc.read(entry).decode("utf-8"))
+        except (ValueError, UnicodeDecodeError) as exc:
+            fails.append((entry, "not valid UTF-8 JSON: %s" % exc))
+            continue
+        for field in ("name", "width_px", "height_px"):
+            if not isinstance(got, dict) or field not in got:
+                fails.append(("%s: image.%s" % (entry, field), "missing (expected %s)" % _short(want[field])))
+            elif not _same(want[field], got[field]):
+                fails.append(("%s: image.%s" % (entry, field),
+                              "expected %s, got %s" % (_short(want[field]), _short(got[field]))))
+    return fails
+
+
+def ui_images_expected(values_path):
+    with open(values_path, "rb") as fh:
+        return json.loads(fh.read().decode("utf-8"))["images"]["expected"]
+
+
+def ui_images_selftest(expected):
+    """The checker of the case ui-images accepts a project that holds the expected fields and names the field
+    (name, width_px or height_px) of a project that lost it, missing or changed; returns the number of bad projects."""
+    def project(images):
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as zf:
+            for i, meta in enumerate(images):
+                zf.writestr("images/%d/image.json" % (i + 1), json.dumps(meta))
+        return out.getvalue()
+
+    def good():
+        return [dict((k, e[k]) for k in ("name", "width_px", "height_px")) for e in expected]
+
+    if ui_images_problems(project(good()), expected):
+        raise MatrixError("the checker of the case ui-images refuses a project that holds the expected images")
+    bad = 0
+    for field in ("name", "width_px", "height_px"):
+        missing = good()
+        del missing[-1][field]
+        other = good()
+        other[0][field] = u"other" if field == "name" else 1
+        for how, images in (("missing", missing), ("changed", other)):
+            bad += 1
+            if not any(w.endswith("image.%s" % field) for w, _ in ui_images_problems(project(images), expected)):
+                raise MatrixError("the checker of the case ui-images does not name image.%s for a %s member" % (field, how))
+    bad += 1
+    if not ui_images_problems(project(good()[:-1]), expected):
+        raise MatrixError("the checker of the case ui-images accepts a project that lost an image")
+    return bad
+
+
+def run_check_ui_images(args, files):
+    try:
+        expected = ui_images_expected(args.values)
+    except (IOError, OSError, ValueError, KeyError) as exc:
+        print("error: cannot read the images of the values file %s: %s" % (args.values, exc), file=sys.stderr)
+        return 2
+    status = 0
+    for path in files:
+        try:
+            with open(path, "rb") as fh:
+                fails = ui_images_problems(fh.read(), expected, os.path.basename(path))
+        except (IOError, OSError) as exc:
+            fails = [(os.path.basename(path), "cannot be read: %s" % exc)]
+        if fails:
+            status = 1
+            print("FAIL %s (case %s, kind images): %d difference(s)" % (path, args.variant, len(fails)))
+            for where, what in fails[:50]:
+                print("  %s: %s" % (where, what))
+        else:
+            print("ok   %s (case %s, kind images, %d images)" % (path, args.variant, len(expected)))
+    return status
+
+
 def run_check(args):
     try:
         with open(args.matrix, "rb") as fh:
@@ -1973,7 +2390,7 @@ def run_check(args):
     except (IOError, OSError, ValueError) as exc:
         print("error: cannot read the matrix %s: %s" % (args.matrix, exc), file=sys.stderr)
         return 2
-    if args.variant != "matrix" and args.variant not in matrix.get("variants", {}):
+    if args.variant != "matrix" and args.variant not in UI_CASES and args.variant not in matrix.get("variants", {}):
         print("error: unknown variant %r (see --list-variants)" % args.variant, file=sys.stderr)
         return 2
     scope = None
@@ -1982,6 +2399,9 @@ def run_check(args):
         if scope is None:
             print("error: unknown kind %r (one of: %s)" % (args.kind, ", ".join(SCOPES)), file=sys.stderr)
             return 2
+    if args.variant in UI_CASES and scope != "images":
+        print("error: the case %s goes with --kind images" % args.variant, file=sys.stderr)
+        return 2
     results = None
     if args.results is not None:
         if scope != "results":
@@ -2012,6 +2432,8 @@ def run_check(args):
     else:
         print("error: %s is not a file or a folder" % target, file=sys.stderr)
         return 2
+    if args.variant in UI_CASES:
+        return run_check_ui_images(args, files)
     ignore = set(args.ignore or [])
     status = 0
     for path in files:

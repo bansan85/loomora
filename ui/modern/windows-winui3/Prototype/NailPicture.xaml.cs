@@ -1,6 +1,7 @@
 // The picture of the workshop: the support with its nails, the current nail and the thread (NailPicture.xaml).
 using System;
 using System.Collections.Generic;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -16,23 +17,23 @@ public sealed partial class NailPicture : UserControl
     private const double ArcExtraRadius = 5;
 
     public static readonly DependencyProperty SupportProperty =
-        DependencyProperty.Register(nameof(Support), typeof(SupportRow), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Support), typeof(FrameInfo), typeof(NailPicture),
             new PropertyMetadata(null, OnChanged));
 
     public static readonly DependencyProperty NailsProperty =
-        DependencyProperty.Register(nameof(Nails), typeof(IReadOnlyList<NailRow>), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Nails), typeof(IReadOnlyList<NailDot>), typeof(NailPicture),
             new PropertyMetadata(null, OnChanged));
 
     public static readonly DependencyProperty CurrentProperty =
-        DependencyProperty.Register(nameof(Current), typeof(NailRow), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Current), typeof(NailDot), typeof(NailPicture),
             new PropertyMetadata(null, OnChanged));
 
     public static readonly DependencyProperty PreviousProperty =
-        DependencyProperty.Register(nameof(Previous), typeof(NailRow), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Previous), typeof(NailDot), typeof(NailPicture),
             new PropertyMetadata(null, OnChanged));
 
     public static readonly DependencyProperty NextProperty =
-        DependencyProperty.Register(nameof(Next), typeof(NailRow), typeof(NailPicture),
+        DependencyProperty.Register(nameof(Next), typeof(NailDot), typeof(NailPicture),
             new PropertyMetadata(null, OnChanged));
 
     // 1 shows the whole support; more than 1 zooms on the current nail.
@@ -46,34 +47,34 @@ public sealed partial class NailPicture : UserControl
         Stage.Clip = new RectangleGeometry { Rect = new Rect(0, 0, Side, Side) };
     }
 
-    internal SupportRow? Support
+    internal FrameInfo? Support
     {
-        get => (SupportRow?)GetValue(SupportProperty);
+        get => (FrameInfo?)GetValue(SupportProperty);
         set => SetValue(SupportProperty, value);
     }
 
-    internal IReadOnlyList<NailRow>? Nails
+    internal IReadOnlyList<NailDot>? Nails
     {
-        get => (IReadOnlyList<NailRow>?)GetValue(NailsProperty);
+        get => (IReadOnlyList<NailDot>?)GetValue(NailsProperty);
         set => SetValue(NailsProperty, value);
     }
 
-    internal NailRow? Current
+    internal NailDot? Current
     {
-        get => (NailRow?)GetValue(CurrentProperty);
+        get => (NailDot?)GetValue(CurrentProperty);
         set => SetValue(CurrentProperty, value);
     }
 
-    internal NailRow? Previous
+    internal NailDot? Previous
     {
-        get => (NailRow?)GetValue(PreviousProperty);
+        get => (NailDot?)GetValue(PreviousProperty);
         set => SetValue(PreviousProperty, value);
     }
 
     // The nail the thread goes to next: the arc around the current nail ends towards it.
-    internal NailRow? Next
+    internal NailDot? Next
     {
-        get => (NailRow?)GetValue(NextProperty);
+        get => (NailDot?)GetValue(NextProperty);
         set => SetValue(NextProperty, value);
     }
 
@@ -95,8 +96,7 @@ public sealed partial class NailPicture : UserControl
         if (Stage == null || Support == null || Nails == null || Current == null)
             return;
 
-        double width = Support.WidthMm;
-        double height = Support.HeightMm;
+        (double width, double height) = NailDot.SizeOf(Support);
         Rect box = Previews.FitBox(width, height, Side);
         double scaleX = box.Width / width;
         double scaleY = box.Height / height;
@@ -111,7 +111,7 @@ public sealed partial class NailPicture : UserControl
 
         // The outline the backend resolves (mm from the centre of the support, so +width/2 and +height/2 bring it to the
         // corner the nails are measured from), the nails and the thread are drawn at a constant size on screen, whatever the zoom.
-        double[]? outline = SupportStore.Resolve(new ShapeSpec(Support.Shape, width, height, new ShapeDetails()), null, out _);
+        double[]? outline = Support.Outline.Length >= 6 ? Support.Outline : null;
         PointCollection outlinePoints = new PointCollection();
         if (outline != null)
         {
@@ -122,8 +122,11 @@ public sealed partial class NailPicture : UserControl
 
         double nailRadius = zoomed ? 2.5 : 1.2;
         GeometryGroup dots = new GeometryGroup();
-        foreach (NailRow nail in Nails)
+        // A large layout is drawn from every nth nail on the whole view; the zoom draws the nails around the current one.
+        int stride = zoomed ? 1 : Math.Max(1, Nails.Count / 4000);
+        for (int index = 0; index < Nails.Count; index += stride)
         {
+            NailDot nail = Nails[index];
             Point p = Screen(Base(nail.X, nail.Y));
             if (p.X < -nailRadius || p.Y < -nailRadius || p.X > Side + nailRadius || p.Y > Side + nailRadius)
                 continue;

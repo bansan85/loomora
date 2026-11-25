@@ -14,7 +14,7 @@
 //   manifest.title                          the title of the project
 //   frame.<path>, layout.<path>, image.<path>, spool.<path>
 //                                           a member of the JSON of every item of that kind
-//   jobs.<path>                             a member of the JSON text of the entry x-loomora/jobs.json
+//   jobs.<path>                             a member of the JSON text of the entry compute.json
 #if LOOMORA_UI_TEST_DOUBLE
 using System;
 using System.Collections.Generic;
@@ -35,7 +35,7 @@ internal static unsafe class LossyDouble
     // tools/run_ui_tests.py counts it as a failure of the double, never as the loss it was asked for.
     internal const string ErrorMarker = "LOSSY-DOUBLE-ERROR";
 
-    private const string JobsEntryName = "x-loomora/jobs.json";
+    private const string JobsEntryName = "compute.json";
 
     private static readonly JsonSerializerOptions Options = new JsonSerializerOptions
     {
@@ -189,7 +189,7 @@ internal static unsafe class LossyDouble
             return null;
         byte[] bytes = Encoding.UTF8.GetBytes(root.ToJsonString(Options));
         fixed (byte* pointer = bytes)
-            return Native.EditorSetExtension(editor, JobsEntryName, pointer, (nuint)bytes.Length) == 0
+            return Native.EditorSetCompute(editor, pointer, (nuint)bytes.Length) == 0
                 ? null
                 : "the backend refused " + JobsEntryName + " without " + field;
     }

@@ -19,7 +19,7 @@ Aucune logique dans les UI. Pas de type C++ ni d'exception dans l'en-tête ; les
 Un repli ne vise que la plateforme, le compilateur ou la version fautive, jamais le plus restrictif pour tous. Chacun est déclaré dans `validation/fallbacks.json`.
 
 ### IV. Tests d'abord
-Les tests sont écrits avant le code. `python tools/verify.py quick` vérifie toute branche ; `full` seulement pour un changement graphique ; pas de capture pour vérifier que ça marche.
+Tests are written before the code. `python tools/verify.py quick` is a global sanity check, not the proof of a branch: `python tools/verify.py --changed` runs the checks that match the changed files, and `python tools/verify.py all` runs only on the owner's request. `full` only for a graphical change; no screenshot to check that it works.
 
 ### V. Preuves sobres
 Une preuve n'est stockée que si elle montre du nouveau. Aucune image sans accord du propriétaire.

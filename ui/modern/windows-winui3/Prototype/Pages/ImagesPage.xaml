@@ -32,10 +32,6 @@
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="False"
-                     Message="Sample data, not your project"
-                     AutomationProperties.AutomationId="images.sample-data-notice" />
-
             <ListView x:Name="ImageList" SelectionMode="Single"
                       ItemTemplate="{StaticResource ImageItemTemplate}"
                       AutomationProperties.Name="Images of the project"

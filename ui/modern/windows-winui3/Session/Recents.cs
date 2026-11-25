@@ -10,7 +10,11 @@ using Loomora.WinUI.Services;
 namespace Loomora.WinUI.Session;
 
 // One recent project: its path, its title and its last opening (YYYY-MM-DDTHH:MM:SSZ, UTC).
-internal sealed record RecentEntry(string Path, string Title, string OpenedAt);
+// Its text is the title: the name that a list item takes from it (the accessible name of the row).
+internal sealed record RecentEntry(string Path, string Title, string OpenedAt)
+{
+    public override string ToString() => Title;
+}
 
 // An entry as stored: every member is nullable, so a damaged entry is skipped when the list is read.
 internal sealed class RecentFileEntry

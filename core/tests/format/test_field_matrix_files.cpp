@@ -56,8 +56,12 @@ IdMaps reference_ids() {
 
 std::string reference(const std::string &variant) { return std::string(FMT_FIELD_MATRIX_DIR) + "/" + variant + ".loomora"; }
 
-const char *const kVariants[] = {"matrix", "text-combining", "text-emoji", "text-spaces", "text-longest", "min",
-                                 "max",    "jobs-empty",     "empty",      "light"};
+const char *const kVariants[] = {"matrix",           "text-combining",      "text-emoji",
+                                 "text-spaces",      "text-longest",        "min",
+                                 "max",              "jobs-empty",          "empty",
+                                 "light",            "jobs-triangulation",  "jobs-hatching-min",
+                                 "jobs-hatching-max", "jobs-polygon-squares", "jobs-polygon-diamonds",
+                                 "jobs-polygon-honeycomb"};
 
 Bytes read_whole(const std::string &path) {
     Bytes b;
@@ -247,11 +251,11 @@ TEST_CASE("field_matrix.reference_files", "[field_matrix][files]") {
                 CHECK(loomora_report_error_count(report) == 0);
                 free_report(report);
                 if (variant == "matrix") {
-                    // The mesh without vertex (3d-min) and the extreme identifiers read through the range functions.
+                    // The smallest mesh (3d-min, 3 vertices and 1 triangle) and the extreme identifiers read through the range functions.
                     loomora_mesh_info info = loomora_mesh_info();
                     REQUIRE(loomora_frame_mesh_info(o.get(), 12, &info) == 0);
-                    CHECK(info.vertices == 0u);
-                    CHECK(info.triangles == 0u);
+                    CHECK(info.vertices == 3u);
+                    CHECK(info.triangles == 1u);
                     CHECK(loomora_layout_nail_count(o.get(), 4294967294u) > 0);
                     CHECK(loomora_result_step_count(o.get(), 4294967294u) >= 0);
                 }
@@ -750,12 +754,9 @@ TEST_CASE("field_matrix.save_then_edit", "[field_matrix][files]") {
     CHECK((*parse(to_string(manifest_bytes(o.get()))))["modified_at"] == "2026-11-19T10:00:00Z");
 }
 
-// KNOWN FAILURE (reported with T012): the schema of the manifest allows next_id up to 4294967296 (a project holding
-// an item of identifier 4294967295 needs it, and the schemas allow that identifier), but the reader refuses the
-// file: "next_id.frame must be an integer from 0 to 4294967295" (model/project.cpp reads it as a u32). The matrix
-// as the generator writes it (matrix-max-id.loomora) is therefore unreadable; the other reference files use
-// 4294967294 as their largest identifier. The case is marked as failing until the reader or the schema changes.
-TEST_CASE("field_matrix.id_max", "[field_matrix][files][!shouldfail]") {
+// Reported with T012 as a known failure, fixed by ADR 0030: the next_id counter of the manifest is 64-bit
+// (up to 4294967296, one past the identifier 4294967295), so the reader opens the matrix-max-id file.
+TEST_CASE("field_matrix.id_max", "[field_matrix][files]") {
     if (!have_reference_files())
         FAIL("no reference files: the known failure cannot be shown");
     loomora_project *p = nullptr;

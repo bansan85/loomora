@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
+using Loomora.WinUI.Prototype.Pages;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -51,7 +53,9 @@ public sealed partial class ShellWindow : Window
         AddAccelerator(VirtualKey.N, () => _ = ProjectCommands.NewAsync());
         AddAccelerator(VirtualKey.O, () => _ = ProjectCommands.OpenAsync());
         AddAccelerator(VirtualKey.S, () => _ = ProjectCommands.SaveAsync());
-        AddAccelerator(VirtualKey.P, () => Notify("\"Print\". " + Notice.Disclaimer));
+        // Print is the action of the Nail positioning page (the nail template on a local printer): Ctrl+P runs it
+        // from any page, which then shows that page's template view.
+        AddAccelerator(VirtualKey.P, () => _ = PrintAsync());
         // The status texts and info bars that are live regions raise the event a screen reader listens to.
         LiveRegions.Watch(NoticeBar);
         ContentFrame.Navigated += (sender, args) => LiveRegions.WatchWhenLoaded(args.Content);
@@ -202,13 +206,53 @@ public sealed partial class ShellWindow : Window
         RootGrid.KeyboardAccelerators.Add(accelerator);
     }
 
-    // A drop is accepted when it carries files; the first .loomora file of it opens as a project.
-    private void Root_DragOver(object sender, DragEventArgs e)
+    // Ctrl+P: opens the Nail positioning page when another page is shown, then runs its Print action.
+    private async Task PrintAsync()
     {
-        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        if (ContentFrame.Content is not PositioningPage)
         {
-            e.AcceptedOperation = DataPackageOperation.Copy;
-            e.DragUIOverride.Caption = "Open project";
+            ShowSection("positioning");
+            if (ContentFrame.Content is not PositioningPage)
+            {
+                Notify("Print is not available. Open the Nail positioning page to print the nail template.");
+                return;
+            }
+        }
+        await ((PositioningPage)ContentFrame.Content).PrintAsync();
+    }
+
+    // The paths of the files a drag carries; empty when it carries no file.
+    private static async Task<IReadOnlyList<string>> DroppedPathsAsync(DataPackageView view)
+    {
+        if (!view.Contains(StandardDataFormats.StorageItems))
+            return new List<string>();
+        IReadOnlyList<Windows.Storage.IStorageItem> items = await view.GetStorageItemsAsync();
+        return items.Select(item => item.Path).ToList();
+    }
+
+    // A drop is accepted when it is exactly one .loomora file: it then opens as a project.
+    private async void Root_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+            return;
+        DragOperationDeferral deferral = e.GetDeferral();
+        try
+        {
+            IReadOnlyList<string> paths = await DroppedPathsAsync(e.DataView);
+            if (Activation.SingleProjectFile(paths) != null)
+            {
+                e.AcceptedOperation = DataPackageOperation.Copy;
+                e.DragUIOverride.Caption = "Open project";
+            }
+            else
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                e.DragUIOverride.Caption = "Drop one .loomora project file";
+            }
+        }
+        finally
+        {
+            deferral.Complete();
         }
     }
 
@@ -217,19 +261,27 @@ public sealed partial class ShellWindow : Window
         if (!e.DataView.Contains(StandardDataFormats.StorageItems))
             return;
         e.Handled = true;
-        IReadOnlyList<Windows.Storage.IStorageItem> items;
+        IReadOnlyList<string> paths;
         DragOperationDeferral deferral = e.GetDeferral();
         try
         {
-            items = await e.DataView.GetStorageItemsAsync();
+            paths = await DroppedPathsAsync(e.DataView);
         }
         finally
         {
             deferral.Complete();
         }
-        string? path = Activation.FirstProjectFile(items.Select(item => item.Path));
+        await OpenDroppedAsync(paths);
+    }
+
+    // What a drop does with the paths it carries; the ui-test `drop` step calls it too when the window
+    // is not reachable as an OLE drop target (UiTest/FileDrop.cs). One .loomora file opens through the
+    // same entry point as the command line; any other drop is a message and changes nothing.
+    internal async Task OpenDroppedAsync(IReadOnlyList<string> paths)
+    {
+        string? path = Activation.SingleProjectFile(paths);
         if (path == null)
-            Notify("Only a .loomora project file can be opened by dropping it on the window.");
+            Notify("Only one .loomora project file can be opened by dropping it on the window.");
         else
             await Activation.OpenPathAsync(path);
     }

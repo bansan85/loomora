@@ -5,7 +5,7 @@
 // What is stored (ADR 0025 and the data model of spec 002):
 //  - an import edit (the mirror, the rotation and the crop frame) is baked into the target of the image:
 //    loomora_editor_replace_image, with the target and its thumbnail as PNG and the source kept as it is;
-//  - the adjustments of a job are the images.<id>.adjustments object of x-loomora/jobs.json, with the keys and the
+//  - the adjustments of a job are the images.<id>.adjustments object of compute.json, with the keys and the
 //    ranges of ADR 0025. The fit to the support (circular, rectangular) is shown in the preview only: no member of
 //    the frozen schema holds it (ADR 0025, rule 7).
 //
@@ -37,26 +37,9 @@ internal static class ImageEditPipeline
     // The longest side of the preview, in px: the box is 300 px wide and the zoom enlarges it up to 200 %.
     public const int PreviewMaxSide = 600;
 
-    private const string JobsEntry = "x-loomora/jobs.json";
+    private const string JobsEntry = "compute.json";
     private const string EmptyJobs = "{\"version\":1}";
     private const string Unchanged = "The project is unchanged.";
-
-    // The jobs.json text last stored in a session, with the editor it was stored in. The saved file does not have the
-    // adjustments stored in this session yet, so the next store starts from this text, not from the file.
-    private sealed class JobsCache
-    {
-        public JobsCache(nint editor, string text)
-        {
-            Editor = editor;
-            Text = text;
-        }
-
-        public nint Editor { get; }
-        public string Text { get; }
-    }
-
-    private static readonly ConditionalWeakTable<ProjectSession, JobsCache> JobsBySession =
-        new ConditionalWeakTable<ProjectSession, JobsCache>();
 
     // The decoded picture the editor starts from. A file is read and decoded; a stored image is decoded from its source
     // entry in the saved file (a picture added in this session is not in the file yet, and is refused).
@@ -130,23 +113,19 @@ internal static class ImageEditPipeline
             Native.KindImage, id, DependentsChange.Change, "Change \"" + name + "\"");
     }
 
-    // Stores the adjustments of a job for an image: images.<id>.adjustments of x-loomora/jobs.json. The text is checked
+    // Stores the adjustments of a job for an image: images.<id>.adjustments of compute.json. The text is checked
     // by the backend first (loomora_jobs_validate refuses a value out of range and names its field); nothing is clamped.
     public static async Task<SessionResult> StoreAdjustmentsAsync(ProjectSession session, uint id, ImageEdit edit)
     {
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return ensured;
-        nint editor = session.EditorHandle;
         string merged = MergeAdjustments(JobsText(session), id, edit);
-        SessionResult valid = ValidateJobs(editor, merged, out string normalised);
-        if (!valid.Succeeded)
-            return valid;
-        byte[] bytes = Encoding.UTF8.GetBytes(normalised);
-        SessionResult stored = await session.EditAsync(target => SetJobs(target, bytes));
-        if (stored.Succeeded)
-            JobsBySession.AddOrUpdate(session, new JobsCache(editor, normalised));
-        return stored;
+        JobsCheck check = await session.CheckJobsAsync(merged);
+        if (!check.Succeeded || check.Normalised == null)
+            return SessionResult.Fail(Native.ErrInvalidItem,
+                string.IsNullOrEmpty(check.Message) ? "The adjustments are refused." : check.Message, Unchanged);
+        return await session.SetComputeAsync(check.Normalised);
     }
 
     // The crop frame of an import, in canvas px. The canvas is shown fitted in the box, times the zoom, its centre at
@@ -191,7 +170,7 @@ internal static class ImageEditPipeline
         | (edit.Threshold != null ? ImageOperations.Threshold : 0u)
         | (edit.Invert ? ImageOperations.Invert : 0u);
 
-    // The JSON of the image's jobs.json entry after the change: the adjustments of this image, the other members kept.
+    // The JSON of the image's compute.json entry after the change: the adjustments of this image, the other members kept.
     private static string MergeAdjustments(string text, uint id, ImageEdit edit)
     {
         JsonObject root = JsonNode.Parse(text) as JsonObject ?? new JsonObject();
@@ -226,61 +205,12 @@ internal static class ImageEditPipeline
         return root.ToJsonString();
     }
 
-    // The jobs.json text to change: the one stored in this session, else the one of the saved file, else an empty one.
+    // The compute.json text to change: the entry as the project holds it now (shared with every page that writes it), else
+    // an empty one.
     private static string JobsText(ProjectSession session)
     {
-        if (JobsBySession.TryGetValue(session, out JobsCache? cached) && cached.Editor == session.EditorHandle)
-            return cached.Text;
-        byte[]? saved = ReadEntry(session.ReaderHandle, JobsEntry);
-        return saved == null ? EmptyJobs : Encoding.UTF8.GetString(saved);
-    }
-
-    // The backend's check of a jobs.json text (nothing is changed): the normalised text, or the reason, which names the
-    // field out of range.
-    private static SessionResult ValidateJobs(nint editor, string text, out string normalised)
-    {
-        normalised = text;
-        long needed = Validate(editor, text, null, out string refusal);
-        if (needed < 0)
-            return SessionResult.Fail((int)needed, string.IsNullOrEmpty(refusal) ? "The adjustments are refused." : refusal,
-                Unchanged);
-        byte[] buffer = new byte[needed];
-        long written = Validate(editor, text, buffer, out refusal);
-        if (written != needed)
-            return SessionResult.Fail(Native.ErrInternal, "The adjustments could not be checked.", Unchanged);
-        normalised = Encoding.UTF8.GetString(buffer);
-        return SessionResult.Ok();
-    }
-
-    // One call of loomora_jobs_validate: the length of the normalised text (written to buffer when it is given), or a
-    // negative code. The refusal is the message of the first error of the report.
-    private static unsafe long Validate(nint editor, string text, byte[]? buffer, out string refusal)
-    {
-        long result;
-        nint report;
-        if (buffer == null)
-        {
-            result = Native.JobsValidate(text, editor, null, 0, out report);
-        }
-        else
-        {
-            fixed (byte* data = buffer)
-            {
-                result = Native.JobsValidate(text, editor, data, (nuint)buffer.Length, out report);
-            }
-        }
-        refusal = result < 0 ? ErrorText(report) : string.Empty;
-        if (report != 0)
-            Native.ReportFree(report);
-        return result;
-    }
-
-    private static unsafe int SetJobs(nint editor, byte[] bytes)
-    {
-        fixed (byte* data = bytes)
-        {
-            return Native.EditorSetExtension(editor, JobsEntry, data, (nuint)bytes.Length);
-        }
+        byte[]? bytes = session.ReadEntry(JobsEntry);
+        return bytes == null ? EmptyJobs : Encoding.UTF8.GetString(bytes);
     }
 
     private static unsafe int ReplaceImage(nint editor, uint id, string json, byte[] png, byte[] thumb, int confirm)
@@ -349,33 +279,6 @@ internal static class ImageEditPipeline
                 return null;
         }
         return bytes;
-    }
-
-    // The message of the first error of a report (an issue: its code, its entry, its message), "" when there is none.
-    private static string ErrorText(nint report)
-    {
-        if (report == 0)
-            return string.Empty;
-        long count = Native.ReportCount(report);
-        for (long i = 0; i < count; i++)
-        {
-            if (Native.ReportIssue(report, (nuint)i, out int severity, out _, out _) == 0 && severity == 2)
-                return ReportText(report, i, 3);
-        }
-        return string.Empty;
-    }
-
-    private static unsafe string ReportText(nint report, long index, int field)
-    {
-        long needed = Native.ReportText(report, (nuint)index, field, null, 0);
-        if (needed <= 0)
-            return string.Empty;
-        byte[] bytes = new byte[needed];
-        fixed (byte* buffer = bytes)
-        {
-            Native.ReportText(report, (nuint)index, field, buffer, (nuint)bytes.Length);
-        }
-        return Encoding.UTF8.GetString(bytes).TrimEnd('\0');
     }
 
     private static string? TextOf(JsonNode? node) =>

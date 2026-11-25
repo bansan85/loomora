@@ -118,7 +118,9 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base, const Ex
     for (std::map<std::uint32_t, SpoolRecord>::const_iterator it = r.spools().begin(); it != r.spools().end(); ++it)
         if (spools.count(it->first) != 0)
             spools_[it->first] = it->second.spool;
-    spools_kept_ = spools_.size() == r.spools().size(); // spools.json is copied as it is when nothing is pruned
+    // spools.json is always written again, never copied: the writer gives every spool its domain (an absent one is
+    // exterior), as a save of an edited project does.
+    spools_kept_ = false;
 
     for (std::map<std::uint32_t, FrameRecord>::const_iterator it = r.frames().begin(); it != r.frames().end(); ++it) {
         if (frames.count(it->first) == 0)
@@ -215,6 +217,11 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base, const Ex
                 sr.settings.from_archive = sr.result.settings.entry;
         }
         results_[it->first] = sr;
+    }
+    // compute.json (ADR 0029) is kept by a light export too; the other entries of a light copy are not.
+    if (r.find_entry(kComputeName) != nullptr) {
+        has_compute_ = true;
+        compute_.from_archive = kComputeName;
     }
     if (!light) {
         const std::vector<ZipEntry> &entries = r.zip().entries();

@@ -10,13 +10,14 @@ writes and checks every generated scenario); it can also be run alone to print t
 Parts of the scenario (every value typed through the controls, saved, restarted, reopened, read back through the
 controls and compared in the saved file with the independent expected content, `expect_file` with `matrix:<kind>`):
   1 Project     the title with every text variant of the matrix, one project per variant
-  2 Images      one picture per name variant, imported into a new project
+  2 Images      one picture per name variant and the EXIF picture, imported into a new project; the saved file is
+                compared with matrix:images (case ui-images) and the checks image-fields and image-upright
   3 Supports    the matrix project: name of every support the controls can select, outline of the heart and the star
   4 Layouts     the name of every layout the controls can select, read back with the nail count and the support
   5 Spools      the name of every spool, the length and diameter where no result depends on them
   6 Results     rename of the results of the matrix, delete of one
   7 Settings    every token of every setting, three rounds with a restart between them, absent from the project file
-Nothing of x-loomora/jobs.json is typed or compared (blocked, see "blocked" of the values file); Compute nails,
+Nothing of compute.json is typed or compared (blocked, see "blocked" of the values file); Compute nails,
 Compute path and Network are blocked too.
 
 Standard library only.
@@ -107,7 +108,10 @@ def part_images(values):
               {"go": "shell.nav-images"}, {"expect_list": lst, "rows": rows}]
     # the size the pictures have once the orientation is applied (the stored 32 x 16 px picture is 16 x 32 px upright)
     images = [{"name": name, "width_px": UPRIGHT_W, "height_px": UPRIGHT_H} for _, name in pictures]
+    # the expected content of the matrix:images check is the one of the values file: the two must stay the same
+    assert images == [dict(e) for e in values["images"]["expected"]], "images.expected of the values file differs"
     steps += [{"expect_file": "project-pictures.loomora", "check": "validate"},
+              {"expect_file": "project-pictures.loomora", "check": "matrix:images", "case": "ui-images"},
               {"expect_file": "project-pictures.loomora", "check": "image-fields", "images": images},
               {"expect_file": "project-pictures.loomora", "check": "image-upright"}]
     return steps
@@ -293,6 +297,7 @@ DESCRIPTION = (
     "with the independent expected content (expect_file matrix:<kind>). Part 1, Project page (T030): the title with "
     "every text variant of the matrix, one project per variant. Part 2, Images (T051, T095): a picture with EXIF "
     "orientation 6 and one picture per name variant of the matrix are imported into a new project, saved, reopened, "
+    "the name and the size of every image are compared in the saved file (expect_file matrix:images, case ui-images) "
     "and the pictures are upright with no metadata in the file. Parts 3 to 5 (T051, T095), Supports, Nail layouts and "
     "Spools: the matrix project (matrix/matrix.loomora) is opened and the fields the controls reach are set to "
     "their matrix values after being set to other values, then Save, restart, Open, expect each control and "
@@ -301,8 +306,8 @@ DESCRIPTION = (
     "renamed to another name and back, one result is deleted, then Save, restart, Open and expect_file with "
     "matrix:results on the results that remain. Part 7, Settings (T096): every token of every setting is chosen in "
     "three rounds with a restart between them and read back, and no settings.json is written next to a saved "
-    "project. Nothing of x-loomora/jobs.json is typed or compared, Compute nails and Compute path are not covered and "
-    "Network has no field outside jobs.json: see the blocked and fields members of the values file. Run it with a "
+    "project. Nothing of compute.json is typed or compared, Compute nails and Compute path are not covered and "
+    "Network has no field outside compute.json: see the blocked and fields members of the values file. Run it with a "
     "longer timeout than the default (python tools/run_ui_tests.py --timeout 1500 roundtrip-matrix)."
 )
 
@@ -313,10 +318,11 @@ ASSUMPTIONS = [
     "an item is edited only when the change removes no result (data-model.md of spec 002, Which changes count): the outline of heart and star supports that no layout uses, the names of supports, layouts and spools, the available length of the typical spool and the diameter and length of the spools that no result selects; a support, layout or spool geometry change that results depend on is the scenario dependents",
     "the controls are first set to values that differ from the matrix (a scrambled name, other sizes), the item is saved, then selected again by its scrambled name and set to the matrix values: a control that is not wired to its field leaves the scrambled value and fails the comparison with the matrix",
     "set on a list id selects the row whose name is the value, and a selected row opens its editor; the Save button of an editor stores the item in the session and shows the list again; the Back button is invoked only after a read",
-    "the star of the matrix (5 points, outer diameter 300 mm, inner diameter 120 mm) is typed as 5 points, 300 x 300 mm and an inner radius of 40 % of the outer radius; the resolved polyline of the heart and the star is compared with the independent values of the matrix, which the backend shape module must reproduce",
+    "the star of the matrix (5 points, 300 x 300 mm, inner radius 40 % of the outer radius) is typed as such; the file stores the parameters the application writes (shape, width_mm, height_mm and, for the star, points and inner_percent: no outer or inner diameter) and the polyline the backend shape module resolves from them (192 points for the heart, 10 for the star), compared with the independent values of the matrix",
     "a spool length is typed in metres; the name '  padded  text  ' keeps its leading and trailing spaces in the controls of the editors",
     "no dialog is expected from the editors: no step edits a field that removes a result, so an unexpected dependents dialog leaves the next step on a blocked page and fails it",
-    "Images part: Import image reads the picture from the picker answer, then asks for the type and the mode of the picture in a dialog that the step answer accepts with its default values (Add to project; the type and the mode are fields of x-loomora/jobs.json and are not compared); the image is named after the file without its extension, which is why the pictures of the name variants are files named after the matrix names (tools/gen_ui_scenarios.py --fixtures writes them); the size of the pictures (16 x 32 px after the orientation is applied, for the 32 x 16 px stored picture) is read from the saved file by image-fields and image-upright, the page has no control that shows it",
+    "Images part: Import image reads the picture from the picker answer, then asks for the type and the mode of the picture in a dialog that the step answer accepts with its default values (Add to project; the type and the mode are fields of compute.json and are not compared); the image is named after the file without its extension, which is why the pictures of the name variants are files named after the matrix names (tools/gen_ui_scenarios.py --fixtures writes them); the size of the pictures (16 x 32 px after the orientation is applied, for the 32 x 16 px stored picture) is read from the saved file by image-fields and image-upright, the page has no control that shows it",
+    "matrix:images with the case ui-images (python tools/gen_field_matrix.py --check <file> --variant ui-images --kind images) compares the image.name, image.width_px and image.height_px of every images/<id>/image.json of the saved project with the images.expected member of tests/ui/matrix-values.json (written by --write-values: the EXIF picture first, then one picture per name variant of the matrix, each 16 x 32 px upright, in the order of the import) and names each field that differs in the failure (images/2/image.json: image.name: expected ..., got ...) and a different number of images; the images of the matrix are not the expected ones because each has its own size and mode, and the other fields of image.json are the application's own (image-upright and validate check them)",
     "image-fields is an expect_file check with an images member (the expected name, width_px and height_px of each image, in the order of the import): python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json> compares image.name, image.width_px and image.height_px of every image.json of the saved project with it and names each field that differs (image.name: expected ..., got ...), so that the lossy-double scenario can tell which field was lost; the values come from the names of the pictures of tests/ui/matrix-values.json and from the 16 x 32 px upright size",
     "image-upright is an expect_file check: python tools/gen_ui_scenarios.py --check-upright <file> decodes every picture of the saved project, expects image.json to say 16 x 32 px portrait, a target and a thumbnail that are white on top and black below, a source that is a PNG upright or a JPEG of 16 x 32 px with no orientation, and no EXIF, camera make, software or GPS bytes in any entry of the file",
     "Results part: the menu items and the box of the rename dialog have the ids result-menu.rename-menu-item, result-menu.delete-menu-item and result-menu.new-name-box; the box is set while the dialog is open and the dialog is then answered, the confirmation of Delete is answered after the menu item is invoked; the rename dialog trims the name and refuses an empty one, so the results named '  padded  text  ' and '' are not renamed; the results on a 3D support have a disabled menu",

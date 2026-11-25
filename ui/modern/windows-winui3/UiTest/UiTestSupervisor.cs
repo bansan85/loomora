@@ -7,7 +7,9 @@
 // Talk with the child: its standard output carries the result lines, and the line
 // `@host <step> <label>` when it needs the supervisor for a step; the supervisor answers `ack` on
 // the child's standard input. After a close the later steps that need no window still run here; a
-// `restart` starts a new child on the same work directory and the same application data folder.
+// `restart` starts a new child on the same work directory and the same application data folder. A
+// `second_window` step starts one more child, in the same way, on the steps written inside the step: a second
+// window of the same run (same work directory, same application data folder) beside the first one.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -111,7 +113,11 @@ internal static class UiTestSupervisor
         }
     }
 
-    private static Child Start(int first)
+    private static Child Start(int first) => Start(UiTestOptions.ScenarioPath, first, true);
+
+    // The application as a child that runs the steps of `scenarioPath` from `first` (1-based) to the end.
+    // `single`: the child is the single instance of the run (the first window; not the one of a second_window step).
+    private static Child Start(string scenarioPath, int first, bool single = false)
     {
         var info = new ProcessStartInfo(Environment.ProcessPath!)
         {
@@ -125,7 +131,7 @@ internal static class UiTestSupervisor
         };
         info.Environment[UiTestMode.AppDataVariable] = UiTestMode.ApplicationDataFolder();
         info.ArgumentList.Add("--ui-test");
-        info.ArgumentList.Add(UiTestOptions.ScenarioPath);
+        info.ArgumentList.Add(scenarioPath);
         info.ArgumentList.Add("--workdir");
         info.ArgumentList.Add(UiTestMode.WorkDirectory());
 #if LOOMORA_UI_TEST_DOUBLE
@@ -137,6 +143,8 @@ internal static class UiTestSupervisor
 #endif
         info.ArgumentList.Add("--ui-segment");
         info.ArgumentList.Add(first.ToString(CultureInfo.InvariantCulture));
+        if (single)
+            info.ArgumentList.Add("--ui-single");
         info.ArgumentList.Add("--ui-parent");
         info.ArgumentList.Add(Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
         var child = new Child();
@@ -223,6 +231,12 @@ internal static class UiTestSupervisor
                     Ack(child);
                     continue;
                 }
+                if (kind == "second_window")
+                {
+                    SecondWindow(scenario, lines, child, element, parts[2]);
+                    Ack(child);
+                    continue;
+                }
                 if (kind != "close" && kind != "restart")
                 {
                     files.Run(kind, element, parts[2]);
@@ -300,6 +314,101 @@ internal static class UiTestSupervisor
             lines.Pass(scenario.Name, label, "the second instance was started with " + given + " and exited with status " +
                                              second.ExitCode.ToString(CultureInfo.InvariantCulture) +
                                              "; the first instance is still running");
+        }
+    }
+
+    // second_window: a second window of the application on the same project and result. The steps written in the
+    // step (window steps only: go, set, invoke, expect, pick, answer, wait, ...) are a scenario of their own that a
+    // second application process runs, as the first one runs the scenario, on the same work directory and the same
+    // application data folder (so the same progress records), while the first window stays open. The process is
+    // a test segment, never the single instance of a normal start (it does not redirect to the first window). The
+    // step passes when that process runs its steps to the end and exits within the timeout; its result lines are
+    // relayed under the scenario name `<scenario>-<name>`, and a failed step of it is a failure of the run.
+    private static void SecondWindow(ScenarioRunner.Loaded scenario, ResultLines lines, Child first,
+                                     JsonElement step, string label)
+    {
+        string name = step.GetProperty("second_window").GetString()!;
+        int timeout = ScenarioRunner.TimeoutOf(step, 60000);
+        if (!step.TryGetProperty("steps", out JsonElement inner) || inner.ValueKind != JsonValueKind.Array ||
+            inner.GetArrayLength() == 0)
+        {
+            lines.FailExpected(scenario.Name, label, "second_window", "a steps array of window steps", "none");
+            return;
+        }
+        foreach (JsonElement one in inner.EnumerateArray())
+        {
+            string kind = ScenarioRunner.KindOf(one);
+            if (kind.Length == 0 || kind is "lock" or "unlock" or "expect_file" or "expect_no_file" or "expect_progress" or
+                "delete" or "launch" or "close" or "restart" or "second_window")
+            {
+                lines.FailExpected(scenario.Name, label, "second_window", "window steps only (no step of the supervisor)",
+                                   kind.Length == 0 ? one.GetRawText() : kind);
+                return;
+            }
+        }
+        string secondName = scenario.Name + "-" + name;
+        string file = Path.Combine(UiTestMode.ApplicationDataFolder(), "second-window-" + name + ".json");
+        Child? second = null;
+        try
+        {
+            Directory.CreateDirectory(UiTestMode.ApplicationDataFolder());
+            File.WriteAllText(file, "{\"name\":" + JsonSerializer.Serialize(secondName) + ",\"steps\":" +
+                                    inner.GetRawText() + "}", Utf8);
+            second = Start(file, 1);
+            DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
+            while (true)
+            {
+                TimeSpan left = end - DateTime.UtcNow;
+                if (left <= TimeSpan.Zero || !second.Lines.TryTake(out string? line, left))
+                {
+                    lines.FailExpected(scenario.Name, label, "second_window", "the second window to run its steps within " +
+                                       timeout + " ms", "still running");
+                    return;
+                }
+                if (line == null)
+                    break; // its output is closed: it ended
+                if (line.StartsWith("summary: ", StringComparison.Ordinal))
+                {
+                    second.SawSummary = true;
+                    continue;
+                }
+                if (line.StartsWith("@host ", StringComparison.Ordinal))
+                    continue; // refused above: no step of the supervisor is in the steps
+                lines.Relay(line);
+            }
+            second.Process.WaitForExit();
+            if (!second.SawSummary)
+            {
+                lines.FailExpected(scenario.Name, label, "second_window", "the second window to run its steps to the end",
+                                   "exit status " + second.Process.ExitCode.ToString(CultureInfo.InvariantCulture));
+                return;
+            }
+            if (first.Process.HasExited)
+            {
+                lines.FailExpected(scenario.Name, label, "second_window", "the first window still running",
+                                   "exited with status " + first.Process.ExitCode.ToString(CultureInfo.InvariantCulture));
+                return;
+            }
+            lines.Pass(scenario.Name, label, "a second window ran " + inner.GetArrayLength() + " steps on the same project and " +
+                                             "application data and exited; the first window is still running");
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException ||
+                                  e is System.ComponentModel.Win32Exception || e is InvalidOperationException)
+        {
+            lines.FailExpected(scenario.Name, label, "second_window", "a second window started", e.Message);
+        }
+        finally
+        {
+            if (second != null)
+                Kill(second);
+            try
+            {
+                File.Delete(file);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                // left in the private application data folder of the run
+            }
         }
     }
 
