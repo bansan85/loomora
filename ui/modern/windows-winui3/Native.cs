@@ -630,4 +630,77 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long NailsExport(int format, LoomoraNail* nails, byte** labels, nuint count,
                                              double feedMmMin, byte* buffer, nuint capacity);
+
+    // ---- path computation, US1 subset (loomora_path.h, spec 006, task T056): declarations only -------------
+    // Handles (loomora_path_job, loomora_project) are opaque nint. The progress callback is the
+    // loomora_progress_fn of loomora_project.h, passed as a native function pointer (nint) from a ProgressCallback
+    // delegate that the caller keeps alive until the call returns, as for the sink above. Variable-size results
+    // are read into caller buffers (buffer and capacity), with the return value as the C header states.
+
+    // int32_t (*loomora_progress_fn)(void *user, uint64_t done, uint64_t total) of loomora_project.h.
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    internal delegate int ProgressCallback(nint user, ulong done, ulong total);
+
+    // loomora_path_progress: 48 bytes (phase, stop_reason, lines, length_mm, error_percent, level, canvas_w,
+    // canvas_h, reserved), field order and types of the C struct. The size is checked at compile time below.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraPathProgress
+    {
+        internal uint Phase, StopReason;
+        internal ulong Lines;
+        internal double LengthMm, ErrorPercent;
+        internal uint Level, CanvasW, CanvasH, Reserved;
+    }
+
+    // Compile-time check of the 48-byte layout: a mismatch makes this constant divide by zero (error CS0020).
+    internal const int PathProgressSizeCheck = 1 / (sizeof(LoomoraPathProgress) == 48 ? 1 : 0);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_api_version")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial uint PathApiVersion();
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_create")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PathJobCreate(nint project, [MarshalAs(UnmanagedType.LPUTF8Str)] string requestJson,
+                                              byte* targetRgba, uint targetWidth, uint targetHeight,
+                                              ulong availableBytes, out nint job);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_free")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial void PathJobFree(nint job);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_advance")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PathJobAdvance(nint job, uint maxLines, nint progress, nint user);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_progress")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PathJobProgress(nint job, LoomoraPathProgress* output);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_step_count")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobStepCount(nint job);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_read_steps")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobReadSteps(nint job, ulong first, nuint count, LoomoraStep* output);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_preview")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobPreview(nint job, uint maxSide, byte* rgba, nuint capacity,
+                                                uint* width, uint* height);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_thumbnail_png")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobThumbnailPng(nint job, byte* buffer, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_settings")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobSettings(nint job, byte* buffer, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_result_json")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobResultJson(nint job, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+                                                   [MarshalAs(UnmanagedType.LPUTF8Str)] string createdAt,
+                                                   byte* buffer, nuint capacity);
 }
