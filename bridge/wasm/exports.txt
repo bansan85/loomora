@@ -44,6 +44,14 @@
  "_loomora_nail_list_label",
  "_loomora_nail_list_free",
  "_loomora_nails_export",
+
+ "_loomora_placement_check",
+ "_loomora_placement_run",
+ "_loomora_placement_count",
+ "_loomora_placement_read",
+ "_loomora_placement_report",
+ "_loomora_placement_free",
+
  "_loomora_project_open_path",
  "_loomora_project_open_memory",
  "_loomora_project_close",
