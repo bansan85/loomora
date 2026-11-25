@@ -234,8 +234,8 @@ void check_metaheuristic(const Value &v, const std::string &path) {
     integer_in(*find(v, "iterations"), join(path, "iterations"), 1, 1000000);
 }
 
-// spools: an array of distinct spool ids, each an integer from 0 to 4294967295 (ADR 0028, point 2). Its entries are
-// not pruned here: validate has no set of spool ids to prune them with (ADR 0028, point 5; see jobs.hpp).
+// spools: an array of distinct spool ids, each an integer from 0 to 4294967295 (ADR 0028, point 2). The entries that
+// name no spool of the project are pruned afterwards, by validate (ADR 0028, point 3).
 void check_spools(const Value &v, const std::string &path) {
     if (!v.IsArray())
         refuse("jobs.type", path, "must be an array, found " + type_name(v));
@@ -408,6 +408,24 @@ void prune_table(Value &table, const std::set<std::uint32_t> &ids, const char *t
     }
 }
 
+// Removes from the array `spools` of compute_path the entries that name no spool of `ids`, one warning each (ADR 0028,
+// point 3). The other entries keep their order. The warning gives the position of the entry in the array as it was
+// given, and the array stays even when it is left empty.
+void prune_spools(Value &spools, const std::set<std::uint32_t> &ids, Report &warnings) {
+    rapidjson::SizeType index = 0;
+    Value::ValueIterator it = spools.Begin();
+    while (it != spools.End()) {
+        const std::uint32_t id = static_cast<std::uint32_t>(it->GetInt64());
+        if (ids.count(id) == 0) {
+            warn(warnings, "compute_path.spools[" + format::json::dec(index) + "]", "spool", format::kItemSpool, id);
+            it = spools.Erase(it);
+        } else {
+            ++it;
+        }
+        ++index;
+    }
+}
+
 // ---- the defaults of an entry saved before ADR 0028 (ADR 0028, point 4) -------------------------------------------
 // They are added at the end of their object, in the order below, once every check has passed; the text validate
 // returns is then complete. A member that is present is never replaced.
@@ -553,8 +571,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
 
     // 3. Ids that name no item are pruned, each with a warning (ADR 0026, point 2; ADR 0028, point 3). This runs here,
     // when the caller validates, and not on save: loomora_editor_set_extension stores the bytes it is given and prunes
-    // nothing. compute_path.start_nail is never pruned. The spools of compute_path are not pruned: there is no set of
-    // spool ids to check them against (ADR 0028, point 5).
+    // nothing. compute_path.start_nail is never pruned.
     if (doc.HasMember("layouts"))
         prune_table(doc["layouts"], items.layouts, "layouts", "layout", format::kItemLayout, warnings);
     if (doc.HasMember("images"))
@@ -575,6 +592,9 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
             }
         }
     }
+    // The spools of compute_path that name no spool are removed from the array; the others keep their order.
+    if (doc.HasMember("compute_path") && doc["compute_path"].HasMember("spools"))
+        prune_spools(doc["compute_path"]["spools"], items.spools, warnings);
     Value::MemberIterator nails = doc.FindMember("compute_nails");
     if (nails != doc.MemberEnd()) {
         const std::set<std::uint32_t> *known[3] = {&items.frames, &items.layouts, &items.images};

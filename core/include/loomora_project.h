@@ -269,10 +269,12 @@ LOOMORA_API int32_t loomora_editor_set_extension(loomora_editor *e, const char *
    of `e` (read only: nothing is staged, use loomora_editor_set_extension to store the result). `json` is a
    NUL-terminated UTF-8 JSON object. Variable-size result: returns the length of the normalised JSON (compact,
    members in their input order, unknown members kept) and writes it to buf only when cap is at least that length
-   (no NUL is written), or returns a negative LOOMORA_ERR_*. A frame, layout or image id that names no item of
-   `e` is pruned (a layouts or images entry removed; the whole compute_nails object when one of its ids is
-   dangling) and each pruning is a warning of *report (code "jobs.pruned", with the item kind and id); the pruning
-   is done by this call, not when the entry is stored, and compute_path.start_nail is never pruned. Nothing is
+   (no NUL is written), or returns a negative LOOMORA_ERR_*. A frame, layout, image or spool id that names no item of
+   `e` is pruned: a layouts or images entry is removed, the whole compute_nails object is removed when one of its ids
+   is dangling, a frame, layout or image of compute_path is removed, and an entry of the spools of compute_path is
+   removed from the array (the others keep their order). Each pruning is a warning of *report (code "jobs.pruned",
+   with the item kind and id); the pruning is done by this call, not when the entry is stored, and
+   compute_path.start_nail is never pruned. Nothing is
    clamped or repaired: a syntax error, a value that is not finite, of the wrong type, out of range or not in a
    closed list, a missing required member, or a placement that does not match its edge, density or mesh object is
    refused with LOOMORA_ERR_INVALID_ITEM, and the message of the error issue of *report names the field (for
