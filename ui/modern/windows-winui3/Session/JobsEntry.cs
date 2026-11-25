@@ -6,9 +6,10 @@
 // from what the others stored. A member this class does not edit is kept as it is. This file handles
 // compute_path (the Compute path page and the weaving strategy of the Spools page), compute_nails (the Compute nails
 // page) and network.mode (the Network page).
-// Source: docs/implementation/adr/0025-compute-parameters-extension-entry.md and 0026-compute-parameters-amendment.md,
-// tasks.md T065, T086, T087.
+// Source: docs/implementation/adr/0025-compute-parameters-extension-entry.md, 0026-compute-parameters-amendment.md and
+// 0028-compute-parameters-stored.md, tasks.md T065, T086, T087.
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -18,17 +19,37 @@ using System.Threading.Tasks;
 
 namespace Loomora.WinUI.Session;
 
-// The members of compute_path (ADR 0026, point 1). `nail_count` is not one of them: the number of nails is the chosen
-// layout's. StartNail is null for the first nail of the layout chosen on the page.
+// The object of the hatching fill pattern of compute_path (ADR 0028, point 2): written only for "hatching".
+internal sealed record HatchingParams(double AngleDeg, double StepMm);
+
+// The object of the polygonal_patterns fill pattern of compute_path: written only for "polygonal_patterns".
+internal sealed record PolygonalParams(string Shape, double CellSizeMm);
+
+// The object of the least_squares algorithm of compute_path: written only for "least_squares".
+internal sealed record LeastSquaresParams(double RegularisationLambda, bool NonNegative);
+
+// The object of the metaheuristic algorithm of compute_path: written only for "metaheuristic".
+internal sealed record MetaheuristicParams(string Variant, int Iterations);
+
+// The members of compute_path (ADR 0026, point 1; ADR 0028, points 2 and 3). `nail_count` is not one of them: the
+// number of nails is the chosen layout's. StartNail is null for the first nail of the layout chosen on the page. Frame,
+// Layout and Image are null when nothing is chosen; Spools is null when every spool is chosen (absent in the file) and
+// empty when none is; ResultName is null when the name is empty (absent in the file).
 internal sealed record ComputePathParams(
     string Mode, string Algorithm, string FillPattern, double MaxLengthM, double ErrorThresholdPct, uint? StartNail,
     int LineCount, double Transparency, double StringDiameterMm, double Contrast, string Resolution, string Engine,
-    string Strategy)
+    string Strategy, uint? Frame, uint? Layout, uint? Image, uint[]? Spools, string? ResultName,
+    HatchingParams Hatching, PolygonalParams Polygonal, LeastSquaresParams LeastSquares,
+    MetaheuristicParams Metaheuristic, uint Seed, bool CompareStrategies)
 {
-    // The values of a project that never saved the Compute path page (the defaults of the page).
+    // The values of a project that never saved the Compute path page (the defaults of the page, ADR 0028).
     public static ComputePathParams Default { get; } = new ComputePathParams(
         JobsEntry.ModePhoto, JobsEntry.Greedy, JobsEntry.NoFillPattern, 300, 1, null, 3000, 1, 0.3, 0,
-        JobsEntry.StandardResolution, JobsEntry.AutoEngine, JobsEntry.Sequential);
+        JobsEntry.StandardResolution, JobsEntry.AutoEngine, JobsEntry.Sequential,
+        null, null, null, null, null,
+        new HatchingParams(45, 5), new PolygonalParams(JobsEntry.SquaresShape, 10),
+        new LeastSquaresParams(0.1, false), new MetaheuristicParams(JobsEntry.GeneticVariant, 10000),
+        42, false);
 }
 
 // The members of compute_nails: the ids of the support, the nail layout and the image, the placement and the
@@ -64,6 +85,11 @@ internal static class JobsEntry
     internal const string Metaheuristic = "metaheuristic";
     // compute_path.fill_pattern; "none" is the value for a photograph.
     internal const string NoFillPattern = "none";
+    internal const string HatchingPattern = "hatching";
+    internal const string PolygonalPattern = "polygonal_patterns";
+    // The defaults of compute_path.polygonal_patterns.shape and compute_path.metaheuristic.variant (ADR 0028).
+    internal const string SquaresShape = "squares";
+    internal const string GeneticVariant = "genetic_algorithm";
     internal const string StandardResolution = "standard";
     internal const string AutoEngine = "auto";
     // compute_nails.placement.
@@ -83,26 +109,47 @@ internal static class JobsEntry
     // cannot read); Stored tells whether the project holds a compute_path object at all.
     public static (ComputePathParams Params, bool Stored) ComputePath(ProjectSession session)
     {
-        ComputePathParams defaults = ComputePathParams.Default;
         if (ReadRoot(session)?["compute_path"] is not JsonObject path)
-            return (defaults, false);
+            return (ComputePathParams.Default, false);
+        return (FromObject(path), true);
+    }
+
+    // The members of a compute_path object, and the defaults for the members it does not hold. A project saved before
+    // ADR 0026 holds the algorithm in `mode`: it is read as the algorithm, with the drawing mode "photo".
+    private static ComputePathParams FromObject(JsonObject path)
+    {
+        ComputePathParams defaults = ComputePathParams.Default;
         string mode = Token(path, "mode") ?? defaults.Mode;
         string? algorithm = Token(path, "algorithm");
         if (algorithm == null && (mode == Greedy || mode == LeastSquares || mode == Metaheuristic))
         {
-            // A project saved before ADR 0026 holds the algorithm in `mode`.
             algorithm = mode;
             mode = ModePhoto;
         }
         uint? start = path["start_nail"] is JsonValue value && value.TryGetValue(out uint nail) ? nail : null;
-        return (new ComputePathParams(
+        JsonObject hatching = Child(path, "hatching");
+        JsonObject polygonal = Child(path, "polygonal_patterns");
+        JsonObject leastSquares = Child(path, "least_squares");
+        JsonObject metaheuristic = Child(path, "metaheuristic");
+        return new ComputePathParams(
             mode, algorithm ?? defaults.Algorithm, Token(path, "fill_pattern") ?? defaults.FillPattern,
             Number(path, "max_length_m") ?? defaults.MaxLengthM,
             Number(path, "error_threshold_pct") ?? defaults.ErrorThresholdPct, start,
             (int?)Number(path, "line_count") ?? defaults.LineCount, Number(path, "transparency") ?? defaults.Transparency,
             Number(path, "string_diameter_mm") ?? defaults.StringDiameterMm, Number(path, "contrast") ?? defaults.Contrast,
             Token(path, "resolution") ?? defaults.Resolution, Token(path, "engine") ?? defaults.Engine,
-            Token(path, "strategy") ?? defaults.Strategy), true);
+            Token(path, "strategy") ?? defaults.Strategy,
+            Id(path, "frame"), Id(path, "layout"), Id(path, "image"), Ids(path["spools"]), Token(path, "result_name"),
+            new HatchingParams(Number(hatching, "angle_deg") ?? defaults.Hatching.AngleDeg,
+                               Number(hatching, "step_mm") ?? defaults.Hatching.StepMm),
+            new PolygonalParams(Token(polygonal, "shape") ?? defaults.Polygonal.Shape,
+                                Number(polygonal, "cell_size_mm") ?? defaults.Polygonal.CellSizeMm),
+            new LeastSquaresParams(
+                Number(leastSquares, "regularisation_lambda") ?? defaults.LeastSquares.RegularisationLambda,
+                Flag(leastSquares, "non_negative") ?? defaults.LeastSquares.NonNegative),
+            new MetaheuristicParams(Token(metaheuristic, "variant") ?? defaults.Metaheuristic.Variant,
+                                    (int?)Number(metaheuristic, "iterations") ?? defaults.Metaheuristic.Iterations),
+            Id(path, "seed") ?? defaults.Seed, Flag(path, "compare_strategies") ?? defaults.CompareStrategies);
     }
 
     // Saves every member of compute_path from `parameters`; the members of the object this class does not know are kept.
@@ -111,7 +158,7 @@ internal static class JobsEntry
         UpdateAsync(session, root =>
         {
             JsonObject path = root["compute_path"] as JsonObject ?? new JsonObject();
-            Fill(path, parameters, onlyMissing: false);
+            Fill(path, parameters);
             root["compute_path"] = path;
         });
 
@@ -126,10 +173,10 @@ internal static class JobsEntry
                                                                                   string strategy) =>
         UpdateAsync(session, root =>
         {
+            // The whole object is written from the members it holds and the defaults of the others, so that the
+            // strategy is saved with every member the check requires (ADR 0028, point 4).
             JsonObject path = root["compute_path"] as JsonObject ?? new JsonObject();
-            Migrate(path);
-            Fill(path, ComputePathParams.Default, onlyMissing: true);
-            path["strategy"] = strategy;
+            Fill(path, FromObject(path) with { Strategy = strategy });
             root["version"] = 1;
             root["compute_path"] = path;
         });
@@ -302,39 +349,52 @@ internal static class JobsEntry
         }
     }
 
-    // A project saved before ADR 0026 holds the algorithm in `mode`: the member moves to `algorithm`, and `mode`
-    // takes the drawing mode "photo" (the default).
-    private static void Migrate(JsonObject path)
+    // Sets every member of compute_path from `p`. The members that are not chosen are removed: the frame, layout,
+    // image, spools and result name when there is none, and the object of each fill pattern or algorithm that is not
+    // the chosen one, so that what is stored is what is used (ADR 0028, points 2 and 3). The members this class does
+    // not know are kept.
+    private static void Fill(JsonObject path, ComputePathParams p)
     {
-        if (path.ContainsKey("algorithm") || Token(path, "mode") is not string mode ||
-            (mode != Greedy && mode != LeastSquares && mode != Metaheuristic))
-            return;
-        path["algorithm"] = mode;
-        path["mode"] = ModePhoto;
-    }
-
-    // Sets the members of compute_path from `p`: all of them, or only the ones the object does not hold.
-    private static void Fill(JsonObject path, ComputePathParams p, bool onlyMissing)
-    {
-        void Set(string member, JsonNode? value)
+        path["mode"] = p.Mode;
+        path["algorithm"] = p.Algorithm;
+        path["fill_pattern"] = p.FillPattern;
+        path["max_length_m"] = p.MaxLengthM;
+        path["error_threshold_pct"] = p.ErrorThresholdPct;
+        path["start_nail"] = p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null;
+        path["line_count"] = p.LineCount;
+        path["transparency"] = p.Transparency;
+        path["string_diameter_mm"] = p.StringDiameterMm;
+        path["contrast"] = p.Contrast;
+        path["resolution"] = p.Resolution;
+        path["engine"] = p.Engine;
+        path["strategy"] = p.Strategy;
+        path["seed"] = p.Seed;
+        path["compare_strategies"] = p.CompareStrategies;
+        SetOrRemove(path, "frame", p.Frame.HasValue ? JsonValue.Create(p.Frame.Value) : null);
+        SetOrRemove(path, "layout", p.Layout.HasValue ? JsonValue.Create(p.Layout.Value) : null);
+        SetOrRemove(path, "image", p.Image.HasValue ? JsonValue.Create(p.Image.Value) : null);
+        SetOrRemove(path, "spools", p.Spools == null ? null : IdArray(p.Spools));
+        SetOrRemove(path, "result_name", string.IsNullOrEmpty(p.ResultName) ? null : JsonValue.Create(p.ResultName));
+        SetOrRemove(path, HatchingPattern, p.FillPattern != HatchingPattern ? null : new JsonObject
         {
-            if (!onlyMissing || !path.ContainsKey(member))
-                path[member] = value;
-        }
-
-        Set("mode", p.Mode);
-        Set("algorithm", p.Algorithm);
-        Set("fill_pattern", p.FillPattern);
-        Set("max_length_m", p.MaxLengthM);
-        Set("error_threshold_pct", p.ErrorThresholdPct);
-        Set("start_nail", p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null);
-        Set("line_count", p.LineCount);
-        Set("transparency", p.Transparency);
-        Set("string_diameter_mm", p.StringDiameterMm);
-        Set("contrast", p.Contrast);
-        Set("resolution", p.Resolution);
-        Set("engine", p.Engine);
-        Set("strategy", p.Strategy);
+            ["angle_deg"] = p.Hatching.AngleDeg,
+            ["step_mm"] = p.Hatching.StepMm,
+        });
+        SetOrRemove(path, PolygonalPattern, p.FillPattern != PolygonalPattern ? null : new JsonObject
+        {
+            ["shape"] = p.Polygonal.Shape,
+            ["cell_size_mm"] = p.Polygonal.CellSizeMm,
+        });
+        SetOrRemove(path, LeastSquares, p.Algorithm != LeastSquares ? null : new JsonObject
+        {
+            ["regularisation_lambda"] = p.LeastSquares.RegularisationLambda,
+            ["non_negative"] = p.LeastSquares.NonNegative,
+        });
+        SetOrRemove(path, Metaheuristic, p.Algorithm != Metaheuristic ? null : new JsonObject
+        {
+            ["variant"] = p.Metaheuristic.Variant,
+            ["iterations"] = p.Metaheuristic.Iterations,
+        });
     }
 
     private static string? Token(JsonObject obj, string member) =>
@@ -348,4 +408,36 @@ internal static class JobsEntry
 
     private static bool? Flag(JsonObject obj, string member) =>
         obj[member] is JsonValue value && value.TryGetValue(out bool flag) ? flag : null;
+
+    // The object a member holds, or an empty one when it holds none (or holds something else).
+    private static JsonObject Child(JsonObject obj, string member) => obj[member] as JsonObject ?? new JsonObject();
+
+    // The ids of a JSON array (the spools of compute_path); null when the node is absent or is not an array.
+    private static uint[]? Ids(JsonNode? node)
+    {
+        if (node is not JsonArray array)
+            return null;
+        var ids = new List<uint>();
+        foreach (JsonNode? item in array)
+            if (item is JsonValue value && value.TryGetValue(out uint id))
+                ids.Add(id);
+        return ids.ToArray();
+    }
+
+    private static JsonArray IdArray(uint[] ids)
+    {
+        var array = new JsonArray();
+        foreach (uint id in ids)
+            array.Add(JsonValue.Create(id));
+        return array;
+    }
+
+    // Sets the member to `value`, or removes it when `value` is null (nothing is chosen for it).
+    private static void SetOrRemove(JsonObject obj, string member, JsonNode? value)
+    {
+        if (value == null)
+            obj.Remove(member);
+        else
+            obj[member] = value;
+    }
 }
