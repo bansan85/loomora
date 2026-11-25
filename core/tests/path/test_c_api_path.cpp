@@ -128,10 +128,10 @@ std::string settings_text(const loomora_path_job *job) {
 
 // The result object text, by the two-call size query (NUL-terminated buffer).
 std::string result_text(const loomora_path_job *job, const char *name, const char *created_at) {
-    const int64_t n = loomora_path_job_result_json(job, name, created_at, nullptr, 0);
+    const int64_t n = loomora_path_job_result_json(job, name, created_at, nullptr, 0, nullptr, 0);
     REQUIRE(n > 0);
     std::vector<char> buf(static_cast<std::size_t>(n) + 1u);
-    REQUIRE(loomora_path_job_result_json(job, name, created_at, &buf[0], buf.size()) == n);
+    REQUIRE(loomora_path_job_result_json(job, name, created_at, &buf[0], buf.size(), nullptr, 0) == n);
     REQUIRE(buf[static_cast<std::size_t>(n)] == '\0');
     return std::string(&buf[0], static_cast<std::size_t>(n));
 }
@@ -179,9 +179,9 @@ TEST_CASE("NULL pointers give LOOMORA_ERR_INVALID", "[path]") {
     CHECK(loomora_path_job_preview(nullptr, 256, nullptr, 0, &w, &h) == LOOMORA_ERR_INVALID);
     CHECK(loomora_path_job_thumbnail_png(nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
     CHECK(loomora_path_job_settings(nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
-    CHECK(loomora_path_job_result_json(nullptr, kName, created, nullptr, 0) == LOOMORA_ERR_INVALID);
-    CHECK(loomora_path_job_result_json(job, nullptr, created, nullptr, 0) == LOOMORA_ERR_INVALID);
-    CHECK(loomora_path_job_result_json(job, kName, nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_path_job_result_json(nullptr, kName, created, nullptr, 0, nullptr, 0) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_path_job_result_json(job, nullptr, created, nullptr, 0, nullptr, 0) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_path_job_result_json(job, kName, nullptr, nullptr, 0, nullptr, 0) == LOOMORA_ERR_INVALID);
 
     loomora_path_job_free(job);
     loomora_project_close(project);
@@ -479,22 +479,29 @@ TEST_CASE("result_json: levels false, length_mm rounded up, the name checked", "
     REQUIRE(doc.HasMember("levels"));
     CHECK(doc["levels"].IsFalse());
 
-    // The name: 1 to 256 bytes are accepted, an empty name or one longer than 256 bytes is LOOMORA_ERR_INVALID_ITEM
-    // (contract). The message buffer of result_json does not exist: the field name is not observable here.
+    // The name: 1 to 256 bytes are accepted; an empty name or one longer than 256 bytes is LOOMORA_ERR_INVALID_ITEM,
+    // and the message buffer gets "name: <reason>" (contract, result_json). A NULL message buffer is allowed.
     std::vector<char> buf(4096);
+    std::vector<char> msg(320, '\0');
     const std::string name256(256, 'a');
     const std::string name257(257, 'a');
-    CHECK(loomora_path_job_result_json(job, name256.c_str(), path_reference::kCreatedAt, &buf[0], buf.size()) >= 0);
-    CHECK(loomora_path_job_result_json(job, name257.c_str(), path_reference::kCreatedAt, &buf[0], buf.size()) ==
+    CHECK(loomora_path_job_result_json(job, name256.c_str(), path_reference::kCreatedAt, &buf[0], buf.size(), &msg[0],
+                                       msg.size()) >= 0);
+    CHECK(loomora_path_job_result_json(job, name257.c_str(), path_reference::kCreatedAt, &buf[0], buf.size(), &msg[0],
+                                       msg.size()) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(std::string(&msg[0]).compare(0, 6, "name: ") == 0);
+    msg[0] = '\0';
+    CHECK(loomora_path_job_result_json(job, "", path_reference::kCreatedAt, &buf[0], buf.size(), &msg[0], msg.size()) ==
           LOOMORA_ERR_INVALID_ITEM);
-    CHECK(loomora_path_job_result_json(job, "", path_reference::kCreatedAt, &buf[0], buf.size()) ==
+    CHECK(std::string(&msg[0]).compare(0, 6, "name: ") == 0);
+    CHECK(loomora_path_job_result_json(job, "", path_reference::kCreatedAt, &buf[0], buf.size(), nullptr, 0) ==
           LOOMORA_ERR_INVALID_ITEM);
 
     // The size query: a buffer without the NUL is LOOMORA_ERR_CAPACITY.
-    const int64_t n = loomora_path_job_result_json(job, kName, path_reference::kCreatedAt, nullptr, 0);
+    const int64_t n = loomora_path_job_result_json(job, kName, path_reference::kCreatedAt, nullptr, 0, nullptr, 0);
     REQUIRE(n == static_cast<int64_t>(text.size()));
     std::vector<char> small(static_cast<std::size_t>(n));
-    CHECK(loomora_path_job_result_json(job, kName, path_reference::kCreatedAt, &small[0], small.size()) ==
+    CHECK(loomora_path_job_result_json(job, kName, path_reference::kCreatedAt, &small[0], small.size(), nullptr, 0) ==
           LOOMORA_ERR_CAPACITY);
 
     loomora_path_job_free(job);

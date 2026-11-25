@@ -702,5 +702,5 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long PathJobResultJson(nint job, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
                                                    [MarshalAs(UnmanagedType.LPUTF8Str)] string createdAt,
-                                                   byte* buffer, nuint capacity);
+                                                   byte* buffer, nuint capacity, byte* message, nuint messageCapacity);
 }

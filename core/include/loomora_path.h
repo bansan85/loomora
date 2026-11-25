@@ -31,8 +31,8 @@ typedef struct {
 
 /* Estimate and validation (contracts/c-api-path.md). */
 LOOMORA_API int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_json, int32_t level);
-LOOMORA_API int32_t loomora_path_validate(const loomora_project *p, const char *request_json, char *msg,
-                                          size_t cap);
+LOOMORA_API int32_t loomora_path_validate(const loomora_project *p, const char *request_json,
+                                          uint64_t available_bytes, char *msg, size_t cap);
 
 /* Job lifecycle (contracts/c-api-path.md). */
 LOOMORA_API int32_t loomora_path_job_create(const loomora_project *p, const char *request_json,
@@ -54,7 +54,8 @@ LOOMORA_API int64_t loomora_path_job_thumbnail_png(const loomora_path_job *job, 
                                                    size_t cap);
 LOOMORA_API int64_t loomora_path_job_settings(const loomora_path_job *job, char *buf, size_t cap);
 LOOMORA_API int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *name,
-                                                 const char *created_at, char *buf, size_t cap);
+                                                 const char *created_at, char *buf, size_t cap,
+                                                 char *msg, size_t msg_cap);
 
 #ifdef __cplusplus
 }

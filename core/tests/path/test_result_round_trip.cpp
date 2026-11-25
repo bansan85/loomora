@@ -101,10 +101,10 @@ TEST_CASE("a computed result is saved, reopened and reads back the same steps", 
 
     // The result object, the thumbnail and the settings, from the backend.
     const char created_at[] = "2026-11-25T09:00:00Z";
-    int64_t size = loomora_path_job_result_json(job, kName, created_at, nullptr, 0);
+    int64_t size = loomora_path_job_result_json(job, kName, created_at, nullptr, 0, nullptr, 0);
     REQUIRE(size > 0);
     std::vector<char> result(static_cast<std::size_t>(size) + 1u);
-    REQUIRE(loomora_path_job_result_json(job, kName, created_at, &result[0], result.size()) == size);
+    REQUIRE(loomora_path_job_result_json(job, kName, created_at, &result[0], result.size(), nullptr, 0) == size);
 
     size = loomora_path_job_thumbnail_png(job, nullptr, 0);
     REQUIRE(size > 0);

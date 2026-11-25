@@ -1,12 +1,10 @@
 // Validation of a path computation request against the project (spec 006, T060, FR-010): loomora_path_validate
 // refuses each case of the Rule column of the request table of data-model.md with LOOMORA_ERR_INVALID_ITEM and
-// "<field>: <message>" in the message buffer, and returns 0 for a valid request. The memory refusal
-// (LOOMORA_ERR_NO_MEMORY) is checked on loomora_path_job_create, the call that takes the memory the caller can give
-// (contracts/c-api-path.md, Job lifecycle); loomora_path_validate has no memory argument. The estimate is
-// loomora_path_canvas_bytes (contracts/c-api-path.md, Estimate and validation).
+// "<field>: <message>" in the message buffer, and returns 0 for a valid request. After the project checks, the memory
+// refusal (LOOMORA_ERR_NO_MEMORY) compares the estimate of the lowest level with the available_bytes argument
+// (contracts/c-api-path.md, Estimate and validation). The estimate is loomora_path_canvas_bytes.
 //
-// The expected values are those of data-model.md and contracts/c-api-path.md, not of an implementation. Fails until
-// T061: the two functions are not implemented yet, and they are not declared in core/include/loomora_path.h.
+// The expected values are those of data-model.md and contracts/c-api-path.md, not of an implementation.
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -174,11 +172,14 @@ int32_t open_project(const Variant &v, const std::string &path, Built *b, loomor
     return rc;
 }
 
+// The memory the helper gives: 1 TiB, so the memory refusal never hides the project refusals checked here.
+const std::uint64_t kAvailableBytes = static_cast<std::uint64_t>(1) << 40;
+
 // Runs loomora_path_validate; the message buffer is NUL-terminated (cap 256).
 std::string validate(const loomora_project *p, const std::string &request, int32_t *rc) {
     char msg[256];
     std::memset(msg, 0, sizeof msg);
-    *rc = loomora_path_validate(p, request.c_str(), msg, sizeof msg);
+    *rc = loomora_path_validate(p, request.c_str(), kAvailableBytes, msg, sizeof msg);
     return std::string(msg);
 }
 
@@ -244,6 +245,23 @@ TEST_CASE("a layout whose estimate does not fit the memory gives LOOMORA_ERR_NO_
     CHECK(loomora_path_job_create(p, request.c_str(), &target[0], path_reference::kImageSide,
                                   path_reference::kImageSide, 1, &job) == LOOMORA_ERR_NO_MEMORY);
     CHECK(job == nullptr);
+    loomora_project_close(p);
+}
+
+TEST_CASE("validate: the lowest-level estimate that does not fit gives LOOMORA_ERR_NO_MEMORY", "[path]") {
+    fstest::ScratchDir dir("path-validate-memory-check");
+    Variant v;
+    Built b;
+    loomora_project *p = nullptr;
+    REQUIRE(open_project(v, dir.file("memory-check.loomora"), &b, &p) == 0);
+    REQUIRE(p != nullptr);
+    const std::string request = valid_request(b);
+    char msg[256];
+    std::memset(msg, 0, sizeof msg);
+    // A valid request (the project checks pass) whose lowest-level estimate is larger than one byte.
+    CHECK(loomora_path_validate(p, request.c_str(), 1, msg, sizeof msg) == LOOMORA_ERR_NO_MEMORY);
+    // The same request with 1 TiB available is valid.
+    CHECK(loomora_path_validate(p, request.c_str(), kAvailableBytes, msg, sizeof msg) == 0);
     loomora_project_close(p);
 }
 
