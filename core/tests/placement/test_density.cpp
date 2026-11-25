@@ -382,3 +382,143 @@ TEST_CASE("the Voronoi check pass drops the sites that conflict", "[placement][d
     REQUIRE(run_result.nails.size() < 200);
     REQUIRE(all_apart(run_result.nails, 300));
 }
+
+// ---- The contour part of the density placement (T050) ----
+
+namespace {
+
+using loomora::placement::ContourPlacement;
+using loomora::placement::ContourZoneResult;
+using loomora::placement::Point;
+using loomora::placement::contour_density_placement;
+
+// A closed square of the given side in millimetres, centred on (cx, cy).
+std::vector<Point> square_mm(double cx, double cy, double side) {
+    const double h = side / 2.0;
+    const Point corners[] = {{cx - h, cy - h}, {cx + h, cy - h}, {cx + h, cy + h}, {cx - h, cy + h}};
+    return std::vector<Point>(corners, corners + 4);
+}
+
+// The contour part of one run: a fresh set of hooks (minimum distance d_um, at most limit attempts).
+ContourPlacement place_contours(const DensityField &field, std::int64_t d_um, std::uint32_t count,
+                                const std::vector<std::vector<Point> > &contours,
+                                double interior_area_mm2 = 0.0, double interior_mean_rho = 0.0,
+                                std::uint64_t limit = 1000000) {
+    Recorder recorder(d_um, limit);
+    return contour_density_placement(field, kFrame, d_um, count, contours, interior_area_mm2,
+                                     interior_mean_rho, recorder.hooks());
+}
+
+// The nails of a placement, zone after zone, in generation order.
+std::vector<PointUm> nails_of(const ContourPlacement &placement) {
+    std::vector<PointUm> all;
+    for (const ContourZoneResult &zone : placement.contours)
+        all.insert(all.end(), zone.nails.begin(), zone.nails.end());
+    return all;
+}
+
+} // namespace
+
+TEST_CASE("the shares of the zones add up to the count, the interior included", "[placement][density]") {
+    const DensityField field = flat_field(4, 4, 1.0);
+    const std::vector<std::vector<Point> > contours = {square_mm(-2.5, 0.0, 4.0), square_mm(2.5, 0.0, 4.0)};
+    const ContourPlacement placement = place_contours(field, 1000, 7, contours, 20.0, 1.0);
+    std::uint32_t total = placement.interior_share;
+    for (const ContourZoneResult &zone : placement.contours)
+        total += zone.share;
+    REQUIRE(total == 7);
+    REQUIRE(placement.interior_share > 0);
+}
+
+TEST_CASE("a remainder tie goes to the lower zone index", "[placement][density]") {
+    // Two identical squares have the same expected count: the spare nail goes to the first one.
+    const DensityField field = flat_field(4, 4, 1.0);
+    const std::vector<std::vector<Point> > twins = {square_mm(-2.5, 0.0, 4.0), square_mm(2.5, 0.0, 4.0)};
+    const ContourPlacement one = place_contours(field, 1000, 1, twins);
+    REQUIRE(one.contours[0].share == 1);
+    REQUIRE(one.contours[1].share == 0);
+    const ContourPlacement three = place_contours(field, 1000, 3, twins);
+    REQUIRE(three.contours[0].share == 2);
+    REQUIRE(three.contours[1].share == 1);
+}
+
+TEST_CASE("the count above floor(L / d_min) is dropped, not placed", "[placement][density]") {
+    // A square of 4 mm: L = 16 mm and d_min = 2 mm, so the cap is 8. Asked 20, the zone makes at most 8
+    // attempts: the limit of 8 attempts would cancel a run that placed more.
+    const DensityField field = flat_field(4, 4, 1.0);
+    const std::vector<std::vector<Point> > one = {square_mm(0.0, 0.0, 4.0)};
+    const ContourPlacement placement = place_contours(field, 2000, 20, one, 0.0, 0.0, 8);
+    REQUIRE(placement.contours[0].share == 20);
+    REQUIRE(placement.contours[0].placed <= 8);
+    REQUIRE(placement.contours[0].end != DensityEnd::kCancelled);
+}
+
+TEST_CASE("no two contour nails of a run are closer than d_min", "[placement][density]") {
+    const DensityField field = flat_field(4, 4, 1.0);
+    const std::vector<std::vector<Point> > contours = {square_mm(-2.5, 0.0, 4.0), square_mm(2.5, 0.0, 4.0)};
+    const ContourPlacement placement = place_contours(field, 1000, 12, contours);
+    const std::vector<PointUm> all = nails_of(placement);
+    REQUIRE_FALSE(all.empty());
+    REQUIRE(all_apart(all, 1000));
+    for (const ContourZoneResult &zone : placement.contours)
+        REQUIRE(zone.placed == zone.nails.size());
+}
+
+TEST_CASE("the same input gives the same contour nails", "[placement][density]") {
+    const DensityField field = flat_field(4, 4, 1.0);
+    const std::vector<std::vector<Point> > contours = {square_mm(-2.5, 0.0, 4.0), square_mm(2.5, 0.0, 4.0)};
+    const ContourPlacement first = place_contours(field, 1000, 12, contours, 10.0, 1.0);
+    const ContourPlacement second = place_contours(field, 1000, 12, contours, 10.0, 1.0);
+    REQUIRE_FALSE(nails_of(first).empty());
+    REQUIRE(same_points(nails_of(first), nails_of(second)));
+    REQUIRE(first.interior_share == second.interior_share);
+}
+
+TEST_CASE("a contour with rho 0 all along it gets no nail", "[placement][density]") {
+    // Columns 0 and 1 (x below 0) have rho 1, columns 2 and 3 have rho 0.
+    DensityField field = flat_field(4, 4, 1.0);
+    for (std::uint32_t row = 0; row < 4; ++row)
+        for (std::uint32_t column = 2; column < 4; ++column)
+            field.rho[row * 4 + column] = 0.0;
+    const std::vector<Point> dark = square_mm(-3.0, 0.0, 2.0); // x in [-4, -2]: columns 0 and 1
+    const std::vector<Point> white = square_mm(3.0, 0.0, 2.0); // x in [2, 4]: columns 2 and 3
+    const std::vector<std::vector<Point> > both = {dark, white};
+    const ContourPlacement placement = place_contours(field, 1000, 4, both);
+    REQUIRE(placement.contours[0].placed > 0);
+    REQUIRE(placement.contours[1].share == 0);
+    REQUIRE(placement.contours[1].nails.empty());
+
+    // Alone, the white contour has no expected count: no zone gets a nail.
+    const std::vector<std::vector<Point> > white_only = {white};
+    const ContourPlacement alone = place_contours(field, 1000, 4, white_only);
+    REQUIRE(alone.contours[0].placed == 0);
+    REQUIRE(alone.contours[0].nails.empty());
+}
+
+TEST_CASE("contour nails sit at the equal-mass quantiles of the contour", "[placement][density]") {
+    // Uniform rho, a 4 mm square (perimeter 16 mm) from its first vertex (-2, -2): the 4 nails sit at 2,
+    // 6, 10 and 14 mm of arc, that is (0, -2), (2, 0), (0, 2) and (-2, 0) mm.
+    const DensityField field = flat_field(4, 4, 1.0);
+    const std::vector<std::vector<Point> > one = {square_mm(0.0, 0.0, 4.0)};
+    const ContourPlacement placement = place_contours(field, 1000, 4, one);
+    const std::vector<PointUm> nails = nails_of(placement);
+    REQUIRE(nails.size() == 4);
+    const std::int64_t expected[4][2] = {{0, -2000}, {2000, 0}, {0, 2000}, {-2000, 0}};
+    for (std::size_t k = 0; k < 4; ++k) {
+        REQUIRE(nails[k].x == expected[k][0]);
+        REQUIRE(nails[k].y == expected[k][1]);
+    }
+}
+
+TEST_CASE("the shares follow the expected counts, so a denser contour gets more", "[placement][density]") {
+    // Left half rho 1, right half rho 3. Two 8 mm perimeters, one in each half: E = mean_rho * L / d_min
+    // gives 8 and 24, so 4 nails split 1 and 3.
+    DensityField field = flat_field(4, 4, 1.0);
+    for (std::uint32_t row = 0; row < 4; ++row)
+        for (std::uint32_t column = 2; column < 4; ++column)
+            field.rho[row * 4 + column] = 3.0;
+    const std::vector<std::vector<Point> > halves = {square_mm(-3.0, 0.0, 2.0), square_mm(3.0, 0.0, 2.0)};
+    const ContourPlacement placement = place_contours(field, 1000, 4, halves);
+    REQUIRE(placement.contours[0].share == 1);
+    REQUIRE(placement.contours[1].share == 3);
+}

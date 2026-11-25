@@ -655,5 +655,274 @@ DensityResult voronoi_halftoning(const DensityField &field, const FrameBox &fram
     return result;
 }
 
+namespace {
+
+// Contour sampling (research R6 method; the nail diameter is not an input of the density methods, so the step
+// is d_min / 10): at least 1 micrometre, raised to ceil(length / 1,000,000) when the contour would have more
+// than 1,000,000 samples.
+const std::int64_t kContourDivisor = 10;
+const std::int64_t kMaxContourSamples = 1000000;
+
+std::int64_t contour_step_um(std::int64_t length_um, std::int64_t d_um) {
+    std::int64_t step = d_um / kContourDivisor;
+    if (step < 1)
+        step = 1;
+    if (length_um > kMaxContourSamples * step)
+        step = (length_um + kMaxContourSamples - 1) / kMaxContourSamples;
+    return step;
+}
+
+// A closed polygon in millimetres: its vertices, and the length of each segment, segment i joining vertex
+// i to vertex i + 1 (the last segment closes the polygon).
+struct ContourPath {
+    std::vector<Point> vertex;
+    std::vector<double> seg_len;
+};
+
+ContourPath contour_path_of(const std::vector<Point> &polygon) {
+    ContourPath path;
+    path.vertex = polygon;
+    const std::size_t m = polygon.size();
+    path.seg_len.resize(m);
+    for (std::size_t i = 0; i < m; ++i) {
+        const double dx = polygon[(i + 1) % m].x - polygon[i].x;
+        const double dy = polygon[(i + 1) % m].y - polygon[i].y;
+        path.seg_len[i] = std::sqrt(dx * dx + dy * dy);
+    }
+    return path;
+}
+
+// The position on a contour path at a given arc length. The queries of one walk must come in non-decreasing
+// order, so the segment only moves forward. A zero-length segment has no interior point: its start is used.
+class ContourWalk {
+  public:
+    explicit ContourWalk(const ContourPath &path) : path_(path), seg_(0), seg_start_(0.0) {}
+
+    // The point at arc length s (millimetres) from the first vertex; past the perimeter, the end of the last
+    // segment.
+    Point at(double s) {
+        const std::size_t m = path_.vertex.size();
+        while (seg_ + 1 < m && seg_start_ + path_.seg_len[seg_] < s) {
+            seg_start_ += path_.seg_len[seg_];
+            ++seg_;
+        }
+        const Point &a = path_.vertex[seg_];
+        const Point &b = path_.vertex[(seg_ + 1) % m];
+        const double len = path_.seg_len[seg_];
+        double t = len > 0.0 ? (s - seg_start_) / len : 0.0;
+        if (t < 0.0)
+            t = 0.0;
+        if (t > 1.0)
+            t = 1.0;
+        Point p;
+        p.x = a.x + (b.x - a.x) * t;
+        p.y = a.y + (b.y - a.y) * t;
+        return p;
+    }
+
+  private:
+    const ContourPath &path_;
+    std::size_t seg_;
+    double seg_start_;
+};
+
+// The samples of a contour (research R7): sample j sits at arc length j * step, its rho is that of the cell
+// holding its point (the field itself, not floored), and its mass is rho times its length in micrometres. The
+// last sample ends at the perimeter.
+struct ContourSamples {
+    std::int64_t length_um = 0;       // perimeter, rounded to the micrometre
+    std::int64_t step_um = 1;         // sampling step
+    std::vector<double> rho;          // rho of each sample
+    // Mass before each sample, in rho times micrometres; one entry more than rho, cumulative[0] = 0.
+    std::vector<double> cumulative{0.0};
+};
+
+// Length of sample j in micrometres: the step, or what is left of the perimeter for the last sample.
+std::int64_t contour_sample_um(const ContourSamples &samples, std::size_t j) {
+    const std::int64_t rest = samples.length_um - static_cast<std::int64_t>(j) * samples.step_um;
+    return rest < samples.step_um ? rest : samples.step_um;
+}
+
+ContourSamples sample_contour(const std::vector<Point> &polygon, const DensityField &field,
+                              const Lattice &lattice, std::int64_t d_um) {
+    ContourSamples samples;
+    samples.length_um = round_to_um(closed_arc_length(polygon));
+    if (samples.length_um <= 0)
+        return samples;
+    samples.step_um = contour_step_um(samples.length_um, d_um);
+    const std::int64_t count = (samples.length_um + samples.step_um - 1) / samples.step_um;
+    const ContourPath path = contour_path_of(polygon);
+    ContourWalk walk(path);
+    samples.rho.reserve(static_cast<std::size_t>(count));
+    samples.cumulative.assign(1, 0.0);
+    samples.cumulative.reserve(static_cast<std::size_t>(count) + 1);
+    for (std::int64_t j = 0; j < count; ++j) {
+        // The walk is in millimetres: the sample starts at j * step micrometres.
+        const Point at = walk.at(static_cast<double>(j * samples.step_um) / 1000.0);
+        PointUm cell_point;
+        cell_point.x = round_to_um(at.x);
+        cell_point.y = round_to_um(at.y);
+        const double rho = field.rho[lattice.cell_index(cell_point)];
+        samples.rho.push_back(rho);
+        const double length = static_cast<double>(contour_sample_um(samples, static_cast<std::size_t>(j)));
+        samples.cumulative.push_back(samples.cumulative.back() + rho * length);
+    }
+    return samples;
+}
+
+// Shares count between zones in proportion to their weights (research R5, largest remainder): zone i gets
+// the whole part of count * w_i / W, and the leftover nails go to the largest remainders, ties to the
+// lower index.
+// The weights and the remainders are doubles; the shares are integers. When W is not positive, no zone gets a
+// nail.
+std::vector<std::uint32_t> allocate_by_weight(std::uint32_t count, const std::vector<double> &weights) {
+    const std::size_t m = weights.size();
+    std::vector<std::uint32_t> share(m, 0u);
+    double total = 0.0;
+    for (std::size_t i = 0; i < m; ++i)
+        total += weights[i];
+    if (count == 0 || !(total > 0.0))
+        return share;
+
+    // Each exact share is in [0, count], so the conversion to an integer is the floor.
+    std::vector<double> remainder(m, 0.0);
+    std::uint64_t given = 0;
+    for (std::size_t i = 0; i < m; ++i) {
+        const double exact = static_cast<double>(count) * weights[i] / total;
+        share[i] = static_cast<std::uint32_t>(exact);
+        remainder[i] = exact - static_cast<double>(share[i]);
+        given += share[i];
+    }
+
+    std::vector<std::size_t> order(m);
+    for (std::size_t i = 0; i < m; ++i)
+        order[i] = i;
+    std::sort(order.begin(), order.end(), [&remainder](std::size_t a, std::size_t b) {
+        if (remainder[a] != remainder[b])
+            return remainder[a] > remainder[b];
+        return a < b;
+    });
+    const std::uint64_t left = count > given ? count - given : 0;
+    for (std::uint64_t k = 0; k < left && k < m; ++k)
+        ++share[order[static_cast<std::size_t>(k)]];
+    return share;
+}
+
+// Places the n nails of one contour at its equal-mass quantiles (research R6 method, with rho as the mass):
+// nail k sits at the mass (2k + 1) / (2n) of the total. The sample holding that mass is the last one whose
+// starting mass is at most the target, and the nail sits inside it after (target - cumulative) / rho
+// micrometres. Each nail is kept when hooks.accepts takes it, in order. Needs n >= 1 and a positive total.
+void place_contour_nails(const std::vector<Point> &polygon, const ContourSamples &samples, std::uint32_t n,
+                         const DensityHooks &hooks, ContourZoneResult &zone) {
+    const double total = samples.cumulative.back();
+    const ContourPath path = contour_path_of(polygon);
+    ContourWalk walk(path);
+    bool dropped = false;
+    for (std::uint32_t k = 0; k < n; ++k) {
+        if (!hooks.attempt()) {
+            zone.end = DensityEnd::kCancelled;
+            return;
+        }
+        const double target =
+            (2.0 * static_cast<double>(k) + 1.0) * total / (2.0 * static_cast<double>(n));
+        // The target is below the total, so the sample found has a positive mass (cumulative[j] <= target <
+        // cumulative[j + 1]).
+        std::size_t j = static_cast<std::size_t>(
+            std::upper_bound(samples.cumulative.begin(), samples.cumulative.end(), target) -
+            samples.cumulative.begin() - 1);
+        if (j >= samples.rho.size())
+            j = samples.rho.size() - 1;
+        double inside = 0.0;
+        if (samples.rho[j] > 0.0)
+            inside = (target - samples.cumulative[j]) / samples.rho[j];
+        const double sample_um = static_cast<double>(contour_sample_um(samples, j));
+        if (inside < 0.0)
+            inside = 0.0;
+        if (inside > sample_um)
+            inside = sample_um;
+        const double start_um = static_cast<double>(j) * static_cast<double>(samples.step_um);
+        const double arc_mm = (start_um + inside) / 1000.0;
+        const Point at = walk.at(arc_mm);
+        PointUm nail;
+        nail.x = round_to_um(at.x);
+        nail.y = round_to_um(at.y);
+        if (hooks.accepts(nail)) {
+            hooks.add(nail);
+            zone.nails.push_back(nail);
+        } else {
+            dropped = true;
+        }
+    }
+    zone.end = dropped ? DensityEnd::kMinDistance : DensityEnd::kCount;
+}
+
+// The value, or zero when it is not positive (a NaN gives zero too).
+double positive_or_zero(double value) { return value > 0.0 ? value : 0.0; }
+
+} // namespace
+
+ContourPlacement contour_density_placement(const DensityField &field, const FrameBox &frame,
+                                           std::int64_t d_min_um, std::uint32_t count,
+                                           const std::vector<std::vector<Point> > &contours,
+                                           double interior_area_mm2, double interior_mean_rho,
+                                           const DensityHooks &hooks) {
+    const std::int64_t d = d_min_um < 1 ? 1 : d_min_um;
+    const double d_mm = static_cast<double>(d) / 1000.0;
+    const std::size_t zones = contours.size();
+    const bool usable = field.width > 0 && field.height > 0 &&
+                        field.rho.size() == static_cast<std::size_t>(field.width) * field.height &&
+                        frame.width_mm > 0.0 && frame.height_mm > 0.0;
+
+    // Expected counts (the weights of the shares) and caps: the contours in index order, then the interior.
+    std::vector<ContourSamples> samples(zones);
+    std::vector<std::int64_t> caps(zones, 0);
+    std::vector<double> weights(zones + 1, 0.0);
+    if (usable) {
+        const Lattice lattice(field, frame);
+        for (std::size_t i = 0; i < zones; ++i) {
+            samples[i] = sample_contour(contours[i], field, lattice, d);
+            const std::int64_t length = samples[i].length_um;
+            if (length <= 0)
+                continue;
+            // E = mean_rho * L / d_min. The mean is the mass over the length, and L / d_min is a ratio of two
+            // lengths in micrometres (the number of spacings, unit free).
+            const double mean = samples[i].cumulative.back() / static_cast<double>(length);
+            weights[i] = positive_or_zero(mean * static_cast<double>(length) / static_cast<double>(d));
+            caps[i] = length / d;
+        }
+    }
+    // E = mean_rho * A / d_min^2, with A in mm^2 and d_min in mm.
+    weights[zones] = positive_or_zero(interior_mean_rho * interior_area_mm2 / (d_mm * d_mm));
+
+    const std::vector<std::uint32_t> shares = allocate_by_weight(count, weights);
+    ContourPlacement placement;
+    placement.contours.resize(zones);
+    placement.interior_share = shares[zones];
+    bool cancelled = false;
+    for (std::size_t i = 0; i < zones; ++i) {
+        ContourZoneResult &zone = placement.contours[i];
+        zone.share = shares[i];
+        zone.placed = 0;
+        zone.end = DensityEnd::kCount;
+        if (cancelled) {
+            zone.end = DensityEnd::kCancelled;
+            continue;
+        }
+        // The cap floor(L / d_min): the count above it is dropped, not given to another zone.
+        const std::uint32_t wanted = static_cast<std::int64_t>(zone.share) <= caps[i]
+                                         ? zone.share
+                                         : static_cast<std::uint32_t>(caps[i]);
+        if (wanted > 0) {
+            if (samples[i].cumulative.back() > 0.0)
+                place_contour_nails(contours[i], samples[i], wanted, hooks, zone);
+            else
+                zone.end = DensityEnd::kNoRoom;
+        }
+        cancelled = zone.end == DensityEnd::kCancelled;
+        zone.placed = static_cast<std::uint32_t>(zone.nails.size());
+    }
+    return placement;
+}
+
 } // namespace placement
 } // namespace loomora
