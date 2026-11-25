@@ -4776,6 +4776,234 @@
           }
         }
       }
+    },
+    "matrix-density": {
+      "description": "jobs.json of the matrix with the density placement and its density object instead of edge (ADR 0025 decision 6): the project the density field is rewritten in",
+      "remove": [],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 15091,
+          "sha256": "544715e849f4871868f45fae58e2ff3e72584d9bffb1b409d7d3ca527823b7d7",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "Living room",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        },
+        "x-loomora/jobs.json": {
+          "compare": "json",
+          "size": 1185,
+          "sha256": "5ffe68f44eb564b487396776af6787100a0392af546e6e868d83c7f88c6e9263",
+          "json": {
+            "version": 1,
+            "network": {"mode": "local"},
+            "layouts": {
+              "1": {"min_distance_mm": 2.5, "nail_diameter_mm": 2},
+              "2": {"min_distance_mm": 3, "nail_diameter_mm": 2.5}
+            },
+            "images": {
+              "1": {
+                "adjustments": {
+                  "brightness": 10,
+                  "contrast": -5,
+                  "gamma": 1.2,
+                  "blur": 0.5,
+                  "threshold": 128,
+                  "grayscale": true,
+                  "invert": false,
+                  "invert_mode": "auto",
+                  "type": "photograph",
+                  "mode": "gray"
+                }
+              },
+              "2": {
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "gamma": 1,
+                  "blur": 0,
+                  "threshold": 100,
+                  "grayscale": false,
+                  "invert": true,
+                  "invert_mode": "manual",
+                  "type": "solid_shapes",
+                  "mode": "color"
+                }
+              }
+            },
+            "compute_nails": {
+              "frame": 1,
+              "layout": 1,
+              "image": 1,
+              "placement": "density",
+              "targets": {"outer": true, "exclusions": false, "interior": false},
+              "computed_name": "Computed nails",
+              "density": {"levels": 3}
+            },
+            "compute_path": {
+              "mode": "photo",
+              "algorithm": "least_squares",
+              "fill_pattern": "hatching",
+              "hatching": {"angle_deg": 45, "step_mm": 5},
+              "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+              "max_length_m": 500,
+              "error_threshold_pct": 5,
+              "start_nail": null,
+              "line_count": 3000,
+              "transparency": 0.5,
+              "string_diameter_mm": 0.3,
+              "contrast": 10,
+              "resolution": "high_quality",
+              "engine": "auto",
+              "strategy": "sequential",
+              "seed": 42,
+              "compare_strategies": false,
+              "frame": 1,
+              "layout": 1,
+              "image": 1,
+              "spools": [1, 2]
+            }
+          }
+        }
+      }
+    },
+    "matrix-mesh": {
+      "description": "jobs.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 decision 6): the project the mesh field is rewritten in",
+      "remove": [],
+      "replace": {
+        "manifest.json": {
+          "compare": "json",
+          "size": 15091,
+          "sha256": "9da0af99c2134ced2e6191bfb11abc470628e81593101a3a5a6b1dd13c5e0c0d",
+          "json": {
+            "format": {"name": "loomora", "major": 1, "minor": 0},
+            "min_reader": "1.0",
+            "project_id": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "title": "Living room",
+            "created_at": "2026-11-17T09:00:00Z",
+            "modified_at": "2026-11-17T09:30:00.5Z",
+            "generator": {"application": "Loomora", "version": "0.1.0", "platform": "windows", "architecture": "x86_64"},
+            "profile": "full",
+            "editable": true,
+            "counts": {"frames": 22, "layouts": 9, "images": 8, "spools": 8, "results": 12},
+            "next_id": {
+              "frame": 4294967296,
+              "layout": 4294967296,
+              "image": 4294967296,
+              "spool": 4294967296,
+              "result": 4294967296
+            },
+            "order": {
+              "frames": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20],
+              "layouts": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7],
+              "images": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "spools": [1, 0, 4294967295, 2, 3, 4, 5, 6],
+              "results": [1, 0, 4294967295, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+            },
+            "required_features": ["multi_view_target", "string_levels", "surface_mesh"],
+            "extensions": {"acme.note": "kept as it is", "acme.count": 3}
+          }
+        },
+        "x-loomora/jobs.json": {
+          "compare": "json",
+          "size": 1185,
+          "sha256": "97a6d6b5c042c21d119de7f62b476238b6c37e14e7aa09a673599baca7ce3a84",
+          "json": {
+            "version": 1,
+            "network": {"mode": "local"},
+            "layouts": {
+              "1": {"min_distance_mm": 2.5, "nail_diameter_mm": 2},
+              "2": {"min_distance_mm": 3, "nail_diameter_mm": 2.5}
+            },
+            "images": {
+              "1": {
+                "adjustments": {
+                  "brightness": 10,
+                  "contrast": -5,
+                  "gamma": 1.2,
+                  "blur": 0.5,
+                  "threshold": 128,
+                  "grayscale": true,
+                  "invert": false,
+                  "invert_mode": "auto",
+                  "type": "photograph",
+                  "mode": "gray"
+                }
+              },
+              "2": {
+                "adjustments": {
+                  "brightness": 0,
+                  "contrast": 0,
+                  "gamma": 1,
+                  "blur": 0,
+                  "threshold": 100,
+                  "grayscale": false,
+                  "invert": true,
+                  "invert_mode": "manual",
+                  "type": "solid_shapes",
+                  "mode": "color"
+                }
+              }
+            },
+            "compute_nails": {
+              "frame": 1,
+              "layout": 1,
+              "image": 1,
+              "placement": "mesh",
+              "targets": {"outer": true, "exclusions": false, "interior": false},
+              "computed_name": "Computed nails",
+              "mesh": {"subdivisions": 8}
+            },
+            "compute_path": {
+              "mode": "photo",
+              "algorithm": "least_squares",
+              "fill_pattern": "hatching",
+              "hatching": {"angle_deg": 45, "step_mm": 5},
+              "least_squares": {"regularisation_lambda": 0.1, "non_negative": false},
+              "max_length_m": 500,
+              "error_threshold_pct": 5,
+              "start_nail": null,
+              "line_count": 3000,
+              "transparency": 0.5,
+              "string_diameter_mm": 0.3,
+              "contrast": 10,
+              "resolution": "high_quality",
+              "engine": "auto",
+              "strategy": "sequential",
+              "seed": 42,
+              "compare_strategies": false,
+              "frame": 1,
+              "layout": 1,
+              "image": 1,
+              "spools": [1, 2]
+            }
+          }
+        }
+      }
     }
   }
 }

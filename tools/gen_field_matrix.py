@@ -1268,15 +1268,18 @@ def _jobs(layouts, images, nails, path):
                ("compute_nails", nails), ("compute_path", path))
 
 
-def _typical(case):
-    """The typical case, and the text cases (the same values, with a text in the two names)."""
+def _typical(case, placement="edge", obj=None):
+    """The typical case, and the text cases (the same values, with a text in the two names). `placement` and `obj`
+    (the placement and the object named like it) give the same case another placement (ADR 0025 decision 6)."""
     text = JOBS_TEXT.get(case)
     name = text if text is not None else u"Computed nails"
     extra = {} if text is None else {"result_name": text}
     path = _path(**dict(PATH_TYPICAL, fill_pattern="hatching", hatching=_hatching(45, 5),
                         algorithm="least_squares", least_squares=_least_squares(0.1, False),
                         resolution="high_quality", frame=1, layout=1, image=1, spools=[1, 2], **extra))
-    nails = _nails("edge", _targets(True, False, False), name, ("edge", _od(("count", 200))))
+    if obj is None:
+        obj = ("edge", _od(("count", 200)))
+    nails = _nails(placement, _targets(True, False, False), name, obj)
     return _jobs(_layouts(), _images(), nails, path)
 
 
@@ -1286,6 +1289,10 @@ def jobs_doc(case):
     fill pattern, the algorithm and the placement that the three others do not reach, with their own object."""
     if case == "empty":
         return _od(("version", 1))
+    if case == "typical-density":
+        return _typical("typical", "density", ("density", _od(("levels", 3))))
+    if case == "typical-mesh":
+        return _typical("typical", "mesh", ("mesh", _od(("subdivisions", 8))))
     if case == "typical" or case in JOBS_TEXT:
         return _typical(case)
     if case == "min":
@@ -1497,6 +1504,8 @@ VARIANTS = [
     ("jobs-polygon-squares", dict(jobs="polygon-squares")),
     ("jobs-polygon-diamonds", dict(jobs="polygon-diamonds")),
     ("jobs-polygon-honeycomb", dict(jobs="polygon-honeycomb")),
+    ("matrix-density", dict(jobs="typical-density")),
+    ("matrix-mesh", dict(jobs="typical-mesh")),
 ]
 VARIANT_TEXT = {
     "text-combining": "title, generator, computed name and result name with a combining character",
@@ -1521,6 +1530,10 @@ VARIANT_TEXT = {
     "jobs-polygon-diamonds": "jobs.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, "
                              "10000 iterations), density placement",
     "jobs-polygon-honeycomb": "jobs.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
+    "matrix-density": "jobs.json of the matrix with the density placement and its density object instead of edge (ADR "
+                      "0025 decision 6): the project the density field is rewritten in",
+    "matrix-mesh": "jobs.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 "
+                   "decision 6): the project the mesh field is rewritten in",
 }
 
 
