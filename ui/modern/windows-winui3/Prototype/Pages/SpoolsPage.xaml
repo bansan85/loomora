@@ -105,7 +105,7 @@
                                    AutomationProperties.AutomationId="spools.palette-hint-text" />
                     </StackPanel>
 
-                    <!-- The weaving strategy, saved in the project (jobs.json, compute_path.strategy). -->
+                    <!-- The weaving strategy, saved in the project (compute.json, compute_path.strategy). -->
                     <StackPanel Spacing="8">
                         <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0"
                                       SelectionChanged="Weaving_SelectionChanged"

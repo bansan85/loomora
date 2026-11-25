@@ -5,7 +5,7 @@
 // What is stored (ADR 0025 and the data model of spec 002):
 //  - an import edit (the mirror, the rotation and the crop frame) is baked into the target of the image:
 //    loomora_editor_replace_image, with the target and its thumbnail as PNG and the source kept as it is;
-//  - the adjustments of a job are the images.<id>.adjustments object of x-loomora/jobs.json, with the keys and the
+//  - the adjustments of a job are the images.<id>.adjustments object of compute.json, with the keys and the
 //    ranges of ADR 0025. The fit to the support (circular, rectangular) is shown in the preview only: no member of
 //    the frozen schema holds it (ADR 0025, rule 7).
 //
@@ -37,7 +37,7 @@ internal static class ImageEditPipeline
     // The longest side of the preview, in px: the box is 300 px wide and the zoom enlarges it up to 200 %.
     public const int PreviewMaxSide = 600;
 
-    private const string JobsEntry = "x-loomora/jobs.json";
+    private const string JobsEntry = "compute.json";
     private const string EmptyJobs = "{\"version\":1}";
     private const string Unchanged = "The project is unchanged.";
 
@@ -113,7 +113,7 @@ internal static class ImageEditPipeline
             Native.KindImage, id, DependentsChange.Change, "Change \"" + name + "\"");
     }
 
-    // Stores the adjustments of a job for an image: images.<id>.adjustments of x-loomora/jobs.json. The text is checked
+    // Stores the adjustments of a job for an image: images.<id>.adjustments of compute.json. The text is checked
     // by the backend first (loomora_jobs_validate refuses a value out of range and names its field); nothing is clamped.
     public static async Task<SessionResult> StoreAdjustmentsAsync(ProjectSession session, uint id, ImageEdit edit)
     {
@@ -125,7 +125,7 @@ internal static class ImageEditPipeline
         if (!check.Succeeded || check.Normalised == null)
             return SessionResult.Fail(Native.ErrInvalidItem,
                 string.IsNullOrEmpty(check.Message) ? "The adjustments are refused." : check.Message, Unchanged);
-        return await session.SetEntryAsync(JobsEntry, check.Normalised);
+        return await session.SetComputeAsync(check.Normalised);
     }
 
     // The crop frame of an import, in canvas px. The canvas is shown fitted in the box, times the zoom, its centre at
@@ -170,7 +170,7 @@ internal static class ImageEditPipeline
         | (edit.Threshold != null ? ImageOperations.Threshold : 0u)
         | (edit.Invert ? ImageOperations.Invert : 0u);
 
-    // The JSON of the image's jobs.json entry after the change: the adjustments of this image, the other members kept.
+    // The JSON of the image's compute.json entry after the change: the adjustments of this image, the other members kept.
     private static string MergeAdjustments(string text, uint id, ImageEdit edit)
     {
         JsonObject root = JsonNode.Parse(text) as JsonObject ?? new JsonObject();
@@ -205,7 +205,7 @@ internal static class ImageEditPipeline
         return root.ToJsonString();
     }
 
-    // The jobs.json text to change: the entry as the project holds it now (shared with every page that writes it), else
+    // The compute.json text to change: the entry as the project holds it now (shared with every page that writes it), else
     // an empty one.
     private static string JobsText(ProjectSession session)
     {

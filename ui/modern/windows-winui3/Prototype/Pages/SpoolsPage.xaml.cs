@@ -62,7 +62,7 @@ internal sealed class SpoolItem
 // The Spools page on the open project: the list is the spools of the project (read from the session), every
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
 // results depend on, through its dependents confirmation. The palettes add named colours to the list; the
-// weaving strategy is saved in jobs.json (Session/JobsEntry.cs).
+// weaving strategy is saved in compute.json (Session/JobsEntry.cs).
 public sealed partial class SpoolsPage : Page
 {
     // The colour, diameter (mm) and length (m) of a new spool.
@@ -530,7 +530,7 @@ public sealed partial class SpoolsPage : Page
 
     // ---- weaving strategy ----
 
-    // Saves the strategy chosen in the radio buttons in jobs.json (compute_path.strategy) through the session.
+    // Saves the strategy chosen in the radio buttons in compute.json (compute_path.strategy) through the session.
     private async void Weaving_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_syncing || _working)
