@@ -143,83 +143,9 @@ inline void uuid_random16(const std::string &uuid, std::uint8_t out[16]) {
         out[i] = static_cast<std::uint8_t>(std::strtoul(hex.substr(static_cast<std::size_t>(i) * 2, 2).c_str(), nullptr, 16));
 }
 
-// The matrix frame "3d-min" has a mesh of 0 vertices and 0 triangles (the smallest value of the schema), which
-// loomora_editor_frame_set_mesh refuses ("a mesh needs at least 3 vertices and 1 triangle"). It cannot be built
-// through the editor, so the harness leaves it out of the project and of the expected content; the case
-// field_matrix.mesh_empty keeps the gap visible (known failure, see the report of T010).
-inline Entries buildable(const Entries &in) {
-    Entries out = in;
-    std::set<std::uint32_t> dropped;
-    for (Entries::const_iterator it = in.begin(); it != in.end(); ++it) {
-        const std::vector<std::string> t = split(it->first, '/');
-        if (t.size() == 3 && t[0] == "frames" && t[2] == "mesh.bin") {
-            const Mesh m = decode_mesh(it->second.bytes);
-            if (m.info.vertices < 3 || m.info.triangles < 1)
-                dropped.insert(undec(t[1]));
-        }
-    }
-    for (Entries::const_iterator it = in.begin(); it != in.end(); ++it) {
-        const std::vector<std::string> t = split(it->first, '/');
-        if (t[0] == "frames" && t.size() > 1 && dropped.count(undec(t[1])))
-            out.erase(it->first);
-    }
-    // The editor reads mesh.source.name with the limit of an item name (256 bytes) while the schema has no limit and
-    // the reader accepts any length: the longest value the editor takes is the 256 first bytes. Known failure of
-    // field_matrix.mesh_source_name_longest.
-    for (Entries::iterator it = out.begin(); it != out.end(); ++it) {
-        if (entry_kind(it->first) != "frame" || !it->second.doc->HasMember("mesh") || !(*it->second.doc)["mesh"].HasMember("source"))
-            continue;
-        const Value &name = (*it->second.doc)["mesh"]["source"]["name"];
-        if (name.GetStringLength() <= 256)
-            continue;
-        it->second.doc = copy_of(*it->second.doc);
-        Document &d = *it->second.doc;
-        const std::string cut = std::string(d["mesh"]["source"]["name"].GetString(), 256);
-        d["mesh"]["source"]["name"].SetString(cut.c_str(), 256, d.GetAllocator());
-        it->second.bytes = to_bytes(dump(d));
-    }
-    // The editor requires a source picture for an image (loomora_editor_add_image), while source is optional in
-    // image.json (the matrix "absent" case has none): in a full project the harness gives such an image a small
-    // PNG source, and the expected content gets it too. Known failure of field_matrix.image_without_source.
-    const bool full = in.count("manifest.json") && std::string((*in.find("manifest.json")->second.doc)["profile"].GetString()) == "full";
-    for (Entries::const_iterator it = in.begin(); full && it != in.end(); ++it) {
-        if (entry_kind(it->first) != "image" || it->second.doc->HasMember("source"))
-            continue;
-        const Value &d0 = *it->second.doc;
-        const std::string entry = "images/" + dec(d0["id"].GetUint()) + "/source.png";
-        Spec src;
-        src.compare = "bytes";
-        src.bytes = generated_png(d0["width_px"].GetUint(), d0["height_px"].GetUint(), 1);
-        src.sha256 = sha_of(src.bytes);
-        out[entry] = src;
-        Spec &img = out[it->first];
-        img.doc = copy_of(d0);
-        Document &d = *img.doc;
-        Document::AllocatorType &a = d.GetAllocator();
-        Value ref(rapidjson::kObjectType);
-        ref.AddMember("entry", Value(entry.c_str(), a), a);
-        ref.AddMember("format", "png", a);
-        ref.AddMember("size", static_cast<std::uint32_t>(src.bytes.size()), a);
-        d.AddMember("source", ref, a);
-        img.bytes = to_bytes(dump(d));
-    }
-    if (!dropped.empty() && out.count("manifest.json")) {
-        Spec &m = out["manifest.json"];
-        m.doc = copy_of(*m.doc);
-        Document &d = *m.doc;
-        Document::AllocatorType &a = d.GetAllocator();
-        Value kept(rapidjson::kArrayType);
-        for (Value::ValueIterator i = d["order"]["frames"].Begin(); i != d["order"]["frames"].End(); ++i)
-            if (!dropped.count(i->GetUint()))
-                kept.PushBack(i->GetUint(), a);
-        d["order"]["frames"] = kept;
-        d["counts"]["frames"].SetUint(kept.Size());
-        m.bytes = to_bytes(dump(d));
-    }
-    return out;
-}
-
-inline Entries buildable_entries(const std::string &variant) { return buildable(Matrix::get().entries(variant)); }
+// The matrix as it is: every mesh has at least 3 vertices and 1 triangle, every mesh source name is at most
+// 256 bytes and every full-profile image has its source (ADR 0030), so the editor builds it without change.
+inline Entries buildable_entries(const std::string &variant) { return Matrix::get().entries(variant); }
 
 // ---- the builder ----
 

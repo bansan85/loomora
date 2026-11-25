@@ -251,11 +251,11 @@ TEST_CASE("field_matrix.reference_files", "[field_matrix][files]") {
                 CHECK(loomora_report_error_count(report) == 0);
                 free_report(report);
                 if (variant == "matrix") {
-                    // The mesh without vertex (3d-min) and the extreme identifiers read through the range functions.
+                    // The smallest mesh (3d-min, 3 vertices and 1 triangle) and the extreme identifiers read through the range functions.
                     loomora_mesh_info info = loomora_mesh_info();
                     REQUIRE(loomora_frame_mesh_info(o.get(), 12, &info) == 0);
-                    CHECK(info.vertices == 0u);
-                    CHECK(info.triangles == 0u);
+                    CHECK(info.vertices == 3u);
+                    CHECK(info.triangles == 1u);
                     CHECK(loomora_layout_nail_count(o.get(), 4294967294u) > 0);
                     CHECK(loomora_result_step_count(o.get(), 4294967294u) >= 0);
                 }
