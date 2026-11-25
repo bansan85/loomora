@@ -242,3 +242,10 @@ Toolchain-specific, not C++14/17: `_Pragma("clang fp contract(off)")` (core.h 28
 - Decision 12 (publication of the port): the port branch `cpp11` is published on `bansan85/Clipper2` and the owner pushes it (gate G4). The agent does not push.
 - Research items marked OWNER with no other answer (sharp angles: no deflection limit; repeats: allowed; score as stated above) keep their written defaults.
 - Decisions 2, 6, 8, 13 and 14 were already decided (2026-11-25) and are unchanged.
+
+## Owner answers 2 (gate of the Clipper2 port and of the test vectors, 2026-11-25)
+
+- **Clipper2 scope** (spike S-CL1): the whole Clipper2Lib is ported, USINGZ included (FR-023). Tests and tools stay C++17.
+- **Operation grammar** (corpus and dumper): the grammar of the corpus generator (`op Clip ... subjects= open= reverse= preserve= tree=`, key=value arguments for Inflate, RectClip, SimplifyPath, TrimCollinear) is the contract grammar. The dumper follows it; BooleanOp and InflatePaths of T019 are replaced.
+- **Luma rule**: the editor grayscale weights of `image_ops` (2126, 7152, 722 over 10000, rounded), used by `canvas.cpp`, the test canvas and the reference vectors. The vector generator switches to them and the vectors are regenerated.
+- **Admissibility symmetry** (T039): `admissible(i, r_i, j, r_j) == admissible(j, !r_j, i, !r_i)` (the reversed segment has both windings reversed). The literal form of the task text is not geometric and is not used.
