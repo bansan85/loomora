@@ -1,0 +1,238 @@
+#include "placement/params.hpp"
+
+#include <cmath>
+#include <cstdint>
+
+#include "loomora.h"
+#include "format/json/json_in.hpp"
+#include "format/json/json_out.hpp"
+#include "format/report.hpp"
+#include "placement/limits.hpp"
+
+namespace loomora {
+namespace placement {
+
+namespace {
+
+using format::FormatError;
+using format::Issue;
+using format::json::Value;
+
+const std::int64_t kMaxId = 4294967295LL; // a frame, layout or image id (spec 002)
+const std::size_t kMaxNameBytes = 256;    // computed_name (data-model.md section 1)
+
+// Throws the refusal of a field: LOOMORA_ERR_INVALID_ITEM, code `code`, message "<field>: <why>". The
+// same convention as the jobs module (core/src/jobs/jobs.cpp), kept here so that both refuse alike.
+[[noreturn]] void refuse(const char *code, const std::string &field, const std::string &why) {
+    Issue issue;
+    issue.severity = format::kError;
+    issue.code = code;
+    issue.message = field + ": " + why;
+    throw FormatError(LOOMORA_ERR_INVALID_ITEM, issue);
+}
+
+// The dotted path of the member `name` of the object at `parent` ("" for the root).
+std::string join(const char *parent, const char *name) {
+    return *parent == '\0' ? std::string(name) : std::string(parent) + "." + name;
+}
+
+// The member `name` of `obj`, or null when it is absent.
+const Value *optional(const Value &obj, const char *name) {
+    Value::ConstMemberIterator it = obj.FindMember(name);
+    return it == obj.MemberEnd() ? nullptr : &it->value;
+}
+
+// The member `name` of `obj` (the object at path `parent`), which must be present.
+const Value &required(const Value &obj, const char *parent, const char *name) {
+    const Value *v = optional(obj, name);
+    if (v == nullptr)
+        refuse("params.missing", join(parent, name), "is required");
+    return *v;
+}
+
+void object_at(const Value &v, const std::string &path) {
+    if (!v.IsObject())
+        refuse("params.type", path, "must be an object");
+}
+
+// A JSON number from lo to hi; greater than lo and at most hi when `open_low`.
+double number_in(const Value &v, const std::string &path, double lo, double hi, bool open_low) {
+    if (!v.IsNumber())
+        refuse("params.type", path, "must be a number");
+    const double d = v.GetDouble();
+    if (!std::isfinite(d))
+        refuse("params.value", path, "must be a finite number");
+    if ((open_low ? d <= lo : d < lo) || d > hi)
+        refuse("params.value", path,
+               std::string("must be ") + (open_low ? "greater than " : "from ") + format::json::format_double(lo) +
+                   (open_low ? " and at most " : " to ") + format::json::format_double(hi));
+    return d;
+}
+
+// An integer from lo to hi (a JSON number written with a fraction or an exponent is not one).
+std::int64_t integer_in(const Value &v, const std::string &path, std::int64_t lo, std::int64_t hi) {
+    if (!v.IsInt64() && !v.IsUint64())
+        refuse("params.type", path, "must be an integer");
+    if (!v.IsInt64() || v.GetInt64() < lo || v.GetInt64() > hi)
+        refuse("params.value", path,
+               "must be an integer from " + format::json::dec(static_cast<std::uint64_t>(lo)) + " to " +
+                   format::json::dec(static_cast<std::uint64_t>(hi)));
+    return v.GetInt64();
+}
+
+// A frame, layout or image id: an integer from 0 to 4294967295.
+std::uint32_t id_in(const Value &v, const std::string &path) {
+    return static_cast<std::uint32_t>(integer_in(v, path, 0, kMaxId));
+}
+
+bool boolean_in(const Value &v, const std::string &path) {
+    if (!v.IsBool())
+        refuse("params.type", path, "must be true or false");
+    return v.GetBool();
+}
+
+// A string that is one of the NULL-ended list `allowed`; returns its index in that list.
+std::size_t token_in(const Value &v, const std::string &path, const char *const *allowed) {
+    if (!v.IsString())
+        refuse("params.type", path, "must be a string");
+    const std::string s(v.GetString(), v.GetStringLength());
+    std::string list;
+    std::size_t index = 0;
+    for (const char *const *a = allowed; *a != nullptr; ++a, ++index) {
+        if (s == *a)
+            return index;
+        list += std::string(list.empty() ? "" : ", ") + *a;
+    }
+    refuse("params.token", path, "must be one of " + list);
+}
+
+// The computed name: a string of 1 to 256 bytes of UTF-8 (the parser has checked the encoding, so the
+// length is in bytes). Its uniqueness among the layouts of the frame is checked by the C API layer.
+std::string name_in(const Value &v, const std::string &path) {
+    if (!v.IsString())
+        refuse("params.type", path, "must be a string");
+    if (v.GetStringLength() == 0 || v.GetStringLength() > kMaxNameBytes)
+        refuse("params.value", path, "must be from 1 to 256 bytes of UTF-8");
+    return std::string(v.GetString(), v.GetStringLength());
+}
+
+// compute_nails.seed: exactly 16 lowercase hexadecimal digits, read as one 64-bit value.
+std::uint64_t seed_in(const Value &v, const std::string &path) {
+    if (!v.IsString())
+        refuse("params.type", path, "must be a string of 16 lowercase hexadecimal digits");
+    if (v.GetStringLength() != 16)
+        refuse("params.value", path, "must be 16 lowercase hexadecimal digits");
+    const char *s = v.GetString();
+    std::uint64_t seed = 0;
+    for (std::size_t i = 0; i < 16; ++i) {
+        const char c = s[i];
+        std::uint64_t digit = 0;
+        if (c >= '0' && c <= '9')
+            digit = static_cast<std::uint64_t>(c - '0');
+        else if (c >= 'a' && c <= 'f')
+            digit = static_cast<std::uint64_t>(c - 'a' + 10);
+        else
+            refuse("params.value", path, "must be 16 lowercase hexadecimal digits");
+        seed = seed * 16 + digit;
+    }
+    return seed;
+}
+
+} // namespace
+
+Params parse_params(const char *json, std::size_t len) {
+    if (json == nullptr)
+        throw FormatError(LOOMORA_ERR_INVALID, "params_json is NULL");
+    if (len > kMaxParamsBytes)
+        refuse("params.size", "params_json", "must be at most " + format::json::dec(kMaxParamsBytes) + " bytes");
+
+    format::json::Document doc;
+    try {
+        format::json::parse_document(json, len, doc, std::string());
+    } catch (const FormatError &e) {
+        refuse("params.json", "params_json", e.what());
+    }
+    object_at(doc, "params_json");
+
+    // Value-initialised: every member that a placement does not use is zero.
+    Params p = Params();
+
+    p.frame = id_in(required(doc, "", "frame"), "frame");
+    p.layout = id_in(required(doc, "", "layout"), "layout");
+    if (const Value *image = optional(doc, "image")) {
+        p.has_image = true;
+        p.image = id_in(*image, "image");
+    }
+
+    static const char *const kPlacements[] = {"outline", "edge", "density", "mesh", nullptr};
+    p.placement = static_cast<Placement>(token_in(required(doc, "", "placement"), "placement", kPlacements));
+
+    const Value &targets_obj = required(doc, "", "targets");
+    object_at(targets_obj, "targets");
+    p.targets.outer = boolean_in(required(targets_obj, "targets", "outer"), "targets.outer");
+    p.targets.exclusions = boolean_in(required(targets_obj, "targets", "exclusions"), "targets.exclusions");
+    p.targets.interior = boolean_in(required(targets_obj, "targets", "interior"), "targets.interior");
+    // The interior is a zone of density and mesh only (schema; FR-012).
+    if (p.targets.interior && p.placement != kDensity && p.placement != kMesh)
+        refuse("params.value", "targets.interior", "must be false unless the placement is density or mesh");
+    if (p.placement == kMesh) {
+        // The mesh is an inner structure: the interior only (data-model.md section 1).
+        if (!p.targets.interior)
+            refuse("params.value", "targets.interior", "must be true for the mesh");
+        if (p.targets.outer)
+            refuse("params.value", "targets.outer", "must be false for the mesh");
+        if (p.targets.exclusions)
+            refuse("params.value", "targets.exclusions", "must be false for the mesh");
+    } else if (!p.targets.outer && !p.targets.exclusions && !p.targets.interior) {
+        refuse("params.value", "targets", "at least one target zone must be selected");
+    }
+
+    if (p.placement == kEdge) {
+        const Value &edge_obj = required(doc, "", "edge");
+        object_at(edge_obj, "edge");
+        static const char *const kDetectors[] = {"canny", "sobel", nullptr};
+        p.detector = static_cast<Detector>(token_in(required(edge_obj, "edge", "detector"), "edge.detector", kDetectors));
+        p.low_threshold = static_cast<std::uint32_t>(
+            integer_in(required(edge_obj, "edge", "low_threshold"), "edge.low_threshold", 0, 255));
+        p.high_threshold = static_cast<std::uint32_t>(
+            integer_in(required(edge_obj, "edge", "high_threshold"), "edge.high_threshold", 0, 255));
+        // Both detectors: Sobel does not use the pair, but the pair stays valid (data-model.md section 1).
+        if (p.high_threshold < p.low_threshold)
+            refuse("params.value", "edge.high_threshold", "must be at least low_threshold");
+    } else if (p.placement == kDensity) {
+        const Value &density_obj = required(doc, "", "density");
+        object_at(density_obj, "density");
+        static const char *const kDensityMethods[] = {"blue_noise", "voronoi_halftoning", "poisson_disk_sampling",
+                                                      nullptr};
+        p.density_method = static_cast<DensityMethod>(
+            token_in(required(density_obj, "density", "method"), "density.method", kDensityMethods));
+        p.density_percent = number_in(required(density_obj, "density", "percent"), "density.percent", 0.0, 100.0, false);
+    } else if (p.placement == kMesh) {
+        const Value &mesh_obj = required(doc, "", "mesh");
+        object_at(mesh_obj, "mesh");
+        static const char *const kMeshMethods[] = {"adaptive_grid", "delaunay_triangulation", nullptr};
+        p.mesh_method =
+            static_cast<MeshMethod>(token_in(required(mesh_obj, "mesh", "method"), "mesh.method", kMeshMethods));
+        p.grid_spacing_mm =
+            number_in(required(mesh_obj, "mesh", "grid_spacing_mm"), "mesh.grid_spacing_mm", 1.0, 100.0, false);
+    }
+
+    // A picture is required by edge, density and mesh, and optional for the outline (data-model.md section 1).
+    if (p.placement != kOutline && !p.has_image)
+        refuse("params.missing", "image", "is required for edge, density and mesh");
+
+    p.count = static_cast<std::uint32_t>(
+        integer_in(required(doc, "", "count"), "count", static_cast<std::int64_t>(kMinCount),
+                   static_cast<std::int64_t>(kMaxCount)));
+    p.seed = seed_in(required(doc, "", "seed"), "seed");
+    p.computed_name = name_in(required(doc, "", "computed_name"), "computed_name");
+
+    // The layout parameters of data-model.md section 2: a zero minimum distance is refused (FR-002).
+    p.min_distance_mm = number_in(required(doc, "", "min_distance_mm"), "min_distance_mm", 0.0, 1000.0, true);
+    p.nail_diameter_mm = number_in(required(doc, "", "nail_diameter_mm"), "nail_diameter_mm", 0.0, 100.0, true);
+
+    return p;
+}
+
+} // namespace placement
+} // namespace loomora
