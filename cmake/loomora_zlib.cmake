@@ -1,4 +1,4 @@
-# zlib 1.3.1 (git submodule third_party/zlib, tag v1.3.1): deflate, inflate, crc32 and adler32 only.
+# zlib 1.3.1 (git submodule third_party/zlib, tag v1.3.1): deflate, inflate, crc32, adler32 and compress2 (the path PNG encoder).
 # The submodule is the upstream tree untouched; the project builds only the sources it needs, as the
 # C static library loomora_zlib with its own flags: the warning flags and the C++ standard of the
 # project never apply to it (it is a C target). One pinned source, so every build that uses it writes
@@ -23,7 +23,7 @@ endif()
 if(NOT EXISTS "${LOOMORA_ZLIB_DIR}/zlib.h")
   message(FATAL_ERROR "third_party/zlib is empty: run `git submodule update --init third_party/zlib third_party/rapidjson`")
 endif()
-set(LOOMORA_ZLIB_SOURCES adler32.c crc32.c deflate.c inflate.c inffast.c inftrees.c trees.c zutil.c)
+set(LOOMORA_ZLIB_SOURCES adler32.c compress.c crc32.c deflate.c inflate.c inffast.c inftrees.c trees.c zutil.c)
 list(TRANSFORM LOOMORA_ZLIB_SOURCES PREPEND "${LOOMORA_ZLIB_DIR}/")
 add_library(loomora_zlib STATIC ${LOOMORA_ZLIB_SOURCES})
 set_target_properties(loomora_zlib PROPERTIES LINKER_LANGUAGE C POSITION_INDEPENDENT_CODE ON)
