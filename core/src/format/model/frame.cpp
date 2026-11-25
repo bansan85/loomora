@@ -109,6 +109,8 @@ void check_frame(const Frame &f, const std::string &entry, Report &report) {
             add_value_error(report, entry, kItemFrame, f.id, "surface mesh requires a mesh description");
     }
     if (f.has_mesh) {
+        if (f.mesh.vertices < 3 || f.mesh.triangles < 1)
+            add_value_error(report, entry, kItemFrame, f.id, "a mesh needs at least 3 vertices and 1 triangle");
         if (!f.mesh.source_sha256.empty() && !is_sha256_hex(f.mesh.source_sha256))
             add_value_error(report, entry, kItemFrame, f.id, "mesh.source.sha256 must be 64 lowercase hex characters");
         if (f.mesh.attached_source.size() > kMaxEntryBytes)
