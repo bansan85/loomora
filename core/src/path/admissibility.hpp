@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "path/geometry.hpp"
@@ -42,12 +43,20 @@ struct AdmissibilityInput {
 class AdmissibilityTable {
 public:
     explicit AdmissibilityTable(const AdmissibilityInput &input);
+    ~AdmissibilityTable();
+    AdmissibilityTable(const AdmissibilityTable &) = delete;
+    AdmissibilityTable &operator=(const AdmissibilityTable &) = delete;
 
     // Computes at most max_pairs unordered nail pairs. Returns true when every pair is done.
     bool build_step(std::size_t max_pairs);
     bool complete() const;
 
+    // Both nails i and j must be below the number of nails. A segment from a nail to itself is never admissible.
     bool admissible(std::size_t i, Rotation ri, std::size_t j, Rotation rj) const;
+
+private:
+    struct Impl;  // the nail index, the allowed region and the bitset (defined in admissibility.cpp)
+    std::unique_ptr<Impl> impl_;
 };
 
 // The tangent widened by offset on both sides with butt ends: the Clipper2 offset (delta = offset) of the
