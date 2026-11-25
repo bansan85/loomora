@@ -1515,27 +1515,27 @@ VARIANT_TEXT = {
     "text-emoji": "title, generator, computed name and result name with an emoji outside the BMP",
     "text-spaces": "title, generator, computed name and result name with leading and trailing spaces",
     "text-longest": "title (1024), generator, computed name and result name (256 bytes) at the longest length",
-    "min": "smallest values of the manifest and of jobs.json (the first value of each closed token list), no "
+    "min": "smallest values of the manifest and of compute.json (the first value of each closed token list), no "
            "extensions member",
-    "max": "largest values of the manifest and of jobs.json (the last value of each closed token list)",
-    "jobs-empty": "jobs.json holds only its version",
-    "empty": "no frame, image, spool or result: zero counts, next_id 1, no jobs.json",
+    "max": "largest values of the manifest and of compute.json (the last value of each closed token list)",
+    "jobs-empty": "compute.json holds only its version",
+    "empty": "no frame, image, spool or result: zero counts, next_id 1, no compute.json",
     "light": "light profile: no source or target image, no settings, no mesh source or construction, no UV "
              "section, no unknown extension entry (compute.json is kept, ADR 0029)",
-    "jobs-triangulation": "jobs.json: triangulation fill pattern, density placement, nothing chosen for the frame, "
+    "jobs-triangulation": "compute.json: triangulation fill pattern, density placement, nothing chosen for the frame, "
                           "layout, image and spools",
-    "jobs-hatching-min": "jobs.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), "
+    "jobs-hatching-min": "compute.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), "
                          "edge placement",
-    "jobs-hatching-max": "jobs.json: hatching at its largest angle and step, metaheuristic (genetic algorithm, one "
+    "jobs-hatching-max": "compute.json: hatching at its largest angle and step, metaheuristic (genetic algorithm, one "
                          "iteration), outline placement",
-    "jobs-polygon-squares": "jobs.json: polygonal patterns, squares of 1 mm, least squares at lambda 1000, outline "
+    "jobs-polygon-squares": "compute.json: polygonal patterns, squares of 1 mm, least squares at lambda 1000, outline "
                             "placement",
-    "jobs-polygon-diamonds": "jobs.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, "
+    "jobs-polygon-diamonds": "compute.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, "
                              "10000 iterations), density placement",
-    "jobs-polygon-honeycomb": "jobs.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
-    "matrix-density": "jobs.json of the matrix with the density placement and its density object instead of edge (ADR "
+    "jobs-polygon-honeycomb": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
+    "matrix-density": "compute.json of the matrix with the density placement and its density object instead of edge (ADR "
                       "0025 decision 6): the project the density field is rewritten in",
-    "matrix-mesh": "jobs.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 "
+    "matrix-mesh": "compute.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 "
                    "decision 6): the project the mesh field is rewritten in",
 }
 
@@ -1843,7 +1843,7 @@ UI_BLOCKED = OrderedDict([
              "ADR 0025, 0026 and 0028)"),
     ("compute-nails", "Compute nails: the pages are not built (T083, T086, T087)"),
     ("compute-path", "Compute path: its parameters are frozen by ADR 0026 and ADR 0028; no scenario types them yet (T083, T086, T087)"),
-    ("network", "Network: its only project field is network.mode of jobs.json; the remote controls are disabled "
+    ("network", "Network: its only project field is network.mode of compute.json; the remote controls are disabled "
                 "(scenario disabled-features)")])
 
 
@@ -2154,7 +2154,7 @@ def readable_matrix():
     """The matrix with the identifier 4294967295 of the items (frame, layout, image, spool, result) replaced by
     4294967294, the content of the files --build writes for every variant (see build_files): the reader refuses
     a project holding an item 4294967295, so such a file cannot be a reference that is expected to pass. The nail
-    identifiers and the jobs.json values keep 4294967295. Regenerated with the generator code (so the binary
+    identifiers and the compute.json values keep 4294967295. Regenerated with the generator code (so the binary
     entries, the manifest `next_id` and the entry names follow), as build_files does."""
     if not _READABLE:
         saved = FIXED_IDS["max"]
