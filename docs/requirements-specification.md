@@ -144,6 +144,7 @@ Principles:
 | Windows Modern (WinUI 3) | Nail positioning: Augmented reality group (§8.4) | Augmented reality placement is not available in this version. |
 | Windows Modern (WinUI 3) | Transfer section (§9.2, §9.3) | Transfer to a phone or a machine is not available in this version. |
 | Windows Modern (WinUI 3) | Supports: 3D support choice and actions on a 3D frame (§3.6) | 3D supports are planned and not available in this version. |
+| Windows Modern (WinUI 3) | Supports: Choose SVG file for a free silhouette (§3.3) | SVG supports are not available in this version. |
 | Windows Modern (WinUI 3) | Workshop: Voice mode (§10.1) | Speech recognition is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Voice option (§10.1) | Spoken narration is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Language option (§11) | Only English is available in this version. |
