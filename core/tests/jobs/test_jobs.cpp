@@ -1007,6 +1007,43 @@ TEST_CASE("jobs_validate: compute_path spools is an array of distinct ids, kept 
     CHECK(v.json.find("spools") == std::string::npos);
 }
 
+TEST_CASE("jobs_validate: compute_path spools names no spool is pruned, the others keep their order", "[jobs]") {
+    Doc d;
+    const std::string s0 = d.spool(0), s1 = d.spool(1);
+    const std::string from = "\"spools\":[" + s0 + "," + s1 + "]";
+    // A dangling entry is removed from the array, with one warning of kind spool and its id (ADR 0028, point 3).
+    const Validated v = validate(d.e, in_path(d.valid(), from, "\"spools\":[" + s0 + ",4000," + s1 + "]"));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 1);
+    REQUIRE(v.issues.size() == 1);
+    CHECK(v.issues[0].find("1|jobs.pruned|4|4000|") == 0);
+    CHECK(v.mentions("compute_path.spools[1]"));
+    // The two others are spools of the project: they are kept, in their order.
+    CHECK(v.json == d.valid());
+    // Several dangling entries, first, between and last: one warning each, the others keep their order.
+    const Validated w = validate(d.e, in_path(d.valid(), from, "\"spools\":[4000," + s1 + ",4001," + s0 + ",4002]"));
+    REQUIRE(w.status >= 0);
+    CHECK(w.errors == 0);
+    CHECK(w.warnings == 3);
+    CHECK(w.json == in_path(d.valid(), from, "\"spools\":[" + s1 + "," + s0 + "]"));
+    // Every entry dangling: the array is kept, and empty (present and empty: none).
+    const Validated x = validate(d.e, in_path(d.valid(), from, "\"spools\":[4000]"));
+    REQUIRE(x.status >= 0);
+    CHECK(x.warnings == 1);
+    CHECK(x.json == in_path(d.valid(), from, "\"spools\":[]"));
+    // An empty array has nothing to prune: it is kept, with no warning.
+    const Validated y = validate(d.e, in_path(d.valid(), from, "\"spools\":[]"));
+    REQUIRE(y.status >= 0);
+    CHECK(y.warnings == 0);
+    CHECK(y.json == in_path(d.valid(), from, "\"spools\":[]"));
+    // A repeat is refused before anything is pruned, the dangling ids included.
+    const Validated z = validate(d.e, in_path(d.valid(), from, "\"spools\":[" + s0 + ",4000," + s0 + "]"));
+    CHECK(z.status == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(z.warnings == 0);
+    CHECK(z.mentions("compute_path.spools"));
+}
+
 TEST_CASE("jobs_validate: compute_path result_name is 1 to 256 bytes of UTF-8", "[jobs]") {
     Doc d;
     const std::string from = "\"result_name\":\"Run 1\"";
