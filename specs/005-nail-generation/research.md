@@ -82,12 +82,12 @@ Each decision below answers one question the spec leaves open or the constitutio
 
 ## R10 - Cancellation, progress, limits
 
-- **Decision**: the existing progress callback type (`loomora_progress_fn`, `loomora_project.h`) is called every 1,000 candidate attempts or every 1,000 accepted nails, with `done` = accepted nails and `total` = requested count. A non-zero return stops with `LOOMORA_ERR_CANCELLED` and no output. The inner loops never run more than 1,000 attempts without a check, so a stop is answered within the 1 s of SC-005.
+- **Decision**: the existing progress callback type (`loomora_progress_fn`, `loomora_project.h`) is called every 1,000 candidate attempts or every 1,000 accepted nails since its last call, and once more at the end of the run unless nothing changed since its last call (so a run that reaches neither count is still reported once), with `done` = accepted nails and `total` = requested count. A non-zero return stops with `LOOMORA_ERR_CANCELLED` and no output. The inner loops never run more than 1,000 attempts without a check, so a stop is answered within the 1 s of SC-005.
 - **Limits** (`placement/limits.hpp`): count 5 to 100,000; raster side at most 4096; outline and each exclusion polygon at least 3 and at most 100,000 vertices; `params_json` at most 4096 bytes.
 
 ## R11 - Output and report
 
-- **Decision**: the output is an array of `loomora_nail` records (the existing 88-byte C record, `kind` 1 boundary, 2 exclusion_boundary, 3 interior, `flags` 0), ids `1..N` in generation order. The report is a compact JSON object: `requested`, `placed`, `reason` (`none`, `no_room`, `min_distance`, `no_edge`, `no_detail`, `no_zone`), `effective_spacing_mm` (mesh only), and `placed_per_zone`.
+- **Decision**: the output is an array of `loomora_nail` records (the existing 88-byte C record, `kind` 1 boundary, 2 exclusion_boundary, 3 interior, `flags` 0), ids `1..N` in generation order. The report is a compact JSON object (without any space character; the example of data-model.md section 4 has spaces for reading): `requested`, `placed`, `reason` (`none`, `no_room`, `min_distance`, `no_edge`, `no_detail`, `no_zone`; `none` means every requested nail was placed, otherwise the first cause met), `effective_spacing_mm` (mesh only), and `placed_per_zone` (only the zones selected for the run; an unselected zone is absent).
 - **Rationale**: `loomora_editor_add_layout` takes the same record, so the UI passes the array unchanged.
 
 ## R12 - Seed
