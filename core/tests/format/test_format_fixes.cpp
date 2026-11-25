@@ -12,6 +12,7 @@
 #include "../basic_project.hpp"
 #include "format/model/frame.hpp"
 #include "format/model/image.hpp"
+#include "format/model/project.hpp"
 #include "format/report.hpp"
 #include "format/sha256.hpp"
 #include "zip_builder.hpp"
@@ -180,4 +181,41 @@ TEST_CASE("format fixes: a mesh source name is at most 256 bytes", "[format]") {
     CHECK(frame_check(f).empty());
     f.mesh.source_name = std::string(257, 'm');
     CHECK(frame_check(f) == "schema.value");
+}
+
+namespace {
+
+// The code of the first error of check_image for `i` in the profile `p` ("" when the image is valid).
+std::string image_check(const Image &i, Profile p) {
+    Report r;
+    check_image(i, p, "images/1/image.json", r);
+    return r.count() == 0 ? std::string() : r.at(0).code;
+}
+
+// A valid image of a full project: a 1200 x 1200 px round portrait with its source picture.
+Image picture() {
+    Image i;
+    i.id = 1;
+    i.name = "Portrait";
+    i.color_mode = kColorBw;
+    i.shape = kShapeCircle;
+    i.width_px = 1200;
+    i.height_px = 1200;
+    i.has_source = true;
+    i.source.entry = "images/1/source.jpg";
+    i.source.format = "jpeg";
+    i.source.size = 345678;
+    i.thumbnail.entry = "images/1/thumb.png";
+    return i;
+}
+
+} // namespace
+
+TEST_CASE("format fixes: a full project keeps the image source", "[format]") {
+    Image i = picture();
+    CHECK(image_check(i, kProfileFull).empty());
+    i.has_source = false;
+    CHECK(image_check(i, kProfileFull) == "schema.value");
+    // A light project keeps no source: without one it is valid.
+    CHECK(image_check(i, kProfileLight).empty());
 }
