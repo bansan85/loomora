@@ -42,6 +42,27 @@ Phase 0 output. Each decision names the requirement it answers and the alternati
 - **Rationale**: admissibility does not change while the computation runs, so it is done once (FR-002). Size: 1,000 nails need 0.5 MB.
 - **Dynamic part**: the string budget (D5) only, checked when a candidate is selected.
 
+### Spike S-P1 result
+
+Status: measured by T041, 2026-11-25, in WSL (`~/loomora-build/t041/`), spike `core/tests/path/spike_admissibility.cpp` (not registered with ctest). Nothing else changed.
+
+- **Setup**: outline a 360-gon of radius 500 mm; two rectangular exclusions inside the nail circle (x from -150 to -110 mm and from 110 to 150 mm, y from -20 to 20 mm); nails evenly on a circle of radius 240 mm, nail radius 1 mm; string diameter 0.2 mm; minimum step 2 mm (a spike value: the layout's `min_distance_mm` has no value in the requirements). Time is the constructor plus `build_step` until complete, one process per size.
+- **Compiler and flags**: g++ 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), `g++ -std=c++11 -O2 -DNDEBUG`. Sources: `core/src/path/admissibility.cpp`, `geometry.cpp`, Clipper2 fork `clipper.engine.cpp`, `clipper.offset.cpp`, `clipper.rectclip.cpp`; nanoflann as a system include.
+- **Machine**: WSL2 (kernel 6.18, x86_64), `nproc` = 8. The build is single-threaded (user time equals wall time).
+- **Results**:
+
+| nails | pairs | build time | VmHWM after build | table (bits) | admissible entries |
+|---|---|---|---|---|---|
+| 250 | 31,125 | 1.31 s | 4.0 MB (3.8 MB before) | 250,000 (31 KB) | 170,220 |
+| 1,000 | 499,500 | 9.23 s | 4.6 MB (3.8 MB before) | 4,000,000 (0.5 MB) | 475,184 |
+| 10,000 | 49,995,000 | not completed: 240 s budget reached at 1,846,272 pairs (3.7 %) | 54.0 MB (4.1 MB before) | 400,000,000 (50 MB) | not counted |
+
+- **10,000 nails**: one run, stopped by the 240 s budget (more than 60 s, so not run to completion). The first 3.7 % of the pairs took 0.130 s per 1,000 pairs. Extrapolated linearly, the full build would take about 1.8 h (about 6,500 s). This is a rough figure: the first pairs are those of the first nails, and the chord mix is not uniform.
+- **Memory**: VmHWM from `/proc/self/status` (peak resident set size of the process). The admissibility builder does not build the candidate heaps (D7 builds them in the greedy). Their upper bound is the admissible entry count times 80 bytes (size of a candidate entry, field for field with `greedy.cpp` `Candidate`): 13.6 MB for 250 nails and 38.0 MB for 1,000 nails. Not measured for 10,000 nails.
+- **Scaling**: 250 to 1,000 nails multiplies the build time by 7.0 (pairs by 16). The build is superlinear in the nail count: each radius query returns a number of nails that grows with N.
+- **Density**: nails 1 mm in radius on a 240 mm circle are spaced about 6.0 mm (250), 1.5 mm (1,000) and 0.15 mm (10,000) apart, so the nails overlap from 1,000 nails on. The 1,000 and 10,000 figures measure the cost of the builder, not a realistic layout.
+- **4 s rule**: the 250-nail build takes 1.31 s, below 4 s. The rule is met and Clipper2 is kept.
+
 ## D7 - Selection: exact lazy greedy
 
 - **Decision**: each state keeps a max-heap of its admissible candidates keyed by an upper bound of `ΔE`. Popping the top, re-evaluating it on the current residual, and accepting it only when it still beats the next key gives the exact full-scan argmax. Ties: larger `ΔE`, then the smaller nail index in layout order, then CW before CCW.
