@@ -2,7 +2,7 @@
 
 **Feature**: [spec.md](spec.md) | **Research**: [research.md](research.md)
 
-The project format does not change (spec 002). This feature fills the `compute_nails` member of the official entry `compute.json` (ADR 0029, spec 004), adds two members to `compute_nails`, `count` and `seed`, through the amendment of ADR 0028 (plan open point 5), two new inputs of the computation (not stored), and the output, which is a new nail layout.
+The project format changes only in `compute_nails` (amendment ADR 0033 of ADR 0028; the rest of spec 002 is unchanged). This feature fills the `compute_nails` member of the official entry `compute.json` (ADR 0029, spec 004), adds two members to `compute_nails`, `count` and `seed`, through the amendment of ADR 0028 (plan open point 5), two new inputs of the computation, stored in `compute_nails` (both required; `count` is the number requested, and `placed`, the number produced, is not stored), and the output, which is a new nail layout.
 
 Terms: `count` is the number of nails requested; `placed` is the number of nails in the output (`nail_count` of the new layout). "Delaunay triangulation" is the refined triangulation of FR-011, and the name of the option in the interface.
 
