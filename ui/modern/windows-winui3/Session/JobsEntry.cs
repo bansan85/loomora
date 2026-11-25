@@ -114,6 +114,11 @@ internal static class JobsEntry
         return (FromObject(path), true);
     }
 
+    // The compute_path object of the project as JSON text: the request of loomora_path_job_create and of
+    // loomora_path_validate (data-model "Request"; the members the backend does not read are ignored). Null when the
+    // project holds no compute_path object.
+    public static string? RequestJson(ProjectSession session) => ReadRoot(session)?["compute_path"]?.ToJsonString();
+
     // The members of a compute_path object, and the defaults for the members it does not hold. A project saved before
     // ADR 0026 holds the algorithm in `mode`: it is read as the algorithm, with the drawing mode "photo".
     private static ComputePathParams FromObject(JsonObject path)
