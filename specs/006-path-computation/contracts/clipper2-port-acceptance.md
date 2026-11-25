@@ -78,3 +78,9 @@ python tools/check_clipper2_port.py --reference <dir of reference dumps> --port 
 - It accepts the port at one upstream commit. Taking over a later upstream commit is a separate specification that reuses this corpus (research D21).
 - It does not measure speed; speed is measured by `bench_path` on the reference bench (SC-001, research D20).
 - It does not replace the path tests (`core/tests/path/`), which test the computation on top of the port.
+
+## Corpus status
+
+- Frozen on 2026-11-25 (owner answer): the 100 case files of `core/tests/clipper2-corpus/`, generated from the port base 884ba82 by `tools/gen_clipper2_corpus.py` (75 official, 13 boundary, 12 reference cases).
+- Dump rule (owner answer): closed paths are printed first, then open paths, in library order; `out` counts all of them.
+- Reference outlines of the reference project and the widened tangent rectangles are added later as new case files; the frozen files are not changed.
