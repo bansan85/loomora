@@ -10,7 +10,8 @@ operation enters a value, and no transcendental function is used (research R4, r
                       top 53 bits: uniform = (x >> 11) * 2**-53 (R4, rule 3)
   gaussian            integer separable Gaussian [1 4 6 4 1]: exact horizontal sums, then one shift of 8
                       with rounding, (sum + 128) >> 8, after the vertical pass (R6)
-  sobel               integer Sobel gradients and edge strength m = min(255, (|gx| + |gy|) >> 2) (R6)
+  sobel               integer Sobel gradients on the blurred picture (the Gaussian output), edge strength
+                      m = min(255, (|gx| + |gy|) >> 2) (R6)
   canny               the Canny pipeline on a 16 x 16 case: blur, Sobel, non-maximum suppression,
                       hysteresis (R6)
   outline_arc         equal arc-length positions, nail k at arc length (k + 1/2) L / n (R5)
@@ -273,13 +274,16 @@ def gaussian_section():
 
 
 def sobel_section():
+    """The Sobel gradients are taken on the blurred picture, the Gaussian output (R6, correction A)."""
     cases = []
     for name, w, h, fn in SMALL_PICTURES:
         img = rows_of(w, h, fn)
-        gx, gy, m = sobel_stages(img, w, h)
-        cases.append({"name": name, "width": w, "height": h, "input": img,
+        _, blurred = gaussian_stages(img, w, h)
+        gx, gy, m = sobel_stages(blurred, w, h)
+        cases.append({"name": name, "width": w, "height": h, "input": img, "blur": blurred,
                       "gx": gx, "gy": gy, "m": m, "detector_edges": sobel_detector_edges(m)})
-    return {"weights": "gx = (1 2 1) right column - (1 2 1) left column; gy = (1 2 1) bottom row - (1 2 1) top row",
+    return {"input": "the Gaussian output (blur) of the picture; the gradients are never taken on the raw picture",
+            "weights": "gx = (1 2 1) right column - (1 2 1) left column; gy = (1 2 1) bottom row - (1 2 1) top row",
             "strength": "m = min(255, (|gx| + |gy|) >> 2)", "edge_floor": SOBEL_EDGE_FLOOR,
             "border": "clamp to the edge pixel", "cases": cases}
 
@@ -436,10 +440,12 @@ def quantile_positions(poly, n, sample_weights, step_um):
 
 
 def edge_weights(poly, picture, step_um):
-    """Sample weights of an outline from a picture: the floored Sobel strength (the Sobel section's m, floor 16)
-    around the pixel of each sample (decision 4). The picture covers the bounding box of the outline."""
+    """Sample weights of an outline from a picture: the floored Sobel strength of the blurred picture (the Gaussian
+    output, correction A; floor 16) around the pixel of each sample (decision 4). The picture covers the bounding
+    box of the outline."""
     w, h, img = picture
-    floored = sobel_detector_edges(sobel_stages(img, w, h)[2])
+    _, blurred = gaussian_stages(img, w, h)
+    floored = sobel_detector_edges(sobel_stages(blurred, w, h)[2])
     box = outline_box(poly)
     segs = segment_lengths(poly)
     weights = []
@@ -505,7 +511,7 @@ def outline_quantile_section():
     return {"alpha": frac_str(ALPHA), "rho": "(51 + 2 w) / 510 = alpha + w / 255",
             "step": "min(d_min, nail diameter) // 10 um, raised to ceil(length / 1000000) when length / step "
                     "exceeds 1000000 (see sample_step_um)",
-            "weight": "w = max of the floored Sobel strength (the m of the Sobel section, 0 below 16) within "
+            "weight": "w = max of the floored Sobel strength of the blurred picture (0 below 16) within "
                       "Euclidean distance 2 px of the pixel of the sample point s_j = j * step",
             "rule": "sample j covers [j step, (j + 1) step) (the last one ends at the perimeter); nail k at "
                     "F = (k + 1/2) / n of the total mass",
@@ -647,7 +653,8 @@ CONVENTIONS = {
     "prng": "SplitMix64 (gamma 0x9E3779B97F4A7C15) gives the four words of the xoshiro256** state",
     "gaussian": "raw horizontal sums, then the vertical sum with rounding half up: (sum + 128) >> 8 (one shift "
                 "of 8 for the 2D kernel, whose sum is 256); borders clamped to the edge pixel",
-    "sobel": "gx = right - left and gy = bottom - top (y down); m = min(255, (|gx| + |gy|) >> 2); borders clamped; "
+    "sobel": "on the blurred picture (the Gaussian output); gx = right - left and gy = bottom - top (y down); "
+             "m = min(255, (|gx| + |gy|) >> 2); borders clamped; "
              "detector edges = m where m >= 16, else 0",
     "canny": "non-maximum suppression on m > 0; sector horizontal if 2|gy| < |gx|, vertical if 2|gx| < |gy|, "
              "else diagonal by the sign of gx*gy; a pixel is kept when m >= the neighbour at -d and m > the "
@@ -656,7 +663,7 @@ CONVENTIONS = {
     "outline_arc": "nail k at arc length (k + 1/2) L / n; a vertex belongs to the edge it starts",
     "outline_quantile": "sampling step min(d_min, nail diameter) // 10 um, raised when the sample count would "
                         "exceed 1000000; sample j at arc length j step, mass rho_j = (51 + 2 w_j) / 510 on "
-                        "[j step, (j + 1) step); w_j = max of the floored Sobel strength (m of the Sobel section, "
+                        "[j step, (j + 1) step); w_j = max of the floored Sobel strength of the blurred picture, "
                         "0 below 16) within Euclidean distance 2 px of the pixel of the sample point; the raster "
                         "covers the bounding box of the outline; a point maps to the cell that contains it, row 0 "
                         "at the top edge, clamped to the raster; pixels outside the raster are not counted",
