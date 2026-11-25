@@ -71,6 +71,8 @@ Assembled by the UI from the page and from the spec 004 shape and image modules;
 | `exclusions` | resolved exclusion polygons | each inside the outline (checked by the frame validator, spec 002) |
 | `gray` | adjusted picture as 8-bit luminance, row 0 at the top | present for `edge`, `density`, `mesh`; side at most 4096; `NULL` for `outline` |
 
+A refusal of `loomora_placement_check` has the message `<field>: <why>`: the JSON name of the first refused member (also written to `field`), then `": "`, then the reason in English, for example `computed_name: a layout of the frame already has this name`.
+
 ## 4. Placement output
 
 ### Nails
@@ -88,7 +90,7 @@ An array of `loomora_nail` (the C record of `loomora_project.h`), one per placed
 
 ### Report
 
-A JSON object, read by the UI to write the text of FR-015:
+A JSON object, read by the UI to write the text of FR-015. The backend writes it as compact JSON, without any space character. The example below has spaces, for reading only; it is an example of a mesh run (it has `effective_spacing_mm`):
 
 ```json
 { "requested": 200, "placed": 184, "reason": "min_distance",
@@ -96,7 +98,7 @@ A JSON object, read by the UI to write the text of FR-015:
   "placed_per_zone": { "outer": 150, "exclusions": 34, "interior": 0 } }
 ```
 
-`reason` is one of `none`, `no_room`, `min_distance`, `no_edge`, `no_detail`, `no_zone`. Their meaning:
+`reason` is one of `none`, `no_room`, `min_distance`, `no_edge`, `no_detail`, `no_zone`. `none` means every requested nail was placed. When fewer were placed (`placed` < `requested`), `reason` gives the first cause the placement met and is never `none`. Their meaning:
 
 - `no_zone`: the selected target zones have no contour to place nails on (none is selected, or every selected zone is empty).
 - `no_room`: the selected zones have length, but no further nail fits at the minimum distance (for example a support covered by its exclusion zones, with the interior target; or the density placement after 50 consecutive failed iterations).
@@ -104,7 +106,7 @@ A JSON object, read by the UI to write the text of FR-015:
 - `no_edge`: no strong edge is found in the chosen zones (edge placement).
 - `no_detail`: the picture has no structure for the density placement; the nails are spread evenly.
 
-`effective_spacing_mm` is present for `mesh` only. `placed_per_zone` lists the zones that were selected.
+`effective_spacing_mm` is present for `mesh` only. `placed_per_zone` lists only the zones that were selected for the run: an unselected zone is absent (not 0), and each listed zone gives the nails placed in it.
 
 ## 5. Layout created (editor write)
 
