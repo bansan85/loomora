@@ -21,13 +21,6 @@
 #include "../format/fs_test_util.hpp"
 #include "fixtures/reference_project.hpp"
 
-// Declared here with the contract signatures (contracts/c-api-path.md) because core/include/loomora_path.h does not
-// declare them yet (T061 declares them). Remove this block once the header declares them.
-extern "C" {
-int32_t loomora_path_validate(const loomora_project *p, const char *request_json, char *msg, size_t cap);
-int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_json, int32_t level);
-}
-
 namespace {
 
 // What one project of a case holds: the reference items (fixture), with the changes of the case.
@@ -153,6 +146,13 @@ int32_t build_editor(const Variant &v, loomora_editor **out, Built *b) {
     if (!b->spools.empty())
         b->ids.spool = b->spools[0];
     b->ids.nails = v.nails;
+    // The compute.json of the reference project (fixture set_compute, ADR 0029): the minimum step of the layout is read
+    // from it by every check of the request.
+    rc = path_reference::set_compute(e, b->ids);
+    if (rc != 0) {
+        loomora_editor_close(e);
+        return rc;
+    }
     *out = e;
     return 0;
 }

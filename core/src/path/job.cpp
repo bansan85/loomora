@@ -23,11 +23,11 @@
 #include "format/project_reader.hpp"
 #include "format/report.hpp"
 #include "image_ops/image_ops.hpp"
-#include "jobs/jobs.hpp"
 #include "loomora.h"
 #include "loomora_image.h"
 #include "path/admissibility.hpp"
 #include "path/canvas.hpp"
+#include "path/check.hpp"
 #include "path/geometry.hpp"
 #include "path/greedy.hpp"
 #include "path/request.hpp"
@@ -40,7 +40,6 @@ namespace {
 namespace json = format::json;
 
 const std::size_t kChunkPairs = 4096; // unordered nail pairs per build_step call (research D6)
-const double kAspectTolerance = 0.01; // research D11: the raster and the frame box differ by 1 % at most
 const double kMinBlur = 0.01;         // below this blur is off (loomora_image.h)
 
 // The levels from the highest pixel density to the lowest (research D2, D9).
@@ -87,39 +86,6 @@ double number_of(const json::Value &object, const char *name, double fallback) {
 bool flag_of(const json::Value &object, const char *name) {
     const json::Value *v = member(object, name);
     return v != nullptr && v->IsBool() && v->GetBool();
-}
-
-// The compute.json entry of the project, checked and normalised by the jobs module (ADR 0029), parsed into doc. The
-// reader does not validate this entry, so the job does it here. A FormatError is thrown when the entry is wrong.
-void read_compute(const format::ProjectReader &project, json::Document &doc) {
-    auto entry = project.find_entry(jobs::kEntryName);
-    if (entry == nullptr)
-        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "layouts: the project has no compute.json");
-    std::string raw(static_cast<std::size_t>(entry->size), '\0');
-    if (!raw.empty())
-        project.read_entry(jobs::kEntryName, 0, &raw[0], raw.size());
-    jobs::ItemIds ids;
-    const std::vector<std::uint32_t> &frames = project.ids(LOOMORA_KIND_FRAME);
-    const std::vector<std::uint32_t> &layouts = project.ids(LOOMORA_KIND_LAYOUT);
-    const std::vector<std::uint32_t> &images = project.ids(LOOMORA_KIND_IMAGE);
-    const std::vector<std::uint32_t> &spools = project.ids(LOOMORA_KIND_SPOOL);
-    ids.frames.insert(frames.begin(), frames.end());
-    ids.layouts.insert(layouts.begin(), layouts.end());
-    ids.images.insert(images.begin(), images.end());
-    ids.spools.insert(spools.begin(), spools.end());
-    format::Report warnings;
-    const std::string text = jobs::validate(raw.data(), raw.size(), ids, warnings);
-    json::parse_document(text.data(), text.size(), doc, jobs::kEntryName);
-}
-
-// layouts.<lid>.min_distance_mm of the normalised compute.json (the single home of the minimum step, ADR 0029).
-double min_distance_of(const json::Document &doc, std::uint32_t layout) {
-    const json::Value *layouts = member(doc, "layouts");
-    const json::Value *entry = layouts != nullptr ? member(*layouts, json::dec(layout).c_str()) : nullptr;
-    const json::Value *value = entry != nullptr ? member(*entry, "min_distance_mm") : nullptr;
-    if (value == nullptr || !value->IsNumber())
-        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "layouts: no min_distance_mm for the layout");
-    return value->GetDouble();
 }
 
 Adjustments adjustments_of(const json::Document &doc, std::uint32_t image) {
@@ -287,61 +253,26 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.spool_id = rq.spool;
         s.line_count = rq.line_count;
 
-        // The project items the request names (data-model, validation rules).
-        const format::FrameRecord *frame = project.frame(rq.frame);
-        if (frame == nullptr)
-            return refuse(msg, cap, "frame", "no such frame in the project");
-        if (frame->frame.kind != format::model::kFrame2D)
-            return refuse(msg, cap, "frame", "a 2D frame is required");
-        const format::LayoutRecord *layout = project.layout(rq.layout);
-        if (layout == nullptr || layout->layout.frame != rq.frame)
-            return refuse(msg, cap, "layout", "no such layout of the frame");
-        const format::ImageRecord *image = project.image(rq.image);
-        if (image == nullptr)
-            return refuse(msg, cap, "image", "no such image in the project");
-        if (!image->image.has_target)
-            return refuse(msg, cap, "image", "the image has no target");
-        const format::SpoolRecord *spool = project.spool(rq.spool);
-        if (spool == nullptr)
-            return refuse(msg, cap, "spools", "no such spool in the project");
-
-        // The target raster: present, and its aspect ratio within 1 % of the frame box (research D11).
+        // The target raster (research D11), then the rules of the request that need the project (check.hpp), shared
+        // with loomora_path_validate.
         if (target == nullptr || tw == 0 || th == 0)
             return refuse(msg, cap, "target", "no picture");
-        const double frame_ratio = frame->frame.width_mm / frame->frame.height_mm;
-        const double target_ratio = static_cast<double>(tw) / static_cast<double>(th);
-        if (std::fabs(target_ratio - frame_ratio) > kAspectTolerance * frame_ratio)
-            return refuse(msg, cap, "target", "the aspect ratio differs from the frame box by more than 1 %");
-
-        // The nails of the layout and the start nail (an index in the table, an identifier in the steps).
-        format::model::NailTable nails_table;
-        project.load_nails(rq.layout, nails_table);
-        if (nails_table.size() < 2)
-            return refuse(msg, cap, "layout", "at least 2 nails are needed");
-        std::size_t start = 0;
-        if (rq.has_start_nail) {
-            bool found = false;
-            for (std::size_t i = 0; i < nails_table.size() && !found; ++i) {
-                if (nails_table.id[i] == rq.start_nail) {
-                    start = i;
-                    found = true;
-                }
-            }
-            if (!found)
-                return refuse(msg, cap, "start_nail", "no such nail in the layout");
-        }
+        Checked checked;
+        const std::int32_t checked_rc = check_project(project, rq, tw, th, &checked, msg, cap);
+        if (checked_rc != 0)
+            return checked_rc;
+        const format::FrameRecord *frame = project.frame(rq.frame);
+        const format::SpoolRecord *spool = project.spool(rq.spool);
+        const format::model::NailTable &nails_table = checked.nails;
+        const std::size_t start = checked.start;
 
         // compute.json: the minimum step of the layout and the image adjustments.
-        json::Document compute;
-        read_compute(project, compute);
-        const double min_distance_mm = min_distance_of(compute, rq.layout);
-        const Adjustments adjustments = adjustments_of(compute, rq.image);
+        const double min_distance_mm = checked.min_distance_mm;
+        const Adjustments adjustments = adjustments_of(checked.compute, rq.image);
 
-        // The string and the spool values: the request's members win, the spool's are the defaults.
-        const double diameter_mm = rq.has_string_diameter ? rq.string_diameter_mm : spool->spool.diameter_mm;
+        // The string diameter, checked by check_project (at least 1 micrometre).
+        const double diameter_mm = checked.string_diameter_mm;
         const std::int64_t e_um = mm_to_um(diameter_mm);
-        if (e_um < 1)
-            return refuse(msg, cap, "string_diameter_mm", "the string diameter is too small");
         const double transparency = rq.has_transparency ? rq.transparency : spool->spool.opacity;
         const std::int64_t alpha = static_cast<std::int64_t>(std::floor(transparency * 65536.0 + 0.5));
         double max_length_mm = rq.max_length_m * 1000.0;
@@ -356,7 +287,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         CanvasSize size;
         if (!choose_level(rq.resolution, width_um, height_um, e_um, nails_table.size(), available_bytes, &level,
                           &size))
-            return refuse(msg, cap, "resolution", "the canvas does not fit the available memory");
+            return LOOMORA_ERR_NO_MEMORY;
         const std::int64_t origin_x = -(width_um / 2);
         const std::int64_t origin_y = -(height_um / 2);
 

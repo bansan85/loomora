@@ -124,7 +124,7 @@ std::uint32_t spool_of(const json::Fields &root) {
     const json::Value *list = root.find("spools");
     if (list == nullptr)
         refuse("spools", "a required member is missing");
-    const char *rule = "must be an array of exactly one spool id";
+    const char *rule = "Select one spool: an array of exactly one spool id";
     std::size_t count = 0;
     try {
         count = json::array_size(*list, kEntry, std::string());

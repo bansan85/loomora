@@ -24,9 +24,13 @@
 #include <rapidjson/writer.h>
 
 #include "c_api_project_reader_handle.hpp"
+#include "format/model/common.hpp"
 #include "format/model/layout.hpp"
 #include "format/project_reader.hpp"
 #include "format/report.hpp"
+#include "path/canvas.hpp"
+#include "path/check.hpp"
+#include "path/geometry.hpp"
 #include "path/job.hpp"
 #include "path/png.hpp"
 #include "path/preview.hpp"
@@ -204,11 +208,70 @@ int32_t no_progress(void *user, uint64_t done, uint64_t total) {
     return 0;
 }
 
+// The canvas bytes of the request at one resolution level (contracts/c-api-path.md, Estimate): the frame box and the
+// string diameter (the request's, else the spool's) give the canvas size (canvas_size, research D9), the layout gives
+// the nail count, and Job::estimate_bytes gives the bytes. Unknown items are LOOMORA_ERR_NOT_FOUND, a frame that is not
+// 2D or a string diameter too small is LOOMORA_ERR_INVALID_ITEM.
+int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq, int32_t level) {
+    const loomora::format::FrameRecord *frame = reader.frame(rq.frame);
+    const loomora::format::LayoutRecord *layout = reader.layout(rq.layout);
+    const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
+    if (frame == nullptr || layout == nullptr || spool == nullptr || layout->layout.frame != rq.frame)
+        return LOOMORA_ERR_NOT_FOUND;
+    if (frame->frame.kind != loomora::format::model::kFrame2D)
+        return LOOMORA_ERR_INVALID_ITEM;
+    const double diameter_mm = rq.has_string_diameter ? rq.string_diameter_mm : spool->spool.diameter_mm;
+    const std::int64_t e_um = loomora::path::mm_to_um(diameter_mm);
+    if (e_um < 1)
+        return LOOMORA_ERR_INVALID_ITEM;
+    loomora::format::model::NailTable nails;
+    reader.load_nails(rq.layout, nails);
+    const loomora::path::CanvasSize size =
+        loomora::path::canvas_size(loomora::path::mm_to_um(frame->frame.width_mm),
+                                   loomora::path::mm_to_um(frame->frame.height_mm), e_um,
+                                   static_cast<loomora::path::Resolution>(level));
+    return static_cast<int64_t>(loomora::path::Job::estimate_bytes(size.nx, size.ny, nails.size()));
+}
+
 } // namespace
 
 extern "C" {
 
 uint32_t loomora_path_api_version(void) { return 1; }
+
+int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_json, int32_t level) {
+    if (p == nullptr || p->reader == nullptr || request_json == nullptr || level < 0 || level > 2)
+        return LOOMORA_ERR_INVALID;
+    try {
+        char msg[512];
+        msg[0] = '\0';
+        loomora::path::Request rq = loomora::path::Request();
+        const int32_t parsed =
+            loomora::path::parse_request(request_json, std::strlen(request_json), &rq, msg, sizeof msg);
+        if (parsed != 0)
+            return parsed;
+        return canvas_bytes_of(*p->reader, rq, level);
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int32_t loomora_path_validate(const loomora_project *p, const char *request_json, char *msg, size_t cap) {
+    if (p == nullptr || p->reader == nullptr || request_json == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        // The same checks as Job::create (check.hpp), with the picture size stored for the image. No memory is checked:
+        // the call takes no memory argument (LOOMORA_ERR_NO_MEMORY is the refusal of the job).
+        loomora::path::Request rq = loomora::path::Request();
+        const int32_t parsed = loomora::path::parse_request(request_json, std::strlen(request_json), &rq, msg, cap);
+        if (parsed != 0)
+            return parsed;
+        loomora::path::Checked checked;
+        return loomora::path::check_project(*p->reader, rq, 0, 0, &checked, msg, cap);
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
 
 int32_t loomora_path_job_create(const loomora_project *p, const char *request_json, const uint8_t *target_rgba,
                                 uint32_t target_w, uint32_t target_h, uint64_t available_bytes,
@@ -223,6 +286,7 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         const std::size_t len = std::strlen(request_json);
         char msg[512];
         msg[0] = '\0';
+
         std::unique_ptr<loomora::path::Job> created;
         const int32_t rc = loomora::path::Job::create(reader, request_json, len, target_rgba, target_w, target_h,
                                                       available_bytes, &created, msg, sizeof msg);
@@ -233,6 +297,7 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         const int32_t parsed = loomora::path::parse_request(request_json, len, &rq, msg, sizeof msg);
         if (parsed != 0)
             return parsed;
+
         const loomora::format::FrameRecord *frame = reader.frame(rq.frame);
         const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
         if (frame == nullptr || spool == nullptr)

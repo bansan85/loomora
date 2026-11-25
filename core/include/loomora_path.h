@@ -29,6 +29,11 @@ typedef struct {
     uint32_t reserved;
 } loomora_path_progress;
 
+/* Estimate and validation (contracts/c-api-path.md). */
+LOOMORA_API int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_json, int32_t level);
+LOOMORA_API int32_t loomora_path_validate(const loomora_project *p, const char *request_json, char *msg,
+                                          size_t cap);
+
 /* Job lifecycle (contracts/c-api-path.md). */
 LOOMORA_API int32_t loomora_path_job_create(const loomora_project *p, const char *request_json,
                                             const uint8_t *target_rgba, uint32_t target_w,
