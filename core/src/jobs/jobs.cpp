@@ -127,8 +127,8 @@ const char *const kVariants[] = {"genetic_algorithm", "simulated_annealing", nul
 
 const std::int64_t kMaxId = 4294967295LL;
 
-// The three item ids of compute_nails (required there) and of compute_path (optional there, ADR 0028, point 3), in
-// the order they are checked and pruned.
+// The three item ids of compute_nails (frame and layout required there, image required by its placement, ADR 0033) and
+// of compute_path (optional there, ADR 0028, point 3), in the order they are checked and pruned.
 struct ItemId {
     const char *name;
     format::ItemKind kind;
@@ -149,6 +149,8 @@ void closed_members(const Value &obj, const std::string &path, const char *const
     }
 }
 
+// The thresholds are both required, from 0 to 255, and high_threshold is at least low_threshold for both detectors
+// (ADR 0025, point 6; ADR 0033, point 4).
 void check_edge(const Value &v, const std::string &path) {
     static const char *const names[] = {"detector", "low_threshold", "high_threshold", nullptr};
     object_at(v, path);
@@ -349,13 +351,38 @@ void check_compute_path(const Value &p, const std::string &path) {
         text_in(*name, join(path, "result_name"), 256);
 }
 
-// Checks compute_nails: the ids, the placement, the object the placement needs, the targets and the computed name
-// (ADR 0025, 0026 and 0028). The members an old file lacks are supplied by complete_compute_nails.
+// A seed: exactly 16 lowercase hexadecimal digits (ADR 0033, point 1).
+bool is_seed(const Value &v) {
+    if (v.GetStringLength() != 16)
+        return false;
+    for (rapidjson::SizeType i = 0; i < v.GetStringLength(); ++i) {
+        const char c = v.GetString()[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+            return false;
+    }
+    return true;
+}
+
+// Checks compute_nails: the ids, the count and the seed, the placement, the picture and the object the placement needs,
+// the targets and the computed name (ADR 0025, 0026, 0028 and 0033). The members an old file lacks are supplied by
+// complete_compute_nails, except count and seed, which are never supplied (ADR 0033, point 6).
 void check_compute_nails(const Value &n, const std::string &path) {
     object_at(n, path);
-    for (int i = 0; i < 3; ++i)
-        integer_in(required(n, kItemIds[i].name, path), join(path, kItemIds[i].name), 0, kMaxId);
+    integer_in(required(n, kItemIds[0].name, path), join(path, kItemIds[0].name), 0, kMaxId);
+    integer_in(required(n, kItemIds[1].name, path), join(path, kItemIds[1].name), 0, kMaxId);
+    // The number of nails requested and the 64-bit seed (ADR 0033, point 1): both required.
+    integer_in(required(n, "count", path), join(path, "count"), 5, 100000);
+    const Value &seed = required(n, "seed", path);
+    if (!seed.IsString())
+        refuse("jobs.type", join(path, "seed"), "must be a string, found " + type_name(seed));
+    if (!is_seed(seed))
+        refuse("jobs.value", join(path, "seed"), "must be a string of 16 lowercase hexadecimal digits");
     const std::string placement = token_in(required(n, "placement", path), join(path, "placement"), kPlacements);
+    // The picture is required by the placements that use one, and optional for outline (ADR 0033, point 2).
+    if (const Value *image = find(n, kItemIds[2].name))
+        integer_in(*image, join(path, kItemIds[2].name), 0, kMaxId);
+    else if (placement != "outline")
+        refuse("jobs.missing", join(path, kItemIds[2].name), "required by the placement " + placement);
     // Each of edge, density and mesh is required by its placement and refused for any other (ADR 0025,
     // decision 6): what is stored is what is used.
     static const char *const names[3] = {"edge", "density", "mesh"};
@@ -536,7 +563,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
             const std::string path =
                 join("layouts", std::string(it->name.GetString(), it->name.GetStringLength()));
             object_at(it->value, path);
-            number_in(required(it->value, "min_distance_mm", path), join(path, "min_distance_mm"), 0, 1000);
+            number_in(required(it->value, "min_distance_mm", path), join(path, "min_distance_mm"), 0, 1000, true);
             number_in(required(it->value, "nail_diameter_mm", path), join(path, "nail_diameter_mm"), 0, 100, true);
         }
     }
@@ -600,13 +627,17 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
         const std::set<std::uint32_t> *known[3] = {&items.frames, &items.layouts, &items.images};
         bool dangling = false;
         for (int i = 0; i < 3; ++i) {
-            const std::uint32_t id = static_cast<std::uint32_t>(nails->value[kItemIds[i].name].GetInt64());
-            if (known[i]->count(id) == 0) {
-                warn(warnings, join("compute_nails", kItemIds[i].name), kItemIds[i].name, kItemIds[i].kind, id);
+            Value::MemberIterator id = nails->value.FindMember(kItemIds[i].name);
+            if (id == nails->value.MemberEnd())
+                continue; // the picture of outline may be absent (ADR 0033, point 2)
+            const std::uint32_t value = static_cast<std::uint32_t>(id->value.GetInt64());
+            if (known[i]->count(value) == 0) {
+                warn(warnings, join("compute_nails", kItemIds[i].name), kItemIds[i].name, kItemIds[i].kind, value);
                 dangling = true;
             }
         }
-        // The three ids are required: without one of them the object cannot be used, so it goes whole.
+        // A dangling frame, layout or image drops the object as a whole: the object cannot be used without the ids it
+        // names (ADR 0026, point 2; ADR 0033, point 2).
         if (dangling)
             erase_member(doc, "compute_nails");
     }
