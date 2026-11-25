@@ -59,6 +59,8 @@ public sealed partial class SupportsPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
+        // Reading an SVG file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
+        Unavailable.Apply(ChooseSvgButton, "support.svg");
         SupportList.ItemsSource = _supports;
         ZoneList.ItemsSource = _zones;
         // No field limits a value: the shape module refuses one out of range and names the field.
@@ -120,7 +122,6 @@ public sealed partial class SupportsPage : Page
         ReadOnly.Apply(NameBox, Session);
         ReadOnly.Apply(KindRadios, Session);
         ReadOnly.Apply(SupportShape, Session);
-        ReadOnly.Apply(ChooseSvgButton, Session);
         ReadOnly.Apply(AddZoneButton, Session);
         ReadOnly.Apply(RemoveZoneButton, Session, "Removes the zone selected in the list.");
         ReadOnly.Apply(ZoneSupportBox, Session, "A support already defined in the list: its shape is copied to the zone.");

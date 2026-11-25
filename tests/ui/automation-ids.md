@@ -58,7 +58,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `project.sample-data-notice` | Group | Sample data notice |
 | InfoBar `UnsavedBar` | `project.unsaved-changes-notice` | Group | Unsaved changes notice |
 | Button "New project" | `project.new-project-button` | Button | New project |
 | Button "Open project" | `project.open-project-button` | Button | Open project |
@@ -100,7 +99,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `images.sample-data-notice` | Group | Sample data notice |
 | ListView `ImageList` | `images.image-list` | List | Images of the project |
 | Button "Import image" | `images.import-image-button` | Button | Import image |
 | Button `RemoveImageButton` | `images.remove-image-button` | Button | Remove image |
@@ -127,7 +125,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | TextBlock `EditorTitle` | `supports.editor-title-text` | Text | text shown |
 | Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for a free silhouette: it is imported from an SVG file. |
-| InfoBar "Sample data notice" | `supports.sample-data-notice` | Group | Sample data notice |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project |
 | Button "Add support" | `supports.add-support-button` | Button | Add support |
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name |
@@ -204,7 +201,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
 | TextBlock `EditorTitle` | `spools.editor-title-text` | Text | text shown |
-| InfoBar "Sample data notice" | `spools.sample-data-notice` | Group | Sample data notice |
 | ListView `SpoolList` | `spools.spool-list` | List | Spools |
 | Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
 | Button `RemoveSpoolButton` | `spools.remove-spool-button` | Button | Remove spool |
@@ -231,7 +227,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/NetworkPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `network.sample-data-notice` | Group | Sample data notice |
 | RadioButtons `LocationRadios` | `network.location-group` | Group | Computation location |
 | RadioButton "This device" | `network.this-device-radio` | RadioButton | This device |
 | RadioButton "A remote server" | `network.a-remote-server-radio` | RadioButton | A remote server |
@@ -407,7 +402,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `positioning.sample-data-notice` | Group | Sample data notice |
 | Button "Nail template" | `positioning.nail-template-button` | Button | Nail template |
 | Button "Nail files" | `positioning.nail-files-button` | Button | Nail files |
 | Button "Augmented reality" | `positioning.augmented-reality-button` | Button | Augmented reality |
@@ -444,7 +438,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PathExportPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar "Sample data notice" | `path-export.sample-data-notice` | Group | Sample data notice |
 | ComboBox `PathBox` | `path-export.path-combo` | ComboBox | Path to export |
 | Button "Text or CSV list" | `path-export.text-or-csv-list-button` | Button | Text or CSV list |
 | Button "Illustrated data sheet" | `path-export.illustrated-data-sheet-button` | Button | Illustrated data sheet |
