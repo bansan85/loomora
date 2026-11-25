@@ -56,8 +56,12 @@ IdMaps reference_ids() {
 
 std::string reference(const std::string &variant) { return std::string(FMT_FIELD_MATRIX_DIR) + "/" + variant + ".loomora"; }
 
-const char *const kVariants[] = {"matrix", "text-combining", "text-emoji", "text-spaces", "text-longest", "min",
-                                 "max",    "jobs-empty",     "empty",      "light"};
+const char *const kVariants[] = {"matrix",           "text-combining",      "text-emoji",
+                                 "text-spaces",      "text-longest",        "min",
+                                 "max",              "jobs-empty",          "empty",
+                                 "light",            "jobs-triangulation",  "jobs-hatching-min",
+                                 "jobs-hatching-max", "jobs-polygon-squares", "jobs-polygon-diamonds",
+                                 "jobs-polygon-honeycomb"};
 
 Bytes read_whole(const std::string &path) {
     Bytes b;
