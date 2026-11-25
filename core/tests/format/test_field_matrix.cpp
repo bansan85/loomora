@@ -320,7 +320,10 @@ void export_to(const loomora_project *p, const std::string &path, int profile, c
 
 TEST_CASE("field_matrix.roundtrip", "[field_matrix]") {
     const std::vector<std::string> variants = {"matrix",     "text-combining", "text-emoji", "text-spaces",
-                                               "text-longest", "min",         "max",        "jobs-empty", "empty"};
+                                               "text-longest", "min",         "max",        "jobs-empty", "empty",
+                                               "jobs-triangulation", "jobs-hatching-min", "jobs-hatching-max",
+                                               "jobs-polygon-squares", "jobs-polygon-diamonds",
+                                               "jobs-polygon-honeycomb"};
     for (std::size_t v = 0; v < variants.size(); ++v) {
         SECTION(variants[v]) {
             Saved s(variants[v] == "matrix" ? "matrix" : variants[v]);
