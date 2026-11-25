@@ -154,7 +154,7 @@ TEST_CASE("the field is sampled on the working grid of the box rule", "[placemen
     REQUIRE(pairs.rho[0] == Approx(1.0 - 128.0 / 255.0));
 }
 
-// ---- The blue noise placement method (T047) ----
+// ---- The blue noise and Poisson disk placement methods (T047, T048) ----
 
 namespace {
 
@@ -164,12 +164,15 @@ using loomora::placement::DensityResult;
 using loomora::placement::DistanceGrid;
 using loomora::placement::FrameBox;
 using loomora::placement::PointUm;
+using loomora::placement::PoissonRadius;
 using loomora::placement::Prng;
 using loomora::placement::blue_noise;
+using loomora::placement::poisson_disk;
 
-enum class Method { kBlue };
+enum class Method { kBlue, kPoissonVariable, kPoissonConstant };
 
-const Method kAllMethods[] = {Method::kBlue};
+const Method kAllMethods[] = {Method::kBlue, Method::kPoissonVariable,
+                              Method::kPoissonConstant};
 
 // The frame of the tests: 10 by 5 mm, centred on the origin.
 const FrameBox kFrame = {10.0, 5.0};
@@ -224,6 +227,12 @@ Run run(Method method, const DensityField &field, const FrameBox &frame, std::in
     switch (method) {
     case Method::kBlue:
         out.result = blue_noise(field, frame, d_um, count, prng, hooks);
+        break;
+    case Method::kPoissonVariable:
+        out.result = poisson_disk(field, frame, d_um, count, PoissonRadius::kVariable, prng, hooks);
+        break;
+    case Method::kPoissonConstant:
+        out.result = poisson_disk(field, frame, d_um, count, PoissonRadius::kConstant, prng, hooks);
         break;
     }
     out.nails = recorder.nails();
@@ -341,7 +350,7 @@ TEST_CASE("50 failed iterations end a rejection method with no_room", "[placemen
     // A frame of 1 by 1 mm holds only a few nails at 0.6 mm: the rejection methods run out of room.
     const FrameBox small = {1.0, 1.0};
     const DensityField field = flat_field(1, 1, 1.0);
-    const Method rejection[] = {Method::kBlue};
+    const Method rejection[] = {Method::kBlue, Method::kPoissonVariable, Method::kPoissonConstant};
     for (Method method : rejection) {
         const Run run_result = run(method, field, small, 600, 100, 4);
         REQUIRE(run_result.result.end == DensityEnd::kNoRoom);

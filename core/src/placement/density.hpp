@@ -1,8 +1,8 @@
-// Density field and density placement method (spec 005, T046 and T047; research R7): the field
+// Density field and density placement methods (spec 005, T046 to T048; research R7): the field
 // rho(p) = (1 - s) + s * d(p) on the working grid (s = density / 100, d the darkness of a cell,
-// raster.hpp), stored as doubles, row 0 at the top; and the blue noise method (best-candidate) that
-// places nails from it. Only + - * / and sqrt are used (ADR 0031, decision 1). Internal header, never
-// installed.
+// raster.hpp), stored as doubles, row 0 at the top; and the methods that place nails from it: blue
+// noise (best-candidate) and Poisson disk (Bridson). Only + - * / and sqrt are used (ADR 0031,
+// decision 1). Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_DENSITY_HPP
 #define LOOMORA_PLACEMENT_DENSITY_HPP
 
@@ -79,6 +79,22 @@ struct DensityResult {
 // without a nail (kNoRoom), or when attempt() returns false.
 DensityResult blue_noise(const DensityField &field, const FrameBox &frame, std::int64_t d_min_um,
                          std::uint32_t count, Prng &prng, const DensityHooks &hooks);
+
+// Radius rule of poisson_disk: kVariable is r(p) = d_min * clamp(sqrt(rho_max / rho(p)), 1, 4) (rho
+// floored at kDensityFloor), kConstant is r = d_min everywhere. The variable radius needs the density;
+// the constant one uses the field only for the sampling, so a 1 by 1 field of rho 1 gives a uniform
+// sampling of the frame (the initial points of the Delaunay mesh, T062).
+enum class PoissonRadius { kVariable, kConstant };
+
+// Poisson disk, Bridson dart throwing (research R7). The active points are kept in a queue, processed
+// in order: the front point gets up to 30 candidates in its annulus [r, 2r], and it stays active after
+// a success, or leaves the queue after 30 failures. One iteration is one such turn, or one seed
+// candidate drawn from the density when the queue is empty. A candidate is kept when it lies in the
+// frame, in a cell of rho > 0, hooks.accepts accepts it, and it is at least the larger of the two radii
+// from every nail of this run. Stops as blue_noise.
+DensityResult poisson_disk(const DensityField &field, const FrameBox &frame, std::int64_t d_min_um,
+                           std::uint32_t count, PoissonRadius radius, Prng &prng,
+                           const DensityHooks &hooks);
 
 } // namespace placement
 } // namespace loomora
