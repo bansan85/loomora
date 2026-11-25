@@ -11,10 +11,6 @@
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project"
-                     AutomationProperties.AutomationId="path-export.sample-data-notice" />
-
             <StackPanel Spacing="4">
                 <ComboBox x:Name="PathBox" Header="Path" MinWidth="240" HorizontalAlignment="Left"
                           AutomationProperties.Name="Path to export"
