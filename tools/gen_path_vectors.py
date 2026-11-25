@@ -18,7 +18,8 @@ the vectors exactly. Rules implemented:
       Error percent = 100 * sqrt(E / E0); the threshold test is done in exact integers.
   D2  Canvas: pixel pitch = string diameter e (resolution standard, k = 1); N = W / pitch per axis, the grid starts
       at the minimum corner of the bounding box (the frame origin is the box centre, Y up, spec 002 FR-015).
-      Target: RGBA8 raster, row 0 at the top of the box. Luma L = (77 R + 150 G + 29 B + 128) >> 8. Box filter:
+      Target: RGBA8 raster, row 0 at the top of the box. Luma L = (2126 R + 7152 G + 722 B + 5000) // 10000, the
+      grayscale weights of the image operations (the same rule as canvas.cpp luma_of). Box filter:
       integer block mean (rounded half up) of an integer multiple of the canvas. Darkness in Q16: 1 - L/255 on a
       light support, L/255 on a dark support (inverted once). Contrast c = 1 + p/100 applied as
       d' = clamp(0.5 + c (d - 0.5), 0, 1). Mask: pixel centre inside the outline and outside every exclusion;
@@ -105,8 +106,10 @@ def to_um(mm):
 
 
 def luma(rgb):
+    # The editor grayscale of image_ops (core/src/image_ops/image_ops.cpp, luma), the same rule as
+    # core/src/path/canvas.cpp luma_of: integer weights summing to 10000, rounded half up.
     red, green, blue = rgb
-    return (77 * red + 150 * green + 29 * blue + 128) >> 8
+    return (2126 * red + 7152 * green + 722 * blue + 5000) // 10000
 
 
 def hex_rgb(text):
@@ -684,7 +687,8 @@ def build_document():
             "frame": "origin at the centre of the bounding box, Y up (spec 002 FR-015); row 0 of a raster is the top",
             "rotation": "CW is clockwise seen with Y up (the angle decreases); CCW the opposite",
             "fixed_point": "Q16 (65536 = 1.0); E is the sum of squared Q16 residuals over the mask (Q32)",
-            "luma": "(77 R + 150 G + 29 B + 128) >> 8; box filter: integer block mean rounded half up",
+            "luma": "(2126 R + 7152 G + 722 B + 5000) // 10000 (image_ops grayscale); "
+                    "box filter: integer block mean rounded half up",
             "support": "dark when the background luma is below 128; darkness 1 - L/255 on light, L/255 on dark",
             "contrast": "d' = clamp(0.5 + (1 + p/100) (d - 0.5), 0, 1), rounded half away from zero",
             "widening": "e/2 + 1 um, butt ends; nail blocking: centre distance < nail radius + e/2 + 1 um",

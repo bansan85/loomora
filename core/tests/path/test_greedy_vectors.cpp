@@ -92,9 +92,10 @@ Pattern pattern_of(const Fields &f) {
     return p;
 }
 
-// Luma of an RGB colour: (77 R + 150 G + 29 B + 128) >> 8.
+// Luma of an RGB colour: (2126 R + 7152 G + 722 B + 5000) // 10000, the grayscale weights of the image operations
+// (the same rule as canvas.cpp luma_of). All terms are non-negative, so the division is a floor.
 std::int64_t luma_rgb(const std::int64_t *c) {
-    return (77 * c[0] + 150 * c[1] + 29 * c[2] + 128) >> 8;
+    return (2126 * c[0] + 7152 * c[1] + 722 * c[2] + 5000) / 10000;
 }
 
 // Luma of the raster pixel (x, y), row 0 at the top, of a raster of w by h pixels.
