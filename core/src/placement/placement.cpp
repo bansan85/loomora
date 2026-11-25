@@ -100,7 +100,7 @@ MethodFn method_of(Placement placement) {
     case kOutline:
         return place_outline; // T036 (Phase 3): outline placement, outline.cpp
     case kEdge:
-        return NULL; // T056 (Phase 5): edge placement
+        return place_edge; // T056 (Phase 5): edge placement, outline.cpp
     case kDensity:
         return NULL; // T051 (Phase 4): density placement
     case kMesh:

@@ -143,13 +143,13 @@
 
 ### Tests for User Story 3
 
-- [ ] T053 [P] [US3] Write `core/tests/placement/test_edges.cpp`: integer Gaussian, Sobel and Canny outputs equal the reference values of `core/tests/vectors-005.json` (bit exact); a low threshold above the high threshold is refused for Canny and for Sobel ("`high_threshold` at least `low_threshold` for both detectors (open point 6)"); Sobel does not use the thresholds in its computation; a flat picture gives `no_edge` and no nail from edges; on the picture whose strong edges reach the outline only on its left side, at least twice as many nails lie on the left side (SC-007); the minimum distance holds for the edge placement (FR-006); no nail lies inside an exclusion zone for the edge placement (SC-002).
+- [X] T053 [P] [US3] Write `core/tests/placement/test_edges.cpp`: integer Gaussian, Sobel and Canny outputs equal the reference values of `core/tests/vectors-005.json` (bit exact); a low threshold above the high threshold is refused for Canny and for Sobel ("`high_threshold` at least `low_threshold` for both detectors (open point 6)"); Sobel does not use the thresholds in its computation; a flat picture gives `no_edge` and no nail from edges; on the picture whose strong edges reach the outline only on its left side, at least twice as many nails lie on the left side (SC-007); the minimum distance holds for the edge placement (FR-006); no nail lies inside an exclusion zone for the edge placement (SC-002).
 
 ### Implementation for User Story 3
 
-- [ ] T054 [US3] Implement `core/src/placement/edges.hpp` and `core/src/placement/edges.cpp`: 5-tap Gaussian `[1 4 6 4 1]` with shift 8, Sobel gradients, edge strength `m = min(255, (|gx| + |gy|) >> 2)`, Canny non-maximum suppression with integer sectors, hysteresis on `m`, Sobel floor 16 (research R6). Passes T053. Depends on T053.
-- [ ] T055 [US3] Implement the outline edge weight (maximum strength within 2 px per 0.25 mm sample, `alpha = 0.1`) and the equal-mass quantile placement in `core/src/placement/outline.cpp` (research R6). Depends on T054.
-- [ ] T056 [US3] Wire the edge placement into `core/src/placement/placement.cpp` (reason `no_edge`). Depends on T055.
+- [X] T054 [US3] Implement `core/src/placement/edges.hpp` and `core/src/placement/edges.cpp`: 5-tap Gaussian `[1 4 6 4 1]` with shift 8, Sobel gradients, edge strength `m = min(255, (|gx| + |gy|) >> 2)`, Canny non-maximum suppression with integer sectors, hysteresis on `m`, Sobel floor 16 (research R6). Passes T053. Depends on T053.
+- [X] T055 [US3] Implement the outline edge weight (maximum strength within 2 px per 0.25 mm sample, `alpha = 0.1`) and the equal-mass quantile placement in `core/src/placement/outline.cpp` (research R6). Depends on T054.
+- [X] T056 [US3] Wire the edge placement into `core/src/placement/placement.cpp` (reason `no_edge`). Depends on T055.
 
 ### UI for User Story 3
 
