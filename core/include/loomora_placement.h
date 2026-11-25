@@ -1,0 +1,84 @@
+/* Loomora backend: public C API, nail placement of spec 005 (valid as C89 and C++98).
+   Included after loomora.h and loomora_project.h (it relies on LOOMORA_API, loomora_nail,
+   loomora_editor, loomora_progress_fn and the LOOMORA_ERR_* codes defined there); do not include
+   it first. LOOMORA_ABI_VERSION stays 1: the functions are additive.
+   Contract: specs/005-nail-generation/contracts/c-api-placement.md.
+
+   The caller owns every input array and every output buffer. The only object the library returns
+   is the opaque loomora_placement handle, freed by loomora_placement_free. A function that fails
+   returns its LOOMORA_ERR_* code, leaves the output handle NULL and keeps no memory. The text of
+   params_json is the compute_nails block of data-model.md section 1, with the min_distance_mm and
+   nail_diameter_mm of the chosen layout (section 2). */
+#ifndef LOOMORA_PLACEMENT_H
+#define LOOMORA_PLACEMENT_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The result of a run: the nails and the JSON report (data-model.md section 4). */
+typedef struct loomora_placement loomora_placement;
+
+/* A point of an outline or an exclusion, in millimetres, frame convention: the origin at the centre of
+   the bounding box, X to the right, Y up. */
+typedef struct {
+    double x;
+    double y;
+} loomora_point;
+
+/* The input of loomora_placement_run. `gray` is the adjusted picture as 8-bit luminance, row 0 at the
+   top, gray_width * gray_height bytes, each side from 1 to 4096; NULL when the placement uses no picture
+   (outline). `outline` is a closed polygon of 3 to 100000 finite vertices with an area above 0, the last
+   vertex not repeated. `exclusions` holds the exclusion polygons one after the other, `exclusion_counts`
+   the vertex count of each (3 to 100000), `exclusion_total` their number (may be 0). */
+typedef struct {
+    const char *params_json;
+    double width_mm;
+    double height_mm;
+    const loomora_point *outline;
+    size_t outline_count;
+    const loomora_point *exclusions;
+    const size_t *exclusion_counts;
+    size_t exclusion_total;
+    const uint8_t *gray;
+    uint32_t gray_width;
+    uint32_t gray_height;
+} loomora_placement_input;
+
+/* Places the nails of the parameters in the frame of `in`, after the rules of data-model.md sections 1 and
+   2, the picture rule and the outline and raster rules are applied, and the name rule through the editor
+   `e`: computed_name is not empty and no layout of the frame named by "frame" has that name. Nothing is
+   written to the project. Blocking: the UI calls it off its UI thread.
+   Returns 0 and a handle in *out (free it with loomora_placement_free). On failure *out is NULL and:
+   LOOMORA_ERR_INVALID for a NULL editor, input, output, params_json or outline, or a params_json that is
+   not UTF-8; LOOMORA_ERR_INVALID_ITEM for a rule refused, with the JSON name of the first refused member in
+   `field` (NUL-terminated, truncated to field_cap - 1; for example "density.percent", "computed_name",
+   "image", "count"); LOOMORA_ERR_CANCELLED when `progress` returns non-zero (no partial output);
+   LOOMORA_ERR_INTERNAL when memory runs out. `field` may be NULL when field_cap is 0. `progress` is
+   called as described in research R10: done is the number of nails accepted, total the requested count. */
+LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_input *in,
+                                          loomora_progress_fn progress, void *user,
+                                          loomora_placement **out, char *field, size_t field_cap);
+
+/* The number of placed nails (0 or more), or LOOMORA_ERR_INVALID for a NULL handle. */
+LOOMORA_API int64_t loomora_placement_count(const loomora_placement *p);
+
+/* Writes up to cap records of the result, in generation order (id 1 to N, kind 1, 2 or 3, flags 0, the 3D
+   fields zero, positions quantised to 0.001 mm), and returns the number written. Returns
+   LOOMORA_ERR_CAPACITY when cap is smaller than the count (nothing is written), LOOMORA_ERR_INVALID for a
+   NULL handle, or for a NULL buf when the result has nails and cap holds them. */
+LOOMORA_API int64_t loomora_placement_read(const loomora_placement *p, loomora_nail *buf, size_t cap);
+
+/* Writes the JSON report of the result (data-model.md section 4) and returns its length, no NUL written.
+   With buf NULL it only returns the length. Returns LOOMORA_ERR_CAPACITY when cap is smaller than the
+   length (nothing is written), LOOMORA_ERR_INVALID for a NULL handle. */
+LOOMORA_API int64_t loomora_placement_report(const loomora_placement *p, char *buf, size_t cap);
+
+/* Frees a handle of loomora_placement_run. NULL is accepted. */
+LOOMORA_API void loomora_placement_free(loomora_placement *p);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
