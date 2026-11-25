@@ -23,10 +23,6 @@
                                Style="{StaticResource Lead}" />
                 </StackPanel>
 
-                <InfoBar AutomationProperties.Name="Sample data notice" IsClosable="False" IsOpen="True"
-                         Message="Sample data, not your project"
-                         AutomationProperties.AutomationId="positioning.sample-data-notice" />
-
                 <StackPanel Spacing="8">
                     <Button Style="{StaticResource Row}" Tag="window" Click="OpenTemplate_Click"
                             AutomationProperties.Name="Nail template"

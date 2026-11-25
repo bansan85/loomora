@@ -62,11 +62,6 @@
         <StackPanel Padding="24" Spacing="32" MaxWidth="720" HorizontalAlignment="Left">
             <TextBlock Text="Start a new project, or open one you saved." Style="{StaticResource Lead}" />
 
-            <InfoBar Severity="Informational" IsClosable="False" IsOpen="True"
-                     Message="Sample data, not your project"
-                     AutomationProperties.Name="Sample data notice"
-                     AutomationProperties.AutomationId="project.sample-data-notice" />
-
             <InfoBar x:Name="UnsavedBar" Severity="Warning" IsOpen="False" IsClosable="False"
                      Message="Unsaved changes"
                      AutomationProperties.Name="Unsaved changes notice" AutomationProperties.LiveSetting="Polite"
