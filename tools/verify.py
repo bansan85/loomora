@@ -741,7 +741,7 @@ def step_readonly(ctx):
 
 
 # ---- BEGIN spec 004 battery (T102) ---------------------------------------------------------------------------
-# The ctest regex of specs/004-winui3-functional-ui/quickstart.md. The backend tests are one ctest test
+# The ctest regex of docs/implementation/specs/004-winui3-functional-ui/quickstart.md. The backend tests are one ctest test
 # (`loomora_tests`, Catch2), so the regex cannot select them by ctest name: each alternative is a Catch2 tag of the
 # test program, which runs the tests carrying any of them.
 FIELD_MATRIX_REGEX = "field_matrix|jobs|shape|image_ops|nails_io|exports|workshop|header|capi"

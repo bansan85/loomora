@@ -17,7 +17,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 // loomora_export_instructions and loomora_export_machine (Session/ProjectSession.ResultExports.cs). Each export asks
 // for its file with a save picker, runs as the session operation (progress and Cancel) and reports its outcome in
 // the notice bar. A result that depends on a 3D frame is not offered.
-// Source: specs/004-winui3-functional-ui/tasks.md T082.
+// Source: docs/implementation/specs/004-winui3-functional-ui/tasks.md T082.
 public sealed partial class PathExportPage : Page
 {
     // Index of "Weaving G-code" in the machine files: the only file that takes a feed rate.
