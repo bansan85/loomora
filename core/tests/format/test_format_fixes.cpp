@@ -10,10 +10,15 @@
 
 #include "../../include/loomora.h"
 #include "../basic_project.hpp"
+#include "format/model/frame.hpp"
+#include "format/model/image.hpp"
+#include "format/report.hpp"
 #include "format/sha256.hpp"
 #include "zip_builder.hpp"
 
 using basic_project::Bytes;
+using namespace loomora::format;
+using namespace loomora::format::model;
 
 namespace {
 
@@ -118,4 +123,52 @@ TEST_CASE("format fixes: next_id is from 1 to 4294967296", "[format]") {
     const Bytes above = spools_archive(none, "0", "[]", "4294967297");
     CHECK(open_archive(above, &p, code) != 0);
     CHECK(p == nullptr);
+}
+
+namespace {
+
+// The code of the first error of check_frame for `f` ("" when the frame is valid).
+std::string frame_check(const Frame &f) {
+    Report r;
+    check_frame(f, "frames/12/frame.json", r);
+    return r.count() == 0 ? std::string() : r.at(0).code;
+}
+
+// A valid 3D frame with a mesh of 8 vertices and 12 triangles (the model rules only).
+Frame mesh_frame() {
+    Frame f;
+    f.id = 12;
+    f.name = "Cube";
+    f.kind = kFrame3D;
+    f.width_mm = 100;
+    f.height_mm = 100;
+    f.depth_mm = 100;
+    f.background = "#ffffff";
+    f.outline.type = "rectangle";
+    f.outline.params_json = "{\"width_mm\":100,\"height_mm\":100}";
+    const Point pts[] = {{-50, -50}, {50, -50}, {50, 50}, {-50, 50}};
+    f.outline.polyline.assign(pts, pts + 4);
+    f.surface = kSurfaceMesh;
+    f.body = kBodyShell;
+    f.has_mesh = true;
+    f.mesh.vertices = 8;
+    f.mesh.triangles = 12;
+    f.mesh.watertight = true;
+    f.mesh.manifold = true;
+    f.mesh.has_normals = true;
+    return f;
+}
+
+} // namespace
+
+TEST_CASE("format fixes: a mesh has at least 3 vertices and 1 triangle", "[format]") {
+    Frame f = mesh_frame();
+    CHECK(frame_check(f).empty());
+    f.mesh.vertices = 2;
+    CHECK(frame_check(f) == "schema.value");
+    f.mesh.vertices = 3;
+    f.mesh.triangles = 0;
+    CHECK(frame_check(f) == "schema.value");
+    f.mesh.triangles = 1;
+    CHECK(frame_check(f).empty());
 }
