@@ -28,6 +28,32 @@
 - One delegated task is at most about 250k tokens of work: split larger ones.
 - Spec 004 is merged and archived in `docs/implementation/specs/004-winui3-functional-ui/`: the spec 004 tasks named here (T0xx) are done. Tasks that amend another spec's document are proposals owned by that spec's owner (T013).
 
+## Owner decisions and pending actions (validated by the owner, 2026-11-25)
+
+Decisions. Every agent working on a task listed here follows the decision.
+
+- **D-UI1 (T057, T058)**: the path job reads the saved project file. The page requires the project to be saved before a computation; edits not yet saved are not seen by validation or by the job. An in-memory snapshot of the project in the core is deferred; revisit it with the editor.
+- **D-UI2 (T058, T062)**: validation messages are shown verbatim (`field: rule`), not with the short texts of the contract.
+- **D-UI3 (T057, T075)**: available memory is read with `GC.GetGCMemoryInfo().TotalAvailableMemoryBytes` until `Services/Memory.cs` (T074) replaces it.
+- **D-UI4 (T058, T069)**: "Stop" stays disabled, with the text "Stop is not available yet.", until T069.
+- **D-MERGE**: no branch of this spec is merged into `master` before the spec is finished (phases 5 to 7 included). No intermediate merge without a new owner decision.
+- **D-ADM**: the admissibility-on-demand work resumes in a branch of its own. Its memory formula is not validated before the heap term (`4 * N^2 * 12`, candidate entries of 80 bytes according to research D6) is checked.
+
+Owner actions. The agents do not perform them.
+
+- **A-FORK**: push the branch `cpp11` (commit `3adb5de`) to `bansan85/Clipper2`. Then T023 pins the submodule and records the commit in ADR 0031.
+- **A-WSL**: run `wsl --shutdown` (WSL interop is broken: `UtilAcceptVsock`).
+- **A-DOCS**: review the eight records under `validation/results/006-path-computation/` merged into the docs `master` at `23bad97`; then push the docs `master` to GitHub. The pointer `79ed8ab` resolves elsewhere only after that push.
+
+Next tasks, started only on the owner's go.
+
+- **NX-WIN2000**: real run on the VirtualBox VM "Windows 2000" (`validation/procedures/windows.md`, part B). Before running: check the WSL path of the fork (`/mnt/c/r/Clipper2-c11` was not found from WSL); add the shim of ADR 0002 in a working copy (`loomora_tests` does not link it); copy `vectors-006.json` into the guest at the path compiled in; record the snapshot `Claude Firefox 10` and do not touch it; leave the VM running as it was found. Result: `validation/results/006-path-computation/clipper2-win2000-i686.md`, in the docs repository on a new branch.
+- **NX-ADM**: resume the on-demand admissibility patch (`scratchpad/admissibility-on-demand.patch`, 241 lines, not committed) in its own branch. Run the full `loomora_tests` suite. Check the heap term (D-ADM). Update the texts that still describe the table: research D6 and D9, the Job table of `data-model.md`, the comment in `job.hpp`, and `core/tests/path/spike_admissibility.cpp`.
+- **NX-PREVIEW**: run the full `loomora_tests` suite on the final preview state (`706964a`, `b86c24a`). The last full count (585 cases) predates these two commits.
+- **NX-WINUI**: T062 needs `tests/ui/scenarios/compute-path.json` (T055), which is absent from `feat/spec-006-winui-compute`. T063 to T065 and T069 remain. The check is compilation only; no UI test without a new owner order.
+
+---
+
 ## Path Conventions
 
 Backend `core/` (headers `core/include/`, module `core/src/path/`, entry `core/src/c_api_path.cpp`, tests `core/tests/path/`, fixtures `core/tests/path/fixtures/`); Clipper2 corpus `core/tests/clipper2-corpus/`; vectors `core/tests/vectors-006.json`; submodules `third_party/clipper2/` (owner's fork, port commit) and `third_party/nanoflann/`; tools `tools/` (`gen_path_vectors.py`, `check_path_sequence.py`, `check_clipper2_port.py`, `gen_clipper2_corpus.py`, `clipper2_dump/`); UI `ui/modern/windows-winui3/` (session `Session/`, page `Prototype/Pages/ComputePage.xaml(.cs)`); scenarios and fixtures `tests/ui/scenarios/`, `tests/ui/fixtures/`; docs `docs/implementation/` (submodule, separate branch; results under `validation/results/006-path-computation/`).
@@ -74,7 +100,7 @@ Backend `core/` (headers `core/include/`, module `core/src/path/`, entry `core/s
 - [ ] T022a Port the integer polygon core that the path computation uses (difference, containment, integer paths) on branch `cpp11`, with the rules of T022; this is the first group of the file list of spike T021. Acceptance: the corpus cases of that group pass `tools/check_clipper2_port.py` (T016). Depends on T021. (FR-022, FR-023)
 - [ ] T022b Port the open-path offset with butt ends and the other operations the path computation calls, the second group of the spike's file list; same rules and acceptance. Depends on T022a. (FR-022, FR-023)
 - [ ] T022c Port the remaining files of the library (FR-023 covers the whole library), the last group; then record the diff against the base commit in `docs/implementation/validation/results/006-path-computation/clipper2-port-diff.md` (as in T022). Depends on T022b. (FR-022, FR-023)
-- [ ] T023 Pin the submodule `third_party/clipper2` on the port commit; record the commit in ADR 0031 (T002) and in the settings field `clipper2_commit` (research D14). Depends on T022c and T005 (gate G4): the port commit is published on `bansan85/Clipper2` before the pin, otherwise a clone of `loomora` cannot fetch it. (FR-022)
+- [ ] T023 (blocked: owner push of `cpp11`, see "Owner decisions") Pin the submodule `third_party/clipper2` on the port commit; record the commit in ADR 0031 (T002) and in the settings field `clipper2_commit` (research D14). Depends on T022c and T005 (gate G4): the port commit is published on `bansan85/Clipper2` before the pin, otherwise a clone of `loomora` cannot fetch it. (FR-022)
 - [ ] T024 Create `cmake/loomora_clipper2.cmake`: a static target `loomora_clipper2` built from the port sources (paths verified in the pinned tree), with `CXX_STANDARD 11`, `CXX_STANDARD_REQUIRED ON`, `CXX_EXTENSIONS OFF` as target properties, its include directory as SYSTEM; `-pedantic-errors` is used by the compile check of T022c, not by this target (FLAG-1). Depends on T023. (FR-022)
 - [ ] T025 Edit `core/CMakeLists.txt`: include `cmake/loomora_clipper2.cmake`; link `loomora` and `loomora_shared` PRIVATE to `loomora_clipper2`; `third_party/nanoflann/include` and the port include directory as SYSTEM includes; glob with `CONFIGURE_DEPENDS` for `src/path/*.cpp` and `src/c_api_path.cpp`. Spec 004 T004 edits the same file: apply after it or rebase. Depends on T024, T007, T009, T010. (FR-020, FR-022)
 
