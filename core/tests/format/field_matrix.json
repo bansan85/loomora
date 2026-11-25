@@ -6,7 +6,7 @@
     "exclusive minimum": "the smallest value used is 0.001",
     "unbounded": "numbers without upper bound: lengths up to 100000 mm, thread length up to 1000000000 mm, pictures up to 160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps",
     "text": "free text: maxLength of the schema, 1024 when it sets none",
-    "jobs": "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and closed token lists are defined in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 10, line_count 100000)",
+    "jobs": "compute.json (ADR 0029): its ranges and closed token lists are defined in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 10, line_count 100000)",
     "compare": "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored",
     "exempt": {
       "frame.exclusions[].polyline": "a shape below three points is not a closed polyline",
@@ -424,8 +424,8 @@
     },
     "manifest.json": {
       "compare": "json",
-      "size": 15091,
-      "sha256": "c6ff3500bd0c13a3a9b67a9b0fb317ef25eb2b686da25dc363938f39e3b6532e",
+      "size": 15084,
+      "sha256": "3aca60d8b5140fb66176c6e34f93eaee430183ca97cc92370fbdcc09cc35e29b",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -2639,7 +2639,7 @@
       "sha256": "960a6d28fb7784615dbf6f6542fdd5f911dad519b234f8fd7e63123fa2d62609",
       "text": "Unknown entry, kept as it is.\n"
     },
-    "x-loomora/jobs.json": {
+    "compute.json": {
       "compare": "json",
       "size": 1180,
       "sha256": "dec933c7bb66e6d6d81dd4a169733673ce12903508595cf0c617f1093ca203c1",
@@ -2719,8 +2719,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15160,
-          "sha256": "7106e69551fb714b353910cce7d5aa0b98a63cab8fd828e3aceac79b5a763d3c",
+          "size": 15153,
+          "sha256": "70919269be762ae5c312066b2c6ae0574f5b110a69f35a8d6b81211b959c83c5",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2755,7 +2755,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1225,
           "sha256": "6929b2041f480640b0b7a1d3236cf52393dfc866385ed4104914b028d92285b3",
@@ -2839,8 +2839,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15180,
-          "sha256": "572770b890e8d828eaa57b4779733520543ae228905e94f4cf2103f037b097e2",
+          "size": 15173,
+          "sha256": "be98a3f2f291979e3ee6a1b8009fa2fa533bf6e29effe89840d9e575787dc2cb",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2875,7 +2875,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1233,
           "sha256": "a7b9eeec75216465a5c252f90d3cac8e6e1639dc65c0f5d11839f317f835ea60",
@@ -2959,8 +2959,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15135,
-          "sha256": "f744a1f805c72a8024958f62c48bc3b9e6c45b8500d80bfe8a565e4f675e12f3",
+          "size": 15128,
+          "sha256": "947b57fc200bf30dd6bc4c270fff7366abfaade8b79128277f3e00c3d12dc8f7",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2995,7 +2995,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1215,
           "sha256": "fdfd971ce0c189d4f21c1b6b2590c3ea419d4e5684bd657d90236f885be7e56f",
@@ -3079,8 +3079,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 20175,
-          "sha256": "b57ade8b8fd1bdc1782032976481a10ea549c1c343b3565e71e7b7f433bc4e26",
+          "size": 20168,
+          "sha256": "7b016fe95559c7122f06f8f92a696845c70b03b3ffb4166eab3b04f8b002315b",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3115,7 +3115,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1695,
           "sha256": "ed1b59f0aa23c29312ddc6e6bb9c70239dad443033bd3293746e2854e7ce17b9",
@@ -3199,8 +3199,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 14994,
-          "sha256": "69c2f204c7eb72b1dd8b28ecb66bb824ded38ab213edb6b85ed4caa94aab6b63",
+          "size": 14987,
+          "sha256": "77314364b16ddf8dd90156965e5d7de82e1e6ccf53de7a143bf1938c19feafdf",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3229,7 +3229,7 @@
             "required_features": ["multi_view_target", "string_levels", "surface_mesh"]
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 822,
           "sha256": "b39dd6ffdfacf97d04ccb5a30148df7f073c45bbf9867dda2081a3d5b4b10dda",
@@ -3293,8 +3293,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 20193,
-          "sha256": "1989be97075a48af9b75d4b7bd85009fb81769566f3d091121a9a8f53bd1a333",
+          "size": 20186,
+          "sha256": "f88c7d5d01aa1cad0103df96bbee2e089429ff6f3a9052998aea850be351f276",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3329,7 +3329,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1547,
           "sha256": "6af3d73776c729929704fdbb7982bdd6db99ae4eb4afa4f9e7c4e0cd4320e774",
@@ -3395,8 +3395,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15089,
-          "sha256": "e1187651eb60210c9ff44a1acc14c67d57e6cc2af2d60f0290f115c64681fd80",
+          "size": 15082,
+          "sha256": "ccb56c5c4784beeacd1a0d7e80a29c738a933de63387f36a919e34dbe52ba7c0",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3426,7 +3426,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 13,
           "sha256": "2430f1a2ad2982d0067885488a4c89e21ad1d7c83b115ba8f1b20acc88dfaea8",
@@ -3558,7 +3558,7 @@
         "results/4294967295/sequence.bin",
         "results/4294967295/thumb.png",
         "results/4294967295/settings.json",
-        "x-loomora/jobs.json"
+        "compute.json"
       ],
       "replace": {
         "manifest.json": {
@@ -3591,7 +3591,7 @@
       }
     },
     "light": {
-      "description": "light profile: no source or target image, no settings, no mesh source or construction, no UV section, no jobs.json, no unknown extension entry",
+      "description": "light profile: no source or target image, no settings, no mesh source or construction, no UV section, no unknown extension entry (compute.json is kept, ADR 0029)",
       "remove": [
         "frames/11/mesh-source.stl",
         "images/0/source.jpg",
@@ -3614,14 +3614,13 @@
         "results/9/settings.json",
         "results/10/settings.json",
         "results/4294967295/settings.json",
-        "x-acme/notes.txt",
-        "x-loomora/jobs.json"
+        "x-acme/notes.txt"
       ],
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 12459,
-          "sha256": "ad7f52fbd85cea267697397504f72886d77e42510581fd2734a348bde11d325d",
+          "size": 12564,
+          "sha256": "a8bc56569ef1bfba90dd6f581e6b1dd42664e46cc18264375dec81d66e7b790c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4126,8 +4125,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15090,
-          "sha256": "e628c9ee9465ae71dd3a16e030fd133d2e8b292bedef3fc9a95011f3e41fd03d",
+          "size": 15083,
+          "sha256": "dad1a96f36ddddd6f0177ba9e258573fcb37799b096f76e793c398ffe0cf88ff",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4157,7 +4156,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 871,
           "sha256": "02ca0334a2616af4685019016233b73141f0f11b83343253375222cf34cb2666",
@@ -4221,8 +4220,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15091,
-          "sha256": "43b8259379dc681b0b2044c415b2891ce05325a71e90f7141922d3f7c80e2385",
+          "size": 15084,
+          "sha256": "ef44f868c910c8a598047438c6bb9f77366965ece3fc8b60b4cff2314f067f47",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4252,7 +4251,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1157,
           "sha256": "823f88770a7c6dd62408b096f937a362777d7a25c5e9b4d3a47f16cd8dc840c1",
@@ -4334,8 +4333,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15091,
-          "sha256": "c6952ef44cc4fdde7cbe6edef29e5b0b75848ad92bd6d958e60d7c2080bc204d",
+          "size": 15084,
+          "sha256": "49ef7054bbcbec7965d6b4f40f374e78412b3d5089fc636e35c94b0a22e8d49f",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4365,7 +4364,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1142,
           "sha256": "7fb1b569f1087e44bc56fdb6832d83225d282689721181dc873afcdc893338fb",
@@ -4446,8 +4445,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15091,
-          "sha256": "7e4f4c9b30a9bc7e75f06bc736badc5deed712e7e4dbef4b6ac314594d9dff1d",
+          "size": 15084,
+          "sha256": "40c416d5417acfe686cba8e7588c56d92bef72380fde666f35194c0d8bc60c2b",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4477,7 +4476,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1171,
           "sha256": "66d096d5dc9a7d6322a77755f3996840817ecc3cd416bf169ce53ddb776ecd2f",
@@ -4558,8 +4557,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15091,
-          "sha256": "3d16121690801c7ce2d38b0ca5f8b59b69898954c8c863465773a38e463db5b9",
+          "size": 15084,
+          "sha256": "6ca7b27254149d736a514b06b47da1f61865b2c3d1cad66fd1ba28ec53842730",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4589,7 +4588,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1197,
           "sha256": "a91fbe20bef8ed7c2f423827b6b84b603c06ce8ea32779a4c70eb03bfad42b0f",
@@ -4671,8 +4670,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15091,
-          "sha256": "e3fd81134b1c4307aa23166ad593aed16b84736ca20f016c2ee829f6947b5a38",
+          "size": 15084,
+          "sha256": "ae183b8f5eb34791e718b89985fb6c451ee1dc4ddb20f26853d4d67c70052bfe",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4702,7 +4701,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1117,
           "sha256": "8b7a6f7fd10faeff6b31d6384b789e3c65e2a7745d65a758393a3c5bc68c4848",
@@ -4783,8 +4782,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15091,
-          "sha256": "544715e849f4871868f45fae58e2ff3e72584d9bffb1b409d7d3ca527823b7d7",
+          "size": 15084,
+          "sha256": "05a1c20de7ad385471734a49ed1f65437c5f1581fb8df8bc76a0e876b286e6b8",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4814,7 +4813,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1185,
           "sha256": "5ffe68f44eb564b487396776af6787100a0392af546e6e868d83c7f88c6e9263",
@@ -4897,8 +4896,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 15091,
-          "sha256": "9da0af99c2134ced2e6191bfb11abc470628e81593101a3a5a6b1dd13c5e0c0d",
+          "size": 15084,
+          "sha256": "cb76209b8674d7d0c9d398b9775c4eb2fbcb7914cec6e4d53dbfc0f82ae157e2",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4928,7 +4927,7 @@
             "extensions": {"acme.note": "kept as it is", "acme.count": 3}
           }
         },
-        "x-loomora/jobs.json": {
+        "compute.json": {
           "compare": "json",
           "size": 1185,
           "sha256": "97a6d6b5c042c21d119de7f62b476238b6c37e14e7aa09a673599baca7ce3a84",

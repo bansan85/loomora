@@ -218,6 +218,11 @@ ProjectEditor::ProjectEditor(std::shared_ptr<const ProjectReader> base, const Ex
         }
         results_[it->first] = sr;
     }
+    // compute.json (ADR 0029) is kept by a light export too; the other entries of a light copy are not.
+    if (r.find_entry(kComputeName) != nullptr) {
+        has_compute_ = true;
+        compute_.from_archive = kComputeName;
+    }
     if (!light) {
         const std::vector<ZipEntry> &entries = r.zip().entries();
         for (std::size_t i = 0; i < entries.size(); ++i)
