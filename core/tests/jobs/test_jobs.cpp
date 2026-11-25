@@ -1,7 +1,7 @@
-// loomora_editor_set_extension (spec 004, T013): the extension entry x-loomora/jobs.json that stores the
-// compute parameters. Set, replace and remove; names that are not x-<namespace>/<path> refused with
-// LOOMORA_ERR_INVALID; the entry survives a save, a reopen for edit and a save again; dropped from a light
-// export and kept by a full one; setting it removes no result. Everything goes through the public C API.
+// loomora_editor_set_compute (ADR 0029): the official entry compute.json that stores the compute parameters. Set,
+// replace and remove; text that is not well-formed JSON is refused with LOOMORA_ERR_INVALID; the entry survives a save,
+// a reopen for edit and a save again; kept by a light export and by a full one; setting it removes no result. Names
+// that are not x-<namespace>/<path> are refused by loomora_editor_set_extension. Everything goes through the public C API.
 // The loomora_jobs_validate cases (T016: the frozen schema of ADR 0025, ranges, closed token lists, edge /
 // density / mesh rules, pruned ids, unknown members kept) follow, on the same public C API, then the cases of
 // ADR 0028 (targets and computed_name, the pattern and algorithm objects, seed, compare_strategies, the item ids,
@@ -21,7 +21,8 @@ using basic_project::Bytes;
 
 namespace {
 
-const char kName[] = "x-loomora/jobs.json";
+const char kName[] = "x-acme/jobs.json"; // a third-party name for set_extension
+const char kCompute[] = "compute.json";
 const char kJobs1[] = "{\"version\":1,\"jobs\":[]}";
 const char kJobs2[] = "{\"version\":1,\"jobs\":[{\"name\":\"a\"}],\"extra\":true}";
 
@@ -39,6 +40,11 @@ const std::uint8_t *u8(const char *s) { return reinterpret_cast<const std::uint8
 int32_t set(loomora_editor *e, const char *name, const char *text) {
     return loomora_editor_set_extension(e, name, text == nullptr ? nullptr : u8(text),
                                         text == nullptr ? 0 : std::strlen(text));
+}
+
+// The official entry compute.json (ADR 0029): a null text removes it.
+int32_t set_compute(loomora_editor *e, const char *text) {
+    return loomora_editor_set_compute(e, text == nullptr ? nullptr : u8(text), text == nullptr ? 0 : std::strlen(text));
 }
 
 // An archive opened with the reader.
@@ -105,33 +111,6 @@ std::string state_of(loomora_editor *e) {
 
 } // namespace
 
-TEST_CASE("jobs: set, replace and remove the x-loomora/jobs.json entry", "[jobs]") {
-    loomora_editor *e = nullptr;
-    REQUIRE(multi_project::build_small(&e, nullptr) == 0);
-    {
-        const Opened s(save_memory(e));
-        CHECK_FALSE(s.has(kName));
-    }
-    REQUIRE(set(e, kName, kJobs1) == 0);
-    {
-        const Opened s(save_memory(e));
-        REQUIRE(s.has(kName));
-        CHECK(s.text(kName) == kJobs1);
-    }
-    REQUIRE(set(e, kName, kJobs2) == 0); // replace
-    {
-        const Opened s(save_memory(e));
-        CHECK(s.text(kName) == kJobs2);
-    }
-    REQUIRE(set(e, kName, nullptr) == 0); // remove
-    {
-        const Opened s(save_memory(e));
-        CHECK_FALSE(s.has(kName));
-    }
-    CHECK(set(e, kName, nullptr) == 0); // removing an absent entry is not an error
-    loomora_editor_close(e);
-}
-
 TEST_CASE("jobs: a name that is not x-<namespace>/<path> is refused", "[jobs]") {
     loomora_editor *e = nullptr;
     REQUIRE(multi_project::build_small(&e, nullptr) == 0);
@@ -153,24 +132,24 @@ TEST_CASE("jobs: a name that is not x-<namespace>/<path> is refused", "[jobs]") 
     loomora_editor_close(e);
 }
 
-TEST_CASE("jobs: the entry survives a save, a reopen for edit and a second save", "[jobs]") {
+TEST_CASE("compute.json: survives a save, a reopen for edit and a second save", "[jobs]") {
     fstest::ScratchDir dir("jobs");
     const std::string path = dir.file("a.loomora");
     const std::string path2 = dir.file("b.loomora");
     {
         loomora_editor *e = nullptr;
         REQUIRE(multi_project::build_small(&e, nullptr) == 0);
-        REQUIRE(set(e, kName, kJobs1) == 0);
+        REQUIRE(set_compute(e, kJobs1) == 0);
         REQUIRE(loomora_editor_save_path(e, path.c_str(), basic_project::kModifiedAt, 0, nullptr, nullptr, nullptr) == 0);
         loomora_editor_close(e);
     }
     {
         loomora_project *p = nullptr;
         REQUIRE(loomora_project_open_path(path.c_str(), nullptr, nullptr, &p, nullptr) == 0);
-        const int64_t n = loomora_project_entry_size(p, kName);
+        const int64_t n = loomora_project_entry_size(p, kCompute);
         REQUIRE(n == static_cast<int64_t>(std::strlen(kJobs1)));
         std::string s(static_cast<std::size_t>(n), '\0');
-        REQUIRE(loomora_project_read_entry(p, kName, 0, reinterpret_cast<std::uint8_t *>(&s[0]), s.size()) == n);
+        REQUIRE(loomora_project_read_entry(p, kCompute, 0, reinterpret_cast<std::uint8_t *>(&s[0]), s.size()) == n);
         CHECK(s == kJobs1);
         loomora_project_close(p);
     }
@@ -178,42 +157,111 @@ TEST_CASE("jobs: the entry survives a save, a reopen for edit and a second save"
     REQUIRE(loomora_editor_open_path(path.c_str(), nullptr, nullptr, &e, nullptr) == 0);
     {
         const Opened s(save_memory(e)); // kept and copied on rewrite
-        REQUIRE(s.has(kName));
-        CHECK(s.text(kName) == kJobs1);
+        REQUIRE(s.has(kCompute));
+        CHECK(s.text(kCompute) == kJobs1);
     }
-    REQUIRE(set(e, kName, kJobs2) == 0); // replaces the entry kept from the opened file
+    REQUIRE(set_compute(e, kJobs2) == 0); // replaces the entry kept from the opened file
     REQUIRE(loomora_editor_save_path(e, path2.c_str(), basic_project::kModifiedAt, 0, nullptr, nullptr, nullptr) == 0);
     {
         loomora_project *p = nullptr;
         REQUIRE(loomora_project_open_path(path2.c_str(), nullptr, nullptr, &p, nullptr) == 0);
-        const int64_t n = loomora_project_entry_size(p, kName);
+        const int64_t n = loomora_project_entry_size(p, kCompute);
         REQUIRE(n == static_cast<int64_t>(std::strlen(kJobs2)));
         loomora_project_close(p);
     }
-    REQUIRE(set(e, kName, nullptr) == 0); // removes the entry kept from the opened file
+    REQUIRE(set_compute(e, nullptr) == 0); // removes the entry kept from the opened file
     {
         const Opened s(save_memory(e));
-        CHECK_FALSE(s.has(kName));
+        CHECK_FALSE(s.has(kCompute));
     }
     loomora_editor_close(e);
 }
 
-TEST_CASE("jobs: absent from a light export, present in a full export", "[jobs]") {
+TEST_CASE("jobs: set_extension refuses the reserved x-loomora/ namespace", "[jobs]") {
     loomora_editor *e = nullptr;
     REQUIRE(multi_project::build_small(&e, nullptr) == 0);
-    REQUIRE(set(e, kName, kJobs1) == 0);
-    const Opened full(save_memory(e));
+    const char *const reserved[] = {"x-loomora/jobs.json", "x-loomora/anything", "x-loomora/a/b.bin"};
+    for (std::size_t i = 0; i < sizeof reserved / sizeof reserved[0]; ++i) {
+        INFO("name " << reserved[i]);
+        CHECK(set(e, reserved[i], kJobs1) == LOOMORA_ERR_INVALID);
+        CHECK(set(e, reserved[i], nullptr) == LOOMORA_ERR_INVALID);
+    }
+    {
+        const Opened s(save_memory(e)); // nothing was staged by the refused calls
+        CHECK_FALSE(s.has("x-loomora/jobs.json"));
+        CHECK_FALSE(s.has("x-loomora/anything"));
+        CHECK_FALSE(s.has(kCompute));
+    }
+    REQUIRE(set(e, kName, kJobs1) == 0); // a third-party namespace stays accepted
+    {
+        const Opened s(save_memory(e));
+        CHECK(s.text(kName) == kJobs1);
+    }
     loomora_editor_close(e);
-    REQUIRE(full.has(kName));
-
-    const Opened light(export_memory(full.p, LOOMORA_PROFILE_LIGHT));
-    CHECK_FALSE(light.has(kName));
-    const Opened again(export_memory(full.p, LOOMORA_PROFILE_FULL));
-    REQUIRE(again.has(kName));
-    CHECK(again.text(kName) == kJobs1);
 }
 
-TEST_CASE("jobs: setting the entry removes no result", "[jobs]") {
+TEST_CASE("compute.json: stored, read back, replaced and removed", "[jobs]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(multi_project::build_small(&e, nullptr) == 0);
+    {
+        const Opened s(save_memory(e));
+        CHECK_FALSE(s.has(kCompute)); // without the entry the project has no compute parameters
+    }
+    REQUIRE(set_compute(e, kJobs1) == 0);
+    {
+        const Opened s(save_memory(e));
+        REQUIRE(s.has(kCompute));
+        CHECK(s.text(kCompute) == kJobs1);
+    }
+    REQUIRE(set_compute(e, kJobs2) == 0); // replace
+    {
+        const Opened s(save_memory(e));
+        CHECK(s.text(kCompute) == kJobs2);
+    }
+    REQUIRE(set_compute(e, nullptr) == 0); // an empty data (null, length 0) removes it
+    {
+        const Opened s(save_memory(e));
+        CHECK_FALSE(s.has(kCompute));
+    }
+    CHECK(set_compute(e, nullptr) == 0); // removing an absent entry is not an error
+    loomora_editor_close(e);
+}
+
+TEST_CASE("compute.json: a text that is not well-formed JSON is refused", "[jobs]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(multi_project::build_small(&e, nullptr) == 0);
+    REQUIRE(set_compute(e, kJobs1) == 0);
+    const char *const bad[] = {"", "{", "{\"version\":1,}", "[1,2", "not json", "{\"version\":1} x"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("text " << bad[i]);
+        CHECK(set_compute(e, bad[i]) == LOOMORA_ERR_INVALID);
+    }
+    CHECK(loomora_editor_set_compute(e, nullptr, 3) == LOOMORA_ERR_INVALID);
+    CHECK(loomora_editor_set_compute(nullptr, u8(kJobs1), std::strlen(kJobs1)) == LOOMORA_ERR_INVALID);
+    {
+        const Opened s(save_memory(e)); // the refused calls staged nothing: the earlier text is still the entry
+        CHECK(s.text(kCompute) == kJobs1);
+    }
+    loomora_editor_close(e);
+}
+
+TEST_CASE("compute.json: kept by a light export and by a full one", "[jobs]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(multi_project::build_small(&e, nullptr) == 0);
+    REQUIRE(set_compute(e, kJobs1) == 0);
+    const Opened full(save_memory(e));
+    loomora_editor_close(e);
+    REQUIRE(full.has(kCompute));
+
+    const Opened light(export_memory(full.p, LOOMORA_PROFILE_LIGHT));
+    REQUIRE(light.has(kCompute));
+    CHECK(light.text(kCompute) == kJobs1);
+    const Opened again(export_memory(full.p, LOOMORA_PROFILE_FULL));
+    REQUIRE(again.has(kCompute));
+    CHECK(again.text(kCompute) == kJobs1);
+}
+
+TEST_CASE("compute.json: setting the entry removes no result", "[jobs]") {
     loomora_editor *e = nullptr;
     REQUIRE(multi_project::build_small(&e, nullptr) == 0);
     const std::string before = state_of(e);
@@ -221,11 +269,11 @@ TEST_CASE("jobs: setting the entry removes no result", "[jobs]") {
         const Opened s(save_memory(e));
         REQUIRE(s.ids(LOOMORA_KIND_RESULT).size() > 0);
     }
-    REQUIRE(set(e, kName, kJobs1) == 0);
+    REQUIRE(set_compute(e, kJobs1) == 0);
     CHECK(state_of(e) == before);
-    REQUIRE(set(e, kName, kJobs2) == 0);
+    REQUIRE(set_compute(e, kJobs2) == 0);
     CHECK(state_of(e) == before);
-    REQUIRE(set(e, kName, nullptr) == 0);
+    REQUIRE(set_compute(e, nullptr) == 0);
     CHECK(state_of(e) == before);
     loomora_editor_close(e);
 }
@@ -406,7 +454,7 @@ TEST_CASE("jobs_validate: the result is variable-size and the editor is left unt
     // Validation stores nothing.
     CHECK(state_of(d.e) == before);
     const Opened s(save_memory(d.e));
-    CHECK_FALSE(s.has(kName));
+    CHECK_FALSE(s.has(kCompute));
 }
 
 TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
@@ -746,9 +794,9 @@ TEST_CASE("jobs_validate: compute_path start_nail, and nail_count of an old file
     d.accept(d.with("\"line_count\":3000", "\"nail_count\":\"many\",\"line_count\":3000"));
     // start_nail survives validate, store, save and reopen unchanged.
     const std::string text = d.with("\"start_nail\":null", "\"start_nail\":12");
-    REQUIRE(set(d.e, kName, validate(d.e, text).json.c_str()) == 0);
+    REQUIRE(set_compute(d.e, validate(d.e, text).json.c_str()) == 0);
     const Opened s(save_memory(d.e));
-    CHECK(s.text(kName) == text);
+    CHECK(s.text(kCompute) == text);
 }
 
 TEST_CASE("jobs_validate: unknown members are kept", "[jobs]") {
@@ -773,9 +821,9 @@ TEST_CASE("jobs_validate: unknown members are kept", "[jobs]") {
     }
     // They survive the whole path: validate, store, save, reopen.
     const Validated v = validate(d.e, texts[0]);
-    REQUIRE(set(d.e, kName, v.json.c_str()) == 0);
+    REQUIRE(set_compute(d.e, v.json.c_str()) == 0);
     const Opened s(save_memory(d.e));
-    CHECK(s.text(kName) == texts[0]);
+    CHECK(s.text(kCompute) == texts[0]);
 }
 
 // ---- loomora_jobs_validate, ADR 0028 ---------------------------------------------------------------------------

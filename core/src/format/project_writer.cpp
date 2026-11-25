@@ -171,6 +171,8 @@ void build_plan(const ProjectEditor &e, std::vector<Planned> &plan) {
         add_archive(plan, "spools.json", "spools.json");
     else
         add_text(plan, "spools.json", spools_json(e.spools_in_order()));
+    if (e.has_compute())
+        add_blob(plan, kComputeName, e.compute());
 
     std::map<std::uint32_t, std::vector<std::uint32_t> > layouts_of;
     for (std::map<std::uint32_t, StagedLayout>::const_iterator it = e.layouts().begin(); it != e.layouts().end(); ++it)

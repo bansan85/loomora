@@ -1,6 +1,7 @@
-// C binding of the compute parameters validation (loomora_project.h, "editor: create and save"): a thin
-// forwarding layer over jobs/jobs.hpp. A try / catch (...) wraps the call, so no exception ever crosses a
-// function declared here; no C++ type appears in a signature.
+// C binding of the compute parameters (loomora_project.h, "editor: create and save"): loomora_jobs_validate, a thin
+// forwarding layer over jobs/jobs.hpp, and loomora_editor_set_compute, a thin layer over ProjectEditor::set_compute.
+// A try / catch (...) wraps the call, so no exception ever crosses a function declared here; no C++ type appears in
+// a signature.
 #include "../include/loomora.h"
 
 #include <cstring>
@@ -31,7 +32,7 @@ void give(loomora_report **out, const loomora::format::Report &report) {
     *out = r;
 }
 
-// The ids of the items the editor holds, in every kind a jobs.json id may name.
+// The ids of the items the editor holds, in every kind a compute.json id may name.
 loomora::jobs::ItemIds ids_of(const loomora_editor *e) {
     const loomora::format::model::IdLists &order = e->editor.manifest().order;
     loomora::jobs::ItemIds ids;
@@ -69,6 +70,17 @@ int64_t loomora_jobs_validate(const char *json, const loomora_editor *e, uint8_t
         }
         give(report, rep);
         return err.code();
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int32_t loomora_editor_set_compute(loomora_editor *e, const uint8_t *data, size_t len) {
+    if (LOOMORA_UNLIKELY(e == nullptr || (data == nullptr && len != 0)))
+        return LOOMORA_ERR_INVALID;
+    try {
+        e->editor.set_compute(loomora::format::ByteSpan(data, len));
+        return 0;
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }
