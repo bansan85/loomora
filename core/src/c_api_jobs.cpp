@@ -38,6 +38,7 @@ loomora::jobs::ItemIds ids_of(const loomora_editor *e) {
     ids.frames.insert(order.frames.begin(), order.frames.end());
     ids.layouts.insert(order.layouts.begin(), order.layouts.end());
     ids.images.insert(order.images.begin(), order.images.end());
+    ids.spools.insert(order.spools.begin(), order.spools.end());
     return ids;
 }
 
