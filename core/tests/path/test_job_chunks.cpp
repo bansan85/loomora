@@ -296,8 +296,8 @@ TEST_CASE("path admissibility: the table built in several chunks equals one buil
                     INFO("i " << i << " j " << j << " ri " << a << " rj " << b);
                     const bool w = whole.admissible(i, rotations[a], j, rotations[b]);
                     REQUIRE(chunks.admissible(i, rotations[a], j, rotations[b]) == w);
-                    // An unordered pair: the segment is the same in both directions.
-                    REQUIRE(whole.admissible(j, rotations[b], i, rotations[a]) == w);
+                    // An unordered pair: read from the other end, both windings are reversed (symmetry of D6).
+                    REQUIRE(whole.admissible(j, rotations[1 - b], i, rotations[1 - a]) == w);
                     // A segment from a nail to itself is never admissible.
                     if (i == j)
                         REQUIRE(w == false);
