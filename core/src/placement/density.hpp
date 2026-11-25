@@ -1,8 +1,9 @@
-// Density field and density placement methods (spec 005, T046 to T048; research R7): the field
-// rho(p) = (1 - s) + s * d(p) on the working grid (s = density / 100, d the darkness of a cell,
-// raster.hpp), stored as doubles, row 0 at the top; and the methods that place nails from it: blue
-// noise (best-candidate) and Poisson disk (Bridson). Only + - * / and sqrt are used (ADR 0031,
-// decision 1). Internal header, never installed.
+// Density field and density placement methods (spec 005, T046 to T049; research R7): the field
+// rho(p) = (1 - s) + s * d(p), with s = density / 100 and d the darkness of a cell of the working grid
+// (raster.hpp), stored on the working grid as doubles, row 0 at the top; and the three methods that
+// place nails from it: blue noise (best-candidate), Poisson disk (Bridson) and weighted Voronoi
+// halftoning (Lloyd). Only + - * / and sqrt are used (ADR 0031, decision 1). Internal header, never
+// installed.
 #ifndef LOOMORA_PLACEMENT_DENSITY_HPP
 #define LOOMORA_PLACEMENT_DENSITY_HPP
 
@@ -64,8 +65,9 @@ struct DensityHooks {
 };
 
 // How a method ended: all requested nails placed (kCount); the 50 consecutive failed iterations of a
-// rejection method (kNoRoom); the attempt callback asked to stop (kCancelled).
-enum class DensityEnd { kCount, kNoRoom, kCancelled };
+// rejection method (kNoRoom); a conflicting site dropped by the Voronoi halftoning (kMinDistance,
+// research R7); the attempt callback asked to stop (kCancelled).
+enum class DensityEnd { kCount, kNoRoom, kMinDistance, kCancelled };
 
 struct DensityResult {
     std::uint32_t placed;
@@ -95,6 +97,14 @@ enum class PoissonRadius { kVariable, kConstant };
 DensityResult poisson_disk(const DensityField &field, const FrameBox &frame, std::int64_t d_min_um,
                            std::uint32_t count, PoissonRadius radius, Prng &prng,
                            const DensityHooks &hooks);
+
+// Weighted Voronoi halftoning (research R7). count sites are drawn from the cumulative distribution of
+// rho, moved by 10 Lloyd iterations on the working grid (weights rho; a move onto a cell of rho 0 is
+// refused), then checked in index order with hooks.accepts (the d_min test): a conflicting site is
+// dropped (kMinDistance). The method takes no d_min of its own.
+// attempt() is called once per Lloyd iteration and once for the check pass.
+DensityResult voronoi_halftoning(const DensityField &field, const FrameBox &frame,
+                                 std::uint32_t count, Prng &prng, const DensityHooks &hooks);
 
 } // namespace placement
 } // namespace loomora

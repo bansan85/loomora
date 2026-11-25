@@ -154,7 +154,7 @@ TEST_CASE("the field is sampled on the working grid of the box rule", "[placemen
     REQUIRE(pairs.rho[0] == Approx(1.0 - 128.0 / 255.0));
 }
 
-// ---- The blue noise and Poisson disk placement methods (T047, T048) ----
+// ---- The three placement methods (T047 to T049) ----
 
 namespace {
 
@@ -168,11 +168,12 @@ using loomora::placement::PoissonRadius;
 using loomora::placement::Prng;
 using loomora::placement::blue_noise;
 using loomora::placement::poisson_disk;
+using loomora::placement::voronoi_halftoning;
 
-enum class Method { kBlue, kPoissonVariable, kPoissonConstant };
+enum class Method { kBlue, kPoissonVariable, kPoissonConstant, kVoronoi };
 
-const Method kAllMethods[] = {Method::kBlue, Method::kPoissonVariable,
-                              Method::kPoissonConstant};
+const Method kAllMethods[] = {Method::kBlue, Method::kPoissonVariable, Method::kPoissonConstant,
+                              Method::kVoronoi};
 
 // The frame of the tests: 10 by 5 mm, centred on the origin.
 const FrameBox kFrame = {10.0, 5.0};
@@ -233,6 +234,9 @@ Run run(Method method, const DensityField &field, const FrameBox &frame, std::in
         break;
     case Method::kPoissonConstant:
         out.result = poisson_disk(field, frame, d_um, count, PoissonRadius::kConstant, prng, hooks);
+        break;
+    case Method::kVoronoi:
+        out.result = voronoi_halftoning(field, frame, count, prng, hooks);
         break;
     }
     out.nails = recorder.nails();
@@ -367,4 +371,14 @@ TEST_CASE("an attempt that asks to stop cancels a density method", "[placement][
         REQUIRE(run_result.result.end == DensityEnd::kCancelled);
         REQUIRE(run_result.nails.empty());
     }
+}
+
+TEST_CASE("the Voronoi check pass drops the sites that conflict", "[placement][density]") {
+    // 200 sites in 1 by 1 mm at 0.3 mm: the Lloyd sites are closer than d_min, so some are dropped.
+    const FrameBox small = {1.0, 1.0};
+    const DensityField field = flat_field(16, 16, 1.0);
+    const Run run_result = run(Method::kVoronoi, field, small, 300, 200, 6);
+    REQUIRE(run_result.result.end == DensityEnd::kMinDistance);
+    REQUIRE(run_result.nails.size() < 200);
+    REQUIRE(all_apart(run_result.nails, 300));
 }
