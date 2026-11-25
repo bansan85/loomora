@@ -2,7 +2,7 @@
 // it (the layouts and the results that depend on the item) and asks "Remove the results" or "Cancel".
 // The rules (when to ask, what happens on each answer) are ProjectSession.EditWithDependentsAsync; this
 // file only shows the dialog. Pages call EditAsync below, never the dialog directly.
-// Source: specs/004-winui3-functional-ui/tasks.md T059, data-model.md "Session".
+// Source: docs/implementation/specs/004-winui3-functional-ui/tasks.md T059, data-model.md "Session".
 using System;
 using System.Collections.Generic;
 using System.Globalization;

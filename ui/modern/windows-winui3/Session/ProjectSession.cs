@@ -1,6 +1,6 @@
 // The one object that holds the open project and calls the backend for the pages (principle II:
 // a page never calls Native directly and holds no rule of the project).
-// Source: specs/004-winui3-functional-ui/data-model.md "Session", contracts/ui-session.md,
+// Source: docs/implementation/specs/004-winui3-functional-ui/data-model.md "Session", contracts/ui-session.md,
 // research.md D4 (open for use, editor created lazily) and D5 (time, random bytes, threads).
 //
 // State machine: NoProject -> Open(read-only | editable) -> Dirty -> Saving -> Open;
