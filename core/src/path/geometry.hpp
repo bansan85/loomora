@@ -45,6 +45,18 @@ bool tangent(const Circle &from, Rotation from_rotation, const Circle &to, Rotat
 // point of the string on that nail (research D5).
 double arc_angle(const Point &centre, const Point &arrival, const Point &departure, Rotation rotation);
 
+// The safety margin of the geometric predicates, in micrometres (research D3, D6).
+const std::int64_t kMarginUm = 1;
+
+// The distance, in micrometres, from `p` to the segment from `a` to `b`, computed in double (research D3). A
+// degenerate segment (a equal to b) gives the distance to that point.
+double point_segment_distance(const Point &p, const Point &a, const Point &b);
+
+// True when `p` lies within `reach` micrometres of the segment from `a` to `b`, with the safety margin included: a
+// point at a distance up to reach + kMarginUm counts as within (research D3, D6). The test is conservative, so a
+// rounding difference cannot admit a segment that a nail or an exclusion should block.
+bool within_segment(const Point &p, const Point &a, const Point &b, std::int64_t reach);
+
 } // namespace path
 } // namespace loomora
 
