@@ -871,9 +871,12 @@ void ProjectEditor::replace_frame_json(std::uint32_t id, const std::string &json
         invalid_item("edit.immutable", entry, kItemFrame, id,
                      "the kind of a frame cannot change: remove the frame and add another");
     // What the editor owns of the mesh description stays; the optional description (watertight,
-    // manifold, source, construction) is the caller's when it is given.
+    // manifold, source, construction) is the caller's when it is given. A description given for a frame
+    // without a mesh is refused: frame_set_mesh gives the mesh.
     const model::MeshInfo extras = nf.mesh;
     const bool given = nf.has_mesh;
+    if (given && !old.has_mesh)
+        invalid_item("schema.value", entry, kItemFrame, id, "the frame has no mesh yet: use frame_set_mesh");
     nf.has_mesh = old.has_mesh;
     nf.mesh = old.mesh;
     if (given && old.has_mesh) {
