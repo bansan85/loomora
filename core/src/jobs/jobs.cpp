@@ -9,7 +9,7 @@
 namespace loomora {
 namespace jobs {
 
-const char *const kEntryName = "x-loomora/jobs.json";
+const char *const kEntryName = "compute.json";
 
 namespace {
 
@@ -521,7 +521,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
             throw FormatError(LOOMORA_ERR_INVALID_ITEM, e.issue());
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, e.what());
     }
-    object_at(doc, "jobs.json");
+    object_at(doc, "compute.json");
 
     // 1. Everything is checked first: a refusal wins over a pruning.
     integer_in(required(doc, "version", ""), "version", 1, 1);
@@ -570,7 +570,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     }
 
     // 3. Ids that name no item are pruned, each with a warning (ADR 0026, point 2; ADR 0028, point 3). This runs here,
-    // when the caller validates, and not on save: loomora_editor_set_extension stores the bytes it is given and prunes
+    // when the caller validates, and not on save: loomora_editor_set_compute stores the bytes it is given and prunes
     // nothing. compute_path.start_nail is never pruned.
     if (doc.HasMember("layouts"))
         prune_table(doc["layouts"], items.layouts, "layouts", "layout", format::kItemLayout, warnings);

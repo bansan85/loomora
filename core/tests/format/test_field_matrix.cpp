@@ -591,7 +591,7 @@ TEST_CASE("field_matrix.ids_never_reused", "[field_matrix]") {
 
 TEST_CASE("field_matrix.unknown_kept", "[field_matrix]") {
     Saved s;
-    const std::string notes = "x-acme/notes.txt", jobs = "x-loomora/jobs.json";
+    const std::string notes = "x-acme/notes.txt", jobs = "compute.json";
     const Bytes want_notes = s.expected.find(notes)->second.bytes;
     {
         Opened o(s.path);

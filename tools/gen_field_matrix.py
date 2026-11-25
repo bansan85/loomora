@@ -160,7 +160,7 @@ CONTEXT_ENUM = {"image.target.format": ["png"], "image.thumbnail.format": ["png"
 # Fields that cannot take a value at all.
 NEVER_SET = {"result.settings.format": "settings.json is a JSON entry, not an image"}
 
-# Compute parameters of `x-loomora/jobs.json` (spec 004 data-model.md; ADR 0025, ADR 0026 and ADR 0028). The member
+# Compute parameters of `compute.json` (ADR 0029, which replaces `x-loomora/jobs.json`; spec 004 data-model.md; ADR 0025, ADR 0026 and ADR 0028). The member
 # names are those of the data model; the ranges and the closed token lists are those of ADR 0025 and ADR 0026 (practical
 # maxima: gamma 3, blur 10, line_count 100000). A token is a closed enumeration: a value outside its list is refused by
 # the backend, so the matrix holds the values of the lists only. The members of an adjustments object are all optional
@@ -1449,8 +1449,8 @@ def assemble(model, manifest_case="typical", jobs=None, light=False, empty=False
     for name, data in model.unknown.items():
         if not light:           # a light export drops the entries this version does not define (spec 002)
             E[name] = spec_bytes(data)
-    if jobs is not None and not light and not empty:
-        E["x-loomora/jobs.json"] = spec_json(jobs)
+    if jobs is not None and not empty:    # compute.json is kept by a light export too (ADR 0029)
+        E["compute.json"] = spec_json(jobs)
 
     entries = OrderedDict()
     for name, spec in E.items():
@@ -1497,7 +1497,7 @@ VARIANTS = [
     ("max", dict(manifest_case="max", jobs="max")),
     ("jobs-empty", dict(jobs="empty")),
     ("empty", dict(empty=True)),
-    ("light", dict(light=True)),
+    ("light", dict(light=True, jobs="typical")),
     ("jobs-triangulation", dict(jobs="triangulation")),
     ("jobs-hatching-min", dict(jobs="hatching-min")),
     ("jobs-hatching-max", dict(jobs="hatching-max")),
@@ -1518,7 +1518,7 @@ VARIANT_TEXT = {
     "jobs-empty": "jobs.json holds only its version",
     "empty": "no frame, image, spool or result: zero counts, next_id 1, no jobs.json",
     "light": "light profile: no source or target image, no settings, no mesh source or construction, no UV "
-             "section, no jobs.json, no unknown extension entry",
+             "section, no unknown extension entry (compute.json is kept, ADR 0029)",
     "jobs-triangulation": "jobs.json: triangulation fill pattern, density placement, nothing chosen for the frame, "
                           "layout, image and spools",
     "jobs-hatching-min": "jobs.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), "
@@ -1560,7 +1560,7 @@ _ENTRY_KINDS = [(re.compile(r"^manifest\.json$"), "manifest"), (re.compile(r"^fr
                 (re.compile(r"^frames/\d+/layouts/\d+/layout\.json$"), "layout"),
                 (re.compile(r"^images/\d+/image\.json$"), "image"),
                 (re.compile(r"^results/\d+/result\.json$"), "result"),
-                (re.compile(r"^x-loomora/jobs\.json$"), "jobs"), (re.compile(r"^spools\.json$"), "spools"),
+                (re.compile(r"^compute\.json$"), "jobs"), (re.compile(r"^spools\.json$"), "spools"),
                 (re.compile(r"^frames/\d+/layouts/\d+/nails\.json$"), "nails")]
 
 
@@ -1680,7 +1680,7 @@ def build_document(schema_dir):
         ("unbounded", "numbers without upper bound: lengths up to %d mm, thread length up to %d mm, pictures up to "
                       "160 x 160 px, meshes up to 162 vertices, sequences up to 200 steps" % (BIG_MM, BIG_LEN)),
         ("text", "free text: maxLength of the schema, %d when it sets none" % UNLIMITED_TEXT),
-        ("jobs", "x-loomora/jobs.json has no schema in spec 002: its schema, ranges and closed token lists are defined "
+        ("jobs", "compute.json (ADR 0029): its ranges and closed token lists are defined "
                  "in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 10, "
                  "line_count 100000)"),
         ("compare", "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored"),
@@ -1768,8 +1768,8 @@ UI_RULES = [
     ("result.name", "typed", "the Rename item of the menu of a result row (project.result<N>-actions-button)"),
     ("result.id", "derived", "allocated by the editor"),
     ("result.*", "unreachable", "produced by Compute path (blocked: T083, T086, T087), not typed"),
-    ("jobs.compute_path.*", "blocked", "x-loomora/jobs.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"),
-    ("jobs.*", "blocked", "x-loomora/jobs.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"),
+    ("jobs.compute_path.*", "blocked", "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"),
+    ("jobs.*", "blocked", "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"),
 ]
 
 # The case lists of the scenario. A case that no control can type has its reason in the SKIPPED table.
@@ -1835,7 +1835,7 @@ UI_SETTINGS_NOT_TYPED = OrderedDict([
 
 # What the scenario leaves out until a decision of the owner.
 UI_BLOCKED = OrderedDict([
-    ("jobs", "every field of x-loomora/jobs.json (layouts, images and their adjustments, compute_nails, compute_path, "
+    ("jobs", "every field of compute.json (layouts, images and their adjustments, compute_nails, compute_path, "
              "network.mode): no scenario types them yet, so the scenario compares none of them (the members are frozen by "
              "ADR 0025, 0026 and 0028)"),
     ("compute-nails", "Compute nails: the pages are not built (T083, T086, T087)"),
@@ -2185,7 +2185,7 @@ def scope_of(name):
         return "project"
     if name == "spools.json":
         return "spools"
-    if name == "x-loomora/jobs.json":
+    if name == "compute.json":
         return "jobs"
     if name.endswith("/nails.json"):
         return "nails"
