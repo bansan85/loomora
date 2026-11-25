@@ -37,9 +37,11 @@ int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_
 
 /* Checks the request against the project without building anything. Returns 0 when valid.
    On refusal returns LOOMORA_ERR_INVALID_ITEM and writes "<field>: <message>" to msg (cap bytes,
-   NUL-terminated). Used on every change of the page to enable or disable Start computation. */
+   NUL-terminated). After the project checks, `available_bytes` (the same meaning as in loomora_path_job_create)
+   is compared with the estimate of the lowest level (2, low_memory): when that estimate does not fit, returns
+   LOOMORA_ERR_NO_MEMORY. Used on every change of the page to enable or disable Start computation. */
 int32_t loomora_path_validate(const loomora_project *p, const char *request_json,
-                              char *msg, size_t cap);
+                              uint64_t available_bytes, char *msg, size_t cap);
 ```
 
 ## Job lifecycle
@@ -110,10 +112,11 @@ int64_t loomora_path_job_settings(const loomora_path_job *job, char *buf, size_t
 /* The result object of the computation (data-model "Result object"), as UTF-8 JSON,
    NUL-terminated: name, created_at, frame, layout, images, spools (with length_mm = the length
    used, rounded up to the millimetre by the backend), levels false. `name` and `created_at`
-   (ISO 8601 UTC) are supplied by the caller; an empty name, or one longer than 256 bytes, returns `LOOMORA_ERR_INVALID_ITEM` (field `name`). Returns the length without the NUL. With buf == NULL
+   (ISO 8601 UTC) are supplied by the caller; an empty name, or one longer than 256 bytes, returns `LOOMORA_ERR_INVALID_ITEM` and writes "name: <reason>" to msg (msg_cap bytes, NUL-terminated; msg may be NULL, in which case nothing is written). Returns the length without the NUL. With buf == NULL
    returns the length needed; LOOMORA_ERR_CAPACITY when cap is too small. */
 int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *name,
-                                     const char *created_at, char *buf, size_t cap);
+                                     const char *created_at, char *buf, size_t cap,
+                                     char *msg, size_t msg_cap);
 ```
 
 ## Ordering and determinism guarantees (tested)

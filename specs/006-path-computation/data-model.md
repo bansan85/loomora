@@ -22,7 +22,7 @@ Terms used in the spec, the contracts and the tasks, with one meaning each:
 
 | Source | Used for | Rule checked here |
 |---|---|---|
-| Frame (`frame.json`): `dimensions`, `background`, `outline.polyline`, `exclusions` | canvas, mask, admissibility, support colour | 2D only; outline has at least 3 points |
+| Frame (`frame.json`): `dimensions`, `background`, `outline.polyline`, `exclusions` | canvas, mask, admissibility, support colour | 2D only (a 3D frame is refused on the field `frame` with "3D, planned"); outline has at least 3 points |
 | Layout (`nails.json`): `id`, `x`, `y`, `diameter`, `kind` | nodes of the graph; the nail count shown on the page | at least 2 nails; no fixed maximum (D12) |
 | Image target entry (PNG, full profile) | target raster (decoded by the UI, D11) | present; aspect ratio within 1 % of the frame box |
 | `compute.json`: `images.<id>.adjustments` (brightness, contrast, gamma, blur, threshold, grayscale, invert) | applied to the target at job creation, before the darkness rule (D2, `image_ops`) | ranges of ADR 0025; `invert_mode` is kept as stored and not read by this feature; its meaning is a deferred decision |
@@ -126,7 +126,7 @@ Fields as in research D14. `seed` is `null`: the greedy algorithm is determinist
 
 ## Memory estimate (`loomora_path_canvas_bytes`)
 
-For a level with `k` pixels per string diameter: `Nx = ceil(W / (e/k))`, `Ny = ceil(H / (e/k))`. Bytes: `Nx × Ny × 4` (residual) `+ Nx × Ny / 8` (mask) `+ Nx × 4` (coverage scratch) `+` admissibility `N² × 4 / 8` `+` candidate heaps, upper bound `4 × N² × 12` bytes (built per visited state, so the actual use is lower). At 500 mm and 0.2 mm (standard): 2,500 × 2,500 pixels, about 25 MB.
+For a level with `k` pixels per string diameter: `Nx = ceil(W / (e/k))`, `Ny = ceil(H / (e/k))`. Bytes: `Nx × Ny × 8` (residual, one int64 per pixel) `+ Nx × Ny` (mask, 1 byte per pixel) `+ Nx × 4` (coverage scratch) `+` admissibility `N² × 4 / 8` `+` candidate heaps, upper bound `4 × N² × 12` bytes (built per visited state, so the actual use is lower). At 500 mm and 0.2 mm (standard): 2,500 × 2,500 pixels, about 56 MB for the residual (50 MB) and the mask (6 MB), before the admissibility and the heaps.
 
 ## Validation rules (in the backend, before any work)
 

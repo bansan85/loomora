@@ -256,18 +256,25 @@ int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_
     }
 }
 
-int32_t loomora_path_validate(const loomora_project *p, const char *request_json, char *msg, size_t cap) {
+int32_t loomora_path_validate(const loomora_project *p, const char *request_json, uint64_t available_bytes, char *msg,
+                              size_t cap) {
     if (p == nullptr || p->reader == nullptr || request_json == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
-        // The same checks as Job::create (check.hpp), with the picture size stored for the image. No memory is checked:
-        // the call takes no memory argument (LOOMORA_ERR_NO_MEMORY is the refusal of the job).
+        // The same checks as Job::create (check.hpp), with the picture size stored for the image. Then the memory: the
+        // estimate of the lowest level (2, low_memory) must fit available_bytes (contract, Estimate and validation).
         loomora::path::Request rq = loomora::path::Request();
         const int32_t parsed = loomora::path::parse_request(request_json, std::strlen(request_json), &rq, msg, cap);
         if (parsed != 0)
             return parsed;
         loomora::path::Checked checked;
-        return loomora::path::check_project(*p->reader, rq, 0, 0, &checked, msg, cap);
+        const int32_t checked_rc = loomora::path::check_project(*p->reader, rq, 0, 0, &checked, msg, cap);
+        if (checked_rc != 0)
+            return checked_rc;
+        const int64_t need = canvas_bytes_of(*p->reader, rq, 2);
+        if (need < 0)
+            return static_cast<int32_t>(need);
+        return static_cast<uint64_t>(need) > available_bytes ? LOOMORA_ERR_NO_MEMORY : 0;
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }
@@ -435,14 +442,13 @@ int64_t loomora_path_job_settings(const loomora_path_job *job, char *buf, size_t
 }
 
 int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *name, const char *created_at, char *buf,
-                                     size_t cap) {
+                                     size_t cap, char *msg, size_t msg_cap) {
     if (job == nullptr || name == nullptr || created_at == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
         std::string text;
-        char msg[320];
-        msg[0] = '\0';
-        const int32_t rc = job->job->result_json(name, created_at, &text, msg, sizeof msg);
+        // A refusal (an invalid name) writes "name: <reason>" to msg; msg may be NULL (the job writes nothing then).
+        const int32_t rc = job->job->result_json(name, created_at, &text, msg, msg_cap);
         if (rc != 0)
             return rc;
         return give_text(text, buf, cap);

@@ -513,9 +513,9 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
 std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint64_t nails) {
     const std::uint64_t pixels = nx * ny;
     const std::uint64_t pairs = nails * nails;
-    // The residual is an int64 per pixel (GreedyCanvas::residual, Q16 darkness): 8 bytes per pixel. The data model
-    // (data-model.md, "Memory estimate") still gives 4.
-    return pixels * 8 + pixels / 8 + nx * 4 + pairs * 4 / 8 + pairs * 4 * 12;
+    // The residual is an int64 per pixel (GreedyCanvas::residual, Q16 darkness): 8 bytes per pixel. The mask is one
+    // byte per pixel (data-model.md, "Memory estimate").
+    return pixels * 8 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 12;
 }
 
 } // namespace path
