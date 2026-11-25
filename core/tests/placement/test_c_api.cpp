@@ -255,8 +255,9 @@ std::vector<loomora_nail> nails_of(const loomora_placement *h) {
     return nails;
 }
 
-// A synthetic method (no placement method is wired yet): one nail per millimetre along x, from 1 mm to
-// kLineNails mm, each one a boundary nail. It gives a result with nails for the read functions.
+// A synthetic method, for the read functions: one nail per millimetre along x, from 1 mm to kLineNails mm, each
+// one a boundary nail. Only the outline is wired to its method (method_of gives place_outline); edge, density and
+// mesh are not yet (method_of gives NULL), so this method is what gives a result with nails here.
 const uint32_t kLineNails = 10;
 
 placement::Reason line_method(placement::Context &ctx) {
