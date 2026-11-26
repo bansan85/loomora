@@ -53,7 +53,7 @@ namespace {
 // Values of the settings object that the tree does not define yet: no backend version macro exists, and the Clipper2
 // submodule is not pinned (tasks T023). They are replaced when those values exist.
 const char kBackendVersion[] = "unversioned";
-const char kClipper2Commit[] = "unpinned";
+const char kClipper2Commit[] = "3adb5de970b7e08e56ea761c7a48496ad33c9aae";
 const char kAlgorithm[] = "greedy-line-search";
 const char kMode[] = "photo";
 const char kEngine[] = "cpu";
