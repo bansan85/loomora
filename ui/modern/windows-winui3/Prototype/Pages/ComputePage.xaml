@@ -264,12 +264,12 @@
 
                 <StackPanel x:Name="ParamsPanel" Spacing="20" Grid.Column="1" Grid.Row="0">
                     <!-- Solid or photograph: suggested from the image when it is imported, and the person can change it. -->
-                    <RadioButtons x:Name="PictureTypeRadios" Header="Picture type" SelectedIndex="0"
+                    <RadioButtons x:Name="PictureTypeRadios" Header="Picture type" SelectedIndex="1"
                                   SelectionChanged="PictureType_SelectionChanged"
                                   AutomationProperties.Name="Picture type"
                                   AutomationProperties.HelpText="Suggested from the image when it is imported. You can change it."
                                   AutomationProperties.AutomationId="compute.picture-type-group">
-                        <RadioButton AutomationProperties.Name="Solid shapes"
+                        <RadioButton x:Name="SolidShapesRadio" AutomationProperties.Name="Solid shapes"
                             AutomationProperties.AutomationId="compute.solid-shapes-radio">
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
