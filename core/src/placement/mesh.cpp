@@ -184,9 +184,10 @@ std::int64_t grown_spacing_um(std::int64_t spacing_um) {
 
 namespace {
 
-// The Delaunay nodes of one spacing (research R8): the refinement of the initial Poisson points, sized by the
-// density field through target_size_um, then the nodes closer than the minimum distance to a node kept before
-// are dropped, in generation order.
+// The Delaunay nodes of one spacing (research R8): the refinement of the initial Poisson points,
+// whose radii follow the density field (rule R7), sized by the field through target_size_um; then
+// the nodes closer than the minimum distance to a node kept before are dropped, in generation
+// order.
 std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityField &field, const FrameBox &frame,
                                        std::int64_t spacing_um, std::int64_t min_distance_um, std::uint64_t seed,
                                        std::uint64_t &dropped) {
@@ -195,6 +196,7 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
     input.outline = geometry.outline;
     input.exclusions = geometry.exclusions;
     input.spacing_um = spacing_um;
+    input.density = &field;
     // The argument is a position in micrometres (a double, from the triangle centroid); the field is read at the
     // micrometre that holds it.
     input.target_squared_um2 = [&field, &frame, spacing_um](double x_um, double y_um) -> double {
