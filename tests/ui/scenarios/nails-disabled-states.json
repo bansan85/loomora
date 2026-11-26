@@ -1,0 +1,68 @@
+{
+  "name": "nails-disabled-states",
+  "description": "T071 of spec 005 (tasks.md), the disabled states of Generate nails: the button is disabled, with the reason as its help text, in three cases. A light project (the reason of the read-only rule, shown in the status line), a computed name that clashes with a layout of the frame, an empty computed name (the unnamed layout), and an edge placement without a picture (the backend's refusal of the picture rule). The messages are those of loomora_placement_validate and of the read-only rule, copied exactly.",
+  "assumptions": [
+    "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): refgen/multi-light.loomora (title Several items, profile light, not editable, three frames and five layouts), refgen/basic.loomora (title Living room, frame Square 50, layout Circle 200 on it, image Portrait), nails/circle-outline.loomora (title Circle outline, frame Circle 200, layout Circle 5 mm, no picture)",
+    "light project: the page reads the read-only reason of the project (Session/ReadOnly.cs, ProjectSession.ReadOnlyReason: 'This project is a light copy and cannot be edited.'), not a backend message; CheckPlacement shows it as the reason of Generate nails and the status line carries it too (ShowStatus), so both are checked. The controls of a light project are disabled, so the page is only read",
+    "name clash: loomora_placement_validate refuses computed_name 'Circle 200' with the message 'computed_name: a layout of the frame already has this name' (c_api_placement.cpp, name rule); the layout Circle 200 is on the frame Square 50 of the basic fixture, the support the scenario chooses",
+    "unnamed layout: an empty computed name is refused by the same rule with 'computed_name: must be from 1 to 256 bytes of UTF-8' (the name is required before the frame is searched)",
+    "edge placement without a picture: loomora_placement_validate refuses 'image: is required for edge, density and mesh' (picture rule); the circle-outline fixture has no picture, so the image box is empty",
+    "where the backend message appears: ShowCheck writes it to the help text of Generate nails (checked by expect_disabled, which reads the help text) and to nails.generate-reason-text beside the button (checked by expect contains). It is not written to nails.status-text, which shows the outcome of the last run and the refusal of the last save only (ShowStatus). The status line is checked for the light project only, where the read-only reason is written there",
+    "expect_disabled needs the button disabled and its help text to contain the reason: an invoke is refused when disabled, as in disabled-features",
+    "the values are set one by one with the controls, as the other scenarios do. The basic project then holds unsaved edits: they are discarded (answer Discard, the unsaved-changes prompt of Open, as in unsaved) before the circle-outline project is opened, so no file is written"
+  ],
+  "files": [
+    "refgen/multi-light.loomora",
+    "refgen/basic.loomora",
+    "nails/circle-outline.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "refgen/multi-light.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+
+    {"go": "shell.nav-compute-nails"},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "This project is a light copy and cannot be edited."},
+    {"expect": "nails.generate-reason-text", "contains": "This project is a light copy and cannot be edited."},
+    {"expect": "nails.status-text", "contains": "This project is a light copy and cannot be edited."},
+
+    {"go": "shell.nav-project"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-compute-nails"},
+    {"set": "nails.support-combo", "value": "Square 50"},
+    {"expect": "nails.support-combo", "value": "Square 50"},
+    {"set": "nails.nail-layout-combo", "value": "Circle 200"},
+    {"expect": "nails.nail-layout-combo", "value": "Circle 200"},
+    {"set": "nails.placement-outline-radio", "value": true},
+    {"expect": "nails.placement-outline-radio", "value": true},
+    {"set": "nails.computed-nails-box", "value": "Circle 200"},
+    {"expect": "nails.computed-nails-box", "value": "Circle 200"},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "computed_name: a layout of the frame already has this name"},
+    {"expect": "nails.generate-reason-text", "contains": "computed_name: a layout of the frame already has this name"},
+
+    {"set": "nails.computed-nails-box", "value": ""},
+    {"expect": "nails.computed-nails-box", "value": ""},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "computed_name: must be from 1 to 256 bytes of UTF-8"},
+    {"expect": "nails.generate-reason-text", "contains": "computed_name: must be from 1 to 256 bytes of UTF-8"},
+
+    {"go": "shell.nav-project"},
+    {"answer": "Discard"},
+    {"pick": "nails/circle-outline.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
+
+    {"go": "shell.nav-compute-nails"},
+    {"set": "nails.support-combo", "value": "Circle 200"},
+    {"expect": "nails.support-combo", "value": "Circle 200"},
+    {"set": "nails.nail-layout-combo", "value": "Circle 5 mm"},
+    {"expect": "nails.nail-layout-combo", "value": "Circle 5 mm"},
+    {"set": "nails.placement-edges-radio", "value": true},
+    {"expect": "nails.placement-edges-radio", "value": true},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "image: is required for edge, density and mesh"},
+    {"expect": "nails.generate-reason-text", "contains": "image: is required for edge, density and mesh"}
+  ]
+}
