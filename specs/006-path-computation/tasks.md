@@ -82,7 +82,7 @@ Next tasks, started only on the owner's go.
 ### Status on 2026-11-26 (branches, not merged)
 
 - Branches to review: `feat/spec-006-backend-p5` (backend phases 5 to 7), `feat/spec-006-winui-compute` (UI), `feat/spec-006-win2000-finish` (Windows 2000 shim), docs `docs/win2000-path-tests`, `docs/adr-0031-pinned-commit`, `docs/clipper2-win2000-vm`. `feat/spec-006-admissibility-demand` is abandoned. Nothing is merged; D-MERGE and the owner's validation apply.
-- Integration: `feat/spec-006-integration` merges the three backend, Windows 2000 and UI branches with short titles (`35b1c52`, `46e3778`, `d45e747`). Not merged into `master`.
+- Integration: `feat/spec-006-integration` merges the three backend, Windows 2000 and UI branches with short titles (`35b1c52`, `46e3778`, `d45e747`). Windows host (clang, Release): `loomora_tests` 600 cases passed, `[path]` 85 cases passed; WinUI `Loomora.WinUI` built with 0 errors and 0 warnings (host-msvc preset). Not merged into `master`; awaiting the owner's validation.
 - Windows 2000: `loomora_tests [path]` passes in the VM (73 cases on that branch); selftests pass in the VM.
 - Benchmark (T078, T080): 250 lines in 10.2 s after the band visit, about 0.041 s per line. The benchmark request has `max_length_m` 300 and stops at 747 lines, so it never reaches 3,000 lines. Without that cap the search stops at 1,435 lines after 35 s (no candidate with a positive gain). Gain evaluation costs about 170 microseconds; a further tenfold needs a structural change (question to the owner).
 - Open questions for the owner: ARM64 with the Modern UI (section 2.3, not_tested or delivered).
