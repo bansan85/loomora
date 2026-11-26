@@ -514,8 +514,9 @@ std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint6
     const std::uint64_t pixels = nx * ny;
     const std::uint64_t pairs = nails * nails;
     // The residual is an int64 per pixel (GreedyCanvas::residual, Q16 darkness): 8 bytes per pixel. The mask is one
-    // byte per pixel (data-model.md, "Memory estimate").
-    return pixels * 8 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 12;
+    // byte per pixel (data-model.md, "Memory estimate"). A candidate heap entry (greedy.cpp, struct Candidate) is 80
+    // bytes, and there are at most 4 heap entries per ordered nail pair.
+    return pixels * 8 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 80;
 }
 
 } // namespace path
