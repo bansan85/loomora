@@ -2,7 +2,7 @@
 // project's own (the session's items); the placement and the parameters of the chosen placement are saved in
 // compute.json (compute_nails, ADR 0025, 0026, 0028 and 0033: the target zones, the computed name, the number of nails
 // and the seed too) through Session/JobsEntry.cs, so that they survive a save and a restart. "Generate nails" is enabled
-// by the backend's check of the parameters (loomora_placement_check, Session/PlacementCheck.cs): the page holds no rule.
+// by the backend's check of the run's input (loomora_placement_validate, Session/PlacementCheck.cs): the page holds no rule.
 // A light project is read-only (Session/ReadOnly.cs). "Generate nails" runs the placement (Session/PlacementRun.cs) on a
 // worker thread and writes the layout it computed (contracts/ui-generate-nails.md, "Running").
 using System;
@@ -378,7 +378,7 @@ public sealed partial class ComputeNailsPage : Page
     // ---- saving ----
 
     // The parameters as the controls hold them now. The page holds no rule: the backend checks them (the save, and
-    // loomora_placement_check). The seed is drawn once, the first time it is needed.
+    // loomora_placement_validate). The seed is drawn once, the first time it is needed.
     private ComputeNailsParams CurrentParameters(uint frame, uint layout, uint? image)
     {
         // The interior is a target only for the placements that fill the support; it is stored false otherwise.
@@ -437,10 +437,10 @@ public sealed partial class ComputeNailsPage : Page
 
     // ---- Generate nails ----
 
-    // Asks the backend whether the parameters can compute nails (loomora_placement_check, with the minimum distance and
-    // the nail diameter of the chosen layout). Generate nails is enabled on 0; otherwise its message is shown beside it
-    // and the control named by the field is marked. A light project cannot create a layout: Generate nails stays
-    // disabled there, with the reason of the project.
+    // Asks the backend whether the run can start (loomora_placement_validate: the parameters, the name, the outline, the
+    // exclusions and the raster, with the minimum distance and the nail diameter of the chosen layout). Generate nails is
+    // enabled on 0; otherwise its message is shown beside it and the control named by the field is marked. A light project
+    // cannot create a layout: Generate nails stays disabled there, with the reason of the project.
     private async void CheckPlacement()
     {
         // While a run holds the editor, or another operation does, the check is not asked: the state is asked again when
@@ -474,8 +474,12 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, ensured.Reason, string.Empty);
             return;
         }
-        PlacementAnswer answer = PlacementBackend.Check(Session.EditorHandle,
-            JobsEntry.PlacementJson(parameters, nailParams, hasPicture), hasPicture);
+        // The input of the run, built the same way: the box and the outline of the support, its exclusions, and the picture
+        // of the run (none yet, see PlacementRunBackend.Describe).
+        (double width, double height) = PlacementGeometry.BoxOf(frame);
+        var request = new PlacementRequest(JobsEntry.PlacementJson(parameters, nailParams, hasPicture), width, height,
+                                           frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json));
+        PlacementAnswer answer = PlacementBackend.Validate(Session.EditorHandle, request);
         ShowCheck(answer.Passed, answer.Message, answer.Field);
     }
 
