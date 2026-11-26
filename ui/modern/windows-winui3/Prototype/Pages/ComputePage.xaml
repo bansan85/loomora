@@ -496,7 +496,7 @@
                                AutomationProperties.HelpText="The number of nails comes from the nail layout."
                                AutomationProperties.AutomationId="compute.nails-text" />
 
-                    <Expander Header="Weaving and limits" HorizontalAlignment="Stretch"
+                    <Expander Header="Weaving and limits" IsExpanded="True" HorizontalAlignment="Stretch"
                               AutomationProperties.Name="Weaving and limits"
                               AutomationProperties.AutomationId="compute.weaving-and-limits-section">
                         <StackPanel Spacing="24">
