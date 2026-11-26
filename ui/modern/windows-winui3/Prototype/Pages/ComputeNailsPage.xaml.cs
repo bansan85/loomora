@@ -22,7 +22,6 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class ComputeNailsPage : Page
 {
     // Indexes of the placement radio buttons, in their order in the XAML.
-    private const int EvenlyIndex = 0;
     private const int EdgesIndex = 1;
     private const int DensityIndex = 2;
     private const int MeshIndex = 3;
@@ -33,6 +32,9 @@ public sealed partial class ComputeNailsPage : Page
         JobsEntry.PlacementOutline, JobsEntry.PlacementEdge, JobsEntry.PlacementDensity, JobsEntry.PlacementMesh,
     };
     private static readonly string[] Detectors = { "canny", "sobel" };
+
+    // The index of Canny in Detectors: the two thresholds are Canny's only (Sobel keeps their values, disabled).
+    private const int CannyIndex = 0;
     private static readonly string[] DensityMethods = { "blue_noise", "voronoi_halftoning", "poisson_disk_sampling" };
     private static readonly string[] MeshMethods = { "adaptive_grid", "delaunay_triangulation" };
 
@@ -233,6 +235,11 @@ public sealed partial class ComputeNailsPage : Page
         }
         InteriorCheck.IsEnabled = InteriorCheck.IsEnabled && (PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex);
 
+        // The thresholds belong to Canny: with Sobel they are disabled, and keep their values.
+        bool canny = EdgeDetectorBox.SelectedIndex == CannyIndex;
+        LowThresholdBox.IsEnabled = LowThresholdBox.IsEnabled && canny;
+        HighThresholdBox.IsEnabled = HighThresholdBox.IsEnabled && canny;
+
         // The mesh has its own target zones: the two contour targets are disabled, with the reason as their help text.
         bool mesh = PlacementRadios.SelectedIndex == MeshIndex;
         OuterCheck.IsEnabled = OuterCheck.IsEnabled && !mesh;
@@ -262,13 +269,10 @@ public sealed partial class ComputeNailsPage : Page
                 reasons.Add("The project has no support yet. Add one on the Supports page.");
             else if (NailLayoutBox.Items.Count == 0)
                 reasons.Add("This support has no nail layout yet. Add one on the Nail layouts page.");
-            // The picture is optional for the outline placement (ADR 0033): its absence is not a reason to wait.
-            if (ImageBox.Items.Count == 0 && PlacementRadios.SelectedIndex != EvenlyIndex)
-                reasons.Add("The project has no image yet. Add one on the Images page.");
             if (ReadOnly.Reason(Session) is string reason)
                 reasons.Add(reason);
             else if (reasons.Count > 0)
-                reasons.Add("Choose a support, a nail layout and an image to save these parameters in the project.");
+                reasons.Add("Choose a support and a nail layout to save these parameters in the project.");
         }
         var lines = new List<string>();
         if (_runText.Length > 0)
@@ -404,8 +408,7 @@ public sealed partial class ComputeNailsPage : Page
     }
 
     // Writes the parameters to the project (compute_nails, through the editor). True when they are stored; false when
-    // nothing could be written (a read-only project, a placement that needs a picture and there is none) or the backend
-    // refused them, in which case the reason is shown.
+    // nothing could be written (a read-only project) or the backend refused them, in which case the reason is shown.
     private async Task<bool> SaveParametersAsync()
     {
         if (_loading || !Session.HasProject || Session.IsReadOnly)
@@ -413,12 +416,10 @@ public sealed partial class ComputeNailsPage : Page
         if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout)
             return false;
 
-        // Without a picture only the outline placement is saved, with no image member (its picture is optional, ADR 0033).
-        // The other placements need one: they are not saved, and the check of the page names the image.
+        // Without a picture the image member is left out (its picture is optional for the outline, ADR 0033). Whether the
+        // placement needs one is the backend's rule: a save it refuses names the field, and nothing is stored.
         uint? image = (ImageBox.SelectedItem as ImageItem)?.Id;
         ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image);
-        if (image == null && parameters.Placement != JobsEntry.PlacementOutline)
-            return false;
 
         (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(Session, parameters);
         if (result.Succeeded || result.Cancelled)
@@ -564,8 +565,8 @@ public sealed partial class ComputeNailsPage : Page
         try
         {
             // The parameters are written to the project before each run (decision D9), with a picture or, for outline, without
-            // one (its picture is optional, ADR 0033). The save refuses the other placements without a picture: the button is
-            // then disabled by the check and the run does not start.
+            // one (its picture is optional, ADR 0033). The backend refuses the other placements without a picture: the button
+            // is then disabled by the validation and the run does not start.
             if (!await SaveParametersAsync())
                 return;
             ImageItem? image = ImageBox.SelectedItem as ImageItem;
