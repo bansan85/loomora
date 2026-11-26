@@ -37,7 +37,7 @@ Decisions. Every agent working on a task listed here follows the decision.
 - **D-UI3 (T057, T075)**: available memory is read with `GC.GetGCMemoryInfo().TotalAvailableMemoryBytes` until `Services/Memory.cs` (T074) replaces it.
 - **D-UI4 (T058, T069)**: "Stop" stays disabled, with the text "Stop is not available yet.", until T069.
 - **D-MERGE**: no branch of this spec is merged into `master` before the spec is finished (phases 5 to 7 included). No intermediate merge without a new owner decision.
-- **D-ADM**: the admissibility-on-demand work resumes in a branch of its own. Its memory formula is not validated before the heap term (`4 * N^2 * 12` was corrected to `4 * N^2 * 80`, 2026-11-26) is checked.
+- **D-ADM** (closed 2026-11-26): the chunked admissibility table is kept (`AdmissibilityTable::build_step`, blocks of 4096 pairs). The on-demand variant (`feat/spec-006-admissibility-demand`) is abandoned and not merged; its history stays as reference.
 
 Owner actions. The agents do not perform them.
 
@@ -48,7 +48,6 @@ Owner actions. The agents do not perform them.
 Next tasks, started only on the owner's go.
 
 - **NX-WIN2000**: real run on the VirtualBox VM "Windows 2000" (`validation/procedures/windows.md`, part B). Before running: check the WSL path of the fork (`/mnt/c/r/Clipper2-c11` was not found from WSL); add the shim of ADR 0002 in a working copy (`loomora_tests` does not link it); copy `vectors-006.json` into the guest at the path compiled in; record the snapshot `Claude Firefox 10` and do not touch it; leave the VM running as it was found. Result: `validation/results/006-path-computation/clipper2-win2000-i686.md`, in the docs repository on a new branch.
-- **NX-ADM**: resume the on-demand admissibility patch (`scratchpad/admissibility-on-demand.patch`, 241 lines, not committed) in its own branch. Run the full `loomora_tests` suite. Check the heap term (D-ADM). Update the texts that still describe the table: research D6 and D9, the Job table of `data-model.md`, the comment in `job.hpp`, and `core/tests/path/spike_admissibility.cpp`.
 - **NX-PREVIEW**: run the full `loomora_tests` suite on the final preview state (`706964a`, `b86c24a`). The last full count (585 cases) predates these two commits.
 - **NX-WINUI**: T062 needs `tests/ui/scenarios/compute-path.json` (T055), which is absent from `feat/spec-006-winui-compute`. T063 to T065 and T069 remain. The check is compilation only; no UI test without a new owner order.
 
@@ -65,20 +64,28 @@ Next tasks, started only on the owner's go.
 - **Vectors path (Windows 2000)**: a CMake cache variable replaces the build copy. In progress on `feat/spec-006-win2000-finish`.
 - **Still open**: the texts of the Compute page (owner wording), Windows ARM64 with the Modern UI, and the speed option for SC-001 (structural change, not yet chosen).
 
+### Decisions validated on 2026-11-26 (third round)
+
+- **Admissibility**: the chunked table is kept; the on-demand branch is abandoned (D-ADM).
+- **SC-001 relaxed**: 3,000 lines, or the end of the search when it stops earlier, whichever comes first, finishes within 2 minutes (replaces 10 seconds). Recorded in `spec.md` (commit `6d66b9e`).
+- **Merge commit titles**: at most 50 characters on the local integration branch `feat/spec-006-integration` (`merge: backend phases 5 to 7`, `merge: Windows 2000 shim and tests`, `merge: WinUI compute page`). Nothing is merged into `master` (D-MERGE).
+- **Compute page texts**: chosen by the agent (owner: "fait comme tu veux").
+
 ### Status on 2026-11-26
 
 - Owner actions: A-FORK done (the port is on `bansan85/Clipper2`, `main` at `3adb5de`; the local branch `cpp11` is at the same commit). A-WSL done (`wsl` restarted). A-DOCS done (docs `master` pushed at `23bad97`).
 - NX-PREVIEW done: the full suite on the Windows host (clang) passes, 588 cases (`c7c6b0d` fixes the `near` macro name in `test_validate.cpp`).
-- NX-ADM: branch `feat/spec-006-admissibility-demand` (`b9be150`, `d1f82c1`, not merged). The suite passes (586 cases). The heap term is checked: 80 bytes per candidate entry, at most `4 N^2` entries. `Job::estimate_bytes` used 12 bytes; corrected to 80. Open: at 10,000 nails the bound is 32 GB, so the memory check refuses that computation unless the entry shrinks or the heaps are built per state (owner decision).
+- NX-ADM: closed by D-ADM (branch abandoned, not merged). `Job::estimate_bytes` uses 80 bytes per candidate entry (`pairs * 4 * 80`); at 10,000 nails the bound is 32 GB and the memory check refuses that computation (owner accepted the documented refusal).
 - NX-WIN2000: the port passes 100 of 100 in the VM (docs branch, not merged). The backend tests on Windows 2000 use the posix thread model (decision A): the test executable builds, but five imports are not exported by the guest DLLs (`kernel32`: `AddVectoredExceptionHandler`, `RemoveVectoredExceptionHandler`, `GetTickCount64`; `msvcrt`: `_strtoi64`, `_strtoui64`). They need ADR 0002-style replacements; none is added yet (owner decision).
 - Not done: NX-ADM merge, T022 diff record, T031 (Mavericks VM), T055 (`compute-path.json`), T059, T062 to T065, T066 onward.
 
 ### Status on 2026-11-26 (branches, not merged)
 
-- Branches to review: `feat/spec-006-backend-p5` (backend phases 5 to 7), `feat/spec-006-winui-compute` (UI), `feat/spec-006-win2000-finish` (Windows 2000 shim), `feat/spec-006-admissibility-demand` (on-demand admissibility, `d1f82c1`), docs `docs/win2000-path-tests`, `docs/adr-0031-pinned-commit`, `docs/clipper2-win2000-vm`. Nothing is merged; D-MERGE and the owner's validation apply.
+- Branches to review: `feat/spec-006-backend-p5` (backend phases 5 to 7), `feat/spec-006-winui-compute` (UI), `feat/spec-006-win2000-finish` (Windows 2000 shim), docs `docs/win2000-path-tests`, `docs/adr-0031-pinned-commit`, `docs/clipper2-win2000-vm`. `feat/spec-006-admissibility-demand` is abandoned. Nothing is merged; D-MERGE and the owner's validation apply.
+- Integration: `feat/spec-006-integration` merges the three backend, Windows 2000 and UI branches with short titles (`35b1c52`, `46e3778`, `d45e747`). Not merged into `master`.
 - Windows 2000: `loomora_tests [path]` passes in the VM (73 cases on that branch); selftests pass in the VM.
 - Benchmark (T078, T080): 250 lines in 10.2 s after the band visit, about 0.041 s per line. The benchmark request has `max_length_m` 300 and stops at 747 lines, so it never reaches 3,000 lines. Without that cap the search stops at 1,435 lines after 35 s (no candidate with a positive gain). Gain evaluation costs about 170 microseconds; a further tenfold needs a structural change (question to the owner).
-- Open questions for the owner: the benchmark definition (length cap, image) before SC-001 can be judged; the prepare-phase cancel (T066); the number format of `settings`; the WinUI Stop confirmation and the close and removal prompts (FR-015); the validation of the saved-value mapping in WinUI; the 10,000-noeud memory bound; the section 2.3 phase numbers and ARM64.
+- Open questions for the owner: ARM64 with the Modern UI (section 2.3, not_tested or delivered).
 
 ## Path Conventions
 
