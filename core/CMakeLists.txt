@@ -60,25 +60,20 @@ if(NOT LOOMORA_RAPIDJSON_DIR)
   set(LOOMORA_RAPIDJSON_DIR "${PROJECT_SOURCE_DIR}/third_party/rapidjson/include")
 endif()
 
-# Triangle 1.6 (Jonathan Richard Shewchuk; spec 005, research R15): the Delaunay refinement of the
-# placement (core/src/placement/delaunay_refine.cpp). The archive is downloaded at configure time from
-# netlib and checked against its pinned SHA-256 (a mismatch stops the configure); it is never stored in
-# the repository. Its C sources are compiled unmodified by the C static library loomora_triangle, which
-# sets its own C standard: the C++11 target property of libloomora never applies to it.
-if(POLICY CMP0135)
-  cmake_policy(SET CMP0135 NEW)
+# Triangle 1.6 (Jonathan Richard Shewchuk; spec 005, research R15, decision D6): the Delaunay refinement of
+# the placement (core/src/placement/delaunay_refine.cpp). The sources are the submodule third_party/triangle,
+# the fork bansan85/triangle at commit 21a41f8: Triangle 1.6 unmodified, plus the 64-bit pointer fix. They are
+# compiled by the C static library loomora_triangle, which sets its own C standard: the C++11 target property
+# of libloomora never applies to it.
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/triangle/triangle.c")
+  message(FATAL_ERROR "third_party/triangle is missing: run git submodule update --init third_party/triangle")
 endif()
-include(FetchContent)
-FetchContent_Declare(triangle
-  URL "http://www.netlib.org/voronoi/triangle.zip"
-  URL_HASH SHA256=1766327add038495fa3499e9b7cc642179229750f7201b94f8e1b7bee76f8480)
-FetchContent_MakeAvailable(triangle)  # no CMakeLists.txt in the archive: only downloaded and extracted
-add_library(loomora_triangle STATIC "${triangle_SOURCE_DIR}/triangle.c")
-target_include_directories(loomora_triangle SYSTEM PUBLIC "${triangle_SOURCE_DIR}")
+add_library(loomora_triangle STATIC "${PROJECT_SOURCE_DIR}/third_party/triangle/triangle.c")
+target_include_directories(loomora_triangle SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/triangle")
 # TRILIBRARY: triangulate() is the entry point, no main(). ANSI_DECLARATORS: prototypes. NO_TIMER: no
-# <sys/time.h>. SINGLE stays undefined: REAL is double (research R4). Default triunsuitable() for now;
-# the wrapper will define EXTERNAL_TEST and its own size criterion (research R15).
-target_compile_definitions(loomora_triangle PRIVATE TRILIBRARY ANSI_DECLARATORS NO_TIMER)
+# <sys/time.h>. SINGLE stays undefined: REAL is double (research R4). EXTERNAL_TEST: triunsuitable() is
+# defined by the wrapper (delaunay_refine.cpp, C linkage), the size criterion of research R8.
+target_compile_definitions(loomora_triangle PRIVATE TRILIBRARY ANSI_DECLARATORS NO_TIMER EXTERNAL_TEST)
 set_target_properties(loomora_triangle PROPERTIES C_STANDARD 90 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF
                                                   POSITION_INDEPENDENT_CODE ON)
 if(NOT MSVC OR CMAKE_C_COMPILER_ID STREQUAL "Clang")
