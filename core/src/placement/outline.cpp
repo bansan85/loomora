@@ -199,10 +199,11 @@ std::int64_t mass_of(std::int64_t length_um, std::int64_t step_um, const std::ve
     return mass;
 }
 
-// The selected contours in generation order (research R5): the outer contour (targets.outer), then the
-// exclusion polygons by index (targets.exclusions), with the kind of nail each one carries.
+} // namespace
+
 void selected_contours(const Params &params, const Geometry &geometry,
-                       std::vector<const std::vector<Point> *> &contours, std::vector<std::uint32_t> &kinds) {
+                       std::vector<const std::vector<Point> *> &contours,
+                       std::vector<std::uint32_t> &kinds) {
     if (params.targets.outer) {
         contours.push_back(&geometry.outline);
         kinds.push_back(kKindBoundary);
@@ -214,8 +215,6 @@ void selected_contours(const Params &params, const Geometry &geometry,
         }
     }
 }
-
-} // namespace
 
 std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::uint32_t n) {
     std::vector<PointUm> nails;

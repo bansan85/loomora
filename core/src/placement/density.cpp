@@ -908,6 +908,8 @@ ContourPlacement contour_density_placement(const DensityField &field, const Fram
             zone.end = DensityEnd::kCancelled;
             continue;
         }
+        if (hooks.begin_zone)
+            hooks.begin_zone(i);
         // The cap floor(L / d_min): the count above it is dropped, not given to another zone.
         const std::uint32_t wanted = static_cast<std::int64_t>(zone.share) <= caps[i]
                                          ? zone.share
