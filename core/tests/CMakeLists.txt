@@ -291,3 +291,11 @@ if(NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WEB AND NOT CMAKE_CROSSCOMP
                                                         CXX_EXTENSIONS OFF)
 endif()
 # --- end of loomora_bench_format --------------------------------------------------------------------
+# --- loomora_bench_path: the path computation benchmark (spec 006, T078). Host only, never built by default ---
+if(NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WEB AND NOT CMAKE_CROSSCOMPILING)
+  add_executable(loomora_bench_path EXCLUDE_FROM_ALL path/bench_path.cpp)
+  target_link_libraries(loomora_bench_path PRIVATE loomora loomora_zlib)
+  set_target_properties(loomora_bench_path PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
+                                                      CXX_EXTENSIONS OFF)
+endif()
+# --- end of loomora_bench_path ----------------------------------------------------------------------
