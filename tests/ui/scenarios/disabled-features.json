@@ -182,6 +182,8 @@
     {"expect": "compute.engine-combo", "value": "CPU"},
 
     {"go": "shell.nav-project"},
-    {"expect_file": "refgen/basic.loomora", "check": "validate"}
+    {"expect_file": "refgen/basic.loomora", "check": "validate"},
+    {"go": "shell.nav-compute"},
+    {"expect_enabled": "compute.start-computation-button"}
   ]
 }
