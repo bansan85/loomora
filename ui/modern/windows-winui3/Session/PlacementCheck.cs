@@ -1,5 +1,5 @@
-// The check of the nail placement parameters (loomora_placement_check, contracts/c-api-placement.md, spec 005). Every rule
-// is the backend's: this file only passes the parameters to it and reads its answer, the page holds no rule.
+// The check of the nail placement (loomora_placement_validate and loomora_placement_check, contracts/c-api-placement.md, spec 005).
+// Every rule is the backend's: this file only passes the input to it and reads its answer, the page holds no rule.
 using System;
 using System.Text;
 
@@ -24,6 +24,22 @@ internal static unsafe class PlacementBackend
         fixed (byte* messagePointer = message)
             code = Native.PlacementCheck(editor, paramsJson, hasPicture ? 1 : 0,
                                          fieldPointer, (nuint)field.Length, messagePointer, (nuint)message.Length);
+        return Answer(code, field, message);
+    }
+
+    // Checks the whole input of the run of `request` before any computation (loomora_placement_validate): the rules of
+    // Check, then the outline, the exclusions and the raster, as the run refuses them. Generate nails is enabled on Passed.
+    internal static PlacementAnswer Validate(nint editor, PlacementRequest request)
+    {
+        var field = new byte[FieldCapacity];
+        var message = new byte[MessageCapacity];
+        int code = PlacementRunBackend.Validate(editor, request, field, message);
+        return Answer(code, field, message);
+    }
+
+    // The answer of a check: the refused member and the backend's reason, or the code's text when the backend gave no reason.
+    private static PlacementAnswer Answer(int code, byte[] field, byte[] message)
+    {
         if (code == 0)
             return new PlacementAnswer(true, string.Empty, string.Empty);
         string reason = Decode(message);

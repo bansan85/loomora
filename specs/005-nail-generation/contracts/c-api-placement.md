@@ -8,7 +8,7 @@
 
 **Ownership** (ADR 0001 rule 3): the caller owns every input array and every output buffer. The only object the library returns is the opaque `loomora_placement` handle, freed by `loomora_placement_free`.
 
-**Rule of the page** (principle II): every validation rule lives here. The page calls `loomora_placement_check` to enable Generate nails and to show the refusal; it writes no rule of its own (contracts/ui-generate-nails.md).
+**Rule of the page** (principle II): every validation rule lives here. The page calls `loomora_placement_validate` to enable Generate nails and to show the refusal; it writes no rule of its own (contracts/ui-generate-nails.md).
 
 ## Types
 

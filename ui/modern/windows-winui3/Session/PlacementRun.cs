@@ -13,9 +13,13 @@ namespace Loomora.WinUI.Session;
 
 // What a run is given: the JSON of the parameters (JobsEntry.PlacementJson: the compute_nails block with the minimum
 // distance and the nail diameter of the chosen layout), the box of the support in mm, its outline and its exclusion
-// polygons, as x, y pairs.
+// polygons, as x, y pairs, and the picture of the run (null for the outline placement, which reads none).
 internal sealed record PlacementRequest(string ParamsJson, double WidthMm, double HeightMm, double[] Outline,
-                                        IReadOnlyList<double[]> Exclusions);
+                                        IReadOnlyList<double[]> Exclusions, PlacementPicture? Picture = null);
+
+// The picture of a run: the adjusted picture as 8-bit luminance, row 0 at the top, Width * Height bytes, each side at most
+// 4096 (loomora_placement_input.gray).
+internal sealed record PlacementPicture(byte[] Luminance, int Width, int Height);
 
 // The report of a run (data-model.md, section 4): the nails requested, the nails placed and the first cause of a
 // shortfall (`none` when every nail was placed).
@@ -124,40 +128,19 @@ internal static unsafe class PlacementRunBackend
     // are pinned for the call only.
     internal static PlacementRunOutcome Run(nint editor, PlacementRequest request, ProjectBackend.Bridge bridge)
     {
-        // The parameters are UTF-8 and NUL-terminated.
-        byte[] parameters = Encoding.UTF8.GetBytes(request.ParamsJson + "\0");
-        Native.LoomoraPoint[] outline = Points(request.Outline);
-        var zones = new List<Native.LoomoraPoint>();
-        var counts = new nuint[request.Exclusions.Count];
-        for (int i = 0; i < counts.Length; i++)
-        {
-            counts[i] = (nuint)(request.Exclusions[i].Length / 2);
-            zones.AddRange(Points(request.Exclusions[i]));
-        }
-        Native.LoomoraPoint[] exclusions = zones.ToArray();
+        Marshalled data = MarshalRequest(request);
         byte* field = stackalloc byte[FieldCapacity];
 
         int code;
         nint handle = 0;
-        fixed (byte* paramsPointer = parameters)
-        fixed (Native.LoomoraPoint* outlinePointer = outline)
-        fixed (Native.LoomoraPoint* exclusionPointer = exclusions)
-        fixed (nuint* countPointer = counts)
+        fixed (byte* paramsPointer = data.Parameters)
+        fixed (Native.LoomoraPoint* outlinePointer = data.Outline)
+        fixed (Native.LoomoraPoint* exclusionPointer = data.Exclusions)
+        fixed (nuint* countPointer = data.Counts)
+        fixed (byte* grayPointer = data.Picture?.Luminance)
         {
-            var input = new Native.LoomoraPlacementInput
-            {
-                ParamsJson = paramsPointer,
-                WidthMm = request.WidthMm,
-                HeightMm = request.HeightMm,
-                Outline = outlinePointer,
-                OutlineCount = (nuint)outline.Length,
-                Exclusions = exclusionPointer,
-                ExclusionCounts = countPointer,
-                ExclusionTotal = (nuint)counts.Length,
-                Gray = null,
-                GrayWidth = 0,
-                GrayHeight = 0,
-            };
+            Native.LoomoraPlacementInput input = Describe(data, paramsPointer, outlinePointer, exclusionPointer,
+                                                          countPointer, grayPointer);
             code = Native.PlacementRun(editor, &input, bridge.Pointer, 0, out handle, field, (nuint)FieldCapacity);
             bridge.KeepAlive();
         }
@@ -182,6 +165,69 @@ internal static unsafe class PlacementRunBackend
         {
             Native.PlacementFree(handle);
         }
+    }
+
+    // Checks the whole input of the run of `request` before its computation (loomora_placement_validate): the same input as
+    // Run builds, so that the check refuses exactly what the run refuses. Returns the code (0 when every rule holds); the
+    // refusal is written to field and message, as PlacementBackend.Check does.
+    internal static int Validate(nint editor, PlacementRequest request, byte[] field, byte[] message)
+    {
+        Marshalled data = MarshalRequest(request);
+        int code;
+        fixed (byte* paramsPointer = data.Parameters)
+        fixed (Native.LoomoraPoint* outlinePointer = data.Outline)
+        fixed (Native.LoomoraPoint* exclusionPointer = data.Exclusions)
+        fixed (nuint* countPointer = data.Counts)
+        fixed (byte* grayPointer = data.Picture?.Luminance)
+        fixed (byte* fieldPointer = field)
+        fixed (byte* messagePointer = message)
+        {
+            Native.LoomoraPlacementInput input = Describe(data, paramsPointer, outlinePointer, exclusionPointer,
+                                                          countPointer, grayPointer);
+            code = Native.PlacementValidate(editor, &input, fieldPointer, (nuint)field.Length, messagePointer,
+                                            (nuint)message.Length);
+        }
+        return code;
+    }
+
+    // The arrays of a request as the native input holds them: the parameters UTF-8 and NUL-terminated, the outline and the
+    // exclusion polygons as points (the polygons one after the other), and the vertex count of each exclusion polygon.
+    private static Marshalled MarshalRequest(PlacementRequest request)
+    {
+        var zones = new List<Native.LoomoraPoint>();
+        var counts = new nuint[request.Exclusions.Count];
+        for (int i = 0; i < counts.Length; i++)
+        {
+            counts[i] = (nuint)(request.Exclusions[i].Length / 2);
+            zones.AddRange(Points(request.Exclusions[i]));
+        }
+        return new Marshalled(Encoding.UTF8.GetBytes(request.ParamsJson + "\0"), Points(request.Outline), zones.ToArray(),
+                              counts, request.WidthMm, request.HeightMm, request.Picture);
+    }
+
+    // The managed arrays behind a native input; the caller pins them for the call only.
+    private sealed record Marshalled(byte[] Parameters, Native.LoomoraPoint[] Outline, Native.LoomoraPoint[] Exclusions,
+                                     nuint[] Counts, double WidthMm, double HeightMm, PlacementPicture? Picture);
+
+    // The native input over the pinned arrays. Gray and its sides are those of the picture of the request; with no picture
+    // (the outline placement) Gray is NULL and the sides are 0.
+    private static Native.LoomoraPlacementInput Describe(Marshalled data, byte* parameters, Native.LoomoraPoint* outline,
+                                                         Native.LoomoraPoint* exclusions, nuint* counts, byte* gray)
+    {
+        return new Native.LoomoraPlacementInput
+        {
+            ParamsJson = parameters,
+            WidthMm = data.WidthMm,
+            HeightMm = data.HeightMm,
+            Outline = outline,
+            OutlineCount = (nuint)data.Outline.Length,
+            Exclusions = exclusions,
+            ExclusionCounts = counts,
+            ExclusionTotal = (nuint)data.Counts.Length,
+            Gray = gray,
+            GrayWidth = data.Picture == null ? 0u : (uint)data.Picture.Width,
+            GrayHeight = data.Picture == null ? 0u : (uint)data.Picture.Height,
+        };
     }
 
     // The flat x, y pairs as loomora_point records.
