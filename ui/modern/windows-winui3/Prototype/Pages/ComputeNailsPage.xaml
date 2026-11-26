@@ -98,7 +98,7 @@
                 </RadioButton>
             </RadioButtons>
 
-            <!-- The image is saved with the parameters (the three ids are required); only the image-based placements use it. -->
+            <!-- The image is saved with the parameters; only the image-based placements use it, and the outline placement saves without one (ADR 0033). -->
             <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
                       DisplayMemberPath="Name" PlaceholderText="Choose an image" SelectionChanged="Parameter_Changed"
                       AutomationProperties.Name="Image"
