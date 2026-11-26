@@ -11,6 +11,7 @@
 #include <functional>
 #include <vector>
 
+#include "placement/geometry.hpp"
 #include "placement/prng.hpp"
 #include "placement/raster.hpp"
 
@@ -38,12 +39,6 @@ DensityField density_field(const Raster &picture, double density_percent);
 
 // The value of rho used for a radius: rho, floored at kDensityFloor.
 double density_for_radius(double rho);
-
-// A position in integer micrometres, frame convention (as PlacedNail).
-struct PointUm {
-    std::int64_t x;
-    std::int64_t y;
-};
 
 // The bounding box of the frame, in millimetres, centred on the origin. The working grid of the field
 // covers it: cell (column, row) spans the box in equal parts, row 0 at the top (cell_centre, raster.hpp).
