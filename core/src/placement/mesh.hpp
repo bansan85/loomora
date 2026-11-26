@@ -61,6 +61,30 @@ struct MeshRun {
 MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::int64_t spacing_um,
                       std::int64_t min_distance_um, const MeshHooks &hooks);
 
+// The spacing of the next try of the count cap (Clarifications, Q5): 2 % larger, rounded up to the micrometre,
+// and at least 1 micrometre larger.
+std::int64_t grown_spacing_um(std::int64_t spacing_um);
+
+// The nodes of the mesh placement of a run after the count cap (T063 and T064): the nodes of the mesh method
+// (params.mesh_method) at the spacing, which grows by grown_spacing_um while there are more nodes than the
+// requested count. The Delaunay mode sizes its triangles by the density field at 100 % (research R8).
+struct MeshPlacement {
+    bool cancelled;                 // attempt() asked to stop; no node is returned
+    std::int64_t spacing_um;        // the effective spacing, in micrometres
+    std::vector<PlacedNail> nails;  // the nodes kept, in generation order, all of kind interior
+    // The nodes of the final pass dropped for being closer than the minimum distance to a node kept before (the
+    // Delaunay mode also counts its own drops at the spacing). Zero means no node was lost to the distance.
+    std::uint64_t dropped_min_distance;
+};
+
+// The mesh placement of a run. spacing_um is the requested spacing and min_distance_um the minimum distance, both
+// in micrometres (at least 1). attempt() is called once per candidate node of the adaptive grid, and once per
+// spacing of the Delaunay mode; false cancels. Throws std::invalid_argument for a refused input, with the message
+// "<field>: <reason>": the grid of more than 4096 cells on a side (decision D4) and the checks of the Delaunay
+// refinement (C1 to C6).
+MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std::int64_t spacing_um,
+                             std::int64_t min_distance_um, const std::function<bool()> &attempt);
+
 } // namespace placement
 } // namespace loomora
 

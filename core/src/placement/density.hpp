@@ -48,6 +48,10 @@ struct FrameBox {
     double height_mm;
 };
 
+// The rho of the working-grid cell that holds a micrometre position (the cell of the density placement, so the
+// mesh sizes of T064 read the field where the method samples it). 0 when the field does not match its size.
+double density_at(const DensityField &field, const FrameBox &frame, const PointUm &p);
+
 // The callbacks of a method, with the roles of Context::accepts, Context::add_nail and Context::attempt.
 // All three must be set.
 struct DensityHooks {
