@@ -59,7 +59,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
-                <TextBlock Text="A job uses the inputs of the project: an image and a nail layout, with the spools. It generates the string path. Computing is not available in this version."
+                <TextBlock Text="A job uses the inputs of the project: an image, a support, a nail layout and the spools. It generates the string path. Start computation runs it, and Save computation keeps the result in the project."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
@@ -140,13 +140,37 @@
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="StartButton" Content="Start computation" Style="{StaticResource AccentButtonStyle}"
+                                Click="StartButton_Click"
                                 AutomationProperties.Name="Start computation"
                                 AutomationProperties.AutomationId="compute.start-computation-button" />
-                        <Button x:Name="StopButton" Content="Stop" AutomationProperties.Name="Stop"
-                            AutomationProperties.AutomationId="compute.stop-button" />
-                        <Button x:Name="SaveResultButton" Content="Save result"
-                                AutomationProperties.Name="Save result"
+                        <Button x:Name="StopButton" Content="Stop" Click="StopButton_Click" AutomationProperties.Name="Stop"
+                                AutomationProperties.AutomationId="compute.stop-button" />
+                        <Button x:Name="SaveResultButton" Content="Save computation" Click="SaveResultButton_Click"
+                                AutomationProperties.Name="Save computation"
                                 AutomationProperties.AutomationId="compute.save-result-button" />
+                    </StackPanel>
+
+                    <!-- Progress of the run, read from the job after each call of the backend (ui-compute-path.md). -->
+                    <StackPanel x:Name="ProgressPanel" Spacing="4">
+                        <TextBlock x:Name="ProgressPhaseText" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                   TextWrapping="Wrap" AutomationProperties.Name="Computation phase"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="compute.progress-phase" />
+                        <TextBlock x:Name="ProgressLinesText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   AutomationProperties.Name="Lines drawn"
+                                   AutomationProperties.AutomationId="compute.progress-lines" />
+                        <TextBlock x:Name="ProgressLengthText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   AutomationProperties.Name="String used"
+                                   AutomationProperties.AutomationId="compute.progress-length" />
+                        <TextBlock x:Name="ProgressErrorText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   AutomationProperties.Name="Error percent"
+                                   AutomationProperties.AutomationId="compute.progress-error" />
+                        <TextBlock x:Name="ProgressReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   AutomationProperties.Name="Stop reason" AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="compute.progress-reason" />
+                        <TextBlock x:Name="ProgressLevelText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   AutomationProperties.Name="Resolution used" AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="compute.progress-level" />
                     </StackPanel>
 
                     <Grid ColumnSpacing="12">
@@ -186,8 +210,11 @@
                     <Border x:Name="SinglePreview" Style="{StaticResource Card}" MinHeight="240" AutomationProperties.Name="Preview">
                         <Grid>
                             <Canvas />
-                            <TextBlock Text="Not computed" Style="{StaticResource Hint}"
+                            <TextBlock x:Name="PreviewPlaceholder" Text="Not computed" Style="{StaticResource Hint}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Image x:Name="PathPreview" Stretch="Uniform" MaxHeight="256" Margin="8" Visibility="Collapsed"
+                                   AutomationProperties.Name="Path preview"
+                                   AutomationProperties.AutomationId="compute.path-preview" />
                         </Grid>
                     </Border>
 
@@ -237,12 +264,12 @@
 
                 <StackPanel x:Name="ParamsPanel" Spacing="20" Grid.Column="1" Grid.Row="0">
                     <!-- Solid or photograph: suggested from the image when it is imported, and the person can change it. -->
-                    <RadioButtons x:Name="PictureTypeRadios" Header="Picture type" SelectedIndex="0"
+                    <RadioButtons x:Name="PictureTypeRadios" Header="Picture type" SelectedIndex="1"
                                   SelectionChanged="PictureType_SelectionChanged"
                                   AutomationProperties.Name="Picture type"
                                   AutomationProperties.HelpText="Suggested from the image when it is imported. You can change it."
                                   AutomationProperties.AutomationId="compute.picture-type-group">
-                        <RadioButton AutomationProperties.Name="Solid shapes"
+                        <RadioButton x:Name="SolidShapesRadio" AutomationProperties.Name="Solid shapes"
                             AutomationProperties.AutomationId="compute.solid-shapes-radio">
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">

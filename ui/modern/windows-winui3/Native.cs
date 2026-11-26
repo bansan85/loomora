@@ -652,8 +652,9 @@ internal static unsafe partial class Native
         internal uint Level, CanvasW, CanvasH, Reserved;
     }
 
-    // Compile-time check of the 48-byte layout: a mismatch makes this constant divide by zero (error CS0020).
-    internal const int PathProgressSizeCheck = 1 / (sizeof(LoomoraPathProgress) == 48 ? 1 : 0);
+    // Run-time check of the 48-byte layout (sizeof of a user struct is not a C# constant, so it cannot be a const):
+    // PathComputationSession refuses to start when it differs.
+    internal static readonly int PathProgressSize = sizeof(LoomoraPathProgress);
 
     [LibraryImport(Library, EntryPoint = "loomora_path_api_version")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
@@ -703,4 +704,38 @@ internal static unsafe partial class Native
     internal static partial long PathJobResultJson(nint job, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
                                                    [MarshalAs(UnmanagedType.LPUTF8Str)] string createdAt,
                                                    byte* buffer, nuint capacity, byte* message, nuint messageCapacity);
+
+    // Estimate and validation (contracts/c-api-path.md, task T063). loomora_path_validate returns 0 when the request
+    // is valid, LOOMORA_ERR_INVALID_ITEM with "<field>: <message>" in message (capacity bytes, NUL-terminated), or
+    // LOOMORA_ERR_NO_MEMORY when the lowest level does not fit availableBytes. loomora_path_canvas_bytes returns the
+    // bytes needed at one level (0 standard, 1 high_quality, 2 low_memory), or a negative code.
+    [LibraryImport(Library, EntryPoint = "loomora_path_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PathValidate(nint project, [MarshalAs(UnmanagedType.LPUTF8Str)] string requestJson,
+                                             ulong availableBytes, byte* message, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_canvas_bytes")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathCanvasBytes(nint project, [MarshalAs(UnmanagedType.LPUTF8Str)] string requestJson,
+                                                 int level);
+
+    // Available physical memory (Services/Memory.cs, spec 006 T074, FR-013). GlobalMemoryStatusEx of kernel32 returns
+    // nonzero on success; dwLength must hold the size of MemoryStatusEx before the call.
+    [LibraryImport("kernel32.dll", EntryPoint = "GlobalMemoryStatusEx")]
+    internal static partial int GlobalMemoryStatusEx(ref MemoryStatusEx status);
+}
+
+// MEMORYSTATUSEX of winbase.h: the layout of the Windows structure (sequential, 64 bytes on every target).
+[StructLayout(LayoutKind.Sequential)]
+internal struct MemoryStatusEx
+{
+    public uint dwLength;
+    public uint dwMemoryLoad;
+    public ulong ullTotalPhys;
+    public ulong ullAvailPhys;
+    public ulong ullTotalPageFile;
+    public ulong ullAvailPageFile;
+    public ulong ullTotalVirtual;
+    public ulong ullAvailVirtual;
+    public ulong ullAvailExtendedVirtual;
 }

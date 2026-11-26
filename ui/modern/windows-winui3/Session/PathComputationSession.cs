@@ -1,0 +1,483 @@
+// The path computation of the Compute path page (spec 006, T057): one job of the backend (loomora_path_job) and its
+// lifecycle. The session calls the C API and nothing else: it passes the request and the target picture, runs the job
+// on a worker thread (loomora_path_job_advance, 50 lines per call; the progress callback runs after each line and
+// reads the stop flag), publishes the progress on the UI thread as observable properties, and saves the result: the
+// steps, the settings, the thumbnail and the result object are built by the backend, and the editor stores them
+// (loomora_editor_add_result). No stop condition, no length rounding and no JSON is computed here (constitution II,
+// CONST-2). The job is used by one thread at a time: every call on it takes _gate.
+// Source: specs/006-path-computation/contracts/ui-compute-path.md ("Session flows"), contracts/c-api-path.md, tasks.md T057.
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using Loomora.WinUI.Services;
+
+namespace Loomora.WinUI.Session;
+
+// The bytes of a result as the editor stores them, built by the worker side of Save (before the editor call).
+internal sealed record PathResultParts(string Json, Native.LoomoraStep[] Steps, byte[] Thumbnail, string Settings);
+
+internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposable
+{
+    // loomora_path_progress.phase.
+    internal const uint PhasePrepare = 0;
+    internal const uint PhaseRun = 1;
+    internal const uint PhaseFinished = 2;
+    internal const uint PhaseStopped = 3;
+
+    // A call of the API that writes into a caller buffer and returns its length (or a negative code).
+    private unsafe delegate long ByteCall(byte* buffer, nuint capacity);
+
+    // The lines of one loomora_path_job_advance call: the page is refreshed between two calls.
+    private const uint LinesPerCall = 50;
+
+    // The text of a refusal for memory (LOOMORA_ERR_NO_MEMORY), the same at create and at validate.
+    internal const string NoMemoryText = "Not enough memory for this computation";
+
+    // The one session of the application: the job of the Compute path page, at most one at a time (FR-019).
+    public static PathComputationSession Shared { get; } = new PathComputationSession();
+
+    // The memory the job may use for its canvas: the physical memory the system reports available (Services/Memory.cs, T074).
+    public static ulong AvailableBytes => Memory.AvailablePhysicalBytes();
+
+    // Guards the job handle: the worker holds it during an advance call, the preview and the save take it too.
+    private readonly object _gate = new object();
+    private readonly Native.ProgressCallback _callback;
+    private readonly nint _callbackPointer;
+
+    // The UI thread the progress is marshalled to (captured when the run starts).
+    private SynchronizationContext? _ui;
+    private nint _job;
+    private volatile bool _stopRequested;
+    private bool _running;
+    private bool _freeWhenDone;
+
+    // Completes when the run ends (after Finish); the items the run uses (FR-015).
+    private TaskCompletionSource<bool>? _ended;
+    private uint? _frame;
+    private uint? _layout;
+    private uint? _image;
+    private uint[] _spools = Array.Empty<uint>();
+
+    public PathComputationSession()
+    {
+        _callback = OnProgress;
+        _callbackPointer = Marshal.GetFunctionPointerForDelegate(_callback);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    // The progress of the job, as loomora_path_progress gives it. Changes are raised on the UI thread.
+    public uint Phase { get; private set; } = PhasePrepare;
+    public uint StopReason { get; private set; }
+    public ulong Lines { get; private set; }
+    public double LengthMm { get; private set; }
+    public double ErrorPercent { get; private set; }
+    public uint Level { get; private set; }
+    public uint CanvasWidth { get; private set; }
+    public uint CanvasHeight { get; private set; }
+
+    // The refusal or failure of the last run, for the page to show; null when there is none.
+    public string? Error { get; private set; }
+
+    public bool HasJob => _job != 0;
+    public bool IsRunning => _running;
+
+    // A job that has stopped (finished or stopped by the person) and can be saved or discarded.
+    public bool IsDone => HasJob && !_running && (Phase == PhaseFinished || Phase == PhaseStopped);
+
+    // The first refusal of loomora_path_validate for the request, the text the backend wrote ("field: rule", shown as it
+    // is, spec 006 D-UI2), or null when the request is valid. Only the project is read: nothing is saved or started.
+    internal static unsafe string? Validate(ProjectSession session, string requestJson)
+    {
+        byte[] message = new byte[1024];
+        int rc;
+        fixed (byte* buffer = message)
+            rc = Native.PathValidate(session.ReaderHandle, requestJson, AvailableBytes, buffer, (nuint)message.Length);
+        if (rc == 0)
+            return null;
+        if (rc == Native.ErrNoMemory)
+            return NoMemoryText;
+        int length = Array.IndexOf(message, (byte)0);
+        string text = Encoding.UTF8.GetString(message, 0, length < 0 ? message.Length : length);
+        return text.Length > 0 ? text : ProjectSession.CodeText(rc);
+    }
+
+    // Starts a job on the picture of the image `imageId` of the project, with the request JSON (the members of
+    // compute_path, data-model "Request"). Returns null when the run started, else the reason it did not.
+    public async Task<string?> StartAsync(ProjectSession session, string requestJson, uint imageId)
+    {
+        if (_running)
+            return "A computation is already running.";
+        if (HasJob)
+            return "Save or discard the computation first.";
+        if (Native.PathApiVersion() != 1 || Native.PathProgressSize != 48)
+            return "The path computation library does not match this interface.";
+
+        RgbaImage? target = await LoadTargetAsync(session, imageId);
+        if (target == null)
+            return "image: no picture";
+
+        RgbaImage picture = target;
+        nint reader = session.ReaderHandle;
+        ulong available = AvailableBytes;
+        (int rc, nint job) = await Task.Run(() => CreateJob(reader, requestJson, picture, available));
+        if (rc != 0)
+            return rc == Native.ErrNoMemory ? NoMemoryText : ProjectSession.CodeText(rc);
+
+        _ui = SynchronizationContext.Current;
+        _job = job;
+        _stopRequested = false;
+        _freeWhenDone = false;
+        _ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ReadUses(requestJson, imageId);
+        _running = true;
+        Error = null;
+        Phase = PhasePrepare;
+        StopReason = 0;
+        Lines = 0;
+        RaiseChanged();
+        _ = Task.Run(() => RunLoop(job));
+        return null;
+    }
+
+    // Saves the stopped or finished job as a result of the project: the steps, the settings and the thumbnail (built by the
+    // backend), the result object (name and the UTC time from the clock), then the editor stores them. The job is
+    // dropped after a successful save. Returns the editor's result; a refusal is not a change.
+    public async Task<SessionResult> SaveAsync(ProjectSession session, string name)
+    {
+        if (!IsDone)
+            return SessionResult.Fail(Native.ErrInvalid, "Run the computation first.", "The project is unchanged.");
+        string createdAt = Clock.UtcTimestamp();
+        (PathResultParts? parts, string? refusal) = await Task.Run(() => CollectResult(name, createdAt));
+        if (parts == null)
+            return SessionResult.Fail(Native.ErrInvalid, refusal ?? "Nothing to save.", "The project is unchanged.");
+
+        SessionResult saved = await session.EditAsync(editor => AddResult(editor, parts));
+        if (saved.Succeeded)
+            Discard();
+        return saved;
+    }
+
+    // The drawing of the job as RGBA8 on white, the longer side at most maxSide (loomora_path_job_preview). Null when
+    // there is no job or it cannot be drawn. Runs on a worker thread; the caller refreshes the picture.
+    public Task<RgbaImage?> PreviewAsync(uint maxSide) => Task.Run(() => ReadPreview(maxSide));
+
+    // Stop (spec 006 T069, FR-007): the run ends after the line being drawn, within one line (SC-006). The lines drawn stay:
+    // the job is stopped and can be saved. Nothing happens when no run is in progress.
+    public void Stop()
+    {
+        if (_running)
+            _stopRequested = true;
+    }
+
+    // Stops the run, waits for its last line and drops the job: nothing from it is saved (FR-015). At once when no run is
+    // in progress.
+    public async Task StopAndDiscardAsync()
+    {
+        Task? ended = _running ? _ended?.Task : null;
+        Stop();
+        if (ended != null)
+            await ended;
+        Discard();
+    }
+
+    // True while a run is in progress and it uses the item (kind, id): its support, its nail layout, its image or one of
+    // its spools. The removal of such an item asks first (FR-015).
+    public bool Uses(int kind, uint id)
+    {
+        if (!_running)
+            return false;
+        switch (kind)
+        {
+            case Native.KindFrame:
+                return _frame == id;
+            case Native.KindLayout:
+                return _layout == id;
+            case Native.KindImage:
+                return _image == id;
+            case Native.KindSpool:
+                return Array.IndexOf(_spools, id) >= 0;
+            default:
+                return false;
+        }
+    }
+
+    // The items the run uses, read from its request (the support, the nail layout and the spools) and the target image.
+    private void ReadUses(string requestJson, uint image)
+    {
+        var spools = new List<uint>();
+        _frame = null;
+        _layout = null;
+        if (JsonNode.Parse(requestJson) is JsonObject request)
+        {
+            _frame = Member(request, "frame");
+            _layout = Member(request, "layout");
+            if (request["spools"] is JsonArray array)
+                foreach (JsonNode? spool in array)
+                    if (spool is JsonValue value && value.TryGetValue(out uint id))
+                        spools.Add(id);
+        }
+        _image = image;
+        _spools = spools.ToArray();
+    }
+
+    private static uint? Member(JsonObject obj, string member) =>
+        obj[member] is JsonValue value && value.TryGetValue(out uint id) ? id : null;
+
+    // Drops the job: a stopped or finished job at once, a running one after its last line (the worker frees it).
+    public void Discard()
+    {
+        if (_running)
+        {
+            _stopRequested = true;
+            _freeWhenDone = true;
+            return;
+        }
+        FreeNow();
+    }
+
+    public void Dispose() => Discard();
+
+    // The worker: advances the job by LinesPerCall lines per call until it finishes, stops or fails. Each call's progress
+    // is marshalled to the UI thread.
+    private void RunLoop(nint job)
+    {
+        int rc = 0;
+        try
+        {
+            while (true)
+            {
+                Native.LoomoraPathProgress progress;
+                lock (_gate)
+                {
+                    rc = Native.PathJobAdvance(job, LinesPerCall, _callbackPointer, 0);
+                    progress = ReadProgress(job);
+                }
+                Post(() => Apply(progress));
+                if (rc != 0 || progress.Phase == PhaseFinished || progress.Phase == PhaseStopped)
+                    break;
+            }
+        }
+        catch (Exception)
+        {
+            rc = Native.ErrInternal;
+        }
+        int result = rc;
+        Post(() => Finish(result));
+    }
+
+    // The progress callback of loomora_path_job_advance (after each line, on the worker thread): non-zero stops the run.
+    private int OnProgress(nint user, ulong done, ulong total) => _stopRequested ? 1 : 0;
+
+    private void Finish(int rc)
+    {
+        _running = false;
+        _ended?.TrySetResult(true);
+        if (rc == Native.ErrNoMemory)
+            Error = NoMemoryText;
+        else if (rc != 0 && rc != Native.ErrCancelled)
+            Error = ProjectSession.CodeText(rc);
+        if (_freeWhenDone)
+        {
+            FreeNow();
+            return;
+        }
+        RaiseChanged();
+    }
+
+    private void Apply(Native.LoomoraPathProgress progress)
+    {
+        Phase = progress.Phase;
+        StopReason = progress.StopReason;
+        Lines = progress.Lines;
+        LengthMm = progress.LengthMm;
+        ErrorPercent = progress.ErrorPercent;
+        Level = progress.Level;
+        CanvasWidth = progress.CanvasW;
+        CanvasHeight = progress.CanvasH;
+        RaiseChanged();
+    }
+
+    private void FreeNow()
+    {
+        lock (_gate)
+        {
+            if (_job != 0)
+            {
+                Native.PathJobFree(_job);
+                _job = 0;
+            }
+        }
+        Phase = PhasePrepare;
+        StopReason = 0;
+        Lines = 0;
+        LengthMm = 0;
+        ErrorPercent = 0;
+        Level = 0;
+        CanvasWidth = 0;
+        CanvasHeight = 0;
+        Error = null;
+        _freeWhenDone = false;
+        RaiseChanged();
+    }
+
+    private void Post(Action action)
+    {
+        if (_ui != null)
+            _ui.Post(_ => action(), null);
+        else
+            action();
+    }
+
+    private void RaiseChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
+
+    private unsafe (PathResultParts? Parts, string? Refusal) CollectResult(string name, string createdAt)
+    {
+        lock (_gate)
+        {
+            if (!IsDone)
+                return (null, "Run the computation first.");
+            long count = Native.PathJobStepCount(_job);
+            if (count <= 0)
+                return (null, "Nothing to save: no line was drawn.");
+
+            var steps = new Native.LoomoraStep[count];
+            long read;
+            fixed (Native.LoomoraStep* output = steps)
+                read = Native.PathJobReadSteps(_job, 0, (nuint)count, output);
+            if (read != count)
+                return (null, "The steps could not be read: " + ProjectSession.CodeText((int)read));
+
+            string? settings = ReadText((buffer, capacity) => Native.PathJobSettings(_job, buffer, capacity));
+            if (settings == null)
+                return (null, "The settings could not be read.");
+
+            byte[]? thumbnail = ReadBytes((buffer, capacity) => Native.PathJobThumbnailPng(_job, buffer, capacity));
+            if (thumbnail == null)
+                return (null, "The thumbnail could not be drawn: the drawing is too large to save.");
+
+            byte[] message = new byte[512];
+            long needed;
+            fixed (byte* text = message)
+                needed = Native.PathJobResultJson(_job, name, createdAt, null, (nuint)0, text, (nuint)message.Length);
+            if (needed < 0)
+                return (null, Text(message).Length > 0 ? Text(message) : ProjectSession.CodeText((int)needed));
+            string? json = ReadText((buffer, capacity) => Native.PathJobResultJson(_job, name, createdAt, buffer, capacity, null, (nuint)0));
+            if (json == null)
+                return (null, "The result could not be built.");
+
+            return (new PathResultParts(json, steps, thumbnail, settings), null);
+        }
+    }
+
+    private static unsafe int AddResult(nint editor, PathResultParts parts)
+    {
+        fixed (Native.LoomoraStep* steps = parts.Steps)
+        fixed (byte* thumbnail = parts.Thumbnail)
+        {
+            return Native.EditorAddResult(editor, parts.Json, steps, (nuint)parts.Steps.Length, thumbnail,
+                                          (nuint)parts.Thumbnail.Length, parts.Settings, out _);
+        }
+    }
+
+    private unsafe RgbaImage? ReadPreview(uint maxSide)
+    {
+        lock (_gate)
+        {
+            if (_job == 0)
+                return null;
+            uint width;
+            uint height;
+            long needed = Native.PathJobPreview(_job, maxSide, null, 0, &width, &height);
+            if (needed <= 0)
+                return null;
+            byte[] pixels = new byte[needed];
+            long written;
+            fixed (byte* buffer = pixels)
+                written = Native.PathJobPreview(_job, maxSide, buffer, (nuint)pixels.Length, &width, &height);
+            if (written != needed)
+                return null;
+            return new RgbaImage(pixels, (int)width, (int)height);
+        }
+    }
+
+    // Creates the job on the target (copied by the backend). The request and the target are passed as they are.
+    private static unsafe (int Rc, nint Job) CreateJob(nint reader, string requestJson, RgbaImage target, ulong available)
+    {
+        nint job;
+        int rc;
+        fixed (byte* pixels = target.Pixels)
+            rc = Native.PathJobCreate(reader, requestJson, pixels, (uint)target.Width, (uint)target.Height, available,
+                                      out job);
+        return (rc, job);
+    }
+
+    // The target of the image: the entry "target" of its item in the saved file, decoded to RGBA8 by the UI (research D11).
+    private static async Task<RgbaImage?> LoadTargetAsync(ProjectSession session, uint imageId)
+    {
+        nint reader = session.ReaderHandle;
+        byte[]? item = LayoutBackend.ReaderItem(reader, Native.KindImage, imageId);
+        if (item == null || !(JsonNode.Parse(Encoding.UTF8.GetString(item)) is JsonObject image))
+            return null;
+        string? entry = (image["target"] as JsonObject)?["entry"]?.GetValue<string>();
+        if (entry == null)
+            return null;
+        byte[]? bytes = ExtensionBackend.ReadEntry(reader, entry);
+        if (bytes == null)
+            return null;
+        DecodedPicture picture = await Pictures.DecodeAsync(bytes, "The image");
+        return picture.Image;
+    }
+
+    private static unsafe Native.LoomoraPathProgress ReadProgress(nint job)
+    {
+        Native.LoomoraPathProgress progress;
+        Native.PathJobProgress(job, &progress);
+        return progress;
+    }
+
+    // The two-call convention of the API: the length first (a null buffer), then the bytes. Null when the length is
+    // negative or the second call does not give the same length.
+    private static unsafe byte[]? ReadBytes(ByteCall call)
+    {
+        long needed = call(null, (nuint)0);
+        if (needed < 0)
+            return null;
+        byte[] bytes = new byte[needed];
+        long written;
+        fixed (byte* pointer = bytes)
+            written = call(pointer, (nuint)bytes.Length);
+        return written == needed ? bytes : null;
+    }
+
+    // A text of the API: its UTF-8 bytes without the NUL terminator, or null.
+    private static string? ReadText(ByteCall call)
+    {
+        byte[]? bytes = ReadBytes(call);
+        return bytes == null ? null : Encoding.UTF8.GetString(bytes);
+    }
+
+    // The first nail of a layout of the project, read from the saved file (the default start nail, FR-004); null when the
+    // layout is not in the saved file or has no nail.
+    public static unsafe uint? FirstNail(ProjectSession session, uint layout)
+    {
+        nint reader = session.ReaderHandle;
+        if (reader == 0)
+            return null;
+        Native.LoomoraNail nail;
+        long read = Native.LayoutReadNails(reader, layout, 0, (nuint)1, &nail);
+        return read == 1 ? nail.Id : null;
+    }
+
+    // The text of a NUL-terminated UTF-8 buffer.
+    private static string Text(byte[] buffer)
+    {
+        int end = Array.IndexOf(buffer, (byte)0);
+        return Encoding.UTF8.GetString(buffer, 0, end < 0 ? buffer.Length : end);
+    }
+}

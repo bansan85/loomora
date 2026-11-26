@@ -121,6 +121,9 @@ internal sealed unsafe class NailSet : IDisposable
     // counted: it is set through its own call, which never has dependents).
     internal bool NailsChanged { get; private set; }
 
+    // True when a nail was removed since the set was read or committed: the removal of a nail a run uses asks first (FR-015).
+    internal bool NailRemoved { get; private set; }
+
     internal int Count
     {
         get
@@ -222,6 +225,7 @@ internal sealed unsafe class NailSet : IDisposable
                 copy.labels[pair.Key] = pair.Value;
             copy.baseLabels = new Dictionary<uint, string>(baseLabels);
             copy.NailsChanged = NailsChanged;
+            copy.NailRemoved = NailRemoved;
             return copy;
         }
     }
@@ -323,6 +327,7 @@ internal sealed unsafe class NailSet : IDisposable
             count--;
             labels.Remove(row.Id);
             NailsChanged = true;
+            NailRemoved = true;
         }
         Edited?.Invoke(this, EventArgs.Empty);
         return true;
@@ -380,6 +385,7 @@ internal sealed unsafe class NailSet : IDisposable
         {
             baseLabels = new Dictionary<uint, string>(labels);
             NailsChanged = false;
+            NailRemoved = false;
         }
     }
 
