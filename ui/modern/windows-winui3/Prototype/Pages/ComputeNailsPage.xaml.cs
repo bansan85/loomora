@@ -3,10 +3,14 @@
 // compute.json (compute_nails, ADR 0025, 0026, 0028 and 0033: the target zones, the computed name, the number of nails
 // and the seed too) through Session/JobsEntry.cs, so that they survive a save and a restart. "Generate nails" is enabled
 // by the backend's check of the parameters (loomora_placement_check, Session/PlacementCheck.cs): the page holds no rule.
-// A light project is read-only (Session/ReadOnly.cs).
+// A light project is read-only (Session/ReadOnly.cs). "Generate nails" runs the placement (Session/PlacementRun.cs) on a
+// worker thread and writes the layout it computed (contracts/ui-generate-nails.md, "Running").
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -39,6 +43,9 @@ public sealed partial class ComputeNailsPage : Page
 
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string Unchanged = "The project is unchanged.";
+    private const string MeshTargetsReason = "The mesh is an inner structure: Outer edge and Inner edges are off, and Interior is on.";
+    private const string StopText = "Stop";
+    private const string GenerateText = "Generate nails";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -60,6 +67,13 @@ public sealed partial class ComputeNailsPage : Page
     // an answer that arrives after a newer check is dropped.
     private Control? _marked;
     private int _checkTicket;
+
+    // The run of Generate nails in progress (null when none). Its cancellation is what the same button requests while it
+    // runs. While it runs the editing controls are disabled: the run reads the editor on its worker thread.
+    private CancellationTokenSource? _run;
+
+    // The outcome of the last run (the report, the stop text or the refusal), shown in the status text until the next run.
+    private string _runText = string.Empty;
 
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
@@ -198,6 +212,7 @@ public sealed partial class ComputeNailsPage : Page
     private void ApplyState()
     {
         string? blocked = Session.HasProject ? null : NoProjectReason;
+        bool running = _run != null;
         foreach (Control control in EditingControls())
         {
             string help = _helps.TryGetValue(control, out string? known) ? known : string.Empty;
@@ -206,6 +221,11 @@ public sealed partial class ComputeNailsPage : Page
                 control.IsEnabled = false;
                 AutomationProperties.SetHelpText(control, blocked);
             }
+            else if (running)
+            {
+                // The run holds the editor on its worker thread: no parameter changes until it ends.
+                control.IsEnabled = false;
+            }
             else
             {
                 ReadOnly.Apply(control, Session, help);
@@ -213,27 +233,48 @@ public sealed partial class ComputeNailsPage : Page
         }
         InteriorCheck.IsEnabled = InteriorCheck.IsEnabled && (PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex);
 
-        var lines = new List<string>();
+        // The mesh has its own target zones: the two contour targets are disabled, with the reason as their help text.
+        bool mesh = PlacementRadios.SelectedIndex == MeshIndex;
+        OuterCheck.IsEnabled = OuterCheck.IsEnabled && !mesh;
+        InnerCheck.IsEnabled = InnerCheck.IsEnabled && !mesh;
+        if (mesh && blocked == null && ReadOnly.Reason(Session) == null)
+        {
+            AutomationProperties.SetHelpText(OuterCheck, MeshTargetsReason);
+            AutomationProperties.SetHelpText(InnerCheck, MeshTargetsReason);
+        }
+
+        ShowStatus();
+        CheckPlacement();
+    }
+
+    // The status text: the outcome of the last run first, then why the parameters cannot be saved yet (if they cannot).
+    private void ShowStatus()
+    {
+        string? blocked = Session.HasProject ? null : NoProjectReason;
+        var reasons = new List<string>();
         if (blocked != null)
         {
-            lines.Add(blocked);
+            reasons.Add(blocked);
         }
         else
         {
             if (SupportBox.Items.Count == 0)
-                lines.Add("The project has no support yet. Add one on the Supports page.");
+                reasons.Add("The project has no support yet. Add one on the Supports page.");
             else if (NailLayoutBox.Items.Count == 0)
-                lines.Add("This support has no nail layout yet. Add one on the Nail layouts page.");
+                reasons.Add("This support has no nail layout yet. Add one on the Nail layouts page.");
             if (ImageBox.Items.Count == 0)
-                lines.Add("The project has no image yet. Add one on the Images page.");
+                reasons.Add("The project has no image yet. Add one on the Images page.");
             if (ReadOnly.Reason(Session) is string reason)
-                lines.Add(reason);
-            else if (lines.Count > 0)
-                lines.Add("Choose a support, a nail layout and an image to save these parameters in the project.");
+                reasons.Add(reason);
+            else if (reasons.Count > 0)
+                reasons.Add("Choose a support, a nail layout and an image to save these parameters in the project.");
         }
+        var lines = new List<string>();
+        if (_runText.Length > 0)
+            lines.Add(_runText);
+        lines.AddRange(reasons);
         StatusText.Text = string.Join(" ", lines);
         StatusText.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        CheckPlacement();
     }
 
     // ---- the controls ----
@@ -315,6 +356,17 @@ public sealed partial class ComputeNailsPage : Page
         InteriorCheck.IsEnabled = Session.HasProject && !Session.IsReadOnly && interior;
         if (!interior)
             InteriorCheck.IsChecked = false;
+
+        // The mesh is an inner structure: it needs Interior checked and both contour targets off (data-model.md, section 1).
+        // The values are set here so that the check and the save see the targets the placement uses.
+        bool mesh = placement == MeshIndex;
+        if (mesh)
+        {
+            OuterCheck.IsChecked = false;
+            InnerCheck.IsChecked = false;
+            InteriorCheck.IsChecked = true;
+        }
+        MeshTargetsText.Visibility = VisibilityOf(mesh);
     }
 
     private static Visibility VisibilityOf(bool shown)
@@ -347,18 +399,26 @@ public sealed partial class ComputeNailsPage : Page
 
     private async void Save()
     {
+        await SaveParametersAsync();
+    }
+
+    // Writes the parameters to the project (compute_nails, through the editor). True when they are stored; false when
+    // nothing could be written (a read-only project, no image yet) or the backend refused them, in which case the reason
+    // is shown.
+    private async Task<bool> SaveParametersAsync()
+    {
         if (_loading || !Session.HasProject || Session.IsReadOnly)
-            return;
+            return false;
         if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout
             || ImageBox.SelectedItem is not ImageItem image)
-            return;
+            return false;
 
         (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(
             Session, CurrentParameters(frame.Id, layout.Id, image.Id));
         if (result.Succeeded || result.Cancelled)
         {
             ProblemText.Visibility = Visibility.Collapsed;
-            return;
+            return result.Succeeded;
         }
         // The backend refused the value and named its field: nothing is saved.
         string reason = refused ?? result.Reason;
@@ -366,6 +426,7 @@ public sealed partial class ComputeNailsPage : Page
         ProblemText.Visibility = Visibility.Visible;
         Notice.Error("Save the nail parameters", reason, result.Unchanged.Length > 0 ? result.Unchanged : Unchanged,
                      "Change the value, then try again.");
+        return false;
     }
 
     // ---- Generate nails ----
@@ -376,6 +437,10 @@ public sealed partial class ComputeNailsPage : Page
     // disabled there, with the reason of the project.
     private async void CheckPlacement()
     {
+        // While a run holds the editor, or another operation does, the check is not asked: the state is asked again when
+        // the run or the operation ends (the project's change event).
+        if (_run != null || Session.IsBusy)
+            return;
         int ticket = ++_checkTicket;
         if (!Session.HasProject)
         {
@@ -397,7 +462,7 @@ public sealed partial class ComputeNailsPage : Page
                                                           (ImageBox.SelectedItem as ImageItem)?.Id ?? 0);
         LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
         SessionResult ensured = await Session.EnsureEditorAsync();
-        if (ticket != _checkTicket)
+        if (ticket != _checkTicket || _run != null)
             return;
         if (!ensured.Succeeded)
         {
@@ -418,6 +483,12 @@ public sealed partial class ComputeNailsPage : Page
         AutomationProperties.SetHelpText(GenerateButton, message);
         GenerateReasonText.Text = message;
         GenerateReasonText.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        Mark(field);
+    }
+
+    // Marks the control named by a refused field of compute_nails (the mark of the previous one is removed); "" removes it.
+    private void Mark(string field)
+    {
         if (_marked != null)
         {
             _marked.ClearValue(Control.BorderBrushProperty);
@@ -453,6 +524,147 @@ public sealed partial class ComputeNailsPage : Page
         "computed_name" => ComputedNailsBox,
         _ => null,
     };
+
+    // ---- Generate nails: the run (contracts/ui-generate-nails.md, "Running") ----
+
+    // The one button starts the run and, while it runs, stops it.
+    private async void GenerateButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_run != null)
+        {
+            _run.Cancel();
+            return;
+        }
+        await GenerateAsync();
+    }
+
+    // Saves the parameters, builds the placement input from the controls, the support and the layout, runs it on a worker
+    // thread, then writes the layout or shows why none was written. The page holds no rule: the backend refuses what it
+    // refuses (its field is shown, and its check gives the message).
+    private async Task GenerateAsync()
+    {
+        if (_run != null || !Session.HasProject || Session.IsReadOnly)
+            return;
+        if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout)
+            return;
+
+        // The run is marked before its first await, so that a second press cannot start another one.
+        using var source = new CancellationTokenSource();
+        _run = source;
+        ShowRunning(true);
+        try
+        {
+            // The parameters are written to the project before each run (decision D9), when the project has a picture: the
+            // picture is their image member. Without one only outline can run (its picture is optional, ADR 0033), and the
+            // run then uses the parameters of the page, which are not written.
+            ImageItem? image = ImageBox.SelectedItem as ImageItem;
+            if (image != null && !await SaveParametersAsync())
+                return;
+            ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image?.Id ?? 0);
+            LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
+            string json = JobsEntry.PlacementJson(parameters, nailParams, image != null);
+            (double width, double height) = PlacementGeometry.BoxOf(frame);
+            var request = new PlacementRequest(json, width, height, frame.Outline,
+                                               PlacementGeometry.ExclusionsOf(frame.Json));
+
+            PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, ShowRunProgress, source.Token);
+            if (outcome.Succeeded)
+            {
+                await CreateLayoutAsync(frame, parameters, nailParams, outcome);
+            }
+            else if (outcome.Code == Native.ErrCancelled)
+            {
+                ShowRunText("Stopped. No nails were created.");
+            }
+            else if (outcome.Code == Native.ErrInvalidItem)
+            {
+                // The backend named the refused member. Its check of the same parameters gives the message.
+                PlacementAnswer answer = PlacementBackend.Check(Session.EditorHandle, json, image != null);
+                ShowRunText(answer.Passed
+                    ? "No nails were created: the computation refused \"" + outcome.Field + "\"."
+                    : answer.Message);
+                Mark(outcome.Field);
+            }
+            else
+            {
+                ShowRunText(outcome.Reason.Length > 0 ? outcome.Reason : ProjectSession.CodeText(outcome.Code));
+            }
+        }
+        finally
+        {
+            _run = null;
+            ShowRunning(false);
+        }
+    }
+
+    // Writes the nails the run computed as a new layout of the support, named computed_name; the editor writes the
+    // layouts entry of compute.json with the minimum distance and the nail diameter of the chosen layout (LayoutStore.SaveAsync).
+    // Then the report of the run is shown (FR-015).
+    private async Task CreateLayoutAsync(FrameInfo frame, ComputeNailsParams parameters, LayoutParams nailParams,
+                                         PlacementRunOutcome outcome)
+    {
+        using NailSet nails = outcome.Nails!;
+        SessionResult added = await new LayoutStore(Session).SaveAsync(XamlRoot, new LayoutEdit(null, frame.Id,
+            parameters.ComputedName, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm));
+        if (!added.Succeeded)
+        {
+            ShowRunText((added.Reason + " " + added.Unchanged).Trim());
+            return;
+        }
+        ReloadLayouts();
+        ShowRunText(outcome.Report!.Text(parameters.ComputedName));
+    }
+
+    // The state of the page during a run: the button reads Stop, the progress shows, the editing controls are disabled.
+    // When the run ends, the check decides the button again.
+    private void ShowRunning(bool running)
+    {
+        GenerateButton.Content = running ? StopText : GenerateText;
+        AutomationProperties.SetName(GenerateButton, running ? StopText : GenerateText);
+        GenerateButton.IsEnabled = running;
+        RunPanel.Visibility = VisibilityOf(running);
+        RunProgress.Value = 0;
+        RunProgressText.Text = string.Empty;
+        if (running)
+            ShowRunText(string.Empty);
+        ApplyState();
+    }
+
+    // The progress of the run: done of requested (the session posts it on the UI context).
+    private void ShowRunProgress(ulong done, ulong total)
+    {
+        if (_run == null)
+            return;
+        RunProgress.Maximum = Math.Max(1, (double)total);
+        RunProgress.Value = done;
+        RunProgressText.Text = done.ToString(CultureInfo.InvariantCulture) + " of " +
+                               total.ToString(CultureInfo.InvariantCulture) + " nails placed";
+    }
+
+    // The outcome of the last run: the report, the stop text or the refusal. It is shown in the status text (nails.status-text).
+    private void ShowRunText(string text)
+    {
+        _runText = text;
+        ShowStatus();
+    }
+
+    // Reads the nail layouts of the project again, so that a layout the run created is listed. The chosen one is kept.
+    private void ReloadLayouts()
+    {
+        var store = new LayoutStore(Session);
+        IReadOnlyList<FrameInfo> all = store.Frames();
+        _layouts = store.Layouts(all).Where(layout => !layout.Is3D).ToList();
+        uint? keep = (NailLayoutBox.SelectedItem as LayoutInfo)?.Id;
+        _loading = true;
+        try
+        {
+            FillLayouts(keep);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
 
     // ---- the number of nails (compute_nails.count, saved with the other parameters) ----
 

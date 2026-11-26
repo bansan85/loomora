@@ -1,0 +1,240 @@
+// The computation of the nails (loomora_placement_run, contracts/c-api-placement.md "Run", spec 005 T041 and T042). The
+// page gives the parameters, the box and the outline of the support and its exclusion polygons (the polylines the frame
+// stores, in mm from the centre); the backend checks them, computes the nails and reports. This file only marshals the
+// call and reads its answer: no rule of placement is written here (principle II). The run is blocking and is called on a
+// worker thread by ProjectSession.RunPlacementAsync, with the progress bridge of the session.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace Loomora.WinUI.Session;
+
+// What a run is given: the JSON of the parameters (JobsEntry.PlacementJson: the compute_nails block with the minimum
+// distance and the nail diameter of the chosen layout), the box of the support in mm, its outline and its exclusion
+// polygons, as x, y pairs.
+internal sealed record PlacementRequest(string ParamsJson, double WidthMm, double HeightMm, double[] Outline,
+                                        IReadOnlyList<double[]> Exclusions);
+
+// The report of a run (data-model.md, section 4): the nails requested, the nails placed and the first cause of a
+// shortfall (`none` when every nail was placed).
+internal sealed record PlacementReport(long Requested, long Placed, string Reason)
+{
+    // The text of FR-015 (contracts/ui-generate-nails.md): every nail placed, or how many were and why not.
+    public string Text(string name) => Placed == Requested
+        ? Placed.ToString(CultureInfo.InvariantCulture) + " nails created in \"" + name + "\"."
+        : Placed.ToString(CultureInfo.InvariantCulture) + " of " + Requested.ToString(CultureInfo.InvariantCulture) +
+          " nails created: " + ReasonText(Reason) + ".";
+
+    // The reason texts of contracts/ui-generate-nails.md.
+    internal static string ReasonText(string reason) => reason switch
+    {
+        "no_room" => "there is no room left at the minimum distance",
+        "min_distance" => "some nails would have been closer than the minimum distance",
+        "no_edge" => "the picture has no edge in the chosen zones",
+        "no_detail" => "the picture has no detail, the nails are spread evenly",
+        "no_zone" => "the chosen zones are empty",
+        _ => "the computation stopped before every nail was placed",
+    };
+}
+
+// The outcome of a run. Succeeded: Nails holds the placed nails (the caller disposes them) and Report the report.
+// Otherwise Code is the status; Field is the JSON name the backend refused (LOOMORA_ERR_INVALID_ITEM) and Reason a text
+// the backend did not give (a refusal by the session, for example).
+internal sealed record PlacementRunOutcome(int Code, string Field, string Reason, NailSet? Nails, PlacementReport? Report)
+{
+    public bool Succeeded => Code == 0 && Nails != null && Report != null;
+}
+
+// The geometry of a support for a run, read from the frame the session holds.
+internal static class PlacementGeometry
+{
+    // The box of the support in mm: its dimensions, else the extent of its outline.
+    internal static (double Width, double Height) BoxOf(FrameInfo frame)
+    {
+        if (frame.WidthMm > 0 && frame.HeightMm > 0)
+            return (frame.WidthMm, frame.HeightMm);
+        return (Extent(frame.Outline, 0), Extent(frame.Outline, 1));
+    }
+
+    // The exclusion polygons of a frame (the polyline of each exclusion, as stored), as x, y pairs in mm from the centre.
+    internal static IReadOnlyList<double[]> ExclusionsOf(string frameJson)
+    {
+        var polygons = new List<double[]>();
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(frameJson);
+            if (!document.RootElement.TryGetProperty("exclusions", out JsonElement exclusions) ||
+                exclusions.ValueKind != JsonValueKind.Array)
+                return polygons;
+            foreach (JsonElement zone in exclusions.EnumerateArray())
+            {
+                if (zone.ValueKind != JsonValueKind.Object ||
+                    !zone.TryGetProperty("polyline", out JsonElement polyline) || polyline.ValueKind != JsonValueKind.Array)
+                    continue;
+                var flat = new List<double>();
+                bool whole = true;
+                foreach (JsonElement point in polyline.EnumerateArray())
+                {
+                    if (point.ValueKind == JsonValueKind.Array && point.GetArrayLength() == 2 &&
+                        point[0].TryGetDouble(out double x) && point[1].TryGetDouble(out double y))
+                    {
+                        flat.Add(x);
+                        flat.Add(y);
+                    }
+                    else
+                    {
+                        whole = false;
+                    }
+                }
+                if (whole && flat.Count >= 6)
+                    polygons.Add(flat.ToArray());
+            }
+        }
+        catch (JsonException)
+        {
+            // an unreadable frame gives no exclusion: the backend checks the outline it is given
+        }
+        return polygons;
+    }
+
+    private static double Extent(double[] outline, int axis)
+    {
+        if (outline.Length < 2)
+            return 0;
+        double min = double.MaxValue;
+        double max = double.MinValue;
+        for (int i = axis; i < outline.Length; i += 2)
+        {
+            min = Math.Min(min, outline[i]);
+            max = Math.Max(max, outline[i]);
+        }
+        return max - min;
+    }
+}
+
+// The calls into Native.cs of a run: unsafe code kept out of the async methods of the session. Every method here is plain
+// and synchronous, and runs on the worker thread.
+internal static unsafe class PlacementRunBackend
+{
+    private const int FieldCapacity = 128;
+
+    // Runs the placement on `editor`, then reads the nails and the report and frees the handle. The arrays of the input
+    // are pinned for the call only.
+    internal static PlacementRunOutcome Run(nint editor, PlacementRequest request, ProjectBackend.Bridge bridge)
+    {
+        // The parameters are UTF-8 and NUL-terminated.
+        byte[] parameters = Encoding.UTF8.GetBytes(request.ParamsJson + "\0");
+        Native.LoomoraPoint[] outline = Points(request.Outline);
+        var zones = new List<Native.LoomoraPoint>();
+        var counts = new nuint[request.Exclusions.Count];
+        for (int i = 0; i < counts.Length; i++)
+        {
+            counts[i] = (nuint)(request.Exclusions[i].Length / 2);
+            zones.AddRange(Points(request.Exclusions[i]));
+        }
+        Native.LoomoraPoint[] exclusions = zones.ToArray();
+        byte* field = stackalloc byte[FieldCapacity];
+
+        int code;
+        nint handle = 0;
+        fixed (byte* paramsPointer = parameters)
+        fixed (Native.LoomoraPoint* outlinePointer = outline)
+        fixed (Native.LoomoraPoint* exclusionPointer = exclusions)
+        fixed (nuint* countPointer = counts)
+        {
+            var input = new Native.LoomoraPlacementInput
+            {
+                ParamsJson = paramsPointer,
+                WidthMm = request.WidthMm,
+                HeightMm = request.HeightMm,
+                Outline = outlinePointer,
+                OutlineCount = (nuint)outline.Length,
+                Exclusions = exclusionPointer,
+                ExclusionCounts = countPointer,
+                ExclusionTotal = (nuint)counts.Length,
+                Gray = null,
+                GrayWidth = 0,
+                GrayHeight = 0,
+            };
+            code = Native.PlacementRun(editor, &input, bridge.Pointer, 0, out handle, field, (nuint)FieldCapacity);
+            bridge.KeepAlive();
+        }
+
+        if (code != 0)
+        {
+            string refused = code == Native.ErrInvalidItem ? Decode(field, FieldCapacity) : string.Empty;
+            return new PlacementRunOutcome(code, refused, string.Empty, null, null);
+        }
+        try
+        {
+            NailSet? nails = NailSet.FromPlacement(handle);
+            PlacementReport? report = ParseReport(ReportText(handle));
+            if (nails == null || report == null)
+            {
+                nails?.Dispose();
+                return new PlacementRunOutcome(Native.ErrInternal, string.Empty, string.Empty, null, null);
+            }
+            return new PlacementRunOutcome(0, string.Empty, string.Empty, nails, report);
+        }
+        finally
+        {
+            Native.PlacementFree(handle);
+        }
+    }
+
+    // The flat x, y pairs as loomora_point records.
+    private static Native.LoomoraPoint[] Points(double[] flat)
+    {
+        var points = new Native.LoomoraPoint[flat.Length / 2];
+        for (int i = 0; i < points.Length; i++)
+            points[i] = new Native.LoomoraPoint { X = flat[2 * i], Y = flat[2 * i + 1] };
+        return points;
+    }
+
+    // The JSON report of the run (loomora_placement_report: its length first, then the bytes).
+    private static string? ReportText(nint handle)
+    {
+        long needed = Native.PlacementReport(handle, null, 0);
+        if (needed <= 0)
+            return null;
+        var buffer = new byte[needed];
+        fixed (byte* pointer = buffer)
+        {
+            if (Native.PlacementReport(handle, pointer, (nuint)buffer.Length) != needed)
+                return null;
+        }
+        return Encoding.UTF8.GetString(buffer);
+    }
+
+    private static PlacementReport? ParseReport(string? json)
+    {
+        if (json == null)
+            return null;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object ||
+                !root.TryGetProperty("requested", out JsonElement requested) || !requested.TryGetInt64(out long asked) ||
+                !root.TryGetProperty("placed", out JsonElement placed) || !placed.TryGetInt64(out long made) ||
+                !root.TryGetProperty("reason", out JsonElement reason) || reason.ValueKind != JsonValueKind.String)
+                return null;
+            return new PlacementReport(asked, made, reason.GetString() ?? "none");
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    // The NUL-terminated UTF-8 text of a buffer of `capacity` bytes.
+    private static string Decode(byte* buffer, int capacity)
+    {
+        int length = 0;
+        while (length < capacity && buffer[length] != 0)
+            length++;
+        return Encoding.UTF8.GetString(buffer, length);
+    }
+}
