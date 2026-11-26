@@ -59,7 +59,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
-                <TextBlock Text="A job uses the inputs of the project: an image and a nail layout, with the spools. It generates the string path. Computing is not available in this version."
+                <TextBlock Text="A job uses the inputs of the project: an image, a support, a nail layout and the spools. It generates the string path. Start computation runs it, and Save computation keeps the result in the project."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 

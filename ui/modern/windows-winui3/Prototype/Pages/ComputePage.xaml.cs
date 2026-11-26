@@ -529,7 +529,7 @@ public sealed partial class ComputePage : Page
         MetaheuristicParams.Visibility = Show(algorithm == 2);
     }
 
-    // The engine is chosen and saved; no computation runs in this version, so the line says what is chosen.
+    // The engine is chosen and saved; the line says what is chosen and where the computation runs.
     private void EngineBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateEngine();
@@ -546,7 +546,7 @@ public sealed partial class ComputePage : Page
             2 => "GPU",
             _ => "Automatic",
         };
-        EngineText.Text = "Engine chosen: " + chosen + ". No computation runs in this version.";
+        EngineText.Text = "Engine chosen: " + chosen + ". The computation runs on the processor.";
     }
 
     private void SavedChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
