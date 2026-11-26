@@ -67,7 +67,8 @@ std::int64_t grown_spacing_um(std::int64_t spacing_um);
 
 // The nodes of the mesh placement of a run after the count cap (T063 and T064): the nodes of the mesh method
 // (params.mesh_method) at the spacing, which grows by grown_spacing_um while there are more nodes than the
-// requested count. The Delaunay mode sizes its triangles by the density field at 100 % (research R8).
+// requested count. The Delaunay mode sizes its triangles, and the radii of its initial points, by
+// the density field at 100 % (research R8, rule R7).
 struct MeshPlacement {
     bool cancelled;                 // attempt() asked to stop; no node is returned
     std::int64_t spacing_um;        // the effective spacing, in micrometres

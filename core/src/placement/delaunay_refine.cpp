@@ -485,7 +485,9 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
         holes.push_back(h);
     }
 
-    // The initial points: a Poisson disk at the constant radius s, outside the zones and away from the edges.
+    // The initial points: a Poisson disk outside the zones and away from the edges, at the variable
+    // radius of rule R7 (poisson_disk with the density field at 100 %). Without a field, the 1 by 1
+    // field of rho 1 gives the constant radius s and the uniform sampling of the frame.
     std::vector<PointUm> initial;
     std::vector<std::size_t> near;
     DensityHooks hooks;
@@ -502,8 +504,9 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     hooks.add = [&](const PointUm &p) { initial.push_back(p); };
     hooks.attempt = []() -> bool { return true; };
     const DensityField unit = {1, 1, std::vector<double>(1, 1.0), false};
-    poisson_disk(unit, in.frame, s_um, static_cast<std::uint32_t>(kMaxDelaunayCells), PoissonRadius::kConstant, prng,
-                 hooks);
+    const DensityField &density_grid = in.density != NULL ? *in.density : unit;
+    poisson_disk(density_grid, in.frame, s_um, static_cast<std::uint32_t>(kMaxDelaunayCells),
+                 PoissonRadius::kVariable, prng, hooks);
 
     // The size of the mesh on the initial points is at least the spacing (C5).
     for (std::size_t i = 0; i < initial.size(); ++i) {
