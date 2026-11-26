@@ -18,12 +18,6 @@
 namespace loomora {
 namespace placement {
 
-// A position in integer micrometres, frame convention (research R9).
-struct PointUm {
-    std::int64_t x;
-    std::int64_t y;
-};
-
 // The n nails of one closed polygon, evenly spaced by arc length (research R5): nail k sits at arc length
 // (k + 0.5) L / n from the first vertex, where L is the length of the polygon, so no nail sits on the
 // first vertex. Each position is a linear interpolation on the segment that holds it, rounded to the
