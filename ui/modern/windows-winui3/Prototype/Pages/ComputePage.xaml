@@ -153,7 +153,7 @@
                     <!-- Progress of the run, read from the job after each call of the backend (ui-compute-path.md). -->
                     <StackPanel x:Name="ProgressPanel" Spacing="4">
                         <TextBlock x:Name="ProgressPhaseText" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                                   TextWrapping="Wrap" AutomationProperties.Name="Computation phase"
+                                   TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="compute.progress-phase" />
                         <TextBlock x:Name="ProgressLinesText" Style="{StaticResource Hint}" TextWrapping="Wrap"
@@ -166,7 +166,7 @@
                                    AutomationProperties.Name="Error percent"
                                    AutomationProperties.AutomationId="compute.progress-error" />
                         <TextBlock x:Name="ProgressReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Stop reason" AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="compute.progress-reason" />
                         <TextBlock x:Name="ProgressLevelText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                                    AutomationProperties.Name="Resolution used" AutomationProperties.LiveSetting="Polite"
