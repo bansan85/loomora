@@ -127,6 +127,27 @@ TEST_CASE("the Delaunay mode keeps every edge at least the spacing", "[mesh-run]
     }
 }
 
+TEST_CASE("the Delaunay mode puts more nails on the dark half", "[mesh-run][placement]") {
+    // The left half of the picture is black and the right half white (64 by 64 pixels). The initial
+    // points follow the density field (rule R7): the dark half gets the denser points, and the
+    // refinement adds smaller triangles there.
+    Geometry g = flat_geometry(100.0, 45.0, 0);
+    for (std::size_t y = 0; y < 64; ++y)
+        for (std::size_t x = 0; x < 64; ++x)
+            g.raster.luma[y * 64 + x] = x < 32 ? 0 : 255;
+    const placement::Result r =
+        placement::place(mesh_params(placement::kDelaunayTriangulation), g, NULL, NULL);
+    std::size_t dark = 0;
+    std::size_t light = 0;
+    for (std::size_t i = 0; i < r.nails.size(); ++i) {
+        if (r.nails[i].x_um < 0)
+            ++dark;
+        else if (r.nails[i].x_um > 0)
+            ++light;
+    }
+    REQUIRE(dark > light);
+}
+
 TEST_CASE("the Delaunay mode with the same seed gives the same nails", "[mesh-run][placement]") {
     const Geometry g = flat_geometry(100.0, 45.0, 100);
     const Params p = mesh_params(placement::kDelaunayTriangulation);
