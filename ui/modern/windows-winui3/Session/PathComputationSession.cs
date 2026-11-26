@@ -7,6 +7,7 @@
 // CONST-2). The job is used by one thread at a time: every call on it takes _gate.
 // Source: specs/006-path-computation/contracts/ui-compute-path.md ("Session flows"), contracts/c-api-path.md, tasks.md T057.
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -54,6 +55,13 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private volatile bool _stopRequested;
     private bool _running;
     private bool _freeWhenDone;
+
+    // Completes when the run ends (after Finish); the items the run uses (FR-015).
+    private TaskCompletionSource<bool>? _ended;
+    private uint? _frame;
+    private uint? _layout;
+    private uint? _image;
+    private uint[] _spools = Array.Empty<uint>();
 
     public PathComputationSession()
     {
@@ -125,6 +133,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         _job = job;
         _stopRequested = false;
         _freeWhenDone = false;
+        _ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        ReadUses(requestJson, imageId);
         _running = true;
         Error = null;
         Phase = PhasePrepare;
@@ -164,6 +174,60 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         if (_running)
             _stopRequested = true;
     }
+
+    // Stops the run, waits for its last line and drops the job: nothing from it is saved (FR-015). At once when no run is
+    // in progress.
+    public async Task StopAndDiscardAsync()
+    {
+        Task? ended = _running ? _ended?.Task : null;
+        Stop();
+        if (ended != null)
+            await ended;
+        Discard();
+    }
+
+    // True while a run is in progress and it uses the item (kind, id): its support, its nail layout, its image or one of
+    // its spools. The removal of such an item asks first (FR-015).
+    public bool Uses(int kind, uint id)
+    {
+        if (!_running)
+            return false;
+        switch (kind)
+        {
+            case Native.KindFrame:
+                return _frame == id;
+            case Native.KindLayout:
+                return _layout == id;
+            case Native.KindImage:
+                return _image == id;
+            case Native.KindSpool:
+                return Array.IndexOf(_spools, id) >= 0;
+            default:
+                return false;
+        }
+    }
+
+    // The items the run uses, read from its request (the support, the nail layout and the spools) and the target image.
+    private void ReadUses(string requestJson, uint image)
+    {
+        var spools = new List<uint>();
+        _frame = null;
+        _layout = null;
+        if (JsonNode.Parse(requestJson) is JsonObject request)
+        {
+            _frame = Member(request, "frame");
+            _layout = Member(request, "layout");
+            if (request["spools"] is JsonArray array)
+                foreach (JsonNode? spool in array)
+                    if (spool is JsonValue value && value.TryGetValue(out uint id))
+                        spools.Add(id);
+        }
+        _image = image;
+        _spools = spools.ToArray();
+    }
+
+    private static uint? Member(JsonObject obj, string member) =>
+        obj[member] is JsonValue value && value.TryGetValue(out uint id) ? id : null;
 
     // Drops the job: a stopped or finished job at once, a running one after its last line (the worker frees it).
     public void Discard()
@@ -213,6 +277,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private void Finish(int rc)
     {
         _running = false;
+        _ended?.TrySetResult(true);
         if (rc == Native.ErrNoMemory)
             Error = NoMemoryText;
         else if (rc != 0 && rc != Native.ErrCancelled)
