@@ -81,4 +81,17 @@
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.6.5" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.6.5" />
   </ItemGroup>
+
+  <!-- The compiled XAML (App.xbf, MainWindow.xbf, Prototype/**/*.xbf) is written by the markup compiler to the
+       build output, but it is not a publish item: dotnet publish left it out and the app crashed at startup.
+       This target adds the same files to the publish list (the items of AddProcessedXamlFilesToCopyLocal). -->
+  <Target Name="LoomoraPublishCompiledXaml" AfterTargets="ComputeResolvedFilesToPublishList"
+          DependsOnTargets="AddProcessedXamlFilesToCopyLocal">
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_ProcessedXamlFilesToCopyLocalWithTargetPath)">
+        <RelativePath>%(_ProcessedXamlFilesToCopyLocalWithTargetPath.TargetPath)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 </Project>
