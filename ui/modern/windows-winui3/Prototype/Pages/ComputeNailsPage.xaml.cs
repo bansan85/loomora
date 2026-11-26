@@ -463,11 +463,21 @@ public sealed partial class ComputeNailsPage : Page
         return reads && parameters.Image is uint image && Session.IsDirty && !_savedImages.Contains(image);
     }
 
-    // Saves the project when a picture is pending (PicturePending), with the session save, then marks it clean as
+    // Saves the project when a picture is pending (PicturePending). The parameters of the page are written to the
+    // project first, with the call GenerateAsync makes: the project save writes what the editor holds, and the
+    // parameters of the change that started this check are not in it yet (ParameterChanged saves after the check, and
+    // the save below would refuse that write while it runs). Then the session save, and the project is marked clean as
     // ProjectCommands.SaveAsync does. True when nothing was pending or the save succeeded; otherwise its message is
     // shown in the status text and the caller stops.
     private async Task<bool> SavePendingPictureAsync(ComputeNailsParams parameters)
     {
+        if (!PicturePending(parameters))
+            return true;
+        // A refusal or a failure is shown in the status text by SaveParametersAsync, and nothing is saved.
+        if (!await SaveParametersAsync())
+            return false;
+        // The write above raises the change, which checks again and may have saved the picture already:
+        // then nothing is left to save.
         if (!PicturePending(parameters))
             return true;
         SessionResult saved = await Session.SaveAsync();
