@@ -149,6 +149,8 @@ Principles:
 | Windows Modern (WinUI 3) | Settings: Voice option (§10.1) | Spoken narration is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Language option (§11) | Only English is available in this version. |
 
+**Windows ARM64, not tested** (spec 006): the WinUI 3 build for ARM64 is not run in this spec. The path computation and the Modern UI are validated on one 64-bit processor (x64), the scope rule of 2026-11-15, so the ARM64 rows of §2.1 and §15 stay `not_tested` and are not failures. ARM64 is not delivered in spec 006.
+
 The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/implementation/validation/fallbacks.json` (FR-034 of spec 004). Each disables one choice only; the rest of the UI is unchanged.
 
 | Platform (UI) | Disabled choice | Reason |
