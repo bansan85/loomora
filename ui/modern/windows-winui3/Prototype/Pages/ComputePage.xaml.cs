@@ -162,7 +162,8 @@ public sealed partial class ComputePage : Page
     };
 
     // The choices this feature does not deliver (FR-018, ui-compute-path.md): disabled, each with its reason as the help
-    // text. The page delivers photo, greedy, automatic or CPU, and sequential weaving; the backend refuses the others.
+    // text. The page delivers photo, greedy, automatic or CPU, and sequential weaving. A saved value of the others is
+    // shown as saved and kept as saved (UndeliveredChoices), and Start stays disabled while it is shown.
     private void DisablePlanned()
     {
         Planned(SolidShapesRadio, "Vector patterns: planned");
@@ -294,10 +295,11 @@ public sealed partial class ComputePage : Page
     // type follows the type saved for the image.
     private void ShowParameters(ComputePathParams p, bool stored)
     {
-        // Only the photograph is delivered (FR-018): a saved solid-shapes mode shows as photograph, the next save stores it.
-        PictureTypeRadios.SelectedIndex = 1;
+        // The saved values are shown as they are, the ones this version does not deliver included (FR-018): they are not
+        // remapped, and the next save writes them back unchanged.
+        PictureTypeRadios.SelectedIndex = p.Mode == JobsEntry.ModeVector ? 0 : 1;
         FillPatternRadios.SelectedIndex = Math.Max(0, Array.IndexOf(FillPatterns, p.FillPattern));
-        AlgorithmBox.SelectedIndex = 0; // greedy: the only algorithm delivered (FR-018)
+        AlgorithmBox.SelectedIndex = Math.Max(0, Array.IndexOf(Algorithms, p.Algorithm));
         HatchAngleBox.Value = p.Hatching.AngleDeg;
         HatchStepBox.Value = p.Hatching.StepMm;
         PolygonShapeBox.SelectedIndex = Math.Max(0, Array.IndexOf(PolygonShapes, p.Polygonal.Shape));
@@ -308,7 +310,7 @@ public sealed partial class ComputePage : Page
         MetaheuristicVariantRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Variants, p.Metaheuristic.Variant));
         IterationsBox.Value = p.Metaheuristic.Iterations;
         SeedBox.Value = p.Seed;
-        CompareCheck.IsChecked = false; // not delivered (FR-018)
+        CompareCheck.IsChecked = p.CompareStrategies;
         ResultNameBox.Text = p.ResultName ?? string.Empty;
         LinesBox.Value = p.LineCount;
         MaxLengthBox.Value = p.MaxLengthM;
@@ -318,8 +320,8 @@ public sealed partial class ComputePage : Page
         StringDiameterBox.Value = p.StringDiameterMm;
         ContrastBox.Value = p.Contrast;
         ResolutionBox.SelectedIndex = Math.Max(0, Array.IndexOf(Resolutions, p.Resolution));
-        EngineBox.SelectedIndex = p.Engine == "gpu" ? 0 : Math.Max(0, Array.IndexOf(Engines, p.Engine)); // GPU: not delivered
-        _strategy = JobsEntry.Sequential; // interleaved weaving: not delivered (FR-018)
+        EngineBox.SelectedIndex = Math.Max(0, Array.IndexOf(Engines, p.Engine));
+        _strategy = p.Strategy == JobsEntry.Interleaved ? JobsEntry.Interleaved : JobsEntry.Sequential;
         UpdateCompare();
     }
 
@@ -440,9 +442,9 @@ public sealed partial class ComputePage : Page
         UpdateJob();
     }
 
-    // Interleaving mixes two or more spools: with one spool, only the sequential order is possible, and the
-    // comparison (which shows the interleaved order) is off too. The strategy the person chose is kept for when two
-    // spools are chosen again.
+    // Interleaving mixes two or more spools: with one spool, the sequential order is shown. The strategy kept in _strategy
+    // stays saved as it is (a saved interleaved strategy is not delivered, see UndeliveredChoices), and so does a saved
+    // comparison: nothing here changes a saved value.
     private void UpdateWeaving()
     {
         if (SpoolPicker == null || WeavingRadios == null || InterleavedRadio == null || WeavingHint == null || CompareCheck == null)
@@ -459,8 +461,6 @@ public sealed partial class ComputePage : Page
         {
             _forcing = false;
         }
-        if (!several)
-            CompareCheck.IsChecked = false;
         UpdateCompare();
     }
 
@@ -697,7 +697,7 @@ public sealed partial class ComputePage : Page
                 Variants[Math.Clamp(MetaheuristicVariantRadios.SelectedIndex, 0, Variants.Length - 1)],
                 (int)Math.Round(IterationsBox.Value)),
             (uint)Math.Round(SeedBox.Value),
-            false); // the comparison of the weaving orders: not delivered (FR-018)
+            CompareCheck.IsChecked == true);
     }
 
     // Saves the parameters of the page when they are valid; true when they are saved (or already are). A value out of range
@@ -1072,8 +1072,33 @@ public sealed partial class ComputePage : Page
             return "A computation is already running";
         if (SpoolPicker.Items.Count == 0)
             return "Add a spool first";
+        // A saved value this version does not deliver: Start stays disabled, and the value stays as it is in the project.
+        List<string> undelivered = UndeliveredChoices();
+        if (undelivered.Count > 0)
+            return "This saved value is not available in this version: " + string.Join(", ", undelivered) + ".";
         // The page's range check and the first refusal of loomora_path_validate, verbatim (spec 006 D-UI2).
         return _refusal;
+    }
+
+    // The values the page shows that this version does not deliver (FR-018): a vector picture, a least squares or
+    // metaheuristic algorithm, the GPU engine, interleaved weaving and the comparison. They come from the saved project
+    // only (the controls for them are disabled), so the list is empty for a choice the person made on the page.
+    private List<string> UndeliveredChoices()
+    {
+        var names = new List<string>();
+        if (PictureTypeRadios.SelectedIndex == 0)
+            names.Add("picture type vector");
+        if (AlgorithmBox.SelectedIndex == 1)
+            names.Add("algorithm least squares");
+        else if (AlgorithmBox.SelectedIndex == 2)
+            names.Add("algorithm metaheuristic");
+        if (EngineBox.SelectedIndex == 2)
+            names.Add("engine GPU");
+        if (_strategy == JobsEntry.Interleaved)
+            names.Add("weaving interleaved");
+        if (CompareCheck.IsChecked == true)
+            names.Add("comparison of the weaving orders");
+        return names;
     }
 
     // Why the result cannot be saved; null when it can.
