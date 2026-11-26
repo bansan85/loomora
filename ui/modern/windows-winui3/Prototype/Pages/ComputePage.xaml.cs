@@ -829,8 +829,15 @@ public sealed partial class ComputePage : Page
         UpdateJob();
     }
 
+    // A ContentDialog cannot be shown twice at once: a second Start while the prompt is open keeps the computation, as Keep
+    // does (the same rule as DependentsDialog). Showing it twice ends the application.
+    private bool _discardOpen;
+
     private async Task<bool> ConfirmDiscardAsync()
     {
+        if (_discardOpen)
+            return false;
+        _discardOpen = true;
         var dialog = new ContentDialog
         {
             Title = "Discard the unsaved computation?",
@@ -840,7 +847,9 @@ public sealed partial class ComputePage : Page
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = XamlRoot,
         };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        bool discard = await dialog.ShowAsync() == ContentDialogResult.Primary;
+        _discardOpen = false;
+        return discard;
     }
 
     // The progress of the job from the session's properties: the phase, the lines, the string, the error, the reason and
