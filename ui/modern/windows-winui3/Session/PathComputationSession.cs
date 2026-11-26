@@ -443,23 +443,24 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
     // The two-call convention of the API: the length first (a null buffer), then the bytes. Null when the length is
     // negative or the second call does not give the same length.
-    private static unsafe byte[]? ReadBytes(ByteCall call)
+    private static unsafe byte[]? ReadBytes(ByteCall call, int spare = 0)
     {
         long needed = call(null, (nuint)0);
         if (needed < 0)
             return null;
-        byte[] bytes = new byte[needed];
+        byte[] bytes = new byte[needed + spare];
         long written;
         fixed (byte* pointer = bytes)
             written = call(pointer, (nuint)bytes.Length);
         return written == needed ? bytes : null;
     }
 
-    // A text of the API: its UTF-8 bytes without the NUL terminator, or null.
+    // A text of the API: its UTF-8 bytes without the NUL terminator, or null. The API needs room for the terminator, so the
+    // buffer has one byte more than the text.
     private static string? ReadText(ByteCall call)
     {
-        byte[]? bytes = ReadBytes(call);
-        return bytes == null ? null : Encoding.UTF8.GetString(bytes);
+        byte[]? bytes = ReadBytes(call, 1);
+        return bytes == null ? null : Encoding.UTF8.GetString(bytes, 0, bytes.Length - 1);
     }
 
     // The first nail of a layout of the project, read from the saved file (the default start nail, FR-004); null when the

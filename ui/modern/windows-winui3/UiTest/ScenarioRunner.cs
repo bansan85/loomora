@@ -557,8 +557,8 @@ internal sealed partial class ScenarioRunner
 
     // Compares the control with "value", or, with "contains": "<text>" instead of "value" (the form of
     // contracts/ui-test-mode.md), looks for the text as a substring ("contains": true with "value" does
-    // the same). The control is read again for a short while (a notice appears after the work that
-    // raised it).
+    // the same). The control is read again until the timeout of the step ends (a notice appears after
+    // the work that raised it, a computation takes longer).
     private async Task ExpectAsync(JsonElement step, string label, int timeout)
     {
         string id = step.GetProperty("expect").GetString()!;
@@ -581,7 +581,7 @@ internal sealed partial class ScenarioRunner
             NotFound(label, id, timeout);
             return;
         }
-        DateTime end = DateTime.UtcNow.AddMilliseconds(Math.Min(timeout, 2000));
+        DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
         string read = await Peers.ReadAsync(element);
         while (!Matches(read, expected, contains) && DateTime.UtcNow < end)
         {

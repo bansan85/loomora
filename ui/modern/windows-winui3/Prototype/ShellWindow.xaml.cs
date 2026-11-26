@@ -61,6 +61,8 @@ public sealed partial class ShellWindow : Window
         ContentFrame.Navigated += (sender, args) => LiveRegions.WatchWhenLoaded(args.Content);
         Nav.SelectedItem = ProjectItem;
         ProjectState.Changed += ProjectState_Changed;
+        // The project state is static: a project that finishes opening after the window closed must not set its title.
+        Closed += (sender, args) => ProjectState.Changed -= ProjectState_Changed;
         AppWindow.Closing += AppWindow_Closing;
         UpdateTitle();
     }
