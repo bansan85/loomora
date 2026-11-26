@@ -18,6 +18,13 @@ struct Point {
     double y;
 };
 
+// A position in integer micrometres, frame convention (research R9). The positions of the nails are
+// rounded to it before any distance check (research R4, rule 4).
+struct PointUm {
+    std::int64_t x;
+    std::int64_t y;
+};
+
 // Length of the closed polyline in millimetres: the last vertex is joined to the first one. A
 // polygon with fewer than two vertices has length 0.
 double closed_arc_length(const std::vector<Point> &polygon);
