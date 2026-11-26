@@ -227,7 +227,7 @@
                         AutomationProperties.AutomationId="nails.generate-nails-button" />
                 <TextBlock x:Name="GenerateReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"
                            Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                           AutomationProperties.Name="Why Generate nails is disabled" AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.LiveSetting="Polite"
                            AutomationProperties.AutomationId="nails.generate-reason-text" />
             </StackPanel>
 
