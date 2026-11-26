@@ -135,7 +135,7 @@ int main(int argc, char **argv) {
     std::printf("build_seconds=%.3f\n", seconds);
     if (pairs_done > 0)
         std::printf("seconds_per_1000_pairs=%.4f\n", 1000.0 * seconds / static_cast<double>(pairs_done));
-    std::printf("table_bits=%zu table_bytes=%zu\n", 4 * n * n, (4 * n * n + 7) / 8);
+    std::printf("table_bits=0 (on demand: nothing is precomputed; 4 * n * n bits were the former table)\n");
     std::printf("candidate_entry_bytes=%zu\n", sizeof(CandidateLayout));
     std::printf("VmHWM_before_build_kB=%ld VmHWM_after_build_kB=%ld VmRSS_after_build_kB=%ld\n", hwm_before,
                 hwm_after, rss_after);

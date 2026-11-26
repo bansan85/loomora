@@ -246,7 +246,7 @@ TEST_CASE("path job: advance(1) repeated N times gives the steps and progress of
     loomora_project_close(project);
 }
 
-TEST_CASE("path admissibility: the table built in several chunks equals one build", "[path]") {
+TEST_CASE("path admissibility: repeated build steps equal one build", "[path]") {
     // The inputs of the fixture: a 500 mm circular outline (micrometres), the two 60 mm square exclusions, 24 nails
     // of 1 mm radius on a 240 mm circle, a 0.2 mm string and a 1 mm minimum step (compute.json of the fixture).
     path::AdmissibilityInput input;
@@ -278,11 +278,11 @@ TEST_CASE("path admissibility: the table built in several chunks equals one buil
     std::size_t calls = 0;
     bool done = false;
     while (!done) {
-        done = chunks.build_step(7); // seven unordered nail pairs per call
+        done = chunks.build_step(7); // on demand: nothing is precomputed, the first call completes
         ++calls;
         REQUIRE(calls < 1000);
     }
-    REQUIRE(calls > 1); // the build really was split
+    REQUIRE(calls == 1); // no precomputed table, so no chunk is needed
     REQUIRE(chunks.complete());
 
     const std::size_t n = input.nails.size();
