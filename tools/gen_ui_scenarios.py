@@ -86,6 +86,8 @@ MATRIX_FIXTURES = ("matrix/matrix.loomora", "matrix/light.loomora")
 
 # The fixtures of pictures/ (roundtrip-matrix.json, Images part): written by picture_jpeg().
 PICTURE_FIXTURES = ("pictures/exif-orientation-6.jpg",)
+# The WebP picture of the fallbacks scenario (fallbacks.json): the bytes WEBP_1X1 of tools/gen_field_matrix.py, as they are.
+WEBP_FIXTURES = ("pictures/webp-1x1.webp",)
 # One more copy of that picture per name variant of the matrix: the application names an image after its file
 # (tests/ui/matrix-values.json, images.pictures).
 VALUES_FILE = os.path.join(ROOT, "tests", "ui", "matrix-values.json")
@@ -1061,7 +1063,7 @@ def check_fixture_names(cases):
     """Every fixture that a committed scenario lists must still be produced."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
-    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names()) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
+    known = corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names()) | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1133,6 +1135,12 @@ def do_fixtures(outdir, refgen_exe):
         with open(path, "wb") as f:
             f.write(picture_jpeg())
     print("wrote %d pictures into %s" % (len(picture_fixture_names()), os.path.join(outdir, "pictures")))
+    for rel in WEBP_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(gfm.WEBP_1X1)
+    print("wrote %d WebP pictures into %s" % (len(WEBP_FIXTURES), os.path.join(outdir, "pictures")))
     for rel in WORKSHOP_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
