@@ -378,9 +378,10 @@ public sealed partial class ComputePage : Page
         if (_loading || ImageBox == null || PictureTypeRadios == null)
             return;
         _jobEdit = ImageEdit.None;
-        // The picture type follows the type saved for the image; the person can change it afterwards.
-        if (SelectedImage is ImageItem image && JobsEntry.ImageType(Session, image.Id) is string type)
-            PictureTypeRadios.SelectedIndex = type == "solid_shapes" ? 0 : 1;
+        // Choosing an image selects the picture type from the type saved for it. A solid-shapes image selects the
+        // photograph, the type this version delivers (vector patterns are planned, FR-018), so Start is not blocked.
+        if (SelectedImage is ImageItem image && JobsEntry.ImageType(Session, image.Id) != null)
+            PictureTypeRadios.SelectedIndex = 1;
         UpdatePictureType();
     }
 
