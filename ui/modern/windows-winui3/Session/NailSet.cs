@@ -208,6 +208,36 @@ internal sealed unsafe class NailSet : IDisposable
         }
     }
 
+    // The nails placed by a run (loomora_placement_read, spec 005): all of them new, with no label. The handle is not
+    // freed. Called on the worker thread that ran the placement; null when the nails do not fit in memory.
+    internal static NailSet? FromPlacement(nint placement)
+    {
+        long total = Native.PlacementCount(placement);
+        if (total < 0 || total > int.MaxValue)
+            return null;
+        NailSet? set = null;
+        try
+        {
+            set = new NailSet((int)total);
+            for (long first = 0; first < total; first += ReadStep)
+            {
+                int step = (int)Math.Min(ReadStep, total - first);
+                if (Native.PlacementRead(placement, set.items + first, (nuint)step) != step)
+                {
+                    set.Dispose();
+                    return null;
+                }
+            }
+            set.count = (int)total;
+            return set;
+        }
+        catch (OutOfMemoryException)
+        {
+            set?.Dispose();
+            return null;
+        }
+    }
+
     // A private copy: edits of the copy never reach this set. The base labels are copied too, so the copy
     // reports the same label changes this set would.
     internal NailSet Clone()
