@@ -32,6 +32,13 @@ std::vector<PointUm> place_on_contour(const std::vector<Point> &polygon, std::ui
 std::vector<std::uint32_t> allocate_by_length(std::uint32_t n,
                                               const std::vector<std::int64_t> &lengths_um);
 
+// The selected contours in generation order (research R5): the outer contour (targets.outer), then the
+// exclusion polygons by index (targets.exclusions), with the kind of nail each one carries. Shared by the
+// outline, edge and density placements.
+void selected_contours(const Params &params, const Geometry &geometry,
+                       std::vector<const std::vector<Point> *> &contours,
+                       std::vector<std::uint32_t> &kinds);
+
 // The outline placement (a MethodFn, data-model.md section 4). The selected contours are the outer contour
 // (targets.outer) and each exclusion polygon (targets.exclusions), in generation order: the outer contour
 // first, then the exclusion polygons by index. The nails are shared by length, each contour gets at most

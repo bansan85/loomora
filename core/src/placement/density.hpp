@@ -58,6 +58,10 @@ struct DensityHooks {
     std::function<void(const PointUm &)> add;
     // Counts one iteration (see each method). False stops the method (cancel).
     std::function<bool()> attempt;
+    // Optional. Called before the nails of each contour zone of contour_density_placement, with the index of the
+    // zone (the input order), so the caller knows which zone the next nails of add belong to. Not called when the
+    // callback is empty.
+    std::function<void(std::size_t zone)> begin_zone;
 };
 
 // How a method ended: all requested nails placed (kCount); the 50 consecutive failed iterations of a

@@ -139,7 +139,7 @@
 - [X] T048 [US2] Implement Poisson disk (Bridson, variable radius `d_min · clamp(sqrt(rho_max / rho), 1, 4)`, 30 candidates) in `core/src/placement/density.cpp` (research R7). Also used for the initial points of the Delaunay mesh (T062). Depends on T046.
 - [X] T049 [US2] Implement weighted Voronoi halftoning (Lloyd, 10 iterations, working grid, nearest site through the grid, then drop of conflicting sites in index order) in `core/src/placement/density.cpp` (research R7). Depends on T046.
 - [X] T050 [US2] Implement the contour part of the density placement (quantiles of `rho` along the selected contours) and the mass allocation between zones in `core/src/placement/density.cpp` (research R7). Depends on T047, T048, T049.
-- [ ] T051 [US2] Wire the density placement into `core/src/placement/placement.cpp` with the stopping rule (50 consecutive failed iterations gives `no_room`), the contour cap `floor(L / d_min)`, and no numeric cap for the interior; nails left over by a zone are not moved to another zone (research R7). Depends on T050.
+- [X] T051 [US2] Wire the density placement into `core/src/placement/placement.cpp` with the stopping rule (50 consecutive failed iterations gives `no_room`), the contour cap `floor(L / d_min)`, and no numeric cap for the interior; nails left over by a zone are not moved to another zone (research R7). Depends on T050.
 
 ### UI for User Story 2
 

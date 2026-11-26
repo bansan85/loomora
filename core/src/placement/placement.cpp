@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "loomora.h"
+#include "placement/density.hpp"
 #include "placement/outline.hpp"
 
 namespace loomora {
@@ -45,6 +46,135 @@ std::string format_mm(std::int64_t um) {
     while (digits.size() > 1 && digits[digits.size() - 1] == '0')
         digits.erase(digits.size() - 1);
     return text + digits;
+}
+
+// The interior zone of the density placement: the support minus the exclusion zones.
+bool in_interior(const Geometry &geometry, double x_mm, double y_mm) {
+    if (!point_in_polygon(x_mm, y_mm, geometry.outline))
+        return false;
+    for (std::size_t i = 0; i < geometry.exclusions.size(); ++i) {
+        if (point_in_polygon(x_mm, y_mm, geometry.exclusions[i]))
+            return false;
+    }
+    return true;
+}
+
+// Area of the interior zone in mm2: the support minus the exclusion polygons, 0 when they cover it.
+double interior_area_mm2(const Geometry &geometry) {
+    double area = closed_polygon_area(geometry.outline);
+    for (std::size_t i = 0; i < geometry.exclusions.size(); ++i)
+        area -= closed_polygon_area(geometry.exclusions[i]);
+    return area > 0.0 ? area : 0.0;
+}
+
+// Mean of rho over the cells of the working grid whose centre lies in the interior zone (0 when none does).
+double interior_mean_rho(const DensityField &field, const Geometry &geometry) {
+    double sum = 0.0;
+    std::uint64_t cells = 0;
+    for (std::uint32_t row = 0; row < field.height; ++row) {
+        for (std::uint32_t column = 0; column < field.width; ++column) {
+            const Point c =
+                cell_centre(column, row, field.width, field.height, geometry.width_mm, geometry.height_mm);
+            if (!in_interior(geometry, c.x, c.y))
+                continue;
+            sum += field.rho[static_cast<std::size_t>(row) * field.width + column];
+            ++cells;
+        }
+    }
+    return cells > 0 ? sum / static_cast<double>(cells) : 0.0;
+}
+
+// The density placement (T051; research R7): the selected contours take their nails at the quantiles of rho,
+// the count is shared between them and the interior by expected count, and the interior nails are placed by the
+// chosen method on the support minus the exclusion zones. Reason: no_zone when no zone can take nails, no_detail
+// for a white picture at 100 %, no_room when the interior has no room or a zone is out of mass, min_distance
+// otherwise (a contour cap or a refused site).
+Reason place_density(Context &ctx) {
+    const Params &params = ctx.params();
+    const Geometry &geometry = ctx.geometry();
+
+    std::vector<const std::vector<Point> *> selected;
+    std::vector<std::uint32_t> kinds;
+    selected_contours(params, geometry, selected, kinds);
+    std::vector<std::vector<Point> > contours;
+    bool any_length = false;
+    for (std::size_t i = 0; i < selected.size(); ++i) {
+        contours.push_back(*selected[i]);
+        if (closed_arc_length(*selected[i]) > 0.0)
+            any_length = true;
+    }
+    const bool interior = params.targets.interior;
+    if (!any_length && !interior)
+        return kNoZone;
+
+    const DensityField field = density_field(geometry.raster, params.density_percent);
+    const FrameBox frame = {geometry.width_mm, geometry.height_mm};
+    std::int64_t d_min_um = round_to_um(params.min_distance_mm);
+    if (d_min_um < 1)
+        d_min_um = 1;
+    const double area = interior ? interior_area_mm2(geometry) : 0.0;
+    const double mean = area > 0.0 ? interior_mean_rho(field, geometry) : 0.0;
+
+    // The contour nails are checked against the distance only; the interior nails also against the support and
+    // the zones. A contour nail takes the kind of its zone, which begin_zone announces.
+    bool interior_phase = false;
+    std::uint32_t zone_kind = static_cast<std::uint32_t>(kKindBoundary);
+    DensityHooks hooks;
+    hooks.accepts = [&ctx, &geometry, &interior_phase](const PointUm &p) {
+        if (!ctx.accepts(p.x, p.y))
+            return false;
+        return !interior_phase || in_interior(geometry, static_cast<double>(p.x) / 1000.0,
+                                              static_cast<double>(p.y) / 1000.0);
+    };
+    hooks.add = [&ctx, &interior_phase, &zone_kind](const PointUm &p) {
+        const std::uint32_t kind = interior_phase ? static_cast<std::uint32_t>(kKindInterior) : zone_kind;
+        ctx.add_nail(kind, p.x, p.y);
+    };
+    hooks.attempt = [&ctx]() { return ctx.attempt(); };
+    hooks.begin_zone = [&zone_kind, &kinds](std::size_t zone) { zone_kind = kinds[zone]; };
+
+    const ContourPlacement contour = contour_density_placement(field, frame, d_min_um, params.count, contours,
+                                                               area, mean, hooks);
+    for (std::size_t i = 0; i < contour.contours.size(); ++i) {
+        if (contour.contours[i].end == DensityEnd::kCancelled)
+            return kNone; // cancelled: the run leaves no result, so no reason is kept
+    }
+
+    DensityEnd interior_end = DensityEnd::kCount;
+    interior_phase = true;
+    if (contour.interior_share > 0) {
+        Prng prng(params.seed);
+        DensityResult result = DensityResult();
+        switch (params.density_method) {
+        case kBlueNoise:
+            result = blue_noise(field, frame, d_min_um, contour.interior_share, prng, hooks);
+            break;
+        case kVoronoiHalftoning:
+            result = voronoi_halftoning(field, frame, contour.interior_share, prng, hooks);
+            break;
+        case kPoissonDiskSampling:
+            result = poisson_disk(field, frame, d_min_um, contour.interior_share, PoissonRadius::kVariable,
+                                  prng, hooks);
+            break;
+        }
+        if (result.end == DensityEnd::kCancelled)
+            return kNone; // cancelled: no reason is kept
+        interior_end = result.end;
+    }
+
+    // The white picture at 100 %: rho is uniform and the nails are spread evenly (research R7).
+    if (field.no_detail)
+        return kNoDetail;
+    if (ctx.nails().size() >= static_cast<std::size_t>(params.count))
+        return kNone;
+    bool no_room = interior && area <= 0.0;
+    if (interior_end == DensityEnd::kNoRoom)
+        no_room = true;
+    for (std::size_t i = 0; i < contour.contours.size(); ++i) {
+        if (contour.contours[i].end == DensityEnd::kNoRoom)
+            no_room = true;
+    }
+    return no_room ? kNoRoom : kMinDistance;
 }
 
 } // namespace
@@ -102,7 +232,7 @@ MethodFn method_of(Placement placement) {
     case kEdge:
         return place_edge; // T056 (Phase 5): edge placement, outline.cpp
     case kDensity:
-        return NULL; // T051 (Phase 4): density placement
+        return place_density; // T051 (Phase 4): density placement, place_density above
     case kMesh:
         return NULL; // T064 (Phase 6): mesh placement
     }
