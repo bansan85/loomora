@@ -28,8 +28,24 @@ internal static class DependentsDialog
     // change in words, for example "Removing the frame \"Heart\"". A result that is Cancelled was
     // refused by the person: nothing changed and nothing is to be reported.
     internal static Task<SessionResult> EditAsync(XamlRoot root, ProjectSession session, Func<nint, int, int> call,
-                                                  int kind, uint id, DependentsChange change, string description) =>
-        session.EditWithDependentsAsync(call, kind, id, change, items => AskAsync(root, description, items));
+                                                  int kind, uint id, DependentsChange change, string description)
+    {
+        // The removal of an item a running computation uses asks first (FR-015), after the dependents dialog.
+        Func<Task<bool>>? stopRun = change == DependentsChange.Remove && PathComputationSession.Shared.Uses(kind, id)
+            ? () => ConfirmStopRunAsync(root, description)
+            : null;
+        return session.EditWithDependentsAsync(call, kind, id, change, items => AskAsync(root, description, items), stopRun);
+    }
+
+    // The prompt of a removal during a run: confirmed, the run is stopped and nothing from it is saved.
+    private static async Task<bool> ConfirmStopRunAsync(XamlRoot root, string description)
+    {
+        bool stop = await RunPrompt.ConfirmStopAsync(root, description + ". A computation is running that uses it.",
+                                                     "Stop and remove");
+        if (stop)
+            await PathComputationSession.Shared.StopAndDiscardAsync();
+        return stop;
+    }
 
     // Shows the dialog; true when the person chose "Remove the results". Escape counts as Cancel.
     internal static async Task<bool> AskAsync(XamlRoot root, string description, IReadOnlyList<DependentItem> items)

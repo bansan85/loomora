@@ -106,7 +106,33 @@ public sealed partial class ShellWindow : Window
 
     private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (_closeConfirmed || (!ProjectState.IsDirty && !ProjectState.Session.IsBusy))
+        if (_closeConfirmed)
+            return;
+        // A computation running asks first (FR-015): confirmed, it is stopped and nothing from it is saved, then the close
+        // goes on as usual (the unsaved changes are asked for); refused, the window stays open and the run goes on.
+        if (PathComputationSession.Shared.IsRunning)
+        {
+            args.Cancel = true;
+            if (_closeAsking)
+                return;
+            _closeAsking = true;
+            bool stop;
+            try
+            {
+                stop = await RunPrompt.ConfirmStopAsync(RootGrid.XamlRoot, "A computation is running. Closing the window stops it.",
+                                                        "Stop and close");
+            }
+            finally
+            {
+                _closeAsking = false;
+            }
+            if (!stop)
+                return;
+            await PathComputationSession.Shared.StopAndDiscardAsync();
+            Close();
+            return;
+        }
+        if (!ProjectState.IsDirty && !ProjectState.Session.IsBusy)
             return;
         args.Cancel = true;
         if (_closeAsking)
