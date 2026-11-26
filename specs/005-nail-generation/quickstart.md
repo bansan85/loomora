@@ -65,4 +65,4 @@ One result line per check. These use the `--ui-test` mode of spec 004 (no screen
 - No `sin`, `cos`, `atan2`, `exp`, `log` in `core/src/placement/` (`grep` returns nothing).
 - No `<random>` distribution in `core/src/placement/`.
 - No thread in `core/src/placement/` and no clock.
-- The UI page has no validation rule: it calls `loomora_placement_check` and shows its message. `grep` in `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs` finds no comparison of the count, the thresholds, the density, the spacing, the minimum distance or the name.
+- The UI page has no validation rule: it calls `loomora_placement_validate` and shows its message. `grep` in `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs` finds no comparison of the count, the thresholds, the density, the spacing, the minimum distance or the name.
