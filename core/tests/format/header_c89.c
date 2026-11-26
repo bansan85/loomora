@@ -152,7 +152,7 @@ int loomora_header_c89_check(void) {
     /* The machine files (spec 004, T075): declared and callable as C89; a NULL project is LOOMORA_ERR_INVALID. */
     if (loomora_export_machine(0, 0, LOOMORA_MACHINE_GCODE, "{}", 0, 0, 0) != LOOMORA_ERR_INVALID)
         return 28;
-    /* The placement block (spec 005): the six functions are declared and callable as C89; a NULL editor or handle
+    /* The placement block (spec 005): the seven functions are declared and callable as C89; a NULL editor or handle
        is LOOMORA_ERR_INVALID. */
     if (loomora_placement_check(0, 0, 0, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
         return 29;
@@ -164,6 +164,8 @@ int loomora_header_c89_check(void) {
         return 32;
     if (loomora_placement_report(0, 0, 0) != LOOMORA_ERR_INVALID)
         return 33;
+    if (loomora_placement_validate(0, 0, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 34;
     loomora_placement_free(0);
     loomora_nail_list_free(0);
     loomora_project_close(0);

@@ -46,6 +46,7 @@
  "_loomora_nails_export",
 
  "_loomora_placement_check",
+ "_loomora_placement_validate",
  "_loomora_placement_run",
  "_loomora_placement_count",
  "_loomora_placement_read",

@@ -56,6 +56,24 @@ typedef struct {
 LOOMORA_API int32_t loomora_placement_check(const loomora_editor *e, const char *params_json, int32_t has_picture,
                                             char *field, size_t field_cap, char *message, size_t message_cap);
 
+/* Checks the whole input of loomora_placement_run before its computation, without any computation and
+   without any change to `e` or `in`: the rules of loomora_placement_check (the parameters, the picture
+   rule with the picture of `in`, the name rule through `e`), then the outline, the exclusions and the
+   raster of `in` (the rules of loomora_placement_run), then for a mesh placement the cap of the adaptive
+   grid on the requested spacing or, in the Delaunay mode, the checks of the refinement on the same input
+   as the run builds. No placement runs and no Triangle call is made. Returns 0 when every rule passes,
+   and then writes nothing to field or message. Otherwise returns the error code of the refusal:
+   LOOMORA_ERR_INVALID_ITEM for a rule, with the JSON name of the first refused member in `field` and the
+   English refusal ("<field>: <why>") in `message`, both NUL-terminated and truncated to their cap
+   (either may be NULL when its cap is 0). It refuses exactly when loomora_placement_run refuses before
+   its computation, with the same field and message. LOOMORA_ERR_INVALID for a NULL e, in, params_json
+   or outline, for the NULL exclusion arrays that the run refuses the same way, and for a params_json
+   that is not UTF-8. It is the check that enables Generate nails; loomora_placement_check stays the
+   cheap check of the parameters and the name. */
+LOOMORA_API int32_t loomora_placement_validate(const loomora_editor *e, const loomora_placement_input *in,
+                                               char *field, size_t field_cap, char *message,
+                                               size_t message_cap);
+
 /* Places the nails of the parameters in the frame of `in`, after the rules of data-model.md sections 1 and
    2, the picture rule and the outline and raster rules are applied, and the name rule through the editor
    `e`: computed_name is not empty and no layout of the frame named by "frame" has that name. Nothing is

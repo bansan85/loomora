@@ -1,8 +1,9 @@
-// C binding of the nail placement (spec 005, T025-T026; contracts/c-api-placement.md): loomora_placement_check,
-// loomora_placement_run and the read functions of its result. A thin layer over placement/: the parameters are
-// checked by placement/params.cpp, the computation is placement::place, and the name rule reads the layouts of
-// the editor here. A try / catch wraps every call, so no exception crosses a function declared here; no C++
-// type appears in a signature.
+// C binding of the nail placement (spec 005, T025-T026; contracts/c-api-placement.md):
+// loomora_placement_check, loomora_placement_validate, loomora_placement_run and the read functions of its
+// result. A thin layer over placement/: the parameters are checked by placement/params.cpp, the geometry and
+// the mesh refusals by placement/mesh.cpp and delaunay_refine.cpp, the computation is placement::place, and
+// the name rule reads the layouts of the editor here. A try / catch wraps every call, so no exception
+// crosses a function declared here; no C++ type appears in a signature.
 #include "../include/loomora.h"
 #include "../include/loomora_placement.h"
 
@@ -23,6 +24,7 @@
 #include "internal/config.hpp"
 #include "placement/fp_mode.hpp"
 #include "placement/limits.hpp"
+#include "placement/mesh.hpp"
 #include "placement/params.hpp"
 #include "placement/placement.hpp"
 #include "placement/raster.hpp"
@@ -236,6 +238,42 @@ int32_t loomora_placement_check(const loomora_editor *e, const char *params_json
         copy_text(field, field_cap, field_of(text));
         copy_text(message, message_cap, text);
         return err.code();
+    } catch (const std::bad_alloc &) {
+        return LOOMORA_ERR_INTERNAL;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int32_t loomora_placement_validate(const loomora_editor *e, const loomora_placement_input *in,
+                                   char *field, size_t field_cap, char *message, size_t message_cap) {
+    lp::FpPrecisionGuard guard; // the checks of the geometry run in the precision of the run
+    if (LOOMORA_UNLIKELY(e == NULL || in == NULL || in->params_json == NULL || in->outline == NULL ||
+                         (in->exclusion_total != 0 &&
+                          (in->exclusions == NULL || in->exclusion_counts == NULL))))
+        return LOOMORA_ERR_INVALID;
+    try {
+        // The steps of loomora_placement_run before lp::place, in the same order: the same refusals.
+        lp::Params params = lp::Params();
+        if (!params_of(in->params_json, params))
+            return LOOMORA_ERR_INVALID;
+        picture_rule(params, in->gray != NULL);
+        name_rule(e, params);
+        const lp::Geometry geometry = geometry_of(*in);
+        if (params.placement == lp::kMesh)
+            lp::check_mesh_input(params, geometry, lp::round_to_um(params.grid_spacing_mm));
+        return 0;
+    } catch (const FormatError &err) {
+        const std::string text = refusal_text(err);
+        copy_text(field, field_cap, field_of(text));
+        copy_text(message, message_cap, text);
+        return err.code();
+    } catch (const std::invalid_argument &err) {
+        // The mesh refusals, as loomora_placement_run maps them: "<field>: <reason>".
+        const std::string text = err.what();
+        copy_text(field, field_cap, field_of(text));
+        copy_text(message, message_cap, text);
+        return LOOMORA_ERR_INVALID_ITEM;
     } catch (const std::bad_alloc &) {
         return LOOMORA_ERR_INTERNAL;
     } catch (...) {

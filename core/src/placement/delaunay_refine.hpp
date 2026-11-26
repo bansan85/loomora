@@ -53,6 +53,13 @@ struct DelaunayResult {
 // English, as the messages of loomora_placement_check.
 bool delaunay_check(const DelaunayInput &in, std::string *field, std::string *reason);
 
+// The refusals of delaunay_refine before its computation: delaunay_check, then one interior point of each
+// exclusion zone (the hole of Triangle). Returns true when the input is accepted. Otherwise as
+// delaunay_check, and for a zone with no such point, field "exclusions" and reason "no interior point of an
+// exclusion zone was found". No Poisson draw and no Triangle call: the checks of delaunay_refine, without its
+// computation.
+bool delaunay_validate(const DelaunayInput &in, std::string *field, std::string *reason);
+
 // Runs the refinement. Throws std::invalid_argument with the message "<field>: <reason>" when the input is
 // refused by delaunay_check; the caller maps it to LOOMORA_ERR_INVALID_ITEM. Draws the initial points from
 // prng (the seed of the run, FR-013). Only out of memory ends the process, through Triangle's exit()
