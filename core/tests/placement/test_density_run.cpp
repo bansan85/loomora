@@ -196,3 +196,43 @@ TEST_CASE("an interior covered by its exclusion zones gives reason no_room", "[d
     REQUIRE(r.nails.empty());
     REQUIRE(r.report.reason == placement::kNoRoom);
 }
+
+namespace {
+
+// Progress callback of the cancel test: returns 1 on its second call, and keeps the done count of
+// that call.
+struct CancelOnSecond {
+    int calls;
+    std::uint64_t done_at_second;
+};
+
+std::int32_t cancel_on_second(void *user, std::uint64_t done, std::uint64_t total) {
+    (void)total;
+    CancelOnSecond *c = static_cast<CancelOnSecond *>(user);
+    ++c->calls;
+    if (c->calls != 2)
+        return 0;
+    c->done_at_second = done;
+    return 1;
+}
+
+} // namespace
+
+TEST_CASE("a cancel of the Voronoi method is seen inside its first Lloyd step",
+          "[density-run][placement]") {
+    // A 64 by 64 grid, interior only: the progress callback is called every 1,000 candidates, so
+    // its second call comes inside the first Lloyd step, before any nail is accepted (a contour
+    // nail would be accepted first otherwise).
+    Params p = density_params();
+    p.targets.outer = false;
+    p.density_method = placement::kVoronoiHalftoning;
+    p.density_percent = 50.0;
+    p.count = 3000;
+    p.min_distance_mm = 2.0;
+    CancelOnSecond rec = {0, 0};
+    const placement::Result r = placement::place(p, flat_geometry(100), cancel_on_second, &rec);
+    REQUIRE(r.cancelled);
+    REQUIRE(r.nails.empty());
+    REQUIRE(rec.calls == 2);
+    REQUIRE(rec.done_at_second == 0u);
+}

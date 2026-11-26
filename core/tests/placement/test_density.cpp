@@ -206,6 +206,7 @@ class Recorder {
     }
 
     const std::vector<PointUm> &nails() const { return nails_; }
+    std::uint64_t calls() const { return attempts_; }
 
   private:
     DistanceGrid grid_;
@@ -217,6 +218,7 @@ class Recorder {
 struct Run {
     std::vector<PointUm> nails;
     DensityResult result;
+    std::uint64_t calls; // calls of attempt()
 };
 
 Run run(Method method, const DensityField &field, const FrameBox &frame, std::int64_t d_um,
@@ -240,6 +242,7 @@ Run run(Method method, const DensityField &field, const FrameBox &frame, std::in
         break;
     }
     out.nails = recorder.nails();
+    out.calls = recorder.calls();
     return out;
 }
 
@@ -381,6 +384,27 @@ TEST_CASE("the Voronoi check pass drops the sites that conflict", "[placement][d
     REQUIRE(run_result.result.end == DensityEnd::kMinDistance);
     REQUIRE(run_result.nails.size() < 200);
     REQUIRE(all_apart(run_result.nails, 300));
+}
+
+TEST_CASE("an attempt that asks to stop cancels the Voronoi method at once",
+          "[placement][density]") {
+    // 10 000 cells, 3 000 sites: the second call of attempt() asks to stop, in the first Lloyd
+    // step.
+    const DensityField field = flat_field(100, 100, 1.0);
+    const Run run_result = run(Method::kVoronoi, field, kFrame, 100, 3000, 5, 1);
+    REQUIRE(run_result.result.end == DensityEnd::kCancelled);
+    REQUIRE(run_result.nails.empty());
+    REQUIRE(run_result.calls <= 3u);
+}
+
+TEST_CASE("the Voronoi method calls attempt() once per cell of a Lloyd step",
+          "[placement][density]") {
+    // One call before the first Lloyd step, then one per cell: the 1,000th call (the 999th cell of
+    // the step) asks to stop, so the method stops inside its first Lloyd step (research R10).
+    const DensityField field = flat_field(100, 100, 1.0);
+    const Run run_result = run(Method::kVoronoi, field, kFrame, 100, 3000, 5, 999);
+    REQUIRE(run_result.result.end == DensityEnd::kCancelled);
+    REQUIRE(run_result.calls == 1000u);
 }
 
 // ---- The contour part of the density placement (T050) ----
