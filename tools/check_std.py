@@ -51,12 +51,13 @@ HEADERS = sorted((common.CORE / "include").glob("loomora*.h"))
 # Vendored C library of the format (compiled once per compiler, see compile_zlib) and RapidJSON.
 ZLIB_DIR = common.ROOT / "third_party" / "zlib"
 RAPIDJSON_DIR = common.ROOT / "third_party" / "rapidjson" / "include"
+TRIANGLE_DIR = common.ROOT / "third_party" / "triangle"
 # The submodule is the whole upstream tree: only the sources built by cmake/loomora_zlib.cmake count.
 ZLIB_SOURCES = ("adler32.c", "crc32.c", "deflate.c", "inflate.c", "inffast.c", "inftrees.c", "trees.c", "zutil.c")
 # Include paths of the backend sources: "loomora.h", "format/...", "internal/..."; vendored
 # directories are SYSTEM so the strict flags never apply to them.
 INCLUDES = ["-I" + str(common.CORE / "include"), "-I" + str(common.CORE / "src"),
-            "-isystem", str(RAPIDJSON_DIR), "-isystem", str(ZLIB_DIR)]
+            "-isystem", str(RAPIDJSON_DIR), "-isystem", str(ZLIB_DIR), "-isystem", str(TRIANGLE_DIR)]
 BOUNDARY = common.CORE / "tests" / "boundary_check.cpp"
 STRICT = ["-std=c++11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
 EXE = ".exe" if os.name == "nt" else ""
