@@ -150,7 +150,20 @@ internal static class ProjectCommands
         }
     }
 
-    // New: asks about unsaved changes, then makes an empty project, unsaved until Save as.
+    // A project replaced while a computation runs (New, Open, a file opened by the system) asks first (FR-015), as the
+    // window close does: confirmed, the run is stopped and discarded and the command goes on; refused, nothing changes
+    // and the run goes on. True when the command may go on.
+    internal static async Task<bool> ConfirmStopRunAsync(XamlRoot root, string content, string confirmText)
+    {
+        if (!PathComputationSession.Shared.IsRunning)
+            return true;
+        if (!await RunPrompt.ConfirmStopAsync(root, content, confirmText))
+            return false;
+        await PathComputationSession.Shared.StopAndDiscardAsync();
+        return true;
+    }
+
+    // New: asks about a running computation and unsaved changes, then makes an empty project, unsaved until Save as.
     public static async Task NewAsync()
     {
         if (running)
@@ -159,7 +172,10 @@ internal static class ProjectCommands
         try
         {
             XamlRoot? root = Root();
-            if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
+            if (root == null || !await ConfirmStopRunAsync(root, "A computation is running. Creating a new project stops it.",
+                                                           "Stop and create"))
+                return;
+            if (!(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
                 return;
             SessionResult result = Session.New(NewProjectTitle);
             if (result.Succeeded)
@@ -189,7 +205,10 @@ internal static class ProjectCommands
         try
         {
             XamlRoot? root = Root();
-            if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
+            if (root == null || !await ConfirmStopRunAsync(root, "A computation is running. Opening a project stops it.",
+                                                           "Stop and open"))
+                return;
+            if (!(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
                 return;
             string? path = recentPath;
             if (path == null)
