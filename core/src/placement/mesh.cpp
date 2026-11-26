@@ -94,6 +94,10 @@ MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::
     // The coarse cells cover the box: nx columns and ny rows of side spacing_um (the last ones may stick out).
     const std::int64_t nx = (width_um + spacing_um - 1) / spacing_um;
     const std::int64_t ny = (height_um + spacing_um - 1) / spacing_um;
+    // The cap is counted on the coarse cells, before any of them is visited (decision D4 of tasks.md): a grid
+    // of more than 4096 cells on a side is refused, with the field grid_spacing_mm.
+    if (nx > kMeshMaxCellsSide || ny > kMeshMaxCellsSide)
+        throw std::invalid_argument("grid_spacing_mm: the grid would have more than 4096 x 4096 cells");
     const std::int64_t pw = edges.width;
     const std::int64_t ph = edges.height;
 

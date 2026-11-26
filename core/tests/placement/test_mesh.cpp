@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <set>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -249,6 +250,22 @@ TEST_CASE("an edge map that does not match the picture is refused", "[placement]
     hooks.add = [](const PlacedNail &) {};
     hooks.attempt = []() -> bool { return true; };
     REQUIRE_THROWS_AS(adaptive_grid(geometry, edges, kSpacing, kDMin, hooks), std::invalid_argument);
+}
+
+TEST_CASE("a grid of more than 4096 cells on a side is refused before it is walked", "[placement][mesh]") {
+    // 1000 mm at 0.1 mm is 10000 coarse cells on the width: refused, with the field of the message.
+    const Geometry geometry = frame(1000.0, 100.0, 0.3);
+    const EdgeStrength edges = picture(100, 100, 0);
+    MeshHooks hooks;
+    hooks.accepts = [](const PointUm &) -> bool { return true; };
+    hooks.add = [](const PlacedNail &) {};
+    hooks.attempt = []() -> bool { return true; };
+    try {
+        adaptive_grid(geometry, edges, 100, kDMin, hooks);
+        FAIL("the grid was not refused");
+    } catch (const std::invalid_argument &error) {
+        REQUIRE(std::string(error.what()).find("grid_spacing_mm") == 0);
+    }
 }
 
 TEST_CASE("the target size is s over the root of rho, capped at 4 s and floored at 0.02", "[placement][mesh]") {
