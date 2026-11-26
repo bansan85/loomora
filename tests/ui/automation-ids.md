@@ -264,8 +264,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | NumberBox `NailCountBox` | `nails.nail-count-number` | Spinner/Edit | Number of nails |
 | TextBox `ComputedNailsBox` | `nails.computed-nails-box` | Edit | Computed nails |
 | TextBlock `ProblemText` | `nails.problem-text` | Text | Value not saved |
-| TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones and the name of the computed nails. The number of nails comes from the nail layout." | `nails.not-saved-text` | Text | What is saved |
-| Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (disabled: "Generate nails. " and the reason of `nails.generate`) |
+| TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails." | `nails.not-saved-text` | Text | What is saved |
+| Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (enabled when `loomora_placement_check` returns 0; disabled otherwise, with its message in `nails.generate-reason-text`) |
+| TextBlock `GenerateReasonText` | `nails.generate-reason-text` | Text | Why Generate nails is disabled (the message of the check, beside the button) |
 
 ## Compute path (`compute.`)
 
