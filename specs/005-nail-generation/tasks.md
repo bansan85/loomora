@@ -204,7 +204,7 @@
 
 **Purpose**: performance, determinism across toolchains, exports and the verification of the branch.
 
-- [ ] T066 [P] Write `core/tests/bench_placement.cpp`: time for 100,000 nails per method, time for 200 nails on a 1,000 × 1,000 picture (SC-004), stop latency (SC-005).
+- [X] T066 [P] Write `core/tests/bench_placement.cpp`: time for 100,000 nails per method, time for 200 nails on a 1,000 × 1,000 picture (SC-004), stop latency (SC-005).
 - [ ] T067 Run the benchmark. Record only the new numbers in `docs/implementation/validation/results/005-nail-generation/` on a `docs/` branch of `../loomora-docs` (constitution principle V). Depends on T066.
 - [ ] T068 Compare the digests of `core/tests/vectors-005.json` on MSVC, GCC, Clang (WSL, `~/loomora-build/`) and the MinGW-w64 Windows 2000 build. If i686 differs, declare the SSE2 fallback in `docs/implementation/validation/fallbacks.json` (principle III, research R4). Depends on T005, T067.
 - [ ] T069 [P] Run `python tools/check_std.py` on the new sources (no C++14 construct) and `python tools/check_ui_logic.py` (the greeting rule stays green; this tool does not check placement rules).
