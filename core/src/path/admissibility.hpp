@@ -1,7 +1,6 @@
-// Path computation, admissibility (spec 006): the table of admissible nail pairs and rotations, built per
-// unordered pair in bounded chunks, with the nail neighbour query and the widened tangent tested against the
-// region (FR-002, FR-022). The implementation is added with T040; these declarations are the interface its
-// tests (T039) are written against.
+// Path computation, admissibility (spec 006): the admissible nail pairs and rotations, evaluated on demand for each
+// segment asked for, with the nail neighbour query and the widened tangent tested against the region (FR-002,
+// FR-022). Nothing is precomputed: the memory does not grow with the square of the nail count.
 #ifndef LOOMORA_PATH_ADMISSIBILITY_HPP
 #define LOOMORA_PATH_ADMISSIBILITY_HPP
 
@@ -36,10 +35,10 @@ struct AdmissibilityInput {
     std::int64_t min_step;         // minimum distance of two nail centres
 };
 
-// Table of admissible (i, r_i, j, r_j), built in chunks of unordered nail pairs (FR-002, research D6). The
-// segment from nail i to nail j (i != j) is admissible when the centres are at least min_step apart, the
-// tangent exists, the tangent widened by e/2 + 1 um lies inside the outline and crosses no exclusion, and no
-// other nail lies within its radius plus e/2 + 1 um of the tangent.
+// Admissibility of (i, r_i, j, r_j) (FR-002, research D6), evaluated on demand. The segment from nail i to nail j
+// (i != j) is admissible when the centres are at least min_step apart, the tangent exists, the tangent widened by
+// e/2 + 1 um lies inside the outline and crosses no exclusion, and no other nail lies within its radius plus e/2 + 1 um
+// of the tangent.
 class AdmissibilityTable {
 public:
     explicit AdmissibilityTable(const AdmissibilityInput &input);
@@ -47,7 +46,7 @@ public:
     AdmissibilityTable(const AdmissibilityTable &) = delete;
     AdmissibilityTable &operator=(const AdmissibilityTable &) = delete;
 
-    // Computes at most max_pairs unordered nail pairs. Returns true when every pair is done.
+    // Nothing is precomputed: returns true at once. Kept for the callers of the chunked preparation.
     bool build_step(std::size_t max_pairs);
     bool complete() const;
 
@@ -55,7 +54,7 @@ public:
     bool admissible(std::size_t i, Rotation ri, std::size_t j, Rotation rj) const;
 
 private:
-    struct Impl;  // the nail index, the allowed region and the bitset (defined in admissibility.cpp)
+    struct Impl;  // the nail index and the allowed region (defined in admissibility.cpp)
     std::unique_ptr<Impl> impl_;
 };
 

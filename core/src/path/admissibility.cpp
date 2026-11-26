@@ -1,12 +1,13 @@
 // Path computation, admissibility (spec 006): see admissibility.hpp.
 //
-// Inside the table every length is in half micrometres: the positions, the radii, the string diameter, the minimum
-// step and the margin are doubled. The effective radius R + e/2 of research D5 is then the integer 2R + e, and the
-// 1 um margin of research D6 is 2 (the tangent points are rounded to half micrometres, an error of 0.25 um at
-// most, inside the margin). Each unordered pair of nails (i < j) is computed once for its four rotation pairs; the
-// reverse direction is stored from the same computation (the relation admissible(i, r_i, j, r_j) ==
-// admissible(j, !r_j, i, !r_i) of research D6). A nanoflann radius query around the midpoint of the tangent
-// prefilters the nails that can block it, and the exact test is then run on them. The widened tangent is tested
+// Inside the computation every length is in half micrometres: the positions, the radii, the string diameter, the
+// minimum step and the margin are doubled. The effective radius R + e/2 of research D5 is then the integer 2R + e, and
+// the 1 um margin of research D6 is 2 (the tangent points are rounded to half micrometres, an error of 0.25 um at
+// most, inside the margin). Nothing is precomputed: a segment is computed when a query asks for it. A query from nail
+// i to nail j with i > j is answered from the segment j to i with both windings reversed (the relation
+// admissible(i, r_i, j, r_j) == admissible(j, !r_j, i, !r_i) of research D6), so that every segment is computed from
+// the same arguments whichever end asks. A nanoflann radius query around the midpoint of the tangent prefilters the
+// nails that can block it, and the exact test is then run on them. The widened tangent is tested
 // against the allowed region (outline minus exclusions) with the Clipper2 difference (research D16, D17).
 #include "path/admissibility.hpp"
 
@@ -26,6 +27,9 @@ namespace loomora {
 namespace path {
 
 namespace {
+
+// The other winding of the same nail.
+Rotation opposite(Rotation r) { return r == kClockwise ? kCounterClockwise : kClockwise; }
 
 // A point in half micrometres: the double of the point in micrometres.
 Point doubled(const Point &p) {
@@ -153,32 +157,22 @@ struct AdmissibilityTable::Impl {
     Clipper2Lib::Paths64 allowed;     // the allowed region, half micrometres
     CentreCloud cloud;
     std::unique_ptr<CentreTree> tree;  // null below two nails
-    std::vector<bool> bits;            // index(i, r_i, j, r_j), N * N * 4 entries
-    std::size_t next_i;
-    std::size_t next_j;
-    bool done;
 
     explicit Impl(const AdmissibilityInput &input)
         : nails(doubled_nails(input.nails)), string_diameter(2 * input.string_diameter),
           min_step(2 * input.min_step), max_radius(0), allowed(allowed_region(doubled_region(input.region))),
-          cloud(nails), tree(), bits(4 * input.nails.size() * input.nails.size(), false), next_i(0), next_j(1),
-          done(input.nails.size() < 2) {
+          cloud(nails), tree() {
         for (std::size_t k = 0; k < nails.size(); ++k)
             max_radius = std::max(max_radius, nails[k].radius);
         if (nails.size() >= 2)
             tree.reset(new CentreTree(2, cloud, nanoflann::KDTreeSingleIndexAdaptorParams()));
     }
 
-    std::size_t index(std::size_t i, std::size_t ri, std::size_t j, std::size_t rj) const {
-        const std::size_t n = nails.size();
-        return ((i * n + j) * 2 + ri) * 2 + rj;
-    }
-
     // The exact test of the tangent of the segment i -> j (research D6): the nails near it, then the region.
     bool tangent_admitted(std::size_t i, std::size_t j, const Tangent &t) const;
 
-    // Computes the four rotation pairs of the unordered pair i < j, and their mirrored entries.
-    void compute_pair(std::size_t i, std::size_t j);
+    // The segment from nail i to nail j (i < j) with the windings ri and rj: its tangent, then the exact test.
+    bool segment_admitted(std::size_t i, Rotation ri, std::size_t j, Rotation rj) const;
 };
 
 bool AdmissibilityTable::Impl::tangent_admitted(std::size_t i, std::size_t j, const Tangent &t) const {
@@ -218,56 +212,37 @@ bool AdmissibilityTable::Impl::tangent_admitted(std::size_t i, std::size_t j, co
     return outside.empty();
 }
 
-void AdmissibilityTable::Impl::compute_pair(std::size_t i, std::size_t j) {
+bool AdmissibilityTable::Impl::segment_admitted(std::size_t i, Rotation ri, std::size_t j, Rotation rj) const {
     const Point &ci = nails[i].centre;
     const Point &cj = nails[j].centre;
     const double dx = static_cast<double>(cj.x - ci.x);
     const double dy = static_cast<double>(cj.y - ci.y);
     const double step = static_cast<double>(min_step);
     if (dx * dx + dy * dy < step * step)
-        return;  // too close: the four rotation pairs stay refused, in both directions
+        return false;  // too close: no segment between the two nails, in either direction
 
     // Effective radii R + e/2 in half micrometres: 2R + e, an integer (research D5).
     const Circle from = {ci, nails[i].radius + string_diameter / 2};
     const Circle to = {cj, nails[j].radius + string_diameter / 2};
-    for (std::size_t ri = 0; ri < 2; ++ri) {
-        for (std::size_t rj = 0; rj < 2; ++rj) {
-            const Rotation wi = static_cast<Rotation>(ri);
-            const Rotation wj = static_cast<Rotation>(rj);
-            Tangent t;
-            const bool ok = tangent(from, wi, to, wj, t) && tangent_admitted(i, j, t);
-            bits[index(i, ri, j, rj)] = ok;
-            // The reverse direction: the same segment read from j, with both windings reversed.
-            bits[index(j, 1 - rj, i, 1 - ri)] = ok;
-        }
-    }
+    Tangent t;
+    return tangent(from, ri, to, rj, t) && tangent_admitted(i, j, t);
 }
 
 AdmissibilityTable::AdmissibilityTable(const AdmissibilityInput &input) : impl_(new Impl(input)) {}
 
 AdmissibilityTable::~AdmissibilityTable() {}
 
-bool AdmissibilityTable::build_step(std::size_t max_pairs) {
-    Impl &s = *impl_;
-    const std::size_t n = s.nails.size();
-    std::size_t processed = 0;
-    while (!s.done && processed < max_pairs) {
-        s.compute_pair(s.next_i, s.next_j);
-        ++processed;
-        if (++s.next_j == n) {
-            ++s.next_i;
-            s.next_j = s.next_i + 1;
-        }
-        if (s.next_i + 1 >= n)
-            s.done = true;
-    }
-    return s.done;
-}
+bool AdmissibilityTable::build_step(std::size_t) { return true; }
 
-bool AdmissibilityTable::complete() const { return impl_->done; }
+bool AdmissibilityTable::complete() const { return true; }
 
 bool AdmissibilityTable::admissible(std::size_t i, Rotation ri, std::size_t j, Rotation rj) const {
-    return impl_->bits[impl_->index(i, static_cast<std::size_t>(ri), j, static_cast<std::size_t>(rj))];
+    if (i == j)
+        return false;
+    // The same segment read from its other end, with both windings reversed (research D6).
+    if (i > j)
+        return impl_->segment_admitted(j, opposite(rj), i, opposite(ri));
+    return impl_->segment_admitted(i, ri, j, rj);
 }
 
 } // namespace path
