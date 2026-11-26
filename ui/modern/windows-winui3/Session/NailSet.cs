@@ -95,7 +95,6 @@ internal sealed class NailEditRow : IBlockRow
 
 internal sealed unsafe class NailSet : IDisposable
 {
-    private const int ReadStep = 4096;
     private const uint HasLabelFlag = 2; // bit 1 of loomora_nail.flags
 
     private readonly object sync = new object();
@@ -219,14 +218,12 @@ internal sealed unsafe class NailSet : IDisposable
         try
         {
             set = new NailSet((int)total);
-            for (long first = 0; first < total; first += ReadStep)
+            // loomora_placement_read copies every nail in one call and refuses a buffer smaller than the count
+            // (LOOMORA_ERR_CAPACITY), so the whole set is read at once.
+            if (total > 0 && Native.PlacementRead(placement, set.items, (nuint)total) != total)
             {
-                int step = (int)Math.Min(ReadStep, total - first);
-                if (Native.PlacementRead(placement, set.items + first, (nuint)step) != step)
-                {
-                    set.Dispose();
-                    return null;
-                }
+                set.Dispose();
+                return null;
             }
             set.count = (int)total;
             return set;
