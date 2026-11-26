@@ -1,5 +1,5 @@
 // Delaunay refinement of the mesh placement (spec 005, research R8 and R15; decisions D4 to D6 of tasks.md).
-// See delaunay_refine.hpp. The input is checked first (C1 to C6), so that Triangle's exit() is not reached.
+// See delaunay_refine.hpp. The input is checked first (C1 to C3, C5 and C6), so that Triangle's exit() is not reached.
 #include "placement/delaunay_refine.hpp"
 
 #include <algorithm>
@@ -30,9 +30,6 @@ namespace {
 const double kMaxDelaunayCells = 4.0 * static_cast<double>(kMaxCount);
 // Smallest spacing, in micrometres (0.002 mm): a smaller one is not a distance the placement can keep.
 const std::int64_t kMinSpacingUm = 2;
-// A corner whose cosine exceeds one half is sharper than 60 degrees: Triangle cannot refine it with
-// the minimum angle (check C4; decision X of tasks.md).
-const double kMaxCornerCos = 0.5;
 // The features of the input are at least this far apart, in micrometres (check C3, 0.001 mm).
 const double kMinFeatureDistanceUm = 1.0;
 // Cells of the edge grid along the longer side of the bounding box.
@@ -259,7 +256,7 @@ const char *member_of(std::size_t ring) {
     return ring == 0 ? "outline" : "exclusions";
 }
 
-// The checks of the input on the rings in micrometres (C2 to C5). rings[0] is the outline.
+// The checks of the input on the rings in micrometres (C2, C3 and C5). rings[0] is the outline.
 bool check_rings(const std::vector<std::vector<PointUm> > &rings, const std::vector<std::vector<Point> > &rings_um,
                  const EdgeGrid &grid, std::int64_t spacing_um, std::string *field, std::string *reason) {
     const std::vector<Edge> &edges = grid.edges();
@@ -304,26 +301,9 @@ bool check_rings(const std::vector<std::vector<PointUm> > &rings, const std::vec
                                   "a vertex is closer than 0.001 mm to another edge (precision of the refinement)");
             }
         }
-    // C4: no corner is sharper than 60 degrees, measured as the angle between its two edges (the test is
-    // conservative: a reflex corner of a sharper angle is refused too).
-    for (std::size_t r = 0; r < rings.size(); ++r) {
-        const std::vector<PointUm> &ring = rings[r];
-        for (std::size_t i = 0; i < ring.size(); ++i) {
-            const PointUm &v = ring[i];
-            const PointUm &a = ring[(i + ring.size() - 1) % ring.size()];
-            const PointUm &b = ring[(i + 1) % ring.size()];
-            const double ux = static_cast<double>(a.x) - static_cast<double>(v.x);
-            const double uy = static_cast<double>(a.y) - static_cast<double>(v.y);
-            const double wx = static_cast<double>(b.x) - static_cast<double>(v.x);
-            const double wy = static_cast<double>(b.y) - static_cast<double>(v.y);
-            const double dot = ux * wx + uy * wy;
-            const double lu = ux * ux + uy * uy;
-            const double lw = wx * wx + wy * wy;
-            // The cosine of the angle exceeds one half, without a square root: dot > 0 and dot^2 > 0.25 * lu * lw.
-            if (dot > 0.0 && dot * dot > kMaxCornerCos * kMaxCornerCos * lu * lw)
-                return refuse(field, reason, member_of(r), "a corner is sharper than 60 degrees");
-        }
-    }
+    // No angle rule (decision D5, 2026-11-26): a corner is refused only where Triangle would fail. Triangle 1.6
+    // terminated without error for every apex angle tested, from 90 degrees down to 0.01 degree, and the
+    // degenerate corners (a vertex on an edge, or on the line of its neighbour) are refused by C2 and C3.
     // C5: the spacing is at least 0.002 mm, and the refinement stays under its cell cap.
     if (spacing_um < kMinSpacingUm)
         return refuse(field, reason, "grid_spacing_mm", "the spacing is below 0.002 mm");
@@ -534,7 +514,8 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
 
     // The input of Triangle: the rings (marker 1), then the initial points (marker 0); the segments of each
     // ring; one hole per zone. The switches are constant: p (the planar straight-line graph), q20 (the minimum
-    // angle of 20 degrees), u (the size criterion of this file), Q (no terminal output).
+    // angle of 20 degrees), u (the size criterion of this file), z (the vertex numbers start at 0, as above; by
+    // default Triangle numbers them from 1, and the segments would be invalid), Q (no terminal output).
     std::vector<double> points;
     std::vector<int> markers;
     std::vector<int> segments;
@@ -580,7 +561,7 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     triangulateio vorout;
     std::memset(&output, 0, sizeof output);
     std::memset(&vorout, 0, sizeof vorout);
-    char switches[] = "pq20uQ";
+    char switches[] = "pq20uzQ";
     g_target = &in.target_squared_um2;
     triangulate(switches, &input, &output, &vorout);
     g_target = NULL;

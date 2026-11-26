@@ -47,7 +47,8 @@ struct DelaunayResult {
     std::uint32_t dropped_min_distance;
 };
 
-// The checks of the input (C1 to C6). Returns true when the input is accepted. When it is refused, field
+// The checks of the input (C1 to C3, C5 and C6; there is no angle rule, check C4 of tasks.md was dropped on
+// 2026-11-26 after the measurements on Triangle). Returns true when the input is accepted. When it is refused, field
 // receives the JSON name of the member (outline, exclusions, grid_spacing_mm) and reason its explanation in
 // English, as the messages of loomora_placement_check.
 bool delaunay_check(const DelaunayInput &in, std::string *field, std::string *reason);

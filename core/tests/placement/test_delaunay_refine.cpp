@@ -4,6 +4,7 @@
 // [delaunay].
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -62,6 +63,17 @@ TEST_CASE("the refinement keeps the nails inside the outline at the spacing", "[
     }
 }
 
+TEST_CASE("the size criterion makes Triangle insert vertices, dropped when closer than the spacing", "[delaunay][placement]") {
+    // A target of 1.2 spacings (never below the spacing, C5) asks for triangles larger than the Poisson points
+    // allow: Triangle inserts circumcentres, and those closer than s to a kept nail are dropped.
+    DelaunayInput in = square_input(50.0, 10000.0);
+    in.target_squared_um2 = [](double, double) -> double { return 1.44e8; }; // h = 12000 um, squared
+    placement::Prng prng(3u);
+    const DelaunayResult r = placement::delaunay_refine(in, prng);
+    REQUIRE(r.dropped_min_distance > 0u);
+    REQUIRE(r.nails.size() > 40u);
+}
+
 TEST_CASE("the refinement keeps the nails out of an exclusion zone", "[delaunay][placement]") {
     DelaunayInput in = square_input(50.0, 10000.0);
     in.exclusions.push_back(square(20.0));
@@ -101,17 +113,37 @@ TEST_CASE("a self-crossing outline is refused before Triangle", "[delaunay][plac
     REQUIRE_THROWS_AS(placement::delaunay_refine(in, prng), std::invalid_argument);
 }
 
-TEST_CASE("a corner sharper than 60 degrees is refused", "[delaunay][placement]") {
+TEST_CASE("a sharp corner that Triangle accepts is refined without error", "[delaunay][placement]") {
+    // A 1 degree apex, 100 mm legs, 1 mm spacing: no angle rule refuses it (Triangle terminates on it).
+    DelaunayInput in;
+    in.frame.width_mm = 400.0;
+    in.frame.height_mm = 400.0;
+    const double t = 1.0 * 3.14159265358979323846 / 180.0;
+    in.outline.push_back(Point{0.0, 0.0});
+    in.outline.push_back(Point{100.0, 0.0});
+    in.outline.push_back(Point{100.0 * std::cos(t), 100.0 * std::sin(t)});
+    in.spacing_um = 1000;
+    const double s2 = 1.0e6;
+    in.target_squared_um2 = [s2](double, double) -> double { return s2; };
+    std::string field;
+    std::string reason;
+    REQUIRE(placement::delaunay_check(in, &field, &reason));
+    placement::Prng prng(5u);
+    const DelaunayResult r = placement::delaunay_refine(in, prng);
+    REQUIRE(r.nails.size() > 0u);
+}
+
+TEST_CASE("a needle corner closer than 1 micrometre to an edge is refused", "[delaunay][placement]") {
     DelaunayInput in = square_input(50.0, 10000.0);
     in.outline.clear();
     in.outline.push_back(Point{0.0, 0.0});
     in.outline.push_back(Point{100.0, 0.0});
-    in.outline.push_back(Point{1.0, 1.0}); // a 45 degree corner at the origin
+    in.outline.push_back(Point{100.0, 0.001}); // the vertex (100, 0) is 0.9999 micrometre from the last edge
     std::string field;
     std::string reason;
     REQUIRE_FALSE(placement::delaunay_check(in, &field, &reason));
     REQUIRE(field == "outline");
-    REQUIRE(reason == "a corner is sharper than 60 degrees");
+    REQUIRE(reason.find("0.001 mm") != std::string::npos);
 }
 
 TEST_CASE("an exclusion zone outside the outline is refused", "[delaunay][placement]") {
