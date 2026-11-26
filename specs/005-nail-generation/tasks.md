@@ -144,7 +144,7 @@ Note (2026-11-26): `loomora_placement_validate` exists for the enablement of Gen
 
 ### UI for User Story 2
 
-- [X] T052 [US2] **[UI]** In `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs`, enable "Interior" only for density and mesh, bind the density method (`blue_noise`, `voronoi_halftoning`, `poisson_disk_sampling`) and Density (%) ("number 0 to 100"); the picture requirement is shown from `loomora_placement_check`, not checked in the page. Depends on T051, T026.
+- [X] T052 [US2] **[UI]** In `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs`, enable "Interior" only for density and mesh, bind the density method (`blue_noise`, `voronoi_halftoning`, `poisson_disk_sampling`) and Density (%) ("number 0 to 100"); the picture requirement is shown from `loomora_placement_validate`, not checked in the page. Depends on T051, T026.
 
 **Checkpoint**: US1 and US2 both work independently.
 
@@ -168,7 +168,7 @@ Note (2026-11-26): `loomora_placement_validate` exists for the enablement of Gen
 
 ### UI for User Story 3
 
-- [X] T057 [US3] **[UI]** In `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs`, enable Low and High threshold for Canny only; for Sobel disable them and keep their values; the refusal when the low threshold is above the high threshold comes from `loomora_placement_check`, for either detector. Depends on T056, T026.
+- [X] T057 [US3] **[UI]** In `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs`, enable Low and High threshold for Canny only; for Sobel disable them and keep their values; the refusal when the low threshold is above the high threshold comes from `loomora_placement_validate`, for either detector. Depends on T056, T026.
 
 **Checkpoint**: US1 to US3 work independently.
 
