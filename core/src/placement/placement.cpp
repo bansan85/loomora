@@ -2,11 +2,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
 #include "loomora.h"
 #include "placement/density.hpp"
+#include "placement/mesh.hpp"
 #include "placement/outline.hpp"
 
 namespace loomora {
@@ -177,6 +179,27 @@ Reason place_density(Context &ctx) {
     return no_room ? kNoRoom : kMinDistance;
 }
 
+// The mesh placement (T064; research R8): the nodes of the adaptive grid or of the Delaunay triangulation after the
+// count cap (mesh_placement). The nails are interior only (data-model.md section 1). Reason: no_room when no node is
+// kept, min_distance when fewer nails than requested were placed, none otherwise.
+Reason place_mesh(Context &ctx) {
+    const Params &params = ctx.params();
+    std::int64_t min_um = round_to_um(params.min_distance_mm);
+    if (min_um < 1)
+        min_um = 1;
+    const std::function<bool()> attempt = [&ctx]() { return ctx.attempt(); };
+    const MeshPlacement mesh = mesh_placement(params, ctx.geometry(), ctx.spacing_um(), min_um, attempt);
+    if (mesh.cancelled)
+        return kNone; // cancelled: no reason is kept
+    ctx.set_spacing_um(mesh.spacing_um);
+    for (std::size_t i = 0; i < mesh.nails.size(); ++i)
+        ctx.add_nail(static_cast<std::uint32_t>(kKindInterior), mesh.nails[i].x_um, mesh.nails[i].y_um);
+    if (ctx.nails().size() >= static_cast<std::size_t>(params.count))
+        return kNone;
+    // Nodes lost to the minimum distance give min_distance; otherwise the grid has no further node (no_room).
+    return mesh.dropped_min_distance > 0 ? kMinDistance : kNoRoom;
+}
+
 } // namespace
 
 Progress::Progress(loomora_progress_fn fn, void *user, std::uint64_t total)
@@ -234,7 +257,7 @@ MethodFn method_of(Placement placement) {
     case kDensity:
         return place_density; // T051 (Phase 4): density placement, place_density above
     case kMesh:
-        return NULL; // T064 (Phase 6): mesh placement
+        return place_mesh; // T064 (Phase 6): mesh placement, place_mesh above
     }
     return NULL;
 }

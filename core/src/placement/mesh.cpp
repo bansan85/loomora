@@ -5,8 +5,13 @@
 #include <stdexcept>
 #include <vector>
 
+#include "placement/delaunay_refine.hpp"
+#include "placement/density.hpp"
+#include "placement/edges.hpp"
 #include "placement/geometry.hpp"
 #include "placement/grid.hpp"
+#include "placement/prng.hpp"
+#include "placement/sizing.hpp"
 
 namespace loomora {
 namespace placement {
@@ -170,6 +175,102 @@ MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::
         above.swap(cur);
     }
     return walk.run;
+}
+
+std::int64_t grown_spacing_um(std::int64_t spacing_um) {
+    // 2 % of the spacing rounded up: ceil(2 s / 100) = (2 s + 99) / 100 for s >= 1, so the spacing always grows.
+    return spacing_um + (2 * spacing_um + 99) / 100;
+}
+
+namespace {
+
+// The Delaunay nodes of one spacing (research R8): the refinement of the initial Poisson points, sized by the
+// density field through target_size_um, then the nodes closer than the minimum distance to a node kept before
+// are dropped, in generation order.
+std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityField &field, const FrameBox &frame,
+                                       std::int64_t spacing_um, std::int64_t min_distance_um, std::uint64_t seed,
+                                       std::uint64_t &dropped) {
+    DelaunayInput input;
+    input.frame = frame;
+    input.outline = geometry.outline;
+    input.exclusions = geometry.exclusions;
+    input.spacing_um = spacing_um;
+    // The argument is a position in micrometres (a double, from the triangle centroid); the field is read at the
+    // micrometre that holds it.
+    input.target_squared_um2 = [&field, &frame, spacing_um](double x_um, double y_um) -> double {
+        const PointUm p = PointUm{round_to_um(x_um / 1000.0), round_to_um(y_um / 1000.0)};
+        const double h = target_size_um(density_at(field, frame, p), spacing_um);
+        return h * h;
+    };
+    Prng prng(seed);
+    const DelaunayResult refined = delaunay_refine(input, prng);
+
+    dropped = refined.dropped_min_distance;
+    DistanceGrid grid(min_distance_um);
+    std::vector<PlacedNail> nails;
+    for (std::size_t i = 0; i < refined.nails.size(); ++i) {
+        const PointUm &q = refined.nails[i];
+        if (!grid.accepts(q.x, q.y)) {
+            ++dropped;
+            continue;
+        }
+        grid.insert(q.x, q.y, static_cast<std::uint32_t>(nails.size()));
+        PlacedNail nail;
+        nail.kind = kKindInterior;
+        nail.x_um = q.x;
+        nail.y_um = q.y;
+        nails.push_back(nail);
+    }
+    return nails;
+}
+
+} // namespace
+
+MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std::int64_t spacing_um,
+                             std::int64_t min_distance_um, const std::function<bool()> &attempt) {
+    MeshPlacement out;
+    out.cancelled = false;
+    out.spacing_um = spacing_um;
+    out.dropped_min_distance = 0;
+
+    // The floored Sobel strength of the picture is the edge strength of the adaptive grid (decision D3). The
+    // density field at 100 % is the darkness of the picture (research R8), for the sizes of the Delaunay mode.
+    const bool adaptive = params.mesh_method == kAdaptiveGrid;
+    EdgeStrength edges;
+    edges.width = geometry.raster.width;
+    edges.height = geometry.raster.height;
+    if (adaptive)
+        edges.values = edge_map(geometry.raster, kSobel, 0, 0);
+    const FrameBox frame = {geometry.width_mm, geometry.height_mm};
+    const DensityField field = adaptive ? DensityField() : density_field(geometry.raster, 100.0);
+
+    for (;;) {
+        out.nails.clear();
+        if (adaptive) {
+            MeshHooks hooks;
+            hooks.accepts = [](const PointUm &) { return true; };
+            hooks.add = [&out](const PlacedNail &nail) { out.nails.push_back(nail); };
+            hooks.attempt = attempt;
+            const MeshRun run = adaptive_grid(geometry, edges, out.spacing_um, min_distance_um, hooks);
+            if (run.cancelled) {
+                out.cancelled = true;
+                return out;
+            }
+            out.dropped_min_distance = run.dropped_min_distance;
+        } else {
+            if (!attempt()) {
+                out.cancelled = true;
+                return out;
+            }
+            out.dropped_min_distance = 0;
+            out.nails = delaunay_nodes(geometry, field, frame, out.spacing_um, min_distance_um, params.seed,
+                                       out.dropped_min_distance);
+        }
+        // The count cap: the spacing grows in 2 % steps until the nodes fit the requested count (Q5).
+        if (out.nails.size() <= static_cast<std::size_t>(params.count))
+            return out;
+        out.spacing_um = grown_spacing_um(out.spacing_um);
+    }
 }
 
 } // namespace placement
