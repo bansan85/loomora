@@ -126,7 +126,7 @@ Fields as in research D14. `seed` is `null`: the greedy algorithm is determinist
 
 ## Memory estimate (`loomora_path_canvas_bytes`)
 
-For a level with `k` pixels per string diameter: `Nx = ceil(W / (e/k))`, `Ny = ceil(H / (e/k))`. Bytes: `Nx × Ny × 8` (residual, one int64 per pixel) `+ Nx × Ny` (mask, 1 byte per pixel) `+ Nx × 4` (coverage scratch) `+` admissibility `N² × 4 / 8` `+` candidate heaps, upper bound `4 × N² × 12` bytes (built per visited state, so the actual use is lower). At 500 mm and 0.2 mm (standard): 2,500 × 2,500 pixels, about 56 MB for the residual (50 MB) and the mask (6 MB), before the admissibility and the heaps.
+For a level with `k` pixels per string diameter: `Nx = ceil(W / (e/k))`, `Ny = ceil(H / (e/k))`. Bytes: `Nx × Ny × 8` (residual, one int64 per pixel) `+ Nx × Ny` (mask, 1 byte per pixel) `+ Nx × 4` (coverage scratch) `+` admissibility `N² × 4 / 8` `+` candidate heaps, upper bound `4 × N² × 80` bytes (built per visited state, so the actual use is lower). At 500 mm and 0.2 mm (standard): 2,500 × 2,500 pixels, about 56 MB for the residual (50 MB) and the mask (6 MB), before the admissibility and the heaps.
 
 ## Validation rules (in the backend, before any work)
 

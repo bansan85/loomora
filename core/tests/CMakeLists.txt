@@ -140,9 +140,13 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_lazy_equals_full.cpp
     path/test_greedy_vectors.cpp
     path/test_job_chunks.cpp
+    path/test_job_stop.cpp
+    path/test_determinism.cpp
+    path/test_settings.cpp
     path/test_preview.cpp
     path/test_c_api_path.cpp
     path/test_result_round_trip.cpp
+    path/test_result_workshop_export.cpp
     path/test_validate.cpp)
   target_include_directories(loomora_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
                                                    "${LOOMORA_CATCH2_DIR}"
@@ -287,3 +291,11 @@ if(NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WEB AND NOT CMAKE_CROSSCOMP
                                                         CXX_EXTENSIONS OFF)
 endif()
 # --- end of loomora_bench_format --------------------------------------------------------------------
+# --- loomora_bench_path: the path computation benchmark (spec 006, T078). Host only, never built by default ---
+if(NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WEB AND NOT CMAKE_CROSSCOMPILING)
+  add_executable(loomora_bench_path EXCLUDE_FROM_ALL path/bench_path.cpp)
+  target_link_libraries(loomora_bench_path PRIVATE loomora loomora_zlib)
+  set_target_properties(loomora_bench_path PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
+                                                      CXX_EXTENSIONS OFF)
+endif()
+# --- end of loomora_bench_path ----------------------------------------------------------------------

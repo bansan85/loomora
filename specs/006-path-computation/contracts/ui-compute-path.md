@@ -37,7 +37,7 @@ Texts:
 
 **Start**: the session calls `loomora_path_job_create` with the request JSON, the RGBA target (decoded by the Windows imaging service), and `available_bytes` (system memory, `Services/Memory.cs`). Then a worker thread (`Task.Run`) loops `loomora_path_job_advance(job, 50, cb, user)` until phase is `finished` or the call returns `LOOMORA_ERR_CANCELLED`. The callback returns 1 when Stop was pressed; it marshals progress to the UI thread (DispatcherQueue). If `loomora_path_job_create` returns `LOOMORA_ERR_NO_MEMORY`, the page shows "Not enough memory for this computation" and nothing starts.
 
-**Stop**: sets the flag read by the callback. The callback is called after each line, so the run stops within one line (SC-006).
+**Stop**: sets the flag read by the callback. The callback is called after each preparation block and after each line, so the run stops within one block or one line (SC-006).
 
 **Save computation**: on the UI thread, the session: reads the steps (`loomora_path_job_read_steps`, all of them), the settings (`loomora_path_job_settings`), the thumbnail PNG (`loomora_path_job_thumbnail_png`: the backend draws it at 256, 128 or 64 px so that it is at most 64 KiB, and refuses the save if even 64 px is larger; the UI holds no size rule), gets the result object from `loomora_path_job_result_json` (the backend computes the length rounding; the session passes the page Name and the clock's `created_at`), and calls `loomora_editor_add_result` on the project's editor handle with the steps, the thumbnail and the settings (full profile only). The project is marked changed; the result appears in the Results list (spec 004). The job is then dropped.
 
