@@ -261,7 +261,7 @@ void mutate(Bytes &b, const std::vector<Bytes> &seeds, Rng &rng, std::size_t max
             if (!o.empty()) {
                 const std::size_t n = 1 + rng.below(std::min<std::size_t>(o.size(), 256));
                 const std::size_t from = rng.below(o.size() - n + 1), to = rng.below(b.size());
-                const std::size_t take = std::min(n, b.size() - to);
+                const std::size_t take = (std::min)(n, b.size() - to);
                 std::copy(o.begin() + static_cast<std::ptrdiff_t>(from), o.begin() + static_cast<std::ptrdiff_t>(from + take),
                           b.begin() + static_cast<std::ptrdiff_t>(to));
                 continue;
@@ -365,7 +365,7 @@ int main(int argc, char **argv) {
         LLVMFuzzerTestOneInput(input.empty() ? nullptr : &input[0], input.size());
         const double took = std::chrono::duration<double>(Clock::now() - t0).count();
         ++executed;
-        slowest = std::max(slowest, took);
+        slowest = (std::max)(slowest, took);
         if (took > 5.0) {
             save_current("input slower than 5 seconds");
             std::fprintf(stderr, "time limit: %.1f s for %zu bytes\n", took, input.size());
@@ -374,13 +374,13 @@ int main(int argc, char **argv) {
         if (std::chrono::duration<double>(Clock::now() - last_report).count() >= 30) {
             last_report = Clock::now();
             std::printf("  %llu inputs in %.0f s (%.0f/s), slowest %.3f s\n", static_cast<unsigned long long>(executed),
-                        elapsed, executed / std::max(elapsed, 0.001), slowest);
+                        elapsed, executed / (std::max)(elapsed, 0.001), slowest);
             std::fflush(stdout);
         }
     }
     const double total = std::chrono::duration<double>(Clock::now() - start).count();
     std::printf("done: %llu inputs in %.1f s = %.0f inputs/s, slowest %.3f s, no crash\n",
-                static_cast<unsigned long long>(executed), total, executed / std::max(total, 0.001), slowest);
+                static_cast<unsigned long long>(executed), total, executed / (std::max)(total, 0.001), slowest);
     const fuzz::Stats &st = fuzz::stats();
     std::printf("opened %lu, rejected %lu; most frequent first errors:", st.opened, st.rejected);
     std::vector<std::pair<unsigned long, std::string> > top;
