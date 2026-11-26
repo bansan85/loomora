@@ -337,3 +337,16 @@ Each increment is a commit group on `feat/path-computation` (and on `cpp11` in t
 - **Cross-spec**: T012 is closed (ADR 0026 and 0028); T013 (spec 005: Key Entities and the ADR 0025/0026 numbers, owner) is open. Spec 006 does not edit those documents.
 - **Tests**: included because constitution principle IV applies to every feature; every test task is written before the code it covers, and the port acceptance before the port.
 - **Format validation**: every task starts with `- [ ]`, has a task ID, the `[P]` marker only where parallel, the `[USn]` label only in phases 3 to 6, and a file path or a named artifact.
+
+---
+
+## Follow-ups (not in this spec)
+
+Found while validating spec 006. None of them is a task of this spec; each is handled as its own change.
+
+- `dependents` (UI scenario): unstable on the same binary (374 of 374 on one run, 7 failures on another). Step 350 (spool list empty) already fails on master.
+- `open-invalid` (UI scenario): step 148 expects "schema." and reads "num.not_finite ... (manifest.json)". Already fails on master.
+- `fallbacks` (UI scenario): needs the test-double build (`python tools/build.py windows modern --ui-test-double`) with `LOOMORA_TEST_NO_WEBP=1` and `LOOMORA_TEST_NO_PDF_HANDLER=1`.
+- `lossy-double` (UI scenario): needs the test-double build; not run, status `not_tested`.
+- The WebP fixture generator: branch `fix/ui-fixture-webp` (b812f1c), not merged.
+- The publish fix: branch `fix/winui-publish-xaml` (27783be), not merged.
