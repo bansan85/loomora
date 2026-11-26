@@ -6,8 +6,8 @@
 // the backend validates them and saved through Session/JobsEntry.cs, so that they survive a save and a restart.
 // "Start computation" and "Save computation" run and save the path computation (Session/PathComputationSession.cs,
 // spec 006): Start is enabled when the inputs allow a run, Save when a run has stopped with lines and a name. "Stop"
-// comes with the stop of a run (spec 006 T069) and stays disabled until then. A light project is read-only
-// (Session/ReadOnly.cs).
+// is enabled while a run is in progress and ends it after the line being drawn (spec 006 T069). A light project is
+// read-only (Session/ReadOnly.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -58,9 +58,8 @@ public sealed partial class ComputePage : Page
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string Unchanged = "The project is unchanged.";
 
-    // The side of the preview bitmap the backend draws (loomora_path_job_preview), and the reason of Stop until it is bound.
+    // The side of the preview bitmap the backend draws (loomora_path_job_preview).
     private const uint PreviewMaxSide = 256;
-    private const string StopNotYet = "Stop is not available yet.";
 
     // The tokens of the closed lists of compute_path (ADR 0025 and 0026), in the order of the XAML items.
     private static readonly string[] FillPatterns = { "hatching", "triangulation", "polygonal_patterns", "eulerian_path" };
@@ -138,10 +137,6 @@ public sealed partial class ComputePage : Page
             PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
             _previewTimer.Stop();
         };
-
-        // Stop comes with the stop of a run (spec 006 T069): disabled, with its reason, until then.
-        StopButton.IsEnabled = false;
-        AutomationProperties.SetHelpText(StopButton, StopNotYet);
 
         foreach (Control control in EditingControls())
             _helps[control] = AutomationProperties.GetHelpText(control);
@@ -369,6 +364,7 @@ public sealed partial class ComputePage : Page
         }
         StatusText.Text = string.Join(" ", lines);
         StatusText.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        UpdateStop();
         UpdateJob();
     }
 
@@ -806,6 +802,19 @@ public sealed partial class ComputePage : Page
         if (refusal != null)
             ReadyText.Text = refusal;
         UpdateJob();
+    }
+
+    // Stop is enabled while a run is in progress. It ends the run after the line being drawn and keeps the lines, so the
+    // person can save them: nothing is discarded, hence no confirmation (FR-007, SC-006).
+    private void StopButton_Click(object sender, RoutedEventArgs e) => PathComputationSession.Shared.Stop();
+
+    private void UpdateStop()
+    {
+        bool running = PathComputationSession.Shared.IsRunning;
+        StopButton.IsEnabled = running;
+        AutomationProperties.SetHelpText(StopButton, running
+            ? "Stops the computation. The lines drawn so far are kept and can be saved."
+            : "No computation is running.");
     }
 
     private async void SaveResultButton_Click(object sender, RoutedEventArgs e)

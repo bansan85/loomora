@@ -143,8 +143,8 @@
                                 Click="StartButton_Click"
                                 AutomationProperties.Name="Start computation"
                                 AutomationProperties.AutomationId="compute.start-computation-button" />
-                        <Button x:Name="StopButton" Content="Stop" AutomationProperties.Name="Stop"
-                            AutomationProperties.AutomationId="compute.stop-button" />
+                        <Button x:Name="StopButton" Content="Stop" Click="StopButton_Click" AutomationProperties.Name="Stop"
+                                AutomationProperties.AutomationId="compute.stop-button" />
                         <Button x:Name="SaveResultButton" Content="Save computation" Click="SaveResultButton_Click"
                                 AutomationProperties.Name="Save computation"
                                 AutomationProperties.AutomationId="compute.save-result-button" />

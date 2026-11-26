@@ -40,8 +40,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // The one session of the application: the job of the Compute path page, at most one at a time (FR-019).
     public static PathComputationSession Shared { get; } = new PathComputationSession();
 
-    // The memory the job may use for its canvas. Services/Memory.cs (T074) replaces this estimate of the physical memory.
-    public static ulong AvailableBytes => (ulong)Math.Max(0L, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes);
+    // The memory the job may use for its canvas: the physical memory the system reports available (Services/Memory.cs, T074).
+    public static ulong AvailableBytes => Memory.AvailablePhysicalBytes();
 
     // Guards the job handle: the worker holds it during an advance call, the preview and the save take it too.
     private readonly object _gate = new object();
@@ -156,6 +156,14 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // The drawing of the job as RGBA8 on white, the longer side at most maxSide (loomora_path_job_preview). Null when
     // there is no job or it cannot be drawn. Runs on a worker thread; the caller refreshes the picture.
     public Task<RgbaImage?> PreviewAsync(uint maxSide) => Task.Run(() => ReadPreview(maxSide));
+
+    // Stop (spec 006 T069, FR-007): the run ends after the line being drawn, within one line (SC-006). The lines drawn stay:
+    // the job is stopped and can be saved. Nothing happens when no run is in progress.
+    public void Stop()
+    {
+        if (_running)
+            _stopRequested = true;
+    }
 
     // Drops the job: a stopped or finished job at once, a running one after its last line (the worker frees it).
     public void Discard()

@@ -718,4 +718,24 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long PathCanvasBytes(nint project, [MarshalAs(UnmanagedType.LPUTF8Str)] string requestJson,
                                                  int level);
+
+    // Available physical memory (Services/Memory.cs, spec 006 T074, FR-013). GlobalMemoryStatusEx of kernel32 returns
+    // nonzero on success; dwLength must hold the size of MemoryStatusEx before the call.
+    [LibraryImport("kernel32.dll", EntryPoint = "GlobalMemoryStatusEx")]
+    internal static partial int GlobalMemoryStatusEx(ref MemoryStatusEx status);
+}
+
+// MEMORYSTATUSEX of winbase.h: the layout of the Windows structure (sequential, 64 bytes on every target).
+[StructLayout(LayoutKind.Sequential)]
+internal struct MemoryStatusEx
+{
+    public uint dwLength;
+    public uint dwMemoryLoad;
+    public ulong ullTotalPhys;
+    public ulong ullAvailPhys;
+    public ulong ullTotalPageFile;
+    public ulong ullAvailPageFile;
+    public ulong ullTotalVirtual;
+    public ulong ullAvailVirtual;
+    public ulong ullAvailExtendedVirtual;
 }
