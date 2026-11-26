@@ -95,6 +95,7 @@ internal sealed class NailEditRow : IBlockRow
 
 internal sealed unsafe class NailSet : IDisposable
 {
+    private const int ReadStep = 4096; // the offset reads of the layout and the nail list (not the placement read)
     private const uint HasLabelFlag = 2; // bit 1 of loomora_nail.flags
 
     private readonly object sync = new object();
