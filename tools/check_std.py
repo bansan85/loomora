@@ -230,6 +230,22 @@ def compile_zlib(family, cxx, cc, work, res):
     return objs
 
 
+def compile_triangle(family, cxx, cc, work, res):
+    """Compiles third_party/triangle/triangle.c with the defines and the C90 standard of core/CMakeLists.txt;
+    returns [its object], or None (and a FAIL) when it does not compile."""
+    tdir = work / "triangle"
+    tdir.mkdir(parents=True, exist_ok=True)
+    obj = tdir / "triangle.o"
+    driver = [cc] if cc else [cxx, "-x", "c"]
+    rc, out = sh(driver + ["-std=c90", "-pedantic", "-Wall", "-Wextra", "-ffp-contract=off", "-O1", "-fPIC",
+                           "-DTRILIBRARY", "-DANSI_DECLARATORS", "-DNO_TIMER", "-DEXTERNAL_TEST",
+                           "-c", "-I", str(TRIANGLE_DIR), "-o", obj, TRIANGLE_DIR / "triangle.c"])
+    if rc != 0:
+        res.fail(family, "vendored Triangle: triangle.c does not compile", out)
+        return None
+    return [str(obj)]
+
+
 def check_compiler(family, cxx, cc, work, res, verbose):
     tag = family
     print("\n%s: %s (%s)" % (family, version_of(cxx), cxx))
@@ -300,6 +316,10 @@ def check_compiler(family, cxx, cc, work, res, verbose):
     zlib_objects = compile_zlib(family, cxx, cc, work, res)
     if zlib_objects is None:
         return
+    # Triangle (the placement's Delaunay refinement) is compiled once and linked into boundary_check.
+    triangle_objects = compile_triangle(family, cxx, cc, work, res)
+    if triangle_objects is None:
+        return
 
     # --- 3. shared library: only loomora_* exported -----------------------------------------
     nm = shutil.which("nm") or shutil.which("llvm-nm")
@@ -348,7 +368,7 @@ def check_compiler(family, cxx, cc, work, res, verbose):
 
     # --- 4. no exception escapes the C boundary ---------------------------------------------
     exe = work / ("boundary_check" + EXE)
-    rc, out = sh([cxx] + STRICT + INCLUDES + ["-o", exe, BOUNDARY] + SOURCES + zlib_objects)
+    rc, out = sh([cxx] + STRICT + INCLUDES + ["-o", exe, BOUNDARY] + SOURCES + zlib_objects + triangle_objects)
     if rc != 0:
         res.fail(tag, "boundary_check does not build", out)
     else:
