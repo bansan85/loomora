@@ -106,7 +106,8 @@ DensityResult poisson_disk(const DensityField &field, const FrameBox &frame, std
 // rho, moved by 10 Lloyd iterations on the working grid (weights rho; a move onto a cell of rho 0 is
 // refused), then checked in index order with hooks.accepts (the d_min test): a conflicting site is
 // dropped (kMinDistance). The method takes no d_min of its own.
-// attempt() is called once per Lloyd iteration and once for the check pass.
+// attempt() is called once per Lloyd iteration, once per cell visited inside each Lloyd iteration
+// (so that a cancel is seen within 1,000 candidates, research R10) and once for the check pass.
 DensityResult voronoi_halftoning(const DensityField &field, const FrameBox &frame,
                                  std::uint32_t count, Prng &prng, const DensityHooks &hooks);
 

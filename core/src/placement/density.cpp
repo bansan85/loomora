@@ -426,10 +426,14 @@ class SiteBuckets {
     std::vector<std::vector<std::size_t> > buckets_;
 };
 
-// One Lloyd iteration (research R7). Each cell of rho > 0 (its centre in cell units) is assigned to its
-// nearest site; each site moves to the rho-weighted centroid of its cells. A site without cells keeps its
-// place, and so does a site whose centroid falls on a cell of rho 0.
-void lloyd_step(const DensityField &field, std::vector<double> &sx, std::vector<double> &sy) {
+// One Lloyd iteration (research R7). Each cell of rho > 0 (its centre in cell units) is assigned to
+// its nearest site; each site moves to the rho-weighted centroid of its cells. A site without cells
+// keeps its place, and so does a site whose centroid falls on a cell of rho 0. hooks.attempt() is
+// called once per cell visited (research R10: each call is one candidate, so the progress callback,
+// and with it the cancel, is seen every 1,000 cells). Returns false when attempt() asks to stop;
+// the sites are then left unchanged, since they are only written after the last cell.
+bool lloyd_step(const DensityField &field, std::vector<double> &sx, std::vector<double> &sy,
+                const DensityHooks &hooks) {
     const std::size_t n = sx.size();
     const SiteBuckets sites(sx, sy, static_cast<double>(field.width),
                             static_cast<double>(field.height));
@@ -438,6 +442,8 @@ void lloyd_step(const DensityField &field, std::vector<double> &sx, std::vector<
     std::vector<double> acc_w(n, 0.0);
     for (std::uint32_t row = 0; row < field.height; ++row) {
         for (std::uint32_t column = 0; column < field.width; ++column) {
+            if (!hooks.attempt())
+                return false;
             const std::size_t cell = static_cast<std::size_t>(row) * field.width + column;
             const double w = field.rho[cell];
             if (!(w > 0.0))
@@ -463,6 +469,7 @@ void lloyd_step(const DensityField &field, std::vector<double> &sx, std::vector<
             sy[j] = ny;
         }
     }
+    return true;
 }
 
 } // namespace
@@ -637,7 +644,10 @@ DensityResult voronoi_halftoning(const DensityField &field, const FrameBox &fram
             result.end = DensityEnd::kCancelled;
             return result;
         }
-        lloyd_step(field, sx, sy);
+        if (!lloyd_step(field, sx, sy, hooks)) {
+            result.end = DensityEnd::kCancelled;
+            return result;
+        }
     }
 
     if (!hooks.attempt()) {
