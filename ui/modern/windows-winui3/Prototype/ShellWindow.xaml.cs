@@ -101,12 +101,16 @@ public sealed partial class ShellWindow : Window
     // Closing the window is the quit of the application. With unsaved changes it asks first (Save, Discard,
     // Cancel; Cancel keeps the window open, and so does a save that fails). While an operation is running
     // (a save in progress) the close waits for it to end before asking: a save is never abandoned half way.
+    // A computation running is asked about only after the unsaved-changes question is continued (FR-015):
+    // confirmed, it is stopped and nothing from it is saved; refused, the window stays open and the run goes on.
     private bool _closeConfirmed;
     private bool _closeAsking;
 
     private async void AppWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (_closeConfirmed || (!ProjectState.IsDirty && !ProjectState.Session.IsBusy))
+        if (_closeConfirmed)
+            return;
+        if (!ProjectState.IsDirty && !ProjectState.Session.IsBusy && !PathComputationSession.Shared.IsRunning)
             return;
         args.Cancel = true;
         if (_closeAsking)
@@ -116,6 +120,14 @@ public sealed partial class ShellWindow : Window
         try
         {
             proceed = await ProjectState.ConfirmDiscardAsync(RootGrid.XamlRoot);
+            if (proceed && PathComputationSession.Shared.IsRunning)
+            {
+                proceed = await RunPrompt.ConfirmStopAsync(RootGrid.XamlRoot,
+                                                           "A computation is running. Closing the window stops it.",
+                                                           "Stop and close");
+                if (proceed)
+                    await PathComputationSession.Shared.StopAndDiscardAsync();
+            }
         }
         finally
         {

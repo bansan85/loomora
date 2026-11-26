@@ -451,7 +451,8 @@ internal sealed partial class ProjectSession : IDisposable
     // flag 1, in the same backend call as the removal.
     public async Task<SessionResult> EditWithDependentsAsync(Func<nint, int, int> call, int kind, uint id,
                                                              DependentsChange change,
-                                                             Func<IReadOnlyList<DependentItem>, Task<bool>> confirm)
+                                                             Func<IReadOnlyList<DependentItem>, Task<bool>> confirm,
+                                                             Func<Task<bool>>? beforeRemoval = null)
     {
         SessionResult ensured = await EnsureEditorAsync();
         if (!ensured.Succeeded)
@@ -472,6 +473,16 @@ internal sealed partial class ProjectSession : IDisposable
                 if (declined != null)
                     return declined;
                 confirmFlag = 1;
+            }
+            // A removal that stops a running computation (FR-015) is confirmed after the dependents and before the removal:
+            // a refusal removes nothing, a confirmation has stopped the run when the removal goes on.
+            if (beforeRemoval != null)
+            {
+                if (!await beforeRemoval())
+                    return SessionResult.Fail(Native.ErrCancelled, "The removal was cancelled.", LeftAsIs);
+                SessionResult? busy = RefuseWhenBusy(LeftAsIs);
+                if (busy != null)
+                    return busy;
             }
         }
 
