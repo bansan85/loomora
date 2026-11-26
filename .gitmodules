@@ -13,3 +13,6 @@
 [submodule "third_party/nanoflann"]
 	path = third_party/nanoflann
 	url = https://github.com/jlblancoc/nanoflann.git
+[submodule "third_party/clipper2"]
+	path = third_party/clipper2
+	url = https://github.com/bansan85/Clipper2.git
