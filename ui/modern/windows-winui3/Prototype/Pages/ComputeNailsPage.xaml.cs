@@ -463,8 +463,9 @@ public sealed partial class ComputeNailsPage : Page
         return reads && parameters.Image is uint image && Session.IsDirty && !_savedImages.Contains(image);
     }
 
-    // Saves the project when a picture is pending (PicturePending), with the save of the session, the call Save makes. True
-    // when nothing was pending or the save succeeded; otherwise its message is shown in the status text and the caller stops.
+    // Saves the project when a picture is pending (PicturePending), with the session save, then marks it clean as
+    // ProjectCommands.SaveAsync does. True when nothing was pending or the save succeeded; otherwise its message is
+    // shown in the status text and the caller stops.
     private async Task<bool> SavePendingPictureAsync(ComputeNailsParams parameters)
     {
         if (!PicturePending(parameters))
@@ -472,6 +473,7 @@ public sealed partial class ComputeNailsPage : Page
         SessionResult saved = await Session.SaveAsync();
         if (saved.Succeeded)
         {
+            ProjectState.MarkClean();
             ShowSaveText(string.Empty);
             return true;
         }

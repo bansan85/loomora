@@ -218,8 +218,8 @@
                        AutomationProperties.Name="What is saved"
                        AutomationProperties.AutomationId="nails.not-saved-text" />
 
-            <!-- Enabled by loomora_placement_check (the page holds no rule): its message is shown beside the button. While the
-                 nails are computed the same button reads Stop. -->
+            <!-- Enabled by loomora_placement_validate (the page holds no rule): its message is shown beside the button.
+                 While the nails are computed the same button reads Stop. -->
             <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Left">
                 <Button x:Name="GenerateButton" Content="Generate nails" Tag="window" IsEnabled="False"
                         Style="{StaticResource AccentButtonStyle}" Click="GenerateButton_Click"
