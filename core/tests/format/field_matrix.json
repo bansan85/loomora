@@ -3201,7 +3201,7 @@
       }
     },
     "min": {
-      "description": "smallest values of the manifest and of jobs.json (the first value of each closed token list), no extensions member",
+      "description": "smallest values of the manifest and of compute.json (the first value of each closed token list), no extensions member",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -3295,7 +3295,7 @@
       }
     },
     "max": {
-      "description": "largest values of the manifest and of jobs.json (the last value of each closed token list)",
+      "description": "largest values of the manifest and of compute.json (the last value of each closed token list)",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -3397,7 +3397,7 @@
       }
     },
     "jobs-empty": {
-      "description": "jobs.json holds only its version",
+      "description": "compute.json holds only its version",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -3442,7 +3442,7 @@
       }
     },
     "empty": {
-      "description": "no frame, image, spool or result: zero counts, next_id 1, no jobs.json",
+      "description": "no frame, image, spool or result: zero counts, next_id 1, no compute.json",
       "remove": [
         "frames/0/frame.json",
         "frames/0/layouts/0/layout.json",
@@ -4143,7 +4143,7 @@
       }
     },
     "jobs-triangulation": {
-      "description": "jobs.json: triangulation fill pattern, density placement, nothing chosen for the frame, layout, image and spools",
+      "description": "compute.json: triangulation fill pattern, density placement, nothing chosen for the frame, layout, image and spools",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -4238,7 +4238,7 @@
       }
     },
     "jobs-hatching-min": {
-      "description": "jobs.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), edge placement",
+      "description": "compute.json: hatching at its smallest angle and step, least squares at lambda 0 (non-negative), edge placement",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -4351,7 +4351,7 @@
       }
     },
     "jobs-hatching-max": {
-      "description": "jobs.json: hatching at its largest angle and step, metaheuristic (genetic algorithm, one iteration), outline placement",
+      "description": "compute.json: hatching at its largest angle and step, metaheuristic (genetic algorithm, one iteration), outline placement",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -4463,7 +4463,7 @@
       }
     },
     "jobs-polygon-squares": {
-      "description": "jobs.json: polygonal patterns, squares of 1 mm, least squares at lambda 1000, outline placement",
+      "description": "compute.json: polygonal patterns, squares of 1 mm, least squares at lambda 1000, outline placement",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -4575,7 +4575,7 @@
       }
     },
     "jobs-polygon-diamonds": {
-      "description": "jobs.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, 10000 iterations), density placement",
+      "description": "compute.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, 10000 iterations), density placement",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -4688,7 +4688,7 @@
       }
     },
     "jobs-polygon-honeycomb": {
-      "description": "jobs.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
+      "description": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -4800,7 +4800,7 @@
       }
     },
     "matrix-density": {
-      "description": "jobs.json of the matrix with the density placement and its density object instead of edge (ADR 0025 decision 6): the project the density field is rewritten in",
+      "description": "compute.json of the matrix with the density placement and its density object instead of edge (ADR 0025 decision 6): the project the density field is rewritten in",
       "remove": [],
       "replace": {
         "manifest.json": {
@@ -4914,7 +4914,7 @@
       }
     },
     "matrix-mesh": {
-      "description": "jobs.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 decision 6): the project the mesh field is rewritten in",
+      "description": "compute.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 decision 6): the project the mesh field is rewritten in",
       "remove": [],
       "replace": {
         "manifest.json": {
