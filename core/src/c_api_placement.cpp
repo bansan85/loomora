@@ -12,6 +12,7 @@
 #include <cstring>
 #include <memory>
 #include <new>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -266,6 +267,11 @@ int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_i
     } catch (const FormatError &err) {
         copy_text(field, field_cap, field_of(refusal_text(err)));
         return err.code();
+    } catch (const std::invalid_argument &err) {
+        // The mesh refusals (the grid of more than 4096 cells, the Delaunay checks): "<field>: <reason>".
+        const std::string text = err.what();
+        copy_text(field, field_cap, field_of(text));
+        return LOOMORA_ERR_INVALID_ITEM;
     } catch (const std::bad_alloc &) {
         return LOOMORA_ERR_INTERNAL;
     } catch (...) {

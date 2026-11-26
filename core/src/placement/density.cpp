@@ -861,6 +861,13 @@ double positive_or_zero(double value) { return value > 0.0 ? value : 0.0; }
 
 } // namespace
 
+double density_at(const DensityField &field, const FrameBox &frame, const PointUm &p) {
+    if (field.rho.size() != static_cast<std::size_t>(field.width) * field.height)
+        return 0.0;
+    const Lattice lattice(field, frame);
+    return field.rho[lattice.cell_index(p)];
+}
+
 ContourPlacement contour_density_placement(const DensityField &field, const FrameBox &frame,
                                            std::int64_t d_min_um, std::uint32_t count,
                                            const std::vector<std::vector<Point> > &contours,
