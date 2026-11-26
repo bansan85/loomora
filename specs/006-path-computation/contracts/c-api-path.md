@@ -7,7 +7,7 @@ New functions, additive: 13 functions in total, counting `loomora_path_api_versi
 - **Copy on create**: a job copies the project data it needs. The `loomora_project` handle can be closed after `loomora_path_job_create`.
 - **Pull-based**: the caller advances the job; the backend starts no thread (research D8).
 - **Thread use**: one thread at a time per job; read-only project handles may be shared (as in spec 002).
-- **Progress and cancel**: `loomora_progress_fn` (spec 002). In `advance`, `cb(user, done, total)` is called after each line: `done` is the number of lines, `total` the line count. A non-zero return cancels: the call returns `LOOMORA_ERR_CANCELLED`, the lines drawn stay, and the job is `stopped`.
+- **Progress and cancel**: `loomora_progress_fn` (spec 002). In `advance`, `cb(user, done, total)` is called after each line: `done` is the number of lines, `total` the line count. It is also called after each block of the admissibility preparation (research D6), with `done` 0 and `total` the line limit, so a stop is seen within one block (FR-007). A non-zero return cancels: the call returns `LOOMORA_ERR_CANCELLED`, the lines drawn stay (none when the stop comes during the preparation), and the job is `stopped`.
 - **Target**: RGBA8, row-major, top row first, `4 × width × height` bytes (research D11).
 - **Result object**: built by the backend (`loomora_path_job_result_json`): the length rounding and the JSON layout are not in the UI (constitution II).
 - **Exceptions**: every entry point catches all C++ exceptions. `std::bad_alloc` maps to `LOOMORA_ERR_NO_MEMORY`; any other exception maps to `LOOMORA_ERR_INTERNAL`. No exception crosses the boundary.
