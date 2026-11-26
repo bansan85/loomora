@@ -212,14 +212,21 @@
                        AutomationProperties.AutomationId="nails.problem-text" />
 
             <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones and the name of the computed nails. The number of nails comes from the nail layout."
+                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails."
                        AutomationProperties.Name="What is saved"
                        AutomationProperties.AutomationId="nails.not-saved-text" />
 
-            <Button x:Name="GenerateButton" Content="Generate nails" Tag="window"
-                    Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
-                    AutomationProperties.Name="Generate nails"
-                    AutomationProperties.AutomationId="nails.generate-nails-button" />
+            <!-- Enabled by loomora_placement_check (the page holds no rule): its message is shown beside the button. -->
+            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Left">
+                <Button x:Name="GenerateButton" Content="Generate nails" Tag="window" IsEnabled="False"
+                        Style="{StaticResource AccentButtonStyle}"
+                        AutomationProperties.Name="Generate nails"
+                        AutomationProperties.AutomationId="nails.generate-nails-button" />
+                <TextBlock x:Name="GenerateReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                           AutomationProperties.Name="Why Generate nails is disabled" AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="nails.generate-reason-text" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>
