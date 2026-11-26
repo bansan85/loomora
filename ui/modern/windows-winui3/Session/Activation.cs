@@ -153,8 +153,8 @@ internal static partial class Activation
     }
 
     // Opens the project at `path` for the system (command line, redirection, drop): asks about unsaved
-    // changes, then calls the session. A path that is not a file, or a failed open, is a message in the
-    // notice bar and leaves the current project as it is.
+    // changes, then about a running computation, then calls the session. A path that is not a file, or a failed
+    // open, is a message in the notice bar and leaves the current project as it is.
     internal static async Task OpenPathAsync(string path)
     {
         lock (gate)
@@ -186,10 +186,10 @@ internal static partial class Activation
             }
             ProjectSession session = ProjectState.Session;
             XamlRoot? root = await RootWhenLoadedAsync();
-            if (root == null || !await ProjectCommands.ConfirmStopRunAsync(root,
-                    "A computation is running. Opening a project stops it.", "Stop and open"))
+            if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, session)).Succeeded)
                 return;
-            if (!(await UnsavedPrompt.ConfirmAsync(root, session)).Succeeded)
+            if (!await ProjectCommands.ConfirmStopRunAsync(root,
+                    "A computation is running. Opening a project stops it.", "Stop and open"))
                 return;
             SessionResult result = await session.OpenAsync(full);
             if (!result.Succeeded)

@@ -150,9 +150,9 @@ internal static class ProjectCommands
         }
     }
 
-    // A project replaced while a computation runs (New, Open, a file opened by the system) asks first (FR-015), as the
-    // window close does: confirmed, the run is stopped and discarded and the command goes on; refused, nothing changes
-    // and the run goes on. True when the command may go on.
+    // A project replaced while a computation runs (New, Open, a file opened by the system) asks about the run after the
+    // unsaved-changes question, as the window close does (FR-015): confirmed, the run is stopped and discarded and the
+    // command goes on; refused, nothing changes and the run goes on. True when the command may go on.
     internal static async Task<bool> ConfirmStopRunAsync(XamlRoot root, string content, string confirmText)
     {
         if (!PathComputationSession.Shared.IsRunning)
@@ -163,7 +163,8 @@ internal static class ProjectCommands
         return true;
     }
 
-    // New: asks about a running computation and unsaved changes, then makes an empty project, unsaved until Save as.
+    // New: asks about unsaved changes, then about a running computation, then makes an empty project, unsaved
+    // until Save as.
     public static async Task NewAsync()
     {
         if (running)
@@ -172,10 +173,10 @@ internal static class ProjectCommands
         try
         {
             XamlRoot? root = Root();
-            if (root == null || !await ConfirmStopRunAsync(root, "A computation is running. Creating a new project stops it.",
-                                                           "Stop and create"))
+            if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
                 return;
-            if (!(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
+            if (!await ConfirmStopRunAsync(root, "A computation is running. Creating a new project stops it.",
+                                           "Stop and create"))
                 return;
             SessionResult result = Session.New(NewProjectTitle);
             if (result.Succeeded)
@@ -189,8 +190,8 @@ internal static class ProjectCommands
         }
     }
 
-    // Open: asks about unsaved changes, then the picker, then the session. A file that does not open leaves
-    // the current project as it is.
+    // Open: asks about unsaved changes, then the picker, then about a running computation, then the session. A file
+    // that does not open leaves the current project as it is.
     public static Task OpenAsync() => OpenFileAsync(null);
 
     // Open of a project of the recent list: the same command, with the path of the row instead of the picker (so the
@@ -205,15 +206,16 @@ internal static class ProjectCommands
         try
         {
             XamlRoot? root = Root();
-            if (root == null || !await ConfirmStopRunAsync(root, "A computation is running. Opening a project stops it.",
-                                                           "Stop and open"))
-                return;
-            if (!(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
+            if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
                 return;
             string? path = recentPath;
             if (path == null)
                 path = await Pickers.PickOpenFileAsync(Handle(), new[] { ".loomora" });
             if (path == null)
+                return;
+            // The run is asked about once the file is chosen: a picker that is cancelled stops nothing.
+            if (!await ConfirmStopRunAsync(root, "A computation is running. Opening a project stops it.",
+                                           "Stop and open"))
                 return;
             SessionResult result = await Session.OpenAsync(path);
             string name = "\"" + Path.GetFileName(path) + "\"";
