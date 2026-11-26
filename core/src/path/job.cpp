@@ -39,7 +39,6 @@ namespace {
 
 namespace json = format::json;
 
-const std::size_t kChunkPairs = 4096; // unordered nail pairs per build_step call (research D6)
 const double kMinBlur = 0.01;         // below this blur is off (loomora_image.h)
 
 // The levels from the highest pixel density to the lowest (research D2, D9).
@@ -369,15 +368,6 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
     if (max_lines == 0 || s.phase == kJobFinished || s.phase == kJobStopped)
         return 0;
     try {
-        // Prepare (research D6): one bounded chunk of the admissibility table per call. The lines wait until the table
-        // is complete, and no callback is called before.
-        if (!s.table->complete()) {
-            s.table->build_step(kChunkPairs);
-            if (!s.table->complete()) {
-                s.phase = kJobPrepare;
-                return 0;
-            }
-        }
         if (!s.search)
             s.search.reset(new GreedySearch(std::move(s.input)));
         s.phase = kJobRun;
@@ -514,8 +504,11 @@ std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint6
     const std::uint64_t pixels = nx * ny;
     const std::uint64_t pairs = nails * nails;
     // The residual is an int64 per pixel (GreedyCanvas::residual, Q16 darkness): 8 bytes per pixel. The mask is one
-    // byte per pixel (data-model.md, "Memory estimate").
-    return pixels * 8 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 12;
+    // byte per pixel (data-model.md, "Memory estimate"). The admissibility is on demand: 72 bytes per nail (the
+    // doubled nails, the centre cloud and the nanoflann index of AdmissibilityTable, measured at 67 bytes).
+    // The candidate heaps: one 80-byte entry (greedy.cpp Candidate) per admissible (state, candidate) pair, at most
+    // 4 * N * N pairs with every pair admissible (research D6). The bound is taken without the admissible fraction.
+    return pixels * 8 + pixels + nx * 4 + nails * 72 + pairs * 4 * 80;
 }
 
 } // namespace path
