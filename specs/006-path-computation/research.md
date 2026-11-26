@@ -72,7 +72,7 @@ Status: measured by T041, 2026-11-25, in WSL (`~/loomora-build/t041/`), spike `c
 
 ## D8 - Job API: pull-based, bounded advance
 
-- **Decision**: a job is created from a request, then advanced by the caller. `loomora_path_job_advance(job, max_lines, cb, user)` runs at most `max_lines` lines (admissibility is also built in bounded chunks), calls `cb(done, total)` after each line, and stops with `LOOMORA_ERR_CANCELLED` when `cb` returns non-zero; the lines drawn stay. The UI calls it from a worker thread in a loop.
+- **Decision**: a job is created from a request, then advanced by the caller. `loomora_path_job_advance(job, max_lines, cb, user)` runs at most `max_lines` lines (admissibility is also built in bounded chunks), calls `cb(done, total)` after each preparation block (with 0 lines) and after each line, and stops with `LOOMORA_ERR_CANCELLED` when `cb` returns non-zero; the lines drawn stay. The UI calls it from a worker thread in a loop.
 - **Why**: each line costs milliseconds, so Stop takes effect within one second (SC-006); the backend starts no thread; advancing `1` then `1` then ... gives the same result as advancing `N` (tested).
 - **Deviation check**: the spec 004 convention (every long call has progress and cancel callbacks) holds, because the callback is on `advance`.
 
