@@ -1,6 +1,7 @@
 // Delaunay refinement of the mesh placement (spec 005, research R8 and R15; decisions D4 to D6 of tasks.md):
-// a wrapper of Triangle 1.6 (third_party/triangle). The initial points are drawn by Poisson disk at the
-// constant radius s outside the exclusion zones; their Delaunay triangulation is refined by Triangle
+// a wrapper of Triangle 1.6 (third_party/triangle). The initial points are drawn by Poisson disk
+// outside the exclusion zones, at the variable radius of rule R7 (the density field at 100 %);
+// their Delaunay triangulation is refined by Triangle
 // (circumcentre insertion, minimum angle 20 degrees, a size criterion given by the caller); the vertices of
 // the refined triangulation that lie inside the support and outside the zones are the nails, and a vertex
 // closer than s to a kept nail is dropped. The triangulation is an intermediate: it is never stored.
@@ -30,9 +31,14 @@ struct DelaunayInput {
     FrameBox frame;
     std::vector<Point> outline;
     std::vector<std::vector<Point>> exclusions;
-    // The spacing s, in micrometres: the minimum distance between two nails, the constant radius of the
-    // initial Poisson disk, and the smallest edge of the refined triangulation (research R8). At least 2.
+    // The spacing s, in micrometres: the minimum distance between two nails, the base radius of
+    // the initial Poisson disk (rule R7), and the smallest edge of the refined triangulation
+    // (research R8). At least 2.
     std::int64_t spacing_um;
+    // The density field at 100 % (rule R7) on the working grid of the picture. The initial points
+    // get the radius s * clamp(sqrt(rho_max / rho), 1, 4) and are drawn where rho > 0. NULL gives
+    // the constant radius s and a uniform sampling of the frame. The field must outlive the call.
+    const DensityField *density = NULL;
     // The squared target edge length h(p)^2 at a point, in square micrometres (research R8: h = s / sqrt(rho),
     // capped at 4 s, so h^2 = min(s^2 / rho, 16 s^2)). Called on the centroid of each triangle that Triangle
     // examines. Must return a finite value of at least s^2 on the initial points (checked).

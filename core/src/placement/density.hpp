@@ -89,7 +89,8 @@ DensityResult blue_noise(const DensityField &field, const FrameBox &frame, std::
 // Radius rule of poisson_disk: kVariable is r(p) = d_min * clamp(sqrt(rho_max / rho(p)), 1, 4) (rho
 // floored at kDensityFloor), kConstant is r = d_min everywhere. The variable radius needs the density;
 // the constant one uses the field only for the sampling, so a 1 by 1 field of rho 1 gives a uniform
-// sampling of the frame (the initial points of the Delaunay mesh, T062).
+// sampling of the frame. The initial points of the Delaunay mesh use kVariable with the density
+// field at 100 % (rule R7), and the unit field when no density is given (T062).
 enum class PoissonRadius { kVariable, kConstant };
 
 // Poisson disk, Bridson dart throwing (research R7). The active points are kept in a queue, processed
