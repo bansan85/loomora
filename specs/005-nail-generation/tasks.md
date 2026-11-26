@@ -8,7 +8,7 @@
 
 **Spec 004**: merged into `master` (merge `439eacb`, 2026-11-25). The UI tasks marked **[UI]** need no spec 004 work: they depend only on the backend tasks of their story.
 
-**Rule of the page** (constitution principle II): every validation rule is in the backend. The page calls `loomora_placement_check` to enable Generate nails and to show its message; `loomora_placement_run` receives the editor and refuses a taken name before any computation. No UI task writes a rule.
+**Rule of the page** (constitution principle II): every validation rule is in the backend. The page calls `loomora_placement_validate` to enable Generate nails and to show its message; `loomora_placement_run` receives the editor and refuses a taken name before any computation. No UI task writes a rule.
 
 **Storage**: the `compute_nails` member of `compute.json` (ADR 0029). Its members, rules and the amendment of ADR 0028 are in [data-model.md](data-model.md) section 1 and in ADR 0033.
 
@@ -80,6 +80,7 @@
 - [X] T024 Implement `core/src/placement/placement.hpp` and `core/src/placement/placement.cpp`: dispatch by placement (`outline`, `edge`, `density`, `mesh`), progress and cancel every 1,000 attempts (research R10), output records `loomora_nail` with kind 1, 2 or 3 and flags 0, report JSON of `data-model.md` section 4 with the reason meanings of that section (`reason` one of `none`, `no_room`, `min_distance`, `no_edge`, `no_detail`, `no_zone`). Depends on T014, T021, T022, T023.
 - [X] T025 Implement `core/include/loomora_placement.h` (the six functions of `contracts/c-api-placement.md`, `run` with its editor) and `core/src/c_api_placement.cpp` with `loomora_placement_run`, `loomora_placement_count`, `loomora_placement_read`, `loomora_placement_report` and `loomora_placement_free` (additive, `LOOMORA_ABI_VERSION` unchanged). The name rule of `run` goes through the editor before the computation. Depends on T024, T015.
 - [X] T026 Implement `loomora_placement_check` in `core/src/c_api_placement.cpp`: the rules of T022 and the picture rule with `has_picture`, then the name rule through the editor handle: an empty name is refused; otherwise the layouts are read with `loomora_editor_items_json(e, LOOMORA_KIND_LAYOUT, ...)` (length first, then the buffer), and a layout whose `frame` member is the frame of `params_json` and whose `name` member equals `computed_name` refuses it (layout JSON, spec 002 `layout.schema.json`); no computation, no output, the editor unchanged. Passes the check cases of T015. Depends on T022, T015.
+Note (2026-11-26): `loomora_placement_validate` (branch feat/nail-generation-validate) refuses everything the run refuses before its computation (outline, exclusions, raster, grid cap, Delaunay checks). The UI enablement of Generate nails uses it; `loomora_placement_check` stays the cheap check of the parameters and the name.
 - [X] T027 [P] Add `loomora_placement.h` to `core/tests/format/header_c89.c` and `core/tests/format/header_cpp98.cpp`, so the header with its six functions is checked as C89 and C++98. Depends on T025.
 - [X] T028 Change `check_compute_nails` and the layouts check in `core/src/jobs/jobs.cpp` to the rules of ADR 0033: `count` and `seed` are checked as quoted in T017 (both required); `image` is required only for `edge`, `density` and `mesh` (today the loop requires it for every placement); `layouts.min_distance_mm` is greater than 0 (today the range is 0 to 1000); the pruning of a dangling `frame`, `layout` or `image` still drops the object as a whole (ADR 0026, point 2), for an `image` only when it is present. The `high_threshold` rule of `check_edge` already applies to both detectors and stays. Passes T017. Depends on T017.
 - [X] T029 [P] Regenerate the format fixtures to the rules of ADR 0033: `tools/gen_field_matrix.py` writes `core/tests/format/field_matrix.json` with `count` and `seed` in every `compute_nails` object, the valid case with `min_distance_mm` 0 replaced by a positive value, and a refusal case for `min_distance_mm` 0 added; update `tests/ui/matrix-values.json` to match; update `tools/check_loomora.py` (the independent checker) to the compute schema of ADR 0033 (`count`, `seed`, conditional `image`, `exclusiveMinimum` 0 for `min_distance_mm`) and run it. Depends on T028, T007.
@@ -109,7 +110,7 @@
 
 ### UI for User Story 1
 
-- [X] T037 [US1] **[UI]** Remove the "not available" state of Generate nails: the `nails.generate` entry of `ui/modern/windows-winui3/Session/Unavailable.cs`, and the rule of `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs` that keeps the button disabled. The button is enabled from the result of `loomora_placement_check`, called when the page opens and on each change; its `message` is shown beside it and the control named by `field` is marked. The page writes no rule. Depends on T026.
+- [X] T037 [US1] **[UI]** Remove the "not available" state of Generate nails: the `nails.generate` entry of `ui/modern/windows-winui3/Session/Unavailable.cs`, and the rule of `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs` that keeps the button disabled. The button is enabled from the result of `loomora_placement_validate`, called when the page opens and on each change; its `message` is shown beside it and the control named by `field` is marked. The page writes no rule. Depends on T026.
 Note (2026-11-26): `loomora_placement_validate` exists for the enablement of Generate nails: it refuses everything the run refuses before its computation (outline, exclusions, raster, grid cap, Delaunay checks), where `loomora_placement_check` sees only the parameters and the name.
 - [X] T038 [US1] **[UI]** Update `tests/ui/scenarios/disabled-features.json`: remove "Compute nails: Generate nails" from its list and "ten" to "nine" in its description; keep the augmented reality and 3D items (FR-018); update the row of `GenerateButton` in `tests/ui/automation-ids.md`. Depends on T037.
 - [X] T039 [US1] **[UI]** Write the scenario `tests/ui/scenarios/nails-reopen.json`: the parameters, the seed and the chosen placement are the same after the project is closed and reopened (FR-017). Written before T040.
@@ -144,7 +145,7 @@ Note (2026-11-26): `loomora_placement_validate` exists for the enablement of Gen
 
 ### UI for User Story 2
 
-- [ ] T052 [US2] **[UI]** In `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs`, enable "Interior" only for density and mesh, bind the density method (`blue_noise`, `voronoi_halftoning`, `poisson_disk_sampling`) and Density (%) ("number 0 to 100"); the picture requirement is shown from `loomora_placement_check`, not checked in the page. Depends on T051, T026.
+- [X] T052 [US2] **[UI]** In `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs`, enable "Interior" only for density and mesh, bind the density method (`blue_noise`, `voronoi_halftoning`, `poisson_disk_sampling`) and Density (%) ("number 0 to 100"); the picture requirement is shown from `loomora_placement_validate`, not checked in the page. Depends on T051, T026.
 
 **Checkpoint**: US1 and US2 both work independently.
 
@@ -168,7 +169,7 @@ Note (2026-11-26): `loomora_placement_validate` exists for the enablement of Gen
 
 ### UI for User Story 3
 
-- [ ] T057 [US3] **[UI]** In `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs`, enable Low and High threshold for Canny only; for Sobel disable them and keep their values; the refusal when the low threshold is above the high threshold comes from `loomora_placement_check`, for either detector. Depends on T056, T026.
+- [X] T057 [US3] **[UI]** In `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs`, enable Low and High threshold for Canny only; for Sobel disable them and keep their values; the refusal when the low threshold is above the high threshold comes from `loomora_placement_validate`, for either detector. Depends on T056, T026.
 
 **Checkpoint**: US1 to US3 work independently.
 
@@ -212,7 +213,7 @@ Note (2026-11-26): the initial points take the variable radius of rule R7 (poiss
 - [ ] T068 Compare the digests of `core/tests/vectors-005.json` on MSVC, GCC, Clang (WSL, `~/loomora-build/`) and the MinGW-w64 Windows 2000 build. If i686 differs, declare the SSE2 fallback in `docs/implementation/validation/fallbacks.json` (principle III, research R4). Depends on T005, T067.
 - [ ] T069 [P] Run `python tools/check_std.py` on the new sources (no C++14 construct) and `python tools/check_ui_logic.py` (the greeting rule stays green; this tool does not check placement rules).
 - [ ] T070 Prove the branch with `python tools/verify.py --changed` (constitution principle IV), then run `python tools/verify.py quick` as a sanity check. Depends on T029, T028, T036, T064.
-- [ ] T071 [P] [UI] Add and run the scenarios `tests/ui/scenarios/nails-stop.json`, `tests/ui/scenarios/nails-disabled-states.json` (the refusal messages come from `loomora_placement_check`) and `tests/ui/scenarios/nails-report-texts.json` (one step per reason text of `contracts/ui-generate-nails.md`), with `python tools/run_ui_tests.py` on the build of T043. Also check that closing the application during a 100,000-nail run leaves no layout and persists nothing (spec Assumptions). Depends on T042, T043.
+- [ ] T071 [P] [UI] Add and run the scenarios `tests/ui/scenarios/nails-stop.json`, `tests/ui/scenarios/nails-disabled-states.json` (the refusal messages come from `loomora_placement_validate`) and `tests/ui/scenarios/nails-report-texts.json` (one step per reason text of `contracts/ui-generate-nails.md`), with `python tools/run_ui_tests.py` on the build of T043. Also check that closing the application during a 100,000-nail run leaves no layout and persists nothing (spec Assumptions). Depends on T042, T043.
 - [ ] T072 [UI] Check that a computed layout is offered to the Nail positioning page, to the nail and template exports, and to the path computation, and that the exported nail count equals the count reported (FR-016, SC-009). Depends on T042.
 - [ ] T073 Walk through `quickstart.md` section 3 (the application) and section 5 (what a reviewer checks by reading, including the absence of validation rules in the page), and check each expected result.
 - [X] T074 Update the `compute.json` paragraph of section 9.1 of `docs/requirements-specification.md` (main repository) to the members of ADR 0033: `count`, `seed`, `image` required only for `edge`, `density` and `mesh`, and `min_distance_mm` greater than 0. Depends on T007.

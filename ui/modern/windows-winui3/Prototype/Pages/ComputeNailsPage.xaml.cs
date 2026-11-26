@@ -2,7 +2,7 @@
 // project's own (the session's items); the placement and the parameters of the chosen placement are saved in
 // compute.json (compute_nails, ADR 0025, 0026, 0028 and 0033: the target zones, the computed name, the number of nails
 // and the seed too) through Session/JobsEntry.cs, so that they survive a save and a restart. "Generate nails" is enabled
-// by the backend's check of the parameters (loomora_placement_check, Session/PlacementCheck.cs): the page holds no rule.
+// by the backend's check of the run's input (loomora_placement_validate, Session/PlacementCheck.cs): the page holds no rule.
 // A light project is read-only (Session/ReadOnly.cs). "Generate nails" runs the placement (Session/PlacementRun.cs) on a
 // worker thread and writes the layout it computed (contracts/ui-generate-nails.md, "Running").
 using System;
@@ -22,7 +22,6 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class ComputeNailsPage : Page
 {
     // Indexes of the placement radio buttons, in their order in the XAML.
-    private const int EvenlyIndex = 0;
     private const int EdgesIndex = 1;
     private const int DensityIndex = 2;
     private const int MeshIndex = 3;
@@ -33,6 +32,9 @@ public sealed partial class ComputeNailsPage : Page
         JobsEntry.PlacementOutline, JobsEntry.PlacementEdge, JobsEntry.PlacementDensity, JobsEntry.PlacementMesh,
     };
     private static readonly string[] Detectors = { "canny", "sobel" };
+
+    // The index of Canny in Detectors: the two thresholds are Canny's only (Sobel keeps their values, disabled).
+    private const int CannyIndex = 0;
     private static readonly string[] DensityMethods = { "blue_noise", "voronoi_halftoning", "poisson_disk_sampling" };
     private static readonly string[] MeshMethods = { "adaptive_grid", "delaunay_triangulation" };
 
@@ -42,7 +44,6 @@ public sealed partial class ComputeNailsPage : Page
     private const double SliderMax = 1000;
 
     private const string NoProjectReason = "There is no project. Create or open a project first.";
-    private const string Unchanged = "The project is unchanged.";
     private const string MeshTargetsReason = "The mesh is an inner structure: Outer edge and Inner edges are off, and Interior is on.";
     private const string StopText = "Stop";
     private const string GenerateText = "Generate nails";
@@ -74,6 +75,14 @@ public sealed partial class ComputeNailsPage : Page
 
     // The outcome of the last run (the report, the stop text or the refusal), shown in the status text until the next run.
     private string _runText = string.Empty;
+
+    // The refusal of the last save (the backend's message and "It is not saved."), shown in the status text until a save
+    // succeeds. It is the only place a refusal of a save is shown: no notice, no dialog.
+    private string _saveText = string.Empty;
+
+    // The pictures the saved project holds: the editor's pictures while the project is clean (ApplyState). A picture the
+    // editor holds and this set does not is pending (PicturePending).
+    private HashSet<uint> _savedImages = new HashSet<uint>();
 
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
@@ -169,6 +178,7 @@ public sealed partial class ComputeNailsPage : Page
             if (reload)
             {
                 _seed = stored?.Seed;
+                _saveText = string.Empty; // the refusal of the last save belongs to the project it was given for
                 ShowParameters(stored ?? ComputeNailsParams.Default);
             }
         }
@@ -233,6 +243,11 @@ public sealed partial class ComputeNailsPage : Page
         }
         InteriorCheck.IsEnabled = InteriorCheck.IsEnabled && (PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex);
 
+        // The thresholds belong to Canny: with Sobel they are disabled, and keep their values.
+        bool canny = EdgeDetectorBox.SelectedIndex == CannyIndex;
+        LowThresholdBox.IsEnabled = LowThresholdBox.IsEnabled && canny;
+        HighThresholdBox.IsEnabled = HighThresholdBox.IsEnabled && canny;
+
         // The mesh has its own target zones: the two contour targets are disabled, with the reason as their help text.
         bool mesh = PlacementRadios.SelectedIndex == MeshIndex;
         OuterCheck.IsEnabled = OuterCheck.IsEnabled && !mesh;
@@ -243,11 +258,16 @@ public sealed partial class ComputeNailsPage : Page
             AutomationProperties.SetHelpText(InnerCheck, MeshTargetsReason);
         }
 
+        // The pictures of the saved project: while the project is clean, the editor's pictures are the saved ones.
+        if (!Session.IsDirty)
+            _savedImages = new HashSet<uint>(Session.Items(Native.KindImage));
+
         ShowStatus();
         CheckPlacement();
     }
 
-    // The status text: the outcome of the last run first, then why the parameters cannot be saved yet (if they cannot).
+    // The status text: the outcome of the last run first, then the refusal of the last save, then why the parameters cannot
+    // be saved yet (if they cannot).
     private void ShowStatus()
     {
         string? blocked = Session.HasProject ? null : NoProjectReason;
@@ -262,17 +282,16 @@ public sealed partial class ComputeNailsPage : Page
                 reasons.Add("The project has no support yet. Add one on the Supports page.");
             else if (NailLayoutBox.Items.Count == 0)
                 reasons.Add("This support has no nail layout yet. Add one on the Nail layouts page.");
-            // The picture is optional for the outline placement (ADR 0033): its absence is not a reason to wait.
-            if (ImageBox.Items.Count == 0 && PlacementRadios.SelectedIndex != EvenlyIndex)
-                reasons.Add("The project has no image yet. Add one on the Images page.");
             if (ReadOnly.Reason(Session) is string reason)
                 reasons.Add(reason);
             else if (reasons.Count > 0)
-                reasons.Add("Choose a support, a nail layout and an image to save these parameters in the project.");
+                reasons.Add("Choose a support and a nail layout to save these parameters in the project.");
         }
         var lines = new List<string>();
         if (_runText.Length > 0)
             lines.Add(_runText);
+        if (_saveText.Length > 0)
+            lines.Add(_saveText);
         lines.AddRange(reasons);
         StatusText.Text = string.Join(" ", lines);
         StatusText.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -378,7 +397,7 @@ public sealed partial class ComputeNailsPage : Page
     // ---- saving ----
 
     // The parameters as the controls hold them now. The page holds no rule: the backend checks them (the save, and
-    // loomora_placement_check). The seed is drawn once, the first time it is needed.
+    // loomora_placement_validate). The seed is drawn once, the first time it is needed.
     private ComputeNailsParams CurrentParameters(uint frame, uint layout, uint? image)
     {
         // The interior is a target only for the placements that fill the support; it is stored false otherwise.
@@ -404,8 +423,7 @@ public sealed partial class ComputeNailsPage : Page
     }
 
     // Writes the parameters to the project (compute_nails, through the editor). True when they are stored; false when
-    // nothing could be written (a read-only project, a placement that needs a picture and there is none) or the backend
-    // refused them, in which case the reason is shown.
+    // nothing could be written (a read-only project) or the backend refused them, in which case the reason is shown.
     private async Task<bool> SaveParametersAsync()
     {
         if (_loading || !Session.HasProject || Session.IsReadOnly)
@@ -413,34 +431,72 @@ public sealed partial class ComputeNailsPage : Page
         if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout)
             return false;
 
-        // Without a picture only the outline placement is saved, with no image member (its picture is optional, ADR 0033).
-        // The other placements need one: they are not saved, and the check of the page names the image.
+        // Without a picture the image member is left out (its picture is optional for the outline, ADR 0033). Whether the
+        // placement needs one is the backend's rule: a save it refuses names the field, and nothing is stored.
         uint? image = (ImageBox.SelectedItem as ImageItem)?.Id;
         ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image);
-        if (image == null && parameters.Placement != JobsEntry.PlacementOutline)
-            return false;
 
         (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(Session, parameters);
         if (result.Succeeded || result.Cancelled)
         {
-            ProblemText.Visibility = Visibility.Collapsed;
+            ShowSaveText(string.Empty);
             return result.Succeeded;
         }
-        // The backend refused the value and named its field: nothing is saved.
-        string reason = refused ?? result.Reason;
-        ProblemText.Text = reason + " It is not saved.";
-        ProblemText.Visibility = Visibility.Visible;
-        Notice.Error("Save the nail parameters", reason, result.Unchanged.Length > 0 ? result.Unchanged : Unchanged,
-                     "Change the value, then try again.");
+        // The backend refused the value and named its field: nothing is saved. Its message goes to the status text only.
+        ShowSaveText((refused ?? result.Reason) + " It is not saved.");
+        return false;
+    }
+
+    // Shows the refusal of the last save in the status text (an empty text removes it).
+    private void ShowSaveText(string text)
+    {
+        _saveText = text;
+        ShowStatus();
+    }
+
+    // True when the picture of a placement that reads one (edge, density, mesh) is added to the job but the project is not
+    // saved yet: the check reads the saved file, which does not hold it yet (the backend answers "image").
+    private bool PicturePending(ComputeNailsParams parameters)
+    {
+        bool reads = parameters.Placement == JobsEntry.PlacementEdge || parameters.Placement == JobsEntry.PlacementDensity ||
+                     parameters.Placement == JobsEntry.PlacementMesh;
+        return reads && parameters.Image is uint image && Session.IsDirty && !_savedImages.Contains(image);
+    }
+
+    // Saves the project when a picture is pending (PicturePending). The parameters of the page are written to the
+    // project first, with the call GenerateAsync makes: the project save writes what the editor holds, and the
+    // parameters of the change that started this check are not in it yet (ParameterChanged saves after the check, and
+    // the save below would refuse that write while it runs). Then the session save, and the project is marked clean as
+    // ProjectCommands.SaveAsync does. True when nothing was pending or the save succeeded; otherwise its message is
+    // shown in the status text and the caller stops.
+    private async Task<bool> SavePendingPictureAsync(ComputeNailsParams parameters)
+    {
+        if (!PicturePending(parameters))
+            return true;
+        // A refusal or a failure is shown in the status text by SaveParametersAsync, and nothing is saved.
+        if (!await SaveParametersAsync())
+            return false;
+        // The write above raises the change, which checks again and may have saved the picture already:
+        // then nothing is left to save.
+        if (!PicturePending(parameters))
+            return true;
+        SessionResult saved = await Session.SaveAsync();
+        if (saved.Succeeded)
+        {
+            ProjectState.MarkClean();
+            ShowSaveText(string.Empty);
+            return true;
+        }
+        ShowSaveText((saved.Reason + " " + saved.Unchanged).Trim());
         return false;
     }
 
     // ---- Generate nails ----
 
-    // Asks the backend whether the parameters can compute nails (loomora_placement_check, with the minimum distance and
-    // the nail diameter of the chosen layout). Generate nails is enabled on 0; otherwise its message is shown beside it
-    // and the control named by the field is marked. A light project cannot create a layout: Generate nails stays
-    // disabled there, with the reason of the project.
+    // Asks the backend whether the run can start (loomora_placement_validate: the parameters, the name, the outline, the
+    // exclusions and the raster, with the minimum distance and the nail diameter of the chosen layout). Generate nails is
+    // enabled on 0; otherwise its message is shown beside it and the control named by the field is marked. A light project
+    // cannot create a layout: Generate nails stays disabled there, with the reason of the project.
     private async void CheckPlacement()
     {
         // While a run holds the editor, or another operation does, the check is not asked: the state is asked again when
@@ -474,9 +530,35 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, ensured.Reason, string.Empty);
             return;
         }
-        PlacementAnswer answer = PlacementBackend.Check(Session.EditorHandle,
-            JobsEntry.PlacementJson(parameters, nailParams, hasPicture), hasPicture);
+        // A picture added to the job and not saved yet: the project is saved first, so that the check reads it.
+        bool saved = await SavePendingPictureAsync(parameters);
+        if (ticket != _checkTicket || _run != null)
+            return;
+        if (!saved)
+        {
+            ShowCheck(false, string.Empty, string.Empty);
+            return;
+        }
+        // The input of the run, built the same way: the box and the outline of the support, its exclusions, and the picture
+        // of the run (PictureOfAsync).
+        PlacementPicture? picture = await PictureOfAsync(parameters);
+        if (ticket != _checkTicket || _run != null)
+            return;
+        (double width, double height) = PlacementGeometry.BoxOf(frame);
+        var request = new PlacementRequest(JobsEntry.PlacementJson(parameters, nailParams, hasPicture), width, height,
+                                           frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), picture);
+        PlacementAnswer answer = PlacementBackend.Validate(Session.EditorHandle, request);
         ShowCheck(answer.Passed, answer.Message, answer.Field);
+    }
+
+    // The picture of a run: the adjusted picture of the chosen image as 8-bit luminance
+    // (ImageEditPipeline.LuminanceAsync), for the placements that read one (edge, density, mesh). The outline placement
+    // reads none, so it gets none (NULL).
+    private async Task<PlacementPicture?> PictureOfAsync(ComputeNailsParams parameters)
+    {
+        if (parameters.Placement == JobsEntry.PlacementOutline || parameters.Image is not uint image)
+            return null;
+        return await ImageEditPipeline.LuminanceAsync(Session, image);
     }
 
     // Shows an answer of the check: Generate nails enabled or not, its message beside it, and the control named by
@@ -543,9 +625,9 @@ public sealed partial class ComputeNailsPage : Page
         await GenerateAsync();
     }
 
-    // Saves the parameters, builds the placement input from the controls, the support and the layout, runs it on a worker
-    // thread, then writes the layout or shows why none was written. The page holds no rule: the backend refuses what it
-    // refuses (its field is shown, and its check gives the message).
+    // Saves the project when a picture is pending, then the parameters, builds the placement input from the controls, the
+    // support and the layout, runs it on a worker thread, then writes the layout or shows why none was written. The page
+    // holds no rule: the backend refuses what it refuses (its field is shown, and its check gives the message).
     private async Task GenerateAsync()
     {
         if (_run != null || !Session.HasProject || Session.IsReadOnly)
@@ -559,9 +641,13 @@ public sealed partial class ComputeNailsPage : Page
         ShowRunning(true);
         try
         {
+            // A picture added to the job and not saved yet: the project is saved before the run reads it.
+            ComputeNailsParams pending = CurrentParameters(frame.Id, layout.Id, (ImageBox.SelectedItem as ImageItem)?.Id);
+            if (!await SavePendingPictureAsync(pending))
+                return;
             // The parameters are written to the project before each run (decision D9), with a picture or, for outline, without
-            // one (its picture is optional, ADR 0033). The save refuses the other placements without a picture: the button is
-            // then disabled by the check and the run does not start.
+            // one (its picture is optional, ADR 0033). The backend refuses the other placements without a picture: the button
+            // is then disabled by the validation and the run does not start.
             if (!await SaveParametersAsync())
                 return;
             ImageItem? image = ImageBox.SelectedItem as ImageItem;
@@ -569,8 +655,9 @@ public sealed partial class ComputeNailsPage : Page
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
             string json = JobsEntry.PlacementJson(parameters, nailParams, image != null);
             (double width, double height) = PlacementGeometry.BoxOf(frame);
+            PlacementPicture? picture = await PictureOfAsync(parameters);
             var request = new PlacementRequest(json, width, height, frame.Outline,
-                                               PlacementGeometry.ExclusionsOf(frame.Json));
+                                               PlacementGeometry.ExclusionsOf(frame.Json), picture);
 
             PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, ShowRunProgress, source.Token);
             if (outcome.Succeeded)
