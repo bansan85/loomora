@@ -282,3 +282,12 @@ if(NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WEB AND NOT CMAKE_CROSSCOMP
                                                         CXX_EXTENSIONS OFF)
 endif()
 # --- end of loomora_bench_format --------------------------------------------------------------------
+
+# --- spike S-P1 (spec 006, T041): admissibility timing and memory, not a test (EXCLUDE_FROM_ALL, not in ctest).
+# Build with `cmake --build <dir> --target loomora_spike_admissibility`; run with the nail count.
+add_executable(loomora_spike_admissibility EXCLUDE_FROM_ALL path/spike_admissibility.cpp)
+target_include_directories(loomora_spike_admissibility PRIVATE "${PROJECT_SOURCE_DIR}/core/src")
+target_include_directories(loomora_spike_admissibility SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
+target_link_libraries(loomora_spike_admissibility PRIVATE loomora loomora_zlib)
+set_target_properties(loomora_spike_admissibility PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
+                                                             CXX_EXTENSIONS OFF)
