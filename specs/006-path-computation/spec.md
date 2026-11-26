@@ -175,7 +175,7 @@ A person computes again with the same project and parameters and expects the sam
 
 ### Measurable Outcomes
 
-- **SC-001**: On the reference test bench of the requirements (§15.1.2), a computation of 3,000 lines over a layout of 250 nails, at the standard resolution, finishes within 10 seconds (requirements §5.3). This threshold applies only to this bench; the other targets are measured and reported without a threshold.
+- **SC-001**: On the reference test bench of the requirements (§15.1.2), a computation over a layout of 250 nails, at the standard resolution, of 3,000 lines or of the end of the search when it stops earlier, whichever comes first, finishes within 2 minutes (requirements §5.3). This threshold applies only to this bench; the other targets are measured and reported without a threshold. The 2-minute threshold replaces the earlier 10 seconds (decision of 2026-11-26, owner validation): the reference layout stops at 1,435 lines, and the current search takes about 60 seconds there.
 - **SC-002**: In 100 % of the computed results of the test battery, every step satisfies the admissibility rules of FR-002, checked by an independent verification of the stored sequence.
 - **SC-003**: In 100 % of the computed results, the workshop steps through the whole sequence and every export of spec 004 succeeds without error.
 - **SC-004**: Two computations with the same project and parameters give identical sequences in 100 % of the repeated runs of the test battery, on each platform and toolchain.
