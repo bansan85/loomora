@@ -262,7 +262,8 @@ public sealed partial class ComputeNailsPage : Page
                 reasons.Add("The project has no support yet. Add one on the Supports page.");
             else if (NailLayoutBox.Items.Count == 0)
                 reasons.Add("This support has no nail layout yet. Add one on the Nail layouts page.");
-            if (ImageBox.Items.Count == 0)
+            // The picture is optional for the outline placement (ADR 0033): its absence is not a reason to wait.
+            if (ImageBox.Items.Count == 0 && PlacementRadios.SelectedIndex != EvenlyIndex)
                 reasons.Add("The project has no image yet. Add one on the Images page.");
             if (ReadOnly.Reason(Session) is string reason)
                 reasons.Add(reason);
@@ -378,7 +379,7 @@ public sealed partial class ComputeNailsPage : Page
 
     // The parameters as the controls hold them now. The page holds no rule: the backend checks them (the save, and
     // loomora_placement_check). The seed is drawn once, the first time it is needed.
-    private ComputeNailsParams CurrentParameters(uint frame, uint layout, uint image)
+    private ComputeNailsParams CurrentParameters(uint frame, uint layout, uint? image)
     {
         // The interior is a target only for the placements that fill the support; it is stored false otherwise.
         bool densityOrMesh = PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex;
@@ -403,18 +404,23 @@ public sealed partial class ComputeNailsPage : Page
     }
 
     // Writes the parameters to the project (compute_nails, through the editor). True when they are stored; false when
-    // nothing could be written (a read-only project, no image yet) or the backend refused them, in which case the reason
-    // is shown.
+    // nothing could be written (a read-only project, a placement that needs a picture and there is none) or the backend
+    // refused them, in which case the reason is shown.
     private async Task<bool> SaveParametersAsync()
     {
         if (_loading || !Session.HasProject || Session.IsReadOnly)
             return false;
-        if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout
-            || ImageBox.SelectedItem is not ImageItem image)
+        if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout)
             return false;
 
-        (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(
-            Session, CurrentParameters(frame.Id, layout.Id, image.Id));
+        // Without a picture only the outline placement is saved, with no image member (its picture is optional, ADR 0033).
+        // The other placements need one: they are not saved, and the check of the page names the image.
+        uint? image = (ImageBox.SelectedItem as ImageItem)?.Id;
+        ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image);
+        if (image == null && parameters.Placement != JobsEntry.PlacementOutline)
+            return false;
+
+        (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(Session, parameters);
         if (result.Succeeded || result.Cancelled)
         {
             ProblemText.Visibility = Visibility.Collapsed;
@@ -458,8 +464,7 @@ public sealed partial class ComputeNailsPage : Page
             return;
         }
         bool hasPicture = ImageBox.SelectedItem is ImageItem;
-        ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id,
-                                                          (ImageBox.SelectedItem as ImageItem)?.Id ?? 0);
+        ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, (ImageBox.SelectedItem as ImageItem)?.Id);
         LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
         SessionResult ensured = await Session.EnsureEditorAsync();
         if (ticket != _checkTicket || _run != null)
@@ -554,13 +559,13 @@ public sealed partial class ComputeNailsPage : Page
         ShowRunning(true);
         try
         {
-            // The parameters are written to the project before each run (decision D9), when the project has a picture: the
-            // picture is their image member. Without one only outline can run (its picture is optional, ADR 0033), and the
-            // run then uses the parameters of the page, which are not written.
-            ImageItem? image = ImageBox.SelectedItem as ImageItem;
-            if (image != null && !await SaveParametersAsync())
+            // The parameters are written to the project before each run (decision D9), with a picture or, for outline, without
+            // one (its picture is optional, ADR 0033). The save refuses the other placements without a picture: the button is
+            // then disabled by the check and the run does not start.
+            if (!await SaveParametersAsync())
                 return;
-            ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image?.Id ?? 0);
+            ImageItem? image = ImageBox.SelectedItem as ImageItem;
+            ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image?.Id);
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
             string json = JobsEntry.PlacementJson(parameters, nailParams, image != null);
             (double width, double height) = PlacementGeometry.BoxOf(frame);
