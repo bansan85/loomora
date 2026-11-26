@@ -29,6 +29,10 @@ struct PointUm {
 // polygon with fewer than two vertices has length 0.
 double closed_arc_length(const std::vector<Point> &polygon);
 
+// Area of the closed polygon in square millimetres (shoelace formula, the absolute value, so the orientation
+// does not matter). A polygon with fewer than three vertices has area 0.
+double closed_polygon_area(const std::vector<Point> &polygon);
+
 // Even-odd rule: true when (x, y) is inside the closed polygon, whatever its orientation. A polygon
 // with fewer than three vertices contains no point. The result for a point on the boundary is not
 // specified.

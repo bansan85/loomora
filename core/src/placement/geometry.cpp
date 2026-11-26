@@ -21,6 +21,19 @@ double closed_arc_length(const std::vector<Point> &polygon) {
     return total;
 }
 
+double closed_polygon_area(const std::vector<Point> &polygon) {
+    const std::size_t n = polygon.size();
+    if (n < 3)
+        return 0.0;
+    double twice = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const Point &a = polygon[i];
+        const Point &b = polygon[(i + 1) % n];
+        twice += a.x * b.y - b.x * a.y;
+    }
+    return std::fabs(twice) / 2.0;
+}
+
 bool point_in_polygon(double x, double y, const std::vector<Point> &polygon) {
     const std::size_t n = polygon.size();
     if (n < 3)
