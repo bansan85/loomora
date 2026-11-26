@@ -44,40 +44,52 @@ void copy_message(const char *text, char *buf, std::size_t cap) {
     buf[n] = '\0';
 }
 
+// The refusals below are raised after their catch block, never inside it: a throw from a catch handler crashes the
+// unwinder of the clang AddressSanitizer build on Windows (found by the request fuzzer, on a truncated JSON text).
+
 // Parses the request text into `doc`. A text that is not strict JSON is refused under the field "request".
 void parse_text(const char *text, std::size_t len, json::Document &doc) {
+    std::string rule;
     try {
         json::parse_document(text, len, doc, kEntry);
+        return;
     } catch (const format::FormatError &e) {
-        refuse("request", e.what());
+        rule = e.what();
     }
+    refuse("request", rule);
 }
 
 // The members of the root object; a root that is not an object is refused under the field "request".
 json::Fields root_fields(const json::Document &doc) {
+    std::string rule;
     try {
         return json::Fields(doc, kEntry, std::string());
     } catch (const format::FormatError &e) {
-        refuse("request", e.what());
+        rule = e.what();
     }
+    refuse("request", rule);
 }
 
 // A JSON number, as a double; a value that is not a number is refused under `field`.
 double number_of(const json::Value &v, const char *field) {
+    std::string rule;
     try {
         return json::as_number(v, kEntry, std::string());
     } catch (const format::FormatError &e) {
-        refuse(field, e.what());
+        rule = e.what();
     }
+    refuse(field, rule);
 }
 
 // An identifier (an unsigned 32-bit integer); a value that is not one is refused under `field`.
 std::uint32_t id_of(const json::Value &v, const char *field) {
+    std::string rule;
     try {
         return json::as_u32(v, kEntry, std::string());
     } catch (const format::FormatError &e) {
-        refuse(field, e.what());
+        rule = e.what();
     }
+    refuse(field, rule);
 }
 
 // A required identifier member.
@@ -93,11 +105,13 @@ std::string word_of(const json::Fields &root, const char *field, const char *fal
     const json::Value *v = root.find(field);
     if (v == nullptr)
         return fallback;
+    std::string rule;
     try {
         return json::as_string(*v, kEntry, std::string(), kMaxWordBytes);
     } catch (const format::FormatError &e) {
-        refuse(field, e.what());
+        rule = e.what();
     }
+    refuse(field, rule);
 }
 
 // A number in the range from `low` to `high`, `low` excluded when `low_open`; `rule` states the range in the
@@ -126,12 +140,13 @@ std::uint32_t spool_of(const json::Fields &root) {
         refuse("spools", "a required member is missing");
     const char *rule = "Select one spool: an array of exactly one spool id";
     std::size_t count = 0;
+    bool is_array = true;
     try {
         count = json::array_size(*list, kEntry, std::string());
     } catch (const format::FormatError &) {
-        refuse("spools", rule);
+        is_array = false;
     }
-    if (count != 1)
+    if (!is_array || count != 1)
         refuse("spools", rule);
     return id_of(json::array_item(*list, 0, kEntry, std::string()), "spools");
 }
