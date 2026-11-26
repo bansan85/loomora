@@ -476,12 +476,25 @@ public sealed partial class ComputeNailsPage : Page
             return;
         }
         // The input of the run, built the same way: the box and the outline of the support, its exclusions, and the picture
-        // of the run (none yet, see PlacementRunBackend.Describe).
+        // of the run (PictureOfAsync).
+        PlacementPicture? picture = await PictureOfAsync(parameters);
+        if (ticket != _checkTicket || _run != null)
+            return;
         (double width, double height) = PlacementGeometry.BoxOf(frame);
         var request = new PlacementRequest(JobsEntry.PlacementJson(parameters, nailParams, hasPicture), width, height,
-                                           frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json));
+                                           frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), picture);
         PlacementAnswer answer = PlacementBackend.Validate(Session.EditorHandle, request);
         ShowCheck(answer.Passed, answer.Message, answer.Field);
+    }
+
+    // The picture of a run: the adjusted picture of the chosen image as 8-bit luminance
+    // (ImageEditPipeline.LuminanceAsync), for the placements that read one (edge, density, mesh). The outline placement
+    // reads none, so it gets none (NULL).
+    private async Task<PlacementPicture?> PictureOfAsync(ComputeNailsParams parameters)
+    {
+        if (parameters.Placement == JobsEntry.PlacementOutline || parameters.Image is not uint image)
+            return null;
+        return await ImageEditPipeline.LuminanceAsync(Session, image);
     }
 
     // Shows an answer of the check: Generate nails enabled or not, its message beside it, and the control named by
@@ -574,8 +587,9 @@ public sealed partial class ComputeNailsPage : Page
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
             string json = JobsEntry.PlacementJson(parameters, nailParams, image != null);
             (double width, double height) = PlacementGeometry.BoxOf(frame);
+            PlacementPicture? picture = await PictureOfAsync(parameters);
             var request = new PlacementRequest(json, width, height, frame.Outline,
-                                               PlacementGeometry.ExclusionsOf(frame.Json));
+                                               PlacementGeometry.ExclusionsOf(frame.Json), picture);
 
             PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, ShowRunProgress, source.Token);
             if (outcome.Succeeded)
