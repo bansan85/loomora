@@ -237,8 +237,7 @@
                              AutomationProperties.Name="Nails placed"
                              AutomationProperties.AutomationId="nails.run-progress-bar" />
                 <TextBlock x:Name="RunProgressText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                           AutomationProperties.Name="Progress of Generate nails" AutomationProperties.LiveSetting="Polite"
-                           AutomationProperties.AutomationId="nails.run-progress-text" />
+                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="nails.run-progress-text" />
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
