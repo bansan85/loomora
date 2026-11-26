@@ -20,6 +20,7 @@
 #include "format/json/json_in.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
+#include "placement/fp_mode.hpp"
 #include "placement/limits.hpp"
 #include "placement/params.hpp"
 #include "placement/placement.hpp"
@@ -244,6 +245,7 @@ int32_t loomora_placement_check(const loomora_editor *e, const char *params_json
 int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_input *in,
                               loomora_progress_fn progress, void *user, loomora_placement **out, char *field,
                               size_t field_cap) {
+    lp::FpPrecisionGuard guard; // 53-bit doubles for the whole run on 32-bit x86 without SSE2
     if (out != NULL)
         *out = NULL;
     if (LOOMORA_UNLIKELY(e == NULL || in == NULL || out == NULL || in->params_json == NULL || in->outline == NULL ||
