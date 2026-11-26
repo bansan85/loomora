@@ -146,6 +146,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_preview.cpp
     path/test_c_api_path.cpp
     path/test_result_round_trip.cpp
+    path/test_result_workshop_export.cpp
     path/test_validate.cpp)
   target_include_directories(loomora_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
                                                    "${LOOMORA_CATCH2_DIR}"
