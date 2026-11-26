@@ -54,6 +54,17 @@ Next tasks, started only on the owner's go.
 
 ---
 
+### Decisions validated on 2026-11-26 (second round)
+
+- **Stop during preparation** (T066, FR-007): the progress callback is also called after each preparation block, with 0 lines; a stop returns `LOOMORA_ERR_CANCELLED`. In progress on `feat/spec-006-backend-p5`.
+- **Settings number format**: kept as written (`1`, not `1.0`). Values are equal.
+- **Undelivered saved values (WinUI)**: Start is blocked with the reason; no silent remap, no rewrite of the project. In progress on `feat/spec-006-winui-compute`.
+- **Stop confirmation**: none. The close and removal prompts during a run (FR-015) are a separate task, in progress on `feat/spec-006-winui-compute`.
+- **Memory bound for 10,000 nails**: the memory check refuses the computation in this version (32 GB bound). Documented, not changed.
+- **Section 2.3 phases**: 3 and 7 confirmed.
+- **Vectors path (Windows 2000)**: a CMake cache variable replaces the build copy. In progress on `feat/spec-006-win2000-finish`.
+- **Still open**: the texts of the Compute page (owner wording), Windows ARM64 with the Modern UI, and the speed option for SC-001 (structural change, not yet chosen).
+
 ### Status on 2026-11-26
 
 - Owner actions: A-FORK done (the port is on `bansan85/Clipper2`, `main` at `3adb5de`; the local branch `cpp11` is at the same commit). A-WSL done (`wsl` restarted). A-DOCS done (docs `master` pushed at `23bad97`).
