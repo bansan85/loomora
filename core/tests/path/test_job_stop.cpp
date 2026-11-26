@@ -3,8 +3,8 @@
 // stops the job (phase stopped, stop reason user); a callback that always returns 0 runs to the line limit; a run
 // that draws no line has no step record. A spool shorter than max_length_m stops the run at the spool's length.
 // Public C API (loomora_path.h) only. Expected values come from the contract and the data model, not from the
-// implementation. The callback runs after each line only (contracts/c-api-path.md), so a cancel is always after a
-// line: a cancel before the first line cannot be requested through the callback (see the report of T066).
+// implementation. The callback runs after each preparation block, with 0 lines, and after each line
+// (contracts/c-api-path.md), so a cancel can also come before the first line, during the preparation (FR-007).
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -113,6 +113,14 @@ std::vector<loomora_step> steps_of(const loomora_path_job *job) {
     return out;
 }
 
+// Returns 1 at every call: the first call, the preparation block with 0 lines, asks the job to stop.
+int32_t stop_at_once(void *user, uint64_t done, uint64_t total) {
+    CallLog *log = static_cast<CallLog *>(user);
+    log->done.push_back(done);
+    log->total.push_back(total);
+    return 1;
+}
+
 } // namespace
 
 TEST_CASE("path job stop: a callback returning 1 at line k keeps exactly the k lines drawn", "[path]") {
@@ -131,10 +139,11 @@ TEST_CASE("path job stop: a callback returning 1 at line k keeps exactly the k l
     log.cancel_at = k;
     CHECK(loomora_path_job_advance(job, kLines, log_progress, &log) == LOOMORA_ERR_CANCELLED);
 
-    // Exactly k calls, one per line, with the line limit as total; the lines drawn stay.
-    REQUIRE(log.done.size() == k);
+    // k + 1 calls: the preparation block (one block for 24 nails, research D6) with 0 lines, then one per line,
+    // with the line limit as total; the lines drawn stay.
+    REQUIRE(log.done.size() == k + 1u);
     for (std::size_t i = 0; i < log.done.size(); ++i) {
-        CHECK(log.done[i] == i + 1u);
+        CHECK(log.done[i] == i);
         CHECK(log.total[i] == kLines);
     }
     const loomora_path_progress p = progress_of(job);
@@ -152,9 +161,40 @@ TEST_CASE("path job stop: a callback returning 1 at line k keeps exactly the k l
 
     // A stopped job is not resumed: advance returns 0, calls nothing and changes nothing.
     CHECK(loomora_path_job_advance(job, kLines, log_progress, &log) == 0);
-    CHECK(log.done.size() == k);
+    CHECK(log.done.size() == k + 1u);
     CHECK(progress_of(job).lines == k);
     CHECK(loomora_path_job_step_count(job) == static_cast<int64_t>(k + 1u));
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("path job stop: a stop on the first preparation callback draws no line", "[path]") {
+    fstest::ScratchDir dir("path-job-prepare-stop");
+    fx::Ids ids;
+    uint32_t spool = 0;
+    loomora_project *project = open_project(dir.file("prepare.loomora"), &ids, 0, &spool);
+    loomora_path_job *job = create_job(project, request_json(ids, spool, kLines, 300));
+
+    // The 24 nails make 276 pairs, one preparation block: its callback (0 lines) is the first one and asks the
+    // stop. The run (the greedy) is never reached, so no line callback is made.
+    CallLog log;
+    CHECK(loomora_path_job_advance(job, kLines, stop_at_once, &log) == LOOMORA_ERR_CANCELLED);
+    REQUIRE(log.done.size() == 1u);
+    CHECK(log.done[0] == 0u);
+    CHECK(log.total[0] == kLines);
+
+    const loomora_path_progress p = progress_of(job);
+    CHECK(p.phase == 3u);            // stopped
+    CHECK(p.stop_reason == 5u);      // user
+    CHECK(p.lines == 0u);            // no line drawn
+    CHECK(p.length_mm == 0.0);
+    CHECK(p.error_percent == 100.0); // E = E0 before any line
+    CHECK(loomora_path_job_step_count(job) == 0);
+
+    // A stopped job is not resumed: advance returns 0 and calls nothing.
+    CHECK(loomora_path_job_advance(job, kLines, stop_at_once, &log) == 0);
+    CHECK(log.done.size() == 1u);
 
     loomora_path_job_free(job);
     loomora_project_close(project);
@@ -171,9 +211,10 @@ TEST_CASE("path job stop: a callback that always returns 0 runs to the line limi
     log.cancel_at = 0;
     CHECK(loomora_path_job_advance(job, kLines, log_progress, &log) == 0);
 
-    REQUIRE(log.done.size() == kLines);
+    // The preparation block (0 lines) comes first, then the lines 1 to kLines.
+    REQUIRE(log.done.size() == kLines + 1u);
     for (std::size_t i = 0; i < log.done.size(); ++i) {
-        CHECK(log.done[i] == i + 1u);
+        CHECK(log.done[i] == i);
         CHECK(log.total[i] == kLines);
     }
     const loomora_path_progress p = progress_of(job);

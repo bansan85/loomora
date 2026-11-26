@@ -370,9 +370,15 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
         return 0;
     try {
         // Prepare (research D6): one bounded chunk of the admissibility table per call. The lines wait until the table
-        // is complete, and no callback is called before.
+        // is complete. After each chunk cb is called with 0 lines drawn, so that a stop is seen within one chunk
+        // (FR-007); a non-zero return stops the job with the same transition as the run.
         if (!s.table->complete()) {
             s.table->build_step(kChunkPairs);
+            if (cb != nullptr && cb(user, 0, s.line_count) != 0) {
+                s.phase = kJobStopped;
+                s.stop_reason = 5;
+                return LOOMORA_ERR_CANCELLED;
+            }
             if (!s.table->complete()) {
                 s.phase = kJobPrepare;
                 return 0;

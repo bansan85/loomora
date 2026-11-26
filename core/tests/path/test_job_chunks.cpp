@@ -189,10 +189,12 @@ TEST_CASE("path job: advance(1) repeated N times gives the steps and progress of
         previous_error = now.error_percent;
         previous_length = now.length_mm;
     }
-    REQUIRE(one_rec.done.size() == kLines);
-    REQUIRE(one_rec.total.size() == kLines);
-    for (std::uint32_t k = 0; k < kLines; ++k) {
-        REQUIRE(one_rec.done[k] == k + 1);
+    // The first call also builds the one preparation block of the 24 nails (276 pairs, research D6), so its callback
+    // with 0 lines comes first, then one callback per line.
+    REQUIRE(one_rec.done.size() == kLines + 1);
+    REQUIRE(one_rec.total.size() == kLines + 1);
+    for (std::uint32_t k = 0; k <= kLines; ++k) {
+        REQUIRE(one_rec.done[k] == k);
         REQUIRE(one_rec.total[k] == kLines);
     }
 
