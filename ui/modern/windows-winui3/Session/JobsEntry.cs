@@ -56,16 +56,17 @@ internal sealed record ComputePathParams(
 // The members of compute_nails: the ids of the support, the nail layout and the image, the placement and the
 // parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6), the target
 // zones, the name of the computed nails (ADR 0028, point 1), the number of nails requested and the seed (ADR 0033).
-// Frame, Layout and Image are not read from Default (the page takes the first item when nothing is stored). Seed is
-// null while no seed is held: the page draws it once (JobsEntry.NewSeed).
+// Frame, Layout and Image are not read from Default (the page takes the first item when nothing is stored). Image is
+// null when the project has no picture: only the outline placement is saved then (ADR 0033, point 2), and the member
+// is absent from the file. Seed is null while no seed is held: the page draws it once (JobsEntry.NewSeed).
 internal sealed record ComputeNailsParams(
-    uint Frame, uint Layout, uint Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
+    uint Frame, uint Layout, uint? Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
     string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm,
     bool Outer, bool Exclusions, bool Interior, string ComputedName, int Count, string? Seed)
 {
     // The values of a project that holds no compute_nails object (the defaults of the page, ADR 0028, point 1).
     public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
-        0, 0, 0, JobsEntry.PlacementOutline, "canny", 50, 150, "blue_noise", 50, "adaptive_grid", 10,
+        0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, "blue_noise", 50, "adaptive_grid", 10,
         true, false, false, "Computed nails", 200, null);
 }
 
@@ -192,14 +193,14 @@ internal static class JobsEntry
         if (ReadRoot(session)?["compute_nails"] is not JsonObject nails)
             return null;
         if (Id(nails, "frame") is not uint frame || Id(nails, "layout") is not uint layout ||
-            Id(nails, "image") is not uint image || Token(nails, "placement") is not string placement)
+            Token(nails, "placement") is not string placement)
             return null;
         JsonObject edge = nails["edge"] as JsonObject ?? new JsonObject();
         JsonObject density = nails["density"] as JsonObject ?? new JsonObject();
         JsonObject mesh = nails["mesh"] as JsonObject ?? new JsonObject();
         JsonObject targets = nails["targets"] as JsonObject ?? new JsonObject();
         ComputeNailsParams defaults = ComputeNailsParams.Default;
-        return new ComputeNailsParams(frame, layout, image, placement,
+        return new ComputeNailsParams(frame, layout, Id(nails, "image"), placement,
             Token(edge, "detector") ?? "canny", (int?)Number(edge, "low_threshold") ?? 50,
             (int?)Number(edge, "high_threshold") ?? 150, Token(density, "method") ?? "blue_noise",
             Number(density, "percent") ?? 50, Token(mesh, "method") ?? "adaptive_grid",
@@ -244,7 +245,7 @@ internal static class JobsEntry
     {
         nails["frame"] = parameters.Frame;
         nails["layout"] = parameters.Layout;
-        nails["image"] = parameters.Image;
+        SetOrRemove(nails, "image", parameters.Image.HasValue ? JsonValue.Create(parameters.Image.Value) : null);
         nails["placement"] = parameters.Placement;
         nails["targets"] = new JsonObject
         {
