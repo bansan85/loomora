@@ -18,7 +18,7 @@
 | Interior | density, mesh | checked and enabled for mesh (required); off for the others |
 | Number of nails (slider and value) | always | 5 to 100000, logarithmic slider |
 | Computed nails | always | the new layout's name |
-| Generate nails | `loomora_placement_check` returns 0 | starts the computation |
+| Generate nails | `loomora_placement_validate` returns 0 | starts the computation |
 
 ## Checks: all in the backend
 
@@ -26,7 +26,7 @@ The page holds no rule. `loomora_placement_check` (contracts/c-api-placement.md,
 
 The page only:
 
-- calls `loomora_placement_check` when the page opens and on each change of a control;
+- calls `loomora_placement_validate` when the page opens and on each change of a control;
 - enables Generate nails on 0, and otherwise shows the `message` of the backend beside the button, with the reason, and marks the control named by `field`;
 - keeps the NumberBox limits as display aids (they keep typed values in the displayed range); the backend decides.
 
@@ -57,7 +57,7 @@ Every change of a control is written to the compute block when the person leaves
 
 - `tests/ui/` scenario `nails-outline-200`: select the circle support and a layout, set 200 nails, Generate nails; the new layout appears with 200 nails and the report line "200 nails created". Result line per check, as in spec 004 (`tools/run_ui_tests.py`).
 - `tests/ui/` scenario `nails-stop`: start a 100,000-nail run, press Stop; no layout is added, the page shows the stop text.
-- `tests/ui/` scenario `nails-disabled-states`: Sobel disables the thresholds; mesh disables Outer and Inner edges; a placement with no picture disables Generate nails, and the reason shown is the message of `loomora_placement_check`.
+- `tests/ui/` scenario `nails-disabled-states`: Sobel disables the thresholds; mesh disables Outer and Inner edges; a placement with no picture disables Generate nails, and the reason shown is the message of `loomora_placement_validate`.
 - `tests/ui/` scenario `nails-reopen`: the parameters, the seed and the placement are the same after the project is closed and reopened (FR-017).
 - `tests/ui/` scenario `nails-report-texts`: one step per reason of the list above, checking the text shown for it.
 - `tools/check_ui_logic.py` (spec 004) stays green. It checks the greeting rule only; the absence of rules in the page is checked by reading (quickstart.md, section 5).

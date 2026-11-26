@@ -38,7 +38,7 @@ The algorithm flow of each option is described in [graph.md](graph.md). It is a 
 - Decision (owner, 2026-11-22, accepting the analysis): an edge shorter than the grid spacing is never kept; the vertex that creates it is dropped and counted with reason `min_distance`.
 - Decision (owner, 2026-11-22, accepting the analysis; numbers as of 2026-11-25): ADR 0031, ADR 0032 and ADR 0033 (amendment of ADR 0028) and the matching schema edit are accepted by the owner before any code (gate T010 of `tasks.md`).
 - Decision (2026-11-25, recommendation applied): the minimum distance of a layout is greater than zero, in the placement and in the stored entry (ADR 0033).
-- Decision (2026-11-25, recommendation applied): the page holds no rule. Every check is in the backend (`loomora_placement_check`); the page shows its message and enables Generate nails from its result.
+- Decision (2026-11-25, recommendation applied): the page holds no rule. Every check is in the backend (`loomora_placement_validate`); the page shows its message and enables Generate nails from its result.
 
 ## User Scenarios & Testing *(mandatory)*
 

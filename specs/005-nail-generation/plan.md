@@ -11,7 +11,7 @@ Connect the "Generate nails" button of Compute nails (disabled by spec 004) to a
 The constitution puts the logic in the backend (principle II), so the work splits in two:
 
 1. **Backend (C++11, additive C API)**: a `placement` module with one file per concern (outline, edges, density, mesh, distance grid, generator, parameters, limits) and one C header `loomora_placement.h`. It is a pure function of the frame polygons, the adjusted picture as luminance and the parameters, and it is deterministic: integer or IEEE basic arithmetic only, an own generator, positions quantised to 1 µm (research R4).
-2. **UI (WinUI 3)**: the page reads its controls, passes the geometry and the picture, shows progress and the report, and writes the layout with the existing editor calls. No rule of placement in the page: the page asks the backend whether Generate nails is allowed (`loomora_placement_check`) and shows the refusal it returns.
+2. **UI (WinUI 3)**: the page reads its controls, passes the geometry and the picture, shows progress and the report, and writes the layout with the existing editor calls. No rule of placement in the page: the page asks the backend whether Generate nails is allowed (`loomora_placement_validate`) and shows the refusal it returns.
 
 The **tests come first** (principle IV): the reference values and the property tests are written before the code they check.
 
@@ -44,7 +44,7 @@ Details of each decision: [research.md](research.md). Data: [data-model.md](data
 | Principle | Check | Result |
 |-----------|-------|--------|
 | I. Backend in C++11 | All new code is backend C++11; no C++14 construct (`check_std`). | PASS |
-| II. One boundary: the C API | The placement is a C function over caller buffers and an opaque handle. The page holds no rule: it reads `loomora_placement_check` for the enabling and the message (contracts/ui-generate-nails.md). `check_ui_logic.py` checks the greeting only; the absence of rules in the page is a reading check (quickstart.md, section 5). | PASS |
+| II. One boundary: the C API | The placement is a C function over caller buffers and an opaque handle. The page holds no rule: it reads `loomora_placement_validate` for the enabling and the message (contracts/ui-generate-nails.md). `check_ui_logic.py` checks the greeting only; the absence of rules in the page is a reading check (quickstart.md, section 5). | PASS |
 | III. Fallbacks per case | One conditional fallback: the i686 build uses SSE2 floating point, because Triangle's results depend on the x87 FPU (research R4, R15). Declared in `fallbacks.json` if the digest check of step 5 requires it; otherwise none. | PASS (conditional) |
 | IV. Tests first | Delivery order below starts with the reference values, the property tests and the UI scenarios; each module lands after its tests. The proof of the branch is `python tools/verify.py --changed`; `quick` is a sanity check. | PASS (planned) |
 | V. Sober evidence | Benchmark numbers are recorded once in `docs/implementation/validation/results/005-nail-generation/` if they show something new (100,000 nails, stop latency). No image. | PASS (planned) |
@@ -140,7 +140,7 @@ Each step is a commit group sized for one agent task (under about 250,000 tokens
 3. **Backend placements**, in the order of the user stories: `outline` (US1), `density` (US2, three methods), `edge` (US3), then `mesh` (US4: adaptive grid, then Delaunay refinement with Triangle); each with its tests; `placement` dispatch, progress, cancel and report.
 4. **C API**: `loomora_placement.h` (six functions, `check` included; `run` takes the editor for the name rule), `c_api_placement.cpp`, the header checks (C89, C++98); `test_c_api`. Benchmark and cancel latency.
 5. **Verification and records**: `verify.py --changed` on the host and in WSL, the proof of the branch (`quick` is a sanity check); digests compared on MinGW-w64 and GCC/Clang; benchmark record if new.
-6. **UI wiring** (spec 004's session and jobs modules are in `master`; needs step 4 and ADR 0033; the prototype is built with `tools/build.py windows modern` before its scenarios run): the page reads its controls, enables Generate nails from `loomora_placement_check`, calls the API on a worker thread, shows progress and the report, writes the layout; the UI scenarios pass (`nails-outline-200`, `nails-reopen`, `nails-stop`, `nails-disabled-states`, `nails-report-texts`, `disabled-features`).
+6. **UI wiring** (spec 004's session and jobs modules are in `master`; needs step 4 and ADR 0033; the prototype is built with `tools/build.py windows modern` before its scenarios run): the page reads its controls, enables Generate nails from `loomora_placement_validate`, calls the API on a worker thread, shows progress and the report, writes the layout; the UI scenarios pass (`nails-outline-200`, `nails-reopen`, `nails-stop`, `nails-disabled-states`, `nails-report-texts`, `disabled-features`).
 7. **Owner review, then archive**: the spec moves to `docs/implementation/specs/005-nail-generation/` only after the owner's approval of the branch.
 
 ## Open points for the owner
