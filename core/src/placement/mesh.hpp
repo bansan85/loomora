@@ -21,9 +21,13 @@ namespace placement {
 // A cell is refined once when the mean edge strength of its pixels is above this value (research R8).
 constexpr std::uint32_t kMeshRefineMean = 16;
 
-// The edge strengths of a picture for the adaptive grid: the strength m of each pixel (sobel_strength of the
-// blurred picture, 0 to 255, not the floored Sobel map nor the Canny map), width times height values, row-major,
-// row 0 at the top of the frame.
+// Largest number of coarse cells on a side of the adaptive grid (decision D4 of tasks.md): a larger grid is
+// refused with std::invalid_argument, "grid_spacing_mm: ...", before any cell is visited.
+constexpr std::int64_t kMeshMaxCellsSide = 4096;
+
+// The edge strengths of a picture for the adaptive grid: the floored strength m of each pixel (0 to 255: the
+// Sobel strength of the blurred picture, kept where it is 16 or more and 0 below, as in the outline weight of
+// research R6; decision D3 of tasks.md), width times height values, row-major, row 0 at the top of the frame.
 struct EdgeStrength {
     std::uint32_t width;
     std::uint32_t height;
