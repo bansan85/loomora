@@ -44,7 +44,6 @@ public sealed partial class ComputeNailsPage : Page
     private const double SliderMax = 1000;
 
     private const string NoProjectReason = "There is no project. Create or open a project first.";
-    private const string Unchanged = "The project is unchanged.";
     private const string MeshTargetsReason = "The mesh is an inner structure: Outer edge and Inner edges are off, and Interior is on.";
     private const string StopText = "Stop";
     private const string GenerateText = "Generate nails";
@@ -76,6 +75,14 @@ public sealed partial class ComputeNailsPage : Page
 
     // The outcome of the last run (the report, the stop text or the refusal), shown in the status text until the next run.
     private string _runText = string.Empty;
+
+    // The refusal of the last save (the backend's message and "It is not saved."), shown in the status text until a save
+    // succeeds. It is the only place a refusal of a save is shown: no notice, no dialog.
+    private string _saveText = string.Empty;
+
+    // The pictures the saved project holds: the editor's pictures while the project is clean (ApplyState). A picture the
+    // editor holds and this set does not is pending (PicturePending).
+    private HashSet<uint> _savedImages = new HashSet<uint>();
 
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
@@ -171,6 +178,7 @@ public sealed partial class ComputeNailsPage : Page
             if (reload)
             {
                 _seed = stored?.Seed;
+                _saveText = string.Empty; // the refusal of the last save belongs to the project it was given for
                 ShowParameters(stored ?? ComputeNailsParams.Default);
             }
         }
@@ -250,11 +258,16 @@ public sealed partial class ComputeNailsPage : Page
             AutomationProperties.SetHelpText(InnerCheck, MeshTargetsReason);
         }
 
+        // The pictures of the saved project: while the project is clean, the editor's pictures are the saved ones.
+        if (!Session.IsDirty)
+            _savedImages = new HashSet<uint>(Session.Items(Native.KindImage));
+
         ShowStatus();
         CheckPlacement();
     }
 
-    // The status text: the outcome of the last run first, then why the parameters cannot be saved yet (if they cannot).
+    // The status text: the outcome of the last run first, then the refusal of the last save, then why the parameters cannot
+    // be saved yet (if they cannot).
     private void ShowStatus()
     {
         string? blocked = Session.HasProject ? null : NoProjectReason;
@@ -277,6 +290,8 @@ public sealed partial class ComputeNailsPage : Page
         var lines = new List<string>();
         if (_runText.Length > 0)
             lines.Add(_runText);
+        if (_saveText.Length > 0)
+            lines.Add(_saveText);
         lines.AddRange(reasons);
         StatusText.Text = string.Join(" ", lines);
         StatusText.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -424,15 +439,43 @@ public sealed partial class ComputeNailsPage : Page
         (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(Session, parameters);
         if (result.Succeeded || result.Cancelled)
         {
-            ProblemText.Visibility = Visibility.Collapsed;
+            ShowSaveText(string.Empty);
             return result.Succeeded;
         }
-        // The backend refused the value and named its field: nothing is saved.
-        string reason = refused ?? result.Reason;
-        ProblemText.Text = reason + " It is not saved.";
-        ProblemText.Visibility = Visibility.Visible;
-        Notice.Error("Save the nail parameters", reason, result.Unchanged.Length > 0 ? result.Unchanged : Unchanged,
-                     "Change the value, then try again.");
+        // The backend refused the value and named its field: nothing is saved. Its message goes to the status text only.
+        ShowSaveText((refused ?? result.Reason) + " It is not saved.");
+        return false;
+    }
+
+    // Shows the refusal of the last save in the status text (an empty text removes it).
+    private void ShowSaveText(string text)
+    {
+        _saveText = text;
+        ShowStatus();
+    }
+
+    // True when the picture of a placement that reads one (edge, density, mesh) is added to the job but the project is not
+    // saved yet: the check reads the saved file, which does not hold it yet (the backend answers "image").
+    private bool PicturePending(ComputeNailsParams parameters)
+    {
+        bool reads = parameters.Placement == JobsEntry.PlacementEdge || parameters.Placement == JobsEntry.PlacementDensity ||
+                     parameters.Placement == JobsEntry.PlacementMesh;
+        return reads && parameters.Image is uint image && Session.IsDirty && !_savedImages.Contains(image);
+    }
+
+    // Saves the project when a picture is pending (PicturePending), with the save of the session, the call Save makes. True
+    // when nothing was pending or the save succeeded; otherwise its message is shown in the status text and the caller stops.
+    private async Task<bool> SavePendingPictureAsync(ComputeNailsParams parameters)
+    {
+        if (!PicturePending(parameters))
+            return true;
+        SessionResult saved = await Session.SaveAsync();
+        if (saved.Succeeded)
+        {
+            ShowSaveText(string.Empty);
+            return true;
+        }
+        ShowSaveText((saved.Reason + " " + saved.Unchanged).Trim());
         return false;
     }
 
@@ -473,6 +516,15 @@ public sealed partial class ComputeNailsPage : Page
         if (!ensured.Succeeded)
         {
             ShowCheck(false, ensured.Reason, string.Empty);
+            return;
+        }
+        // A picture added to the job and not saved yet: the project is saved first, so that the check reads it.
+        bool saved = await SavePendingPictureAsync(parameters);
+        if (ticket != _checkTicket || _run != null)
+            return;
+        if (!saved)
+        {
+            ShowCheck(false, string.Empty, string.Empty);
             return;
         }
         // The input of the run, built the same way: the box and the outline of the support, its exclusions, and the picture
@@ -561,9 +613,9 @@ public sealed partial class ComputeNailsPage : Page
         await GenerateAsync();
     }
 
-    // Saves the parameters, builds the placement input from the controls, the support and the layout, runs it on a worker
-    // thread, then writes the layout or shows why none was written. The page holds no rule: the backend refuses what it
-    // refuses (its field is shown, and its check gives the message).
+    // Saves the project when a picture is pending, then the parameters, builds the placement input from the controls, the
+    // support and the layout, runs it on a worker thread, then writes the layout or shows why none was written. The page
+    // holds no rule: the backend refuses what it refuses (its field is shown, and its check gives the message).
     private async Task GenerateAsync()
     {
         if (_run != null || !Session.HasProject || Session.IsReadOnly)
@@ -577,6 +629,10 @@ public sealed partial class ComputeNailsPage : Page
         ShowRunning(true);
         try
         {
+            // A picture added to the job and not saved yet: the project is saved before the run reads it.
+            ComputeNailsParams pending = CurrentParameters(frame.Id, layout.Id, (ImageBox.SelectedItem as ImageItem)?.Id);
+            if (!await SavePendingPictureAsync(pending))
+                return;
             // The parameters are written to the project before each run (decision D9), with a picture or, for outline, without
             // one (its picture is optional, ADR 0033). The backend refuses the other placements without a picture: the button
             // is then disabled by the validation and the run does not start.
