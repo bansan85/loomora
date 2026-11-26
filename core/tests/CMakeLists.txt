@@ -169,6 +169,28 @@ else()
                  "loomora_tests is not defined")
 endif()
 
+# --- loomora_bench_placement: the placement benchmark (spec 005, T066; quickstart.md) ----------
+# Not part of the default build nor of ctest: build it by hand with
+# `cmake --build <dir> --target loomora_bench_placement --config Release`, and time it in Release only.
+# Host only (std::thread and the steady clock), so the cross toolchains do not get it.
+if(NOT CMAKE_CROSSCOMPILING AND NOT LOOMORA_TARGET_ANDROID AND NOT LOOMORA_TARGET_WEB
+   AND NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WINXP64
+   AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  find_package(Threads)
+  add_executable(loomora_bench_placement EXCLUDE_FROM_ALL bench_placement.cpp)
+  target_include_directories(loomora_bench_placement PRIVATE "${PROJECT_SOURCE_DIR}/core/src")
+  target_link_libraries(loomora_bench_placement PRIVATE loomora)
+  if(Threads_FOUND)
+    target_link_libraries(loomora_bench_placement PRIVATE Threads::Threads)
+  endif()
+  set_target_properties(loomora_bench_placement PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
+                                                           CXX_EXTENSIONS OFF)
+  if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    target_compile_options(loomora_bench_placement PRIVATE -Wall -Wextra -pedantic)
+  endif()
+endif()
+# --- end of loomora_bench_placement -----------------------------------------------------------
+
 # --- spike S-F1 (spec 002, T009): zlib and RapidJSON on a toolchain ---------------------------
 # Not part of the default build or of ctest: build it by hand with
 # `cmake --build <dir> --target loomora_spike_fmt_deps` and run it on each toolchain.
