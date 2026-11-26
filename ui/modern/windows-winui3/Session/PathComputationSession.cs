@@ -82,6 +82,23 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // A job that has stopped (finished or stopped by the person) and can be saved or discarded.
     public bool IsDone => HasJob && !_running && (Phase == PhaseFinished || Phase == PhaseStopped);
 
+    // The first refusal of loomora_path_validate for the request, the text the backend wrote ("field: rule", shown as it
+    // is, spec 006 D-UI2), or null when the request is valid. Only the project is read: nothing is saved or started.
+    internal static unsafe string? Validate(ProjectSession session, string requestJson)
+    {
+        byte[] message = new byte[1024];
+        int rc;
+        fixed (byte* buffer = message)
+            rc = Native.PathValidate(session.ReaderHandle, requestJson, AvailableBytes, buffer, (nuint)message.Length);
+        if (rc == 0)
+            return null;
+        if (rc == Native.ErrNoMemory)
+            return NoMemoryText;
+        int length = Array.IndexOf(message, (byte)0);
+        string text = Encoding.UTF8.GetString(message, 0, length < 0 ? message.Length : length);
+        return text.Length > 0 ? text : ProjectSession.CodeText(rc);
+    }
+
     // Starts a job on the picture of the image `imageId` of the project, with the request JSON (the members of
     // compute_path, data-model "Request"). Returns null when the run started, else the reason it did not.
     public async Task<string?> StartAsync(ProjectSession session, string requestJson, uint imageId)

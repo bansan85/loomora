@@ -704,4 +704,18 @@ internal static unsafe partial class Native
     internal static partial long PathJobResultJson(nint job, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
                                                    [MarshalAs(UnmanagedType.LPUTF8Str)] string createdAt,
                                                    byte* buffer, nuint capacity, byte* message, nuint messageCapacity);
+
+    // Estimate and validation (contracts/c-api-path.md, task T063). loomora_path_validate returns 0 when the request
+    // is valid, LOOMORA_ERR_INVALID_ITEM with "<field>: <message>" in message (capacity bytes, NUL-terminated), or
+    // LOOMORA_ERR_NO_MEMORY when the lowest level does not fit availableBytes. loomora_path_canvas_bytes returns the
+    // bytes needed at one level (0 standard, 1 high_quality, 2 low_memory), or a negative code.
+    [LibraryImport(Library, EntryPoint = "loomora_path_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PathValidate(nint project, [MarshalAs(UnmanagedType.LPUTF8Str)] string requestJson,
+                                             ulong availableBytes, byte* message, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_canvas_bytes")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathCanvasBytes(nint project, [MarshalAs(UnmanagedType.LPUTF8Str)] string requestJson,
+                                                 int level);
 }

@@ -119,6 +119,15 @@ internal static class JobsEntry
     // project holds no compute_path object.
     public static string? RequestJson(ProjectSession session) => ReadRoot(session)?["compute_path"]?.ToJsonString();
 
+    // The request of the parameters the page holds, not saved (spec 006 T063): the members Save would write, for
+    // loomora_path_validate. The project is not changed.
+    public static string RequestFor(ComputePathParams p)
+    {
+        var path = new JsonObject();
+        Fill(path, p);
+        return path.ToJsonString();
+    }
+
     // The members of a compute_path object, and the defaults for the members it does not hold. A project saved before
     // ADR 0026 holds the algorithm in `mode`: it is read as the algorithm, with the drawing mode "photo".
     private static ComputePathParams FromObject(JsonObject path)
