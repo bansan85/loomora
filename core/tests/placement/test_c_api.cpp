@@ -1,6 +1,7 @@
 // C API of the placement (spec 005, T015; contracts/c-api-placement.md): loomora_placement_run with its
 // editor, the name rule through the editor, the read functions of a result (count, read, report, free)
-// and the rules of the handle. The rows of loomora_placement_check are tagged [check].
+// and the rules of the handle. The rows of loomora_placement_check are tagged [check], those of
+// loomora_placement_validate [validate].
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -830,4 +831,285 @@ TEST_CASE("check: a name used by another frame is accepted", "[placement][c_api]
     std::string field;
     std::string message;
     REQUIRE(check_call(f.editor, render(s), 0, field, message) == 0);
+}
+
+// The rows of loomora_placement_validate (contracts/c-api-placement.md, Validate). Its buffers start with
+// a marker, so that a call which writes nothing is seen.
+
+namespace {
+
+struct Validation {
+    int32_t rc;
+    std::string field;
+    std::string message;
+    bool untouched; // field and message still hold the marker: nothing was written
+};
+
+Validation validate_call(const loomora_editor *e, const Call &c) {
+    char field[128];
+    char message[256];
+    std::memset(field, '#', sizeof field - 1);
+    std::memset(message, '#', sizeof message - 1);
+    field[sizeof field - 1] = '\0';
+    message[sizeof message - 1] = '\0';
+    const loomora_placement_input in = c.input();
+    Validation v;
+    v.rc = loomora_placement_validate(e, &in, field, sizeof field, message, sizeof message);
+    v.untouched = field[0] == '#' && message[0] == '#';
+    v.field = v.untouched ? std::string() : std::string(field);
+    v.message = v.untouched ? std::string() : std::string(message);
+    return v;
+}
+
+// validate and run on the same input: the same code, and the same field when validate refuses; the run
+// gives no handle then, and validate writes nothing when it accepts. Returns the code of both.
+int32_t expect_same_as_run(const loomora_editor *e, const Call &c) {
+    const Validation v = validate_call(e, c);
+    const Outcome o = run_call(e, c, NULL);
+    REQUIRE(v.rc == o.rc);
+    if (v.rc == 0) {
+        REQUIRE(v.untouched);
+        REQUIRE(o.handle != NULL);
+        loomora_placement_free(o.handle);
+    } else {
+        REQUIRE(o.handle == NULL);
+        REQUIRE(v.field == o.field);
+        if (v.rc == LOOMORA_ERR_INVALID_ITEM)
+            REQUIRE(v.message.find(v.field + ": ") == 0);
+    }
+    return v.rc;
+}
+
+// A refusal of a rule of the input: validate and run agree, and the field is `field`.
+void expect_refused_alike(const loomora_editor *e, const Call &c, const char *field) {
+    REQUIRE(expect_same_as_run(e, c) == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(validate_call(e, c).field == field);
+}
+
+// A square outline of `side_mm` millimetres a side, centred on the origin, and the frame of the same size.
+void square_outline(Call &c, double side_mm) {
+    const double h = side_mm / 2.0;
+    c.outline.clear();
+    add_point(c.outline, -h, -h);
+    add_point(c.outline, h, -h);
+    add_point(c.outline, h, h);
+    add_point(c.outline, -h, h);
+    c.width_mm = side_mm;
+    c.height_mm = side_mm;
+}
+
+// A self-crossing outline (a bow-tie): the edge from (-100, -100) to (100, 100) crosses the edge from
+// (100, -100) to (-100, 50). The lobes differ in area, so the signed area is not 0 (the area rule passes).
+void bow_tie_outline(Call &c) {
+    c.outline.clear();
+    add_point(c.outline, -100.0, -100.0);
+    add_point(c.outline, 100.0, 100.0);
+    add_point(c.outline, 100.0, -100.0);
+    add_point(c.outline, -100.0, 50.0);
+}
+
+// The mesh placement of the fixture with the given method and grid spacing (JSON number text).
+Spec mesh_spec(const Fixture &f, const std::string &method, const std::string &spacing) {
+    Spec s = spec_for(f, "mesh");
+    s.method = "\"mesh\":{\"method\":\"" + method + "\",\"grid_spacing_mm\":" + spacing + "}";
+    return s;
+}
+
+Spec adaptive_spec(const Fixture &f, const std::string &spacing) {
+    return mesh_spec(f, "adaptive_grid", spacing);
+}
+
+Spec delaunay_spec(const Fixture &f, const std::string &spacing) {
+    return mesh_spec(f, "delaunay_triangulation", spacing);
+}
+
+} // namespace
+
+TEST_CASE("validate: a valid input gives 0 with no field or message and the editor unchanged",
+          "[placement][c_api][validate]") {
+    Fixture f;
+    const std::string before = layouts_text(f.editor);
+    const char *placements[] = {"outline", "edge", "density", "mesh"};
+    for (size_t i = 0; i < 4; ++i) {
+        INFO(placements[i]);
+        const Validation v = validate_call(f.editor, call_of(spec_for(f, placements[i])));
+        REQUIRE(v.rc == 0);
+        REQUIRE(v.untouched);
+    }
+    const Validation delaunay = validate_call(f.editor, call_of(delaunay_spec(f, "5")));
+    REQUIRE(delaunay.rc == 0);
+    REQUIRE(delaunay.untouched);
+    REQUIRE(layouts_text(f.editor) == before);
+}
+
+TEST_CASE("validate: a 2-vertex outline is refused as outline, as the run refuses it",
+          "[placement][c_api][validate]") {
+    Fixture f;
+    Call two = call_of(spec_for(f, "outline"));
+    two.outline.resize(2);
+    const Validation v = validate_call(f.editor, two);
+    REQUIRE(v.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(v.field == "outline");
+    REQUIRE(v.message == "outline: must have from 3 to 100000 vertices");
+    expect_refused_alike(f.editor, two, "outline");
+}
+
+TEST_CASE("validate: a 5000 mm frame at 1 mm spacing is refused as grid_spacing_mm, as the run does",
+          "[placement][c_api][validate]") {
+    Fixture f;
+    Call adaptive = call_of(adaptive_spec(f, "1"));
+    square_outline(adaptive, 5000.0);
+    const Validation v = validate_call(f.editor, adaptive);
+    REQUIRE(v.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(v.field == "grid_spacing_mm");
+    REQUIRE(v.message == "grid_spacing_mm: the grid would have more than 4096 x 4096 cells");
+    Probe probe = {0, 0, 0};
+    const Outcome o = run_call(f.editor, adaptive, &probe);
+    REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(o.field == "grid_spacing_mm");
+    REQUIRE(o.handle == NULL);
+    REQUIRE(probe.calls == 0);
+
+    Call delaunay = call_of(delaunay_spec(f, "1"));
+    square_outline(delaunay, 5000.0);
+    const Validation w = validate_call(f.editor, delaunay);
+    REQUIRE(w.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(w.field == "grid_spacing_mm");
+    REQUIRE(w.message == "grid_spacing_mm: the mesh would have more than 400,000 cells at this spacing; "
+                         "increase the spacing");
+}
+
+TEST_CASE("validate: the adaptive grid cap is 4096 cells a side, on the requested spacing",
+          "[placement][c_api][validate]") {
+    Fixture f;
+    Call at_cap = call_of(adaptive_spec(f, "1"));
+    square_outline(at_cap, 4096.0);
+    REQUIRE(validate_call(f.editor, at_cap).rc == 0);
+
+    Call over_cap = call_of(adaptive_spec(f, "1"));
+    square_outline(over_cap, 4097.0);
+    const Validation v = validate_call(f.editor, over_cap);
+    REQUIRE(v.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(v.field == "grid_spacing_mm");
+}
+
+TEST_CASE("validate: a bow-tie outline is refused as outline in the Delaunay mode, accepted adaptive",
+          "[placement][c_api][validate]") {
+    Fixture f;
+    Call delaunay = call_of(delaunay_spec(f, "5"));
+    bow_tie_outline(delaunay);
+    const Validation v = validate_call(f.editor, delaunay);
+    REQUIRE(v.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(v.field == "outline");
+    REQUIRE(v.message ==
+            "outline: the outline or an exclusion zone crosses or touches itself or another one");
+    expect_refused_alike(f.editor, delaunay, "outline");
+
+    Call adaptive = call_of(adaptive_spec(f, "5"));
+    bow_tie_outline(adaptive);
+    REQUIRE(validate_call(f.editor, adaptive).rc == 0);
+    REQUIRE(expect_same_as_run(f.editor, adaptive) == 0);
+}
+
+TEST_CASE("validate: NULL editor, input, params_json or outline gives LOOMORA_ERR_INVALID",
+          "[placement][c_api][validate]") {
+    Fixture f;
+    const Call c = call_of(spec_for(f, "outline"));
+    const loomora_placement_input in = c.input();
+    char field[32] = "keep";
+    char message[32] = "keep";
+    const size_t cap = sizeof field;
+
+    REQUIRE(loomora_placement_validate(NULL, &in, field, cap, message, cap) == LOOMORA_ERR_INVALID);
+    REQUIRE(loomora_placement_validate(f.editor, NULL, field, cap, message, cap) == LOOMORA_ERR_INVALID);
+
+    loomora_placement_input no_params = in;
+    no_params.params_json = NULL;
+    REQUIRE(loomora_placement_validate(f.editor, &no_params, field, cap, message, cap) ==
+            LOOMORA_ERR_INVALID);
+
+    loomora_placement_input no_outline = in;
+    no_outline.outline = NULL;
+    REQUIRE(loomora_placement_validate(f.editor, &no_outline, field, cap, message, cap) ==
+            LOOMORA_ERR_INVALID);
+
+    loomora_placement_input no_exclusions = in;
+    no_exclusions.exclusion_total = 1;
+    REQUIRE(loomora_placement_validate(f.editor, &no_exclusions, field, cap, message, cap) ==
+            LOOMORA_ERR_INVALID);
+
+    REQUIRE(std::strcmp(field, "keep") == 0);
+    REQUIRE(std::strcmp(message, "keep") == 0);
+}
+
+TEST_CASE("validate: a name used by a layout is refused as computed_name, editor unchanged",
+          "[placement][c_api][validate]") {
+    Fixture f;
+    const std::string before = layouts_text(f.editor);
+    Spec taken = spec_for(f, "outline");
+    taken.name = "Circle 200";
+    const Validation v = validate_call(f.editor, call_of(taken));
+    REQUIRE(v.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(v.field == "computed_name");
+    REQUIRE(v.message == "computed_name: a layout of the frame already has this name");
+    REQUIRE(layouts_text(f.editor) == before);
+}
+
+TEST_CASE("validate: refuses what the run refuses before its computation, with the same field",
+          "[placement][c_api][validate]") {
+    Fixture f;
+    const std::string before = layouts_text(f.editor);
+
+    Spec empty = spec_for(f, "outline");
+    empty.name = "";
+    expect_refused_alike(f.editor, call_of(empty), "computed_name");
+
+    Spec few = spec_for(f, "outline");
+    few.count = "4";
+    expect_refused_alike(f.editor, call_of(few), "count");
+
+    Spec no_distance = spec_for(f, "outline");
+    no_distance.min_distance = "0";
+    expect_refused_alike(f.editor, call_of(no_distance), "min_distance_mm");
+
+    Call no_picture = call_of(spec_for(f, "mesh"));
+    no_picture.gray.clear();
+    no_picture.gray_width = 0;
+    no_picture.gray_height = 0;
+    expect_refused_alike(f.editor, no_picture, "image");
+
+    Call wide = call_of(spec_for(f, "mesh"));
+    with_picture(wide, 5000, 1);
+    expect_refused_alike(f.editor, wide, "image");
+
+    Call no_width = call_of(spec_for(f, "outline"));
+    no_width.width_mm = 0.0;
+    expect_refused_alike(f.editor, no_width, "width_mm");
+
+    Call not_finite = call_of(spec_for(f, "outline"));
+    not_finite.outline[1].x = kNaN;
+    expect_refused_alike(f.editor, not_finite, "outline");
+
+    Call hole = call_of(spec_for(f, "outline"));
+    hole.exclusion_counts.push_back(2);
+    add_point(hole.exclusions, 0.0, 0.0);
+    add_point(hole.exclusions, 1.0, 1.0);
+    expect_refused_alike(f.editor, hole, "exclusions");
+
+    // A zone so thin that no horizontal line through it has an interior point of 4 micrometres or more:
+    // Triangle would have no hole for it, so the Delaunay mode refuses it before its computation.
+    Call sliver = call_of(delaunay_spec(f, "5"));
+    sliver.exclusion_counts.push_back(3);
+    add_point(sliver.exclusions, -50.0, 0.0);
+    add_point(sliver.exclusions, 50.0, 0.001);
+    add_point(sliver.exclusions, -50.0, 0.002);
+    expect_refused_alike(f.editor, sliver, "exclusions");
+    REQUIRE(validate_call(f.editor, sliver).message ==
+            "exclusions: no interior point of an exclusion zone was found");
+
+    Call bow = call_of(delaunay_spec(f, "5"));
+    bow_tie_outline(bow);
+    expect_refused_alike(f.editor, bow, "outline");
+
+    REQUIRE(layouts_text(f.editor) == before);
 }
