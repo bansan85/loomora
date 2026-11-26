@@ -291,12 +291,12 @@ TEST_CASE("an image whose aspect differs from the frame box by more than 1 % is 
     loomora_project_close(p);
 
     // Within 1 % (0.5 % here): the same rule accepts the image.
-    Variant near;
-    near.image_w = 200;
-    near.image_h = 199;
+    Variant almost;
+    almost.image_w = 200;
+    almost.image_h = 199;
     Built bn;
     loomora_project *q = nullptr;
-    REQUIRE(open_project(near, dir.file("aspect-near.loomora"), &bn, &q) == 0);
+    REQUIRE(open_project(almost, dir.file("aspect-near.loomora"), &bn, &q) == 0);
     REQUIRE(q != nullptr);
     int32_t rc = -1;
     validate(q, valid_request(bn), &rc);
