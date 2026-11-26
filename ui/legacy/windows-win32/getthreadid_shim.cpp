@@ -164,8 +164,9 @@ CondWakeFn const loomoraImpCondWakeAll = &loomoraCondWakeAll;
 //     vectored handlers. libwinpthread registers one only in its thread-local-storage callback, to report
 //     exceptions raised inside threads; this program raises none on purpose. Add returns a non-null
 //     placeholder without registering anything, and Remove returns non-zero.
-//   - _strtoi64 and _strtoui64 (msvcrt.dll from a later version): the conversion of strtoll and strtoull,
-//     written here: optional white space and sign, base 0 (octal, decimal or hexadecimal from the prefix)
+//   - _strtoll and _strtoull (the C names of strtoll and strtoull, called by the posix runtime and libmingwex;
+//     msvcrt.dll of a later version exports them as _strtoi64 and _strtoui64, which Windows 2000 lacks): the
+//     conversion, written here: optional white space and sign, base 0 (octal, decimal or hexadecimal from the prefix)
 //     or 2 to 36, overflow reported with ERANGE and the limit value.
 #ifndef _WIN64
 namespace {
@@ -173,8 +174,6 @@ namespace {
 typedef ULONGLONG(WINAPI *GetTickCount64Fn)(void);
 typedef PVOID(WINAPI *AddVectoredFn)(ULONG, PVOID);
 typedef ULONG(WINAPI *RemoveVectoredFn)(PVOID);
-typedef long long (*StrtoiFn)(const char *, char **, int);
-typedef unsigned long long (*StrtoiuFn)(const char *, char **, int);
 
 // The value of a digit or letter in bases up to 36; 99 for any other character.
 unsigned digitValue(char c) {
@@ -274,10 +273,11 @@ extern "C" ULONG WINAPI loomoraRemoveVectoredExceptionHandler(PVOID handler) {
     return 1; // the placeholder of Add was never registered
 }
 
-// cdecl functions of msvcrt.dll: no decoration on the label, the import entry is __imp__strtoi64.
-extern "C" long long loomoraStrtoi64(const char *nptr, char **endptr, int base) __asm__("_strtoi64");
+// cdecl functions of the C runtime: no decoration on the label. Defined here so that the archive members
+// of msvcrt.dll for strtoll and strtoull (which import _strtoi64 and _strtoui64) are never taken.
+extern "C" long long loomoraStrtoll(const char *nptr, char **endptr, int base) __asm__("_strtoll");
 
-extern "C" long long loomoraStrtoi64(const char *nptr, char **endptr, int base) {
+extern "C" long long loomoraStrtoll(const char *nptr, char **endptr, int base) {
     bool negative = false;
     const unsigned long long magnitude = convertMagnitude(nptr, endptr, base, negative);
     const unsigned long long top = 1ULL << 63; // -LLONG_MIN, the largest magnitude of a negative value
@@ -295,10 +295,10 @@ extern "C" long long loomoraStrtoi64(const char *nptr, char **endptr, int base) 
     return static_cast<long long>(magnitude);
 }
 
-extern "C" unsigned long long loomoraStrtoui64(const char *nptr, char **endptr, int base)
-    __asm__("_strtoui64");
+extern "C" unsigned long long loomoraStrtoull(const char *nptr, char **endptr, int base)
+    __asm__("_strtoull");
 
-extern "C" unsigned long long loomoraStrtoui64(const char *nptr, char **endptr, int base) {
+extern "C" unsigned long long loomoraStrtoull(const char *nptr, char **endptr, int base) {
     bool negative = false;
     const unsigned long long magnitude = convertMagnitude(nptr, endptr, base, negative);
     return negative ? 0ULL - magnitude : magnitude;
@@ -312,9 +312,5 @@ AddVectoredFn const loomoraImpAddVectored = &loomoraAddVectoredExceptionHandler;
 extern RemoveVectoredFn const loomoraImpRemoveVectored
     __asm__(LOOMORA_IMP("RemoveVectoredExceptionHandler", 4));
 RemoveVectoredFn const loomoraImpRemoveVectored = &loomoraRemoveVectoredExceptionHandler;
-extern StrtoiFn const loomoraImpStrtoi64 __asm__("__imp__strtoi64");
-StrtoiFn const loomoraImpStrtoi64 = &loomoraStrtoi64;
-extern StrtoiuFn const loomoraImpStrtoui64 __asm__("__imp__strtoui64");
-StrtoiuFn const loomoraImpStrtoui64 = &loomoraStrtoui64;
 }
 #endif // !_WIN64
