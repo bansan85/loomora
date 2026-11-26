@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "placement/delaunay_refine.hpp"
@@ -82,6 +83,18 @@ struct Walk {
 
 } // namespace
 
+void check_grid_cap(const Geometry &geometry, std::int64_t spacing_um) {
+    const std::int64_t width_um = round_to_um(geometry.width_mm);
+    const std::int64_t height_um = round_to_um(geometry.height_mm);
+    if (width_um <= 0 || height_um <= 0)
+        return;
+    const std::int64_t nx = (width_um + spacing_um - 1) / spacing_um;
+    const std::int64_t ny = (height_um + spacing_um - 1) / spacing_um;
+    if (nx > kMeshMaxCellsSide || ny > kMeshMaxCellsSide)
+        throw std::invalid_argument(
+            "grid_spacing_mm: the grid would have more than 4096 x 4096 cells");
+}
+
 MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::int64_t spacing_um,
                       std::int64_t min_distance_um, const MeshHooks &hooks) {
     if (spacing_um < 2)
@@ -89,6 +102,8 @@ MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::
     if (edges.width == 0 || edges.height == 0 ||
         edges.values.size() != static_cast<std::size_t>(edges.width) * edges.height)
         throw std::invalid_argument("adaptive_grid: the edge map does not match the picture");
+    // The cap is checked before any cell is visited (decision D4 of tasks.md).
+    check_grid_cap(geometry, spacing_um);
 
     Walk walk(geometry, hooks, spacing_um, min_distance_um);
     const std::int64_t width_um = round_to_um(geometry.width_mm);
@@ -99,10 +114,6 @@ MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::
     // The coarse cells cover the box: nx columns and ny rows of side spacing_um (the last ones may stick out).
     const std::int64_t nx = (width_um + spacing_um - 1) / spacing_um;
     const std::int64_t ny = (height_um + spacing_um - 1) / spacing_um;
-    // The cap is counted on the coarse cells, before any of them is visited (decision D4 of tasks.md): a grid
-    // of more than 4096 cells on a side is refused, with the field grid_spacing_mm.
-    if (nx > kMeshMaxCellsSide || ny > kMeshMaxCellsSide)
-        throw std::invalid_argument("grid_spacing_mm: the grid would have more than 4096 x 4096 cells");
     const std::int64_t pw = edges.width;
     const std::int64_t ph = edges.height;
 
@@ -184,6 +195,17 @@ std::int64_t grown_spacing_um(std::int64_t spacing_um) {
 
 namespace {
 
+// The input of the Delaunay refinement for the geometry at spacing_um: the frame, the outline and the
+// exclusion zones. The size criterion is set by the caller (the checks do not need it).
+DelaunayInput delaunay_input_of(const Geometry &geometry, std::int64_t spacing_um) {
+    DelaunayInput input;
+    input.frame = FrameBox{geometry.width_mm, geometry.height_mm};
+    input.outline = geometry.outline;
+    input.exclusions = geometry.exclusions;
+    input.spacing_um = spacing_um;
+    return input;
+}
+
 // The Delaunay nodes of one spacing (research R8): the refinement of the initial Poisson points,
 // whose radii follow the density field (rule R7), sized by the field through target_size_um; then
 // the nodes closer than the minimum distance to a node kept before are dropped, in generation
@@ -191,11 +213,7 @@ namespace {
 std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityField &field, const FrameBox &frame,
                                        std::int64_t spacing_um, std::int64_t min_distance_um, std::uint64_t seed,
                                        std::uint64_t &dropped) {
-    DelaunayInput input;
-    input.frame = frame;
-    input.outline = geometry.outline;
-    input.exclusions = geometry.exclusions;
-    input.spacing_um = spacing_um;
+    DelaunayInput input = delaunay_input_of(geometry, spacing_um);
     input.density = &field;
     // The argument is a position in micrometres (a double, from the triangle centroid); the field is read at the
     // micrometre that holds it.
@@ -227,6 +245,17 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
 }
 
 } // namespace
+
+void check_mesh_input(const Params &params, const Geometry &geometry, std::int64_t spacing_um) {
+    if (params.mesh_method == kAdaptiveGrid) {
+        check_grid_cap(geometry, spacing_um);
+        return;
+    }
+    std::string field;
+    std::string reason;
+    if (!delaunay_validate(delaunay_input_of(geometry, spacing_um), &field, &reason))
+        throw std::invalid_argument(field + ": " + reason);
+}
 
 MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std::int64_t spacing_um,
                              std::int64_t min_distance_um, const std::function<bool()> &attempt) {

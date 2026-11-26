@@ -61,6 +61,18 @@ struct MeshRun {
 MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::int64_t spacing_um,
                       std::int64_t min_distance_um, const MeshHooks &hooks);
 
+// The cap of the adaptive grid (decision D4), counted on the coarse cells of spacing_um before any of them
+// is visited: a grid of more than kMeshMaxCellsSide cells on a side throws std::invalid_argument,
+// "grid_spacing_mm: ...". Nothing is refused when the bounding box is less than a micrometre wide or high,
+// since adaptive_grid then visits no node. spacing_um is at least 1.
+void check_grid_cap(const Geometry &geometry, std::int64_t spacing_um);
+
+// The refusals of a mesh placement before its computation, as mesh_placement meets them at spacing_um (the
+// requested spacing): the cap of the adaptive grid, or the checks of the Delaunay refinement on the input
+// the run builds (delaunay_validate). Throws std::invalid_argument, "<field>: <reason>", for a refused
+// input; the callers map it to LOOMORA_ERR_INVALID_ITEM. Nothing is computed beyond the checks.
+void check_mesh_input(const Params &params, const Geometry &geometry, std::int64_t spacing_um);
+
 // The spacing of the next try of the count cap (Clarifications, Q5): 2 % larger, rounded up to the micrometre,
 // and at least 1 micrometre larger.
 std::int64_t grown_spacing_um(std::int64_t spacing_um);
