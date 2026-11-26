@@ -183,6 +183,7 @@
 
 - [ ] T058 [P] [US4] Write `core/tests/placement/test_mesh.cpp`: adaptive grid on a flat picture gives 10 mm spacing within 10 % (SC-008); exclusion zones respected; count cap grows the spacing in 2 % steps and reports `effective_spacing_mm`; minimum distance drops nodes in row-major order; each nail has kind `interior`. Structures: `adaptive_grid`, `delaunay_triangulation`.
 - [ ] T059 [P] [US4] Write `core/tests/placement/test_delaunay_refine.cpp`: no edge of the refined triangulation shorter than the grid spacing; a vertex that would create a shorter edge is dropped and counted with reason `min_distance` (FR-011, research R8); triangles smaller on the dark half; no nail in an exclusion zone; no triangle is in the output; same input gives the same digest; count cap as in T058.
+Note (2026-11-26): the initial points take the variable radius of rule R7 (poisson_disk at kVariable with the density field at 100 %). Counts on the flat setup (100 mm frame, 45 mm support, spacing 10 mm, seed 7), dark = nails left of the vertical axis, light = right. Before: uniform 128 gives 57 (dark 29, light 28), all black 58 (30, 28), black/white halves 57 (29, 28). After: 55 (26, 29), 55 (26, 29), 33 (28, 5); the halves ratio is 5.6, against the goal of 1.2.
 
 ### Implementation for User Story 4
 
