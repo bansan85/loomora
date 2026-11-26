@@ -52,7 +52,21 @@ LOOMORA_API int32_t loomora_placement_check(const loomora_editor *e, const char 
 - Applies, without any computation, the rules of data-model.md sections 1 and 2 to `params_json` (`min_distance_mm` and `nail_diameter_mm` included), the picture rule with `has_picture` (1 when a picture is selected, 0 otherwise), and the name rule of FR-002 through the editor `e`: `computed_name` is not empty and no layout of the frame named by `frame` has that name. The layouts are read with `loomora_editor_items_json(e, LOOMORA_KIND_LAYOUT, …)`, which returns the JSON of every layout, with its `name` and `frame` members (spec 002, `layout.schema.json`); the first call gives the length. An empty name is refused without that read.
 - `e` must not be NULL (`LOOMORA_ERR_INVALID`).
 - Returns 0 when every rule passes. Otherwise returns `LOOMORA_ERR_INVALID_ITEM`, writes the JSON name of the first refused member into `field` (`"computed_name"`, `"image"`, `"min_distance_mm"`, or the name of the member that fails) and an English message into `message`. Both are NUL-terminated and truncated to their cap; either may be `NULL` when its cap is 0.
-- The page calls it when the page opens and on each change of a control. It enables Generate nails on 0 and shows `message` beside the button otherwise. It writes nothing to the project.
+- The page calls it when the page opens and on each change of a control. It shows `message` beside the button on a refusal. It writes nothing to the project.
+- `loomora_placement_check` stays a cheap check of the parameters and the name: it reads no geometry, so it does not see the outline, the exclusions, the raster or the mesh refusals. Those are checked by `loomora_placement_validate`, which enables Generate nails.
+
+### Validate
+
+```c
+LOOMORA_API int32_t loomora_placement_validate(const loomora_editor *e, const loomora_placement_input *in,
+                                               char *field, size_t field_cap,
+                                               char *message, size_t message_cap);
+```
+
+- Checks the whole input of `loomora_placement_run` before its computation, and changes neither `e` nor `in`: the rules of Check (the parameters, the picture rule with the picture of `in`, the name rule through `e`), then the outline, exclusion and raster rules of Run, then for a mesh placement the cap of the adaptive grid on the requested spacing or, in the Delaunay mode, the checks of the refinement on the input the run builds. No placement runs and Triangle is not called.
+- Returns 0 when every rule passes, and then writes nothing to `field` or `message`. Otherwise returns `LOOMORA_ERR_INVALID_ITEM` with the JSON name of the first refused member in `field` and `"<field>: <why>"` in `message`, both NUL-terminated and truncated to their cap (either may be `NULL` when its cap is 0).
+- It refuses if and only if `loomora_placement_run` refuses before its computation, with the same field and message.
+- `e`, `in`, `in->params_json` or `in->outline` `NULL`, or the NULL exclusion arrays that Run refuses the same way: `LOOMORA_ERR_INVALID`.
 
 ### Run
 
@@ -98,6 +112,7 @@ LOOMORA_API void loomora_placement_free(loomora_placement *p);
 | `computed_name` empty, or used by a layout of the frame (check and run) | `LOOMORA_ERR_INVALID_ITEM`, `field = "computed_name"`; run computes nothing |
 | `check`: `has_picture` 0 with `placement` edge, density or mesh | `LOOMORA_ERR_INVALID_ITEM`, `field = "image"` |
 | `check`: every rule passes | 0; no output, no computation, the editor unchanged |
+| `validate`: a refusal that `run` gives before its computation (outline, exclusions, raster, the grid cap, the Delaunay checks) | `LOOMORA_ERR_INVALID_ITEM` with the field and message of the run; 0 with no output when every rule passes |
 | Cancel at any point | `LOOMORA_ERR_CANCELLED`, no handle, no partial output |
 | `placed < requested` | success; `report.reason` says why (data-model.md section 4) |
 
@@ -114,6 +129,6 @@ LOOMORA_API void loomora_placement_free(loomora_placement *p);
 
 ## Tests that pin this contract
 
-- `core/tests/format/header_c89.c` and `header_cpp98.cpp` include the new header, with its six functions.
-- `core/tests/placement/test_c_api.cpp`: each row of the behaviour table; buffer sizing (`read` with a short buffer, `report` with `buf = NULL`); the handle is `NULL` after a failure; `free(NULL)`; `check` on an editor with a layout named "Taken" refuses the name "Taken" and accepts a new name, with the editor's layouts unchanged; `check` with a NULL editor is refused; `run` with the name "Taken" is refused before any progress callback is called.
+- `core/tests/format/header_c89.c` and `header_cpp98.cpp` include the new header, with its seven functions.
+- `core/tests/placement/test_c_api.cpp`: each row of the behaviour table; the `validate` rows (tag `[validate]`): a valid input gives 0 with no output, the outline, the 4096-cell grid cap on the requested spacing, the bow-tie in each mode, the NULL pointers, and the agreement with `run` on each refusal; buffer sizing (`read` with a short buffer, `report` with `buf = NULL`); the handle is `NULL` after a failure; `free(NULL)`; `check` on an editor with a layout named "Taken" refuses the name "Taken" and accepts a new name, with the editor's layouts unchanged; `check` with a NULL editor is refused; `run` with the name "Taken" is refused before any progress callback is called.
 - `tools/check_std.py` stays green (no C++14 construct in the new sources).

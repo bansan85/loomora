@@ -381,6 +381,45 @@ bool hole_point(const std::vector<PointUm> &zone, const std::vector<std::vector<
     return found;
 }
 
+// The rings of an input that delaunay_check accepted: the outline in integer micrometres first, then the
+// exclusion zones; the float copy of each ring for the point tests; and the edges of all rings. The checks
+// and the run build them the same way, so they see the same integers.
+struct Rings {
+    std::vector<std::vector<PointUm> > rings;
+    std::vector<std::vector<Point> > rings_um;
+    std::vector<Edge> edges;
+};
+
+// Builds the rings of an input that delaunay_check accepted (the rounding cannot refuse it again).
+void build_rings(const DelaunayInput &in, Rings &out) {
+    out.rings.assign(1 + in.exclusions.size(), std::vector<PointUm>());
+    to_ring(in.outline, "outline", out.rings[0], NULL, NULL);
+    for (std::size_t r = 0; r < in.exclusions.size(); ++r)
+        to_ring(in.exclusions[r], "exclusions", out.rings[1 + r], NULL, NULL);
+    out.rings_um.assign(out.rings.size(), std::vector<Point>());
+    for (std::size_t r = 0; r < out.rings.size(); ++r)
+        out.rings_um[r] = to_points(out.rings[r]);
+    out.edges.clear();
+    for (std::size_t r = 0; r < out.rings.size(); ++r) {
+        const std::size_t n = out.rings[r].size();
+        for (std::size_t i = 0; i < n; ++i)
+            out.edges.push_back(Edge{out.rings[r][i], out.rings[r][(i + 1) % n], r, i, n});
+    }
+}
+
+// One interior point of each exclusion zone (rings 1 and up), in the order of the zones. False when a zone
+// has none.
+bool find_holes(const Rings &built, const EdgeGrid &grid, std::vector<PointUm> &holes) {
+    holes.clear();
+    for (std::size_t r = 1; r < built.rings.size(); ++r) {
+        PointUm h;
+        if (!hole_point(built.rings[r], built.rings_um, r, grid, &h))
+            return false;
+        holes.push_back(h);
+    }
+    return true;
+}
+
 // The value of a Triangle coordinate rounded to the nearest micrometre, ties away from zero (research R4).
 std::int64_t round_um(double v) {
     return v < 0.0 ? -static_cast<std::int64_t>(-v + 0.5) : static_cast<std::int64_t>(v + 0.5);
@@ -453,6 +492,19 @@ bool delaunay_check(const DelaunayInput &in, std::string *field, std::string *re
     return check_rings(rings, rings_um, grid, in.spacing_um, field, reason);
 }
 
+bool delaunay_validate(const DelaunayInput &in, std::string *field, std::string *reason) {
+    if (!delaunay_check(in, field, reason))
+        return false;
+    Rings built;
+    build_rings(in, built);
+    const EdgeGrid grid(built.edges);
+    std::vector<PointUm> holes;
+    if (!find_holes(built, grid, holes))
+        return refuse(field, reason, "exclusions",
+                      "no interior point of an exclusion zone was found");
+    return true;
+}
+
 DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     std::string field;
     std::string reason;
@@ -461,29 +513,19 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
 
     // The rings in micrometres, the outline first. They are rebuilt here, so that the checks and the run see
     // the same integers.
-    std::vector<std::vector<PointUm> > rings(1 + in.exclusions.size());
-    to_ring(in.outline, "outline", rings[0], NULL, NULL);
-    for (std::size_t r = 0; r < in.exclusions.size(); ++r)
-        to_ring(in.exclusions[r], "exclusions", rings[1 + r], NULL, NULL);
-    std::vector<std::vector<Point> > rings_um(rings.size());
-    for (std::size_t r = 0; r < rings.size(); ++r)
-        rings_um[r] = to_points(rings[r]);
-    std::vector<Edge> edges;
-    for (std::size_t r = 0; r < rings.size(); ++r)
-        for (std::size_t i = 0; i < rings[r].size(); ++i)
-            edges.push_back(Edge{rings[r][i], rings[r][(i + 1) % rings[r].size()], r, i, rings[r].size()});
+    Rings built;
+    build_rings(in, built);
+    const std::vector<std::vector<PointUm> > &rings = built.rings;
+    const std::vector<std::vector<Point> > &rings_um = built.rings_um;
+    const std::vector<Edge> &edges = built.edges;
     const EdgeGrid grid(edges);
     const std::int64_t s_um = in.spacing_um;
     const std::int64_t s2 = s_um * s_um;
 
     // The holes: one point inside each exclusion zone.
     std::vector<PointUm> holes;
-    for (std::size_t r = 1; r < rings.size(); ++r) {
-        PointUm h;
-        if (!hole_point(rings[r], rings_um, r, grid, &h))
-            throw std::invalid_argument("exclusions: no interior point of an exclusion zone was found");
-        holes.push_back(h);
-    }
+    if (!find_holes(built, grid, holes))
+        throw std::invalid_argument("exclusions: no interior point of an exclusion zone was found");
 
     // The initial points: a Poisson disk outside the zones and away from the edges, at the variable
     // radius of rule R7 (poisson_disk with the density field at 100 %). Without a field, the 1 by 1
