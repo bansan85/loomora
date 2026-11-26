@@ -124,6 +124,11 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     ${LOOMORA_MODULE_TESTS}
     "${LOOMORA_VECTORS_INC}")
   add_dependencies(loomora_tests loomora_vectors)
+  # Windows 2000 (and XP x64): the shim of the Legacy UI (ADR 0002, spec 006 decision A), as for the selftests.
+  if(LOOMORA_TARGET_WIN2000 OR LOOMORA_TARGET_WINXP64)
+    target_sources(loomora_tests PRIVATE
+      "${PROJECT_SOURCE_DIR}/ui/legacy/windows-win32/getthreadid_shim.cpp")
+  endif()
   # The path computation tests (spec 006, T010): one line per Catch2 file of path/, every test tagged [path].
   # spike_admissibility.cpp (a timing spike with its own main) and fixtures/loomora_path_fixture.cpp (a
   # program with its own main) are not tests and are not listed.
