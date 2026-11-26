@@ -37,11 +37,12 @@ int32_t log_progress(void *user, uint64_t done, uint64_t total) {
     return log->cancel_at != 0 && done == log->cancel_at ? 1 : 0;
 }
 
-// The reference project with 24 nails, saved to `path` and opened. When short_spool_mm is not 0, one more spool of
-// that available length is added, and its id is returned in *spool (otherwise the reference spool).
-loomora_project *open_project(const std::string &path, fx::Ids *ids, std::uint32_t short_spool_mm, uint32_t *spool) {
+// The reference project with 24 nails (or `nails`), saved to `path` and opened. When short_spool_mm is not 0, one
+// more spool of that available length is added, and its id is returned in *spool (otherwise the reference spool).
+loomora_project *open_project(const std::string &path, fx::Ids *ids, std::uint32_t short_spool_mm, uint32_t *spool,
+                              std::uint32_t nails = fx::kSmallNailCount) {
     loomora_editor *editor = nullptr;
-    REQUIRE(fx::build_reference_project(&editor, fx::kSmallNailCount, ids) == 0);
+    REQUIRE(fx::build_reference_project(&editor, nails, ids) == 0);
     *spool = ids->spool;
     if (short_spool_mm != 0) {
         const std::string json = "{\"name\":\"Short\",\"color\":\"#101010\",\"opacity\":0.6,\"diameter_mm\":0.2,"
@@ -119,6 +120,14 @@ int32_t stop_at_once(void *user, uint64_t done, uint64_t total) {
     log->done.push_back(done);
     log->total.push_back(total);
     return 1;
+}
+
+// Returns 1 at the second call: with several preparation blocks, the second call is the second block (0 lines).
+int32_t stop_at_second_call(void *user, uint64_t done, uint64_t total) {
+    CallLog *log = static_cast<CallLog *>(user);
+    log->done.push_back(done);
+    log->total.push_back(total);
+    return log->done.size() == 2 ? 1 : 0;
 }
 
 } // namespace
@@ -263,6 +272,53 @@ TEST_CASE("path job stop: a spool shorter than max_length_m stops at the spool's
     CHECK(p.stop_reason == 2u); // length_limit
     CHECK(p.length_mm > 0.0);
     CHECK(p.length_mm <= 1000.0 + 1e-6);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("path job stop: a stop on the second preparation block of a multi-block preparation draws no line",
+          "[path]") {
+    fstest::ScratchDir dir("path-job-blocks");
+    fx::Ids ids;
+    uint32_t spool = 0;
+    // 100 nails make 4950 unordered pairs, more than one block of 4096 pairs (job.cpp, kChunkPairs): two calls.
+    loomora_project *project = open_project(dir.file("blocks.loomora"), &ids, 0, &spool, 100);
+    const std::string json = request_json(ids, spool, kLines, 300);
+
+    // No stop: one block is prepared per advance call, so the first call returns after the first block (0 lines)
+    // and the second call prepares the last block (0 lines) and then draws the lines.
+    loomora_path_job *job = create_job(project, json);
+    CallLog log;
+    log.cancel_at = 0;
+    CHECK(loomora_path_job_advance(job, kLines, log_progress, &log) == 0);
+    REQUIRE(log.done.size() == 1u);
+    CHECK(log.done[0] == 0u);
+    CHECK(progress_of(job).phase == 0u); // prepare
+    CHECK(loomora_path_job_advance(job, kLines, log_progress, &log) == 0);
+    REQUIRE(log.done.size() == kLines + 2u);
+    CHECK(log.done[1] == 0u);
+    CHECK(log.done[2] == 1u);
+    CHECK(progress_of(job).lines == kLines);
+    loomora_path_job_free(job);
+
+    // A stop returned on the second preparation call: the run is never reached, no line is drawn.
+    job = create_job(project, json);
+    CallLog stop_log;
+    CHECK(loomora_path_job_advance(job, kLines, stop_at_second_call, &stop_log) == 0);
+    REQUIRE(stop_log.done.size() == 1u);
+    CHECK(loomora_path_job_advance(job, kLines, stop_at_second_call, &stop_log) == LOOMORA_ERR_CANCELLED);
+    REQUIRE(stop_log.done.size() == 2u);
+    CHECK(stop_log.done[0] == 0u);
+    CHECK(stop_log.done[1] == 0u);
+    CHECK(stop_log.total[1] == kLines);
+
+    const loomora_path_progress p = progress_of(job);
+    CHECK(p.phase == 3u);       // stopped
+    CHECK(p.stop_reason == 5u); // user
+    CHECK(p.lines == 0u);       // no line drawn
+    CHECK(p.length_mm == 0.0);
+    CHECK(loomora_path_job_step_count(job) == 0);
 
     loomora_path_job_free(job);
     loomora_project_close(project);
