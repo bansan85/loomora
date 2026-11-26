@@ -11,9 +11,9 @@
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <!-- The outcome of the last Generate nails (the report, the stop text, the refusal), then why the parameters cannot be
-                 saved yet (no project, nothing to choose, read-only): the text, not sample data. No accessible name of its own:
-                 the text is the name. -->
+            <!-- The outcome of the last Generate nails (the report, the stop text, the refusal), then the refusal of the last save
+                 (the backend's message, the only place it is shown), then why the parameters cannot be saved yet (no project,
+                 nothing to choose, read-only): the text, not sample data. No accessible name of its own: the text is the name. -->
             <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
                        AutomationProperties.LiveSetting="Polite"
                        AutomationProperties.AutomationId="nails.status-text" />
@@ -212,11 +212,6 @@
                          AutomationProperties.HelpText="The name of the nails this computation creates, for the nail layout chosen above."
                          AutomationProperties.AutomationId="nails.computed-nails-box" />
             </StackPanel>
-
-            <TextBlock x:Name="ProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                       AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
-                       AutomationProperties.AutomationId="nails.problem-text" />
 
             <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                        Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails."
