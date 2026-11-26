@@ -44,6 +44,8 @@ target_include_directories(loomora_fuzzlib PUBLIC "${PROJECT_SOURCE_DIR}/core/in
 target_include_directories(loomora_fuzzlib PUBLIC "${PROJECT_SOURCE_DIR}/core/src")
 target_include_directories(loomora_fuzzlib SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
 target_link_libraries(loomora_fuzzlib PUBLIC loomora_zlib)
+target_link_libraries(loomora_fuzzlib PRIVATE loomora_clipper2)  # the path module (spec 006), as in core/CMakeLists.txt
+target_include_directories(loomora_fuzzlib SYSTEM PRIVATE "${LOOMORA_NANOFLANN_DIR}")
 set_target_properties(loomora_fuzzlib PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
                                                  CXX_VISIBILITY_PRESET hidden)
 if(FUZZ_SAN_FLAGS)
@@ -57,6 +59,15 @@ target_link_libraries(loomora_fuzz_loop PRIVATE loomora_fuzzlib)
 set_target_properties(loomora_fuzz_loop PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 if(FUZZ_SAN_FLAGS)
   target_compile_options(loomora_fuzz_loop PRIVATE ${FUZZ_SAN_FLAGS})
+endif()
+
+# The request fuzzer (spec 006, T077): fuzz_path_request.cpp with the mutation loop (loomora_fuzz_path_request, any
+# host) and, when the compiler has libFuzzer, the libFuzzer build (loomora_fuzz_path_request_lf). Neither is a ctest test.
+add_executable(loomora_fuzz_path_request fuzz_loop.cpp fuzz_path_request.cpp)
+target_link_libraries(loomora_fuzz_path_request PRIVATE loomora_fuzzlib)
+set_target_properties(loomora_fuzz_path_request PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+if(FUZZ_SAN_FLAGS)
+  target_compile_options(loomora_fuzz_path_request PRIVATE ${FUZZ_SAN_FLAGS})
 endif()
 
 # The libFuzzer target, when the compiler has libFuzzer.
@@ -75,6 +86,14 @@ if(FUZZ_HAS_LIBFUZZER)
   set_target_properties(loomora_fuzz_project PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
   if(FUZZ_SAN_FLAGS)
     target_compile_options(loomora_fuzz_project PRIVATE ${FUZZ_SAN_FLAGS})
+  endif()
+  add_executable(loomora_fuzz_path_request_lf fuzz_path_request.cpp)
+  target_link_libraries(loomora_fuzz_path_request_lf PRIVATE loomora_fuzzlib)
+  target_compile_options(loomora_fuzz_path_request_lf PRIVATE -fsanitize=fuzzer)
+  target_link_options(loomora_fuzz_path_request_lf PRIVATE -fsanitize=fuzzer)
+  set_target_properties(loomora_fuzz_path_request_lf PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+  if(FUZZ_SAN_FLAGS)
+    target_compile_options(loomora_fuzz_path_request_lf PRIVATE ${FUZZ_SAN_FLAGS})
   endif()
 else()
   message(STATUS "fuzz: no libFuzzer (-fsanitize=fuzzer) in this compiler: loomora_fuzz_project is not defined, use loomora_fuzz_loop")
