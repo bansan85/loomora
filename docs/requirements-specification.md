@@ -157,6 +157,17 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Windows Modern (WinUI 3), Windows 10 1809 without the WebP extension | WebP import (§4.1, §4.3); PNG and JPEG import stay | The imaging API has no WebP decoder on that system. |
 | Windows Modern (WinUI 3), machine with no PDF handler | "Print" command (§8.1); "Export PDF" stays | No PDF handler is installed, so the print verb has nothing to run. |
 
+**Path computation not available on the other platforms** (spec 006, owner decision of 2026-11-25): the proof of concept delivers the path computation (§5, the greedy line search of §5.2, FR-018 of spec 006) on the Windows Modern UI only. On each platform below, "Start computation" is shown disabled with its reason, and the phase is the one in which the platform's UI is delivered (§15).
+
+| Platform (UI) | Disabled feature | Reason | Phase |
+|---|---|---|---|
+| Windows legacy (Win32, Windows 2000 and later) | Path computation: Start computation (§5) | The Win32 UI is not part of the proof of concept. | Phase 7 (Win32 Legacy UI) |
+| Linux (Legacy, Xlib; Modern, GTK) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| macOS, iOS and iPadOS (Apple) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Android (Legacy and Modern) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Windows MAUI (Modern) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Web (PWA) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 7 (PWA / WebAssembly delivery) |
+
 ### 2.4 Compute engines: CPU and GPU **[P0]**
 Two interchangeable implementations behind a single interface, with automatic selection at startup according to the detected capabilities (the user can force an engine).
 

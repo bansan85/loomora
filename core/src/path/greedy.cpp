@@ -287,9 +287,32 @@ void Search::visit(const Candidate &c, bool apply, std::int64_t &count, std::int
     const std::int64_t y1 = std::min<std::int64_t>(height_ - 1, floor_div(hi_y - origin_y_, pixel_) + 1);
     count = 0;
     sum = 0;
+    // The centres that covers accepts lie within e of the segment, so within e of its line: in each row, only the
+    // columns of that band are tested (a superset, widened by two pixels against rounding; covers stays the test).
+    const std::int64_t dx = c.arrive.x - c.leave.x, dy = c.arrive.y - c.leave.y;
+    const std::int64_t len2 = dx * dx + dy * dy;
+    const double reach = static_cast<double>(e_) * std::sqrt(static_cast<double>(len2));
+    const double base = static_cast<double>(2 * (c.leave.x - origin_x_)) / static_cast<double>(pixel_);
     for (std::int64_t iy = y0; iy <= y1; ++iy) {
         const std::int64_t cy = 2 * origin_y_ + (2 * iy + 1) * pixel_;
-        for (std::int64_t ix = x0; ix <= x1; ++ix) {
+        std::int64_t xa = x0, xb = x1;
+        if (len2 > 0) {
+            const std::int64_t py = cy - 2 * c.leave.y;
+            if (dy == 0) {
+                if (py > e_ || py < -e_)
+                    continue;
+            } else {
+                const double u = static_cast<double>(py * dx), s = static_cast<double>(pixel_);
+                const double q1 = (u - reach) / static_cast<double>(dy), q2 = (u + reach) / static_cast<double>(dy);
+                const double lo = std::floor((base + std::min(q1, q2) / s - 1.0) / 2.0) - 2.0;
+                const double hi = std::ceil((base + std::max(q1, q2) / s - 1.0) / 2.0) + 2.0;
+                xa = static_cast<std::int64_t>(std::max(static_cast<double>(x0), lo));
+                xb = static_cast<std::int64_t>(std::min(static_cast<double>(x1), hi));
+                if (xa > xb)
+                    continue;
+            }
+        }
+        for (std::int64_t ix = xa; ix <= xb; ++ix) {
             const std::size_t idx = static_cast<std::size_t>(iy * width_ + ix);
             if (!mask_[idx])
                 continue;

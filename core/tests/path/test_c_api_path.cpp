@@ -250,16 +250,18 @@ TEST_CASE("advance runs at most max_lines lines, then the line limit finishes th
     CHECK(p.error_percent >= 0.0);
     CHECK(p.error_percent <= 100.0);
 
-    // cb is called after each line: done counts 1 to 10 in order, the total is the line count (contract).
-    REQUIRE(log.done.size() == 10u);
+    // cb is called after each preparation block (with 0 lines), then after each line (contract). The 24 nails of the
+    // reference project make 276 pairs, which fit in one block of 4096 pairs (research D6): the first call has done 0,
+    // then done counts 1 to 10 in order. The total is the line count.
+    REQUIRE(log.done.size() == 11u);
     for (std::size_t i = 0; i < log.done.size(); ++i)
-        CHECK(log.done[i] == i + 1u);
+        CHECK(log.done[i] == i);
     CHECK(log.total == 10u);
 
     // Advancing a finished job returns 0 and does nothing (contract).
     REQUIRE(loomora_path_job_advance(job, 100, record_progress, &log) == 0);
     CHECK(progress_of(job).lines == 10u);
-    CHECK(log.done.size() == 10u);
+    CHECK(log.done.size() == 11u);
 
     loomora_path_job_free(job);
     loomora_project_close(project);
