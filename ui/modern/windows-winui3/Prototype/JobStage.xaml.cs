@@ -51,6 +51,9 @@ public sealed partial class JobStage : UserControl
     // The drag in progress, and what it needs to end or to be cancelled: the pointer and the offset at the press (in mm),
     // and the last offset the check accepted.
     private StageDrag _drag = StageDrag.None;
+
+    // What the arrow keys move: the layout (the default), or the picture or the crop frame after a press on it.
+    private StageDrag _nudgeTarget = StageDrag.Layout;
     private (double X, double Y) _dragPointer;
     private (double X, double Y) _dragOffset;
     private (double X, double Y) _lastValid;
@@ -95,6 +98,10 @@ public sealed partial class JobStage : UserControl
 
     // The zoom of one wheel notch or one + or - key, in percent (the slider's step).
     private const double ZoomStepPercent = 5;
+
+    // An arrow key moves the picture or the crop frame by 1 stage px, or by 10 px with Shift.
+    private const double PictureNudgePx = 1;
+    private const double PictureNudgeShiftPx = 10;
 
     // The + and - keys of the main keyboard (VK_OEM_PLUS, VK_OEM_MINUS): WinUI's VirtualKey has no name for them.
     private const VirtualKey OemPlusKey = (VirtualKey)0xBB;
@@ -701,6 +708,8 @@ public sealed partial class JobStage : UserControl
             _dragStart = p;
             _dragEdit = _edit;
         }
+        // The arrow keys then move the element pressed.
+        _nudgeTarget = _drag;
         StageFocus.Focus(FocusState.Pointer);
         Stage.CapturePointer(e.Pointer);
         e.Handled = true;
@@ -957,13 +966,48 @@ public sealed partial class JobStage : UserControl
         if (dx == 0 && dy == 0)
             return;
         e.Handled = true;
-        if (_drag != StageDrag.None || (_outline == null && _nails.Count == 0))
+        if (_drag != StageDrag.None)
             return;
-        double step = IsShiftDown() ? 1.0 : 0.1;
+        bool shift = IsShiftDown();
+        if (_nudgeTarget == StageDrag.Picture)
+        {
+            double px = shift ? PictureNudgeShiftPx : PictureNudgePx;
+            Apply(_edit with { PanX = _edit.PanX + dx * px, PanY = _edit.PanY + dy * px });
+            return;
+        }
+        if (_nudgeTarget == StageDrag.Crop)
+        {
+            double px = shift ? PictureNudgeShiftPx : PictureNudgePx;
+            Apply(KeepFrameInPicture(_edit with { FrameLeft = _edit.FrameLeft + dx * px, FrameTop = _edit.FrameTop + dy * px }));
+            return;
+        }
+        if (_outline == null && _nails.Count == 0)
+            return;
+        double step = shift ? 1.0 : 0.1;
         // The offset is kept to 0.001 mm, so that repeated steps do not drift.
         (double X, double Y) candidate = (Math.Round(_offset.X + dx * step, 3), Math.Round(_offset.Y + dy * step, 3));
         if (TryMove(candidate))
             LayoutOffsetCommitted?.Invoke(this, _offset);
+    }
+
+    // The picture's bounds in the stage's coordinates from its centre, for an edit: the picture is Picture.Width by
+    // Picture.Height at 100 percent, scaled by the zoom and moved by the pan (the placement of Render).
+    private (double Left, double Top, double Right, double Bottom) PictureBounds(ImageEdit edit)
+    {
+        double halfWidth = Picture.Width * edit.Zoom / 200;
+        double halfHeight = Picture.Height * edit.Zoom / 200;
+        return (edit.PanX - halfWidth, edit.PanY - halfHeight, edit.PanX + halfWidth, edit.PanY + halfHeight);
+    }
+
+    // The crop frame kept inside the picture: a frame moved past an edge of the picture stops at that edge.
+    private ImageEdit KeepFrameInPicture(ImageEdit edit)
+    {
+        (double left, double top, double right, double bottom) = PictureBounds(edit);
+        return edit with
+        {
+            FrameLeft = Math.Min(Math.Max(edit.FrameLeft, left), right - edit.FrameWidth),
+            FrameTop = Math.Min(Math.Max(edit.FrameTop, top), bottom - edit.FrameHeight),
+        };
     }
 
     private static bool IsShiftDown()
