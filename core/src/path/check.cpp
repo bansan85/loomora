@@ -61,6 +61,27 @@ void read_compute(const format::ProjectReader &project, json::Document &doc) {
     ids.layouts.insert(layouts.begin(), layouts.end());
     ids.images.insert(images.begin(), images.end());
     ids.spools.insert(spools.begin(), spools.end());
+    // What the compositions are checked against (spec 007): the 3D frames, the frame of each layout, the size of each
+    // picture. Without them the composition checks of jobs::validate would be incomplete.
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        const format::FrameRecord *f = project.frame(frames[i]);
+        if (f != nullptr && f->frame.kind == format::model::kFrame3D)
+            ids.frames_3d.insert(frames[i]);
+    }
+    for (std::size_t i = 0; i < layouts.size(); ++i) {
+        const format::LayoutRecord *l = project.layout(layouts[i]);
+        if (l != nullptr)
+            ids.layout_frame[layouts[i]] = l->layout.frame;
+    }
+    for (std::size_t i = 0; i < images.size(); ++i) {
+        const format::ImageRecord *im = project.image(images[i]);
+        if (im != nullptr) {
+            jobs::PictureSize size;
+            size.width = im->image.width_px;
+            size.height = im->image.height_px;
+            ids.image_size[images[i]] = size;
+        }
+    }
     format::Report warnings;
     const std::string text = jobs::validate(raw.data(), raw.size(), ids, warnings);
     json::parse_document(text.data(), text.size(), doc, jobs::kEntryName);
