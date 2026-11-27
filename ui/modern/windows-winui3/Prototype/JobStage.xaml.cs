@@ -4,6 +4,7 @@ using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -12,6 +13,8 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Foundation;
 using Windows.Storage.Streams;
+using Windows.System;
+using Windows.UI.Core;
 
 namespace Loomora.WinUI.Prototype;
 
@@ -91,6 +94,7 @@ public sealed partial class JobStage : UserControl
             if (!value)
                 CancelDrag();
             _layoutMode = value;
+            StageFocus.IsTabStop = value;
             Render();
         }
     }
@@ -434,6 +438,7 @@ public sealed partial class JobStage : UserControl
         _dragPointer = (x, y);
         _dragOffset = _offset;
         _lastValid = _offset;
+        StageFocus.Focus(FocusState.Pointer);
         Stage.CapturePointer(e.Pointer);
         e.Handled = true;
     }
@@ -515,6 +520,45 @@ public sealed partial class JobStage : UserControl
         _lastValid = candidate;
         ApplyLayoutOffset();
         return true;
+    }
+
+    // The keys of the layout (LayoutMode): an arrow moves the layout by 0.1 mm, with Shift by 1 mm; Escape cancels the
+    // drag in progress.
+    private void StageFocus_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (!_layoutMode)
+            return;
+        if (e.Key == VirtualKey.Escape)
+        {
+            if (_drag == StageDrag.None)
+                return;
+            CancelDrag();
+            e.Handled = true;
+            return;
+        }
+        (double dx, double dy) = e.Key switch
+        {
+            VirtualKey.Left => (-1.0, 0.0),
+            VirtualKey.Right => (1.0, 0.0),
+            VirtualKey.Up => (0.0, -1.0),
+            VirtualKey.Down => (0.0, 1.0),
+            _ => (0.0, 0.0),
+        };
+        if (dx == 0 && dy == 0)
+            return;
+        e.Handled = true;
+        if (_drag != StageDrag.None || (_outline == null && _nails.Count == 0))
+            return;
+        double step = IsShiftDown() ? 1.0 : 0.1;
+        // The offset is kept to 0.001 mm, so that repeated steps do not drift.
+        (double X, double Y) candidate = (Math.Round(_offset.X + dx * step, 3), Math.Round(_offset.Y + dy * step, 3));
+        if (TryMove(candidate))
+            LayoutOffsetCommitted?.Invoke(this, _offset);
+    }
+
+    private static bool IsShiftDown()
+    {
+        return InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift).HasFlag(CoreVirtualKeyStates.Down);
     }
 
     // Keeps the angle in -180 to +180 degrees.
