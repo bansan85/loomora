@@ -1,0 +1,438 @@
+// Parameters of the placement (spec 005, T013; data-model.md sections 1 and 2): one case per rule.
+// Every refusal is LOOMORA_ERR_INVALID_ITEM and its message starts with the name of the field
+// ("<field>: <why>"), the dotted JSON path of the member refused.
+#include <catch2/catch.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <map>
+#include <string>
+
+#include "../../include/loomora.h"
+#include "format/report.hpp"
+#include "placement/params.hpp"
+
+using loomora::format::FormatError;
+using loomora::placement::Params;
+using loomora::placement::parse_params;
+using loomora::placement::kCanny;
+using loomora::placement::kDensity;
+using loomora::placement::kSobel;
+
+namespace {
+
+// The members of a params_json object: each name with the JSON text of its value.
+typedef std::map<std::string, std::string> Members;
+
+std::string object_of(const Members &members) {
+    std::string text = "{";
+    for (Members::const_iterator it = members.begin(); it != members.end(); ++it) {
+        if (it != members.begin())
+            text += ",";
+        text += "\"" + it->first + "\":" + it->second;
+    }
+    return text + "}";
+}
+
+std::string targets(bool outer, bool exclusions, bool interior) {
+    return std::string("{\"outer\":") + (outer ? "true" : "false") + ",\"exclusions\":" +
+           (exclusions ? "true" : "false") + ",\"interior\":" + (interior ? "true" : "false") + "}";
+}
+
+std::string edge(const std::string &detector, const std::string &low, const std::string &high) {
+    return "{\"detector\":\"" + detector + "\",\"low_threshold\":" + low + ",\"high_threshold\":" + high + "}";
+}
+
+std::string density(const std::string &method, const std::string &percent) {
+    return "{\"method\":\"" + method + "\",\"percent\":" + percent + "}";
+}
+
+std::string mesh(const std::string &method, const std::string &spacing) {
+    return "{\"method\":\"" + method + "\",\"grid_spacing_mm\":" + spacing + "}";
+}
+
+// A valid compute_nails block with the layout parameters of data-model.md section 2, for `placement`.
+// The outline has no picture; the other placements have the picture with id 3.
+Members valid(const std::string &placement) {
+    Members m;
+    m["frame"] = "1";
+    m["layout"] = "2";
+    m["placement"] = "\"" + placement + "\"";
+    m["computed_name"] = "\"Computed nails\"";
+    m["count"] = "200";
+    m["seed"] = "\"0123456789abcdef\"";
+    m["min_distance_mm"] = "2.5";
+    m["nail_diameter_mm"] = "3";
+    if (placement == "outline") {
+        m["targets"] = targets(true, false, false);
+    } else if (placement == "edge") {
+        m["image"] = "3";
+        m["targets"] = targets(true, false, false);
+        m["edge"] = edge("canny", "50", "150");
+    } else if (placement == "density") {
+        m["image"] = "3";
+        m["targets"] = targets(true, false, true);
+        m["density"] = density("blue_noise", "50");
+    } else {
+        m["image"] = "3";
+        m["targets"] = targets(false, false, true);
+        m["mesh"] = mesh("adaptive_grid", "10");
+    }
+    return m;
+}
+
+std::string text_of(const Members &m) { return object_of(m); }
+
+std::string repeat(const std::string &unit, std::size_t times) {
+    std::string s;
+    for (std::size_t i = 0; i < times; ++i)
+        s += unit;
+    return s;
+}
+
+// Checks that `text` is refused with LOOMORA_ERR_INVALID_ITEM and that the message names `field`.
+void refused(const std::string &text, const std::string &field) {
+    INFO("expected a refusal naming '" << field << "' for " << text);
+    try {
+        parse_params(text.c_str(), text.size());
+    } catch (const FormatError &e) {
+        CHECK(e.code() == LOOMORA_ERR_INVALID_ITEM);
+        const std::string prefix = field + ": ";
+        CHECK(std::string(e.what()).compare(0, prefix.size(), prefix) == 0);
+        return;
+    }
+    FAIL("the parameters were accepted; a refusal naming '" << field << "' was expected");
+}
+
+// Checks that `text` is accepted, and returns the parsed parameters.
+Params accepted(const std::string &text) {
+    INFO("expected an acceptance for " << text);
+    return parse_params(text.c_str(), text.size());
+}
+
+} // namespace
+
+TEST_CASE("params: each placement with its required members is accepted", "[placement][params]") {
+    accepted(text_of(valid("outline")));
+    accepted(text_of(valid("edge")));
+    accepted(text_of(valid("density")));
+    accepted(text_of(valid("mesh")));
+}
+
+TEST_CASE("params: a valid placement is read into its fields", "[placement][params]") {
+    const Params p = accepted(text_of(valid("density")));
+    CHECK(p.frame == 1);
+    CHECK(p.layout == 2);
+    CHECK(p.has_image);
+    CHECK(p.image == 3);
+    CHECK(p.placement == kDensity);
+    CHECK(p.targets.outer);
+    CHECK_FALSE(p.targets.exclusions);
+    CHECK(p.targets.interior);
+    CHECK(p.computed_name == "Computed nails");
+    CHECK(p.density_percent == Approx(50.0));
+    CHECK(p.count == 200);
+    CHECK(p.seed == 0x0123456789abcdefULL);
+    CHECK(p.min_distance_mm == Approx(2.5));
+    CHECK(p.nail_diameter_mm == Approx(3.0));
+}
+
+TEST_CASE("params: count is an integer from 5 to 100000 and required", "[placement][params]") {
+    Members m = valid("outline");
+    m["count"] = "4";
+    refused(text_of(m), "count");
+    m["count"] = "100001";
+    refused(text_of(m), "count");
+    m["count"] = "200.5";
+    refused(text_of(m), "count");
+    m["count"] = "\"200\"";
+    refused(text_of(m), "count");
+    m.erase("count");
+    refused(text_of(m), "count");
+    m["count"] = "5";
+    accepted(text_of(m));
+    m["count"] = "100000";
+    accepted(text_of(m));
+}
+
+TEST_CASE("params: seed is 16 lowercase hex digits and required", "[placement][params]") {
+    Members m = valid("outline");
+    const char *const bad[] = {"\"0123456789abcde\"",  "\"0123456789abcdef0\"", "\"0123456789ABCDEF\"",
+                               "\"0123456789abcdeg\"", "\"0123456789abcde \"", "1234567890123456", "\"\""};
+    for (std::size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) {
+        m["seed"] = bad[i];
+        refused(text_of(m), "seed");
+    }
+    m.erase("seed");
+    refused(text_of(m), "seed");
+    m["seed"] = "\"0000000000000000\"";
+    accepted(text_of(m));
+    m["seed"] = "\"ffffffffffffffff\"";
+    const Params p = accepted(text_of(m));
+    CHECK(p.seed == 0xffffffffffffffffULL);
+}
+
+TEST_CASE("params: image is required for edge, density and mesh, optional for outline", "[placement][params]") {
+    const char *const pictured[] = {"edge", "density", "mesh"};
+    for (std::size_t i = 0; i < 3; ++i) {
+        Members m = valid(pictured[i]);
+        m.erase("image");
+        refused(text_of(m), "image");
+    }
+    Members outline = valid("outline");
+    const Params without = accepted(text_of(outline));
+    CHECK_FALSE(without.has_image);
+    outline["image"] = "3";
+    const Params with = accepted(text_of(outline));
+    CHECK(with.has_image);
+    CHECK(with.image == 3);
+    outline["image"] = "-1";
+    refused(text_of(outline), "image");
+    outline["image"] = "4294967296";
+    refused(text_of(outline), "image");
+}
+
+TEST_CASE("params: frame and layout are required integer ids", "[placement][params]") {
+    const char *const ids[] = {"frame", "layout"};
+    for (std::size_t i = 0; i < 2; ++i) {
+        Members m = valid("edge");
+        m.erase(ids[i]);
+        refused(text_of(m), ids[i]);
+        m[ids[i]] = "-1";
+        refused(text_of(m), ids[i]);
+        m[ids[i]] = "1.5";
+        refused(text_of(m), ids[i]);
+        m[ids[i]] = "\"1\"";
+        refused(text_of(m), ids[i]);
+        m[ids[i]] = "4294967296";
+        refused(text_of(m), ids[i]);
+    }
+}
+
+TEST_CASE("params: frame and layout accept the ids 0 and 4294967295", "[placement][params]") {
+    Members m = valid("edge");
+    m["frame"] = "0";
+    m["layout"] = "4294967295";
+    const Params p = accepted(text_of(m));
+    CHECK(p.frame == 0);
+    CHECK(p.layout == 4294967295U);
+}
+
+TEST_CASE("params: placement is one of outline, edge, density and mesh", "[placement][params]") {
+    Members m = valid("outline");
+    m["placement"] = "\"circle\"";
+    refused(text_of(m), "placement");
+    m["placement"] = "1";
+    refused(text_of(m), "placement");
+    m.erase("placement");
+    refused(text_of(m), "placement");
+}
+
+TEST_CASE("params: edge thresholds are integers from 0 to 255, both required with edge", "[placement][params]") {
+    Members m = valid("edge");
+    m["edge"] = edge("canny", "-1", "150");
+    refused(text_of(m), "edge.low_threshold");
+    m["edge"] = edge("canny", "256", "256");
+    refused(text_of(m), "edge.low_threshold");
+    m["edge"] = edge("canny", "50.5", "150");
+    refused(text_of(m), "edge.low_threshold");
+    m["edge"] = edge("canny", "50", "256");
+    refused(text_of(m), "edge.high_threshold");
+    m["edge"] = edge("canny", "50", "-1");
+    refused(text_of(m), "edge.high_threshold");
+    m["edge"] = "{\"detector\":\"canny\",\"high_threshold\":150}";
+    refused(text_of(m), "edge.low_threshold");
+    m["edge"] = "{\"detector\":\"canny\",\"low_threshold\":50}";
+    refused(text_of(m), "edge.high_threshold");
+    m["edge"] = edge("laplace", "50", "150");
+    refused(text_of(m), "edge.detector");
+    m["edge"] = "{\"low_threshold\":50,\"high_threshold\":150}";
+    refused(text_of(m), "edge.detector");
+    m.erase("edge");
+    refused(text_of(m), "edge");
+    m["edge"] = edge("canny", "0", "0");
+    accepted(text_of(m));
+    m["edge"] = edge("sobel", "0", "255");
+    accepted(text_of(m));
+}
+
+TEST_CASE("params: high_threshold is at least low_threshold for canny and for sobel", "[placement][params]") {
+    Members m = valid("edge");
+    m["edge"] = edge("canny", "150", "50");
+    refused(text_of(m), "edge.high_threshold");
+    m["edge"] = edge("sobel", "150", "50");
+    refused(text_of(m), "edge.high_threshold");
+    m["edge"] = edge("sobel", "50", "50");
+    const Params sobel = accepted(text_of(m));
+    CHECK(sobel.detector == kSobel);
+    m["edge"] = edge("canny", "50", "50");
+    const Params canny = accepted(text_of(m));
+    CHECK(canny.detector == kCanny);
+    CHECK(canny.low_threshold == 50);
+    CHECK(canny.high_threshold == 50);
+}
+
+TEST_CASE("params: min_distance_mm is greater than 0, at most 1000 and required", "[placement][params]") {
+    Members m = valid("outline");
+    m["min_distance_mm"] = "0";
+    refused(text_of(m), "min_distance_mm");
+    m["min_distance_mm"] = "-2.5";
+    refused(text_of(m), "min_distance_mm");
+    m["min_distance_mm"] = "1000.5";
+    refused(text_of(m), "min_distance_mm");
+    m["min_distance_mm"] = "\"2.5\"";
+    refused(text_of(m), "min_distance_mm");
+    m.erase("min_distance_mm");
+    refused(text_of(m), "min_distance_mm");
+    m["min_distance_mm"] = "0.001";
+    accepted(text_of(m));
+    m["min_distance_mm"] = "1000";
+    accepted(text_of(m));
+}
+
+TEST_CASE("params: nail_diameter_mm is greater than 0, at most 100 and required", "[placement][params]") {
+    Members m = valid("outline");
+    m["nail_diameter_mm"] = "0";
+    refused(text_of(m), "nail_diameter_mm");
+    m["nail_diameter_mm"] = "-1";
+    refused(text_of(m), "nail_diameter_mm");
+    m["nail_diameter_mm"] = "100.5";
+    refused(text_of(m), "nail_diameter_mm");
+    m.erase("nail_diameter_mm");
+    refused(text_of(m), "nail_diameter_mm");
+    m["nail_diameter_mm"] = "0.1";
+    accepted(text_of(m));
+    m["nail_diameter_mm"] = "100";
+    accepted(text_of(m));
+}
+
+TEST_CASE("params: computed_name is 1 to 256 bytes of UTF-8 and required", "[placement][params]") {
+    Members m = valid("outline");
+    m["computed_name"] = "\"\"";
+    refused(text_of(m), "computed_name");
+    m["computed_name"] = "\"" + std::string(257, 'a') + "\"";
+    refused(text_of(m), "computed_name");
+    m["computed_name"] = "\"" + std::string(256, 'a') + "\"";
+    accepted(text_of(m));
+    // U+00E9 is two bytes in UTF-8: 129 of them are 258 bytes, 128 of them are 256 bytes.
+    const std::string e_acute = "\xc3\xa9";
+    m["computed_name"] = "\"" + repeat(e_acute, 129) + "\"";
+    refused(text_of(m), "computed_name");
+    m["computed_name"] = "\"" + repeat(e_acute, 128) + "\"";
+    accepted(text_of(m));
+    m["computed_name"] = "12";
+    refused(text_of(m), "computed_name");
+    m.erase("computed_name");
+    refused(text_of(m), "computed_name");
+}
+
+TEST_CASE("params: targets holds three booleans and is required", "[placement][params]") {
+    Members m = valid("outline");
+    m.erase("targets");
+    refused(text_of(m), "targets");
+    m["targets"] = "{\"outer\":true,\"exclusions\":false}";
+    refused(text_of(m), "targets.interior");
+    m["targets"] = "{\"outer\":1,\"exclusions\":false,\"interior\":false}";
+    refused(text_of(m), "targets.outer");
+}
+
+TEST_CASE("params: targets.interior is true only for density and mesh", "[placement][params]") {
+    Members outline = valid("outline");
+    outline["targets"] = targets(true, false, true);
+    refused(text_of(outline), "targets.interior");
+    Members edge_m = valid("edge");
+    edge_m["targets"] = targets(true, false, true);
+    refused(text_of(edge_m), "targets.interior");
+    accepted(text_of(valid("density")));
+    accepted(text_of(valid("mesh")));
+}
+
+TEST_CASE("params: outline needs an outer or an exclusion zone", "[placement][params]") {
+    Members m = valid("outline");
+    m["targets"] = targets(false, false, false);
+    refused(text_of(m), "targets");
+    m["targets"] = targets(false, true, false);
+    accepted(text_of(m));
+}
+
+TEST_CASE("params: edge needs an outer or an exclusion zone", "[placement][params]") {
+    Members m = valid("edge");
+    m["targets"] = targets(false, false, false);
+    refused(text_of(m), "targets");
+    m["targets"] = targets(false, true, false);
+    accepted(text_of(m));
+}
+
+TEST_CASE("params: density needs at least one zone, the interior included", "[placement][params]") {
+    Members m = valid("density");
+    m["targets"] = targets(false, false, false);
+    refused(text_of(m), "targets");
+    m["targets"] = targets(false, false, true);
+    accepted(text_of(m));
+    m["targets"] = targets(false, true, false);
+    accepted(text_of(m));
+}
+
+TEST_CASE("params: mesh is an inner structure: interior only", "[placement][params]") {
+    Members m = valid("mesh");
+    m["targets"] = targets(true, false, true);
+    refused(text_of(m), "targets.outer");
+    m["targets"] = targets(false, true, true);
+    refused(text_of(m), "targets.exclusions");
+    m["targets"] = targets(false, false, false);
+    refused(text_of(m), "targets.interior");
+    accepted(text_of(valid("mesh")));
+}
+
+TEST_CASE("params: density method and percent from 0 to 100 are required with density", "[placement][params]") {
+    Members m = valid("density");
+    m["density"] = density("random", "50");
+    refused(text_of(m), "density.method");
+    m["density"] = density("blue_noise", "-1");
+    refused(text_of(m), "density.percent");
+    m["density"] = density("blue_noise", "100.5");
+    refused(text_of(m), "density.percent");
+    m["density"] = density("blue_noise", "\"50\"");
+    refused(text_of(m), "density.percent");
+    m["density"] = "{\"method\":\"blue_noise\"}";
+    refused(text_of(m), "density.percent");
+    m.erase("density");
+    refused(text_of(m), "density");
+    m["density"] = density("voronoi_halftoning", "0");
+    accepted(text_of(m));
+    m["density"] = density("poisson_disk_sampling", "100");
+    accepted(text_of(m));
+}
+
+TEST_CASE("params: mesh method and grid spacing from 1 to 100 mm are required with mesh", "[placement][params]") {
+    Members m = valid("mesh");
+    m["mesh"] = mesh("hexagonal", "10");
+    refused(text_of(m), "mesh.method");
+    m["mesh"] = mesh("adaptive_grid", "0.5");
+    refused(text_of(m), "mesh.grid_spacing_mm");
+    m["mesh"] = mesh("adaptive_grid", "100.5");
+    refused(text_of(m), "mesh.grid_spacing_mm");
+    m["mesh"] = "{\"method\":\"adaptive_grid\"}";
+    refused(text_of(m), "mesh.grid_spacing_mm");
+    m.erase("mesh");
+    refused(text_of(m), "mesh");
+    m["mesh"] = mesh("adaptive_grid", "1");
+    accepted(text_of(m));
+    m["mesh"] = mesh("delaunay_triangulation", "100");
+    accepted(text_of(m));
+}
+
+TEST_CASE("params: params_json is at most 4096 bytes", "[placement][params]") {
+    const std::string base = text_of(valid("outline"));
+    // Trailing blanks are JSON whitespace: the text is padded to exactly 4096 bytes.
+    const std::string full = base + std::string(4096 - base.size(), ' ');
+    CHECK(full.size() == 4096);
+    accepted(full);
+    refused(full + " ", "params_json");
+}
+
+TEST_CASE("params: text that is not a JSON object is refused with its field", "[placement][params]") {
+    refused("", "params_json");
+    refused("{\"count\":", "params_json");
+    refused("[]", "params_json");
+}

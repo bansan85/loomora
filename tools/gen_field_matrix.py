@@ -191,6 +191,11 @@ _INTERIOR_PLACEMENT = {
            "required": ["targets"]},
     "then": {"properties": {"placement": {"enum": ["density", "mesh"]}}}}
 
+# The picture is required by the placements that use one; outline takes it optionally (ADR 0033, point 2).
+_IMAGE_PLACEMENT = {
+    "if": {"properties": {"placement": {"enum": ["edge", "density", "mesh"]}}, "required": ["placement"]},
+    "then": {"required": ["image"]}}
+
 JOBS_SCHEMA = {
     "type": "object", "required": ["version"],
     "properties": {
@@ -199,7 +204,7 @@ JOBS_SCHEMA = {
         "layouts": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
                     "additionalProperties": {
                         "type": "object", "required": ["min_distance_mm", "nail_diameter_mm"],
-                        "properties": {"min_distance_mm": {"type": "number", "minimum": 0, "maximum": 1000},
+                        "properties": {"min_distance_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
                                        "nail_diameter_mm": {"type": "number", "exclusiveMinimum": 0,
                                                             "maximum": 100}}}},
         "images": {"type": "object", "propertyNames": {"pattern": "^[0-9]+$"},
@@ -207,6 +212,10 @@ JOBS_SCHEMA = {
                        "type": "object", "required": ["adjustments"],
                        "properties": {"adjustments": {
                            "type": "object",
+                           # all ten members: the compute schema of the docs submodule requires them (the reader
+                           # and ADR 0025 take them as optional, a difference the checker does not follow)
+                           "required": ["brightness", "contrast", "gamma", "blur", "threshold", "grayscale", "invert",
+                                        "invert_mode", "type", "mode"],
                            "properties": {
                                "brightness": {"type": "number", "minimum": -100, "maximum": 100},
                                "contrast": {"type": "number", "minimum": -100, "maximum": 100},
@@ -219,7 +228,7 @@ JOBS_SCHEMA = {
                                "type": {"enum": ["solid_shapes", "photograph"]},
                                "mode": {"enum": ["gray", "color"]}}}}}},
         "compute_nails": {
-            "type": "object", "required": ["frame", "layout", "image", "placement", "targets", "computed_name"],
+            "type": "object", "required": ["frame", "layout", "placement", "targets", "computed_name", "count", "seed"],
             "properties": {
                 "frame": {"type": "integer", "minimum": 0, "maximum": U32},
                 "layout": {"type": "integer", "minimum": 0, "maximum": U32},
@@ -229,8 +238,20 @@ JOBS_SCHEMA = {
                             "properties": {"outer": {"type": "boolean"}, "exclusions": {"type": "boolean"},
                                            "interior": {"type": "boolean"}}},
                 "computed_name": _name(),
-                "edge": {"type": "object"}, "density": {"type": "object"}, "mesh": {"type": "object"}},
-            "allOf": ([_INTERIOR_PLACEMENT] + _present_for("placement", "edge", "edge")
+                "count": {"type": "integer", "minimum": 5, "maximum": 100000},
+                "seed": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+                "edge": {"type": "object", "required": ["detector", "low_threshold", "high_threshold"],
+                         "properties": {"detector": {"enum": ["canny", "sobel"]},
+                                        "low_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
+                                        "high_threshold": {"type": "integer", "minimum": 0, "maximum": 255}}},
+                "density": {"type": "object", "required": ["method", "percent"],
+                            "properties": {"method": {"enum": ["blue_noise", "voronoi_halftoning",
+                                                               "poisson_disk_sampling"]},
+                                           "percent": {"type": "number", "minimum": 0, "maximum": 100}}},
+                "mesh": {"type": "object", "required": ["method", "grid_spacing_mm"],
+                         "properties": {"method": {"enum": ["adaptive_grid", "delaunay_triangulation"]},
+                                        "grid_spacing_mm": {"type": "number", "minimum": 1, "maximum": 100}}}},
+            "allOf": ([_INTERIOR_PLACEMENT, _IMAGE_PLACEMENT] + _present_for("placement", "edge", "edge")
                       + _present_for("placement", "density", "density")
                       + _present_for("placement", "mesh", "mesh"))},
         "compute_path": {
@@ -1241,10 +1262,17 @@ def _targets(outer, exclusions, interior):
     return _od(("outer", outer), ("exclusions", exclusions), ("interior", interior))
 
 
-def _nails(placement, targets, name, obj=None, frame=1, layout=1, image=1):
-    """compute_nails. `obj` is the object named like the placement (edge, density or mesh), None for outline."""
-    pairs = [("frame", frame), ("layout", layout), ("image", image), ("placement", placement),
-             ("targets", targets), ("computed_name", name)]
+NAIL_SEED = "a3f19c07e5b2d468"   # the seed of the typical nails: 16 lowercase hex digits (ADR 0033)
+
+
+def _nails(placement, targets, name, obj=None, frame=1, layout=1, image=1, count=200, seed=NAIL_SEED):
+    """compute_nails (ADR 0033): `count` and `seed` are required in every object; `image` is left out when it is None
+    (allowed for outline only). `obj` is the object named like the placement (edge, density or mesh), None for outline."""
+    pairs = [("frame", frame), ("layout", layout)]
+    if image is not None:
+        pairs.append(("image", image))
+    pairs += [("placement", placement), ("targets", targets), ("computed_name", name), ("count", count),
+              ("seed", seed)]
     if obj is not None:
         pairs.append(obj)
     return _od(*pairs)
@@ -1255,12 +1283,10 @@ def _layouts():
                ("2", _od(("min_distance_mm", 3), ("nail_diameter_mm", 2.5))))
 
 
-def _images(first_empty=False):
-    """Picture "1" is a photograph in grey, picture "2" a solid shape in colour. With `first_empty`, picture "1" has no
-    adjustment member: every member is optional, and an absent one takes its default."""
-    first = _od() if first_empty else _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128,
-                                           grayscale=True, invert=False, invert_mode="auto", type="photograph",
-                                           mode="gray")
+def _images():
+    """Picture "1" is a photograph in grey, picture "2" a solid shape in colour; both give every adjustment member."""
+    first = _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128, grayscale=True, invert=False,
+                 invert_mode="auto", type="photograph", mode="gray")
     second = _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100, grayscale=False, invert=True,
                   invert_mode="manual", type="solid_shapes", mode="color")
     return _od(("1", _od(("adjustments", first))), ("2", _od(("adjustments", second))))
@@ -1281,7 +1307,7 @@ def _typical(case, placement="edge", obj=None):
                         algorithm="least_squares", least_squares=_least_squares(0.1, False),
                         resolution="high_quality", frame=1, layout=1, image=1, spools=[1, 2], **extra))
     if obj is None:
-        obj = ("edge", _od(("count", 200)))
+        obj = ("edge", _od(("detector", "canny"), ("low_threshold", 40), ("high_threshold", 120)))
     nails = _nails(placement, _targets(True, False, False), name, obj)
     return _jobs(_layouts(), _images(), nails, path)
 
@@ -1293,17 +1319,20 @@ def jobs_doc(case):
     if case == "empty":
         return _od(("version", 1))
     if case == "typical-density":
-        return _typical("typical", "density", ("density", _od(("levels", 3))))
+        return _typical("typical", "density", ("density", _od(("method", "blue_noise"), ("percent", 60))))
     if case == "typical-mesh":
-        return _typical("typical", "mesh", ("mesh", _od(("subdivisions", 8))))
+        return _typical("typical", "mesh", ("mesh", _od(("method", "adaptive_grid"), ("grid_spacing_mm", 10))))
     if case == "typical" or case in JOBS_TEXT:
         return _typical(case)
     if case == "min":
-        layouts = _od(("0", _od(("min_distance_mm", 0), ("nail_diameter_mm", EPS))))
+        layouts = _od(("0", _od(("min_distance_mm", EPS), ("nail_diameter_mm", EPS))))
         images = _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
                                                     grayscale=False, invert=False, invert_mode="auto",
                                                     type="solid_shapes", mode="gray")))))
-        nails = _nails("outline", _targets(False, False, False), u"x", frame=0, layout=0, image=0)
+        # the smallest mesh spacing (1 mm) and count (5): the smallest values the object takes (ADR 0033)
+        nails = _nails("mesh", _targets(False, False, True), u"x", ("mesh", _od(("method", "adaptive_grid"),
+                                                                            ("grid_spacing_mm", 1))),
+                       frame=0, layout=0, image=0, count=5, seed="0000000000000000")
         path = _path(**dict(PATH_TYPICAL, algorithm="greedy", fill_pattern="none", max_length_m=EPS,
                             error_threshold_pct=0, start_nail=0, line_count=1, transparency=EPS,
                             string_diameter_mm=EPS, contrast=-100, resolution="standard", engine="cpu",
@@ -1316,8 +1345,9 @@ def jobs_doc(case):
                    invert_mode="manual", type="photograph", mode="color")
         images = _od((str(U32), _od(("adjustments", big))))
         # interior is true: the placement is mesh (ADR 0028 point 1)
-        nails = _nails("mesh", _targets(False, False, True), longest(256), ("mesh", _od(("subdivisions", 8))),
-                       frame=U32, layout=U32, image=U32)
+        nails = _nails("mesh", _targets(False, False, True), longest(256),
+                       ("mesh", _od(("method", "delaunay_triangulation"), ("grid_spacing_mm", 100))),
+                       frame=U32, layout=U32, image=U32, count=100000, seed="ffffffffffffffff")
         path = _path(**dict(PATH_TYPICAL, mode="vector", algorithm="metaheuristic", fill_pattern="eulerian_path",
                             metaheuristic=_metaheuristic("simulated_annealing", 1000000), max_length_m=100000,
                             error_threshold_pct=100, start_nail=U32, line_count=100000, transparency=1,
@@ -1328,34 +1358,62 @@ def jobs_doc(case):
     if case == "triangulation":
         # nothing chosen for the frame, the layout, the image and the spools: the page takes the first ones
         path = _path(**dict(PATH_TYPICAL, fill_pattern="triangulation", algorithm="greedy", resolution="standard"))
-        nails = _nails("density", _targets(False, True, False), u"Computed nails", ("density", _od(("levels", 3))))
-        return _jobs(_layouts(), _images(first_empty=True), nails, path)
+        nails = _nails("density", _targets(False, True, False), u"Computed nails",
+                       ("density", _od(("method", "voronoi_halftoning"), ("percent", 0))), count=300,
+                       seed="0123456789abcdef")
+        return _jobs(_layouts(), _images(), nails, path)
     if case == "hatching-min":
         path = _path_other(fill_pattern="hatching", hatching=_hatching(0, 1), algorithm="least_squares",
                            least_squares=_least_squares(0, True))
-        nails = _nails("edge", _targets(True, False, False), u"Computed nails", ("edge", _od(("count", 100))))
+        nails = _nails("edge", _targets(True, False, False), u"Computed nails",
+                       ("edge", _od(("detector", "sobel"), ("low_threshold", 0), ("high_threshold", 0))), count=100,
+                       seed="fedcba9876543210")
         return _jobs(_layouts(), _images(), nails, path)
     if case == "hatching-max":
         path = _path_other(fill_pattern="hatching", hatching=_hatching(180, 100), algorithm="metaheuristic",
                            metaheuristic=_metaheuristic("genetic_algorithm", 1))
-        nails = _nails("outline", _targets(True, False, False), u"Computed nails")
+        # an outline without picture: the only placement that takes none (ADR 0033, point 2)
+        nails = _nails("outline", _targets(True, False, False), u"Computed nails", image=None)
         return _jobs(_layouts(), _images(), nails, path)
     if case == "polygon-squares":
         path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("squares", 1),
                            algorithm="least_squares", least_squares=_least_squares(1000, False))
-        nails = _nails("outline", _targets(True, True, False), u"Computed nails")
+        nails = _nails("outline", _targets(True, True, False), u"Computed nails", count=1000)
         return _jobs(_layouts(), _images(), nails, path)
     if case == "polygon-diamonds":
         path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("diamonds", 100),
                            algorithm="metaheuristic", metaheuristic=_metaheuristic("genetic_algorithm", 10000))
-        nails = _nails("density", _targets(False, True, False), u"Computed nails", ("density", _od(("levels", 3))))
+        nails = _nails("density", _targets(False, True, False), u"Computed nails",
+                       ("density", _od(("method", "poisson_disk_sampling"), ("percent", 100))), count=2000,
+                       seed="0f0f0f0f0f0f0f0f")
         return _jobs(_layouts(), _images(), nails, path)
     if case == "polygon-honeycomb":
         path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("honeycomb", 10),
                            algorithm="greedy")
-        nails = _nails("edge", _targets(True, True, False), u"Computed nails", ("edge", _od(("count", 200))))
+        nails = _nails("edge", _targets(True, True, False), u"Computed nails",
+                       ("edge", _od(("detector", "canny"), ("low_threshold", 255), ("high_threshold", 255))))
         return _jobs(_layouts(), _images(), nails, path)
     raise MatrixError("no jobs case %s" % case)
+
+
+def refusal_cases():
+    """The compute.json documents the schemas must refuse (ADR 0033): the typical document with one defect. Each one
+    names the field the refusal reports; refusal_failures checks that the schema refuses it on that field."""
+    doc = jobs_doc("typical")
+    doc["layouts"]["1"]["min_distance_mm"] = 0      # greater than 0 (FR-002, ADR 0033)
+    return OrderedDict([("min-distance-zero", OrderedDict([
+        ("kind", "jobs"), ("field", "layouts.*.min_distance_mm"),
+        ("reason", "min_distance_mm 0 is not greater than 0 (ADR 0033, FR-002)"), ("document", doc)]))])
+
+
+def refusal_failures(cases):
+    out = []
+    for name, case in cases.items():
+        errs = []
+        validate(JOBS_SCHEMA, case["document"], "", None, errs)
+        if not any(e.startswith(case["field"] + ":") for e in errs):
+            out.append("refusal %s: the schema does not refuse %s (errors: %s)" % (name, case["field"], errs))
+    return out
 
 
 def manifest_fields(case):
@@ -1617,7 +1675,10 @@ def generate(schema_dir):
     fails = coverage_failures(nodes, recs)
     if fails:
         raise MatrixError("fields without matrix value:\n  " + "\n  ".join(fails))
-    fields = [kind + "." + path for kind, node in nodes.items() for path, _s, _r in iter_fields(node)
+    fails = refusal_failures(refusal_cases())
+    if fails:
+        raise MatrixError("refusal cases the schemas accept:\n  " + "\n  ".join(fails))
+    fields =[kind + "." + path for kind, node in nodes.items() for path, _s, _r in iter_fields(node)
               if kind + "." + path not in NEVER_SET]
     return model, base, variants, fields
 
@@ -1687,6 +1748,7 @@ def build_document(schema_dir):
                  "in the generator and are frozen by ADR 0025, ADR 0026 and ADR 0028 (practical maxima: gamma 3, blur 10, "
                  "line_count 100000)"),
         ("compare", "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored"),
+        ("refusals", "compute.json documents the schemas must refuse: each one names the field the refusal reports"),
         ("exempt", OrderedDict(sorted(EXEMPT_VALUES.items()))),
         ("never set", OrderedDict(sorted(NEVER_SET.items())))])
     doc["texts"] = OrderedDict(TEXTS)
@@ -1697,6 +1759,7 @@ def build_document(schema_dir):
     doc["rows"] = rows
     doc["fields"] = fields
     doc["entries"], doc["variants"] = files_of(base, variants)
+    doc["refusals"] = refusal_cases()
     return doc
 
 

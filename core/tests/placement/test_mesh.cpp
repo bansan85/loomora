@@ -1,0 +1,281 @@
+// Adaptive grid of the mesh placement (spec 005, T058 part and T060; research R8): a flat picture gives
+// the requested spacing within 10 % (SC-008), the nodes are the cell corners, a cell whose mean edge
+// strength is above 16 is refined once (four cells of half the spacing), the support and the exclusion
+// zones are respected, every nail is of kind interior, the nodes come in row-major order, and an attempt
+// that asks to stop ends the grid. The count cap and the minimum distance are tested with the wiring (T064).
+#include <catch2/catch.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "placement/geometry.hpp"
+#include "placement/mesh.hpp"
+#include "placement/outline.hpp"
+#include "placement/placement.hpp"
+#include "placement/sizing.hpp"
+
+using loomora::placement::EdgeStrength;
+using loomora::placement::Geometry;
+using loomora::placement::MeshHooks;
+using loomora::placement::MeshRun;
+using loomora::placement::PlacedNail;
+using loomora::placement::Point;
+using loomora::placement::PointUm;
+using loomora::placement::adaptive_grid;
+using loomora::placement::kKindInterior;
+using loomora::placement::point_in_polygon;
+using loomora::placement::target_size_um;
+
+namespace {
+
+// Spacing of 10 mm and minimum distance of 1 mm, in micrometres.
+constexpr std::int64_t kSpacing = 10000;
+constexpr std::int64_t kDMin = 1000;
+
+// A frame of width_mm by height_mm centred on the origin. Its outline is the rectangle inset by inset_mm, so
+// the lattice nodes on the edges of the box lie outside the support, where a polygon has no defined boundary.
+Geometry frame(double width_mm, double height_mm, double inset_mm) {
+    Geometry g;
+    g.width_mm = width_mm;
+    g.height_mm = height_mm;
+    const double x0 = -width_mm / 2.0 + inset_mm;
+    const double x1 = width_mm / 2.0 - inset_mm;
+    const double y0 = -height_mm / 2.0 + inset_mm;
+    const double y1 = height_mm / 2.0 - inset_mm;
+    const Point corners[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    g.outline.assign(corners, corners + 4);
+    g.raster.width = 0;
+    g.raster.height = 0;
+    return g;
+}
+
+// A closed square polygon of corners (x0, y0) and (x1, y1), in millimetres.
+std::vector<Point> square(double x0, double y0, double x1, double y1) {
+    const Point corners[4] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    return std::vector<Point>(corners, corners + 4);
+}
+
+// A picture of width by height pixels whose edge strengths all have the same value.
+EdgeStrength picture(std::uint32_t width, std::uint32_t height, std::uint8_t value) {
+    EdgeStrength edges;
+    edges.width = width;
+    edges.height = height;
+    edges.values.assign(static_cast<std::size_t>(width) * height, value);
+    return edges;
+}
+
+// The pixel (column, row) of a 100 by 100 picture of 1 mm pixels, row 0 at the top: its index.
+std::size_t pixel(std::uint32_t column, std::uint32_t row) {
+    return static_cast<std::size_t>(row) * 100u + column;
+}
+
+struct Outcome {
+    MeshRun run;
+    std::vector<PlacedNail> nails;
+};
+
+// Runs the adaptive grid with every candidate accepted and every attempt allowed.
+Outcome run_grid(const Geometry &geometry, const EdgeStrength &edges, std::int64_t spacing_um) {
+    Outcome out;
+    MeshHooks hooks;
+    hooks.accepts = [](const PointUm &) -> bool { return true; };
+    hooks.add = [&out](const PlacedNail &nail) { out.nails.push_back(nail); };
+    hooks.attempt = []() -> bool { return true; };
+    out.run = adaptive_grid(geometry, edges, spacing_um, kDMin, hooks);
+    return out;
+}
+
+bool has_node(const std::vector<PlacedNail> &nails, std::int64_t x_um, std::int64_t y_um) {
+    for (const PlacedNail &nail : nails) {
+        if (nail.x_um == x_um && nail.y_um == y_um)
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
+TEST_CASE("a flat picture gives the requested spacing within 10 percent", "[placement][mesh]") {
+    const Geometry geometry = frame(100.0, 100.0, 0.3);
+    const Outcome out = run_grid(geometry, picture(100, 100, 0), kSpacing);
+
+    REQUIRE_FALSE(out.run.cancelled);
+    // The lattice nodes inside the support: -40 mm to 40 mm in each direction, 9 by 9.
+    REQUIRE(out.nails.size() == 81u);
+    // The nearest neighbour of each node is at the spacing: within 10 % (SC-008), and exactly on the lattice.
+    for (std::size_t i = 0; i < out.nails.size(); ++i) {
+        std::int64_t best = -1;
+        for (std::size_t j = 0; j < out.nails.size(); ++j) {
+            if (i == j)
+                continue;
+            const std::int64_t dx = out.nails[i].x_um - out.nails[j].x_um;
+            const std::int64_t dy = out.nails[i].y_um - out.nails[j].y_um;
+            const std::int64_t d2 = dx * dx + dy * dy;
+            if (best < 0 || d2 < best)
+                best = d2;
+        }
+        REQUIRE(best >= 9000 * 9000);
+        REQUIRE(best <= 11000 * 11000);
+        REQUIRE(best == kSpacing * kSpacing);
+    }
+}
+
+TEST_CASE("the exclusion zones and the support are respected", "[placement][mesh]") {
+    Geometry geometry = frame(100.0, 100.0, 0.3);
+    geometry.exclusions.push_back(square(-25.0, -25.0, 25.0, 25.0));
+    const Outcome out = run_grid(geometry, picture(100, 100, 0), kSpacing);
+
+    // The 81 nodes of the support less the 25 inside the zone (|x| and |y| at most 20 mm).
+    REQUIRE(out.nails.size() == 56u);
+    for (const PlacedNail &nail : out.nails) {
+        const double x = static_cast<double>(nail.x_um) / 1000.0;
+        const double y = static_cast<double>(nail.y_um) / 1000.0;
+        REQUIRE(point_in_polygon(x, y, geometry.outline));
+        REQUIRE_FALSE(point_in_polygon(x, y, geometry.exclusions[0]));
+    }
+}
+
+TEST_CASE("the nails are interior, unique and in row-major order", "[placement][mesh]") {
+    // The cell in column 5 and row 5 (x from 0 to 10 mm, y from -10 to 0 mm) is refined, so the nodes of
+    // the two levels are mixed: the order must hold across both.
+    Geometry geometry = frame(100.0, 100.0, 0.3);
+    EdgeStrength edges = picture(100, 100, 0);
+    for (std::uint32_t row = 50; row < 60; ++row) {
+        for (std::uint32_t column = 50; column < 60; ++column)
+            edges.values[pixel(column, row)] = 17;
+    }
+    const Outcome out = run_grid(geometry, edges, kSpacing);
+
+    REQUIRE(out.nails.size() == 86u);
+    std::set<std::pair<std::int64_t, std::int64_t> > positions;
+    for (std::size_t k = 0; k < out.nails.size(); ++k) {
+        REQUIRE(out.nails[k].kind == kKindInterior);
+        positions.insert(std::make_pair(out.nails[k].x_um, out.nails[k].y_um));
+        if (k > 0) {
+            const PlacedNail &prev = out.nails[k - 1];
+            const PlacedNail &cur = out.nails[k];
+            // Row 0 at the top: the rows go down, and each row goes from left to right.
+            REQUIRE((prev.y_um > cur.y_um || (prev.y_um == cur.y_um && prev.x_um < cur.x_um)));
+        }
+    }
+    REQUIRE(positions.size() == out.nails.size());
+}
+
+TEST_CASE("a cell whose mean edge strength is above 16 is refined once", "[placement][mesh]") {
+    const Geometry geometry = frame(100.0, 100.0, 0.3);
+
+    // A mean of 16 is not above 16: the plain lattice of 81 nodes.
+    REQUIRE(run_grid(geometry, picture(100, 100, 16), kSpacing).nails.size() == 81u);
+    // A mean of 17 refines every cell: the lattice of 5 mm, 19 by 19 nodes inside the support.
+    REQUIRE(run_grid(geometry, picture(100, 100, 17), kSpacing).nails.size() == 361u);
+
+    // Only the cell of column 5 and row 5 is refined: its five new nodes are added to the 81 of the lattice.
+    EdgeStrength one_cell = picture(100, 100, 0);
+    for (std::uint32_t row = 50; row < 60; ++row) {
+        for (std::uint32_t column = 50; column < 60; ++column)
+            one_cell.values[pixel(column, row)] = 17;
+    }
+    const Outcome refined = run_grid(geometry, one_cell, kSpacing);
+    REQUIRE(refined.nails.size() == 86u);
+    REQUIRE(has_node(refined.nails, 5000, -10000));
+    REQUIRE(has_node(refined.nails, 0, -5000));
+    REQUIRE(has_node(refined.nails, 5000, -5000));
+    REQUIRE(has_node(refined.nails, 10000, -5000));
+    REQUIRE(has_node(refined.nails, 5000, 0));
+}
+
+TEST_CASE("the refinement uses the mean of the cell, not its maximum", "[placement][mesh]") {
+    const Geometry geometry = frame(100.0, 100.0, 0.3);
+
+    // Half the pixels of the cell (column 5, row 5) have the value v, the others 0: the mean is v / 2.
+    // v = 32 gives a mean of 16 (not refined), v = 34 a mean of 17 (refined).
+    EdgeStrength half = picture(100, 100, 0);
+    for (std::uint32_t row = 50; row < 60; ++row) {
+        for (std::uint32_t column = 50; column < 60; column += 2)
+            half.values[pixel(column, row)] = 32;
+    }
+    REQUIRE(run_grid(geometry, half, kSpacing).nails.size() == 81u);
+
+    for (std::uint32_t row = 50; row < 60; ++row) {
+        for (std::uint32_t column = 50; column < 60; column += 2)
+            half.values[pixel(column, row)] = 34;
+    }
+    REQUIRE(run_grid(geometry, half, kSpacing).nails.size() == 86u);
+}
+
+TEST_CASE("an attempt that asks to stop ends the grid", "[placement][mesh]") {
+    const Geometry geometry = frame(100.0, 100.0, 0.3);
+    const EdgeStrength edges = picture(100, 100, 0);
+
+    int calls = 0;
+    std::vector<PlacedNail> nails;
+    MeshHooks hooks;
+    hooks.accepts = [](const PointUm &) -> bool { return true; };
+    hooks.add = [&nails](const PlacedNail &nail) { nails.push_back(nail); };
+    hooks.attempt = [&calls]() -> bool { return ++calls < 5; };
+    const MeshRun run = adaptive_grid(geometry, edges, kSpacing, kDMin, hooks);
+
+    REQUIRE(run.cancelled);
+    REQUIRE(calls == 5); // no call after the one that asked to stop
+    REQUIRE(nails.size() <= 4u);
+}
+
+TEST_CASE("a node refused by accepts is not added", "[placement][mesh]") {
+    const Geometry geometry = frame(100.0, 100.0, 0.3);
+    const EdgeStrength edges = picture(100, 100, 0);
+
+    std::size_t added = 0;
+    MeshHooks hooks;
+    hooks.accepts = [](const PointUm &) -> bool { return false; };
+    hooks.add = [&added](const PlacedNail &) { ++added; };
+    hooks.attempt = []() -> bool { return true; };
+    const MeshRun run = adaptive_grid(geometry, edges, kSpacing, kDMin, hooks);
+
+    REQUIRE_FALSE(run.cancelled);
+    REQUIRE(added == 0u);
+}
+
+TEST_CASE("an edge map that does not match the picture is refused", "[placement][mesh]") {
+    const Geometry geometry = frame(100.0, 100.0, 0.3);
+    EdgeStrength edges = picture(100, 100, 0);
+    edges.values.pop_back();
+
+    MeshHooks hooks;
+    hooks.accepts = [](const PointUm &) -> bool { return true; };
+    hooks.add = [](const PlacedNail &) {};
+    hooks.attempt = []() -> bool { return true; };
+    REQUIRE_THROWS_AS(adaptive_grid(geometry, edges, kSpacing, kDMin, hooks), std::invalid_argument);
+}
+
+TEST_CASE("a grid of more than 4096 cells on a side is refused before it is walked", "[placement][mesh]") {
+    // 1000 mm at 0.1 mm is 10000 coarse cells on the width: refused, with the field of the message.
+    const Geometry geometry = frame(1000.0, 100.0, 0.3);
+    const EdgeStrength edges = picture(100, 100, 0);
+    MeshHooks hooks;
+    hooks.accepts = [](const PointUm &) -> bool { return true; };
+    hooks.add = [](const PlacedNail &) {};
+    hooks.attempt = []() -> bool { return true; };
+    try {
+        adaptive_grid(geometry, edges, 100, kDMin, hooks);
+        FAIL("the grid was not refused");
+    } catch (const std::invalid_argument &error) {
+        REQUIRE(std::string(error.what()).find("grid_spacing_mm") == 0);
+    }
+}
+
+TEST_CASE("the target size is s over the root of rho, capped at 4 s and floored at 0.02", "[placement][mesh]") {
+    const std::int64_t s = kSpacing; // 10 mm
+    REQUIRE(target_size_um(1.0, s) == 10000.0);
+    REQUIRE(target_size_um(0.25, s) == 20000.0);
+    REQUIRE(target_size_um(0.5, s) == Approx(14142.1356).epsilon(1e-6));
+    // The cap is reached at rho = 1/16 and below: s / sqrt(1/16) = 4 s.
+    REQUIRE(target_size_um(0.0625, s) == 40000.0);
+    REQUIRE(target_size_um(0.02, s) == 40000.0); // 7.07 s, capped at 4 s
+    REQUIRE(target_size_um(0.0, s) == 40000.0);  // floored: no division by zero
+    REQUIRE(target_size_um(-0.5, s) == 40000.0); // floored
+}

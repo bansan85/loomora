@@ -46,7 +46,7 @@ struct Nail {
     NailKind kind = kNailBoundary;
     bool has_label = false;
     std::string label;               // optional, up to 64 bytes
-    double axis[3] = {0, 0, 1};      // unit vector within 1e-6
+    double axis[3] = {0, 0, 0};      // unit vector within 1e-6 in a 3D table; zero in a 2D table
     double length = 0;               // >= 0
     NailSide side = kSideExterior;
     std::uint32_t triangle = 0;      // face.triangle, below the triangle count of the frame's mesh

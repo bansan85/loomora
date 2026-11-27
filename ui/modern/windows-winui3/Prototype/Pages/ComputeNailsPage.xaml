@@ -11,9 +11,11 @@
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <!-- Why the parameters cannot be saved yet (no project, nothing to choose, read-only): the reason, not sample data. -->
+            <!-- The outcome of the last Generate nails (the report, the stop text, the refusal), then the refusal of the last save
+                 (the backend's message, the only place it is shown), then why the parameters cannot be saved yet (no project,
+                 nothing to choose, read-only): the text, not sample data. No accessible name of its own: the text is the name. -->
             <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                       AutomationProperties.Name="Status" AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.LiveSetting="Polite"
                        AutomationProperties.AutomationId="nails.status-text" />
 
             <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Stretch"
@@ -96,7 +98,7 @@
                 </RadioButton>
             </RadioButtons>
 
-            <!-- The image is saved with the parameters (the three ids are required); only the image-based placements use it. -->
+            <!-- The image is saved with the parameters; only the image-based placements use it, and the outline placement saves without one (ADR 0033). -->
             <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
                       DisplayMemberPath="Name" PlaceholderText="Choose an image" SelectionChanged="Parameter_Changed"
                       AutomationProperties.Name="Image"
@@ -118,12 +120,12 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <NumberBox x:Name="LowThresholdBox" Header="Low threshold" Value="50" Minimum="0" Maximum="255"
+                    <NumberBox x:Name="LowThresholdBox" Header="Low threshold" Value="50"
                                SpinButtonPlacementMode="Compact" ValueChanged="Number_Changed"
                                AutomationProperties.Name="Low threshold"
                                AutomationProperties.HelpText="Lower limit of the edge gradient (0 to 255)."
                                AutomationProperties.AutomationId="nails.low-threshold-number" />
-                    <NumberBox x:Name="HighThresholdBox" Grid.Column="1" Header="High threshold" Value="150" Minimum="0" Maximum="255"
+                    <NumberBox x:Name="HighThresholdBox" Grid.Column="1" Header="High threshold" Value="150"
                                SpinButtonPlacementMode="Compact" ValueChanged="Number_Changed"
                                AutomationProperties.Name="High threshold"
                                AutomationProperties.HelpText="Upper limit of the edge gradient (0 to 255)."
@@ -141,7 +143,7 @@
                     <ComboBoxItem Content="Voronoi halftoning" />
                     <ComboBoxItem Content="Poisson disk sampling" />
                 </ComboBox>
-                <NumberBox x:Name="DensityBox" Header="Density (%)" Value="50" Minimum="0" Maximum="100"
+                <NumberBox x:Name="DensityBox" Header="Density (%)" Value="50"
                            SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                            AutomationProperties.Name="Density (%)"
                            AutomationProperties.HelpText="From 0 to 100 percent."
@@ -157,7 +159,7 @@
                     <ComboBoxItem Content="Adaptive grid" />
                     <ComboBoxItem Content="Delaunay triangulation" />
                 </ComboBox>
-                <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Value="10" Minimum="1" Maximum="100"
+                <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Value="10"
                            SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                            AutomationProperties.Name="Grid spacing (mm)"
                            AutomationProperties.HelpText="Distance between two nodes of the mesh, in mm."
@@ -177,9 +179,14 @@
                 <CheckBox x:Name="InteriorCheck" Content="Interior" Click="Target_Click"
                           AutomationProperties.Name="Interior"
                           AutomationProperties.AutomationId="nails.interior-check" />
+                <!-- Shown for the mesh: its two contour targets are disabled, so the reason is said here (data-model.md, section 1). -->
+                <TextBlock x:Name="MeshTargetsText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                           Text="The mesh is an inner structure: Outer edge and Inner edges are off, and Interior is on."
+                           AutomationProperties.Name="Why the target zones are fixed for the mesh"
+                           AutomationProperties.AutomationId="nails.mesh-targets-text" />
             </StackPanel>
 
-            <!-- Logarithmic: the slider goes from 5 to 100000 nails on a log scale; the field takes the same range. -->
+            <!-- Logarithmic: the slider goes from 5 to 100000 nails on a log scale; the field takes any number, the backend refuses the ones out of range. -->
             <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -190,7 +197,7 @@
                         AutomationProperties.Name="Number of nails (slider)"
                         AutomationProperties.HelpText="Logarithmic scale, from 5 to 100000 nails."
                         AutomationProperties.AutomationId="nails.nail-count-slider" />
-                <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="200" Minimum="5" Maximum="100000"
+                <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="200"
                            SpinButtonPlacementMode="Compact" Width="150"
                            ValueChanged="NailCountBox_ValueChanged"
                            AutomationProperties.Name="Number of nails"
@@ -206,20 +213,32 @@
                          AutomationProperties.AutomationId="nails.computed-nails-box" />
             </StackPanel>
 
-            <TextBlock x:Name="ProblemText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                       AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
-                       AutomationProperties.AutomationId="nails.problem-text" />
-
             <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones and the name of the computed nails. The number of nails comes from the nail layout."
+                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails."
                        AutomationProperties.Name="What is saved"
                        AutomationProperties.AutomationId="nails.not-saved-text" />
 
-            <Button x:Name="GenerateButton" Content="Generate nails" Tag="window"
-                    Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Left"
-                    AutomationProperties.Name="Generate nails"
-                    AutomationProperties.AutomationId="nails.generate-nails-button" />
+            <!-- Enabled by loomora_placement_validate (the page holds no rule): its message is shown beside the button.
+                 While the nails are computed the same button reads Stop. -->
+            <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Left">
+                <Button x:Name="GenerateButton" Content="Generate nails" Tag="window" IsEnabled="False"
+                        Style="{StaticResource AccentButtonStyle}" Click="GenerateButton_Click"
+                        AutomationProperties.Name="Generate nails"
+                        AutomationProperties.AutomationId="nails.generate-nails-button" />
+                <TextBlock x:Name="GenerateReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                           AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="nails.generate-reason-text" />
+            </StackPanel>
+
+            <!-- The progress of the run: done of requested. -->
+            <StackPanel x:Name="RunPanel" Spacing="8" MaxWidth="480" HorizontalAlignment="Left" Visibility="Collapsed">
+                <ProgressBar x:Name="RunProgress" Minimum="0" Maximum="1" Value="0"
+                             AutomationProperties.Name="Nails placed"
+                             AutomationProperties.AutomationId="nails.run-progress-bar" />
+                <TextBlock x:Name="RunProgressText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="nails.run-progress-text" />
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>

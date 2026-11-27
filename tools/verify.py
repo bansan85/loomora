@@ -975,7 +975,7 @@ def scenario_names():
 
 def make_plan(ctx):
     """The catalog of the checks of this host: [Check], in the order they run. Which ones a mode or `--changed` picks is
-    `select`."""
+    `select_checks`."""
     C = []
 
     def add(cid, label, tier, names, desc, fn, uses_build):
@@ -1028,7 +1028,7 @@ def make_plan(ctx):
 VARIANT_NAMES = frozenset(("variants", "xlib-corefont") + tuple(v[0] for v in VARIANTS))
 
 
-def select(ctx, catalog):
+def select_checks(ctx, catalog):
     """The checks to run: the ids of `verify.py CHECK` / --changed, else the tiers of the mode, limited by --only."""
     if ctx.ids is not None:
         return [c for c in catalog if c.id in ctx.ids]
@@ -1233,7 +1233,7 @@ def main(argv=None):
         status = plan_changed(ctx, catalog, args.base)
         if status is not None:
             return status
-    plan = select(ctx, catalog)
+    plan = select_checks(ctx, catalog)
     if not plan:
         print("verify: --only selects no check of the %s mode on this host (see --list)" % ctx.label, file=sys.stderr)
         return 2

@@ -1,7 +1,10 @@
 #!/usr/bin/env python
 """Check that the Loomora backend is strict C++11 behind a clean C API (spike S6, research R1/R2).
 
-Usage: python tools/check_std.py [--build-dir DIR] [--keep] [-v]
+Usage: python tools/check_std.py [--build-dir DIR] [--keep] [-v] [--jobs N]
+
+--jobs N runs the independent compiles of a step (one per source file) N at a time, in a thread
+pool; the results are reported in source order. Default: the CPU count. --jobs 1 runs them one by one.
 
 For every GCC and Clang found on the host (g++, clang++, clang++-NN), it:
   1. compiles every core/src/**/*.cpp (the format code included) with -std=c++11 -pedantic-errors -Wall -Wextra -Werror;
@@ -39,6 +42,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import common
@@ -51,12 +55,13 @@ HEADERS = sorted((common.CORE / "include").glob("loomora*.h"))
 # Vendored C library of the format (compiled once per compiler, see compile_zlib) and RapidJSON.
 ZLIB_DIR = common.ROOT / "third_party" / "zlib"
 RAPIDJSON_DIR = common.ROOT / "third_party" / "rapidjson" / "include"
+TRIANGLE_DIR = common.ROOT / "third_party" / "triangle"
 # The submodule is the whole upstream tree: only the sources built by cmake/loomora_zlib.cmake count.
 ZLIB_SOURCES = ("adler32.c", "crc32.c", "deflate.c", "inflate.c", "inffast.c", "inftrees.c", "trees.c", "zutil.c")
 # Include paths of the backend sources: "loomora.h", "format/...", "internal/..."; vendored
 # directories are SYSTEM so the strict flags never apply to them.
 INCLUDES = ["-I" + str(common.CORE / "include"), "-I" + str(common.CORE / "src"),
-            "-isystem", str(RAPIDJSON_DIR), "-isystem", str(ZLIB_DIR)]
+            "-isystem", str(RAPIDJSON_DIR), "-isystem", str(ZLIB_DIR), "-isystem", str(TRIANGLE_DIR)]
 BOUNDARY = common.CORE / "tests" / "boundary_check.cpp"
 STRICT = ["-std=c++11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
 EXE = ".exe" if os.name == "nt" else ""
@@ -99,6 +104,26 @@ def sh(cmd, cwd=None):
     except OSError as e:
         return 127, str(e)
     return p.returncode, p.stdout
+
+
+def run_commands(cmds, jobs):
+    """Yield sh(cmd) for each command, in the order of cmds.
+
+    jobs <= 1: each command runs when its result is asked for, so a caller that stops early runs no
+    further command. jobs > 1: the commands run concurrently in a thread pool, and a caller that stops
+    early cancels the commands not started yet. The caller only reads the results, on its own thread."""
+    if jobs <= 1:
+        for cmd in cmds:
+            yield sh(cmd)
+        return
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = [pool.submit(sh, cmd) for cmd in cmds]
+        try:
+            for future in futures:
+                yield future.result()
+        finally:
+            for future in futures:
+                future.cancel()
 
 
 def version_of(exe):
@@ -212,16 +237,19 @@ def check_exports(names, expected):
     return problems
 
 
-def compile_zlib(family, cxx, cc, work, res):
+def compile_zlib(family, cxx, cc, work, res, jobs):
     """Compiles the ZLIB_SOURCES of third_party/zlib to position-independent objects; returns their paths, or None
-    (and a FAIL) when one does not compile."""
+    (and a FAIL) when one does not compile. The files compile up to jobs at a time; the first one that fails in
+    source order is the one reported."""
     objs = []
     zdir = work / "zlib"
     zdir.mkdir(parents=True, exist_ok=True)
     driver = [cc] if cc else [cxx, "-x", "c"]
-    for src in [ZLIB_DIR / n for n in ZLIB_SOURCES]:
-        obj = zdir / (src.stem + ".o")
-        rc, out = sh(driver + ["-w", "-O1", "-fPIC", "-c", "-I", str(ZLIB_DIR), "-o", obj, src])
+    srcs = [ZLIB_DIR / n for n in ZLIB_SOURCES]
+    targets = [zdir / (src.stem + ".o") for src in srcs]
+    cmds = [driver + ["-w", "-O1", "-fPIC", "-c", "-I", str(ZLIB_DIR), "-o", obj, src]
+            for src, obj in zip(srcs, targets)]
+    for src, obj, (rc, out) in zip(srcs, targets, run_commands(cmds, jobs)):
         if rc != 0:
             res.fail(family, "vendored zlib: %s does not compile" % src.name, out)
             return None
@@ -229,7 +257,23 @@ def compile_zlib(family, cxx, cc, work, res):
     return objs
 
 
-def check_compiler(family, cxx, cc, work, res, verbose):
+def compile_triangle(family, cxx, cc, work, res):
+    """Compiles third_party/triangle/triangle.c with the defines and the C90 standard of core/CMakeLists.txt;
+    returns [its object], or None (and a FAIL) when it does not compile."""
+    tdir = work / "triangle"
+    tdir.mkdir(parents=True, exist_ok=True)
+    obj = tdir / "triangle.o"
+    driver = [cc] if cc else [cxx, "-x", "c"]
+    rc, out = sh(driver + ["-std=c90", "-pedantic", "-Wall", "-Wextra", "-ffp-contract=off", "-O1", "-fPIC",
+                           "-DTRILIBRARY", "-DANSI_DECLARATORS", "-DNO_TIMER", "-DEXTERNAL_TEST",
+                           "-c", "-I", str(TRIANGLE_DIR), "-o", obj, TRIANGLE_DIR / "triangle.c"])
+    if rc != 0:
+        res.fail(family, "vendored Triangle: triangle.c does not compile", out)
+        return None
+    return [str(obj)]
+
+
+def check_compiler(family, cxx, cc, work, res, verbose, jobs):
     tag = family
     print("\n%s: %s (%s)" % (family, version_of(cxx), cxx))
     work.mkdir(parents=True, exist_ok=True)
@@ -247,8 +291,8 @@ def check_compiler(family, cxx, cc, work, res, verbose):
             print("         " + first[0])
     else:
         bad = 0
-        for src in SOURCES:
-            rc, out = sh([cxx] + STRICT + INCLUDES + ["-fsyntax-only", src])
+        cmds = [[cxx] + STRICT + INCLUDES + ["-fsyntax-only", src] for src in SOURCES]
+        for src, (rc, out) in zip(SOURCES, run_commands(cmds, jobs)):
             if rc != 0:
                 bad += 1
                 res.fail(tag, "%s: %s does not compile with %s" % (family, Path(src).name, " ".join(STRICT)), out)
@@ -296,8 +340,12 @@ def check_compiler(family, cxx, cc, work, res, verbose):
 
     # The vendored zlib (a C library, no warning flags) is compiled once and linked below, as the
     # real library links loomora_zlib.
-    zlib_objects = compile_zlib(family, cxx, cc, work, res)
+    zlib_objects = compile_zlib(family, cxx, cc, work, res, jobs)
     if zlib_objects is None:
+        return
+    # Triangle (the placement's Delaunay refinement) is compiled once and linked into boundary_check.
+    triangle_objects = compile_triangle(family, cxx, cc, work, res)
+    if triangle_objects is None:
         return
 
     # --- 3. shared library: only loomora_* exported -----------------------------------------
@@ -347,7 +395,7 @@ def check_compiler(family, cxx, cc, work, res, verbose):
 
     # --- 4. no exception escapes the C boundary ---------------------------------------------
     exe = work / ("boundary_check" + EXE)
-    rc, out = sh([cxx] + STRICT + INCLUDES + ["-o", exe, BOUNDARY] + SOURCES + zlib_objects)
+    rc, out = sh([cxx] + STRICT + INCLUDES + ["-o", exe, BOUNDARY] + SOURCES + zlib_objects + triangle_objects)
     if rc != 0:
         res.fail(tag, "boundary_check does not build", out)
     else:
@@ -361,12 +409,25 @@ def check_compiler(family, cxx, cc, work, res, verbose):
             res.fail(tag, "an exception escaped the C API, or boundary_check failed", out)
 
 
+def positive_int(text):
+    """argparse type: an integer of at least 1."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError("not an integer: %r" % text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1: %r" % text)
+    return value
+
+
 def main():
     common.setup_utf8_output()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build-dir", help="working directory (default: a temporary one)")
     ap.add_argument("--keep", action="store_true", help="keep the working directory")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--jobs", type=positive_int, default=os.cpu_count() or 4,
+                    help="independent compiles run at a time (default: %(default)s; 1 = sequential)")
     args = ap.parse_args()
 
     compilers = find_compilers()
@@ -384,7 +445,7 @@ def main():
     check_ui_uses_c_api_only(res)
     try:
         for family, cxx, cc in compilers:
-            check_compiler(family, cxx, cc, base / family, res, args.verbose)
+            check_compiler(family, cxx, cc, base / family, res, args.verbose, args.jobs)
     finally:
         if not args.keep and not args.build_dir:
             shutil.rmtree(str(base), ignore_errors=True)

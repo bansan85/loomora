@@ -1,0 +1,72 @@
+#include "placement/geometry.hpp"
+
+#include <cmath>
+#include <cstddef>
+
+namespace loomora {
+namespace placement {
+
+double closed_arc_length(const std::vector<Point> &polygon) {
+    const std::size_t n = polygon.size();
+    if (n < 2)
+        return 0.0;
+    double total = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const Point &a = polygon[i];
+        const Point &b = polygon[(i + 1) % n];
+        const double dx = b.x - a.x;
+        const double dy = b.y - a.y;
+        total += std::sqrt(dx * dx + dy * dy);
+    }
+    return total;
+}
+
+double closed_polygon_area(const std::vector<Point> &polygon) {
+    const std::size_t n = polygon.size();
+    if (n < 3)
+        return 0.0;
+    double twice = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        const Point &a = polygon[i];
+        const Point &b = polygon[(i + 1) % n];
+        twice += a.x * b.y - b.x * a.y;
+    }
+    return std::fabs(twice) / 2.0;
+}
+
+bool point_in_polygon(double x, double y, const std::vector<Point> &polygon) {
+    const std::size_t n = polygon.size();
+    if (n < 3)
+        return false;
+    // Crossing count with the half-open rule: an edge counts when its ends lie on different sides
+    // of the horizontal line through y, so a vertex on that line is counted once. The two ends then
+    // differ in y, so the division never divides by zero.
+    bool inside = false;
+    for (std::size_t i = 0, j = n - 1; i < n; j = i++) {
+        const Point &a = polygon[i];
+        const Point &b = polygon[j];
+        if ((a.y > y) != (b.y > y)) {
+            const double x_cross = (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x;
+            if (x < x_cross)
+                inside = !inside;
+        }
+    }
+    return inside;
+}
+
+std::int64_t round_to_um(double mm) {
+    // The scaled value is exact in the cases of the tests (halves of a micrometre are binary
+    // fractions). Truncation of a non-negative value is the floor, and the fraction left after it
+    // is exact, so the comparison with one half is exact too.
+    const double scaled = mm * 1000.0;
+    const bool negative = scaled < 0.0;
+    const double magnitude = negative ? -scaled : scaled;
+    std::int64_t whole = static_cast<std::int64_t>(magnitude);
+    const double fraction = magnitude - static_cast<double>(whole);
+    if (fraction >= 0.5)
+        ++whole;
+    return negative ? -whole : whole;
+}
+
+} // namespace placement
+} // namespace loomora
