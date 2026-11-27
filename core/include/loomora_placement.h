@@ -2,7 +2,7 @@
    Included after loomora.h and loomora_project.h (it relies on LOOMORA_API, loomora_nail,
    loomora_editor, loomora_progress_fn and the LOOMORA_ERR_* codes defined there); do not include
    it first. LOOMORA_ABI_VERSION stays 1: the functions are additive.
-   Contract: specs/005-nail-generation/contracts/c-api-placement.md.
+   Contract: docs/implementation/specs/005-nail-generation/contracts/c-api-placement.md.
 
    The caller owns every input array and every output buffer. The only object the library returns
    is the opaque loomora_placement handle, freed by loomora_placement_free. A function that fails
