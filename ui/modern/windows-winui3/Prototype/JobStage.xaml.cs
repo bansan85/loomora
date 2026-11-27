@@ -93,6 +93,13 @@ public sealed partial class JobStage : UserControl
     private const double CropGripPx = 10;
     private const double MinCropPx = 16;
 
+    // The zoom of one wheel notch or one + or - key, in percent (the slider's step).
+    private const double ZoomStepPercent = 5;
+
+    // The + and - keys of the main keyboard (VK_OEM_PLUS, VK_OEM_MINUS): WinUI's VirtualKey has no name for them.
+    private const VirtualKey OemPlusKey = (VirtualKey)0xBB;
+    private const VirtualKey OemMinusKey = (VirtualKey)0xBD;
+
     private enum StageDrag
     {
         None,
@@ -833,6 +840,24 @@ public sealed partial class JobStage : UserControl
         Stage.StageCursor = InputSystemCursor.Create(shape);
     }
 
+    // A wheel notch zooms the picture (LayoutMode, not during a drag): the zoom changes by ZoomStepPercent, as additive steps.
+    private void Stage_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_layoutMode || _drag != StageDrag.None)
+            return;
+        int delta = e.GetCurrentPoint(Stage).Properties.MouseWheelDelta;
+        if (delta == 0)
+            return;
+        StepZoom(Math.Sign(delta) * ZoomStepPercent);
+        e.Handled = true;
+    }
+
+    // Changes the zoom by a step. The slider keeps the value within its range (50 to 200 percent) and its change event applies it.
+    private void StepZoom(double step)
+    {
+        ZoomSlider.Value = Math.Clamp(_edit.Zoom + step, ZoomSlider.Minimum, ZoomSlider.Maximum);
+    }
+
     private void Stage_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
         EndDrag();
@@ -911,6 +936,14 @@ public sealed partial class JobStage : UserControl
                 return;
             CancelDrag();
             e.Handled = true;
+            return;
+        }
+        // + and - zoom the picture, as the wheel does; a drag in progress keeps its zoom.
+        if (e.Key is VirtualKey.Add or OemPlusKey or VirtualKey.Subtract or OemMinusKey)
+        {
+            e.Handled = true;
+            if (_drag == StageDrag.None)
+                StepZoom(e.Key is VirtualKey.Add or OemPlusKey ? ZoomStepPercent : -ZoomStepPercent);
             return;
         }
         (double dx, double dy) = e.Key switch
