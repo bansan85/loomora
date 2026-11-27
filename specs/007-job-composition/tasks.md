@@ -30,7 +30,7 @@
 - [x] T005 spec, plan, contracts, quickstart and tasks committed (`57aad08`)
 - [x] T012 ADR 0035 draft committed in the documentation repository, branch `007-adr-0035` (`5952253`), not merged
 - [x] T059 check M1 present in `quickstart.md`
-- [ ] T003 backend baseline: blocked, the `third_party` submodules were empty in the worktree; to re-run in iteration 1 (the stopped run left it partial)
+- [x] T003 backend baseline recorded in iteration 1: build PASS, ctest 4/4 (100%), Catch2 `loomora_tests` 799 test cases, 0 failures (branch `007-it1-baseline`, untouched code at `7389629`)
 
 ---
 
@@ -43,7 +43,7 @@
 **Tasks**:
 - [x] T001 Create branch `007-job-composition` from `master`.
 - [x] T002 Initialise the documentation submodule.
-- [ ] T003 Backend baseline: `python tools/verify.py --only build,ctest` on the untouched branch; record the counts.
+- [x] T003 Backend baseline: `python tools/verify.py --only build,ctest` on the untouched branch; recorded: build PASS, ctest 4/4, 799 Catch2 test cases, 0 failures. Build directory per worktree (`C:\Users\legar\loomora-build\verify-<hash>`); the build log has 90 warnings, the first three in `third_party/triangle/triangle.c` (not analysed).
 - [x] T004 WinUI baseline (4 configurations).
 - [x] T005 Commit the spec, plan, contracts, quickstart and tasks (commit before any code).
 - [x] T012 Draft ADR 0035 in `docs/implementation/adr/0035-compositions-compute-json.md` (proposed; owner acceptance required before the format merge, FR-034).
@@ -226,4 +226,4 @@ The first usable increment is iterations 1 to 5: the Composition tab works end t
 
 - Total: 71 tasks, all accounted for in the 8 iterations.
 - Per iteration: 1: 7; 2: 7; 3: 11; 4: 10; 5: 16; 6: 9; 7: 5; 8: 6.
-- Done so far: T001, T002, T004, T005, T012, T059. To re-run: T003.
+- Done so far: T001 to T005, T012, T059 (iteration 1 closed). Remaining: iterations 2 to 8.
