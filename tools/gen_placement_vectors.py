@@ -2,7 +2,7 @@
 """Independent generator of the placement reference vectors (spec 005, T009).
 
 It models the reference values of the placement module core/src/placement/ in plain Python, from the
-written rules of specs/005-nail-generation/research.md (R4 to R7), without any code of the C++ backend.
+written rules of docs/implementation/specs/005-nail-generation/research.md (R4 to R7), without any code of the C++ backend.
 Every reference value is an integer or an exact rational (fractions.Fraction): no floating-point
 operation enters a value, and no transcendental function is used (research R4, rule 1). The sections:
 
