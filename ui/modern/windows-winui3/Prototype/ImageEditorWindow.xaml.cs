@@ -19,7 +19,7 @@ internal enum ImageEditorMode
     // Minimal edit before the picture joins the project.
     Import,
 
-    // Fit to a support and adjustments of one computation.
+    // Fit to a support and adjustments of one computation (the stage is JobStage).
     Job,
 }
 
@@ -30,7 +30,6 @@ public sealed partial class ImageEditorWindow : Window
     private const double Grip = 10;
 
     private readonly ImageEditorMode _mode;
-    private readonly SupportRow? _support;
     private readonly Action<ImageEdit> _apply;
     private ImageEdit _edit;
 
@@ -75,7 +74,6 @@ public sealed partial class ImageEditorWindow : Window
     {
         InitializeComponent();
         _mode = mode;
-        _support = support;
         _apply = apply;
         _edit = start;
         _input = input;
@@ -87,16 +85,25 @@ public sealed partial class ImageEditorWindow : Window
         bool job = mode == ImageEditorMode.Job;
         Title = (job ? "Edit for this job: " : "Edit before import: ") + imageName;
         PrimaryButton.Content = job ? "Apply to this job" : "Add to project";
-        FitPanel.Visibility = job ? Visibility.Visible : Visibility.Collapsed;
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1040, 680));
 
-        // Maximum first: the minimum of 50 is above a slider's default maximum of 10.
-        ZoomSlider.Maximum = 200;
-        ZoomSlider.Minimum = 50;
-        LoadControls(_edit);
-        Render();
-        if (input != null)
-            LoadPicture(input);
+        if (job)
+        {
+            // The job mode is the stage of JobStage, with the support and the edit of the computation.
+            ImportArea.Visibility = Visibility.Collapsed;
+            JobEditor.Visibility = Visibility.Visible;
+            JobEditor.Start(support, start, input);
+        }
+        else
+        {
+            // Maximum first: the minimum of 50 is above a slider's default maximum of 10.
+            ZoomSlider.Maximum = 200;
+            ZoomSlider.Minimum = 50;
+            LoadControls(_edit);
+            Render();
+            if (input != null)
+                LoadPicture(input);
+        }
     }
 
     private void ApplyWindowTheme(ElementTheme theme) => RootGrid.RequestedTheme = theme;
@@ -108,15 +115,6 @@ public sealed partial class ImageEditorWindow : Window
         ZoomSlider.Value = edit.Zoom;
         FlipHorizontalToggle.IsChecked = edit.FlipHorizontal;
         FlipVerticalToggle.IsChecked = edit.FlipVertical;
-        FitRadios.SelectedIndex = edit.Fit == "Circular" ? 0 : 1;
-        Pickers.Select(CentringBox, edit.Centring);
-        BrightnessSlider.Value = edit.Brightness;
-        ContrastSlider.Value = edit.Contrast;
-        GammaSlider.Value = edit.Gamma;
-        BlurSlider.Value = edit.Blur;
-        ThresholdSlider.Value = edit.Threshold ?? 128;
-        GrayscaleCheck.IsChecked = edit.Grayscale;
-        InvertCheck.IsChecked = edit.Invert;
         _loading = false;
     }
 
@@ -144,9 +142,6 @@ public sealed partial class ImageEditorWindow : Window
         Centring = string.Empty,
     };
 
-    // The support of a job (the crop of the preview); none for an import.
-    private SupportRow? JobSupport => _mode == ImageEditorMode.Job ? _support : null;
-
     // Decodes the picture of the input, then shows it with the current settings.
     private async void LoadPicture(ImageEditInput input)
     {
@@ -171,7 +166,7 @@ public sealed partial class ImageEditorWindow : Window
         ImageEdit edit = _edit;
         try
         {
-            RgbaImage processed = await ImageEditPipeline.PreviewAsync(_picture.Image, edit, JobSupport);
+            RgbaImage processed = await ImageEditPipeline.PreviewAsync(_picture.Image, edit, null);
             byte[] png = await Pictures.MakeThumbnailPngAsync(processed, ImageEditPipeline.PreviewMaxSide);
             if (version != _previewVersion)
                 return;
@@ -216,43 +211,17 @@ public sealed partial class ImageEditorWindow : Window
         Canvas.SetLeft(Picture, cx - Picture.Width / 2);
         Canvas.SetTop(Picture, cy - Picture.Height / 2);
 
-        bool job = _mode == ImageEditorMode.Job;
-        double left;
-        double top;
-        double width;
-        double height;
-        if (job && _support != null)
-        {
-            // The support's longer side is 280 px on screen; the frame takes its proportions, centred.
-            double scale = 280.0 / Math.Max(_support.WidthMm, _support.HeightMm);
-            width = _support.WidthMm * scale;
-            height = _support.HeightMm * scale;
-            left = -width / 2;
-            top = -height / 2;
-            CropFrame.CornerRadius = _edit.Fit == "Circular"
-                ? new CornerRadius(Math.Min(width, height) / 2)
-                : new CornerRadius(0);
-            StageCaption.Text = "Support: " + _support.Name + ", " + _support.WidthMm + " × " + _support.HeightMm + " mm";
-        }
-        else
-        {
-            left = _edit.FrameLeft;
-            top = _edit.FrameTop;
-            width = _edit.FrameWidth;
-            height = _edit.FrameHeight;
-            CropFrame.CornerRadius = new CornerRadius(0);
-            StageCaption.Text = "Drag an edge of the blue frame to resize it. Drag the picture to move it under the frame.";
-        }
-
-        CropFrame.Width = width;
-        CropFrame.Height = height;
-        Canvas.SetLeft(CropFrame, cx + left);
-        Canvas.SetTop(CropFrame, cy + top);
-        PlaceGrips(cx + left, cy + top, width, height, !job);
+        CropFrame.CornerRadius = new CornerRadius(0);
+        CropFrame.Width = _edit.FrameWidth;
+        CropFrame.Height = _edit.FrameHeight;
+        Canvas.SetLeft(CropFrame, cx + _edit.FrameLeft);
+        Canvas.SetTop(CropFrame, cy + _edit.FrameTop);
+        StageCaption.Text = "Drag an edge of the blue frame to resize it. Drag the picture to move it under the frame.";
+        PlaceGrips(cx + _edit.FrameLeft, cy + _edit.FrameTop, _edit.FrameWidth, _edit.FrameHeight);
     }
 
-    // The eight grips of the frame: corners and middles of the edges. Drawn only, for an import frame.
-    private void PlaceGrips(double x, double y, double width, double height, bool visible)
+    // The eight grips of the frame: corners and middles of the edges. Drawn only.
+    private void PlaceGrips(double x, double y, double width, double height)
     {
         Border[] grips = { GripTopLeft, GripTop, GripTopRight, GripLeft, GripRight, GripBottomLeft, GripBottom, GripBottomRight };
         Point[] centres =
@@ -263,7 +232,6 @@ public sealed partial class ImageEditorWindow : Window
         };
         for (int i = 0; i < grips.Length; i++)
         {
-            grips[i].Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             Canvas.SetLeft(grips[i], centres[i].X - grips[i].Width / 2);
             Canvas.SetTop(grips[i], centres[i].Y - grips[i].Height / 2);
         }
@@ -294,8 +262,6 @@ public sealed partial class ImageEditorWindow : Window
     // A press on an edge of the frame resizes it; a press anywhere else on the stage moves the picture.
     private void Stage_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (_mode != ImageEditorMode.Import)
-            return;
         Point p = e.GetCurrentPoint(Stage).Position;
         EdgesAt(p, out _grabLeft, out _grabRight, out _grabTop, out _grabBottom);
         _resizing = _grabLeft || _grabRight || _grabTop || _grabBottom;
@@ -308,8 +274,6 @@ public sealed partial class ImageEditorWindow : Window
 
     private void Stage_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (_mode != ImageEditorMode.Import)
-            return;
         Point p = e.GetCurrentPoint(Stage).Position;
         if (!_dragging)
         {
@@ -429,43 +393,6 @@ public sealed partial class ImageEditorWindow : Window
         Change(edit => edit with { Zoom = e.NewValue });
     }
 
-    private void Fit_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        Change(edit => edit with { Fit = FitRadios.SelectedIndex == 0 ? "Circular" : "Rectangular" });
-    }
-
-    private void Centring_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        string centring = (CentringBox.SelectedItem as ComboBoxItem)?.Content as string ?? string.Empty;
-        Change(edit => edit with { Centring = centring });
-    }
-
-    private void Adjustment_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        Change(edit => edit with
-        {
-            Brightness = BrightnessSlider.Value,
-            Contrast = ContrastSlider.Value,
-            Gamma = GammaSlider.Value,
-            Blur = BlurSlider.Value,
-        });
-    }
-
-    // The threshold step is on once its slider has been moved: the schema has no on/off member for it (ADR 0025).
-    private void Threshold_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        Change(edit => edit with { Threshold = ThresholdSlider.Value });
-    }
-
-    private void Adjustment_Click(object sender, RoutedEventArgs e)
-    {
-        Change(edit => edit with
-        {
-            Grayscale = GrayscaleCheck.IsChecked == true,
-            Invert = InvertCheck.IsChecked == true,
-        });
-    }
-
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
         _edit = ImageEdit.None;
@@ -484,7 +411,7 @@ public sealed partial class ImageEditorWindow : Window
         {
             if (!await StoreAsync())
                 return;
-            _apply(_edit);
+            _apply(_mode == ImageEditorMode.Job ? JobEditor.Edit : _edit);
             Close();
         }
         finally
@@ -494,10 +421,13 @@ public sealed partial class ImageEditorWindow : Window
         }
     }
 
-    // Stores the edit when the picture is stored in the project: the target for an import, the adjustments for a job.
-    // A file (the page adds it) or no picture stores nothing. False keeps the window open with the reason shown.
+    // Stores the edit when the picture is stored in the project: the target of an import. A file (the page adds it) or
+    // no picture stores nothing. False keeps the window open with the reason shown. The job stores its adjustments in
+    // JobStage.
     private async Task<bool> StoreAsync()
     {
+        if (_mode == ImageEditorMode.Job)
+            return await JobEditor.StoreAsync();
         if (_input == null || _input.Session == null || _input.ImageId == null)
             return true;
         ProjectSession session = _input.Session;
@@ -505,21 +435,14 @@ public sealed partial class ImageEditorWindow : Window
         SessionResult result;
         try
         {
-            if (_mode == ImageEditorMode.Job)
-            {
-                result = await ImageEditPipeline.StoreAdjustmentsAsync(session, id, _edit);
-            }
-            else if (_picture == null)
+            if (_picture == null)
             {
                 ShowMessage("The picture is not loaded.");
                 return false;
             }
-            else
-            {
-                RgbaImage target = await ImageEditPipeline.TargetAsync(_picture.Image, _edit);
-                XamlRoot root = Content?.XamlRoot ?? throw new InvalidOperationException("The window has no content.");
-                result = await ImageEditPipeline.StoreTargetAsync(root, session, id, target);
-            }
+            RgbaImage target = await ImageEditPipeline.TargetAsync(_picture.Image, _edit);
+            XamlRoot root = Content?.XamlRoot ?? throw new InvalidOperationException("The window has no content.");
+            result = await ImageEditPipeline.StoreTargetAsync(root, session, id, target);
         }
         catch (PictureException e)
         {
