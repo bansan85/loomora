@@ -152,24 +152,29 @@
                                 AutomationProperties.AutomationId="layouts.preview-hint-text" />
                         </StackPanel>
 
-                        <!-- The shape of the nail path (used when nails are generated, which is not available in this version). -->
-                        <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="False"
+                        <!-- The zone the nails of the layout must lie in: stored with the layout, checked on save and kept by Generate nails. -->
+                        <CheckBox x:Name="ZoneCheck" Content="Limit the nails to a zone"
+                                  Checked="ZoneCheck_Changed" Unchecked="ZoneCheck_Changed"
+                                  AutomationProperties.Name="Limit the nails to a zone"
+                                  AutomationProperties.AutomationId="layouts.nail-zone-check" />
+                        <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True"
                                                 AutomationProperties.AutomationId="layouts.nail-shape-panel" AutomationProperties.Name="Nail shape" />
 
-                        <!-- The slider goes from 100 to 500; the field beside it takes any number of nails. -->
+                        <!-- The number of nails the layout allows: the slider goes from 0 to 500 (0 is no maximum); the field beside it takes any number up to 100,000. -->
                         <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Slider x:Name="NailCountSlider" Header="Number of nails" StepFrequency="10"
+                                    ValueChanged="NailCountSlider_ValueChanged"
                                     AutomationProperties.Name="Number of nails (slider)"
-                                    AutomationProperties.HelpText="From 100 to 500 nails. The field beside it gives any other number."
+                                    AutomationProperties.HelpText="From 0 to 500 nails. The field beside it gives any other number."
                                     AutomationProperties.AutomationId="layouts.nail-count-slider" />
-                            <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="0" Minimum="0" Maximum="2147483647"
-                                       SpinButtonPlacementMode="Compact" Width="150"
+                            <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="0" Minimum="0" Maximum="100000"
+                                       SpinButtonPlacementMode="Compact" Width="150" ValueChanged="NailCountBox_ValueChanged"
                                        AutomationProperties.Name="Number of nails"
-                                       AutomationProperties.HelpText="The number of nails of the layout."
+                                       AutomationProperties.HelpText="The most nails the layout allows; 0 for no limit."
                                        AutomationProperties.AutomationId="layouts.nail-count-number" />
                         </Grid>
 

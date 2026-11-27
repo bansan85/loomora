@@ -632,7 +632,8 @@ public sealed partial class ComputeNailsPage : Page
     private Control? FieldControl(string field) => field switch
     {
         "frame" => SupportBox,
-        "layout" or "min_distance_mm" or "nail_diameter_mm" => NailLayoutBox,
+        "layout" or "min_distance_mm" or "nail_diameter_mm" or "max_nails" or "shape" => NailLayoutBox,
+        string zone when zone.StartsWith("shape.", StringComparison.Ordinal) => NailLayoutBox,
         "image" => ImageBox,
         "placement" => PlacementRadios,
         "edge.detector" => EdgeDetectorBox,
@@ -735,7 +736,8 @@ public sealed partial class ComputeNailsPage : Page
     {
         using NailSet nails = outcome.Nails!;
         SessionResult added = await new LayoutStore(Session).SaveAsync(XamlRoot, new LayoutEdit(null, frame.Id,
-            parameters.ComputedName, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm));
+            parameters.ComputedName, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm, nailParams.MaxNails,
+            nailParams.ZoneJson));
         if (!added.Succeeded)
         {
             ShowRunText((added.Reason + " " + added.Unchanged).Trim());
