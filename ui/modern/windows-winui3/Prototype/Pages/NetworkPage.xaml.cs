@@ -1,3 +1,4 @@
+using System;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml.Controls;
 
@@ -24,9 +25,18 @@ public sealed partial class NetworkPage : Page
         Unavailable.Apply(DisconnectButton, "network.remote");
         Unavailable.Apply(TlsToggle, "network.remote");
         RemoteReasonText.Text = Unavailable.Find("network.remote")!.Reason;
-        ProjectState.Changed += (sender, e) => ApplyState();
+        // The page is cached by its frame: it listens to the project state only while it is shown.
+        Loaded += (sender, e) =>
+        {
+            ProjectState.Changed -= ProjectState_Changed;
+            ProjectState.Changed += ProjectState_Changed;
+            ApplyState();
+        };
+        Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
         ApplyState();
     }
+
+    private void ProjectState_Changed(object? sender, EventArgs e) => ApplyState();
 
     // The read-only state of the choice, then the saved choice.
     private void ApplyState()
