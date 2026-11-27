@@ -78,9 +78,9 @@ Decisions and their rationale: [research.md](research.md). Entities and rules: [
 
 - **G1 (owner, T001)**: the owner decisions of "Owner decisions needed" are confirmed or changed (research D1 to D21).
 - **G2 (owner)**: ADR 0031 accepted (number 0031: 0025 and 0026 belong to spec 004, 0027 is kept for the Mavericks floor). It names the Clipper2 fork at a pinned commit, the nanoflann pin, the licences, the rejected alternatives (Clipper 6.4.2, Boost.Geometry, CGAL, GEOS, Clipper2 upstream as is) and the toolchains to compile. ADR 0027 accepted for the native Mavericks build (research D18).
-- **G3 (owner)**: an explicit order to prepare a macOS Mavericks virtual machine with Xcode 5.1 (ADR 0019: no image is downloaded without it; the Apple licence question stays the owner's, as decided on 2026-11-15). Without it, FR-021 cannot be met and the plan stops at the Mavericks step.
+- **G3 (owner)**: an explicit order to prepare a macOS Mavericks virtual machine with Xcode 5.1 (ADR 0019: no image is downloaded without it; the Apple licence question stays the owner's, as decided on 2026-11-15). Without it, FR-021 cannot be met and the plan stops at the Mavericks step. The macOS Mavericks floor is refused for this spec (owner decision, 2026-11-27).
 - **G4 (owner)**: authorisation to push the port branch to `bansan85/Clipper2`, or the owner pushes it. Until then the branch stays local.
-- **G5 (owner)**: confirmation that the Mavericks floor is built natively (research D18), not with osxcross.
+- **G5 (owner)**: confirmation that the Mavericks floor is built natively (research D18), not with osxcross. The macOS Mavericks floor is refused for this spec (owner decision, 2026-11-27).
 
 ## Project Structure
 
