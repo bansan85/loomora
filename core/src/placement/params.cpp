@@ -8,6 +8,7 @@
 #include "format/json/json_out.hpp"
 #include "format/report.hpp"
 #include "placement/limits.hpp"
+#include "shape/shape.hpp"
 
 namespace loomora {
 namespace placement {
@@ -230,6 +231,22 @@ Params parse_params(const char *json, std::size_t len) {
     // The layout parameters of data-model.md section 2: a zero minimum distance is refused (FR-002).
     p.min_distance_mm = number_in(required(doc, "", "min_distance_mm"), "min_distance_mm", 0.0, 1000.0, true);
     p.nail_diameter_mm = number_in(required(doc, "", "nail_diameter_mm"), "nail_diameter_mm", 0.0, 100.0, true);
+
+    // The limits the layout keeps in compute.json (optional): the number of nails it allows and the zone they must lie
+    // in. The count cannot exceed the maximum.
+    p.max_nails = 0;
+    if (const Value *max_nails = optional(doc, "max_nails")) {
+        p.max_nails = static_cast<std::uint32_t>(integer_in(*max_nails, "max_nails", 1, 100000));
+        if (p.count > p.max_nails)
+            refuse("params.value", "count",
+                   "must be at most " + std::to_string(p.max_nails) + ", the number of nails the layout allows");
+    }
+    if (const Value *zone = optional(doc, "shape")) {
+        object_at(*zone, "shape");
+        const std::vector<shape::Point> outline = shape::resolve_zone(*zone, "shape");
+        for (std::size_t i = 0; i < outline.size(); ++i)
+            p.zone.push_back(std::make_pair(outline[i].x, outline[i].y));
+    }
 
     return p;
 }

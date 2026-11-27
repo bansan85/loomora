@@ -95,6 +95,9 @@ FrameParams parse_frame(const rapidjson::Value &root);
 // prefix of the field names in the message ("exclusions[1]").
 std::vector<Point> resolve(const Spec &spec, const std::string &prefix = std::string());
 
+// The zone a layout allows its nails in: parse_spec of `object` then resolve, the field names starting with `prefix`.
+std::vector<Point> resolve_zone(const rapidjson::Value &object, const std::string &prefix);
+
 // The outline and the exclusions of a frame resolved, each exclusion moved to its position, and checked: every
 // point of an exclusion inside the outline or within the tolerance of the format (0.01 mm).
 struct ResolvedFrame {
