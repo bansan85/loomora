@@ -66,6 +66,11 @@
 
             <TextBlock x:Name="StageCaption" Style="{StaticResource Hint}" Margin="20"
                        IsHitTestVisible="False" AutomationProperties.Name="Crop description" />
+
+            <!-- The hover readout of the composition stage: the nail under the pointer, or the layout position (LayoutMode). The
+                 stage itself carries the same text as its automation name. -->
+            <TextBlock x:Name="ReadoutText" Style="{StaticResource Hint}" Visibility="Collapsed"
+                       IsHitTestVisible="False" />
         </local:StageCanvas>
         </ContentControl>
 

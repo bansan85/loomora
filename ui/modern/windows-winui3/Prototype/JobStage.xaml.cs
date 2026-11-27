@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -95,6 +97,11 @@ public sealed partial class JobStage : UserControl
                 CancelDrag();
             _layoutMode = value;
             StageFocus.IsTabStop = value;
+            if (value)
+            {
+                AutomationProperties.SetAutomationId(StageFocus, "composition.stage");
+                ShowReadout(LayoutText());
+            }
             Render();
         }
     }
@@ -330,15 +337,18 @@ public sealed partial class JobStage : UserControl
         SupportPath.Visibility = visibility;
         LayoutOutlinePath.Visibility = visibility;
         NailsPath.Visibility = visibility;
+        ReadoutText.Visibility = visibility;
         if (!_layoutMode)
             return;
+        Canvas.SetLeft(ReadoutText, 20);
+        Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
         SupportPath.Data = OutlineGeometry();
         LayoutOutlinePath.Data = OutlineGeometry();
         NailsPath.Data = NailsGeometry();
         ApplyLayoutOffset();
     }
 
-    // Moves the nails and the layout outline to the offset, in the stage's pixels.
+    // Moves the nails and the layout outline to the offset, in the stage's pixels, and shows the layout position.
     private void ApplyLayoutOffset()
     {
         double x = _offset.X * _mmScale;
@@ -347,6 +357,36 @@ public sealed partial class JobStage : UserControl
         LayoutOutlineMove.Y = y;
         NailsMove.X = x;
         NailsMove.Y = y;
+        ShowReadout(LayoutText());
+    }
+
+    private string LayoutText() => "Layout x " + Millimetres(_offset.X) + " mm, y " + Millimetres(_offset.Y) + " mm";
+
+    private static string Millimetres(double value) => value.ToString("0.0", CultureInfo.InvariantCulture);
+
+    // Shows the readout text and gives it to the stage as its automation name. Only on the Composition tab.
+    private void ShowReadout(string text)
+    {
+        if (!_layoutMode || ReadoutText.Text == text)
+            return;
+        ReadoutText.Text = text;
+        AutomationProperties.SetName(StageFocus, text);
+    }
+
+    // The readout under the pointer: the nail under it ("Nail 14, x 12.0 mm, y -4.5 mm", its position on the support), or else
+    // the pointer's position on the support.
+    private void ShowPointer(Point p)
+    {
+        (double x, double y) = ToMm(p);
+        int index = NailAt(x, y);
+        if (index < 0)
+        {
+            ShowReadout("Pointer x " + Millimetres(x) + " mm, y " + Millimetres(y) + " mm");
+            return;
+        }
+        LayoutNailMm nail = _nails[index];
+        ShowReadout("Nail " + nail.Id.ToString(CultureInfo.InvariantCulture) + ", x " + Millimetres(nail.X + _offset.X)
+            + " mm, y " + Millimetres(nail.Y + _offset.Y) + " mm");
     }
 
     // The support outline as a closed polyline, or null when it has fewer than three points.
@@ -443,13 +483,21 @@ public sealed partial class JobStage : UserControl
         e.Handled = true;
     }
 
-    // The layout follows the pointer. Up to CheckPerMoveLimit nails every move is checked; above it, the position is
-    // checked on release (EndDrag).
+    // Without a drag the pointer shows its readout. The layout follows the pointer: up to CheckPerMoveLimit nails every move
+    // is checked; above it, the position is checked on release (EndDrag).
     private void Stage_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!_layoutMode || _drag != StageDrag.Layout)
+        if (!_layoutMode)
             return;
-        (double x, double y) = ToMm(e.GetCurrentPoint(Stage).Position);
+        Point pointer = e.GetCurrentPoint(Stage).Position;
+        if (_drag == StageDrag.None)
+        {
+            ShowPointer(pointer);
+            return;
+        }
+        if (_drag != StageDrag.Layout)
+            return;
+        (double x, double y) = ToMm(pointer);
         (double X, double Y) candidate = (_dragOffset.X + x - _dragPointer.X, _dragOffset.Y + y - _dragPointer.Y);
         if (_nails.Count > CheckPerMoveLimit)
         {
