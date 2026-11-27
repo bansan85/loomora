@@ -1,0 +1,142 @@
+{
+  "name": "nails-close-delaunay",
+  "description": "Spec 005 (FR-014, contracts/ui-generate-nails.md, Running): a Delaunay triangulation mesh run of 100,000 nails is closed while it shows its progress. The application exits within its timeout, the project file is not written (same bytes as the fixture), and after a restart the Nail layouts page still lists the one layout of the project.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed, as nails-density-5000 uses it): title Living room, one frame Square 50, one layout Circle 200, one image Portrait. The open-project and nail-page steps are those of nails-density-5000",
+    "the mesh placement reads the picture (nails.image-combo is set to Portrait) and the page sets Interior on and Outer edge and Inner edges off for the mesh by itself (UpdatePlacement, ComputeNailsPage.xaml.cs): no step sets them",
+    "the mesh method is the ComboBoxItem Delaunay triangulation of nails.mesh-combo; the count 100000 is the top of the range: the run is expected to last long enough to show its progress and to be stopped (not measured here)",
+    "the progress text is 'N of M nails placed' (ShowRunProgress). ScenarioRunner's expect finds the control within its 10 s timeout, then polls the text for at most 2 s, so the progress must already show a count when it is read",
+    "nails.generate-nails-button is the one button of the page: it reads Generate nails, then Stop while the run goes (ShowRunning), and invoking it while it runs cancels the run (GenerateButton_Click)",
+    "the project is dirty after the parameters are set, so the close shows the unsaved-changes prompt; the armed answer Discard ends the process without a save, as in nails-close-after-run",
+    "the close is made while the run shows its progress: the progress expect comes before the close, and the close passes when the process exits within 20 s (JudgeClose). What the application does with a run in progress on close is the behaviour under test",
+    "the layout count is checked on the Nail layouts page after the restart (expect_list, one row Circle 200): a layout the run had added would add a row. The project file is compared with the fixture bytes (same-bytes), so no save of the run is expected"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "pick": "refgen/basic.loomora"
+    },
+    {
+      "invoke": "project.open-project-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "project.title-box",
+      "value": "Living room",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-compute-nails"
+    },
+    {
+      "set": "nails.support-combo",
+      "value": "Square 50"
+    },
+    {
+      "expect": "nails.support-combo",
+      "value": "Square 50"
+    },
+    {
+      "set": "nails.nail-layout-combo",
+      "value": "Circle 200"
+    },
+    {
+      "expect": "nails.nail-layout-combo",
+      "value": "Circle 200"
+    },
+    {
+      "set": "nails.image-combo",
+      "value": "Portrait"
+    },
+    {
+      "expect": "nails.image-combo",
+      "value": "Portrait"
+    },
+    {
+      "set": "nails.placement-mesh-radio",
+      "value": true
+    },
+    {
+      "expect": "nails.placement-mesh-radio",
+      "value": true
+    },
+    {
+      "set": "nails.mesh-combo",
+      "value": "Delaunay triangulation"
+    },
+    {
+      "expect": "nails.mesh-combo",
+      "value": "Delaunay triangulation"
+    },
+    {
+      "set": "nails.nail-count-number",
+      "value": 100000
+    },
+    {
+      "expect": "nails.nail-count-number",
+      "value": 100000
+    },
+    {
+      "set": "nails.computed-nails-box",
+      "value": "Delaunay stop"
+    },
+    {
+      "expect": "nails.computed-nails-box",
+      "value": "Delaunay stop"
+    },
+    {
+      "invoke": "nails.generate-nails-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "nails.run-progress-text",
+      "contains": "placed",
+      "timeout_ms": 10000
+    },
+    {
+      "answer": "Discard"
+    },
+    {
+      "close": true,
+      "timeout_ms": 20000
+    },
+    {
+      "restart": true
+    },
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "pick": "refgen/basic.loomora"
+    },
+    {
+      "invoke": "project.open-project-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "project.title-box",
+      "value": "Living room",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-layouts"
+    },
+    {
+      "expect_list": "layouts.layout-list",
+      "rows": [
+        [
+          "Circle 200"
+        ]
+      ]
+    },
+    {
+      "expect_file": "refgen/basic.loomora",
+      "check": "same-bytes"
+    }
+  ]
+}
