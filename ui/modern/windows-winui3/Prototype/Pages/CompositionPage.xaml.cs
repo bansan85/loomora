@@ -71,6 +71,7 @@ public sealed partial class CompositionPage : Page
         ZoomSlider.Value = 100;
         Stage.LayoutMode = true;
         Stage.FitCheck = CheckPosition;
+        Stage.StoredOf = ToStored;
         Stage.MoveRefused += Stage_MoveRefused;
         Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
         Stage.GeometryChanged += Stage_GeometryChanged;
