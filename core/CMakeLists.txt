@@ -43,6 +43,11 @@ file(GLOB_RECURSE LOOMORA_PLACEMENT_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/placement/*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_placement*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_PLACEMENT_SOURCES})
+# The composition (spec 007): every src/c_api_composition*.cpp is picked up by glob (CONFIGURE_DEPENDS),
+# so a new file needs no edit here.
+file(GLOB LOOMORA_COMPOSITION_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_composition*.cpp")
+list(APPEND LOOMORA_SOURCES ${LOOMORA_COMPOSITION_SOURCES})
 
 # The floating-point rule of the placement (spec 005, research R4, rule 2): no contraction of a
 # multiply and an add into one fused operation, so that the same nails come from every compiler. It
