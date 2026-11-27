@@ -8,7 +8,7 @@ Usage:
 Python 3.8+, standard library only. No clock, no random source: every input is a literal of this file.
 Exit status: 0 on success, 1 for --check when the file differs, 2 when a case breaks a rule or is undecidable.
 
-This is a second implementation of research D1 to D7 (specs/006-path-computation/research.md) and of the
+This is a second implementation of research D1 to D7 (docs/implementation/specs/006-path-computation/research.md) and of the
 stop conditions of data-model.md, written apart from the C++ backend. The Catch2 tests compare the backend with
 the vectors exactly. Rules implemented:
 

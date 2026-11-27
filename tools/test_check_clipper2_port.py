@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Tests of tools/check_clipper2_port.py: the four comparison rules of
-specs/006-path-computation/contracts/clipper2-port-acceptance.md, on crafted dumps.
+docs/implementation/specs/006-path-computation/contracts/clipper2-port-acceptance.md, on crafted dumps.
 
 Usage:
   python tools/test_check_clipper2_port.py

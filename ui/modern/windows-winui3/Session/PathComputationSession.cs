@@ -5,7 +5,7 @@
 // steps, the settings, the thumbnail and the result object are built by the backend, and the editor stores them
 // (loomora_editor_add_result). No stop condition, no length rounding and no JSON is computed here (constitution II,
 // CONST-2). The job is used by one thread at a time: every call on it takes _gate.
-// Source: specs/006-path-computation/contracts/ui-compute-path.md ("Session flows"), contracts/c-api-path.md, tasks.md T057.
+// Source: docs/implementation/specs/006-path-computation/contracts/ui-compute-path.md ("Session flows"), contracts/c-api-path.md, tasks.md T057.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
