@@ -1,0 +1,11 @@
+case official.TestTrimCollinear.2
+in 1
+path 7 0
+10 10
+10 10
+100 10
+100 100
+10 100
+10 10
+10 10
+op TrimCollinear open=1

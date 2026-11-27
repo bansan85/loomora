@@ -1,0 +1,12 @@
+case official.TestOffsetsDegeneratePathsFollowDeltaSign.10
+in 2
+path 4 1
+-100 999999900
+10000101 999999900
+10000101 1010000100
+-100 1010000100
+path 3 1
+10000001 1010000000
+10000000 1009999999
+0 1000000000
+op Inflate delta=-10.0 join=Miter end=Polygon miter=2.0 arc=0.0 reverse=0 preserve=0 tree=0

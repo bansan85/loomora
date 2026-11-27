@@ -1,0 +1,17 @@
+case official.TestPolytreeHoles7.1
+in 2
+path 8 1
+0 0
+100000 0
+100000 100000
+200000 100000
+200000 0
+300000 0
+300000 200000
+0 200000
+path 4 1
+0 0
+0 -100000
+250000 -100000
+250000 0
+op Clip Union NonZero subjects=2 open=0 reverse=0 preserve=1 tree=1

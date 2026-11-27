@@ -1,0 +1,13 @@
+case official.TestPolyTreeIntersection.1
+in 2
+path 4 1
+0 0
+0 5
+5 5
+5 0
+path 4 1
+1 1
+1 6
+6 6
+6 1
+op Clip Intersection Negative subjects=1 open=0 reverse=0 preserve=1 tree=1

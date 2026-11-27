@@ -1,0 +1,156 @@
+// Path computation, project checks (spec 006): see check.hpp.
+//
+// The rules are checked in the order of the request table of data-model.md. The compute.json entry is read here
+// (jobs::validate, ADR 0029) and its normalised document is kept for the job.
+#include "path/check.hpp"
+
+#include <cmath>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "format/json/json_in.hpp"
+#include "format/model/frame.hpp"
+#include "format/model/layout.hpp"
+#include "format/project_reader.hpp"
+#include "format/report.hpp"
+#include "jobs/jobs.hpp"
+#include "loomora.h"
+#include "path/geometry.hpp"
+#include "path/request.hpp"
+
+namespace loomora {
+namespace path {
+
+namespace {
+
+namespace json = format::json;
+
+const double kAspectTolerance = 0.01; // research D11: the raster and the frame box differ by 1 % at most
+
+// Copies text into msg (cap bytes, NUL-terminated); a longer text is cut.
+void copy_message(char *msg, std::size_t cap, const std::string &text) {
+    if (msg == nullptr || cap == 0)
+        return;
+    const std::size_t n = text.size() < cap - 1 ? text.size() : cap - 1;
+    std::memcpy(msg, text.data(), n);
+    msg[n] = '\0';
+}
+
+// A refusal: "<field>: <reason>" in msg, and LOOMORA_ERR_INVALID_ITEM.
+std::int32_t refuse(char *msg, std::size_t cap, const char *field, const char *reason) {
+    copy_message(msg, cap, std::string(field) + ": " + reason);
+    return LOOMORA_ERR_INVALID_ITEM;
+}
+
+// The compute.json entry of the project, checked and normalised by the jobs module (ADR 0029), parsed into doc. The
+// reader does not validate this entry. A FormatError is thrown when the entry is wrong.
+void read_compute(const format::ProjectReader &project, json::Document &doc) {
+    auto entry = project.find_entry(jobs::kEntryName);
+    if (entry == nullptr)
+        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "layouts: the project has no compute.json");
+    std::string raw(static_cast<std::size_t>(entry->size), '\0');
+    if (!raw.empty())
+        project.read_entry(jobs::kEntryName, 0, &raw[0], raw.size());
+    jobs::ItemIds ids;
+    const std::vector<std::uint32_t> &frames = project.ids(LOOMORA_KIND_FRAME);
+    const std::vector<std::uint32_t> &layouts = project.ids(LOOMORA_KIND_LAYOUT);
+    const std::vector<std::uint32_t> &images = project.ids(LOOMORA_KIND_IMAGE);
+    const std::vector<std::uint32_t> &spools = project.ids(LOOMORA_KIND_SPOOL);
+    ids.frames.insert(frames.begin(), frames.end());
+    ids.layouts.insert(layouts.begin(), layouts.end());
+    ids.images.insert(images.begin(), images.end());
+    ids.spools.insert(spools.begin(), spools.end());
+    format::Report warnings;
+    const std::string text = jobs::validate(raw.data(), raw.size(), ids, warnings);
+    json::parse_document(text.data(), text.size(), doc, jobs::kEntryName);
+}
+
+const json::Value *member(const json::Value &object, const char *name) {
+    if (!object.IsObject())
+        return nullptr;
+    json::Value::ConstMemberIterator it = object.FindMember(name);
+    return it == object.MemberEnd() ? nullptr : &it->value;
+}
+
+// layouts.<lid>.min_distance_mm of the normalised compute.json (the single home of the minimum step, ADR 0029).
+double min_distance_of(const json::Document &doc, std::uint32_t layout) {
+    const json::Value *layouts = member(doc, "layouts");
+    const json::Value *entry = layouts != nullptr ? member(*layouts, json::dec(layout).c_str()) : nullptr;
+    const json::Value *value = entry != nullptr ? member(*entry, "min_distance_mm") : nullptr;
+    if (value == nullptr || !value->IsNumber())
+        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "layouts: no min_distance_mm for the layout");
+    return value->GetDouble();
+}
+
+} // namespace
+
+std::int32_t check_project(const format::ProjectReader &project, const Request &rq, std::uint32_t target_w,
+                           std::uint32_t target_h, Checked *out, char *msg, std::size_t cap) {
+    try {
+        // The frame: 2D only (a 3D frame is planned, not supported yet).
+        const format::FrameRecord *frame = project.frame(rq.frame);
+        if (frame == nullptr)
+            return refuse(msg, cap, "frame", "no such frame in the project");
+        if (frame->frame.kind != format::model::kFrame2D)
+            return refuse(msg, cap, "frame", "3D, planned: only a 2D frame is supported");
+
+        // The layout of the frame.
+        const format::LayoutRecord *layout = project.layout(rq.layout);
+        if (layout == nullptr || layout->layout.frame != rq.frame)
+            return refuse(msg, cap, "layout", "no such layout of the frame");
+
+        // The image: it has a target, and the picture's aspect ratio is within 1 % of the frame box (research D11).
+        const format::ImageRecord *image = project.image(rq.image);
+        if (image == nullptr)
+            return refuse(msg, cap, "image", "no such image in the project");
+        if (!image->image.has_target)
+            return refuse(msg, cap, "image", "the image has no target");
+        const bool stored = target_w == 0 && target_h == 0;
+        const double picture_w =
+            stored ? static_cast<double>(image->image.width_px) : static_cast<double>(target_w);
+        const double picture_h =
+            stored ? static_cast<double>(image->image.height_px) : static_cast<double>(target_h);
+        const double frame_ratio = frame->frame.width_mm / frame->frame.height_mm;
+        if (std::fabs(picture_w / picture_h - frame_ratio) > kAspectTolerance * frame_ratio)
+            return refuse(msg, cap, "image", "the aspect ratio differs from the frame box by more than 1 %");
+
+        // The spool.
+        const format::SpoolRecord *spool = project.spool(rq.spool);
+        if (spool == nullptr)
+            return refuse(msg, cap, "spools", "no such spool in the project");
+
+        // The nails of the layout: at least 2, and the start nail among them.
+        project.load_nails(rq.layout, out->nails);
+        if (out->nails.size() < 2)
+            return refuse(msg, cap, "layout", "at least 2 nails are needed");
+        out->start = 0;
+        if (rq.has_start_nail) {
+            bool found = false;
+            for (std::size_t i = 0; i < out->nails.size() && !found; ++i) {
+                if (out->nails.id[i] == rq.start_nail) {
+                    out->start = i;
+                    found = true;
+                }
+            }
+            if (!found)
+                return refuse(msg, cap, "start_nail", "no such nail in the layout");
+        }
+
+        // compute.json: the minimum step of the layout.
+        read_compute(project, out->compute);
+        out->min_distance_mm = min_distance_of(out->compute, rq.layout);
+
+        // The string: the request's diameter, else the spool's; at least 1 micrometre.
+        out->string_diameter_mm = rq.has_string_diameter ? rq.string_diameter_mm : spool->spool.diameter_mm;
+        if (mm_to_um(out->string_diameter_mm) < 1)
+            return refuse(msg, cap, "string_diameter_mm", "the string diameter is too small");
+        return 0;
+    } catch (const format::FormatError &e) {
+        copy_message(msg, cap, e.what());
+        return e.code();
+    }
+}
+
+} // namespace path
+} // namespace loomora

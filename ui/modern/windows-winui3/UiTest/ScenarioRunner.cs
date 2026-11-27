@@ -40,7 +40,7 @@ internal sealed partial class ScenarioRunner
 
     private static readonly string[] StepKinds =
     {
-        "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_list",
+        "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_enabled", "expect_absent", "expect_list",
         "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
         "timer", "timer_stop", "heartbeat", "second_window", "expect_progress", "delete", "expect_first_window_theme",
         "expect_named", "expect_live", "expect_announced", "expect_tab_order"
@@ -252,6 +252,12 @@ internal sealed partial class ScenarioRunner
                     break;
                 case "expect_disabled":
                     await ExpectDisabledAsync(step, label, timeout);
+                    break;
+                case "expect_enabled":
+                    await ExpectEnabledAsync(step, label, timeout);
+                    break;
+                case "expect_absent":
+                    await ExpectAbsentAsync(step, label, timeout);
                     break;
                 case "expect_list":
                     await ExpectListAsync(step, label, timeout);
@@ -557,8 +563,8 @@ internal sealed partial class ScenarioRunner
 
     // Compares the control with "value", or, with "contains": "<text>" instead of "value" (the form of
     // contracts/ui-test-mode.md), looks for the text as a substring ("contains": true with "value" does
-    // the same). The control is read again for a short while (a notice appears after the work that
-    // raised it).
+    // the same). The control is read again until the timeout of the step ends (a notice appears after
+    // the work that raised it, a computation takes longer).
     private async Task ExpectAsync(JsonElement step, string label, int timeout)
     {
         string id = step.GetProperty("expect").GetString()!;
@@ -581,7 +587,7 @@ internal sealed partial class ScenarioRunner
             NotFound(label, id, timeout);
             return;
         }
-        DateTime end = DateTime.UtcNow.AddMilliseconds(Math.Min(timeout, 2000));
+        DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
         string read = await Peers.ReadAsync(element);
         while (!Matches(read, expected, contains) && DateTime.UtcNow < end)
         {
@@ -712,6 +718,39 @@ internal sealed partial class ScenarioRunner
         else
             _lines.FailExpected(Name, label, id, "disabled, named, reason " + Quote(reason) + ", invoke refused",
                                 problems.ToString().TrimEnd(' ', ';'));
+    }
+
+    // Found, then enabled: the mirror of expect_disabled (no reason, no help text and no invoke here). The enabled
+    // state is waited for up to the timeout, because a page can enable a control a moment after it is shown
+    // (ComputePage validates its inputs 200 ms after a change).
+    private async Task ExpectEnabledAsync(JsonElement step, string label, int timeout)
+    {
+        string id = step.GetProperty("expect_enabled").GetString()!;
+        FrameworkElement? element = await FindAsync(id, timeout);
+        if (element == null)
+        {
+            NotFound(label, id, timeout);
+            return;
+        }
+        DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
+        while (!Peers.IsEnabled(element) && DateTime.UtcNow < end)
+            await Task.Delay(50);
+        if (Peers.IsEnabled(element))
+            _lines.Pass(Name, label, id + " is enabled");
+        else
+            _lines.FailExpected(Name, label, id, "enabled", "disabled");
+    }
+
+    // Not found within the timeout: the mirror of expect_enabled (no reason and no invoke here). The control is looked
+    // up until the timeout ends, so a control a page removes a moment after a change has the time to go.
+    private async Task ExpectAbsentAsync(JsonElement step, string label, int timeout)
+    {
+        string id = step.GetProperty("expect_absent").GetString()!;
+        FrameworkElement? element = await FindAsync(id, timeout);
+        if (element == null)
+            _lines.Pass(Name, label, id + " is absent");
+        else
+            _lines.FailExpected(Name, label, id, "absent", "present");
     }
 
     private void NotFound(string label, string id, int timeout)

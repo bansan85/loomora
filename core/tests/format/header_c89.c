@@ -9,6 +9,8 @@
 #include "loomora_workshop.h"
 /* The spec 005 header is not included by loomora.h: it is included here, after loomora.h, as C89. */
 #include "loomora_placement.h"
+/* The spec 006 header is included by loomora.h as well; including it again proves its guard */
+#include "loomora_path.h"
 
 int loomora_header_c89_check(void);
 
