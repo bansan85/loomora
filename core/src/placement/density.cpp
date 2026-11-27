@@ -91,28 +91,32 @@ std::uint32_t clamp_cell(double c, std::uint32_t n) {
     return static_cast<std::uint32_t>(c);
 }
 
-// The working grid laid over the frame, as cell_centre (raster.hpp): cell (column, row) spans the box
-// in equal parts, x grows with the column from -width / 2, and y falls with the row from +height / 2.
+// The working grid laid over the frame, as cell_centre (raster.hpp) shifted by the centre of the frame: cell
+// (column, row) spans the box in equal parts, x grows with the column from the left edge, and y falls with the row
+// from the top edge. With a centre at the origin this is cell_centre exactly.
 class Lattice {
   public:
     Lattice(const DensityField &field, const FrameBox &frame)
         : columns_(field.width), rows_(field.height), width_mm_(frame.width_mm),
-          height_mm_(frame.height_mm), half_width_um_(round_to_um(frame.width_mm / 2.0)),
-          half_height_um_(round_to_um(frame.height_mm / 2.0)) {}
+          height_mm_(frame.height_mm), centre_x_mm_(frame.centre_x_mm), centre_y_mm_(frame.centre_y_mm),
+          left_um_(round_to_um(frame.centre_x_mm - frame.width_mm / 2.0)),
+          right_um_(round_to_um(frame.centre_x_mm + frame.width_mm / 2.0)),
+          bottom_um_(round_to_um(frame.centre_y_mm - frame.height_mm / 2.0)),
+          top_um_(round_to_um(frame.centre_y_mm + frame.height_mm / 2.0)) {}
 
     // Micrometre position of a point given in cell units (column and row may be fractional).
     PointUm point_at(double column, double row) const {
         PointUm p;
-        p.x = round_to_um(-width_mm_ / 2.0 + column * (width_mm_ / static_cast<double>(columns_)));
-        p.y = round_to_um(height_mm_ / 2.0 - row * (height_mm_ / static_cast<double>(rows_)));
+        p.x = round_to_um(centre_x_mm_ - width_mm_ / 2.0 + column * (width_mm_ / static_cast<double>(columns_)));
+        p.y = round_to_um(centre_y_mm_ + height_mm_ / 2.0 - row * (height_mm_ / static_cast<double>(rows_)));
         return p;
     }
 
     // Row-major index of the cell holding a micrometre position, clamped to the grid.
     std::size_t cell_index(const PointUm &p) const {
-        const double column = (static_cast<double>(p.x) / 1000.0 + width_mm_ / 2.0) *
+        const double column = (static_cast<double>(p.x) / 1000.0 - centre_x_mm_ + width_mm_ / 2.0) *
                               static_cast<double>(columns_) / width_mm_;
-        const double row = (height_mm_ / 2.0 - static_cast<double>(p.y) / 1000.0) *
+        const double row = (centre_y_mm_ + height_mm_ / 2.0 - static_cast<double>(p.y) / 1000.0) *
                            static_cast<double>(rows_) / height_mm_;
         return static_cast<std::size_t>(clamp_cell(row, rows_)) * columns_ +
                clamp_cell(column, columns_);
@@ -120,8 +124,7 @@ class Lattice {
 
     // True when the point lies in the frame (integer test on the rounded box).
     bool inside_frame(const PointUm &p) const {
-        return p.x >= -half_width_um_ && p.x <= half_width_um_ && p.y >= -half_height_um_ &&
-               p.y <= half_height_um_;
+        return p.x >= left_um_ && p.x <= right_um_ && p.y >= bottom_um_ && p.y <= top_um_;
     }
 
   private:
@@ -129,8 +132,12 @@ class Lattice {
     std::uint32_t rows_;
     double width_mm_;
     double height_mm_;
-    std::int64_t half_width_um_;
-    std::int64_t half_height_um_;
+    double centre_x_mm_;
+    double centre_y_mm_;
+    std::int64_t left_um_;
+    std::int64_t right_um_;
+    std::int64_t bottom_um_;
+    std::int64_t top_um_;
 };
 
 // The inputs of a method are usable: a non-empty field with a positive total of rho, and a frame of

@@ -52,8 +52,9 @@ struct MeshRun {
 };
 
 // The adaptive grid of the frame: the outline of the geometry is the support, its exclusion polygons are the
-// zones, and width_mm by height_mm is the bounding box the lattice covers (its top-left corner is the origin of
-// the lattice). spacing_um is the spacing s and min_distance_um the minimum distance d_min, both in micrometres.
+// zones, and width_mm by height_mm, centred on (centre_x_mm, centre_y_mm), is the bounding box the lattice covers
+// (its top-left corner is the first node of the lattice). spacing_um is the spacing s and min_distance_um the
+// minimum distance d_min, both in micrometres.
 // A node is kept when it is inside the support, outside the zones, at least d_min away from the nodes kept
 // before it, and accepted by hooks.accepts. The grid is refined where the mean edge strength of the pixels of a
 // cell is above kMeshRefineMean. Throws std::invalid_argument when the spacing is below 2 micrometres or when

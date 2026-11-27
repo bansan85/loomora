@@ -70,15 +70,18 @@ double interior_area_mm2(const Geometry &geometry) {
     return area > 0.0 ? area : 0.0;
 }
 
-// Mean of rho over the cells of the working grid whose centre lies in the interior zone (0 when none does).
-double interior_mean_rho(const DensityField &field, const Geometry &geometry) {
+// Mean of rho over the cells of the working grid whose centre lies in the interior zone (0 when none does). The
+// support is the geometry at the composition offset: the cells are laid over its frame, so their centres are
+// shifted by the centre of that frame.
+double interior_mean_rho(const DensityField &field, const Geometry &support) {
     double sum = 0.0;
     std::uint64_t cells = 0;
     for (std::uint32_t row = 0; row < field.height; ++row) {
         for (std::uint32_t column = 0; column < field.width; ++column) {
-            const Point c =
-                cell_centre(column, row, field.width, field.height, geometry.width_mm, geometry.height_mm);
-            if (!in_interior(geometry, c.x, c.y))
+            Point c = cell_centre(column, row, field.width, field.height, support.width_mm, support.height_mm);
+            c.x += support.centre_x_mm;
+            c.y += support.centre_y_mm;
+            if (!in_interior(support, c.x, c.y))
                 continue;
             sum += field.rho[static_cast<std::size_t>(row) * field.width + column];
             ++cells;
@@ -95,10 +98,13 @@ double interior_mean_rho(const DensityField &field, const Geometry &geometry) {
 Reason place_density(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
+    // The outline, the exclusions and the frame of the picture at the composition offset (research D7); the picture
+    // itself is the one of the context.
+    const Geometry support = geometry_at_offset(geometry, params);
 
     std::vector<const std::vector<Point> *> selected;
     std::vector<std::uint32_t> kinds;
-    selected_contours(params, geometry, selected, kinds);
+    selected_contours(params, support, selected, kinds);
     std::vector<std::vector<Point> > contours;
     bool any_length = false;
     for (std::size_t i = 0; i < selected.size(); ++i) {
@@ -111,23 +117,23 @@ Reason place_density(Context &ctx) {
         return kNoZone;
 
     const DensityField field = density_field(geometry.raster, params.density_percent);
-    const FrameBox frame = {geometry.width_mm, geometry.height_mm};
+    const FrameBox frame = {support.width_mm, support.height_mm, support.centre_x_mm, support.centre_y_mm};
     std::int64_t d_min_um = round_to_um(params.min_distance_mm);
     if (d_min_um < 1)
         d_min_um = 1;
-    const double area = interior ? interior_area_mm2(geometry) : 0.0;
-    const double mean = area > 0.0 ? interior_mean_rho(field, geometry) : 0.0;
+    const double area = interior ? interior_area_mm2(support) : 0.0;
+    const double mean = area > 0.0 ? interior_mean_rho(field, support) : 0.0;
 
     // The contour nails are checked against the distance only; the interior nails also against the support and
     // the zones. A contour nail takes the kind of its zone, which begin_zone announces.
     bool interior_phase = false;
     std::uint32_t zone_kind = static_cast<std::uint32_t>(kKindBoundary);
     DensityHooks hooks;
-    hooks.accepts = [&ctx, &geometry, &interior_phase](const PointUm &p) {
+    hooks.accepts = [&ctx, &support, &interior_phase](const PointUm &p) {
         if (!ctx.accepts(p.x, p.y))
             return false;
-        return !interior_phase || in_interior(geometry, static_cast<double>(p.x) / 1000.0,
-                                              static_cast<double>(p.y) / 1000.0);
+        return !interior_phase || in_interior(support, static_cast<double>(p.x) / 1000.0,
+                                             static_cast<double>(p.y) / 1000.0);
     };
     hooks.add = [&ctx, &interior_phase, &zone_kind](const PointUm &p) {
         const std::uint32_t kind = interior_phase ? static_cast<std::uint32_t>(kKindInterior) : zone_kind;
@@ -202,7 +208,31 @@ Reason place_mesh(Context &ctx) {
     return mesh.dropped_min_distance > 0 ? kMinDistance : kNoRoom;
 }
 
+// A polygon moved by minus the composition offset (research D7). With a zero offset the coordinates are unchanged.
+std::vector<Point> moved_polygon(const std::vector<Point> &polygon, const Params &params) {
+    std::vector<Point> moved;
+    moved.reserve(polygon.size());
+    for (std::size_t i = 0; i < polygon.size(); ++i) {
+        const Point p = {polygon[i].x - params.offset_x_mm, polygon[i].y - params.offset_y_mm};
+        moved.push_back(p);
+    }
+    return moved;
+}
+
 } // namespace
+
+Geometry geometry_at_offset(const Geometry &geometry, const Params &params) {
+    // The centre moves by minus the offset: 0.0 - x gives +0.0 for a zero offset, so the frame is unchanged.
+    Geometry moved = Geometry();
+    moved.width_mm = geometry.width_mm;
+    moved.height_mm = geometry.height_mm;
+    moved.centre_x_mm = 0.0 - params.offset_x_mm;
+    moved.centre_y_mm = 0.0 - params.offset_y_mm;
+    moved.outline = moved_polygon(geometry.outline, params);
+    for (std::size_t i = 0; i < geometry.exclusions.size(); ++i)
+        moved.exclusions.push_back(moved_polygon(geometry.exclusions[i], params));
+    return moved;
+}
 
 Progress::Progress(loomora_progress_fn fn, void *user, std::uint64_t total)
     : fn_(fn), user_(user), total_(total), attempts_(0), accepted_(0), last_attempts_(0),
