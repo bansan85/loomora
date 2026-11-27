@@ -1477,16 +1477,28 @@ TEST_CASE("compositions: closed objects refuse unknown members, a composition ke
     d.refuse_at(replaced(base, "\"name\":\"Portrait\",", ""), "compositions.1.name");
 }
 
-TEST_CASE("compositions: a number that is not finite is refused, the message names its field", "[jobs][composition]") {
+TEST_CASE("compositions: a number that is not finite refuses the whole document", "[jobs][composition]") {
     CompDoc d;
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    d.refuse_at(replaced(base, "\"x\":0,", "\"x\":1e999,"), "compositions.1.offset.x");
-    d.refuse_at(replaced(base, "\"y\":0}", "\"y\":-1e999}"), "compositions.1.offset.y");
-    d.refuse_at(replaced(base, "\"x\":0.05", "\"x\":1e400"), "compositions.1.geometry.pan.x");
-    d.refuse_at(replaced(base, "\"rotation\":90", "\"rotation\":1e999"), "compositions.1.geometry.rotation");
-    d.refuse_at(replaced(base, "\"zoom\":120", "\"zoom\":-1e999"), "compositions.1.geometry.zoom");
-    d.refuse_at(replaced(base, "\"left\":0.1", "\"left\":1e999"), "compositions.1.geometry.crop.left");
-    d.refuse_at(replaced(base, "\"gamma\":1,", "\"gamma\":1e999,"), "compositions.1.adjustments.gamma");
+    // The JSON reader refuses the document before any field is read (decision B): INVALID_ITEM with a message, and no
+    // field name in front of it.
+    const std::string texts[] = {
+        replaced(base, "\"x\":0,", "\"x\":1e999,"),
+        replaced(base, "\"y\":0}", "\"y\":-1e999}"),
+        replaced(base, "\"x\":0.05", "\"x\":1e400"),
+        replaced(base, "\"rotation\":90", "\"rotation\":1e999"),
+        replaced(base, "\"zoom\":120", "\"zoom\":-1e999"),
+        replaced(base, "\"left\":0.1", "\"left\":1e999"),
+        replaced(base, "\"gamma\":1,", "\"gamma\":1e999,"),
+    };
+    for (std::size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
+        INFO("not finite number " << i);
+        const Validated v = validate(d.e, texts[i]);
+        CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(v.errors >= 1);
+        REQUIRE(!v.issues.empty());
+        CHECK(!message_of(v.issues[0]).empty());
+    }
 }
 
 // ---- compositions, geometry and adjustments (spec 007, T035; data-model.md, ADR 0025) --------------------------
