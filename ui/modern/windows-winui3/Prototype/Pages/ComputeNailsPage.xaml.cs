@@ -482,13 +482,14 @@ public sealed partial class ComputeNailsPage : Page
     // The parameters as the controls hold them now. The page holds no rule: the backend checks them (the save, and
     // loomora_placement_validate). The seed is drawn once, the first time it is needed.
     // The nails of a run replace those of the chosen layout: its name is the computed name, and the number of nails it
-    // allows (its "Number of nails", set on the Nail layouts page) is the count. A layout that has no maximum stores the
-    // default of 200 and cannot generate (CheckPlacement says why).
+    // allows (its "Number of nails", set on the Nail layouts page) is the count. A layout that has no maximum asks for as
+    // many nails as it holds, or the default of 200 when it holds fewer than the least a run can place.
     private ComputeNailsParams CurrentParameters(uint frame, uint layout, uint? image)
     {
-        string layoutName = (NailLayoutBox.SelectedItem as LayoutInfo)?.Name is string { Length: > 0 } named ? named : "Computed nails";
+        LayoutInfo? chosen = NailLayoutBox.SelectedItem as LayoutInfo;
+        string layoutName = chosen?.Name is string { Length: > 0 } named ? named : "Computed nails";
         int max = new LayoutStore(Session).ParamsOf(layout).MaxNails;
-        int count = max > 0 ? max : DefaultNailCount;
+        int count = max > 0 ? max : chosen != null && chosen.NailCount >= 5 && chosen.NailCount <= 100000 ? (int)chosen.NailCount : DefaultNailCount;
         // The interior is a target only for the placements that fill the support; it is stored false otherwise.
         bool densityOrMesh = PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex;
         return new ComputeNailsParams(
@@ -609,11 +610,6 @@ public sealed partial class ComputeNailsPage : Page
         bool hasPicture = ImageBox.SelectedItem is ImageItem;
         ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, (ImageBox.SelectedItem as ImageItem)?.Id);
         LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
-        if (nailParams.MaxNails <= 0)
-        {
-            ShowCheck(false, "Set the number of nails of this nail layout on the Nail layouts page.", "layout");
-            return;
-        }
         SessionResult ensured = await Session.EnsureEditorAsync();
         if (ticket != _checkTicket || _run != null)
             return;
@@ -807,6 +803,12 @@ public sealed partial class ComputeNailsPage : Page
                                          PlacementRunOutcome outcome)
     {
         using NailSet nails = outcome.Nails!;
+        if (nails.Count == 0)
+        {
+            // A run that places nothing leaves the layout as it is: the report says why.
+            ShowRunText(outcome.Report!.Text(parameters.ComputedName));
+            return;
+        }
         nails.MarkReplaced(layout.NailCount > 0);
         SessionResult updated = await new LayoutStore(Session).SaveAsync(XamlRoot, new LayoutEdit(layout, layout.Frame,
             layout.Name, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm, nailParams.MaxNails,

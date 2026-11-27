@@ -1,13 +1,13 @@
 {
   "name": "nails-refused-values",
-  "description": "Owner decision after the removal of the page clamps: a value the Compute nails page sends that is out of range is refused by the backend, never clamped or truncated. A count of -5 and a count of 1000000000000 (sent as -1, see ToBackendInt in ComputeNailsPage.xaml.cs) make Generate nails disabled with the backend's count message as its reason; the count back at 200 enables Generate nails again.",
+  "description": "Owner decision after the removal of the page clamps: a value the Compute nails page sends that is out of range is refused by the backend, never clamped or truncated. A low threshold of -5 and a low threshold of 1000000000000 (sent as -1, see ToBackendInt in ComputeNailsPage.xaml.cs) make Generate nails disabled with the backend's threshold message as its reason, and so does a high threshold of -5; the thresholds back at 40 and 120 enable Generate nails again. The count is no longer typed on this page: it is the Number of nails of the nail layout, which has its own range on the Nail layouts page.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50, layout Circle 200 on it, image Portrait. The open-project steps and the nail-page steps are copied from disabled-features.json; the state they leave is the one checked here: edges placement, Sobel, outer unchecked, inner checked, computed name Ring B",
-    "expected text 'count: must be an integer from 5 to 100000', the same for -5 and for 1000000000000: core/src/placement/params.cpp, integer_in (lines 73-81) writes 'must be an integer from <lo> to <hi>'; count is read with kMinCount and kMaxCount (lines 225-226), which are 5 and 100000 (core/src/placement/limits.hpp, lines 15-16); refuse (lines 26-31) puts 'count: ' in front of the text",
-    "loomora_placement_validate returns that text as its message and 'count' as its field (core/src/c_api_placement.cpp, lines 267-269); ShowCheck writes the message to the help text of Generate nails and to nails.generate-reason-text (ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml.cs, lines 564-572). expect_disabled reads the help text, expect contains reads the reason text",
+    "expected text 'edge.low_threshold: must be an integer from 0 to 255' (and 'edge.high_threshold: ...' for the high threshold), the same for -5 and for 1000000000000: core/src/placement/params.cpp, integer_in writes 'must be an integer from <lo> to <hi>'; the thresholds are read with the range 0 to 255 (lines 195-198). The thresholds are typed with the Canny detector, the only one that enables them",
+    "loomora_placement_validate returns that text as its message and the member as its field (core/src/c_api_placement.cpp); ShowCheck writes the message to the help text of Generate nails and to nails.generate-reason-text (ComputeNailsPage.xaml.cs)",
     "1000000000000 is not sent as it is: ToBackendInt returns -1 for a value outside the int range, and -1 is refused with the same message; -5 is sent as -5 (no clamp)",
-    "the backend reads the targets (params.cpp lines 170-187) and the edge thresholds (lines 191-201) before the count (line 225); the state left by the copied steps passes both (inner checked, Sobel thresholds 40 and 120), so the count is the first refusal",
-    "contracts/ui-generate-nails.md gives only the range 5 to 100000 (Number of nails row); the exact text is the backend's, taken from the code above",
+    "the backend reads the targets and the placement members before the thresholds; the state left by the copied steps passes the targets (inner checked), so a threshold is the first refusal",
+    "the exact text is the backend's, taken from the code above",
     "there is no expect_enabled step (contracts/ui-test-mode.md, step table): the enabled state of Generate nails is checked by invoke, which fails when the button is disabled (the convention of fallbacks.json). The run it starts is checked by its report sentence, which contains 'nails created' in both forms of contracts/ui-generate-nails.md (step 5, 'N nails created in ...' and 'M of N nails created: ...'). That run is not saved; the project is left dirty, as in nails-report-texts"
   ],
   "files": [
@@ -48,30 +48,32 @@
     {"expect": "nails.high-threshold-number", "value": 120},
     {"set": "nails.edge-detector-combo", "value": "Sobel"},
     {"expect": "nails.edge-detector-combo", "value": "Sobel"},
-    {"set": "nails.nail-count-number", "value": 180},
-    {"expect": "nails.nail-count-number", "value": 180},
     {"set": "nails.outer-check", "value": false},
     {"expect": "nails.outer-check", "value": false},
     {"set": "nails.inner-check", "value": true},
     {"expect": "nails.inner-check", "value": true},
     {"expect": "nails.interior-check", "value": false},
-    {"set": "nails.computed-nails-box", "value": "Ring B"},
-    {"expect": "nails.computed-nails-box", "value": "Ring B"},
 
-    {"set": "nails.nail-count-number", "value": -5},
-    {"expect": "nails.nail-count-number", "value": -5},
-    {"expect_disabled": "nails.generate-nails-button", "reason": "count: must be an integer from 5 to 100000"},
-    {"expect": "nails.generate-reason-text", "contains": "count: must be an integer from 5 to 100000"},
-
-    {"set": "nails.nail-count-number", "value": 1000000000000},
-    {"expect": "nails.nail-count-number", "value": 1000000000000},
-    {"expect_disabled": "nails.generate-nails-button", "reason": "count: must be an integer from 5 to 100000"},
-    {"expect": "nails.generate-reason-text", "contains": "count: must be an integer from 5 to 100000"},
-
-    {"set": "nails.nail-count-number", "value": 200},
-    {"expect": "nails.nail-count-number", "value": 200},
+    {"set": "nails.edge-detector-combo", "value": "Canny"},
+    {"expect": "nails.edge-detector-combo", "value": "Canny"},
+    {"set": "nails.low-threshold-number", "value": -5},
+    {"expect": "nails.low-threshold-number", "value": -5},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "edge.low_threshold: must be an integer from 0 to 255"},
+    {"expect": "nails.generate-reason-text", "contains": "edge.low_threshold: must be an integer from 0 to 255"},
+    {"set": "nails.low-threshold-number", "value": 1000000000000},
+    {"expect": "nails.low-threshold-number", "value": 1000000000000},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "edge.low_threshold: must be an integer from 0 to 255"},
+    {"expect": "nails.generate-reason-text", "contains": "edge.low_threshold: must be an integer from 0 to 255"},
+    {"set": "nails.low-threshold-number", "value": 40},
+    {"expect": "nails.low-threshold-number", "value": 40},
+    {"set": "nails.high-threshold-number", "value": -5},
+    {"expect": "nails.high-threshold-number", "value": -5},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "edge.high_threshold: must be an integer from 0 to 255"},
+    {"expect": "nails.generate-reason-text", "contains": "edge.high_threshold: must be an integer from 0 to 255"},
+    {"set": "nails.high-threshold-number", "value": 120},
+    {"expect": "nails.high-threshold-number", "value": 120},
     {"invoke": "nails.generate-nails-button", "timeout_ms": 10000},
     {"wait": 3000},
-    {"expect": "nails.status-text", "contains": "nails created", "timeout_ms": 60000}
+    {"expect": "nails.run-result-text", "contains": "nails created", "timeout_ms": 60000}
   ]
 }

@@ -32,7 +32,7 @@
     {"expect_list": "layouts.layout-list", "rows": [["Grid of 100000 nails"]]},
     {"set": "layouts.layout-list", "value": "Grid of 100000 nails", "timeout_ms": 30000},
     {"expect": "layouts.name-box", "value": "Grid of 100000 nails", "timeout_ms": 30000},
-    {"expect": "layouts.nail-count-number", "value": 100000, "timeout_ms": 30000},
+    {"expect": "layouts.preview-hint-text", "contains": "100000 nails in the", "timeout_ms": 30000},
     {"invoke": "layouts.back-to-the-nail-layouts-button"},
     {"go": "shell.nav-workshop"},
     {"expect_list": "workshop.available-list", "rows": [["Result of 5000000 steps", "5000000 steps, 1 spool"]]},

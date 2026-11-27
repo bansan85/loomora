@@ -265,7 +265,7 @@
     "list": "layouts.layout-list",
     "name-box": "layouts.name-box",
     "frame-combo": "layouts.frame-combo",
-    "nail-count": "layouts.nail-count-number",
+    "nail-count": "layouts.preview-hint-text",
     "items": [
       {
         "case": "typical",
@@ -901,7 +901,7 @@
     },
     "layout.nail_count": {
       "class": "read",
-      "detail": "layouts.nail-count-number"
+      "detail": "layouts.preview-hint-text"
     },
     "nail.id": {
       "class": "unreachable",
