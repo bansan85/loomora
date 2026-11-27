@@ -5,9 +5,12 @@
 // loomora_editor_set_compute), so that the Images, Nail layouts, Spools, Network and Compute pages all start
 // from what the others stored. A member this class does not edit is kept as it is. This file handles
 // compute_path (the Compute path page and the weaving strategy of the Spools page), compute_nails (the Compute nails
-// page) and network.mode (the Network page).
+// page) and network.mode (the Network page). It also handles the compositions of spec 007 (compute.json
+// compositions, and the composition member of compute_nails and compute_path, which copies the frame, layout
+// and image of the composition).
 // Source: docs/implementation/adr/0025-compute-parameters-extension-entry.md, 0026-compute-parameters-amendment.md and
-// 0028-compute-parameters-stored.md, tasks.md T065, T086, T087.
+// 0028-compute-parameters-stored.md, tasks.md T065, T086, T087; specs/007-job-composition/data-model.md and
+// contracts/compute-json.md.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -52,6 +55,32 @@ internal sealed record ComputePathParams(
         new LeastSquaresParams(0.1, false), new MetaheuristicParams(JobsEntry.GeneticVariant, 10000),
         42, false);
 }
+
+// A point of a composition: the offset in millimetres (origin at the centre of the support, Y up), or the pan as
+// fractions of the picture (data-model.md, compute-json.md).
+internal sealed record CompositionPoint(double X, double Y);
+
+// The crop of a composition: left and top from 0 to 1, width and height above 0, as fractions of the picture
+// after rotation.
+internal sealed record CompositionCrop(double Left, double Top, double Width, double Height);
+
+// The geometry of a composition. Fit is "rectangular" or "circular"; Centring is "subject", "frame" or "manual"
+// (the closed lists of the backend, ADR 0025 and spec 007 D3).
+internal sealed record CompositionGeometry(
+    double Rotation, bool FlipHorizontal, bool FlipVertical, double Zoom, CompositionPoint Pan, CompositionCrop Crop,
+    string Fit, string Centring);
+
+// The adjustments of a composition, with the keys and ranges of images.<id>.adjustments (ADR 0025). Threshold is null
+// while its step is off. InvertMode is "auto" or "manual".
+internal sealed record CompositionAdjustments(
+    double Brightness, double Contrast, double Gamma, double Blur, int? Threshold, bool Grayscale, bool Invert,
+    string InvertMode);
+
+// A composition of the project (compute.json compositions.<id>, spec 007). Id is null for a composition not saved
+// yet: the project gives it the next identifier. Frame, Layout and Image name items of the project.
+internal sealed record CompositionParams(
+    uint? Id, string Name, uint Frame, uint Layout, uint Image, CompositionPoint Offset, CompositionGeometry Geometry,
+    CompositionAdjustments Adjustments);
 
 // The members of compute_nails: the ids of the support, the nail layout and the image, the placement and the
 // parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6), the target
@@ -335,6 +364,110 @@ internal static class JobsEntry
                 root["network"] = new JsonObject { ["mode"] = mode };
         });
 
+    // ---- compositions (spec 007) ----
+
+    // The compositions of the project, in the order of the file. An entry that cannot be read is left out.
+    public static IReadOnlyList<CompositionParams> Compositions(ProjectSession session)
+    {
+        var list = new List<CompositionParams>();
+        if (ReadRoot(session)?["compositions"] is not JsonObject compositions)
+            return list;
+        foreach (KeyValuePair<string, JsonNode?> entry in compositions)
+        {
+            if (uint.TryParse(entry.Key, NumberStyles.None, CultureInfo.InvariantCulture, out uint id) &&
+                entry.Value is JsonObject composition && ReadComposition(composition, id) is CompositionParams read)
+                list.Add(read);
+        }
+        return list;
+    }
+
+    // Saves a composition (T017): compositions.<id> takes the members of `composition` (the members this class
+    // does not know are kept). A new composition takes next_composition_id, which then moves past it and never
+    // decreases. The whole text is checked by the backend (refusals, such as a duplicate name, pass through with
+    // their field). Returns the identifier saved, or null when nothing was saved. Images are never written here
+    // (T041).
+    public static async Task<(SessionResult Result, string? Problem, uint? Id)> SaveCompositionAsync(
+        ProjectSession session, CompositionParams composition)
+    {
+        ulong next = Unsigned(ReadRoot(session) ?? new JsonObject(), "next_composition_id") ?? 1;
+        if (composition.Id == null && next > uint.MaxValue)
+        {
+            string exhausted = "next_composition_id: no composition identifier is left.";
+            return (SessionResult.Fail(Native.ErrInvalidItem, exhausted, Unchanged), exhausted, null);
+        }
+        uint id = composition.Id ?? (uint)next;
+        (SessionResult result, string? problem) = await UpdateAsync(session, root =>
+        {
+            if (root["compositions"] is not JsonObject compositions)
+            {
+                compositions = new JsonObject();
+                root["compositions"] = compositions;
+            }
+            string key = id.ToString(CultureInfo.InvariantCulture);
+            if (compositions[key] is not JsonObject entry)
+            {
+                entry = new JsonObject();
+                compositions[key] = entry;
+            }
+            FillComposition(entry, composition);
+            ulong after = Unsigned(root, "next_composition_id") ?? 1;
+            root["next_composition_id"] = JsonValue.Create(Math.Max(after, (ulong)id + 1));
+        });
+        return (result, problem, result.Succeeded ? (uint?)id : null);
+    }
+
+    // The composition of compute_nails (T048) or of compute_path (T056), or null when the job names none.
+    public static uint? ComputeNailsComposition(ProjectSession session) => JobComposition(session, "compute_nails");
+
+    public static uint? ComputePathComposition(ProjectSession session) => JobComposition(session, "compute_path");
+
+    // Sets (or, with null, removes) compute_nails.composition. The frame, layout and image of the job are then
+    // those of the composition (DeriveFromComposition, in the write). A compute_nails object that does not exist
+    // is created only when a composition is set, and the backend then refuses it for the members it lacks.
+    public static Task<(SessionResult Result, string? Problem)> SetComputeNailsCompositionAsync(ProjectSession session,
+                                                                                               uint? composition) =>
+        UpdateAsync(session, root =>
+        {
+            if (root["compute_nails"] is not JsonObject nails)
+            {
+                if (composition == null)
+                    return;
+                nails = new JsonObject();
+                root["compute_nails"] = nails;
+            }
+            SetOrRemove(nails, "composition", composition is uint id ? JsonValue.Create(id) : null);
+        });
+
+    // Sets (or, with null, removes) compute_path.composition, as SetStrategyAsync does: the object is completed
+    // with the defaults of the members it does not hold, then the frame, layout and image follow the composition
+    // (T056).
+    public static Task<(SessionResult Result, string? Problem)> SetComputePathCompositionAsync(ProjectSession session,
+                                                                                             uint? composition) =>
+        UpdateAsync(session, root =>
+        {
+            if (root["compute_path"] is not JsonObject path)
+            {
+                if (composition == null)
+                    return;
+                path = new JsonObject();
+                root["compute_path"] = path;
+            }
+            Fill(path, FromObject(path));
+            SetOrRemove(path, "composition", composition is uint id ? JsonValue.Create(id) : null);
+        });
+
+    // The containment of a layout of `frame` on its support, shifted by the offset in millimetres
+    // (loomora_composition_fit_check, spec 007 D6): the backend's answer, nothing is stored. The editor is
+    // created first when needed; the answer names the refused member (offset, frame or layout) with its message.
+    public static async Task<CompositionFitAnswer> CheckFitAsync(ProjectSession session, uint frame, uint layout,
+                                                                 double offsetXMm, double offsetYMm)
+    {
+        SessionResult ensured = await session.EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            return new CompositionFitAnswer(false, string.Empty, ensured.Reason);
+        return CompositionFitBackend.Check(session.EditorHandle, frame, layout, offsetXMm, offsetYMm);
+    }
+
     // ---- internals ----
 
     // Reads the entry, lets `change` edit it, checks and normalises the result against the items of the editor, and
@@ -362,6 +495,8 @@ internal static class JobsEntry
                 return (SessionResult.Fail(Native.ErrInvalidItem, unreadable, Unchanged), unreadable);
             }
             change(root);
+            DeriveFromComposition(root, "compute_nails");
+            DeriveFromComposition(root, "compute_path");
             JobsCheck check = await session.CheckJobsAsync(root.ToJsonString());
             if (!check.Succeeded || check.Normalised == null)
                 return (SessionResult.Fail(Native.ErrInvalidItem, check.Message, Unchanged), check.Message);
@@ -480,6 +615,104 @@ internal static class JobsEntry
             array.Add(JsonValue.Create(id));
         return array;
     }
+
+    // An unsigned 64-bit integer member (next_composition_id), or null when it is absent or not one.
+    private static ulong? Unsigned(JsonObject obj, string member) =>
+        obj[member] is JsonValue value && value.TryGetValue(out ulong number) ? number : null;
+
+    // The composition of compositions.<id> as its record, or null when one of its required members is missing.
+    private static CompositionParams? ReadComposition(JsonObject composition, uint id)
+    {
+        if (Token(composition, "name") is not string name || Id(composition, "frame") is not uint frame ||
+            Id(composition, "layout") is not uint layout || Id(composition, "image") is not uint image)
+            return null;
+        return new CompositionParams(id, name, frame, layout, image, ReadPoint(Child(composition, "offset")),
+            ReadGeometry(Child(composition, "geometry")), ReadAdjustments(Child(composition, "adjustments")));
+    }
+
+    private static CompositionPoint ReadPoint(JsonObject point) =>
+        new CompositionPoint(Number(point, "x") ?? 0, Number(point, "y") ?? 0);
+
+    private static CompositionCrop ReadCrop(JsonObject crop) => new CompositionCrop(
+        Number(crop, "left") ?? 0, Number(crop, "top") ?? 0, Number(crop, "width") ?? 1, Number(crop, "height") ?? 1);
+
+    private static CompositionGeometry ReadGeometry(JsonObject geometry) => new CompositionGeometry(
+        Number(geometry, "rotation") ?? 0, Flag(geometry, "flip_horizontal") ?? false,
+        Flag(geometry, "flip_vertical") ?? false, Number(geometry, "zoom") ?? 100, ReadPoint(Child(geometry, "pan")),
+        ReadCrop(Child(geometry, "crop")), Token(geometry, "fit") ?? "rectangular",
+        Token(geometry, "centring") ?? "subject");
+
+    private static CompositionAdjustments ReadAdjustments(JsonObject adjustments) => new CompositionAdjustments(
+        Number(adjustments, "brightness") ?? 0, Number(adjustments, "contrast") ?? 0, Number(adjustments, "gamma") ?? 1,
+        Number(adjustments, "blur") ?? 0, (int?)Number(adjustments, "threshold"),
+        Flag(adjustments, "grayscale") ?? false, Flag(adjustments, "invert") ?? false,
+        Token(adjustments, "invert_mode") ?? "auto");
+
+    // Sets the members of the composition object `entry` from `c`. Geometry and adjustments are closed objects,
+    // so they are written whole; the members of the composition object itself that this class does not know
+    // are kept.
+    private static void FillComposition(JsonObject entry, CompositionParams c)
+    {
+        entry["name"] = c.Name;
+        entry["frame"] = c.Frame;
+        entry["layout"] = c.Layout;
+        entry["offset"] = FillPoint(c.Offset);
+        entry["image"] = c.Image;
+        CompositionGeometry g = c.Geometry;
+        entry["geometry"] = new JsonObject
+        {
+            ["rotation"] = g.Rotation,
+            ["flip_horizontal"] = g.FlipHorizontal,
+            ["flip_vertical"] = g.FlipVertical,
+            ["zoom"] = g.Zoom,
+            ["pan"] = FillPoint(g.Pan),
+            ["crop"] = new JsonObject
+            {
+                ["left"] = g.Crop.Left,
+                ["top"] = g.Crop.Top,
+                ["width"] = g.Crop.Width,
+                ["height"] = g.Crop.Height,
+            },
+            ["fit"] = g.Fit,
+            ["centring"] = g.Centring,
+        };
+        CompositionAdjustments a = c.Adjustments;
+        var adjustments = new JsonObject
+        {
+            ["brightness"] = a.Brightness,
+            ["contrast"] = a.Contrast,
+            ["gamma"] = a.Gamma,
+            ["blur"] = a.Blur,
+        };
+        if (a.Threshold is int threshold)
+            adjustments["threshold"] = threshold;
+        adjustments["grayscale"] = a.Grayscale;
+        adjustments["invert"] = a.Invert;
+        adjustments["invert_mode"] = a.InvertMode;
+        entry["adjustments"] = adjustments;
+    }
+
+    private static JsonObject FillPoint(CompositionPoint p) => new JsonObject { ["x"] = p.X, ["y"] = p.Y };
+
+    // The frame, layout and image of a job object (compute_nails or compute_path) that names a composition are
+    // copied from that composition (spec 007, D2): copied, never computed here. A composition the project does
+    // not hold is left alone: the backend removes the member with a warning (ADR 0035).
+    private static void DeriveFromComposition(JsonObject root, string job)
+    {
+        if (root[job] is not JsonObject members || Id(members, "composition") is not uint id ||
+            root["compositions"] is not JsonObject compositions ||
+            compositions[id.ToString(CultureInfo.InvariantCulture)] is not JsonObject composition)
+            return;
+        foreach (string member in new[] { "frame", "layout", "image" })
+        {
+            if (Id(composition, member) is uint value)
+                members[member] = value;
+        }
+    }
+
+    // The composition member of a job object of the project (compute_nails or compute_path), or null when none.
+    private static uint? JobComposition(ProjectSession session, string job) =>
+        ReadRoot(session)?[job] is JsonObject members ? Id(members, "composition") : null;
 
     // Sets the member to `value`, or removes it when `value` is null (nothing is chosen for it).
     private static void SetOrRemove(JsonObject obj, string member, JsonNode? value)
