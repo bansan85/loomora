@@ -1,8 +1,9 @@
-// The Compute path page (spec 004, T087), bound to the project. The image, the support, the nail layout and the spools
-// are the project's own items (the session's). The parameters that have a member in compute.json (compute_path,
+// The Compute path page (spec 004, T087, spec 007 iteration 6), bound to the project. The job takes one composition of the
+// project (its picture, support and nail layout, FR-027 and FR-028); the spools are the project's own items (the session's).
+// The parameters that have a member in compute.json (compute_path,
 // ADR 0025, 0026 and 0028: mode, algorithm, fill pattern and its parameters, number of lines, maximum string length,
 // error threshold, start nail, transparency, string diameter, contrast, resolution, engine, weaving strategy, seed,
-// comparison, the image, support, layout and spools, and the name of the result) are edited here, validated the way
+// comparison, the composition, the spools, and the name of the result) are edited here, validated the way
 // the backend validates them and saved through Session/JobsEntry.cs, so that they survive a save and a restart.
 // "Start computation" and "Save computation" run and save the path computation (Session/PathComputationSession.cs,
 // spec 006): Start is enabled when the inputs allow a run, Save when a run has stopped with lines and a name. "Stop"
@@ -29,27 +30,6 @@ using Windows.Storage.Streams;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// A nail layout in the layout combo box: its name, its number of nails and the outline of its support.
-internal sealed class LayoutChoice
-{
-    internal LayoutChoice(LayoutInfo info, FrameInfo? frame)
-    {
-        Info = info;
-        Thumbnail = Previews.OutlineDots(frame?.Outline, 48);
-    }
-
-    public LayoutInfo Info { get; }
-
-    public string Name => Info.Name;
-
-    public string Summary => Info.NailCount + (Info.NailCount == 1 ? " nail" : " nails");
-
-    public Geometry Thumbnail { get; }
-
-    // The name, which is what assistive technology reads for the item.
-    public override string ToString() => Name;
-}
-
 public sealed partial class ComputePage : Page
 {
     // Content width from which the parameters sit beside the job; below it, one column.
@@ -57,6 +37,8 @@ public sealed partial class ComputePage : Page
 
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string Unchanged = "The project is unchanged.";
+    private const string ChooseComposition = "Choose a composition first.";
+    private const string NoComposition = "The project has no composition yet. Create one on the Composition page.";
 
     // The side of the preview bitmap the backend draws (loomora_path_job_preview).
     private const uint PreviewMaxSide = 256;
@@ -70,9 +52,6 @@ public sealed partial class ComputePage : Page
     private static readonly string[] Variants = { JobsEntry.GeneticVariant, "simulated_annealing" };
 
     private static ProjectSession Session => ProjectState.Session;
-
-    // Edit of the image for this job only. It resets when the image or the layout changes.
-    private ImageEdit _jobEdit = ImageEdit.None;
 
     // Regularisation lambda: its spin step is the SmallChange of the field (0.01), redone in decimal (see SpinStep).
     private readonly SpinStep _lambdaStep = new SpinStep(0.01m, 0.1);
@@ -93,6 +72,11 @@ public sealed partial class ComputePage : Page
 
     private IReadOnlyList<FrameInfo> _frames = Array.Empty<FrameInfo>();
     private IReadOnlyList<LayoutInfo> _layouts = Array.Empty<LayoutInfo>();
+    private IReadOnlyList<ImageItem> _images = Array.Empty<ImageItem>();
+    private IReadOnlyList<CompositionParams> _compositions = Array.Empty<CompositionParams>();
+
+    // The one-line summary of the composition is read from its picture (asynchronously): a refresh that is overtaken is dropped.
+    private int _summaryTicket;
 
     // Refreshes the preview bitmap every 500 ms during a run (spec 006 T059); a refresh asked while one is running runs after it.
     private readonly DispatcherQueueTimer _previewTimer;
@@ -155,7 +139,7 @@ public sealed partial class ComputePage : Page
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.
     private IEnumerable<Control> EditingControls() => new Control[]
     {
-        ResultNameBox, ImageBox, SupportBox, LayoutBox, SpoolPicker, PictureTypeRadios, FillPatternRadios, HatchAngleBox,
+        ResultNameBox, CompositionBox, SpoolPicker, PictureTypeRadios, FillPatternRadios, HatchAngleBox,
         HatchStepBox, PolygonShapeBox, CellSizeBox, AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox, TransparencyBox, StringDiameterBox,
         ContrastBox, ResolutionBox, EngineBox,
@@ -196,11 +180,14 @@ public sealed partial class ComputePage : Page
         AutomationProperties.SetHelpText(control, reason ?? normalHelp);
     }
 
-    private ImageItem? SelectedImage => ImageBox.SelectedItem as ImageItem;
+    // The composition the job uses (FR-028); null when none is chosen.
+    private CompositionParams? SelectedComposition => CompositionBox.SelectedItem as CompositionParams;
 
-    private LayoutChoice? SelectedLayout => LayoutBox.SelectedItem as LayoutChoice;
+    // The support and the nail layout of a composition, as the lists of the project give them (null when not in them).
+    private FrameInfo? FrameOf(CompositionParams composition) => _frames.FirstOrDefault(frame => frame.Id == composition.Frame);
 
-    private FrameInfo? SelectedFrame => SupportBox.SelectedItem as FrameInfo;
+    private LayoutInfo? LayoutOf(CompositionParams composition) =>
+        _layouts.FirstOrDefault(layout => layout.Id == composition.Layout);
 
     private void ProjectState_Changed(object? sender, EventArgs e)
     {
@@ -225,34 +212,31 @@ public sealed partial class ComputePage : Page
         _loading = true;
         try
         {
-            // A reload takes the items and the parameters the project holds; otherwise the choices on the page are kept.
+            // A reload takes the composition the project holds; otherwise the choice on the page is kept.
             (ComputePathParams saved, bool stored) = JobsEntry.ComputePath(Session);
-            uint? imageId = reload ? saved.Image : SelectedImage?.Id;
-            uint? frameId = reload ? saved.Frame : SelectedFrame?.Id;
-            uint? layoutId = reload ? saved.Layout : SelectedLayout?.Info.Id;
+            uint? compositionId = reload ? JobsEntry.ComputePathComposition(Session) : SelectedComposition?.Id;
             HashSet<uint>? chosenSpools = reload
                 ? saved.Spools?.ToHashSet()
                 : SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(s => s.Id).ToHashSet();
 
-            IReadOnlyList<ImageItem> images = Array.Empty<ImageItem>();
             IReadOnlyList<SpoolItem> spools = Array.Empty<SpoolItem>();
             _frames = Array.Empty<FrameInfo>();
             _layouts = Array.Empty<LayoutInfo>();
+            _images = Array.Empty<ImageItem>();
+            _compositions = Array.Empty<CompositionParams>();
             if (Session.HasProject)
             {
                 var store = new LayoutStore(Session);
                 IReadOnlyList<FrameInfo> all = store.Frames();
                 _frames = all.Where(frame => !frame.Is3D).ToList();
                 _layouts = store.Layouts(all).Where(layout => !layout.Is3D).ToList();
-                images = ImagesPage.Rows();
+                _images = ImagesPage.Rows();
+                _compositions = JobsEntry.Compositions(Session);
                 spools = SpoolItems.Read(Session).Select(record => new SpoolItem(record)).ToList();
             }
 
-            ImageBox.ItemsSource = images;
-            ImageBox.SelectedItem = images.FirstOrDefault(image => image.Id == imageId) ?? images.FirstOrDefault();
-            SupportBox.ItemsSource = _frames;
-            SupportBox.SelectedItem = _frames.FirstOrDefault(frame => frame.Id == frameId) ?? _frames.FirstOrDefault();
-            FillLayouts(layoutId);
+            CompositionBox.ItemsSource = _compositions;
+            CompositionBox.SelectedItem = _compositions.FirstOrDefault(composition => composition.Id == compositionId);
             SpoolPicker.ItemsSource = spools;
             foreach (SpoolItem spool in spools)
                 if (chosenSpools == null || chosenSpools.Contains(spool.Id))
@@ -262,7 +246,7 @@ public sealed partial class ComputePage : Page
             {
                 ShowParameters(saved, stored);
                 if (saved.StartNail == null)
-                    SetFirstNail(layoutId);
+                    SetFirstNail(SelectedComposition?.Layout);
             }
 
             // Inside the loading guard: these set the controls, and what they set must not be saved again.
@@ -278,17 +262,7 @@ public sealed partial class ComputePage : Page
             _loading = false;
         }
         ApplyState();
-    }
-
-    // The nail layouts of the chosen support; the one with the id `keep` stays chosen when it is among them.
-    private void FillLayouts(uint? keep)
-    {
-        uint? support = SelectedFrame?.Id;
-        FrameInfo? frame = SelectedFrame;
-        List<LayoutChoice> own = _layouts.Where(layout => layout.Frame == support)
-            .Select(layout => new LayoutChoice(layout, frame)).ToList();
-        LayoutBox.ItemsSource = own;
-        LayoutBox.SelectedItem = own.FirstOrDefault(layout => layout.Info.Id == keep) ?? own.FirstOrDefault();
+        _ = UpdateSummaryAsync();
     }
 
     // Shows the parameters the project holds (the defaults for a member it does not hold). With none saved, the picture
@@ -353,12 +327,8 @@ public sealed partial class ComputePage : Page
             lines.Add(blocked);
         else
         {
-            if (ImageBox.Items.Count == 0)
-                lines.Add("The project has no image yet. Add one on the Images page.");
-            if (SupportBox.Items.Count == 0)
-                lines.Add("The project has no support yet. Add one on the Supports page.");
-            else if (LayoutBox.Items.Count == 0)
-                lines.Add("This support has no nail layout yet. Add one on the Nail layouts page.");
+            if (_compositions.Count == 0)
+                lines.Add(NoComposition);
             if (SpoolPicker.Items.Count == 0)
                 lines.Add("The project has no spool yet. Add one on the Spools page.");
             if (ReadOnly.Reason(Session) is string reason)
@@ -370,37 +340,47 @@ public sealed partial class ComputePage : Page
         UpdateJob();
     }
 
-    // ---- the job: image, support, layout, spools ----
+    // ---- the job: composition, spools ----
 
     // The handlers below also run while the page is parsed, before the named fields are set: they wait for it.
-    private void ImageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // The composition of the job (FR-027, FR-028): its picture, support and nail layout are the job's. The start nail is the
+    // first nail of its layout (FR-004). A picture type saved for its picture is shown, as the image choice showed it: a
+    // solid-shapes picture selects the photograph, the type this version delivers (vector patterns are planned, FR-018).
+    private async void CompositionBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || ImageBox == null || PictureTypeRadios == null)
+        if (_loading || CompositionBox == null || PictureTypeRadios == null)
             return;
-        _jobEdit = ImageEdit.None;
-        // Choosing an image selects the picture type from the type saved for it. A solid-shapes image selects the
-        // photograph, the type this version delivers (vector patterns are planned, FR-018), so Start is not blocked.
-        if (SelectedImage is ImageItem image && JobsEntry.ImageType(Session, image.Id) != null)
-            PictureTypeRadios.SelectedIndex = 1;
-        UpdatePictureType();
-    }
-
-    private void LayoutBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading)
-            return;
-        // The start nail of the new layout is its first nail (FR-004); set without saving twice.
+        CompositionParams? composition = SelectedComposition;
         _loading = true;
         try
         {
-            SetFirstNail(SelectedLayout?.Info.Id);
+            SetFirstNail(composition?.Layout);
+            if (composition != null && JobsEntry.ImageType(Session, composition.Image) != null)
+                PictureTypeRadios.SelectedIndex = 1;
         }
         finally
         {
             _loading = false;
         }
-        UpdateJob();
-        _ = Save();
+        await SaveCompositionChoiceAsync();
+        _ = UpdateSummaryAsync();
+    }
+
+    // Saves the composition of the job in compute_path.composition, which also copies its support, layout and picture into the
+    // job (JobsEntry.SetComputePathCompositionAsync). Then the parameters of the page are saved: the composition must be saved
+    // first, or the parameters would carry the support and layout of the previous choice.
+    private async Task SaveCompositionChoiceAsync()
+    {
+        (SessionResult result, string? refused) = await JobsEntry.SetComputePathCompositionAsync(Session, SelectedComposition?.Id);
+        if (!result.Succeeded && !result.Cancelled)
+        {
+            string reason = refused ?? result.Reason;
+            ProblemText.Text = reason + " It is not saved.";
+            ProblemText.Visibility = Visibility.Visible;
+            Notice.Error("Choose the composition", reason, result.Unchanged.Length > 0 ? result.Unchanged : Unchanged,
+                         "Try again.");
+        }
+        UpdatePictureType();
     }
 
     // The start nail is the first nail of the layout, or empty when the layout's nails are not in the saved file yet.
@@ -410,21 +390,53 @@ public sealed partial class ComputePage : Page
         StartNailBox.Value = first.HasValue ? first.Value : double.NaN;
     }
 
-    private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // The one-line summary of the composition, in the wording of the edit summary (contracts/ui-composition.md): "Test: Circle
+    // 200 mm, layout Ring 200, rotated 90°, crop 200 × 120 px." Without a composition the summary is the empty state. The crop
+    // size comes from the picture, so the text is built off the page's thread and shown only when it is still the current one.
+    private async Task UpdateSummaryAsync()
     {
-        if (_loading || LayoutBox == null)
-            return;
-        _loading = true;
+        int ticket = ++_summaryTicket;
+        CompositionParams? composition = SelectedComposition;
+        string text = composition != null ? await SummaryOfAsync(composition)
+            : _compositions.Count == 0 ? NoComposition
+            : ChooseComposition;
+        if (ticket == _summaryTicket)
+            CompositionSummaryText.Text = text;
+    }
+
+    private async Task<string> SummaryOfAsync(CompositionParams composition)
+    {
+        var parts = new List<string>
+        {
+            FrameOf(composition)?.Name ?? "Support " + composition.Frame.ToString(CultureInfo.InvariantCulture),
+            "layout " + (LayoutOf(composition)?.Name ?? composition.Layout.ToString(CultureInfo.InvariantCulture)),
+        };
+        double rotation = composition.Geometry.Rotation;
+        if (rotation != 0)
+            parts.Add("rotated " + rotation.ToString("0.#", CultureInfo.InvariantCulture) + "°");
+        string? crop = await CropSizeAsync(composition);
+        if (crop != null)
+            parts.Add("crop " + crop + " px");
+        return composition.Name + ": " + string.Join(", ", parts) + ".";
+    }
+
+    // The size in pixels of the crop of a composition: its fraction of the picture after the rotation, as the backend's canvas
+    // gives it (ImageOperations.CanvasSizeAsync). Null when the picture cannot be read.
+    private static async Task<string?> CropSizeAsync(CompositionParams composition)
+    {
         try
         {
-            FillLayouts(null);
+            DecodedPicture picture = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, Session, composition.Image));
+            (int width, int height) = await ImageOperations.CanvasSizeAsync(picture.Image, 0, composition.Geometry.Rotation);
+            CompositionCrop crop = composition.Geometry.Crop;
+            int cropWidth = (int)Math.Round(crop.Width * width);
+            int cropHeight = (int)Math.Round(crop.Height * height);
+            return cropWidth.ToString(CultureInfo.InvariantCulture) + " × " + cropHeight.ToString(CultureInfo.InvariantCulture);
         }
-        finally
+        catch (PictureException)
         {
-            _loading = false;
+            return null;
         }
-        ApplyState();
-        _ = Save();
     }
 
     private void SpoolPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -689,7 +701,8 @@ public sealed partial class ComputePage : Page
             (int)Math.Round(LinesBox.Value), TransparencyBox.Value, StringDiameterBox.Value, ContrastBox.Value,
             Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
             Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], _strategy,
-            SelectedFrame?.Id, SelectedLayout?.Info.Id, SelectedImage?.Id, spools, resultName,
+            // The support, the layout and the picture are those of the composition (saved in the job with it).
+            SelectedComposition?.Frame, SelectedComposition?.Layout, SelectedComposition?.Image, spools, resultName,
             new HatchingParams(HatchAngleBox.Value, HatchStepBox.Value),
             new PolygonalParams(
                 PolygonShapes[Math.Clamp(PolygonShapeBox.SelectedIndex, 0, PolygonShapes.Length - 1)], CellSizeBox.Value),
@@ -747,8 +760,14 @@ public sealed partial class ComputePage : Page
 
     // The reason Start computation is refused for the page: its own range check, then the first refusal of
     // loomora_path_validate, verbatim (spec 006 D-UI2). Null when the request is valid. The project is read, not changed.
-    private string? CurrentRefusal() =>
-        Problem() ?? PathComputationSession.Validate(Session, JobsEntry.RequestFor(PageParameters()));
+    private string? CurrentRefusal()
+    {
+        CompositionParams? composition = SelectedComposition;
+        if (composition == null)
+            return ChooseComposition;
+        string? request = PathComputationSession.CompositionRequest(JobsEntry.RequestFor(PageParameters()), composition);
+        return Problem() ?? (request == null ? null : PathComputationSession.Validate(Session, request));
+    }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.
     private void ScheduleValidation()
@@ -792,14 +811,14 @@ public sealed partial class ComputePage : Page
             UpdateJob();
             return;
         }
-        string? request = JobsEntry.RequestJson(Session);
-        ImageItem? image = SelectedImage;
-        if (request == null || image == null)
+        CompositionParams? composition = SelectedComposition;
+        string? request = composition == null ? null : PathComputationSession.CompositionRequest(JobsEntry.RequestJson(Session), composition);
+        if (composition == null || request == null)
         {
             UpdateJob();
             return;
         }
-        string? refusal = await job.StartAsync(Session, request, image.Id);
+        string? refusal = await job.StartAsync(Session, request, composition);
         if (refusal != null)
             ReadyText.Text = refusal;
         UpdateJob();
@@ -974,83 +993,27 @@ public sealed partial class ComputePage : Page
         return bitmap;
     }
 
-    // ---- the editor and the job summary ----
-
-    // Opens the editor for this job: the fit to the support and the adjustments, on the real image of the project.
-    private void EditJob_Click(object sender, RoutedEventArgs e)
-    {
-        ImageItem? image = SelectedImage;
-        SupportRow? support = SelectedSupport();
-        if (image == null || support == null)
-            return;
-        ImageEditorWindow editor = new ImageEditorWindow(ImageEditorMode.Job, image.Name, support, _jobEdit,
-            edit =>
-            {
-                _jobEdit = edit;
-                UpdateJob();
-            }, new ImageEditInput(null, Session, image.Id));
-        editor.Activate();
-    }
-
-    // The support is the one chosen for the job, with its size in mm (its outline extent when it has no dimensions).
-    private SupportRow? SelectedSupport()
-    {
-        FrameInfo? frame = SelectedFrame;
-        if (frame == null)
-            return null;
-        double width = frame.WidthMm;
-        double height = frame.HeightMm;
-        if (width <= 0 || height <= 0)
-        {
-            (width, height) = (Extent(frame.Outline, 0), Extent(frame.Outline, 1));
-        }
-        return new SupportRow(frame.Name, width, height);
-    }
-
-    private static double Extent(double[] outline, int axis)
-    {
-        if (outline.Length < 2)
-            return 0;
-        double min = double.MaxValue;
-        double max = double.MinValue;
-        for (int i = axis; i < outline.Length; i += 2)
-        {
-            min = Math.Min(min, outline[i]);
-            max = Math.Max(max, outline[i]);
-        }
-        return max - min;
-    }
+    // ---- the job summary ----
 
     // Shows the job built from the choices and what is missing, why Start computation is disabled (its reason is shown
     // under the button), and the state of Save computation.
     private void UpdateJob()
     {
-        if (ImageBox == null || SupportBox == null || LayoutBox == null || SpoolPicker == null || PictureTypeRadios == null
-            || SourceText == null || EditJobButton == null || NailsText == null || StartButton == null
-            || SaveResultButton == null || ReadyText == null || ResultNameBox == null)
+        if (CompositionBox == null || SpoolPicker == null || PictureTypeRadios == null || SourceText == null
+            || NailsText == null || StartButton == null || SaveResultButton == null || ReadyText == null
+            || ResultNameBox == null)
             return;
 
-        ImageItem? image = SelectedImage;
-        FrameInfo? support = SelectedFrame;
-        LayoutChoice? layout = SelectedLayout;
+        CompositionParams? composition = SelectedComposition;
+        FrameInfo? support = composition == null ? null : FrameOf(composition);
+        LayoutInfo? layout = composition == null ? null : LayoutOf(composition);
         List<string> spools = SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(spool => spool.Name).ToList();
 
-        SourceText.Text = image == null ? "No image chosen" : image.Name + ", " + _jobEdit.Summary + ".";
-        string? editing = EditingReason();
-        EditJobButton.IsEnabled = image != null && support != null && Session.HasProject && editing == null;
-        AutomationProperties.SetHelpText(EditJobButton, editing
-            ?? "Fits the image to the support and adjusts it. The imported image does not change.");
-
-        List<string> missing = new List<string>();
-        if (image == null)
-            missing.Add("an image");
-        if (support == null)
-            missing.Add("a support");
-        if (layout == null)
-            missing.Add("a nail layout");
+        SourceText.Text = composition == null ? "No composition chosen"
+            : "Picture: " + (_images.FirstOrDefault(image => image.Id == composition.Image)?.Name ?? "Picture " + composition.Image);
 
         string? reason = !Session.HasProject ? NoProjectReason
-            : missing.Count > 0 ? "Missing: " + string.Join(", ", missing) + "."
+            : composition == null ? ChooseComposition
             : StartRefusal();
         StartButton.IsEnabled = reason == null;
         ReadyText.Text = reason ?? string.Empty;
@@ -1063,13 +1026,13 @@ public sealed partial class ComputePage : Page
 
         string type = PictureTypeRadios.SelectedIndex == 0 ? "solid shapes" : "photograph";
         JobText.Text = reason == null
-            ? "Job: " + (image?.Name ?? string.Empty) + " (" + type + ") on " + (support?.Name ?? string.Empty)
+            ? "Job: " + (composition?.Name ?? string.Empty) + " (" + type + ") on " + (support?.Name ?? string.Empty)
               + " with " + (layout?.Name ?? string.Empty) + ", and " + string.Join(", ", spools) + "."
-            : "Choose the image, the support, the nail layout and the spools to build the job.";
+            : "Choose a composition and the spools to build the job.";
 
         NailsText.Text = layout == null || support == null
             ? "Nails: from the nail layout, on the support."
-            : "Nails: " + layout.Info.NailCount + " on " + support.Name + ".";
+            : "Nails: " + layout.NailCount + " on " + support.Name + ".";
         ScheduleValidation();
     }
 
