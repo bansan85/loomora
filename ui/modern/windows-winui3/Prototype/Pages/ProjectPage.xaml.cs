@@ -60,7 +60,6 @@ public sealed partial class ProjectPage : Page
             ResultRowSource.MenuClosed += ResultMenu_Closed;
             RefreshProjectState();
             RefreshRecents();
-            ShowReport();
         };
         Unloaded += (sender, e) =>
         {
