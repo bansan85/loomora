@@ -68,6 +68,12 @@
                     BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                     IsHitTestVisible="False" AutomationProperties.Name="Crop frame" />
 
+            <!-- The grips of the crop frame (LayoutMode only): a small handle on each corner and each edge middle. The
+                 press that drags them is found by the hit zones of the stage, not by these shapes. -->
+            <Path x:Name="GripsPath" Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                  Stroke="{ThemeResource ApplicationPageBackgroundThemeBrush}" StrokeThickness="1"
+                  Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Crop grips" />
+
             <!-- The millimetre rulers on the top and left edges (LayoutMode only): their bands, the ticks and the labels. -->
             <Rectangle x:Name="RulerTop" Fill="{ThemeResource CardBackgroundFillColorDefaultBrush}" Visibility="Collapsed"
                        IsHitTestVisible="False" />

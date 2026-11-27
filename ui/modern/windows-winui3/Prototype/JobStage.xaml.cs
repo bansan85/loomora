@@ -96,6 +96,9 @@ public sealed partial class JobStage : UserControl
     private const double CropGripPx = 10;
     private const double MinCropPx = 16;
 
+    // The drawn grips of the crop frame: a square of twice this half side (8 px).
+    private const double GripHalfPx = 4;
+
     // The zoom of one wheel notch or one + or - key, in percent (the slider's step).
     private const double ZoomStepPercent = 5;
 
@@ -498,6 +501,7 @@ public sealed partial class JobStage : UserControl
         Visibility visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
         BoardPath.Visibility = visibility;
         DimPath.Visibility = visibility;
+        GripsPath.Visibility = visibility;
         RulerTop.Visibility = visibility;
         RulerLeft.Visibility = visibility;
         RulerTicksPath.Visibility = visibility;
@@ -519,8 +523,33 @@ public sealed partial class JobStage : UserControl
         DimPath.Data = StageGraphics.DimOutside(Stage.ActualWidth, Stage.ActualHeight,
             new Rect(CentreX + _edit.FrameLeft, CentreY + _edit.FrameTop, _edit.FrameWidth, _edit.FrameHeight),
             _edit.Fit == "Circular");
+        GripsPath.Data = CropGripsGeometry();
         RenderRulers();
         ApplyLayoutOffset();
+    }
+
+    // The grips of the crop frame: a square of GripHalfPx on each corner and on the middle of each edge, on the frame's line.
+    private Geometry CropGripsGeometry()
+    {
+        double left = CentreX + _edit.FrameLeft;
+        double top = CentreY + _edit.FrameTop;
+        double right = left + _edit.FrameWidth;
+        double bottom = top + _edit.FrameHeight;
+        double middleX = (left + right) / 2;
+        double middleY = (top + bottom) / 2;
+        Point[] centres =
+        {
+            new Point(left, top), new Point(middleX, top), new Point(right, top),
+            new Point(left, middleY), new Point(right, middleY),
+            new Point(left, bottom), new Point(middleX, bottom), new Point(right, bottom),
+        };
+        var group = new GeometryGroup();
+        foreach (Point c in centres)
+            group.Children.Add(new RectangleGeometry
+            {
+                Rect = new Rect(c.X - GripHalfPx, c.Y - GripHalfPx, 2 * GripHalfPx, 2 * GripHalfPx),
+            });
+        return group;
     }
 
     // The millimetre rulers: the top ruler and the left one, marked every 10 mm from the centre of the support (0 mm), with a
