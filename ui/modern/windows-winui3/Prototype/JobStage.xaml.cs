@@ -20,6 +20,11 @@ using Windows.UI.Core;
 
 namespace Loomora.WinUI.Prototype;
 
+// The adjustments of the picture on the Composition tab, with the keys and ranges of images.<id>.adjustments (ADR 0025): brightness
+// and contrast -100 to 100, gamma 0.1 to 3, blur 0 to 10, threshold 0 to 255 (null while its step is off), grayscale and invert.
+public sealed record StageAdjustments(double Brightness, double Contrast, double Gamma, double Blur, int? Threshold,
+    bool Grayscale, bool Invert);
+
 // The stage of a job, hosted by ImageEditorWindow in the job mode: the picture processed by the backend under the frame
 // of the support's shape, with the rotation, zoom, fit and adjustments of one computation (the import mode stays in
 // ImageEditorWindow).
@@ -152,6 +157,9 @@ public sealed partial class JobStage : UserControl
             }
             _layoutMode = value;
             StageFocus.IsTabStop = value;
+            // The page's rail carries the controls of this one on the Composition tab: this rail is collapsed there.
+            RailScroll.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            RailColumn.Width = value ? new GridLength(0) : new GridLength(320);
             if (value)
             {
                 AutomationProperties.SetAutomationId(StageFocus, "composition.stage");
@@ -230,6 +238,37 @@ public sealed partial class JobStage : UserControl
         }
     }
 
+    // The adjustments of the picture on the Composition tab. The getter gives the values of the edit. The setter applies them:
+    // the preview follows, and AdjustmentsChanged is raised. A value that is not finite is ignored; nothing is clamped (the
+    // backend refuses a value out of range on save).
+    public StageAdjustments Adjustments
+    {
+        get => AdjustmentsOf(_edit);
+        set
+        {
+            if (!AllFinite(value))
+                return;
+            Apply(_edit with
+            {
+                Brightness = value.Brightness,
+                Contrast = value.Contrast,
+                Gamma = value.Gamma,
+                Blur = value.Blur,
+                Threshold = value.Threshold,
+                Grayscale = value.Grayscale,
+                Invert = value.Invert,
+            });
+        }
+    }
+
+    // Raised on the Composition tab when the adjustments change: by the setter, or by a change of the edit.
+    public event EventHandler? AdjustmentsChanged;
+
+    // The conversion of the stage's geometry to the stored one of a composition, given the size of the picture after its
+    // rotation. The page gives it (CompositionPage.ToStored, the only conversion); the stage draws the composition picture
+    // from it on the Composition tab.
+    internal Func<CompositionGeometry, (int Width, int Height), Loomora.WinUI.Session.CompositionGeometry>? StoredOf { get; set; }
+
     // The edit of the job, as the controls set it.
     internal ImageEdit Edit => _edit;
 
@@ -239,12 +278,35 @@ public sealed partial class JobStage : UserControl
     {
         _support = support;
         _input = input;
-        _edit = _layoutMode ? Squared(start) : start;
+        _edit = StartEdit(start);
         LoadControls(_edit);
         Render();
         if (input != null)
             LoadPicture(input);
     }
+
+    // The edit a choice starts with: on the Composition tab a new composition has the whole picture (see WholePicture), the
+    // Compute path keeps the edit it is given.
+    private ImageEdit StartEdit(ImageEdit start) => _layoutMode ? WholePicture(start) : start;
+
+    // The whole picture as the crop: the frame is the whole box of the picture (CropX 0, CropY 0, CropWidth 1, CropHeight 1 as
+    // the composition stores it), at zoom 100 %, with no turn and no mirror, a rectangular fit centred on the subject. The
+    // adjustments are those of start.
+    private ImageEdit WholePicture(ImageEdit start) => start with
+    {
+        Rotation = 0,
+        FlipHorizontal = false,
+        FlipVertical = false,
+        Zoom = 100,
+        PanX = 0,
+        PanY = 0,
+        FrameLeft = -Picture.Width / 2,
+        FrameTop = -Picture.Height / 2,
+        FrameWidth = Picture.Width,
+        FrameHeight = Picture.Height,
+        Fit = "Rectangular",
+        Centring = "Centre on the subject",
+    };
 
     private void LoadControls(ImageEdit edit)
     {
@@ -277,21 +339,32 @@ public sealed partial class JobStage : UserControl
         // On the Composition tab a circular fit is saved as its bounding square.
         if (_layoutMode)
             next = Squared(next);
-        bool processed = Processing(next) != Processing(_edit);
-        bool geometry = _layoutMode && GeometryOf(next) != GeometryOf(_edit);
+        bool processed = NeedsPreview(next);
+        ImageEdit before = _edit;
         _edit = next;
         Render();
         if (processed)
             RefreshPreview();
-        if (geometry)
+        RaiseLayoutChanges(before);
+    }
+
+    // The events of the composition, on the Composition tab only: the geometry and the adjustments, when the change of the edit
+    // altered them. The Compute path raises none.
+    private void RaiseLayoutChanges(ImageEdit before)
+    {
+        if (!_layoutMode)
+            return;
+        if (GeometryOf(before) != GeometryOf(_edit))
             GeometryChanged?.Invoke(this, EventArgs.Empty);
+        if (AdjustmentsOf(before) != AdjustmentsOf(_edit))
+            AdjustmentsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Replaces the edit and shows it: the controls are loaded without raising their events, and the preview is asked again
     // only when the processing changed.
     private void SetEdit(ImageEdit next)
     {
-        bool processed = Processing(next) != Processing(_edit);
+        bool processed = NeedsPreview(next);
         _edit = next;
         LoadControls(next);
         Render();
@@ -320,6 +393,34 @@ public sealed partial class JobStage : UserControl
             edit.Fit == "Circular" ? "circular" : "rectangular",
             CentringKey(edit.Centring));
     }
+
+    // The composition's target of the picture under an edit (Composition tab): the geometry as the page stores it (StoredOf),
+    // and the adjustments of the edit, through ImageEditPipeline.BuildTargetAsync. Null when the page gives no conversion.
+    private async Task<RgbaImage?> CompositionTargetAsync(RgbaImage picture, ImageEdit edit)
+    {
+        Func<CompositionGeometry, (int Width, int Height), Loomora.WinUI.Session.CompositionGeometry>? storedOf = StoredOf;
+        if (storedOf == null)
+            return null;
+        CompositionGeometry geometry = GeometryOf(edit);
+        (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, 0, geometry.Rotation);
+        return await ImageEditPipeline.BuildTargetAsync(picture, storedOf(geometry, (width, height)), CompositionAdjustmentsOf(edit));
+    }
+
+    // The adjustments of an edit, as the Adjustments value gives them.
+    private static StageAdjustments AdjustmentsOf(ImageEdit edit) =>
+        new StageAdjustments(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur,
+            edit.Threshold == null ? null : (int?)Math.Round(edit.Threshold.Value), edit.Grayscale, edit.Invert);
+
+    // The adjustments of an edit as the composition's target takes them. The invert mode is the page's: the target does not read it.
+    private static Loomora.WinUI.Session.CompositionAdjustments CompositionAdjustmentsOf(ImageEdit edit)
+    {
+        StageAdjustments a = AdjustmentsOf(edit);
+        return new Loomora.WinUI.Session.CompositionAdjustments(a.Brightness, a.Contrast, a.Gamma, a.Blur, a.Threshold,
+            a.Grayscale, a.Invert, "auto");
+    }
+
+    private static bool AllFinite(StageAdjustments a) =>
+        double.IsFinite(a.Brightness) && double.IsFinite(a.Contrast) && double.IsFinite(a.Gamma) && double.IsFinite(a.Blur);
 
     // A circular fit is saved as its bounding square: the side is the shorter side of the frame, centred on the frame.
     private static ImageEdit Squared(ImageEdit edit)
@@ -362,6 +463,11 @@ public sealed partial class JobStage : UserControl
         Centring = string.Empty,
     };
 
+    // Whether a change of the edit needs a new preview: a change of the processing, and on the Composition tab any change of
+    // the geometry, since the composition's picture is the crop (a move or a zoom changes it).
+    private bool NeedsPreview(ImageEdit next) =>
+        Processing(next) != Processing(_edit) || (_layoutMode && GeometryOf(next) != GeometryOf(_edit));
+
     // Decodes the picture of the input, then shows it with the current settings.
     private async void LoadPicture(ImageEditInput input)
     {
@@ -377,7 +483,9 @@ public sealed partial class JobStage : UserControl
         RefreshPreview();
     }
 
-    // Shows the picture processed with the current settings (ImageEditPipeline.PreviewAsync, on a worker thread).
+    // Shows the picture processed with the current settings. On the Composition tab it is the composition's target
+    // (CompositionTargetAsync), the picture that Compute nails and Compute path use; in the Compute path it is the job
+    // preview (ImageEditPipeline.PreviewAsync). Both run on a worker thread.
     private async void RefreshPreview()
     {
         if (_picture == null)
@@ -386,12 +494,24 @@ public sealed partial class JobStage : UserControl
         ImageEdit edit = _edit;
         try
         {
-            RgbaImage processed = await ImageEditPipeline.PreviewAsync(_picture.Image, edit, _support);
+            RgbaImage? processed = _layoutMode
+                ? await CompositionTargetAsync(_picture.Image, edit)
+                : await ImageEditPipeline.PreviewAsync(_picture.Image, edit, _support);
+            if (processed == null)
+                return;
             byte[] png = await Pictures.MakeThumbnailPngAsync(processed, ImageEditPipeline.PreviewMaxSide);
             if (version != _previewVersion)
                 return;
-            PreviewImage.Source = await ToBitmapAsync(png);
-            PreviewIcon.Visibility = Visibility.Collapsed;
+            BitmapImage bitmap = await ToBitmapAsync(png);
+            if (_layoutMode)
+            {
+                TargetImage.Source = bitmap;
+            }
+            else
+            {
+                PreviewImage.Source = bitmap;
+                PreviewIcon.Visibility = Visibility.Collapsed;
+            }
         }
         catch (PictureException e)
         {
@@ -430,6 +550,8 @@ public sealed partial class JobStage : UserControl
         PictureMove.Y = _edit.PanY;
         Canvas.SetLeft(Picture, cx - Picture.Width / 2);
         Canvas.SetTop(Picture, cy - Picture.Height / 2);
+        Picture.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
+        TargetImage.Visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
 
         double left;
         double top;
@@ -462,6 +584,11 @@ public sealed partial class JobStage : UserControl
         CropFrame.Height = height;
         Canvas.SetLeft(CropFrame, cx + left);
         Canvas.SetTop(CropFrame, cy + top);
+        // The composition picture fills the crop frame (LayoutMode).
+        TargetImage.Width = width;
+        TargetImage.Height = height;
+        Canvas.SetLeft(TargetImage, cx + left);
+        Canvas.SetTop(TargetImage, cy + top);
         RenderLayout();
     }
 
@@ -937,6 +1064,7 @@ public sealed partial class JobStage : UserControl
             // The edit goes back to its value at the press; the geometry it had during the drag is reported again.
             _edit = _dragEdit;
             Render();
+            RefreshPreview();
             GeometryChanged?.Invoke(this, EventArgs.Empty);
         }
         _drag = StageDrag.None;
@@ -1123,13 +1251,12 @@ public sealed partial class JobStage : UserControl
 
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
-        CompositionGeometry? before = _layoutMode ? GeometryOf(_edit) : null;
-        _edit = ImageEdit.None;
+        ImageEdit before = _edit;
+        _edit = StartEdit(ImageEdit.None);
         LoadControls(_edit);
         Render();
         RefreshPreview();
-        if (before != null && before != GeometryOf(_edit))
-            GeometryChanged?.Invoke(this, EventArgs.Empty);
+        RaiseLayoutChanges(before);
     }
 
     // Stores the adjustments of the job when the picture is stored in the project (ImageEditPipeline.StoreAdjustmentsAsync).

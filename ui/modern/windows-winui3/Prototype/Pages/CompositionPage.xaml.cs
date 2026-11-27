@@ -67,13 +67,15 @@ public sealed partial class CompositionPage : Page
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         SetRanges();
-        ShowAdjustments(Neutral);
+        StartAdjustments(null);
         ZoomSlider.Value = 100;
         Stage.LayoutMode = true;
         Stage.FitCheck = CheckPosition;
+        Stage.StoredOf = ToStored;
         Stage.MoveRefused += Stage_MoveRefused;
         Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
         Stage.GeometryChanged += Stage_GeometryChanged;
+        Stage.AdjustmentsChanged += Stage_AdjustmentsChanged;
         Loaded += (sender, e) =>
         {
             ProjectState.Changed -= ProjectState_Changed;
@@ -154,7 +156,7 @@ public sealed partial class CompositionPage : Page
             {
                 // A new project: the stage drops the layout of the old one, and the form starts empty.
                 NameBox.Text = string.Empty;
-                ShowAdjustments(Neutral);
+                StartAdjustments(null);
                 ClearLayout();
             }
             ShowCompositions();
@@ -227,7 +229,6 @@ public sealed partial class CompositionPage : Page
             FillLayouts(composition.Layout);
             ImageBox.SelectedItem = _images.FirstOrDefault(item => item.Id == composition.Image);
             NameBox.Text = composition.Name;
-            ShowAdjustments(composition.Adjustments);
             _offset = (composition.Offset.X, composition.Offset.Y);
             ShowOffset();
         });
@@ -287,14 +288,12 @@ public sealed partial class CompositionPage : Page
     {
         int ticket = ++_pictureTicket;
         ImageItem? image = ImageChosen;
-        if (image == null)
-        {
-            ShowGeometry();
-            return;
-        }
-        Stage.Start(null, ImageEdit.None, new ImageEditInput(null, Session, image.Id));
+        if (image != null)
+            Stage.Start(null, ImageEdit.None, new ImageEditInput(null, Session, image.Id));
         ShowGeometry();
-        if (stored == null)
+        // Start resets the stage's adjustments, so they are set after it (a reopened composition keeps its own).
+        StartAdjustments(stored?.Adjustments);
+        if (image == null || stored == null)
             return;
         (int Width, int Height)? canvas = await CanvasOfAsync(image.Id, stored.Geometry.Rotation);
         if (ticket != _pictureTicket || canvas == null)
