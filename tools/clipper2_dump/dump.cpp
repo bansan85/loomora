@@ -1,6 +1,6 @@
 // tools/clipper2_dump/dump.cpp
 //
-// Dumper of the Clipper2 acceptance corpus (specs/006-path-computation/contracts/
+// Dumper of the Clipper2 acceptance corpus (docs/implementation/specs/006-path-computation/contracts/
 // clipper2-port-acceptance.md, sections "Corpus case file" and "Dump format").
 // It reads one corpus case file, runs the operation of the case with the public Clipper2 API
 // and prints the dump on stdout. The dump has no input block.
