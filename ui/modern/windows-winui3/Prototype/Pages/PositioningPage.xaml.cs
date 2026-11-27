@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
@@ -13,8 +14,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 // The Nail positioning page (spec 004, T081): the nail template (a PDF file, or printed on a local printer) and the
 // nail files, bound to the open project through Session/PrintExport.cs and to the system through Services/Printing.cs.
 // The augmented reality group is unavailable in this version (T088): each of its controls is shown disabled with the
-// reason of the feature, and no control opens its view or the placement session window. The page holds no rule of the
-// project: the nail source, the refusals and the files come from the session.
+// reason of the feature, and no control opens its view or the placement session window. The nail layout chosen in the
+// overview (LayoutBox) is the layout the exports are made from; with none chosen, the layout of the first result is.
+// The page holds no rule of the project: the nail source, the refusals and the files come from the session.
 public sealed partial class PositioningPage : Page
 {
     // Index of "Local printer" in the output choice, and of "Drilling G-code" in the nail files: the only file that
@@ -43,7 +45,7 @@ public sealed partial class PositioningPage : Page
 
     private static ProjectSession Session => ProjectState.Session;
 
-    // The layout the template and the nail files are made from (null when none is on a 2D support).
+    // The layout the template and the nail files are made from (null when there is none).
     private NailSource? _source;
 
     // The printers of the system, as the Printer list shows them (an ItemsSource list has no Items to count).
@@ -133,7 +135,11 @@ public sealed partial class PositioningPage : Page
         _applying = true;
         try
         {
-            _source = NailExports.FirstTwoDimensional(Session);
+            // The layout list follows the project; the layout chosen on the page is the source when there is one.
+            FillLayouts();
+            _source = LayoutBox.SelectedItem is LayoutInfo layout
+                ? NailExports.ForLayout(Session, layout.Id)
+                : NailExports.FirstTwoDimensional(Session);
             string? exportReason = _busy ? BusyReason : NailExports.Reason(Session, _source);
 
             string? printReason = !Printing.PdfHandlerInstalled()
@@ -158,6 +164,26 @@ public sealed partial class PositioningPage : Page
         {
             _applying = false;
         }
+    }
+
+    private void LayoutBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => ApplyState();
+
+    // The 2D nail layouts of the project, as the Nail layouts page lists them (LayoutStore). The layout chosen stays chosen
+    // while the project still has it.
+    private void FillLayouts()
+    {
+        uint? keep = (LayoutBox.SelectedItem as LayoutInfo)?.Id;
+        IReadOnlyList<LayoutInfo> layouts = TwoDimensionalLayouts();
+        LayoutBox.ItemsSource = layouts;
+        LayoutBox.SelectedItem = layouts.FirstOrDefault(layout => layout.Id == keep);
+    }
+
+    private static IReadOnlyList<LayoutInfo> TwoDimensionalLayouts()
+    {
+        if (!Session.HasProject)
+            return Array.Empty<LayoutInfo>();
+        var store = new LayoutStore(Session);
+        return store.Layouts(store.Frames()).Where(layout => !layout.Is3D).ToList();
     }
 
     // Ctrl+P (ShellWindow): the same action as the Print button of the template view. It shows the template view with
