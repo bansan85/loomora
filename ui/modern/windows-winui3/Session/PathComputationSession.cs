@@ -14,6 +14,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Loomora.WinUI.Prototype;
 using Loomora.WinUI.Services;
 
 namespace Loomora.WinUI.Session;
@@ -90,6 +91,20 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // A job that has stopped (finished or stopped by the person) and can be saved or discarded.
     public bool IsDone => HasJob && !_running && (Phase == PhaseFinished || Phase == PhaseStopped);
 
+    // The request of a run or of its validation for a composition (spec 007, T055, FR-028): the compute_path object with the
+    // composition id only. The backend reads the support, the nail layout, the picture, the offset and the adjustments from the
+    // composition (contracts/c-api.md, path request), so frame, layout and image are not sent. Null when the object is unreadable.
+    public static string? CompositionRequest(string? requestJson, CompositionParams composition)
+    {
+        if (requestJson == null || composition.Id is not uint id || JsonNode.Parse(requestJson) is not JsonObject request)
+            return null;
+        request.Remove("frame");
+        request.Remove("layout");
+        request.Remove("image");
+        request["composition"] = id;
+        return request.ToJsonString();
+    }
+
     // The first refusal of loomora_path_validate for the request, the text the backend wrote ("field: rule", shown as it
     // is, spec 006 D-UI2), or null when the request is valid. Only the project is read: nothing is saved or started.
     internal static unsafe string? Validate(ProjectSession session, string requestJson)
@@ -107,9 +122,9 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         return text.Length > 0 ? text : ProjectSession.CodeText(rc);
     }
 
-    // Starts a job on the picture of the image `imageId` of the project, with the request JSON (the members of
-    // compute_path, data-model "Request"). Returns null when the run started, else the reason it did not.
-    public async Task<string?> StartAsync(ProjectSession session, string requestJson, uint imageId)
+    // Starts a job on the target of the composition (FR-028: its picture, with its geometry), with the request JSON of
+    // CompositionRequest. Returns null when the run started, else the reason it did not.
+    public async Task<string?> StartAsync(ProjectSession session, string requestJson, CompositionParams composition)
     {
         if (_running)
             return "A computation is already running.";
@@ -118,11 +133,15 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         if (Native.PathApiVersion() != 1 || Native.PathProgressSize != 48)
             return "The path computation library does not match this interface.";
 
-        RgbaImage? target = await LoadTargetAsync(session, imageId);
-        if (target == null)
-            return "image: no picture";
-
-        RgbaImage picture = target;
+        RgbaImage picture;
+        try
+        {
+            picture = await LoadTargetAsync(session, composition);
+        }
+        catch (PictureException error)
+        {
+            return error.Message;
+        }
         nint reader = session.ReaderHandle;
         ulong available = AvailableBytes;
         (int rc, nint job) = await Task.Run(() => CreateJob(reader, requestJson, picture, available));
@@ -134,7 +153,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         _stopRequested = false;
         _freeWhenDone = false;
         _ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        ReadUses(requestJson, imageId);
+        ReadUses(requestJson, composition);
         _running = true;
         Error = null;
         Phase = PhasePrepare;
@@ -207,27 +226,20 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         }
     }
 
-    // The items the run uses, read from its request (the support, the nail layout and the spools) and the target image.
-    private void ReadUses(string requestJson, uint image)
+    // The items the run uses: the support, the nail layout and the picture of its composition (the request names only the
+    // composition), and the spools of the request.
+    private void ReadUses(string requestJson, CompositionParams composition)
     {
         var spools = new List<uint>();
-        _frame = null;
-        _layout = null;
-        if (JsonNode.Parse(requestJson) is JsonObject request)
-        {
-            _frame = Member(request, "frame");
-            _layout = Member(request, "layout");
-            if (request["spools"] is JsonArray array)
-                foreach (JsonNode? spool in array)
-                    if (spool is JsonValue value && value.TryGetValue(out uint id))
-                        spools.Add(id);
-        }
-        _image = image;
+        if (JsonNode.Parse(requestJson) is JsonObject request && request["spools"] is JsonArray array)
+            foreach (JsonNode? spool in array)
+                if (spool is JsonValue value && value.TryGetValue(out uint id))
+                    spools.Add(id);
+        _frame = composition.Frame;
+        _layout = composition.Layout;
+        _image = composition.Image;
         _spools = spools.ToArray();
     }
-
-    private static uint? Member(JsonObject obj, string member) =>
-        obj[member] is JsonValue value && value.TryGetValue(out uint id) ? id : null;
 
     // Drops the job: a stopped or finished job at once, a running one after its last line (the worker frees it).
     public void Discard()
@@ -417,21 +429,15 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         return (rc, job);
     }
 
-    // The target of the image: the entry "target" of its item in the saved file, decoded to RGBA8 by the UI (research D11).
-    private static async Task<RgbaImage?> LoadTargetAsync(ProjectSession session, uint imageId)
+    // The target of a composition (FR-028): the picture of its image as the project saves it, with the mirror, the rotation and
+    // the crop of the composition (ImageEditPipeline.BuildTargetAsync). Its adjustments are not baked in: the backend applies
+    // those of the composition to the target (core/src/path/job.cpp), so they are applied once. Throws PictureException when
+    // the picture cannot be read.
+    private static async Task<RgbaImage> LoadTargetAsync(ProjectSession session, CompositionParams composition)
     {
-        nint reader = session.ReaderHandle;
-        byte[]? item = LayoutBackend.ReaderItem(reader, Native.KindImage, imageId);
-        if (item == null || !(JsonNode.Parse(Encoding.UTF8.GetString(item)) is JsonObject image))
-            return null;
-        string? entry = (image["target"] as JsonObject)?["entry"]?.GetValue<string>();
-        if (entry == null)
-            return null;
-        byte[]? bytes = ExtensionBackend.ReadEntry(reader, entry);
-        if (bytes == null)
-            return null;
-        DecodedPicture picture = await Pictures.DecodeAsync(bytes, "The image");
-        return picture.Image;
+        DecodedPicture source = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, session, composition.Image));
+        var noAdjustments = new CompositionAdjustments(0, 0, 1, 0, null, false, false, "auto");
+        return await ImageEditPipeline.BuildTargetAsync(source.Image, composition.Geometry, noAdjustments);
     }
 
     private static unsafe Native.LoomoraPathProgress ReadProgress(nint job)

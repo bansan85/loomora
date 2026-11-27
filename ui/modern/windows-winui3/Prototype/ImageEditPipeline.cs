@@ -68,8 +68,8 @@ internal static class ImageEditPipeline
     // The target pixels of a picture under an edit: the geometry, then the adjustments. The mirror and the rotation, then
     // the crop to the support (with the circle mask when the fit is circular), go through loomora_image_crop_rotate;
     // without a support the whole rotated picture is kept. The colour adjustments then go through loomora_image_adjust.
-    // The zoom and the pan of the stage are not in it. Compute nails and Compute path will use this builder for a
-    // composition (spec 007, D5); the import target (TargetAsync) and the luminance raster do not use it.
+    // The zoom and the pan of the stage are not in it. The composition overload below is the one of a composition (spec 007, D5);
+    // the import target (TargetAsync) does not use it.
     public static async Task<RgbaImage> BuildTargetAsync(RgbaImage picture, ImageEdit edit, SupportRow? support)
     {
         uint flags = FlipFlags(edit);
@@ -129,30 +129,19 @@ internal static class ImageEditPipeline
         return await ImageOperations.CropRotateAsync(source, flags, edit.Rotation, x, y, w, h);
     }
 
-    // The adjusted picture of an image of the project as 8-bit luminance, the raster of a nail placement (spec 005, research
-    // R3). It is the target of the image (the picture as imported: its mirror, rotation and crop are baked in) with the
-    // adjustments of its job (images.<id>.adjustments of compute.json), then its luminance: loomora_image_adjust with the
-    // grayscale flag writes red = green = blue = luma, so the red channel is the luminance. A picture over 4096 px a side is
-    // scaled down first. Null when the picture cannot be read (no target in the saved file, or not a readable picture): the
+    // The raster of a composition's nail placement as 8-bit luminance (spec 005, research R3; spec 007, T045). The picture is
+    // the composition's target, built by the shared builder (BuildTargetAsync with the composition's geometry and adjustments,
+    // the source of the image as its start: the same pixels the Composition tab shows), then its luminance: loomora_image_adjust
+    // with the grayscale flag writes red = green = blue = luma, so the red channel is the luminance. A picture over 4096 px a
+    // side is scaled down first. Null when the picture cannot be read (not in the saved file, or not a readable picture): the
     // backend then refuses the placement with "image", and the page holds no rule of its own.
-    public static async Task<PlacementPicture?> LuminanceAsync(ProjectSession session, uint id)
+    public static async Task<PlacementPicture?> LuminanceAsync(ProjectSession session,
+                                                               Loomora.WinUI.Session.CompositionParams composition)
     {
-        SessionResult ensured = await session.EnsureEditorAsync();
-        if (!ensured.Succeeded)
-            return null;
-        JsonObject? item = ImageItem(session.EditorHandle, id);
-        if (item == null)
-            return null;
-        string? entry = TextOf((item["target"] as JsonObject)?["entry"]);
-        byte[]? bytes = entry == null ? null : await session.ReadEntryAsync(entry);
-        if (bytes == null)
-            return null;
         try
         {
-            DecodedPicture decoded = await Pictures.DecodeAsync(bytes, Text(item, "name", "This picture"));
-            ImageEdit edit = JobAdjustments(session.ReadEntry(JobsEntry), id);
-            RgbaImage picture = await ImageOperations.AdjustAsync(decoded.Image, edit.Brightness, edit.Contrast, edit.Gamma,
-                edit.Blur, (int)Math.Round(edit.Threshold ?? 128), AdjustFlags(edit));
+            DecodedPicture source = await LoadSourceAsync(new ImageEditInput(null, session, composition.Image));
+            RgbaImage picture = await BuildTargetAsync(source.Image, composition.Geometry, composition.Adjustments);
             if (picture.Width > PlacementMaxSide || picture.Height > PlacementMaxSide)
                 picture = await Pictures.MakeThumbnailAsync(picture, PlacementMaxSide);
             RgbaImage luma = await ImageOperations.AdjustAsync(picture, 0, 0, 1, 0, 0, ImageOperations.Grayscale);
@@ -161,7 +150,7 @@ internal static class ImageEditPipeline
                 gray[i] = luma.Pixels[4 * i];
             return new PlacementPicture(gray, luma.Width, luma.Height);
         }
-        catch (Exception e) when (e is PictureException or System.Text.Json.JsonException)
+        catch (PictureException)
         {
             return null;
         }
@@ -285,30 +274,6 @@ internal static class ImageEditPipeline
         adjustments["invert"] = JsonValue.Create(edit.Invert);
         return root.ToJsonString();
     }
-
-    // The adjustments of a job for an image, read from images.<id>.adjustments of compute.json (the members MergeAdjustments
-    // writes). An absent member is the neutral value of its step; without an entry there is no adjustment.
-    private static ImageEdit JobAdjustments(byte[]? jobs, uint id)
-    {
-        if (jobs == null || !(JsonNode.Parse(Encoding.UTF8.GetString(jobs)) is JsonObject root))
-            return ImageEdit.None;
-        if (root["images"]?[id.ToString(CultureInfo.InvariantCulture)]?["adjustments"] is not JsonObject adjustments)
-            return ImageEdit.None;
-        return new ImageEdit(
-            Brightness: Number(adjustments, "brightness", 0),
-            Contrast: Number(adjustments, "contrast", 0),
-            Gamma: Number(adjustments, "gamma", 1),
-            Blur: Number(adjustments, "blur", 0),
-            Threshold: adjustments["threshold"] == null ? null : (double?)Number(adjustments, "threshold", 128),
-            Grayscale: Flag(adjustments, "grayscale"),
-            Invert: Flag(adjustments, "invert"));
-    }
-
-    private static double Number(JsonObject adjustments, string key, double fallback) =>
-        adjustments[key] is JsonValue value && value.TryGetValue(out double number) ? number : fallback;
-
-    private static bool Flag(JsonObject adjustments, string key) =>
-        adjustments[key] is JsonValue value && value.TryGetValue(out bool flag) && flag;
 
     // The compute.json text to change: the entry as the project holds it now (shared with every page that writes it), else
     // an empty one.

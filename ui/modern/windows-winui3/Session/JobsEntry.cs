@@ -475,6 +475,17 @@ internal static class JobsEntry
     public static string? InJobReasonFor(ProjectSession session, uint id) =>
         ComputeNailsComposition(session) == id || ComputePathComposition(session) == id ? InJobReason : null;
 
+    // The results that name a composition (FR-031): a result computed from it carries the snapshot of the composition, its
+    // "composition" member with the id (core/src/path/job.cpp). Read from the editor's items, so the staged results count too.
+    public static IReadOnlyList<ResultRecord> ResultsOfComposition(ProjectSession session, uint id)
+    {
+        var named = new List<ResultRecord>();
+        foreach (ResultRecord result in ResultItems.Read(session))
+            if (result.Raw["composition"] is JsonObject snapshot && Id(snapshot, "id") == id)
+                named.Add(result);
+        return named;
+    }
+
     // Renames a composition (FR-020): compositions.<id>.name takes `name`. The backend refuses an empty name and a
     // name another composition already has; its message passes through as the problem.
     public static async Task<(SessionResult Result, string? Problem)> RenameCompositionAsync(ProjectSession session,

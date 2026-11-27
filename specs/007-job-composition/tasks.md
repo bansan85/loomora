@@ -160,17 +160,17 @@
 - 6b `007-it6-computepath`: Files: `Prototype/Pages/ComputePage.xaml(.cs)`, `Session/PathComputationSession.cs`, `Session/ResultItems.cs`, `Session/ProjectSession.ResultExports.cs`.
 
 **Tasks (6a)**:
-- [ ] T044 Replace the image, support and layout selectors of Compute nails by one composition selector `computenails.composition-combo` with its summary (FR-022).
-- [ ] T045 Placement input built from the composition: target from the shared builder, grayscale raster at most 4096 px a side, outline, `composition_offset_mm` (FR-023).
-- [ ] T046 Refusal path: the refusal of `loomora_placement_validate` (field and message) shown; the layout keeps its previous nails; "Generate nails" disabled with its reason when the composition is incomplete (FR-024).
-- [ ] T047 Store the generated nails as the layout nails, in support-centred coordinates (D1), through `loomora_editor_replace_layout_nails`. The offset is never written into `nails.json`.
-- [ ] T049 Confirmation before nails used by results are replaced (FR-026), with `Session/DependentsDialog.cs`.
+- [x] T044 Replace the image, support and layout selectors of Compute nails by one composition selector `computenails.composition-combo` with its summary (FR-022).
+- [x] T045 Placement input built from the composition: target from the shared builder, grayscale raster at most 4096 px a side, outline, `composition_offset_mm` (FR-023).
+- [x] T046 Refusal path: the refusal of `loomora_placement_validate` (field and message) shown; the layout keeps its previous nails; "Generate nails" disabled with its reason when the composition is incomplete (FR-024).
+- [x] T047 Store the generated nails as the layout nails, in support-centred coordinates (D1), through `loomora_editor_replace_layout_nails`. The offset is never written into `nails.json`.
+- [x] T049 Confirmation before nails used by results are replaced (FR-026), with `Session/DependentsDialog.cs`.
 
 **Tasks (6b)**:
-- [ ] T054 In Compute path: remove the Edit image for this job button, the image, support and layout selectors; add the composition selector `compute.composition-combo`, its summary and the empty state with computing disabled (FR-027, FR-028).
-- [ ] T055 `PathComputationSession.cs`: the request carries the composition id only (FR-028).
-- [ ] T057 Edit or delete of a composition used by results asks for confirmation through `Session/DependentsDialog.cs` (FR-031); nothing deleted before "Delete results".
-- [ ] T058 [P] Check that `ResultItems.cs` and `ProjectSession.ResultExports.cs` read results that carry the snapshot member.
+- [x] T054 In Compute path: remove the Edit image for this job button, the image, support and layout selectors; add the composition selector `compute.composition-combo`, its summary and the empty state with computing disabled (FR-027, FR-028).
+- [x] T055 `PathComputationSession.cs`: the request carries the composition id only (FR-028).
+- [x] T057 Edit or delete of a composition used by results asks for confirmation through `Session/DependentsDialog.cs` (FR-031); nothing deleted before "Delete results".
+- [x] T058 [P] Check that `ResultItems.cs` and `ProjectSession.ResultExports.cs` read results that carry the snapshot member.
 
 **Gate**: WinUI build for the four configurations. Then merge into `master`.
 
@@ -226,4 +226,4 @@ The first usable increment is iterations 1 to 5: the Composition tab works end t
 
 - Total: 71 tasks, all accounted for in the 8 iterations.
 - Per iteration: 1: 7; 2: 7; 3: 11; 4: 10; 5: 16; 6: 9; 7: 5; 8: 6.
-- Done so far: iterations 1 to 5 closed (T001 to T012, T026, T027 to T029, T035, T036, T042, T043, T050 to T053, T059 and the T006 to T010 group). Remaining: iterations 6 to 8.
+- Done so far: iterations 1 to 6 closed (T001 to T012, T026, T027 to T029, T035, T036, T042, T043, T050 to T053, T059 and the T006 to T010 group). Remaining: iterations 7 to 8.

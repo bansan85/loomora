@@ -417,6 +417,15 @@ public sealed partial class CompositionPage : Page
         uint? id = _open != null && string.Equals(_open.Name, name, StringComparison.Ordinal) ? _open.Id : null;
         var composition = new CompositionParams(id, name, frame.Id, layout.Id, image.Id, new CompositionPoint(x, y),
             ToStored(stage, canvas.Value), CurrentAdjustments());
+        // FR-031: the results computed from this composition are listed first; nothing is deleted before "Delete results".
+        IReadOnlyList<ResultRecord> results = id is uint known
+            ? JobsEntry.ResultsOfComposition(Session, known)
+            : Array.Empty<ResultRecord>();
+        if (results.Count > 0 && !await ConfirmResultsAsync(results, "Save changes"))
+        {
+            ApplyState();
+            return;
+        }
         (SessionResult result, string? problem, uint? saved) = await JobsEntry.SaveCompositionAsync(Session, composition);
         if (!result.Succeeded || saved == null)
         {
@@ -424,7 +433,8 @@ public sealed partial class CompositionPage : Page
             ApplyState();
             return;
         }
-        _status = Saved;
+        string? failure = results.Count > 0 ? await RemoveResultsAsync(results) : null;
+        _status = failure ?? Saved;
         _open = composition with { Id = saved };
         await RefreshAsync();
     }
@@ -455,9 +465,20 @@ public sealed partial class CompositionPage : Page
     {
         if (_open == null || _open.Id is not uint id)
             return;
-        bool confirmed = await Notice.ConfirmAsync(XamlRoot, "Delete this composition?",
-            "Delete the composition \"" + _open.Name + "\". The support, the nail layout and the picture it uses stay in the project.",
-            "Delete composition");
+        // A composition a job names is refused before anything is asked (JobsEntry.InJobReason).
+        if (JobsEntry.InJobReasonFor(Session, id) is string inJob)
+        {
+            _status = inJob;
+            ApplyState();
+            return;
+        }
+        // The results computed from it are listed first (FR-031): "Delete results" deletes them with the composition.
+        IReadOnlyList<ResultRecord> results = JobsEntry.ResultsOfComposition(Session, id);
+        bool confirmed = results.Count > 0
+            ? await ConfirmResultsAsync(results, "Delete composition")
+            : await Notice.ConfirmAsync(XamlRoot, "Delete this composition?",
+                "Delete the composition \"" + _open.Name + "\". The support, the nail layout and the picture it uses stay in the project.",
+                "Delete composition");
         if (!confirmed)
             return;
         (SessionResult result, string? problem) = await JobsEntry.DeleteCompositionAsync(Session, id);
@@ -467,9 +488,38 @@ public sealed partial class CompositionPage : Page
             ApplyState();
             return;
         }
+        string? failure = results.Count > 0 ? await RemoveResultsAsync(results) : null;
         _open = null;
-        _status = Deleted;
+        _status = failure ?? Deleted;
         await RefreshAsync();
+    }
+
+    // The confirmation of the results a change of a composition takes with it (FR-031), through the dependents dialog, in the
+    // wording of contracts/ui-composition.md. Its answer "Delete results" is the confirmation; Cancel keeps everything.
+    private Task<bool> ConfirmResultsAsync(IReadOnlyList<ResultRecord> results, string title)
+    {
+        string description = "Deleting this composition deletes " + results.Count + (results.Count == 1 ? " result" : " results")
+            + " computed from it";
+        var items = results.Select(result => new DependentItem(Native.KindResult, result.Id, result.Name)).ToList();
+        return DependentsDialog.AskAsync(XamlRoot, description, items, title, description + ". Delete them?",
+            "Delete results", "Cancel");
+    }
+
+    // Removes the results the person confirmed, after the change of the composition (a refused change removes nothing). A result
+    // has no dependents. Returns the reason when the removal failed, null when it is done.
+    private async Task<string?> RemoveResultsAsync(IReadOnlyList<ResultRecord> results)
+    {
+        SessionResult removed = await Session.EditAsync(editor =>
+        {
+            foreach (ResultRecord result in results)
+            {
+                int rc = Native.EditorRemoveItem(editor, Native.KindResult, result.Id, 1);
+                if (rc != 0)
+                    return rc;
+            }
+            return 0;
+        });
+        return removed.Succeeded ? null : removed.Reason;
     }
 
     // ---- the state of the controls and the status line (T019 to T022, FR-042) ----
