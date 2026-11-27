@@ -5,6 +5,7 @@
 #include "loomora.h"
 #include "format/json/json_in.hpp"
 #include "format/json/json_out.hpp"
+#include "shape/shape.hpp"
 
 namespace loomora {
 namespace jobs {
@@ -565,6 +566,14 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
             object_at(it->value, path);
             number_in(required(it->value, "min_distance_mm", path), join(path, "min_distance_mm"), 0, 1000, true);
             number_in(required(it->value, "nail_diameter_mm", path), join(path, "nail_diameter_mm"), 0, 100, true);
+            // The zone and the number of nails the layout allows (optional; the same shape parameters as a frame).
+            if (const Value *max_nails = find(it->value, "max_nails"))
+                integer_in(*max_nails, join(path, "max_nails"), 1, 100000);
+            if (const Value *zone = find(it->value, "shape")) {
+                const std::string zone_path = join(path, "shape");
+                object_at(*zone, zone_path);
+                shape::resolve_zone(*zone, zone_path);
+            }
         }
     }
     if (const Value *images = find(doc, "images")) {

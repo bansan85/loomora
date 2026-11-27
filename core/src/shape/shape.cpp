@@ -482,6 +482,10 @@ std::vector<Point> resolve(const Spec &spec, const std::string &prefix) {
     return p;
 }
 
+std::vector<Point> resolve_zone(const Value &object, const std::string &prefix) {
+    return resolve(parse_spec(object, prefix), prefix);
+}
+
 ResolvedFrame resolve_frame(const FrameParams &frame) {
     ResolvedFrame out;
     out.outline = resolve(frame.outline);

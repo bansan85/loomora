@@ -310,6 +310,25 @@ internal static unsafe class SupportStore
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
+    // The shape of stored parameters (ShapeJson), with the polyline of a free silhouette; null when the text is not
+    // a shape of the panel.
+    internal static ShapeSpec? ShapeFromParamsJson(string json, out double[]? polyline)
+    {
+        polyline = null;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object || Text(document.RootElement, "shape") == null)
+                return null;
+            using JsonDocument wrapper = JsonDocument.Parse("{\"type\":\"polygon\",\"params\":" + json + "}");
+            return ReadShape(wrapper.RootElement, Array.Empty<double>(), 200, 200, out polyline);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static void WriteShape(Utf8JsonWriter writer, ShapeSpec spec, double[]? polyline)
     {
         ShapeDetails d = spec.Details;

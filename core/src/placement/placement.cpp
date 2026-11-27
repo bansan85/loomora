@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "loomora.h"
+#include "nails_io/nails_io.hpp"
 #include "placement/density.hpp"
 #include "placement/mesh.hpp"
 #include "placement/outline.hpp"
@@ -275,10 +276,25 @@ Result run_method(const Params &params, const Geometry &geometry, MethodFn metho
         return result; // no nails and no report: a cancelled run leaves no result
 
     result.nails = ctx.nails();
+    // The zone of the layout: a nail outside it is dropped, and says so when nothing else explains the shortfall.
+    bool dropped_outside_zone = false;
+    if (!params.zone.empty()) {
+        const nails_io::Frame zone = nails_io::Frame::from_polygon(params.zone);
+        std::vector<PlacedNail> kept;
+        kept.reserve(result.nails.size());
+        for (std::size_t i = 0; i < result.nails.size(); ++i) {
+            const PlacedNail &nail = result.nails[i];
+            if (zone.contains(static_cast<double>(nail.x_um) / 1000.0, static_cast<double>(nail.y_um) / 1000.0))
+                kept.push_back(nail);
+            else
+                dropped_outside_zone = true;
+        }
+        result.nails.swap(kept);
+    }
     Report &report = result.report;
     report.requested = params.count;
     report.placed = static_cast<std::uint32_t>(result.nails.size());
-    report.reason = reason;
+    report.reason = dropped_outside_zone && reason == kNone ? kOutsideZone : reason;
     report.has_spacing = params.placement == kMesh;
     report.spacing_um = ctx.spacing_um();
     report.zones = params.targets;
@@ -334,6 +350,8 @@ const char *reason_name(Reason reason) {
         return "no_detail";
     case kNoZone:
         return "no_zone";
+    case kOutsideZone:
+        return "outside_zone";
     }
     return "none";
 }

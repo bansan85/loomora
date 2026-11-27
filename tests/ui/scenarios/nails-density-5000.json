@@ -1,13 +1,13 @@
 {
   "name": "nails-density-5000",
-  "description": "Regression (spec 005): the density placement with the interior target and 5,000 nails completes and reports 5000 nails created. It failed with LOOMORA_ERR_INTERNAL before the whole-set read of NailSet.FromPlacement.",
+  "description": "Regression (spec 005): the density placement with the interior target and 5,000 nails completes and reports 5000 nails created in the layout (its Number of nails is set to 5000 on the Nail layouts page; the Compute nails page has no number of its own). It failed with LOOMORA_ERR_INTERNAL before the whole-set read of NailSet.FromPlacement.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed), as in disabled-features: frame Square 50, layout Circle 200, image Portrait",
     "the picture is the Portrait image of the Compute nails page (nails.image-combo, set and read back as in disabled-features); the picture steps 29 to 30 of disabled-features open the project and are not repeated here",
     "the density method and the density percent are not set: the page defaults are used, since the report gives no other value. Add their steps here if the failure needs them",
     "the interior target is set after the density placement is chosen: nails.interior-check is enabled only for the density and mesh placements (ComputeNailsPage.xaml.cs)",
-    "the status line is collapsed while a run runs and shows the outcome when it ends (ShowRunText). ScenarioRunner's expect polls the text for at most 2 s after it finds the control, so the 60 s wait is six wait steps of 10 s (the wait step is clamped to 10 s) before the expect",
-    "the message is ProjectSession.CodeText(-4): 'The operation failed (error -4).' The run gives no other reason for an internal error. nails.status-text has no accessible name of its own, so its text is the name the runner reads",
+    "the result text beside Generate nails (nails.run-result-text) is collapsed while a run runs and shows the outcome when it ends (ShowRunText). ScenarioRunner's expect polls the text for at most 2 s after it finds the control, so the 60 s wait is six wait steps of 10 s (the wait step is clamped to 10 s) before the expect",
+    "the message is ProjectSession.CodeText(-4): 'The operation failed (error -4).' The run gives no other reason for an internal error. nails.run-result-text has no accessible name of its own, so its text is the name the runner reads",
     "the project is not saved and the capture file is not checked here: the scenario only reproduces the failure and reads the message"
   ],
   "files": [
@@ -28,6 +28,28 @@
       "expect": "project.title-box",
       "value": "Living room",
       "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-layouts"
+    },
+    {
+      "set": "layouts.layout-list",
+      "value": "Circle 200"
+    },
+    {
+      "set": "layouts.nail-count-number",
+      "value": 5000
+    },
+    {
+      "expect": "layouts.nail-count-number",
+      "value": 5000
+    },
+    {
+      "invoke": "layouts.save-layout-button",
+      "timeout_ms": 10000
+    },
+    {
+      "wait": 1000
     },
     {
       "go": "shell.nav-compute-nails"
@@ -73,22 +95,6 @@
       "value": true
     },
     {
-      "set": "nails.nail-count-number",
-      "value": 5000
-    },
-    {
-      "expect": "nails.nail-count-number",
-      "value": 5000
-    },
-    {
-      "set": "nails.computed-nails-box",
-      "value": "Density 5000"
-    },
-    {
-      "expect": "nails.computed-nails-box",
-      "value": "Density 5000"
-    },
-    {
       "invoke": "nails.generate-nails-button",
       "timeout_ms": 10000
     },
@@ -111,13 +117,13 @@
       "wait": 10000
     },
     {
-      "expect": "nails.status-text",
-      "contains": "5000 nails created in \"Density 5000\".",
+      "expect": "nails.run-result-text",
+      "contains": "5000 nails created in \"Circle 200\".",
       "timeout_ms": 60000
     },
     {
-      "expect": "nails.status-text",
-      "contains": "5000 nails created in \"Density 5000\".",
+      "expect": "nails.run-result-text",
+      "contains": "5000 nails created in \"Circle 200\".",
       "timeout_ms": 60000
     }
   ]

@@ -71,6 +71,18 @@ LOOMORA_API int32_t loomora_nails_validate(const loomora_nail *nails, size_t cou
                                            const char *frame_json, double min_distance,
                                            loomora_report **report);
 
+/* Checks a list of nails against the limits a layout keeps in compute.json ("layouts.<id>.shape" and
+   "layouts.<id>.max_nails"). zone_json is the shape object of the layout (the parameters of
+   loomora_shape.h, without "exclusions"), NULL or "" for no zone; max_nails is the number of nails allowed,
+   0 for no maximum. The zone is resolved to its outline: a nail that is inside it, or within 0.01 mm of it, is
+   allowed. Returns 0, LOOMORA_ERR_INVALID_ITEM when a nail is outside the zone or the list is longer than
+   max_nails (or when zone_json is not a valid shape), LOOMORA_ERR_INVALID for NULL nails with count > 0.
+   *report (if not NULL) is set on success and on a refusal; free it with loomora_report_free. At most 100
+   issues of the zone are listed. Issues: item_id is the identifier of the nail; codes nails.outside_zone,
+   nails.too_many (item_id 0), nails.zone (zone_json refused; the message starts with the field name). */
+LOOMORA_API int32_t loomora_nails_check_limits(const loomora_nail *nails, size_t count, const char *zone_json,
+                                               uint32_t max_nails, loomora_report **report);
+
 /* Reading an imported list. */
 LOOMORA_API int64_t loomora_nail_list_count(const loomora_nail_list *list);
 /* Copies `count` nails from `first` into out (fewer at the end) and returns the number written, or

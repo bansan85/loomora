@@ -1,6 +1,6 @@
 {
   "name": "nails-report-texts",
-  "description": "T071 of spec 005 (tasks.md), the report texts of contracts/ui-generate-nails.md (section Running, step 5): after a run that places fewer nails than requested, the page shows 'M of N nails created: <reason text>.' with the reason text of the report. One run per reason that the page can produce is made, and the sentence shown in nails.status-text is checked. The two reasons the page cannot produce are listed in the assumptions, not faked.",
+  "description": "T071 of spec 005 (tasks.md), the report texts of contracts/ui-generate-nails.md (section Running, step 5): after a run that places fewer nails than requested, the page shows 'M of N nails created: <reason text>.' with the reason text of the report. One run per reason that the page can produce is made, and the sentence shown beside the button in nails.run-result-text is checked; the number of nails of each run is the Number of nails of the layout, set on the Nail layouts page before the run. The two reasons the page cannot produce are listed in the assumptions, not faked.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50 (500 mm square, no exclusion zone), layout Circle 200 on it, image Portrait (a photograph: it has edges and darkness)",
     "min_distance: an outline run asks 100,000 nails on the 2,000 mm outline of Square 50; a contour holds at most its length divided by the minimum distance, so fewer nails are placed, and outline.cpp gives kMinDistance. M is not fixed by the contract, so the check reads the sentence after it",
@@ -8,8 +8,8 @@
     "no_room: a density run with the interior zone asks 200 nails on Circle 200 whose minimum distance is set to 50 mm on the Nail layouts page and saved in the session (layouts.save-layout-button, not saved to the file): the frame then holds fewer nails than requested and the rejection method finds no room, which gives kNoRoom (density.cpp, placement.cpp). The count stays small on purpose: a density run with the interior fails with LOOMORA_ERR_INTERNAL ('The operation failed (error -4).') from 5,000 nails up on this fixture (measured with the same build; 200 and 1,000 nails place all their nails), so a density run of 100,000 nails is not used",
     "no_detail: not written. The reason is given when the picture is flat (its darkest and its lightest pixels are equal), at any density: a constant density field (density_field, T084 of spec 005). No fixture is flat, and the fixtures are not changed here",
     "no_zone: not written. The page cannot reach it: loomora_placement_validate refuses a placement with no target zone selected ('targets: at least one target zone must be selected'), so Generate nails is disabled and no run starts",
-    "the status line is collapsed while a run runs (ShowStatus), so an expect on nails.status-text fails at once rather than waiting: each run is followed by a wait before its check, and a check that reads the status line too early fails and shows what it read",
-    "each run creates a layout (the placed nails are kept, FR-015), so each run has its own computed name. The project is left dirty and not saved"
+    "the result text (nails.run-result-text) is collapsed while a run runs (ShowRunText), so an expect on it fails at once rather than waiting: each run is followed by a wait before its check, and a check that reads the text too early fails and shows what it read",
+    "each run that places nails replaces the nails of the layout Circle 200 and keeps its name; a run that places none (no_edge) leaves the layout as it is. The Number of nails of the layout is the count of the run: 100000 for the first run, 200 for the others. The project is left dirty and not saved"
   ],
   "files": [
     "refgen/basic.loomora"
@@ -20,6 +20,13 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
 
+    {"go": "shell.nav-layouts"},
+    {"set": "layouts.layout-list", "value": "Circle 200"},
+    {"set": "layouts.nail-count-number", "value": 100000},
+    {"expect": "layouts.nail-count-number", "value": 100000},
+    {"invoke": "layouts.save-layout-button", "timeout_ms": 10000},
+    {"wait": 1000},
+
     {"go": "shell.nav-compute-nails"},
     {"set": "nails.support-combo", "value": "Square 50"},
     {"expect": "nails.support-combo", "value": "Square 50"},
@@ -28,14 +35,20 @@
 
     {"set": "nails.placement-outline-radio", "value": true},
     {"expect": "nails.placement-outline-radio", "value": true},
-    {"set": "nails.nail-count-number", "value": 100000},
-    {"expect": "nails.nail-count-number", "value": 100000},
-    {"set": "nails.computed-nails-box", "value": "Report min distance"},
-    {"expect": "nails.computed-nails-box", "value": "Report min distance"},
     {"invoke": "nails.generate-nails-button", "timeout_ms": 10000},
     {"wait": 3000},
-    {"expect": "nails.status-text", "contains": "of 100000 nails created: some nails would have been closer than the minimum distance.", "timeout_ms": 60000},
+    {"expect": "nails.run-result-text", "contains": "of 100000 nails created: some nails would have been closer than the minimum distance.", "timeout_ms": 60000},
 
+    {"go": "shell.nav-layouts"},
+    {"set": "layouts.layout-list", "value": "Circle 200"},
+    {"set": "layouts.nail-count-number", "value": 200},
+    {"expect": "layouts.nail-count-number", "value": 200},
+    {"invoke": "layouts.save-layout-button", "timeout_ms": 10000},
+    {"wait": 1000},
+
+    {"go": "shell.nav-compute-nails"},
+    {"set": "nails.support-combo", "value": "Square 50"},
+    {"set": "nails.nail-layout-combo", "value": "Circle 200"},
     {"set": "nails.placement-edges-radio", "value": true},
     {"expect": "nails.placement-edges-radio", "value": true},
     {"set": "nails.image-combo", "value": "Portrait"},
@@ -46,13 +59,9 @@
     {"expect": "nails.high-threshold-number", "value": 255},
     {"set": "nails.low-threshold-number", "value": 255},
     {"expect": "nails.low-threshold-number", "value": 255},
-    {"set": "nails.nail-count-number", "value": 200},
-    {"expect": "nails.nail-count-number", "value": 200},
-    {"set": "nails.computed-nails-box", "value": "Report no edge"},
-    {"expect": "nails.computed-nails-box", "value": "Report no edge"},
     {"invoke": "nails.generate-nails-button", "timeout_ms": 10000},
     {"wait": 3000},
-    {"expect": "nails.status-text", "contains": "0 of 200 nails created: the picture has no edge in the chosen zones.", "timeout_ms": 60000},
+    {"expect": "nails.run-result-text", "contains": "0 of 200 nails created: the picture has no edge in the chosen zones.", "timeout_ms": 60000},
 
     {"go": "shell.nav-layouts"},
     {"set": "layouts.layout-list", "value": "Circle 200"},
@@ -73,12 +82,8 @@
     {"expect": "nails.density-number", "value": 60},
     {"set": "nails.interior-check", "value": true},
     {"expect": "nails.interior-check", "value": true},
-    {"set": "nails.nail-count-number", "value": 200},
-    {"expect": "nails.nail-count-number", "value": 200},
-    {"set": "nails.computed-nails-box", "value": "Report no room"},
-    {"expect": "nails.computed-nails-box", "value": "Report no room"},
     {"invoke": "nails.generate-nails-button", "timeout_ms": 10000},
     {"wait": 4000},
-    {"expect": "nails.status-text", "contains": "of 200 nails created: there is no room left at the minimum distance.", "timeout_ms": 60000}
+    {"expect": "nails.run-result-text", "contains": "of 200 nails created: there is no room left at the minimum distance.", "timeout_ms": 60000}
   ]
 }

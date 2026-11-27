@@ -39,9 +39,7 @@ public sealed partial class ComputeNailsPage : Page
     private static readonly string[] MeshMethods = { "adaptive_grid", "delaunay_triangulation" };
 
     // The nail count: a logarithmic scale from 5 to 100000 nails. The slider runs from 0 to 1000 on that scale.
-    private const double MinNails = 5;
-    private const double MaxNails = 100000;
-    private const double SliderMax = 1000;
+    private const int DefaultNailCount = 200;
 
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string MeshTargetsReason = "The mesh is an inner structure: Outer edge and Inner edges are off, and Interior is on.";
@@ -52,7 +50,6 @@ public sealed partial class ComputeNailsPage : Page
     private static ProjectSession Session => ProjectState.Session;
 
     // True while the slider and the field of the nail count set each other.
-    private bool _syncingCount;
 
     // True while the page sets its controls from the project, so that their events save nothing. It starts true: the
     // events raised while the XAML is parsed are not changes.
@@ -114,10 +111,6 @@ public sealed partial class ComputeNailsPage : Page
         PlacementRadios.SelectionChanged += PlacementRadios_SelectionChanged;
         UpdatePlacement();
 
-        // The field starts at 200 nails: the slider shows the same position.
-        _syncingCount = true;
-        NailCountSlider.Value = PositionOf(NailCountBox.Value);
-        _syncingCount = false;
         ApplyState();
     }
 
@@ -125,7 +118,6 @@ public sealed partial class ComputeNailsPage : Page
     {
         SupportBox, NailLayoutBox, PlacementRadios, ImageBox, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
         DensityMethodBox, DensityBox, MeshBox, GridSpacingBox, OuterCheck, InnerCheck, InteriorCheck,
-        NailCountSlider, NailCountBox, ComputedNailsBox,
     };
 
     private void ProjectState_Changed(object? sender, EventArgs e)
@@ -189,6 +181,49 @@ public sealed partial class ComputeNailsPage : Page
         }
         UpdatePlacement();
         ApplyState();
+        _ = ShowThumbnailsAsync();
+    }
+
+    // The large preview and the nails drawn in the thumbnails of the layouts of the chosen support, read off the UI thread
+    // after the lists are shown (the thumbnails of the pictures come with their rows).
+    private int _thumbnailTicket;
+
+    private async Task ShowThumbnailsAsync()
+    {
+        int ticket = ++_thumbnailTicket;
+        if (!Session.HasProject)
+        {
+            await UpdatePreviewAsync();
+            return;
+        }
+        await UpdatePreviewAsync();
+        var store = new LayoutStore(Session);
+        foreach (LayoutInfo layout in (NailLayoutBox.ItemsSource as IEnumerable<LayoutInfo>)?.ToList() ?? new List<LayoutInfo>())
+        {
+            FrameInfo? support = (SupportBox.SelectedItem as FrameInfo);
+            if (ticket != _thumbnailTicket || support == null || layout.NailCount == 0)
+                continue;
+            List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(store, Session, layout);
+            if (nails != null)
+                layout.Dots = LayoutDrawing.Dots(support, nails.Where((_, index) => index % Math.Max(1, nails.Count / 150) == 0), 32, 0.8);
+        }
+    }
+
+    // The large preview: the chosen picture, the chosen support and the nails of the chosen layout.
+    private int _previewTicket;
+
+    private async Task UpdatePreviewAsync()
+    {
+        int ticket = ++_previewTicket;
+        FrameInfo? support = SupportBox.SelectedItem as FrameInfo;
+        LayoutInfo? layout = NailLayoutBox.SelectedItem as LayoutInfo;
+        Microsoft.UI.Xaml.Media.ImageSource? picture = (ImageBox.SelectedItem as ImageItem)?.Thumbnail;
+        Preview.Show(picture, support, null);
+        if (support == null || layout == null || layout.NailCount == 0 || !Session.HasProject)
+            return;
+        List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(new LayoutStore(Session), Session, layout);
+        if (ticket == _previewTicket && nails != null)
+            Preview.Show(picture, support, nails);
     }
 
     // The layouts of the chosen support; the one with the id `keep` stays chosen when it is among them.
@@ -214,8 +249,6 @@ public sealed partial class ComputeNailsPage : Page
         OuterCheck.IsChecked = stored.Outer;
         InnerCheck.IsChecked = stored.Exclusions;
         InteriorCheck.IsChecked = stored.Interior;
-        ComputedNailsBox.Text = stored.ComputedName;
-        SetNailCount(stored.Count);
     }
 
     // The editing controls: disabled with the reason as help text while there is no project or the project is light
@@ -299,8 +332,6 @@ public sealed partial class ComputeNailsPage : Page
                 reasons.Add("Choose a support and a nail layout to save these parameters in the project.");
         }
         var lines = new List<string>();
-        if (_runText.Length > 0)
-            lines.Add(_runText);
         if (_saveText.Length > 0)
             lines.Add(_saveText);
         lines.AddRange(reasons);
@@ -340,6 +371,7 @@ public sealed partial class ComputeNailsPage : Page
         }
         ApplyState();
         Save();
+        _ = ShowThumbnailsAsync();
     }
 
     private void Layout_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -348,6 +380,7 @@ public sealed partial class ComputeNailsPage : Page
             return;
         ApplyState();
         Save();
+        _ = UpdatePreviewAsync();
     }
 
     private void Parameter_Changed(object sender, SelectionChangedEventArgs e)
@@ -362,12 +395,6 @@ public sealed partial class ComputeNailsPage : Page
 
     // The target zones are saved as they are ticked.
     private void Target_Click(object sender, RoutedEventArgs e)
-    {
-        ParameterChanged();
-    }
-
-    // The name of the computed nails is saved as it is typed; a name the backend refuses is shown, not saved.
-    private void ComputedName_TextChanged(object sender, TextChangedEventArgs e)
     {
         ParameterChanged();
     }
@@ -387,6 +414,7 @@ public sealed partial class ComputeNailsPage : Page
             return;
         ApplyState();
         Save();
+        _ = UpdatePreviewAsync();
     }
 
     // Shows the parameters of the chosen placement only. The interior is a target only for the placements that fill the
@@ -436,8 +464,15 @@ public sealed partial class ComputeNailsPage : Page
 
     // The parameters as the controls hold them now. The page holds no rule: the backend checks them (the save, and
     // loomora_placement_validate). The seed is drawn once, the first time it is needed.
+    // The nails of a run replace those of the chosen layout: its name is the computed name, and the number of nails it
+    // allows (its "Number of nails", set on the Nail layouts page) is the count. A layout that has no maximum asks for as
+    // many nails as it holds, or the default of 200 when it holds fewer than the least a run can place.
     private ComputeNailsParams CurrentParameters(uint frame, uint layout, uint? image)
     {
+        LayoutInfo? chosen = NailLayoutBox.SelectedItem as LayoutInfo;
+        string layoutName = chosen?.Name is string { Length: > 0 } named ? named : "Computed nails";
+        int max = new LayoutStore(Session).ParamsOf(layout).MaxNails;
+        int count = max > 0 ? max : chosen != null && chosen.NailCount >= 5 && chosen.NailCount <= 100000 ? (int)chosen.NailCount : DefaultNailCount;
         // The interior is a target only for the placements that fill the support; it is stored false otherwise.
         bool densityOrMesh = PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex;
         return new ComputeNailsParams(
@@ -450,9 +485,7 @@ public sealed partial class ComputeNailsPage : Page
             MeshMethods[Math.Clamp(MeshBox.SelectedIndex, 0, MeshMethods.Length - 1)],
             double.IsNaN(GridSpacingBox.Value) ? 10 : GridSpacingBox.Value,
             OuterCheck.IsChecked == true, InnerCheck.IsChecked == true, InteriorCheck.IsChecked == true && densityOrMesh,
-            ComputedNailsBox.Text,
-            double.IsNaN(NailCountBox.Value) ? 200 : ToBackendInt(NailCountBox.Value),
-            _seed ??= JobsEntry.NewSeed());
+            layoutName, count, _seed ??= JobsEntry.NewSeed());
     }
 
     private async void Save()
@@ -582,11 +615,32 @@ public sealed partial class ComputeNailsPage : Page
         PlacementPicture? picture = await PictureOfAsync(parameters);
         if (ticket != _checkTicket || _run != null)
             return;
-        (double width, double height) = PlacementGeometry.BoxOf(frame);
-        var request = new PlacementRequest(JobsEntry.PlacementJson(parameters, nailParams, hasPicture), width, height,
-                                           frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), picture);
+        PlacementRequest request = RequestOf(frame, parameters, nailParams,
+                                             JobsEntry.PlacementJson(parameters, nailParams, hasPicture), picture);
         PlacementAnswer answer = PlacementBackend.Validate(Session.EditorHandle, request);
         ShowCheck(answer.Passed, answer.Message, answer.Field);
+    }
+
+    // The geometry of a run. Evenly along the outline follows the contour of the shape of the nail layout (its zone), so the
+    // nails are on it; the placements that read the picture keep the outline of the support, which the picture is mapped to,
+    // and the backend drops the nails that fall outside the zone.
+    private static PlacementRequest RequestOf(FrameInfo frame, ComputeNailsParams parameters, LayoutParams nailParams,
+                                              string json, PlacementPicture? picture)
+    {
+        (double width, double height) = PlacementGeometry.BoxOf(frame);
+        double[] outline = frame.Outline;
+        IReadOnlyList<double[]> exclusions = PlacementGeometry.ExclusionsOf(frame.Json);
+        if (parameters.Placement == JobsEntry.PlacementOutline && nailParams.ZoneJson != null &&
+            SupportStore.ShapeFromParamsJson(nailParams.ZoneJson, out double[]? polyline) is ShapeSpec spec &&
+            SupportStore.Resolve(spec, polyline, out _) is double[] zone && zone.Length >= 6)
+        {
+            var box = SupportPoints.Bounds(zone);
+            outline = zone;
+            width = box.Width;
+            height = box.Height;
+            exclusions = Array.Empty<double[]>();
+        }
+        return new PlacementRequest(json, width, height, outline, exclusions, picture);
     }
 
     // The picture of a run: the adjusted picture of the chosen image as 8-bit luminance
@@ -632,7 +686,8 @@ public sealed partial class ComputeNailsPage : Page
     private Control? FieldControl(string field) => field switch
     {
         "frame" => SupportBox,
-        "layout" or "min_distance_mm" or "nail_diameter_mm" => NailLayoutBox,
+        "layout" or "min_distance_mm" or "nail_diameter_mm" or "max_nails" or "shape" => NailLayoutBox,
+        string zone when zone.StartsWith("shape.", StringComparison.Ordinal) => NailLayoutBox,
         "image" => ImageBox,
         "placement" => PlacementRadios,
         "edge.detector" => EdgeDetectorBox,
@@ -645,8 +700,7 @@ public sealed partial class ComputeNailsPage : Page
         "targets.outer" => OuterCheck,
         "targets.exclusions" => InnerCheck,
         "targets.interior" => InteriorCheck,
-        "count" => NailCountBox,
-        "computed_name" => ComputedNailsBox,
+        "count" or "computed_name" => NailLayoutBox,
         _ => null,
     };
 
@@ -692,15 +746,13 @@ public sealed partial class ComputeNailsPage : Page
             ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image?.Id);
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
             string json = JobsEntry.PlacementJson(parameters, nailParams, image != null);
-            (double width, double height) = PlacementGeometry.BoxOf(frame);
             PlacementPicture? picture = await PictureOfAsync(parameters);
-            var request = new PlacementRequest(json, width, height, frame.Outline,
-                                               PlacementGeometry.ExclusionsOf(frame.Json), picture);
+            PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture);
 
             PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, ShowRunProgress, source.Token);
             if (outcome.Succeeded)
             {
-                await CreateLayoutAsync(frame, parameters, nailParams, outcome);
+                await UpdateLayoutAsync(layout, parameters, nailParams, outcome);
             }
             else if (outcome.Code == Native.ErrCancelled)
             {
@@ -727,22 +779,33 @@ public sealed partial class ComputeNailsPage : Page
         }
     }
 
-    // Writes the nails the run computed as a new layout of the support, named computed_name; the editor writes the
-    // layouts entry of compute.json with the minimum distance and the nail diameter of the chosen layout (LayoutStore.SaveAsync).
-    // Then the report of the run is shown (FR-015).
-    private async Task CreateLayoutAsync(FrameInfo frame, ComputeNailsParams parameters, LayoutParams nailParams,
+    // Replaces the nails of the chosen layout with the nails the run computed (LayoutStore.SaveAsync): its parameters, its
+    // zone and its maximum are kept, and results computed from it ask first (the dependents dialog). Then the report of
+    // the run is shown (FR-015).
+    private async Task UpdateLayoutAsync(LayoutInfo layout, ComputeNailsParams parameters, LayoutParams nailParams,
                                          PlacementRunOutcome outcome)
     {
         using NailSet nails = outcome.Nails!;
-        SessionResult added = await new LayoutStore(Session).SaveAsync(XamlRoot, new LayoutEdit(null, frame.Id,
-            parameters.ComputedName, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm));
-        if (!added.Succeeded)
+        if (nails.Count == 0)
         {
-            ShowRunText((added.Reason + " " + added.Unchanged).Trim());
+            // A run that places nothing leaves the layout as it is: the report says why.
+            ShowRunText(outcome.Report!.Text(parameters.ComputedName));
             return;
         }
+        nails.MarkReplaced(layout.NailCount > 0);
+        SessionResult updated = await new LayoutStore(Session).SaveAsync(XamlRoot, new LayoutEdit(layout, layout.Frame,
+            layout.Name, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm, nailParams.MaxNails,
+            nailParams.ZoneJson));
+        if (!updated.Succeeded)
+        {
+            ShowRunText(updated.Cancelled ? "Cancelled. The nails of the layout were not changed."
+                                          : (updated.Reason + " " + updated.Unchanged).Trim());
+            return;
+        }
+        LayoutDrawing.Forget(layout.Id);
         ReloadLayouts();
         ShowRunText(outcome.Report!.Text(parameters.ComputedName));
+        _ = ShowThumbnailsAsync();
     }
 
     // The state of the page during a run: the button reads Stop, the progress shows, the editing controls are disabled.
@@ -771,11 +834,13 @@ public sealed partial class ComputeNailsPage : Page
                                total.ToString(CultureInfo.InvariantCulture) + " nails placed";
     }
 
-    // The outcome of the last run: the report, the stop text or the refusal. It is shown in the status text (nails.status-text).
+    // The outcome of the last run: the report, the stop text or the refusal. It is shown beside the Generate nails button
+    // (nails.run-result-text), where the person looked when pressing it.
     private void ShowRunText(string text)
     {
         _runText = text;
-        ShowStatus();
+        RunResultText.Text = text;
+        RunResultText.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // Reads the nail layouts of the project again, so that a layout the run created is listed. The chosen one is kept.
@@ -794,51 +859,5 @@ public sealed partial class ComputeNailsPage : Page
         {
             _loading = false;
         }
-    }
-
-    // ---- the number of nails (compute_nails.count, saved with the other parameters) ----
-
-    private void SetNailCount(double nails)
-    {
-        _syncingCount = true;
-        NailCountBox.Value = nails;
-        NailCountSlider.Value = PositionOf(NailCountBox.Value);
-        _syncingCount = false;
-    }
-
-    // The slider position for a number of nails: 0 at 5 nails, 1000 at 100000, logarithmic in between. Only a finite,
-    // positive number has a position on that scale; any other value (zero, negative, NaN, infinity) is placed at 0. The
-    // number of nails itself is never changed here: the backend refuses it.
-    private static double PositionOf(double nails)
-    {
-        if (!double.IsFinite(nails) || nails <= 0)
-            return 0;
-        return SliderMax * (Math.Log(nails) - Math.Log(MinNails)) / Math.Log(MaxNails / MinNails);
-    }
-
-    // The number of nails for a slider position.
-    private static double NailsAt(double position)
-    {
-        return MinNails * Math.Pow(MaxNails / MinNails, position / SliderMax);
-    }
-
-    private void NailCountSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_syncingCount || NailCountBox == null)
-            return;
-        _syncingCount = true;
-        NailCountBox.Value = Math.Round(NailsAt(e.NewValue));
-        _syncingCount = false;
-        ParameterChanged();
-    }
-
-    private void NailCountBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
-    {
-        if (_syncingCount || NailCountSlider == null || double.IsNaN(args.NewValue))
-            return;
-        _syncingCount = true;
-        NailCountSlider.Value = PositionOf(args.NewValue);
-        _syncingCount = false;
-        ParameterChanged();
     }
 }

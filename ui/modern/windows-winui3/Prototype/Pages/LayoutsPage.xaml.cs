@@ -30,9 +30,8 @@ public sealed partial class LayoutsPage : Page
     private const string NoFile = "No file chosen";
     private const string NoProjectReason = "No project is open. Open or create one on the Project page.";
     private const string NoSupportReason = "Add a support first: a layout belongs to a support.";
-    private const string ShapeDisabledHelp =
-        "The nail shape is used when nails are generated, which is not available in this version.";
-    private const string CountHelp = "The number of nails is the number of rows of the table. Add or remove nails to change it.";
+    private const string ZoneHelp = "The zone the nails of the layout must lie in. Generate nails keeps to it, and a nail outside it is refused.";
+    private const string CountHelp = "The most nails the layout allows; 0 for no limit.";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -50,6 +49,17 @@ public sealed partial class LayoutsPage : Page
     private Task _loading = Task.CompletedTask;
     private int _openToken;
 
+    // The polyline of a free silhouette zone, kept as stored (the panel has no way to draw one), and the guard of the
+    // two controls of the number of nails, which follow each other.
+    private double[]? _zonePolyline;
+    private bool _syncingMax;
+
+    // A new layout starts with its nails evenly along the contour of its zone (or of its support), as many as its
+    // number of nails. They follow the support, the zone and the number until the first edit of the table (_autoNails).
+    private const int DefaultNailCount = 200;
+    private bool _autoNails;
+    private int _fillTicket;
+
     private bool _populating;
     private bool _busy;
 
@@ -61,9 +71,9 @@ public sealed partial class LayoutsPage : Page
         InitializeComponent();
         Notice.WireAll(this);
 
-        // Maximum first: the minimum of 100 is above a slider's default maximum of 10.
         NailCountSlider.Maximum = 500;
-        NailCountSlider.Minimum = 100;
+        NailCountSlider.Minimum = 0;
+        NailShapePanel.SpecChanged += Zone_SpecChanged;
 
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
@@ -108,8 +118,10 @@ public sealed partial class LayoutsPage : Page
         _layouts = Session.HasProject ? _store.Layouts(_frames) : Array.Empty<LayoutInfo>();
 
         _populating = true;
-        LayoutList.ItemsSource = _layouts.Select(layout => new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)))).ToList();
+        List<LayoutListRow> rows = _layouts.Select(layout => new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)))).ToList();
+        LayoutList.ItemsSource = rows;
         _populating = false;
+        _ = ShowDotsAsync(rows);
 
         if (_editorOpen && (_editing != null && !_layouts.Any(layout => layout.Id == _editing.Id) || !Session.HasProject))
             ShowList();
@@ -149,11 +161,10 @@ public sealed partial class LayoutsPage : Page
         ReadOnly.Apply(SaveButton, Session);
         ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
 
-        // Never editable in this version: the count follows the rows, and the nail shape is not used yet. A light
-        // project gives the reason as their help text.
-        ReadOnly.Apply(NailCountSlider, Session, CountHelp, otherwiseEnabled: false);
-        ReadOnly.Apply(NailCountBox, Session, CountHelp, otherwiseEnabled: false);
-        ReadOnly.Apply(NailShapePanel, Session, ShapeDisabledHelp, otherwiseEnabled: false);
+        // The limits of the layout: its zone and the number of nails it allows.
+        ReadOnly.Apply(NailShapePanel, Session, ZoneHelp);
+        ReadOnly.Apply(NailCountSlider, Session, CountHelp);
+        ReadOnly.Apply(NailCountBox, Session, CountHelp);
 
         // The rows of the table carry the read-only state they were built with: the table is rebuilt when it changed.
         if (_nails != null && _rowsEditable == Session.IsReadOnly)
@@ -252,18 +263,20 @@ public sealed partial class LayoutsPage : Page
         // An existing layout shows the defaults until its parameters are read (off the UI thread, see LoadAsync).
         ShowParams(new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false));
         SaveButton.Content = layout == null ? "Add to project" : "Save";
-        ShowCount(layout?.NailCount ?? 0);
         NailTable.ItemsSource = null;
         NoNailsText.Visibility = Visibility.Collapsed;
         RedrawPreview();
         ShowEditor();
         ApplyState();
 
+        _autoNails = layout == null;
         if (layout == null)
         {
             _nails = NailSet.Empty();
             AttachNails(_nails);
             _loading = Task.CompletedTask;
+            ShowMax(DefaultNailCount);
+            _ = FillAlongContourAsync();
         }
         else
         {
@@ -275,6 +288,8 @@ public sealed partial class LayoutsPage : Page
     {
         NailDiameterBox.Value = shown.NailDiameterMm;
         MinDistanceBox.Text = shown.MinDistanceMm.ToString("R", CultureInfo.InvariantCulture);
+        ShowMax(shown.MaxNails);
+        ShowZone(shown.ZoneJson);
     }
 
     // The parameters (compute.json) and the nails of an existing layout, both read off the UI thread; the parameters
@@ -311,7 +326,6 @@ public sealed partial class LayoutsPage : Page
     {
         set.Edited += Nails_Edited;
         RebuildTable();
-        ShowCount(set.Count);
         RedrawPreview();
     }
 
@@ -338,7 +352,12 @@ public sealed partial class LayoutsPage : Page
         NoNailsText.Visibility = set.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void Nails_Edited(object? sender, EventArgs e) => RedrawPreview();
+    // A hand edit of the table ends the automatic nails: the draft is the person's from then on.
+    private void Nails_Edited(object? sender, EventArgs e)
+    {
+        _autoNails = false;
+        RedrawPreview();
+    }
 
     // Closes the editor and frees the draft (the nails are in unmanaged memory).
     private void CloseNails()
@@ -375,12 +394,122 @@ public sealed partial class LayoutsPage : Page
         EditorPanel.Visibility = Visibility.Visible;
     }
 
-    // The number of nails is the number of rows of the table: both controls only show it.
-    private void ShowCount(long count)
+    // The number of nails the layout allows (0: no maximum), on both controls.
+    private void ShowMax(int max)
     {
-        NailCountBox.Value = count;
-        NailCountSlider.Value = Math.Clamp(count, NailCountSlider.Minimum, NailCountSlider.Maximum);
+        _syncingMax = true;
+        NailCountBox.Value = max;
+        NailCountSlider.Value = Math.Clamp(max, NailCountSlider.Minimum, NailCountSlider.Maximum);
+        _syncingMax = false;
     }
+
+    private void NailCountSlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_syncingMax)
+            return;
+        _syncingMax = true;
+        NailCountBox.Value = e.NewValue;
+        _syncingMax = false;
+        _ = FillAlongContourAsync();
+    }
+
+    private void NailCountBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_syncingMax)
+            return;
+        _syncingMax = true;
+        NailCountSlider.Value = Math.Clamp(double.IsNaN(sender.Value) ? 0 : sender.Value, NailCountSlider.Minimum, NailCountSlider.Maximum);
+        _syncingMax = false;
+        _ = FillAlongContourAsync();
+    }
+
+    // The nails of a new layout, evenly along the contour of its zone, else of its support (the outline placement of the
+    // backend, the same as Generate nails). Asked again by each change of the support, the zone or the number of nails
+    // while the table has not been edited; a short delay keeps a dragged slider from running at every step. A change the
+    // backend refuses (a zone out of range, a minimum distance that is not a number) leaves the nails as they are.
+    private async Task FillAlongContourAsync()
+    {
+        if (!_autoNails || !_editorOpen || _editing != null || !Session.HasProject || Session.IsReadOnly)
+            return;
+        int ticket = ++_fillTicket;
+        await Task.Delay(250);
+        if (ticket != _fillTicket || !_autoNails || !_editorOpen || _editing != null)
+            return;
+        FrameInfo? frame = CurrentFrame();
+        int count = MaxNails();
+        if (frame == null || count < 5 || !TryNumber(MinDistanceBox.Text, out double minDistance) || double.IsNaN(NailDiameterBox.Value))
+            return;
+
+        double[] outline = frame.Outline;
+        (double width, double height) = PlacementGeometry.BoxOf(frame);
+        {
+            double[]? zone = SupportStore.Resolve(NailShapePanel.Spec, _zonePolyline, out _);
+            if (zone == null || zone.Length < 6)
+                return;
+            outline = zone;
+            width = Extent(zone, 0);
+            height = Extent(zone, 1);
+        }
+        var json = new System.Text.Json.Nodes.JsonObject
+        {
+            ["frame"] = frame.Id,
+            ["layout"] = 0,
+            ["placement"] = JobsEntry.PlacementOutline,
+            ["targets"] = new System.Text.Json.Nodes.JsonObject { ["outer"] = true, ["exclusions"] = false, ["interior"] = false },
+            ["computed_name"] = Guid.NewGuid().ToString("N"),
+            ["count"] = count,
+            ["seed"] = JobsEntry.NewSeed(),
+            ["min_distance_mm"] = minDistance,
+            ["nail_diameter_mm"] = NailDiameterBox.Value,
+        };
+        var request = new PlacementRequest(json.ToJsonString(), width, height, outline, Array.Empty<double[]>());
+        PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, null, System.Threading.CancellationToken.None);
+        if (!outcome.Succeeded)
+            return;
+        if (ticket != _fillTicket || !_autoNails || !_editorOpen || _editing != null)
+        {
+            outcome.Nails!.Dispose();
+            return;
+        }
+        if (_nails != null)
+            _nails.Edited -= Nails_Edited;
+        _nails?.Dispose();
+        _nails = outcome.Nails;
+        AttachNails(_nails!);
+    }
+
+    // The zone of the layout on the shape fields: the one stored with it, else the shape of its support.
+    private void ShowZone(string? zoneJson)
+    {
+        double[]? polyline = null;
+        ShapeSpec? spec = zoneJson == null ? null : SupportStore.ShapeFromParamsJson(zoneJson, out polyline);
+        if (spec == null && CurrentFrame() is FrameInfo frame && !frame.Is3D)
+        {
+            SupportItem? support = SupportStore.Read(Session).FirstOrDefault(item => item.Id == frame.Id);
+            spec = support?.Spec;
+            polyline = support?.Polyline;
+        }
+        _zonePolyline = polyline;
+        if (spec != null)
+            NailShapePanel.SetSpec(spec);
+        ApplyState();
+    }
+
+    private void Zone_SpecChanged(object? sender, EventArgs e) => _ = FillAlongContourAsync();
+
+    // Another support for a new layout: its zone starts as the shape of that support.
+    private void Frame_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        RedrawPreview();
+        if (_editorOpen && _editing == null)
+            ShowZone(null);
+        _ = FillAlongContourAsync();
+    }
+
+    // The number of nails allowed (0: no maximum) and the zone, as the page shows them, for the save.
+    private int MaxNails() => double.IsNaN(NailCountBox.Value) ? 0 : (int)Math.Clamp(NailCountBox.Value, 0, 100000);
+
+    private string? ZoneJson() => SupportStore.ShapeJson(NailShapePanel.Spec, _zonePolyline);
 
     private FrameInfo? CurrentFrame() => FrameBox.SelectedItem as FrameInfo;
 
@@ -399,7 +528,6 @@ public sealed partial class LayoutsPage : Page
         _nails.Add(_nails.NextId(), onOutline ? frame!.Outline[0] : 0, onOutline ? frame!.Outline[1] : 0, diameter,
                    onOutline ? 1u : 3u); // 1 boundary, 3 interior (loomora_nail.kind)
         RebuildTable();
-        ShowCount(_nails.Count);
     }
 
     private void RemoveNail_Click(object sender, RoutedEventArgs e)
@@ -409,7 +537,6 @@ public sealed partial class LayoutsPage : Page
         if (_nails.Remove(row))
         {
             RebuildTable();
-            ShowCount(_nails.Count);
         }
     }
 
@@ -448,7 +575,8 @@ public sealed partial class LayoutsPage : Page
                 return;
             }
             string name = _editing == null && string.IsNullOrWhiteSpace(NameBox.Text) ? NewLayoutName : NameBox.Text;
-            var edit = new LayoutEdit(_editing, _editing?.Frame ?? frame!.Id, name, _nails, minDistance, diameter);
+            var edit = new LayoutEdit(_editing, _editing?.Frame ?? frame!.Id, name, _nails, minDistance, diameter,
+                                      MaxNails(), ZoneJson());
             SessionResult result = await _store.SaveAsync(XamlRoot, edit);
             if (result.Cancelled)
                 return;
@@ -459,6 +587,7 @@ public sealed partial class LayoutsPage : Page
                 Reload();
                 return;
             }
+            LayoutDrawing.Forget(_editing?.Id ?? _store.LastAddedId);
         }
         finally
         {
@@ -729,25 +858,37 @@ public sealed partial class LayoutsPage : Page
         return points;
     }
 
-    // The thumbnail of a layout in the list: the outline of its support in 48 px.
-    private static Geometry? Thumbnail(FrameInfo? frame)
+    // The nails of each layout of the list drawn in its thumbnail (at most ThumbnailDots, evenly spread), read off the UI
+    // thread one layout after the other.
+    private const int ThumbnailDots = 150;
+    private int _dotsTicket;
+
+    private async Task ShowDotsAsync(List<LayoutListRow> rows)
     {
-        if (frame == null)
-            return null;
-        double scale = Fit(frame, ThumbnailSize - 4);
-        PointCollection points = OutlinePoints(frame, scale, ThumbnailSize / 2);
-        if (points.Count < 3)
-            return null;
-        PathFigure figure = new PathFigure { StartPoint = points[0], IsClosed = true, IsFilled = true };
-        for (int i = 1; i < points.Count; i++)
-            figure.Segments.Add(new LineSegment { Point = points[i] });
-        return new PathGeometry { Figures = new PathFigureCollection { figure } };
+        int ticket = ++_dotsTicket;
+        foreach (LayoutListRow row in rows)
+        {
+            if (ticket != _dotsTicket)
+                return;
+            LayoutInfo layout = row.Info;
+            FrameInfo? frame = _frames.Find(layout.Frame);
+            if (layout.Is3D || frame == null || layout.NailCount == 0)
+                continue;
+            List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(_store, Session, layout);
+            if (nails == null || ticket != _dotsTicket)
+                continue;
+            int stride = Math.Max(1, (nails.Count + ThumbnailDots - 1) / ThumbnailDots);
+            row.Dots = LayoutDrawing.Dots(frame, nails.Where((_, index) => index % stride == 0), ThumbnailSize, 1);
+        }
     }
+
+    // The thumbnail of a layout in the list: the outline of its support in 48 px, not filled.
+    private static Geometry? Thumbnail(FrameInfo? frame) => frame == null ? null : LayoutDrawing.Outline(frame, ThumbnailSize);
 }
 
 // A layout as the list shows it: its name, "3D, planned" for a layout of a 3D support (nothing for the others), and
 // the outline of its support. ToString is the name, which is what assistive technology reads for the row.
-internal sealed class LayoutListRow
+internal sealed class LayoutListRow : System.ComponentModel.INotifyPropertyChanged
 {
     internal LayoutListRow(LayoutInfo info, Geometry? thumbnail)
     {
@@ -762,6 +903,21 @@ internal sealed class LayoutListRow
     public string Summary => Info.Is3D ? "3D, planned" : string.Empty;
 
     public Geometry? Thumbnail { get; }
+
+    private Geometry? dots;
+
+    // The nails of the layout drawn on the outline, set when they are read.
+    public Geometry? Dots
+    {
+        get => dots;
+        set
+        {
+            dots = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Dots)));
+        }
+    }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
     public override string ToString() => Name;
 }

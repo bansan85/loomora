@@ -177,7 +177,7 @@ def part_layouts(values):
         if not item["read_back"]:
             continue
         steps += [{"set": lay["list"], "value": item["name"]}, {"expect": lay["name-box"], "value": item["name"]},
-                  {"expect": lay["nail-count"], "value": item["nail_count"]},
+                  {"expect": lay["nail-count"], "contains": "%d nails in the" % item["nail_count"], "timeout_ms": 10000},
                   {"expect": lay["frame-combo"], "value": item["frame"]},
                   {"invoke": "layouts.back-to-the-nail-layouts-button"}]
     steps += [{"expect_file": MATRIX, "check": "matrix:layouts", "case": "matrix"},

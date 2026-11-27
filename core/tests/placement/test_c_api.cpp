@@ -431,6 +431,7 @@ TEST_CASE("placement run: a name used by a layout of the frame is refused before
     Fixture f;
     const std::string before = layouts_text(f.editor);
     Spec s = spec_for(f, "outline");
+    s.layout = f.layout + 1; // not the layout that has the name
     s.name = "Circle 200"; // the layout of the frame
     Probe probe = {0, 0, 0};
     const Outcome o = run_call(f.editor, call_of(s), &probe);
@@ -439,6 +440,16 @@ TEST_CASE("placement run: a name used by a layout of the frame is refused before
     REQUIRE(o.handle == NULL);
     REQUIRE(probe.calls == 0);
     REQUIRE(layouts_text(f.editor) == before);
+}
+
+TEST_CASE("placement run: the name of the chosen layout itself is accepted", "[placement][c_api]") {
+    Fixture f;
+    Spec s = spec_for(f, "outline");
+    s.name = "Circle 200"; // the chosen layout, whose nails the run replaces
+    const Outcome o = run_call(f.editor, call_of(s), NULL);
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+    loomora_placement_free(o.handle);
 }
 
 TEST_CASE("placement run: a name used by a layout of another frame is accepted", "[placement][c_api]") {
@@ -683,6 +694,62 @@ TEST_CASE("placement run: the outline gives count, read and reason none, and the
     loomora_placement_free(o.handle);
 }
 
+namespace {
+
+// The params of the outline call with extra members of the layout (its zone and its maximum) added at the end.
+Call call_with_limits(const Fixture &f, const std::string &extra) {
+    Call c = call_of(spec_for(f, "outline"));
+    const size_t end = c.json.rfind('}');
+    REQUIRE(end != std::string::npos);
+    c.json = c.json.substr(0, end) + "," + extra + "}";
+    return c;
+}
+
+} // namespace
+
+TEST_CASE("placement run: the zone of the layout drops the nails outside it and says outside_zone",
+          "[placement][c_api]") {
+    Fixture f;
+    // A zone that holds the whole 200 mm square: nothing is dropped.
+    Outcome o = run_call(f.editor,
+                         call_with_limits(f, "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":300,\"height_mm\":300}"),
+                         NULL);
+    REQUIRE(o.rc == 0);
+    CHECK(loomora_placement_count(o.handle) == 100);
+    expect_report(o.handle, 100);
+    loomora_placement_free(o.handle);
+
+    // A zone that holds the left and right sides over 100 mm of height: the nails outside it are dropped.
+    o = run_call(f.editor,
+                 call_with_limits(f, "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}"),
+                 NULL);
+    REQUIRE(o.rc == 0);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    CHECK(nails.size() > 0u);
+    CHECK(nails.size() < 100u);
+    for (size_t k = 0; k < nails.size(); ++k)
+        CHECK(std::fabs(nails[k].y) <= 50.011);
+    rapidjson::Document doc;
+    doc.Parse(report_text(o.handle).c_str());
+    REQUIRE_FALSE(doc.HasParseError());
+    CHECK(std::string(doc["reason"].GetString()) == "outside_zone");
+    CHECK(doc["placed"].GetUint() == nails.size());
+    loomora_placement_free(o.handle);
+}
+
+TEST_CASE("placement run: a count above the maximum of the layout is refused with field count",
+          "[placement][c_api]") {
+    Fixture f;
+    Outcome o = run_call(f.editor, call_with_limits(f, "\"max_nails\":99"), NULL);
+    CHECK(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(o.field == "count");
+    CHECK(o.handle == NULL);
+    o = run_call(f.editor, call_with_limits(f, "\"max_nails\":100"), NULL);
+    REQUIRE(o.rc == 0);
+    CHECK(loomora_placement_count(o.handle) == 100);
+    loomora_placement_free(o.handle);
+}
+
 TEST_CASE("placement read: count, read and report of a handle with nails", "[placement][c_api]") {
     loomora_placement *h = new_placement_handle(line_result(), 2.0);
     REQUIRE(loomora_placement_count(h) == static_cast<int64_t>(kLineNails));
@@ -778,9 +845,14 @@ TEST_CASE("check: an empty name and a name used by a layout are refused with com
     REQUIRE(field == "computed_name");
 
     Spec taken = spec_for(f, "outline");
+    taken.layout = f.layout + 1; // not the layout that has the name
     taken.name = "Circle 200";
     REQUIRE(check_call(f.editor, render(taken), 0, field, message) == LOOMORA_ERR_INVALID_ITEM);
     REQUIRE(field == "computed_name");
+
+    // The chosen layout may keep its own name: its nails are replaced.
+    taken.layout = f.layout;
+    REQUIRE(check_call(f.editor, render(taken), 0, field, message) == 0);
 }
 
 TEST_CASE("check: min_distance_mm 0 is refused with min_distance_mm", "[placement][c_api][check]") {
@@ -1049,6 +1121,7 @@ TEST_CASE("validate: a name used by a layout is refused as computed_name, editor
     Fixture f;
     const std::string before = layouts_text(f.editor);
     Spec taken = spec_for(f, "outline");
+    taken.layout = f.layout + 1; // not the layout that has the name
     taken.name = "Circle 200";
     const Validation v = validate_call(f.editor, call_of(taken));
     REQUIRE(v.rc == LOOMORA_ERR_INVALID_ITEM);

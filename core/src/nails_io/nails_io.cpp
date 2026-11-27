@@ -382,6 +382,26 @@ Frame Frame::parse(const char *json, std::size_t len) {
     return frame;
 }
 
+Frame Frame::from_polygon(const std::vector<std::pair<double, double> > &points) {
+    Frame frame;
+    frame.polygon_.reserve(points.size());
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        Point q;
+        q.x = points[i].first;
+        q.y = points[i].second;
+        frame.polygon_.push_back(q);
+        if (i == 0 || q.x < frame.min_x_)
+            frame.min_x_ = q.x;
+        if (i == 0 || q.x > frame.max_x_)
+            frame.max_x_ = q.x;
+        if (i == 0 || q.y < frame.min_y_)
+            frame.min_y_ = q.y;
+        if (i == 0 || q.y > frame.max_y_)
+            frame.max_y_ = q.y;
+    }
+    return frame;
+}
+
 bool Frame::contains(double x, double y) const {
     if (polygon_.empty())
         return true;
@@ -534,6 +554,25 @@ bool cell_of(double v, double size, long long &cell) {
 }
 
 } // namespace
+
+void check_layout_limits(const std::vector<Nail> &nails, const Frame *zone, std::uint32_t max_nails,
+                         format::Report &report) {
+    if (max_nails != 0 && nails.size() > max_nails)
+        report.add(kError, "nails.too_many", std::string(),
+                   "the layout has " + show(static_cast<std::uint64_t>(nails.size())) + " nails, and at most " +
+                       show(static_cast<std::uint64_t>(max_nails)) + " are allowed",
+                   kItemNone, 0);
+    if (zone == nullptr)
+        return;
+    Lister errors(report, kError, "nails.too_many_errors", kMaxErrors, "errors");
+    for (std::size_t i = 0; i < nails.size() && !errors.full(); ++i) {
+        const Nail &n = nails[i];
+        if (finite(n.x) && finite(n.y) && !zone->contains(n.x, n.y))
+            errors.add("nails.outside_zone", n.id,
+                       "the nail " + show(static_cast<std::uint64_t>(n.id)) + " at (" + show(n.x) + ", " + show(n.y) +
+                           ") is outside the zone of the layout");
+    }
+}
 
 void validate_nails(const std::vector<Nail> &nails, const Frame *frame, double min_distance, format::Report &report) {
     Lister errors(report, kError, "nails.too_many_errors", kMaxErrors, "errors");

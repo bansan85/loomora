@@ -40,11 +40,14 @@ internal sealed class FrameInfo
     public double[] Outline { get; }
     public string Json { get; }
 
+    // The outline of the support in a 32 px square, for a list or a combo box (not filled).
+    public Microsoft.UI.Xaml.Media.Geometry? Thumbnail => Prototype.LayoutDrawing.Outline(this, 32);
+
     public override string ToString() => Name;
 }
 
 // A nail layout of the project. Is3D is true when its support is a 3D frame (listed read-only, "3D, planned").
-internal sealed class LayoutInfo
+internal sealed class LayoutInfo : System.ComponentModel.INotifyPropertyChanged
 {
     internal LayoutInfo(uint id, string name, uint frame, bool is3D, long nailCount, string json)
     {
@@ -63,17 +66,37 @@ internal sealed class LayoutInfo
     public long NailCount { get; }
     public string Json { get; }
 
+    // The outline of its support and its nails in a 32 px square, for a combo box: the nails are set when they are read.
+    public Microsoft.UI.Xaml.Media.Geometry? Thumbnail { get; init; }
+
+    private Microsoft.UI.Xaml.Media.Geometry? dots;
+
+    public Microsoft.UI.Xaml.Media.Geometry? Dots
+    {
+        get => dots;
+        set
+        {
+            dots = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Dots)));
+        }
+    }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
     // The name, which is what a list or a combo box reads for the layout.
     public override string ToString() => Name;
 }
 
 // The parameters of a layout in compute.json ("layouts"), in mm. Stored is false when the project has no entry for it
 // (the defaults are shown).
-internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm, bool Stored);
+// MaxNails is the number of nails the layout allows (0: no maximum) and ZoneJson the shape parameters of the zone the
+// nails must lie in (null: no zone), both optional members of the entry.
+internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm, bool Stored, int MaxNails = 0,
+                                    string? ZoneJson = null);
 
 // What the page asks to save: Existing is null for a layout that is not in the project yet.
 internal sealed record LayoutEdit(LayoutInfo? Existing, uint FrameId, string Name, NailSet Nails, double MinDistanceMm,
-                                  double NailDiameterMm);
+                                  double NailDiameterMm, int MaxNails = 0, string? ZoneJson = null);
 
 // The result of reading a nail table: the nails (null on a refusal), the issues of the backend (errors with their
 // line, then warnings) and, on a refusal, the reason in one sentence.
@@ -165,7 +188,10 @@ internal sealed class LayoutStore
                 uint frame = root.TryGetProperty("frame", out JsonElement f) && f.TryGetUInt32(out uint value) ? value : 0;
                 long count = root.TryGetProperty("nail_count", out JsonElement c) && c.TryGetInt64(out long total) ? total : 0;
                 FrameInfo? support = frames.Find(frame);
-                layouts.Add(new LayoutInfo(id, name, frame, support == null || support.Is3D, count, json));
+                layouts.Add(new LayoutInfo(id, name, frame, support == null || support.Is3D, count, json)
+                {
+                    Thumbnail = support == null ? null : Prototype.LayoutDrawing.Outline(support, 32),
+                });
             }
             catch (JsonException)
             {
@@ -187,6 +213,8 @@ internal sealed class LayoutStore
         double min = DefaultMinDistanceMm;
         double diameter = DefaultNailDiameterMm;
         bool stored = false;
+        int maxNails = 0;
+        string? zone = null;
         if (bytes != null)
         {
             try
@@ -208,6 +236,10 @@ internal sealed class LayoutStore
                         diameter = dm;
                         stored = true;
                     }
+                    if (entry.TryGetProperty("max_nails", out JsonElement mx) && mx.TryGetInt32(out int max))
+                        maxNails = max;
+                    if (entry.TryGetProperty("shape", out JsonElement sh) && sh.ValueKind == JsonValueKind.Object)
+                        zone = sh.GetRawText();
                 }
             }
             catch (JsonException)
@@ -215,7 +247,7 @@ internal sealed class LayoutStore
                 // an unreadable entry shows the defaults
             }
         }
-        return new LayoutParams(min, diameter, stored);
+        return new LayoutParams(min, diameter, stored, maxNails, zone);
     }
 
     // The nails of a layout as a private copy to edit, or null when they cannot be read. A layout this session
@@ -245,6 +277,13 @@ internal sealed class LayoutStore
         if (!ensured.Succeeded)
             return ensured;
         CheckGeneration();
+        // The nails against the zone and the maximum of the layout, by the backend, before anything is staged. The maximum is
+        // the number a computation places and what the table may grow to: lowering it below the nails a layout already holds
+        // is allowed (the next computation replaces them), adding nails beyond it is not.
+        bool grows = edit.Existing == null || edit.Nails.Count > edit.Existing.NailCount;
+        string? outside = ImportBackend.CheckLimits(edit.Nails, edit.ZoneJson, grows ? edit.MaxNails : 0);
+        if (outside != null)
+            return SessionResult.Fail(Native.ErrInvalidItem, outside, Untouched);
         return edit.Existing == null ? await AddAsync(edit) : await SaveExistingAsync(root, edit, edit.Existing);
     }
 
@@ -265,7 +304,7 @@ internal sealed class LayoutStore
         // The parameters and the labels are checked against the layout that now exists; a refusal removes it again.
         SessionResult? refused = null;
         JobsCheck? check = null;
-        string? jobs = BuildJobs(id, edit.MinDistanceMm, edit.NailDiameterMm, out string jobsProblem);
+        string? jobs = BuildJobs(id, edit, out string jobsProblem);
         if (jobs == null)
         {
             refused = SessionResult.Fail(Native.ErrInvalidItem, jobsProblem, string.Empty);
@@ -299,11 +338,12 @@ internal sealed class LayoutStore
     {
         // 1. The parameters: checked first, nothing is staged yet.
         LayoutParams current = ParamsOf(existing.Id);
-        bool paramsChanged = edit.MinDistanceMm != current.MinDistanceMm || edit.NailDiameterMm != current.NailDiameterMm;
+        bool paramsChanged = edit.MinDistanceMm != current.MinDistanceMm || edit.NailDiameterMm != current.NailDiameterMm ||
+                             edit.MaxNails != current.MaxNails || !SameZone(edit.ZoneJson, current.ZoneJson);
         byte[]? normalisedJobs = null;
         if (paramsChanged)
         {
-            string? jobs = BuildJobs(existing.Id, edit.MinDistanceMm, edit.NailDiameterMm, out string problem);
+            string? jobs = BuildJobs(existing.Id, edit, out string problem);
             if (jobs == null)
                 return SessionResult.Fail(Native.ErrInvalidItem, problem, Untouched);
             JobsCheck check = await session.CheckJobsAsync(jobs);
@@ -455,8 +495,10 @@ internal sealed class LayoutStore
 
     // The compute.json text with the parameters of the layout set; null (and the reason) when the current text cannot
     // be read, which is never overwritten.
-    private string? BuildJobs(uint layout, double minDistance, double diameter, out string problem)
+    private string? BuildJobs(uint layout, LayoutEdit edit, out string problem)
     {
+        double minDistance = edit.MinDistanceMm;
+        double diameter = edit.NailDiameterMm;
         problem = string.Empty;
         if (!double.IsFinite(minDistance))
         {
@@ -492,8 +534,31 @@ internal sealed class LayoutStore
         JsonObject entry = layouts[key] as JsonObject ?? new JsonObject();
         entry["min_distance_mm"] = minDistance;
         entry["nail_diameter_mm"] = diameter;
+        if (edit.MaxNails > 0)
+            entry["max_nails"] = edit.MaxNails;
+        else
+            entry.Remove("max_nails");
+        if (edit.ZoneJson != null && JsonNode.Parse(edit.ZoneJson) is JsonObject zone)
+            entry["shape"] = zone;
+        else
+            entry.Remove("shape");
         layouts[key] = entry;
         return root.ToJsonString();
+    }
+
+    // Whether two zones are the same JSON value (null: no zone), whatever the spacing of their text.
+    private static bool SameZone(string? a, string? b)
+    {
+        if (a == null || b == null)
+            return a == b;
+        try
+        {
+            return JsonNode.DeepEquals(JsonNode.Parse(a), JsonNode.Parse(b));
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static string WithName(string json, string name)
@@ -600,6 +665,20 @@ internal static unsafe class LayoutBackend
 
 internal static unsafe class ImportBackend
 {
+    // The first refusal of the backend for these nails against the zone and the maximum of a layout, or null when they
+    // keep to them (loomora_nails_check_limits).
+    internal static string? CheckLimits(NailSet nails, string? zoneJson, int maxNails)
+    {
+        if (zoneJson == null && maxNails <= 0)
+            return null;
+        int rc = Native.NailsCheckLimits(nails.Pointer, (nuint)nails.Count, zoneJson, (uint)Math.Max(0, maxNails), out nint report);
+        List<SessionIssue> issues = ProjectBackend.TakeReport(report);
+        if (rc == 0)
+            return null;
+        SessionIssue? first = issues.Find(i => i.IsError && i.Message.Length > 0);
+        return first != null ? first.Message : ProjectSession.CodeText(rc);
+    }
+
     internal static ImportOutcome Import(int format, byte[] data, string frameJson, double minDistanceMm)
     {
         nint list;
