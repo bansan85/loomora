@@ -1,0 +1,285 @@
+// Path computation, canvas (spec 006): see canvas.hpp.
+#include "path/canvas.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace loomora {
+namespace path {
+
+namespace {
+
+const std::int64_t kQ16One = 65536;
+const std::int64_t kQ16Half = 32768;
+
+// Ceiling of a / b for b > 0; zero for a <= 0.
+std::int64_t ceil_div(std::int64_t a, std::int64_t b) {
+    return a <= 0 ? 0 : (a + b - 1) / b;
+}
+
+// Floor of a / b for b > 0 (rounded towards minus infinity).
+std::int64_t floor_div(std::int64_t a, std::int64_t b) {
+    std::int64_t q = a / b;
+    if (a % b != 0 && a < 0)
+        --q;
+    return q;
+}
+
+// a / b rounded to the nearest integer, halves away from zero, for b > 0.
+std::int64_t round_div(std::int64_t a, std::int64_t b) {
+    if (a >= 0)
+        return (a + b / 2) / b;
+    return -((-a + b / 2) / b);
+}
+
+// Clamps a count to the uint32 range (a canvas larger than that is refused by the memory check of the job).
+std::uint32_t clamp_u32(std::int64_t v) {
+    if (v <= 0)
+        return 0;
+    if (v > 0xFFFFFFFFLL)
+        return 0xFFFFFFFFu;
+    return static_cast<std::uint32_t>(v);
+}
+
+// Twice the signed area of a polygon (shoelace formula).
+std::int64_t twice_area(const Polygon &p) {
+    std::int64_t sum = 0;
+    for (std::size_t i = 0; i < p.size(); ++i) {
+        const Point &a = p[i];
+        const Point &b = p[(i + 1) % p.size()];
+        sum += a.x * b.y - b.x * a.y;
+    }
+    return sum;
+}
+
+// The polygon with the requested orientation: positive area when `positive`, negative otherwise.
+Polygon oriented(const Polygon &p, bool positive) {
+    const std::int64_t area = twice_area(p);
+    Polygon out = p;
+    if ((positive && area < 0) || (!positive && area > 0))
+        std::reverse(out.begin(), out.end());
+    return out;
+}
+
+// An edge of a polygon in doubled micrometres (so that pixel centres, at odd multiples of half a pixel, are
+// integers), with ay < by. w is +1 when the polygon goes up the edge (y increasing) and -1 when it goes down.
+struct Edge {
+    std::int64_t ax;
+    std::int64_t ay;
+    std::int64_t bx;
+    std::int64_t by;
+    int w;
+};
+
+// The value of one hexadecimal digit, or -1 when the character is not one.
+int hex_digit(char c) {
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
+    return -1;
+}
+
+// For one axis: the source pixels that overlap each target pixel, with the overlap length. Scaled by dst, the
+// target pixel t covers [t * src, (t + 1) * src) and the source pixel i covers [i * dst, (i + 1) * dst); the
+// overlaps of one target pixel add up to src.
+typedef std::vector<std::pair<std::uint32_t, std::uint64_t> > AxisWeights;
+
+std::vector<AxisWeights> axis_weights(std::uint32_t src, std::uint32_t dst) {
+    std::vector<AxisWeights> out(dst);
+    for (std::uint32_t t = 0; t < dst; ++t) {
+        const std::uint64_t t0 = static_cast<std::uint64_t>(t) * src;
+        const std::uint64_t t1 = static_cast<std::uint64_t>(t + 1) * src;
+        for (std::uint32_t i = static_cast<std::uint32_t>(t0 / dst); i < src; ++i) {
+            const std::uint64_t s0 = static_cast<std::uint64_t>(i) * dst;
+            if (s0 >= t1)
+                break;
+            const std::uint64_t lo = std::max(s0, t0);
+            const std::uint64_t hi = std::min(s0 + dst, t1);
+            if (hi > lo)
+                out[t].push_back(std::make_pair(i, hi - lo));
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+CanvasSize canvas_size(std::int64_t width_um, std::int64_t height_um, std::int64_t string_diameter_um,
+                       Resolution level) {
+    // pixel = e / k: k = 1 standard, k = 2 high quality (rounded to the nearest micrometre), k = 0.5 low memory.
+    std::int64_t pixel = string_diameter_um;
+    if (level == kHighQuality)
+        pixel = (string_diameter_um + 1) / 2;
+    else if (level == kLowMemory)
+        pixel = 2 * string_diameter_um;
+
+    CanvasSize size = {0, 0, 0};
+    if (pixel < 1)
+        return size;
+    size.pixel_um = pixel;
+    size.nx = clamp_u32(ceil_div(width_um, pixel));
+    size.ny = clamp_u32(ceil_div(height_um, pixel));
+    return size;
+}
+
+std::vector<std::uint8_t> box_resample(const std::vector<std::uint8_t> &src, std::uint32_t sw, std::uint32_t sh,
+                                       std::uint32_t dw, std::uint32_t dh) {
+    std::vector<std::uint8_t> dst;
+    if (sw == 0 || sh == 0 || dw == 0 || dh == 0 || src.size() != static_cast<std::size_t>(sw) * sh)
+        return dst;
+
+    // Each target pixel is the area-weighted mean of the source pixels it covers. The weights of one target pixel
+    // add up to sw * sh, so the mean is an exact integer division, rounded to the nearest.
+    const std::vector<AxisWeights> wx = axis_weights(sw, dw);
+    const std::vector<AxisWeights> wy = axis_weights(sh, dh);
+    const std::uint64_t den = static_cast<std::uint64_t>(sw) * sh;
+
+    dst.resize(static_cast<std::size_t>(dw) * dh);
+    for (std::uint32_t ty = 0; ty < dh; ++ty) {
+        for (std::uint32_t tx = 0; tx < dw; ++tx) {
+            std::uint64_t num = 0;
+            for (std::size_t j = 0; j < wy[ty].size(); ++j) {
+                const std::uint32_t row = wy[ty][j].first;
+                for (std::size_t i = 0; i < wx[tx].size(); ++i) {
+                    const std::uint32_t col = wx[tx][i].first;
+                    num += wy[ty][j].second * wx[tx][i].second * src[static_cast<std::size_t>(row) * sw + col];
+                }
+            }
+            dst[static_cast<std::size_t>(ty) * dw + tx] = static_cast<std::uint8_t>((num + den / 2) / den);
+        }
+    }
+    return dst;
+}
+
+std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
+    const std::int64_t sum = 2126 * static_cast<std::int64_t>(r) + 7152 * static_cast<std::int64_t>(g) +
+                             722 * static_cast<std::int64_t>(b) + 5000;
+    return static_cast<std::uint8_t>(sum / 10000);
+}
+
+Support support_of(const std::string &background) {
+    // "#rrggbb" only. A value that is not one is read as a light support (the frame is validated by the caller).
+    if (background.size() != 7 || background[0] != '#')
+        return kLightSupport;
+    int digits[6];
+    for (int i = 0; i < 6; ++i) {
+        digits[i] = hex_digit(background[1 + i]);
+        if (digits[i] < 0)
+            return kLightSupport;
+    }
+    const std::uint8_t r = static_cast<std::uint8_t>(digits[0] * 16 + digits[1]);
+    const std::uint8_t g = static_cast<std::uint8_t>(digits[2] * 16 + digits[3]);
+    const std::uint8_t b = static_cast<std::uint8_t>(digits[4] * 16 + digits[5]);
+    // Dark when the luma is below the middle of the scale (the threshold is not fixed by requirements §4.2).
+    return luma_of(r, g, b) < 128 ? kDarkSupport : kLightSupport;
+}
+
+std::int32_t darkness_q16(std::uint8_t luma, Support support) {
+    // Light support: darkness 1 - L. Dark support: the target is inverted once, so the darkness is L.
+    const std::int64_t value = (support == kLightSupport) ? 255 - static_cast<std::int64_t>(luma)
+                                                          : static_cast<std::int64_t>(luma);
+    return static_cast<std::int32_t>((value * kQ16One + 127) / 255);
+}
+
+std::int32_t contrast_q16(std::int32_t darkness, std::int32_t contrast) {
+    // d' = 0.5 + c (d - 0.5) with c = 1 + p / 100, computed as (100 + p)(d - 0.5) / 100 in integers.
+    const std::int64_t d = static_cast<std::int64_t>(darkness) - kQ16Half;
+    const std::int64_t scaled = (100 + static_cast<std::int64_t>(contrast)) * d;
+    std::int64_t value = kQ16Half + round_div(scaled, 100);
+    if (value < 0)
+        value = 0;
+    if (value > kQ16One)
+        value = kQ16One;
+    return static_cast<std::int32_t>(value);
+}
+
+Region allowed_region(const Polygon &outline, const Region &exclusions) {
+    // The outline and the exclusions get opposite orientations, so that the nonzero fill of region_mask removes
+    // each exclusion from the outline. This is exact when every exclusion lies inside the outline. Exclusions that
+    // may cross or leave the outline need the Clipper2 difference of the port (D17), done by the job code.
+    Region region;
+    if (outline.size() >= 3)
+        region.push_back(oriented(outline, true));
+    for (std::size_t i = 0; i < exclusions.size(); ++i) {
+        if (exclusions[i].size() >= 3)
+            region.push_back(oriented(exclusions[i], false));
+    }
+    return region;
+}
+
+std::vector<bool> region_mask(const Region &region, const Grid &grid) {
+    std::vector<bool> mask(static_cast<std::size_t>(grid.nx) * grid.ny, false);
+    if (grid.nx == 0 || grid.ny == 0 || grid.pixel_um <= 0)
+        return mask;
+
+    // The edges of the region, in doubled micrometres.
+    std::vector<Edge> edges;
+    for (std::size_t r = 0; r < region.size(); ++r) {
+        const Polygon &poly = region[r];
+        if (poly.size() < 3)
+            continue;
+        for (std::size_t i = 0; i < poly.size(); ++i) {
+            const Point &p = poly[i];
+            const Point &q = poly[(i + 1) % poly.size()];
+            if (p.y == q.y)
+                continue;
+            const bool up = p.y < q.y;
+            const Point &lo = up ? p : q;
+            const Point &hi = up ? q : p;
+            Edge e;
+            e.ax = 2 * lo.x;
+            e.ay = 2 * lo.y;
+            e.bx = 2 * hi.x;
+            e.by = 2 * hi.y;
+            e.w = up ? 1 : -1;
+            edges.push_back(e);
+        }
+    }
+
+    // Scanline fill, one row of pixel centres at a time. Each edge crossing the row changes the winding number of
+    // the centres to its right, from the column where it starts to the end of the row: a difference array gives
+    // the winding of every centre, and a centre is inside when the winding is not zero (nonzero rule). The edge
+    // rule is half-open, so a vertex shared by two edges is counted once.
+    const std::int64_t p = grid.pixel_um;
+    const std::int64_t left2 = 2 * grid.left_um;
+    std::vector<std::int64_t> delta(static_cast<std::size_t>(grid.nx) + 1, 0);
+    for (std::uint32_t y = 0; y < grid.ny; ++y) {
+        const std::int64_t row2 = 2 * grid.top_um + (2 * static_cast<std::int64_t>(y) + 1) * p;
+        std::fill(delta.begin(), delta.end(), 0);
+        for (std::size_t i = 0; i < edges.size(); ++i) {
+            const Edge &e = edges[i];
+            if (row2 < e.ay || row2 >= e.by)
+                continue;
+            // The crossing abscissa is n / d, with d > 0. The centre of column x (doubled) is left2 + (2x + 1) p;
+            // it lies right of the crossing when (2x + 1) m > q, with m = p d and q = n - left2 d.
+            const std::int64_t d = e.by - e.ay;
+            const std::int64_t n = e.ax * d + (row2 - e.ay) * (e.bx - e.ax);
+            const std::int64_t q = n - left2 * d;
+            const std::int64_t m = p * d;
+            const std::int64_t f = floor_div(q, m);
+            // The first column is the smallest x with 2x >= f, that is ceil(f / 2) = floor((f + 1) / 2).
+            std::int64_t first = floor_div(f + 1, 2);
+            if (first < 0)
+                first = 0;
+            if (first > static_cast<std::int64_t>(grid.nx))
+                first = grid.nx;
+            delta[static_cast<std::size_t>(first)] += e.w;
+        }
+        std::int64_t winding = 0;
+        for (std::uint32_t x = 0; x < grid.nx; ++x) {
+            winding += delta[x];
+            mask[static_cast<std::size_t>(y) * grid.nx + x] = (winding != 0);
+        }
+    }
+    return mask;
+}
+
+} // namespace path
+} // namespace loomora

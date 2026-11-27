@@ -140,7 +140,6 @@ Principles:
 |---|---|---|
 | Windows Modern (WinUI 3) | Network: "A remote server" and its controls (§9.2) | Remote computation is not available in this version. |
 | Windows Modern (WinUI 3) | Compute nails: Generate nails (§3.4) | The nail positioning algorithms are not available in this version. |
-| Windows Modern (WinUI 3) | Compute path: Start computation (§5) | The path computation algorithms are not available in this version. |
 | Windows Modern (WinUI 3) | Nail positioning: Augmented reality group (§8.4) | Augmented reality placement is not available in this version. |
 | Windows Modern (WinUI 3) | Transfer section (§9.2, §9.3) | Transfer to a phone or a machine is not available in this version. |
 | Windows Modern (WinUI 3) | Supports: 3D support choice and actions on a 3D frame (§3.6) | 3D supports are planned and not available in this version. |
@@ -149,12 +148,25 @@ Principles:
 | Windows Modern (WinUI 3) | Settings: Voice option (§10.1) | Spoken narration is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Language option (§11) | Only English is available in this version. |
 
+**Windows ARM64, not tested** (spec 006): the WinUI 3 build for ARM64 is not run in this spec. The path computation and the Modern UI are validated on one 64-bit processor (x64), the scope rule of 2026-11-15, so the ARM64 rows of §2.1 and §15 stay `not_tested` and are not failures. ARM64 is not delivered in spec 006.
+
 The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/implementation/validation/fallbacks.json` (FR-034 of spec 004). Each disables one choice only; the rest of the UI is unchanged.
 
 | Platform (UI) | Disabled choice | Reason |
 |---|---|---|
 | Windows Modern (WinUI 3), Windows 10 1809 without the WebP extension | WebP import (§4.1, §4.3); PNG and JPEG import stay | The imaging API has no WebP decoder on that system. |
 | Windows Modern (WinUI 3), machine with no PDF handler | "Print" command (§8.1); "Export PDF" stays | No PDF handler is installed, so the print verb has nothing to run. |
+
+**Path computation not available on the other platforms** (spec 006, owner decision of 2026-11-25): the proof of concept delivers the path computation (§5, the greedy line search of §5.2, FR-018 of spec 006) on the Windows Modern UI only. On each platform below, "Start computation" is shown disabled with its reason, and the phase is the one in which the platform's UI is delivered (§15).
+
+| Platform (UI) | Disabled feature | Reason | Phase |
+|---|---|---|---|
+| Windows legacy (Win32, Windows 2000 and later) | Path computation: Start computation (§5) | The Win32 UI is not part of the proof of concept. | Phase 7 (Win32 Legacy UI) |
+| Linux (Legacy, Xlib; Modern, GTK) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| macOS, iOS and iPadOS (Apple) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Android (Legacy and Modern) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Windows MAUI (Modern) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Web (PWA) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 7 (PWA / WebAssembly delivery) |
 
 ### 2.4 Compute engines: CPU and GPU **[P0]**
 Two interchangeable implementations behind a single interface, with automatic selection at startup according to the detected capabilities (the user can force an engine).

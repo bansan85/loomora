@@ -11,8 +11,11 @@
 #
 # What the toolchain must provide (checked by spike S1, research R6):
 #   - the msvcrt.dll C runtime flavour (NOT UCRT: Windows 2000 has no UCRT);
-#   - ideally the win32 thread model (the posix model links winpthreads statically, which is
-#     fine, but the win32 model is the safer choice for a 2000-era system).
+#   - the posix thread model by default (LOOMORA_MINGW_THREADS, below): std::mutex and std::thread
+#     come with it, and nanoflann (spec 006) needs them. libwinpthread imports a few names of later
+#     systems, which the shim of ui/legacy/windows-win32/getthreadid_shim.cpp satisfies (spec 006,
+#     decision A, 2026-11-26). The win32 model does not provide std::condition_variable, so it
+#     cannot compile the path module.
 #
 # Windows 2000 is NT 5.0: _WIN32_WINNT=0x0500 limits the Windows headers to the APIs of 2000, and
 # -static (with the GCC runtime libraries) leaves no runtime DLL to deploy next to the program.
@@ -36,8 +39,19 @@ set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_VERSION 5.0)
 set(CMAKE_SYSTEM_PROCESSOR i686)
 
-set(CMAKE_C_COMPILER "${LOOMORA_MINGW_PREFIX}gcc")
-set(CMAKE_CXX_COMPILER "${LOOMORA_MINGW_PREFIX}g++")
+#   LOOMORA_MINGW_THREADS   thread model of the compilers: "posix" (default, the packages
+#                           i686-w64-mingw32-g++-posix and -gcc-posix) or "win32" (no suffix).
+if(NOT DEFINED LOOMORA_MINGW_THREADS)
+  set(LOOMORA_MINGW_THREADS "posix")
+endif()
+if(LOOMORA_MINGW_THREADS STREQUAL "posix")
+  set(LOOMORA_MINGW_THREAD_SUFFIX "-posix")
+else()
+  set(LOOMORA_MINGW_THREAD_SUFFIX "")
+endif()
+
+set(CMAKE_C_COMPILER "${LOOMORA_MINGW_PREFIX}gcc${LOOMORA_MINGW_THREAD_SUFFIX}")
+set(CMAKE_CXX_COMPILER "${LOOMORA_MINGW_PREFIX}g++${LOOMORA_MINGW_THREAD_SUFFIX}")
 set(CMAKE_RC_COMPILER "${LOOMORA_MINGW_PREFIX}windres")
 
 set(LOOMORA_TARGET_WIN2000 ON)

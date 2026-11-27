@@ -1,0 +1,5 @@
+case boundary.single-point.clip-union
+in 1
+path 1 1
+0 0
+op Clip Union NonZero subjects=1 open=0 reverse=0 preserve=1 tree=0

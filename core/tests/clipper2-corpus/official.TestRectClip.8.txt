@@ -1,0 +1,12 @@
+case official.TestRectClip.8
+in 1
+path 8 1
+208 66
+366 112
+402 303
+234 332
+233 262
+243 140
+215 126
+40 172
+op RectClip left=237 top=164 right=322 bottom=248

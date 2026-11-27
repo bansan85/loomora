@@ -1,0 +1,174 @@
+// The canvas of the path computation (spec 006, T034): the canvas size per resolution level (research D2, D9),
+// the box resampling of the target, the luma and the darkness on a light and on a dark support (research D2,
+// from frame.background), the contrast with its clamp, and the mask of a region (outline minus exclusions, as the
+// Clipper2 difference gives it). Every expected value is written by hand from these definitions.
+//
+// Luma (research D2): the integer weights of the grayscale adjustment, (2126 r + 7152 g + 722 b + 5000) / 10000.
+// Darkness (requirements §4.2): 1 - L on a light support; on a dark support the target is inverted once, so the
+// darkness is L. Q16 fixed point: 1.0 = 65536. The 8-bit luma 0 and 255 map exactly to 0 and 65536, so the
+// darkness checks use those extremes only; the contrast checks start from Q16 values that are exact.
+#include <catch2/catch.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+#include "../../include/loomora.h"
+#include "path/canvas.hpp"
+
+namespace lp = loomora::path;
+
+namespace {
+
+// The target of a picture is adjusted by the public image operation, as the job does before the darkness.
+std::uint8_t adjusted_luma(std::uint8_t r, std::uint8_t g, std::uint8_t b, double brightness, std::uint32_t flags) {
+    const std::uint8_t rgba[4] = {r, g, b, 255};
+    std::uint8_t out[4] = {0, 0, 0, 0};
+    const std::int64_t written = loomora_image_adjust(rgba, 1, 1, brightness, 0.0, 1.0, 0.0, 0, flags, out, sizeof out,
+                                                 nullptr, 0);
+    REQUIRE(written == 4);
+    return lp::luma_of(out[0], out[1], out[2]);
+}
+
+} // namespace
+
+TEST_CASE("path canvas: size per resolution level", "[path]") {
+    SECTION("500 mm at 0.2 mm: 2500 px standard, 5000 px high quality, 1250 px low memory") {
+        // Lengths in micrometres: 500 mm = 500000, string diameter 0.2 mm = 200.
+        const lp::CanvasSize standard = lp::canvas_size(500000, 500000, 200, lp::kStandard);
+        REQUIRE(standard.nx == 2500);
+        REQUIRE(standard.ny == 2500);
+        REQUIRE(standard.pixel_um == 200);
+
+        const lp::CanvasSize high = lp::canvas_size(500000, 500000, 200, lp::kHighQuality);
+        REQUIRE(high.nx == 5000);
+        REQUIRE(high.ny == 5000);
+        REQUIRE(high.pixel_um == 100);
+
+        const lp::CanvasSize low = lp::canvas_size(500000, 500000, 200, lp::kLowMemory);
+        REQUIRE(low.nx == 1250);
+        REQUIRE(low.ny == 1250);
+        REQUIRE(low.pixel_um == 400);
+    }
+    SECTION("600 mm at 0.2 mm: 3000 px standard") {
+        const lp::CanvasSize size = lp::canvas_size(600000, 600000, 200, lp::kStandard);
+        REQUIRE(size.nx == 3000);
+        REQUIRE(size.ny == 3000);
+    }
+    SECTION("each side is counted on its own: 500 mm by 300 mm gives 2500 by 1500 px") {
+        const lp::CanvasSize size = lp::canvas_size(500000, 300000, 200, lp::kStandard);
+        REQUIRE(size.nx == 2500);
+        REQUIRE(size.ny == 1500);
+    }
+    SECTION("an extent that is not a multiple of the pixel is rounded up: 500.1 mm gives 2501 px") {
+        // 500100 / 200 = 2500.5, so Nx = ceil(2500.5) = 2501 (data-model.md, memory estimate).
+        const lp::CanvasSize size = lp::canvas_size(500100, 500100, 200, lp::kStandard);
+        REQUIRE(size.nx == 2501);
+        REQUIRE(size.ny == 2501);
+    }
+}
+
+TEST_CASE("path canvas: box resampling of a 2 by 2 raster to 1 by 1", "[path]") {
+    // The four pixels 0, 100, 100 and 200 give their mean, (0 + 100 + 100 + 200) / 4 = 100.
+    const std::vector<std::uint8_t> source = {0, 100, 100, 200};
+    const std::vector<std::uint8_t> target = lp::box_resample(source, 2, 2, 1, 1);
+    REQUIRE(target.size() == 1);
+    REQUIRE(target[0] == 100);
+}
+
+TEST_CASE("path canvas: luma uses the grayscale weights of the image operations", "[path]") {
+    // Grey pixels keep their value (the weights sum to 10000). Pure colours: 2126 * 255 + 5000 = 547130, so 54;
+    // 7152 * 255 + 5000 = 1828760, so 182; 722 * 255 + 5000 = 189110, so 18.
+    REQUIRE(lp::luma_of(0, 0, 0) == 0);
+    REQUIRE(lp::luma_of(255, 255, 255) == 255);
+    REQUIRE(lp::luma_of(128, 128, 128) == 128);
+    REQUIRE(lp::luma_of(255, 0, 0) == 54);
+    REQUIRE(lp::luma_of(0, 255, 0) == 182);
+    REQUIRE(lp::luma_of(0, 0, 255) == 18);
+}
+
+TEST_CASE("path canvas: darkness on a light support, from frame.background #ffffff", "[path]") {
+    REQUIRE(lp::support_of("#ffffff") == lp::kLightSupport);
+    // A black target is a full darkness: 1 - 0 = 1.0 = 65536. A white target gives none: 1 - 1 = 0.
+    REQUIRE(lp::darkness_q16(0, lp::kLightSupport) == 65536);
+    REQUIRE(lp::darkness_q16(255, lp::kLightSupport) == 0);
+}
+
+TEST_CASE("path canvas: darkness on a dark support, from frame.background #000000", "[path]") {
+    REQUIRE(lp::support_of("#000000") == lp::kDarkSupport);
+    // The target is inverted once on a dark support: a white target is the full darkness, a black one none.
+    REQUIRE(lp::darkness_q16(255, lp::kDarkSupport) == 65536);
+    REQUIRE(lp::darkness_q16(0, lp::kDarkSupport) == 0);
+}
+
+TEST_CASE("path canvas: manual inversion and brightness are applied once, before the darkness", "[path]") {
+    // A black target with brightness +100 becomes white, then the manual inversion makes it black again.
+    SECTION("light support: brightness and inversion give black, so the darkness is 65536") {
+        const std::uint8_t luma = adjusted_luma(0, 0, 0, 100.0, LOOMORA_IMAGE_ADJ_INVERT);
+        REQUIRE(luma == 0);
+        REQUIRE(lp::darkness_q16(luma, lp::kLightSupport) == 65536);
+    }
+    SECTION("dark support: the same target gives darkness 0, the automatic inversion is not counted twice") {
+        const std::uint8_t luma = adjusted_luma(0, 0, 0, 100.0, LOOMORA_IMAGE_ADJ_INVERT);
+        REQUIRE(lp::darkness_q16(luma, lp::kDarkSupport) == 0);
+    }
+    SECTION("inversion alone: a black target becomes white, so the light-support darkness is 0") {
+        // Without the brightness step the inversion gives 255, which shows that the step above was applied.
+        const std::uint8_t luma = adjusted_luma(0, 0, 0, 0.0, LOOMORA_IMAGE_ADJ_INVERT);
+        REQUIRE(luma == 255);
+        REQUIRE(lp::darkness_q16(luma, lp::kLightSupport) == 0);
+    }
+}
+
+TEST_CASE("path canvas: contrast -100, 0 and +100 with the clamp", "[path]") {
+    // Q16 darkness values: 8192 = 0.125, 16384 = 0.25, 24576 = 0.375, 49152 = 0.75, 57344 = 0.875.
+    // The multiplier c = 1 + p / 100 maps p = -100, 0, +100 to 0, 1 and 2; the result is clamp(32768 + c (d - 32768)).
+    SECTION("-100: multiplier 0, every darkness becomes 0.5 (32768)") {
+        REQUIRE(lp::contrast_q16(8192, -100) == 32768);
+        REQUIRE(lp::contrast_q16(57344, -100) == 32768);
+    }
+    SECTION("0: the darkness is unchanged") {
+        REQUIRE(lp::contrast_q16(8192, 0) == 8192);
+        REQUIRE(lp::contrast_q16(57344, 0) == 57344);
+    }
+    SECTION("+100: multiplier 2, 2d - 0.5 clamped to [0, 1]") {
+        REQUIRE(lp::contrast_q16(8192, 100) == 0);     // 2 * 0.125 - 0.5 = -0.25, clamped to 0
+        REQUIRE(lp::contrast_q16(16384, 100) == 0);    // 2 * 0.25 - 0.5 = 0
+        REQUIRE(lp::contrast_q16(24576, 100) == 16384); // 2 * 0.375 - 0.5 = 0.25
+        REQUIRE(lp::contrast_q16(49152, 100) == 65536); // 2 * 0.75 - 0.5 = 1
+        REQUIRE(lp::contrast_q16(57344, 100) == 65536); // 2 * 0.875 - 0.5 = 1.25, clamped to 1
+    }
+    SECTION("+50: multiplier 1.5, between the neutral and the maximum") {
+        REQUIRE(lp::contrast_q16(16384, 50) == 8192); // 0.5 + 1.5 * (0.25 - 0.5) = 0.125
+    }
+}
+
+TEST_CASE("path canvas: mask of a square with a square hole, from the Clipper2 region", "[path]") {
+    // The outline is the square 0..1000 um on both axes (counter-clockwise); the exclusion is the square
+    // 300..700 um (clockwise, the orientation the difference gives a hole). The region is outline minus exclusion.
+    const lp::Point outline_points[] = {{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}};
+    const lp::Point hole_points[] = {{300, 300}, {300, 700}, {700, 700}, {700, 300}};
+    const lp::Polygon outline(outline_points, outline_points + 4);
+    const lp::Region exclusions(1, lp::Polygon(hole_points, hole_points + 4));
+    const lp::Region region = lp::allowed_region(outline, exclusions);
+
+    // A 14 by 14 grid of 100 um pixels whose top-left corner is at (-200, -200), so the outline covers pixels
+    // 2 to 11 on each axis. The pixel centres are at -150, -50, 50, ... on both axes.
+    lp::Grid grid = {-200, -200, 100, 14, 14};
+    const std::vector<bool> mask = lp::region_mask(region, grid);
+    REQUIRE(mask.size() == 14u * 14u);
+
+    // The outline holds 10 by 10 pixel centres (50 to 950). The hole holds the centres 350, 450, 550 and 650 on
+    // each axis, so 4 by 4 of them are excluded: 100 - 16 = 84 pixels.
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < mask.size(); ++i)
+        if (mask[i])
+            ++count;
+    REQUIRE(count == 84);
+
+    // Spot checks: the centre (50, 50) is pixel (2, 2), inside; the centre (350, 350) is pixel (5, 5), in the hole;
+    // the centre (-150, -150) is pixel (0, 0), outside the outline.
+    REQUIRE(mask[2 * 14 + 2] == true);
+    REQUIRE(mask[5 * 14 + 5] == false);
+    REQUIRE(mask[0] == false);
+}

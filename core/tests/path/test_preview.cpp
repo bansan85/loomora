@@ -1,0 +1,613 @@
+// Path computation, preview and thumbnail (spec 006, T048, FR-008; research D10, D11; contracts/c-api-path.md).
+// Public C API (loomora_path.h) only, plus zlib (third_party/zlib) to inflate the thumbnail's IDAT, and the preview
+// and PNG headers for the two cases that need a drawing of their own (the side of a segment, the 64 KiB fallback).
+// Expected values are derived from the contract and the reference fixture, not from the implementation:
+//   - the frame is a 500 mm circle; its bounding box is the canvas, the frame origin is the centre, X to the
+//     right, Y up (requirements §4, research D2), so the top row of a w x h drawing is Y = +250 mm;
+//   - the nails are on a 240 mm circle at angles 2 pi i / N (fixture, N = 24), 2 mm in diameter; the string between
+//     consecutive steps is the tangent of their nail circles of radius 1 mm + 0.1 mm (half the 0.2 mm string), on
+//     the side of each rotation (research D5), not the chord between the nail centres;
+//   - the drawing is on white (alpha 255 everywhere); the spool is #101010 with opacity 0.6 (fixture), so one
+//     layer of string gives 255 - 0.6 * (255 - 16) = 111.6, i.e. about 112 (a tolerance of 2 covers the rounding),
+//     and no painted pixel is darker than the spool colour (16) or lighter than one layer;
+//   - a pixel farther than 3 px from every segment is white; each segment has a painted pixel near its middle;
+//   - a three-step drawing at 256 px is a nearly empty image: its PNG is far below 64 KiB, so its width is 256.
+// Fails until the preview (T052) and the C API (T053) exist. The tolerances are in pixels and documented below.
+#include <catch2/catch.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include <zlib.h>
+
+#include "../../include/loomora.h"
+#include "fixtures/reference_project.hpp"
+#include "path/png.hpp"
+#include "path/preview.hpp"
+
+#ifndef LOOMORA_PATH_TEST_PROJECT
+#define LOOMORA_PATH_TEST_PROJECT "path-preview.loomora"
+#endif
+
+namespace {
+
+namespace fx = path_reference;
+
+const std::uint32_t kThreeSteps = 2;   // start + two segments
+const std::uint32_t kDenseLines = 3000; // the default line count: a dense drawing
+const std::uint64_t kAvailableBytes = 512ull * 1024ull * 1024ull;
+const double kFramePx = 500.0;         // bounding box of the frame in millimetres
+const double kNearPx = 3.0;            // a pixel farther than this from every segment is white
+const double kMidPx = 1.5;             // a painted pixel this close to a segment's middle shows the segment
+const double kReachMm = 1.1;           // nail radius (1 mm) plus half the string diameter (0.1 mm)
+const int kSpoolGrey = 16;             // #101010
+const int kOneLayer = 112;             // 255 - 0.6 * (255 - 16) = 111.6, rounded; tolerance 2
+
+struct Pt {
+    double x;
+    double y;
+};
+
+struct Segment {
+    Pt a;
+    Pt b;
+};
+
+// Nail i of the layout in millimetres, as the fixture places it.
+Pt nail_mm(std::uint32_t i, std::uint32_t count) {
+    const double a = 2.0 * fx::kPi * i / count;
+    Pt p;
+    p.x = fx::round3(fx::kNailRadiusMm * std::cos(a));
+    p.y = fx::round3(fx::kNailRadiusMm * std::sin(a));
+    return p;
+}
+
+// Frame millimetres to pixels of a drawing w pixels wide (square): the bounding box fills the drawing.
+Pt to_px(Pt mm, double w) {
+    const double s = w / kFramePx;
+    Pt p;
+    p.x = (mm.x + fx::kFrameRadiusMm) * s;
+    p.y = (fx::kFrameRadiusMm - mm.y) * s;
+    return p;
+}
+
+double distance_to_segment(Pt p, Pt a, Pt b) {
+    const double dx = b.x - a.x;
+    const double dy = b.y - a.y;
+    const double len2 = dx * dx + dy * dy;
+    double t = len2 > 0.0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2 : 0.0;
+    t = std::max(0.0, std::min(1.0, t));
+    const double qx = a.x + t * dx - p.x;
+    const double qy = a.y + t * dy - p.y;
+    return std::sqrt(qx * qx + qy * qy);
+}
+
+// The string from nail c1 (rotation rot1) to nail c2 (rotation rot2) in millimetres, both nails of radius kReachMm
+// (research D5). The normal m of the tangent line at c1 satisfies m . u = s / d, with s = 0 for equal rotations
+// (external tangent: the string reaches c2 at c2 + kReachMm m) and s = 2 kReachMm otherwise (internal tangent: at
+// c2 - kReachMm m). The sign of h is + for a clockwise departure (rotation 0) and - for a counter-clockwise one.
+Segment tangent_mm(Pt c1, unsigned rot1, Pt c2, unsigned rot2) {
+    const double dx = c2.x - c1.x;
+    const double dy = c2.y - c1.y;
+    const double d = std::sqrt(dx * dx + dy * dy);
+    const bool external = rot1 == rot2;
+    const double s = external ? 0.0 : 2.0 * kReachMm;
+    const double h = (rot1 == 0 ? 1.0 : -1.0) * std::sqrt(d * d - s * s) / d;
+    const double ux = dx / d;
+    const double uy = dy / d;
+    const double k = s / d;
+    const double mx = k * ux - h * uy;
+    const double my = k * uy + h * ux;
+    const double sign = external ? 1.0 : -1.0;
+    Segment out;
+    out.a.x = c1.x + kReachMm * mx;
+    out.a.y = c1.y + kReachMm * my;
+    out.b.x = c2.x + sign * kReachMm * mx;
+    out.b.y = c2.y + sign * kReachMm * my;
+    return out;
+}
+
+// The string of a sequence of steps, in millimetres: one tangent segment per pair of consecutive steps.
+std::vector<Segment> segments_of(const std::vector<loomora_step> &steps, std::uint32_t nail_count) {
+    std::vector<Segment> segments;
+    for (std::size_t i = 1; i < steps.size(); ++i) {
+        segments.push_back(tangent_mm(nail_mm(steps[i - 1].nail, nail_count), steps[i - 1].rotation,
+                                      nail_mm(steps[i].nail, nail_count), steps[i].rotation));
+    }
+    return segments;
+}
+
+// The reference project with 24 nails, saved and opened through the C API.
+loomora_project *open_reference(fx::Ids *ids) {
+    loomora_editor *editor = nullptr;
+    REQUIRE(fx::build_reference_project(&editor, fx::kSmallNailCount, ids, "Path preview") == 0);
+    const int32_t saved = fx::save_project(editor, LOOMORA_PATH_TEST_PROJECT);
+    loomora_editor_close(editor);
+    REQUIRE(saved == 0);
+
+    loomora_project *project = nullptr;
+    loomora_report *report = nullptr;
+    const int32_t rc = loomora_project_open_path(LOOMORA_PATH_TEST_PROJECT, nullptr, nullptr, &project, &report);
+    loomora_report_free(report);
+    REQUIRE(rc == 0);
+    REQUIRE(project != nullptr);
+    return project;
+}
+
+std::string request_json(const fx::Ids &ids, std::uint32_t lines) {
+    return "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +
+           ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(ids.spool) + "]," +
+           "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"auto\"," +
+           "\"line_count\":" + fx::uint_text(lines) + ",\"max_length_m\":300,\"error_threshold_pct\":0," +
+           "\"transparency\":0.6,\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\"," +
+           "\"start_nail\":null}";
+}
+
+// 64 x 64 opaque grey gradient, dark at the top left (the same as test_job_chunks).
+std::vector<std::uint8_t> gradient_pixels() {
+    const std::uint32_t side = 64;
+    std::vector<std::uint8_t> rgba(side * side * 4);
+    for (std::uint32_t y = 0; y < side; ++y) {
+        for (std::uint32_t x = 0; x < side; ++x) {
+            const std::uint8_t v = static_cast<std::uint8_t>((x + y) * 255 / (2 * (side - 1)));
+            std::uint8_t *p = &rgba[(y * side + x) * 4];
+            p[0] = v;
+            p[1] = v;
+            p[2] = v;
+            p[3] = 255;
+        }
+    }
+    return rgba;
+}
+
+// 64 x 64 opaque pseudo-random grey (a fixed linear congruential sequence): a dense drawing.
+std::vector<std::uint8_t> noise_pixels() {
+    const std::uint32_t side = 64;
+    std::vector<std::uint8_t> rgba(side * side * 4);
+    std::uint32_t s = 12345u;
+    for (std::size_t i = 0; i < rgba.size(); i += 4) {
+        s = s * 1103515245u + 12345u;
+        const std::uint8_t v = static_cast<std::uint8_t>((s >> 16) & 255u);
+        rgba[i] = v;
+        rgba[i + 1] = v;
+        rgba[i + 2] = v;
+        rgba[i + 3] = 255;
+    }
+    return rgba;
+}
+
+loomora_path_job *create_job(const loomora_project *project, const fx::Ids &ids, std::uint32_t lines,
+                             const std::vector<std::uint8_t> &target) {
+    const std::string json = request_json(ids, lines);
+    loomora_path_job *job = nullptr;
+    const int32_t rc = loomora_path_job_create(project, json.c_str(), &target[0], 64, 64, kAvailableBytes, &job);
+    REQUIRE(rc == 0);
+    REQUIRE(job != nullptr);
+    return job;
+}
+
+std::vector<loomora_step> steps_of(const loomora_path_job *job) {
+    const int64_t count = loomora_path_job_step_count(job);
+    REQUIRE(count >= 0);
+    std::vector<loomora_step> out(static_cast<std::size_t>(count));
+    if (count > 0)
+        REQUIRE(loomora_path_job_read_steps(job, 0, out.size(), &out[0]) == count);
+    return out;
+}
+
+// The preview: the size query (NULL buffer), then the drawing into a buffer of the size needed.
+std::vector<std::uint8_t> preview_of(const loomora_path_job *job, std::uint32_t max_side, uint32_t *w, uint32_t *h) {
+    const int64_t needed = loomora_path_job_preview(job, max_side, nullptr, 0, w, h);
+    REQUIRE(needed > 0);
+    REQUIRE(needed == static_cast<int64_t>(*w) * static_cast<int64_t>(*h) * 4);
+    std::vector<std::uint8_t> rgba(static_cast<std::size_t>(needed));
+    uint32_t w2 = 0;
+    uint32_t h2 = 0;
+    REQUIRE(loomora_path_job_preview(job, max_side, &rgba[0], rgba.size(), &w2, &h2) == needed);
+    REQUIRE(w2 == *w);
+    REQUIRE(h2 == *h);
+    return rgba;
+}
+
+// True when a painted pixel (not white) has its centre within radius of the point.
+bool painted_near(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h, Pt at, double radius) {
+    for (uint32_t y = 0; y < h; ++y) {
+        for (uint32_t x = 0; x < w; ++x) {
+            const std::uint8_t *p = &rgba[(static_cast<std::size_t>(y) * w + x) * 4];
+            if (p[0] == 255 && p[1] == 255 && p[2] == 255)
+                continue;
+            const double dx = x + 0.5 - at.x;
+            const double dy = y + 0.5 - at.y;
+            if (std::sqrt(dx * dx + dy * dy) <= radius)
+                return true;
+        }
+    }
+    return false;
+}
+
+// Checks an RGBA8 drawing of the segments (millimetres) of size w x h: on white, the strings in the spool colour.
+void check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h,
+                   const std::vector<Segment> &segments) {
+    REQUIRE(rgba.size() == static_cast<std::size_t>(w) * h * 4);
+    std::vector<Segment> px(segments.size());
+    for (std::size_t k = 0; k < segments.size(); ++k) {
+        px[k].a = to_px(segments[k].a, w);
+        px[k].b = to_px(segments[k].b, w);
+    }
+    std::size_t painted = 0;
+    std::size_t far_violations = 0;
+    std::size_t alpha_violations = 0;
+    std::size_t colour_violations = 0;
+    bool one_layer = false;
+    for (uint32_t y = 0; y < h; ++y) {
+        for (uint32_t x = 0; x < w; ++x) {
+            const std::uint8_t *p = &rgba[(static_cast<std::size_t>(y) * w + x) * 4];
+            Pt centre;
+            centre.x = x + 0.5;
+            centre.y = y + 0.5;
+            double d = 1e9;
+            for (std::size_t k = 0; k < px.size(); ++k)
+                d = std::min(d, distance_to_segment(centre, px[k].a, px[k].b));
+            if (p[3] != 255)
+                ++alpha_violations;
+            const bool white = p[0] == 255 && p[1] == 255 && p[2] == 255;
+            if (d > kNearPx) {
+                if (!white)
+                    ++far_violations;
+                continue;
+            }
+            if (white)
+                continue;
+            ++painted;
+            if (p[0] != p[1] || p[1] != p[2])
+                ++colour_violations; // the spool is grey
+            if (p[0] < kSpoolGrey - 1 || p[0] > kOneLayer + 2)
+                ++colour_violations;
+            if (p[0] >= kOneLayer - 2 && p[0] <= kOneLayer + 2)
+                one_layer = true;
+        }
+    }
+    CHECK(alpha_violations == 0);
+    CHECK(far_violations == 0);
+    CHECK(colour_violations == 0);
+    REQUIRE(painted > 0);
+    REQUIRE(one_layer);
+    // Every segment is drawn: a painted pixel lies at its middle.
+    for (std::size_t k = 0; k < px.size(); ++k) {
+        Pt mid;
+        mid.x = (px[k].a.x + px[k].b.x) / 2.0;
+        mid.y = (px[k].a.y + px[k].b.y) / 2.0;
+        INFO("segment " << k);
+        REQUIRE(painted_near(rgba, w, h, mid, kMidPx));
+    }
+}
+
+// The PNG of the thumbnail, decoded: the chunks, the IDAT inflated with zlib, the filters undone, RGBA8 output.
+struct Png {
+    uint32_t width;
+    uint32_t height;
+    int colour;
+    std::vector<std::uint8_t> rgba;
+};
+
+uint32_t be32(const std::uint8_t *p) {
+    return (static_cast<uint32_t>(p[0]) << 24) | (static_cast<uint32_t>(p[1]) << 16) |
+           (static_cast<uint32_t>(p[2]) << 8) | static_cast<uint32_t>(p[3]);
+}
+
+int paeth(int a, int b, int c) {
+    const int p = a + b - c;
+    const int pa = std::abs(p - a);
+    const int pb = std::abs(p - b);
+    const int pc = std::abs(p - c);
+    if (pa <= pb && pa <= pc)
+        return a;
+    return pb <= pc ? b : c;
+}
+
+Png decode_png(const std::vector<std::uint8_t> &png) {
+    static const std::uint8_t signature[8] = {137, 80, 78, 71, 13, 10, 26, 10};
+    REQUIRE(png.size() > 8 + 12);
+    REQUIRE(std::memcmp(&png[0], signature, 8) == 0);
+
+    Png out;
+    out.width = 0;
+    out.height = 0;
+    out.colour = 0;
+    bool seen_header = false;
+    bool seen_end = false;
+    std::vector<std::uint8_t> idat;
+    std::size_t pos = 8;
+    while (!seen_end && pos + 12 <= png.size()) {
+        const uint32_t length = be32(&png[pos]);
+        const char *type = reinterpret_cast<const char *>(&png[pos + 4]);
+        REQUIRE(pos + 12 + static_cast<std::size_t>(length) <= png.size());
+        const std::uint8_t *data = &png[pos + 8];
+        if (std::memcmp(type, "IHDR", 4) == 0) {
+            REQUIRE(length == 13);
+            out.width = be32(data);
+            out.height = be32(data + 4);
+            REQUIRE(data[8] == 8); // bit depth
+            REQUIRE((data[9] == 6 || data[9] == 2)); // RGBA or RGB
+            out.colour = data[9];
+            seen_header = true;
+        } else if (std::memcmp(type, "IDAT", 4) == 0) {
+            idat.insert(idat.end(), data, data + length);
+        } else if (std::memcmp(type, "IEND", 4) == 0) {
+            seen_end = true;
+        }
+        pos += 12 + static_cast<std::size_t>(length);
+    }
+    REQUIRE(seen_header);
+    REQUIRE(seen_end);
+    REQUIRE(pos == png.size());
+    REQUIRE(!idat.empty());
+
+    // Inflate: each row is a filter byte and the pixels.
+    const int bpp = out.colour == 6 ? 4 : 3;
+    const std::size_t stride = static_cast<std::size_t>(out.width) * bpp;
+    const std::size_t expected = static_cast<std::size_t>(out.height) * (stride + 1);
+    std::vector<std::uint8_t> raw(expected);
+    z_stream zs;
+    std::memset(&zs, 0, sizeof zs);
+    REQUIRE(inflateInit(&zs) == Z_OK);
+    zs.next_in = &idat[0];
+    zs.avail_in = static_cast<uInt>(idat.size());
+    zs.next_out = &raw[0];
+    zs.avail_out = static_cast<uInt>(raw.size());
+    const int rc = inflate(&zs, Z_FINISH);
+    const uLong produced = zs.total_out;
+    inflateEnd(&zs);
+    REQUIRE(rc == Z_STREAM_END);
+    REQUIRE(produced == expected);
+
+    // Undo the filters (PNG spec, section 9).
+    std::vector<std::uint8_t> pix(stride * out.height);
+    for (std::size_t y = 0; y < out.height; ++y) {
+        const std::size_t row = y * (stride + 1);
+        const int type = raw[row];
+        REQUIRE(type <= 4);
+        for (std::size_t i = 0; i < stride; ++i) {
+            const int x = raw[row + 1 + i];
+            const int a = i >= static_cast<std::size_t>(bpp) ? pix[y * stride + i - bpp] : 0;
+            const int b = y > 0 ? pix[(y - 1) * stride + i] : 0;
+            const int c = (y > 0 && i >= static_cast<std::size_t>(bpp)) ? pix[(y - 1) * stride + i - bpp] : 0;
+            int predictor = 0;
+            if (type == 1)
+                predictor = a;
+            else if (type == 2)
+                predictor = b;
+            else if (type == 3)
+                predictor = (a + b) / 2;
+            else if (type == 4)
+                predictor = paeth(a, b, c);
+            pix[y * stride + i] = static_cast<std::uint8_t>((x + predictor) & 255);
+        }
+    }
+
+    out.rgba.resize(static_cast<std::size_t>(out.width) * out.height * 4);
+    for (std::size_t i = 0; i < static_cast<std::size_t>(out.width) * out.height; ++i) {
+        out.rgba[i * 4] = pix[i * bpp];
+        out.rgba[i * 4 + 1] = pix[i * bpp + 1];
+        out.rgba[i * 4 + 2] = pix[i * bpp + 2];
+        out.rgba[i * 4 + 3] = bpp == 4 ? pix[i * bpp + 3] : 255;
+    }
+    return out;
+}
+
+// The thumbnail: the size query, the PNG, and a second call that gives the same bytes.
+std::vector<std::uint8_t> thumbnail_of(const loomora_path_job *job) {
+    const int64_t needed = loomora_path_job_thumbnail_png(job, nullptr, 0);
+    REQUIRE(needed > 0);
+    REQUIRE(needed <= 65536);
+    std::vector<std::uint8_t> png(static_cast<std::size_t>(needed));
+    REQUIRE(loomora_path_job_thumbnail_png(job, &png[0], png.size()) == needed);
+    std::vector<std::uint8_t> again(static_cast<std::size_t>(needed));
+    REQUIRE(loomora_path_job_thumbnail_png(job, &again[0], again.size()) == needed);
+    REQUIRE(again == png);
+    return png;
+}
+
+} // namespace
+
+TEST_CASE("path preview: a three-step sequence is drawn on white in the spool colour, within max_side", "[path]") {
+    fx::Ids ids = fx::Ids();
+    loomora_project *project = open_reference(&ids);
+    loomora_path_job *job = create_job(project, ids, kThreeSteps, gradient_pixels());
+    REQUIRE(loomora_path_job_advance(job, kThreeSteps, nullptr, nullptr) == 0);
+
+    // Three steps: the start, then one segment per following step.
+    const std::vector<loomora_step> steps = steps_of(job);
+    REQUIRE(steps.size() == 3);
+    REQUIRE(steps[0].type == 1);
+    REQUIRE(steps[1].type == 0);
+    REQUIRE(steps[2].type == 0);
+    const std::vector<Segment> segments = segments_of(steps, ids.nails);
+
+    uint32_t w = 0;
+    uint32_t h = 0;
+    const std::vector<std::uint8_t> rgba = preview_of(job, 256, &w, &h);
+    REQUIRE(w > 0);
+    REQUIRE(h > 0);
+    REQUIRE(std::max(w, h) <= 256);
+    REQUIRE(w == h); // the frame bounding box is square
+    check_drawing(rgba, w, h, segments);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("path preview: the size query, the capacity and the determinism", "[path]") {
+    fx::Ids ids = fx::Ids();
+    loomora_project *project = open_reference(&ids);
+    loomora_path_job *job = create_job(project, ids, kThreeSteps, gradient_pixels());
+    REQUIRE(loomora_path_job_advance(job, kThreeSteps, nullptr, nullptr) == 0);
+
+    // A smaller maximum side gives a drawing whose longer side is at most that maximum.
+    uint32_t w = 0;
+    uint32_t h = 0;
+    const std::vector<std::uint8_t> small = preview_of(job, 100, &w, &h);
+    REQUIRE(std::max(w, h) <= 100);
+    REQUIRE(small.size() == static_cast<std::size_t>(w) * h * 4);
+
+    // A buffer one byte short returns LOOMORA_ERR_CAPACITY; the size query gave the count needed.
+    std::vector<std::uint8_t> short_buffer(small.size() - 1);
+    uint32_t w2 = 0;
+    uint32_t h2 = 0;
+    REQUIRE(loomora_path_job_preview(job, 100, &short_buffer[0], short_buffer.size(), &w2, &h2) == LOOMORA_ERR_CAPACITY);
+
+    // Two calls with the same job give the same pixels.
+    uint32_t w3 = 0;
+    uint32_t h3 = 0;
+    const std::vector<std::uint8_t> again = preview_of(job, 100, &w3, &h3);
+    REQUIRE(w3 == w);
+    REQUIRE(h3 == h);
+    REQUIRE(again == small);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("path thumbnail: a PNG of at most 64 KiB whose IDAT inflates to the drawing", "[path]") {
+    fx::Ids ids = fx::Ids();
+    loomora_project *project = open_reference(&ids);
+    loomora_path_job *job = create_job(project, ids, kThreeSteps, gradient_pixels());
+    REQUIRE(loomora_path_job_advance(job, kThreeSteps, nullptr, nullptr) == 0);
+
+    const std::vector<std::uint8_t> png = thumbnail_of(job);
+    REQUIRE(png.size() <= 65536);
+
+    // A buffer one byte short returns LOOMORA_ERR_CAPACITY.
+    std::vector<std::uint8_t> short_buffer(png.size() - 1);
+    REQUIRE(loomora_path_job_thumbnail_png(job, &short_buffer[0], short_buffer.size()) == LOOMORA_ERR_CAPACITY);
+
+    // Three steps: the 256 px drawing is far below 64 KiB, so it is the one kept (no fallback).
+    const Png decoded = decode_png(png);
+    REQUIRE(decoded.width == decoded.height);
+    REQUIRE(decoded.width == 256);
+    const std::vector<loomora_step> steps = steps_of(job);
+    REQUIRE(steps.size() == 3);
+    check_drawing(decoded.rgba, decoded.width, decoded.height, segments_of(steps, ids.nails));
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("path thumbnail: a dense job drawing stays within 64 KiB at 256, 128 or 64 px", "[path]") {
+    fx::Ids ids = fx::Ids();
+    loomora_project *project = open_reference(&ids);
+    loomora_path_job *job = create_job(project, ids, kDenseLines, noise_pixels());
+    REQUIRE(loomora_path_job_advance(job, kDenseLines, nullptr, nullptr) == 0);
+
+    // The fallback rule: 256 px, then 128 px, then 64 px while the PNG is larger than 64 KiB. Whichever size is kept,
+    // the PNG is at most 64 KiB and its drawing has the width of its IHDR.
+    const std::vector<std::uint8_t> png = thumbnail_of(job);
+    REQUIRE(png.size() <= 65536);
+    const Png decoded = decode_png(png);
+    INFO("thumbnail width " << decoded.width);
+    REQUIRE(decoded.width == decoded.height);
+    REQUIRE((decoded.width == 256 || decoded.width == 128 || decoded.width == 64));
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+namespace {
+
+// Two nails at (-50, 0) and (50, 0) mm, radius 1 mm, joined by one string segment with the given rotations (0 CW,
+// 1 CCW), drawn at 1000 px: 2 px per millimetre, the top row is Y = +250 mm.
+loomora::path::PreviewImage two_nail_drawing(unsigned rot1, unsigned rot2) {
+    loomora::path::PreviewVisit a;
+    a.nail = loomora::path::PreviewPoint{-50.0, 0.0, 1.0};
+    a.rotation = static_cast<loomora::path::Rotation>(rot1);
+    loomora::path::PreviewVisit b;
+    b.nail = loomora::path::PreviewPoint{50.0, 0.0, 1.0};
+    b.rotation = static_cast<loomora::path::Rotation>(rot2);
+    loomora::path::PreviewInput in;
+    in.visits.push_back(a);
+    in.visits.push_back(b);
+    in.string_diameter_mm = 0.2;
+    in.half_width_mm = 250.0;
+    in.half_height_mm = 250.0;
+    in.spool_rgb[0] = in.spool_rgb[1] = in.spool_rgb[2] = 16;
+    in.alpha = 0.6;
+    return loomora::path::make_preview(in, 1000);
+}
+
+bool painted_at(const loomora::path::PreviewImage &img, std::uint32_t x, std::uint32_t y) {
+    const std::uint8_t *p = &img.rgba[(static_cast<std::size_t>(y) * img.width + x) * 4];
+    return !(p[0] == 255 && p[1] == 255 && p[2] == 255);
+}
+
+} // namespace
+
+TEST_CASE("path preview: the string is the tangent of the nail circles, on the side of each rotation", "[path]") {
+    // The tangent leaves a clockwise nail on its top side (Y = +1.1 mm, row 497) when it goes to the right, and a
+    // counter-clockwise one on the bottom side (row 502). The chord between the centres (row 500) is not drawn. A
+    // clockwise then counter-clockwise pair gives an internal tangent that crosses the middle (rows 499 or 500).
+    const loomora::path::PreviewImage cw = two_nail_drawing(0, 0);
+    REQUIRE(painted_at(cw, 500, 497));
+    REQUIRE_FALSE(painted_at(cw, 500, 500));
+    REQUIRE_FALSE(painted_at(cw, 500, 502));
+
+    const loomora::path::PreviewImage ccw = two_nail_drawing(1, 1);
+    REQUIRE(painted_at(ccw, 500, 502));
+    REQUIRE_FALSE(painted_at(ccw, 500, 500));
+    REQUIRE_FALSE(painted_at(ccw, 500, 497));
+
+    const loomora::path::PreviewImage internal = two_nail_drawing(0, 1);
+    REQUIRE((painted_at(internal, 500, 499) || painted_at(internal, 500, 500)));
+    REQUIRE_FALSE(painted_at(internal, 500, 497));
+}
+
+namespace {
+
+// 80000 pseudo-random segments on the frame (a fixed linear congruential sequence, random rotations), with a low
+// alpha so that the layer counts stay distinct: the 256 px drawing gives a PNG of about 69.6 KB, above 64 KiB.
+loomora::path::PreviewInput noisy_input() {
+    loomora::path::PreviewInput in;
+    std::uint32_t s = 777u;
+    for (std::uint32_t i = 0; i < 80000u; ++i) {
+        s = s * 1103515245u + 12345u;
+        const double x = static_cast<double>((s >> 8) % 50001u) / 100.0 - 250.0;
+        s = s * 1103515245u + 12345u;
+        const double y = static_cast<double>((s >> 8) % 50001u) / 100.0 - 250.0;
+        s = s * 1103515245u + 12345u;
+        loomora::path::PreviewVisit v;
+        v.nail = loomora::path::PreviewPoint{x, y, 1.0};
+        v.rotation = static_cast<loomora::path::Rotation>((s >> 16) & 1u);
+        in.visits.push_back(v);
+    }
+    in.string_diameter_mm = 0.2;
+    in.half_width_mm = 250.0;
+    in.half_height_mm = 250.0;
+    in.spool_rgb[0] = in.spool_rgb[1] = in.spool_rgb[2] = 16;
+    in.alpha = 0.005;
+    return in;
+}
+
+} // namespace
+
+TEST_CASE("path thumbnail: a drawing whose 256 px PNG exceeds 64 KiB falls back to 128 px or 64 px", "[path]") {
+    const loomora::path::PreviewInput in = noisy_input();
+
+    // The precondition: the 256 px PNG is above 64 KiB, so the thumbnail takes the fallback.
+    const std::vector<std::uint8_t> full = loomora::path::encode_png_rgba(loomora::path::make_preview(in, 256));
+    REQUIRE(full.size() > 65536);
+
+    const std::vector<std::uint8_t> png = loomora::path::thumbnail_png(in);
+    REQUIRE(png.size() <= 65536);
+    // The IHDR chunk follows the 8-byte signature: its length, then the type "IHDR", then width and height.
+    REQUIRE(png.size() >= 33);
+    REQUIRE(std::memcmp(&png[12], "IHDR", 4) == 0);
+    const std::uint32_t width = be32(&png[16]);
+    const std::uint32_t height = be32(&png[20]);
+    INFO("thumbnail width " << width);
+    REQUIRE(width == height);
+    REQUIRE((width == 128 || width == 64));
+}

@@ -237,6 +237,12 @@ std::uint64_t as_u64(const Value &v, const std::string &entry, const std::string
 // Any JSON number as a double (finite by construction).
 double as_number(const Value &v, const std::string &entry, const std::string &path);
 bool as_bool(const Value &v, const std::string &entry, const std::string &path);
+// True when `v` is the JSON null (no throw).
+bool is_null(const Value &v);
+// The number of elements of a JSON array; schema.type when `v` is not an array.
+std::size_t array_size(const Value &v, const std::string &entry, const std::string &path);
+// Element `index` of a JSON array; schema.type when `v` is not an array, schema.value when `index` is out of range.
+const Value &array_item(const Value &v, std::size_t index, const std::string &entry, const std::string &path);
 // A string of at most `max_bytes` bytes (UTF-8 length).
 std::string as_string(const Value &v, const std::string &entry, const std::string &path,
                       std::size_t max_bytes);

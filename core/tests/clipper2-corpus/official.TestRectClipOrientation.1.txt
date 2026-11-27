@@ -1,0 +1,8 @@
+case official.TestRectClipOrientation.1
+in 1
+path 4 1
+375 1680
+1915 4716
+5943 586
+3987 152
+op RectClip left=1222 top=1323 right=3247 bottom=3348

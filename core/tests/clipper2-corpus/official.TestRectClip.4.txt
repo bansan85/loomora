@@ -1,0 +1,8 @@
+case official.TestRectClip.4
+in 1
+path 4 1
+110 110
+690 110
+690 490
+110 490
+op RectClip left=100 top=100 right=700 bottom=500

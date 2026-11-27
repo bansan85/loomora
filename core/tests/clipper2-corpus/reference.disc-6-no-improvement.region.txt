@@ -1,0 +1,20 @@
+case reference.disc-6-no-improvement.region
+in 1
+path 16 1
+32000 0
+29560 12250
+22630 22630
+12250 29560
+0 32000
+-12250 29560
+-22630 22630
+-29560 12250
+-32000 0
+-29560 -12250
+-22630 -22630
+-12250 -29560
+0 -32000
+12250 -29560
+22630 -22630
+29560 -12250
+op Clip Difference NonZero subjects=1 open=0 reverse=0 preserve=1 tree=0

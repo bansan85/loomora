@@ -1,0 +1,8 @@
+case official.TestRectClip2.1
+in 1
+path 4 1
+700000 6000
+0 6000
+0 5925
+700000 5925
+op RectClip left=54690 top=0 right=65628 bottom=6000

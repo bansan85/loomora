@@ -1,0 +1,13 @@
+case official.TestOffsettingOrientation2.1
+in 2
+path 4 1
+20 220
+280 220
+280 280
+20 280
+path 4 1
+0 200
+0 300
+300 300
+300 200
+op Inflate delta=5.0 join=Round end=Polygon miter=2.0 arc=0.0 reverse=1 preserve=0 tree=0

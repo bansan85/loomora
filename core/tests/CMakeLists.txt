@@ -124,11 +124,39 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     target_compile_options(loomora_header_cpp98 PRIVATE -pedantic-errors -Wall -Wextra -Werror)
   endif()
 
+  # The vectors of the greedy search (spec 006, T044), compiled into loomora_tests. A cache variable, so
+  # that the Windows 2000 guest run can compile in its own path (a Windows path with backslashes).
+  set(LOOMORA_PATH_VECTORS_JSON_FILE "${CMAKE_CURRENT_SOURCE_DIR}/vectors-006.json" CACHE FILEPATH
+      "Path of vectors-006.json compiled into loomora_tests (a Windows path for the guest run)")
   add_executable(loomora_tests
     test_main.cpp test_greet.cpp test_eol.cpp test_probe.cpp ${LOOMORA_FORMAT_TESTS}
     ${LOOMORA_MODULE_TESTS} ${LOOMORA_PLACEMENT_TESTS}
     "${LOOMORA_VECTORS_INC}")
   add_dependencies(loomora_tests loomora_vectors)
+  # Windows 2000 (and XP x64): the shim of the Legacy UI (ADR 0002, spec 006 decision A), as for the selftests.
+  if(LOOMORA_TARGET_WIN2000 OR LOOMORA_TARGET_WINXP64)
+    target_sources(loomora_tests PRIVATE
+      "${PROJECT_SOURCE_DIR}/ui/legacy/windows-win32/getthreadid_shim.cpp")
+  endif()
+  # The path computation tests (spec 006, T010): one line per Catch2 file of path/, every test tagged [path].
+  # spike_admissibility.cpp (a timing spike with its own main) and fixtures/loomora_path_fixture.cpp (a
+  # program with its own main) are not tests and are not listed.
+  target_sources(loomora_tests PRIVATE
+    path/test_geometry.cpp
+    path/test_canvas.cpp
+    path/test_request.cpp
+    path/test_admissibility.cpp
+    path/test_lazy_equals_full.cpp
+    path/test_greedy_vectors.cpp
+    path/test_job_chunks.cpp
+    path/test_job_stop.cpp
+    path/test_determinism.cpp
+    path/test_settings.cpp
+    path/test_preview.cpp
+    path/test_c_api_path.cpp
+    path/test_result_round_trip.cpp
+    path/test_result_workshop_export.cpp
+    path/test_validate.cpp)
   target_include_directories(loomora_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
                                                    "${LOOMORA_CATCH2_DIR}"
                                                    "${PROJECT_SOURCE_DIR}/core/src")
@@ -149,6 +177,13 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     target_link_options(loomora_tests PRIVATE ${LOOMORA_SANITIZE_FLAGS})
   endif()
   add_test(NAME loomora_tests COMMAND loomora_tests)
+  # The path computation tests (spec 006): every test of core/tests/path/ is tagged [path].
+  add_test(NAME loomora_path COMMAND loomora_tests "[path]")
+  # The define is a C string literal: each backslash of the path is doubled, so that a Windows path
+  # reaches the compiler intact (the spaces need no escape inside the literal).
+  string(REPLACE "\\" "\\\\" LOOMORA_PATH_VECTORS_JSON_LITERAL "${LOOMORA_PATH_VECTORS_JSON_FILE}")
+  target_compile_definitions(loomora_tests PRIVATE
+    LOOMORA_PATH_VECTORS_JSON="${LOOMORA_PATH_VECTORS_JSON_LITERAL}")
   # The nail table fixtures of nails_io/test_nails_import.cpp (spec 004, T050).
   target_compile_definitions(loomora_tests PRIVATE
     NAILS_IO_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/nails_io/fixtures")
@@ -292,3 +327,11 @@ if(NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WEB AND NOT CMAKE_CROSSCOMP
                                                         CXX_EXTENSIONS OFF)
 endif()
 # --- end of loomora_bench_format --------------------------------------------------------------------
+# --- loomora_bench_path: the path computation benchmark (spec 006, T078). Host only, never built by default ---
+if(NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WEB AND NOT CMAKE_CROSSCOMPILING)
+  add_executable(loomora_bench_path EXCLUDE_FROM_ALL path/bench_path.cpp)
+  target_link_libraries(loomora_bench_path PRIVATE loomora loomora_zlib)
+  set_target_properties(loomora_bench_path PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
+                                                      CXX_EXTENSIONS OFF)
+endif()
+# --- end of loomora_bench_path ----------------------------------------------------------------------

@@ -1,0 +1,18 @@
+case boundary.repeated-vertices.clip-union
+in 2
+path 8 1
+0 0
+0 0
+1000 0
+1000 0
+1000 1000
+1000 1000
+0 1000
+0 1000
+path 5 1
+500 500
+500 500
+1500 500
+1500 1500
+500 1500
+op Clip Union NonZero subjects=1 open=0 reverse=0 preserve=1 tree=0

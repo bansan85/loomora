@@ -305,6 +305,22 @@ const Value &Fields::array(const char *name) const {
     return v;
 }
 
+bool is_null(const Value &v) { return v.IsNull(); }
+
+std::size_t array_size(const Value &v, const std::string &entry, const std::string &path) {
+    if (!v.IsArray())
+        wrong_type(v, entry, path, "an array");
+    return static_cast<std::size_t>(v.Size());
+}
+
+const Value &array_item(const Value &v, std::size_t index, const std::string &entry, const std::string &path) {
+    if (!v.IsArray())
+        wrong_type(v, entry, path, "an array");
+    if (index >= static_cast<std::size_t>(v.Size()))
+        fail(entry, "schema.value", show(path) + " has no element " + dec(index));
+    return v[static_cast<rapidjson::SizeType>(index)];
+}
+
 } // namespace json
 } // namespace format
 } // namespace loomora

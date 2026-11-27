@@ -29,6 +29,13 @@ file(GLOB_RECURSE LOOMORA_MODULE_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_jobs*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_MODULE_SOURCES})
 
+# The path computation (spec 006): every .cpp of src/path/ (any depth) and src/c_api_path.cpp are
+# picked up by glob (CONFIGURE_DEPENDS), so a new file needs no edit here. The sources link the
+# Clipper2 port (loomora_clipper2) and nanoflann (headers only), see below.
+file(GLOB_RECURSE LOOMORA_PATH_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/path/*.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_path.cpp")
+list(APPEND LOOMORA_SOURCES ${LOOMORA_PATH_SOURCES})
 # The placement module (spec 005): every .cpp of src/placement/ (any depth) and every
 # src/c_api_placement*.cpp is picked up by glob (CONFIGURE_DEPENDS), so a new file needs no edit
 # here. A folder without a .cpp yet is an empty glob and builds.
@@ -58,6 +65,14 @@ endif()
 # A parent project that is not the repository root (the Gradle build of the Android Modern UI) sets it first.
 if(NOT LOOMORA_RAPIDJSON_DIR)
   set(LOOMORA_RAPIDJSON_DIR "${PROJECT_SOURCE_DIR}/third_party/rapidjson/include")
+endif()
+
+# The path computation (spec 006, FR-020, FR-022): the Clipper2 C++11 port is the static target
+# loomora_clipper2 (cmake/loomora_clipper2.cmake, its root in LOOMORA_CLIPPER2_DIR); nanoflann
+# (third_party/nanoflann, v1.9.0) is header-only and a SYSTEM include.
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/loomora_clipper2.cmake")
+if(NOT LOOMORA_NANOFLANN_DIR)
+  set(LOOMORA_NANOFLANN_DIR "${PROJECT_SOURCE_DIR}/third_party/nanoflann/include")
 endif()
 
 # Triangle 1.6 (Jonathan Richard Shewchuk; spec 005, research R15, decision D6): the Delaunay refinement of
@@ -107,7 +122,9 @@ endif()
 target_include_directories(loomora PUBLIC include)
 target_include_directories(loomora PRIVATE src)
 target_include_directories(loomora SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
+target_include_directories(loomora SYSTEM PRIVATE "${LOOMORA_NANOFLANN_DIR}")
 target_link_libraries(loomora PRIVATE loomora_zlib loomora_triangle)
+target_link_libraries(loomora PRIVATE loomora_clipper2)
 set_target_properties(loomora PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
                                          CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -122,7 +139,9 @@ if(LOOMORA_BUILD_SHARED)
   target_include_directories(loomora_shared PUBLIC include)
   target_include_directories(loomora_shared PRIVATE src)
   target_include_directories(loomora_shared SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
+  target_include_directories(loomora_shared SYSTEM PRIVATE "${LOOMORA_NANOFLANN_DIR}")
   target_link_libraries(loomora_shared PRIVATE loomora_zlib loomora_triangle)
+  target_link_libraries(loomora_shared PRIVATE loomora_clipper2)
   target_compile_definitions(loomora_shared PRIVATE LOOMORA_BUILD_SHARED_LIB)
   target_compile_definitions(loomora_shared INTERFACE LOOMORA_USE_DLL)
   set_target_properties(loomora_shared PROPERTIES
