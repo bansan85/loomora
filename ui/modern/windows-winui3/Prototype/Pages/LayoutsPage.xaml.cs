@@ -30,9 +30,8 @@ public sealed partial class LayoutsPage : Page
     private const string NoFile = "No file chosen";
     private const string NoProjectReason = "No project is open. Open or create one on the Project page.";
     private const string NoSupportReason = "Add a support first: a layout belongs to a support.";
-    private const string ShapeDisabledHelp =
-        "The nail shape is used when nails are generated, which is not available in this version.";
-    private const string CountHelp = "The number of nails is the number of rows of the table. Add or remove nails to change it.";
+    private const string ZoneHelp = "The zone the nails of the layout must lie in. Generate nails keeps to it, and a nail outside it is refused.";
+    private const string CountHelp = "The most nails the layout allows; 0 for no limit.";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -50,6 +49,11 @@ public sealed partial class LayoutsPage : Page
     private Task _loading = Task.CompletedTask;
     private int _openToken;
 
+    // The polyline of a free silhouette zone, kept as stored (the panel has no way to draw one), and the guard of the
+    // two controls of the number of nails, which follow each other.
+    private double[]? _zonePolyline;
+    private bool _syncingMax;
+
     private bool _populating;
     private bool _busy;
 
@@ -61,9 +65,8 @@ public sealed partial class LayoutsPage : Page
         InitializeComponent();
         Notice.WireAll(this);
 
-        // Maximum first: the minimum of 100 is above a slider's default maximum of 10.
         NailCountSlider.Maximum = 500;
-        NailCountSlider.Minimum = 100;
+        NailCountSlider.Minimum = 0;
 
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
@@ -149,11 +152,11 @@ public sealed partial class LayoutsPage : Page
         ReadOnly.Apply(SaveButton, Session);
         ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
 
-        // Never editable in this version: the count follows the rows, and the nail shape is not used yet. A light
-        // project gives the reason as their help text.
-        ReadOnly.Apply(NailCountSlider, Session, CountHelp, otherwiseEnabled: false);
-        ReadOnly.Apply(NailCountBox, Session, CountHelp, otherwiseEnabled: false);
-        ReadOnly.Apply(NailShapePanel, Session, ShapeDisabledHelp, otherwiseEnabled: false);
+        // The limits of the layout: its zone (the shape fields follow the check box) and the number of nails it allows.
+        ReadOnly.Apply(ZoneCheck, Session, ZoneHelp);
+        ReadOnly.Apply(NailShapePanel, Session, ZoneHelp, ZoneCheck.IsChecked == true);
+        ReadOnly.Apply(NailCountSlider, Session, CountHelp);
+        ReadOnly.Apply(NailCountBox, Session, CountHelp);
 
         // The rows of the table carry the read-only state they were built with: the table is rebuilt when it changed.
         if (_nails != null && _rowsEditable == Session.IsReadOnly)
@@ -252,7 +255,6 @@ public sealed partial class LayoutsPage : Page
         // An existing layout shows the defaults until its parameters are read (off the UI thread, see LoadAsync).
         ShowParams(new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false));
         SaveButton.Content = layout == null ? "Add to project" : "Save";
-        ShowCount(layout?.NailCount ?? 0);
         NailTable.ItemsSource = null;
         NoNailsText.Visibility = Visibility.Collapsed;
         RedrawPreview();
@@ -275,6 +277,8 @@ public sealed partial class LayoutsPage : Page
     {
         NailDiameterBox.Value = shown.NailDiameterMm;
         MinDistanceBox.Text = shown.MinDistanceMm.ToString("R", CultureInfo.InvariantCulture);
+        ShowMax(shown.MaxNails);
+        ShowZone(shown.ZoneJson);
     }
 
     // The parameters (compute.json) and the nails of an existing layout, both read off the UI thread; the parameters
@@ -311,7 +315,6 @@ public sealed partial class LayoutsPage : Page
     {
         set.Edited += Nails_Edited;
         RebuildTable();
-        ShowCount(set.Count);
         RedrawPreview();
     }
 
@@ -375,12 +378,52 @@ public sealed partial class LayoutsPage : Page
         EditorPanel.Visibility = Visibility.Visible;
     }
 
-    // The number of nails is the number of rows of the table: both controls only show it.
-    private void ShowCount(long count)
+    // The number of nails the layout allows (0: no maximum), on both controls.
+    private void ShowMax(int max)
     {
-        NailCountBox.Value = count;
-        NailCountSlider.Value = Math.Clamp(count, NailCountSlider.Minimum, NailCountSlider.Maximum);
+        _syncingMax = true;
+        NailCountBox.Value = max;
+        NailCountSlider.Value = Math.Clamp(max, NailCountSlider.Minimum, NailCountSlider.Maximum);
+        _syncingMax = false;
     }
+
+    private void NailCountSlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (_syncingMax)
+            return;
+        _syncingMax = true;
+        NailCountBox.Value = e.NewValue;
+        _syncingMax = false;
+    }
+
+    private void NailCountBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_syncingMax)
+            return;
+        _syncingMax = true;
+        NailCountSlider.Value = Math.Clamp(double.IsNaN(sender.Value) ? 0 : sender.Value, NailCountSlider.Minimum, NailCountSlider.Maximum);
+        _syncingMax = false;
+    }
+
+    // The zone of the layout on the check box and the shape fields (no zone: the check box is off).
+    private void ShowZone(string? zoneJson)
+    {
+        ShapeSpec? spec = zoneJson == null ? null : SupportStore.ShapeFromParamsJson(zoneJson, out _zonePolyline);
+        if (zoneJson == null || spec == null)
+            _zonePolyline = null;
+        ZoneCheck.IsChecked = spec != null;
+        if (spec != null)
+            NailShapePanel.SetSpec(spec);
+        ApplyState();
+    }
+
+    private void ZoneCheck_Changed(object sender, RoutedEventArgs e) => ApplyState();
+
+    // The number of nails allowed and the zone as the page shows them, for the save (0 and null: no limit).
+    private int MaxNails() => double.IsNaN(NailCountBox.Value) ? 0 : (int)Math.Clamp(NailCountBox.Value, 0, 100000);
+
+    private string? ZoneJson() =>
+        ZoneCheck.IsChecked == true ? SupportStore.ShapeParamsJson(NailShapePanel.Spec, _zonePolyline) : null;
 
     private FrameInfo? CurrentFrame() => FrameBox.SelectedItem as FrameInfo;
 
@@ -399,7 +442,6 @@ public sealed partial class LayoutsPage : Page
         _nails.Add(_nails.NextId(), onOutline ? frame!.Outline[0] : 0, onOutline ? frame!.Outline[1] : 0, diameter,
                    onOutline ? 1u : 3u); // 1 boundary, 3 interior (loomora_nail.kind)
         RebuildTable();
-        ShowCount(_nails.Count);
     }
 
     private void RemoveNail_Click(object sender, RoutedEventArgs e)
@@ -409,7 +451,6 @@ public sealed partial class LayoutsPage : Page
         if (_nails.Remove(row))
         {
             RebuildTable();
-            ShowCount(_nails.Count);
         }
     }
 
@@ -448,7 +489,8 @@ public sealed partial class LayoutsPage : Page
                 return;
             }
             string name = _editing == null && string.IsNullOrWhiteSpace(NameBox.Text) ? NewLayoutName : NameBox.Text;
-            var edit = new LayoutEdit(_editing, _editing?.Frame ?? frame!.Id, name, _nails, minDistance, diameter);
+            var edit = new LayoutEdit(_editing, _editing?.Frame ?? frame!.Id, name, _nails, minDistance, diameter,
+                                      MaxNails(), ZoneJson());
             SessionResult result = await _store.SaveAsync(XamlRoot, edit);
             if (result.Cancelled)
                 return;

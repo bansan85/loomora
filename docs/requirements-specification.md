@@ -139,7 +139,6 @@ Principles:
 | Platform (UI) | Disabled feature | Reason |
 |---|---|---|
 | Windows Modern (WinUI 3) | Network: "A remote server" and its controls (§9.2) | Remote computation is not available in this version. |
-| Windows Modern (WinUI 3) | Compute nails: Generate nails (§3.4) | The nail positioning algorithms are not available in this version. |
 | Windows Modern (WinUI 3) | Nail positioning: Augmented reality group (§8.4) | Augmented reality placement is not available in this version. |
 | Windows Modern (WinUI 3) | Transfer section (§9.2, §9.3) | Transfer to a phone or a machine is not available in this version. |
 | Windows Modern (WinUI 3) | Supports: 3D support choice and actions on a 3D frame (§3.6) | 3D supports are planned and not available in this version. |
