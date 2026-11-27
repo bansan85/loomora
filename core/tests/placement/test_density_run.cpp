@@ -252,3 +252,37 @@ TEST_CASE("a cancel of the Voronoi method is seen inside its first Lloyd step",
     REQUIRE(rec.calls == 2);
     REQUIRE(rec.done_at_second == 0u);
 }
+
+TEST_CASE("the composition offset shifts the density nails by minus the offset",
+          "[density-run][placement][composition]") {
+    // A picture dark on its left half and white on its right half, at density 100 %: the nails lie on the dark half.
+    // The offset (10, -5) mm moves the outline, the exclusions and the mapping of the picture by (-10, 5) mm, so
+    // every nail of the run with the offset is the nail of the run without it, shifted by (-10, 5) mm.
+    Geometry g = flat_geometry(0);
+    for (std::uint32_t row = 0; row < 64; ++row)
+        for (std::uint32_t column = 32; column < 64; ++column)
+            g.raster.luma[row * 64 + column] = 255;
+    const placement::DensityMethod methods[] = {placement::kBlueNoise, placement::kVoronoiHalftoning,
+                                                placement::kPoissonDiskSampling};
+    for (std::size_t m = 0; m < sizeof(methods) / sizeof(methods[0]); ++m) {
+        INFO("density method " << m);
+        Params p = density_params();
+        p.density_method = methods[m];
+        p.density_percent = 100.0;
+        p.count = 150;
+        p.min_distance_mm = 4.0;
+        const placement::Result zero = placement::place(p, g, NULL, NULL);
+        p.offset_x_mm = 10.0;
+        p.offset_y_mm = -5.0;
+        const placement::Result moved = placement::place(p, g, NULL, NULL);
+        REQUIRE(zero.nails.size() > 60u);
+        REQUIRE(moved.nails.size() == zero.nails.size());
+        for (std::size_t i = 0; i < zero.nails.size(); ++i) {
+            INFO("nail " << i);
+            CHECK(moved.nails[i].kind == zero.nails[i].kind);
+            CHECK(moved.nails[i].x_um == zero.nails[i].x_um - 10000);
+            CHECK(moved.nails[i].y_um == zero.nails[i].y_um + 5000);
+            CHECK(moved.nails[i].x_um <= -10000); // the dark half of the moved frame ends at x = -10 mm
+        }
+    }
+}

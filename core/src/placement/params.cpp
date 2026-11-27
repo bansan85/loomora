@@ -81,6 +81,27 @@ std::int64_t integer_in(const Value &v, const std::string &path, std::int64_t lo
     return v.GetInt64();
 }
 
+// A finite JSON number. An out-of-range number never gets here: the JSON reader refuses the whole text first.
+double finite_in(const Value &v, const std::string &path) {
+    if (!v.IsNumber())
+        refuse("params.type", path, "must be a number");
+    const double d = v.GetDouble();
+    if (!std::isfinite(d))
+        refuse("params.value", path, "must be a finite number");
+    return d;
+}
+
+// composition_offset_mm: [x, y], two finite numbers in millimetres (contracts/c-api.md section 2, research D7).
+// Any other shape or value is refused with the field composition_offset_mm.
+void composition_offset_in(const Value &v, double &x_mm, double &y_mm) {
+    const std::string path = "composition_offset_mm";
+    if (!v.IsArray() || v.Size() != 2u)
+        refuse("params.type", path, "must be an array of two numbers [x, y]");
+    const Value *items = v.Begin();
+    x_mm = finite_in(items[0], path);
+    y_mm = finite_in(items[1], path);
+}
+
 // A frame, layout or image id: an integer from 0 to 4294967295.
 std::uint32_t id_in(const Value &v, const std::string &path) {
     return static_cast<std::uint32_t>(integer_in(v, path, 0, kMaxId));
@@ -247,6 +268,12 @@ Params parse_params(const char *json, std::size_t len) {
         for (std::size_t i = 0; i < outline.size(); ++i)
             p.zone.push_back(std::make_pair(outline[i].x, outline[i].y));
     }
+
+    // The offset of the layout on its support (research D7): [0, 0] when the member is absent.
+    p.offset_x_mm = 0.0;
+    p.offset_y_mm = 0.0;
+    if (const Value *offset = optional(doc, "composition_offset_mm"))
+        composition_offset_in(*offset, p.offset_x_mm, p.offset_y_mm);
 
     return p;
 }

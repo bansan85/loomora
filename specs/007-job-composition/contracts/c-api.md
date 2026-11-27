@@ -29,7 +29,7 @@ LOOMORA_API int32_t loomora_composition_fit_check(
 
 - New optional key `composition_offset_mm`: `[x, y]`, finite, default `[0, 0]`.
 - The backend shifts the outline, the exclusions and the raster mapping by minus the offset (D7). Nails generated are stored relative to the support centre (D1).
-- A non-array, a non-finite value or a length other than 2: refused, field `composition_offset_mm`.
+- A non-array or a length other than 2: refused, field `composition_offset_mm`. A non-finite value (a JSON number out of range) is refused with field `params_json`, because the JSON reader refuses the document.
 
 ### Path: `request_json` of `loomora_path_validate` and `loomora_path_job_create`
 
