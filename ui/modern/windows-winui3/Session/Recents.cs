@@ -79,7 +79,11 @@ internal sealed class Recents
             entries.RemoveAt(index);
         entries.Insert(0, new RecentEntry(path, title, Clock.UtcTimestamp()));
         if (entries.Count > MaxEntries)
+        {
+            for (int i = MaxEntries; i < entries.Count; i++)
+                RecentThumbnails.Delete(entries[i].Path);
             entries.RemoveRange(MaxEntries, entries.Count - MaxEntries);
+        }
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -88,7 +92,10 @@ internal sealed class Recents
     {
         ArgumentNullException.ThrowIfNull(path);
         if (entries.RemoveAll(entry => SamePath(entry.Path, path)) > 0)
+        {
+            RecentThumbnails.Delete(path);
             Changed?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     // Writes the list into settings.json. The settings members of the file are kept as they are.

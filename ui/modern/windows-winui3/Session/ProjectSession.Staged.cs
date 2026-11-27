@@ -12,6 +12,8 @@ namespace Loomora.WinUI.Session;
 internal sealed partial class ProjectSession
 {
     private readonly Dictionary<string, byte[]?> stagedEntries = new Dictionary<string, byte[]?>();
+    // The thumbnails (PNG) of the images added or changed in this session: the reader cannot show them before the save.
+    private readonly Dictionary<uint, byte[]> stagedImageThumbnails = new Dictionary<uint, byte[]>();
     private int handleGeneration;
     // The official archive entry of the compute parameters (ADR 0029).
     private const string ComputeEntryName = "compute.json";
@@ -22,7 +24,31 @@ internal sealed partial class ProjectSession
     private void ResetStaged()
     {
         stagedEntries.Clear();
+        stagedImageThumbnails.Clear();
         handleGeneration++;
+    }
+
+    // Keeps the thumbnail of an image that the editor holds and the reader does not show yet, until the next save.
+    public void StageImageThumbnail(uint id, byte[] png) => stagedImageThumbnails[id] = png;
+
+    // The thumbnail (PNG) of an image of the project: the one staged in this session, else the entry of the saved
+    // file; null when there is none to read.
+    public byte[]? ImageThumbnail(uint id)
+    {
+        if (stagedImageThumbnails.TryGetValue(id, out byte[]? staged))
+            return staged;
+        nint handle = reader;
+        if (handle == 0)
+            return null;
+        lock (BlockSources.ReaderLock)
+            return reader == handle ? ExtensionBackend.ReadImageThumbnail(handle, id) : null;
+    }
+
+    // The thumbnail of the first image of the project (the one that stands for the project in the recent list).
+    public byte[]? FirstImageThumbnail()
+    {
+        IReadOnlyList<uint> images = Items(Native.KindImage);
+        return images.Count == 0 ? null : ImageThumbnail(images[0]);
     }
 
     // The bytes of an archive entry as the project holds them now: the staged value when one was set in this
@@ -76,6 +102,36 @@ internal sealed record JobsCheck(bool Succeeded, byte[]? Normalised, string Mess
 
 internal static unsafe class ExtensionBackend
 {
+    // The thumbnail entry of an image of the saved file (the "thumbnail" member of its item), read as bytes.
+    internal static byte[]? ReadImageThumbnail(nint reader, uint id)
+    {
+        long needed = Native.ProjectItemJson(reader, Native.KindImage, id, null, 0);
+        if (needed <= 0)
+            return null;
+        var json = new byte[needed];
+        fixed (byte* pointer = json)
+        {
+            if (Native.ProjectItemJson(reader, Native.KindImage, id, pointer, (nuint)json.Length) != needed)
+                return null;
+        }
+        try
+        {
+            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
+                && document.RootElement.TryGetProperty("thumbnail", out System.Text.Json.JsonElement thumbnail)
+                && thumbnail.ValueKind == System.Text.Json.JsonValueKind.Object
+                && thumbnail.TryGetProperty("entry", out System.Text.Json.JsonElement entry)
+                && entry.ValueKind == System.Text.Json.JsonValueKind.String
+                && entry.GetString() is string name)
+                return ReadEntry(reader, name);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // an unreadable item has no thumbnail
+        }
+        return null;
+    }
+
     internal static byte[]? ReadEntry(nint reader, string name)
     {
         if (reader == 0)
