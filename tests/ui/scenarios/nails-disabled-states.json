@@ -29,10 +29,9 @@
     {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
 
     {"go": "shell.nav-compute-nails"},
-    {"set": "nails.support-combo", "value": "Circle 200"},
-    {"expect": "nails.support-combo", "value": "Circle 200"},
-    {"set": "nails.nail-layout-combo", "value": "Circle 5 mm"},
-    {"expect": "nails.nail-layout-combo", "value": "Circle 5 mm"},
+    {"set": "computenails.composition-combo", "value": "Test"},
+    {"expect": "computenails.composition-combo", "value": "Test"},
+    {"expect": "computenails.composition-summary", "contains": "200 mm, layout Circle 5 mm"},
     {"set": "nails.placement-edges-radio", "value": true},
     {"expect": "nails.placement-edges-radio", "value": true},
     {"expect_disabled": "nails.generate-nails-button", "reason": "image: is required for edge, density and mesh"},

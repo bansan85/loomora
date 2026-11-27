@@ -35,10 +35,9 @@
     {"wait": 1000},
 
     {"go": "shell.nav-compute-nails"},
-    {"set": "nails.support-combo", "value": "Circle 200"},
-    {"expect": "nails.support-combo", "value": "Circle 200"},
-    {"set": "nails.nail-layout-combo", "value": "Circle 5 mm"},
-    {"expect": "nails.nail-layout-combo", "value": "Circle 5 mm"},
+    {"set": "computenails.composition-combo", "value": "Test"},
+    {"expect": "computenails.composition-combo", "value": "Test"},
+    {"expect": "computenails.composition-summary", "contains": "200 mm, layout Circle 5 mm"},
     {"set": "nails.placement-outline-radio", "value": true},
     {"expect": "nails.placement-outline-radio", "value": true},
     {"expect": "nails.outer-check", "value": true},
