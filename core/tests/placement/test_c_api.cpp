@@ -229,8 +229,9 @@ std::string report_text(const loomora_placement *h) {
 }
 
 // The report is consistent with the handle: requested is the count asked, placed the number of nails read,
-// and the reason is "none" exactly when nothing was missing.
-void expect_report(const loomora_placement *h, uint32_t requested) {
+// and the reason is full_reason exactly when nothing was missing ("none", or "no_detail" for a density run on
+// a flat picture, R7).
+void expect_report(const loomora_placement *h, uint32_t requested, const char *full_reason = "none") {
     rapidjson::Document doc;
     doc.Parse(report_text(h).c_str());
     REQUIRE_FALSE(doc.HasParseError());
@@ -239,9 +240,9 @@ void expect_report(const loomora_placement *h, uint32_t requested) {
     REQUIRE(doc["placed"].GetUint() == static_cast<unsigned>(placed));
     const std::string reason = doc["reason"].GetString();
     if (static_cast<uint32_t>(placed) < requested)
-        REQUIRE(reason != "none");
+        REQUIRE(reason != full_reason);
     else
-        REQUIRE(reason == "none");
+        REQUIRE(reason == full_reason);
 }
 
 // The nails of a handle, read with the exact size.
@@ -295,7 +296,8 @@ TEST_CASE("placement run: each placement with its picture gives a handle", "[pla
         REQUIRE(o.handle != NULL);
         REQUIRE(probe.calls >= 1);
         REQUIRE(probe.total == 100u);
-        expect_report(o.handle, 100);
+        // The picture of the fixture is flat: a density run gives no_detail (R7), the others none.
+        expect_report(o.handle, 100, std::string(placements[i]) == "density" ? "no_detail" : "none");
         loomora_placement_free(o.handle);
     }
 }
