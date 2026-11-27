@@ -14,8 +14,12 @@
             <ColumnDefinition Width="320" />
         </Grid.ColumnDefinitions>
 
-        <!-- The stage shows the picture under the frame; the job has no pointer edit (the controls set the edit). -->
-        <local:StageCanvas x:Name="Stage" Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}"
+        <!-- The stage shows the picture under the frame. On the Composition tab (LayoutMode) it is a Tab stop and takes the keys
+             of the layout; in the job mode it has no pointer edit (the controls set the edit). -->
+        <ContentControl x:Name="StageFocus" Grid.Column="0" Padding="0" BorderThickness="0" Background="Transparent"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsTabStop="False"
+                        KeyDown="StageFocus_KeyDown">
+        <local:StageCanvas x:Name="Stage" Background="{ThemeResource LayerFillColorDefaultBrush}"
                 SizeChanged="Stage_SizeChanged"
                 PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
                 PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost">
@@ -63,6 +67,7 @@
             <TextBlock x:Name="StageCaption" Style="{StaticResource Hint}" Margin="20"
                        IsHitTestVisible="False" AutomationProperties.Name="Crop description" />
         </local:StageCanvas>
+        </ContentControl>
 
         <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"
                       BorderThickness="1,0,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
