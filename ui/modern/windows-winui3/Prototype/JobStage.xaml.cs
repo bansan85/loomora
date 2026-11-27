@@ -67,6 +67,13 @@ public sealed partial class JobStage : UserControl
     private InputSystemCursorShape _cursorShape = InputSystemCursorShape.Arrow;
     private bool _cursorSet;
 
+    // The rulers: the height of the top ruler and the width of the left one, in px. The ruler marks are rebuilt only when
+    // the stage's size or the scale changes (the key below).
+    private const double RulerTopPx = 22;
+    private const double RulerLeftPx = 40;
+    private const double MinMarkSpacingPx = 2;
+    private (double Width, double Height, double Scale) _rulerKey = (-1, -1, -1);
+
     // The longer side of the support on the stage, in px (the same scale as the frame of the job).
     private const double SupportSidePx = 280;
 
@@ -100,6 +107,14 @@ public sealed partial class JobStage : UserControl
         // Maximum first: the minimum of 50 is above a slider's default maximum of 10.
         ZoomSlider.Maximum = 200;
         ZoomSlider.Minimum = 50;
+        SetBoardColour(null);
+    }
+
+    // The colour of the board on the Composition tab: the support's colour as "#RRGGBB", or null for the neutral board. The
+    // page gives it with the support; it has no effect outside LayoutMode.
+    public void SetBoardColour(string? hex)
+    {
+        BoardPath.Fill = StageGraphics.BoardBrush(hex);
     }
 
     // True on the Composition tab: the stage draws the layout (its support outline, nails and outline at the offset) and
@@ -467,18 +482,76 @@ public sealed partial class JobStage : UserControl
     private void RenderLayout()
     {
         Visibility visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
+        BoardPath.Visibility = visibility;
+        DimPath.Visibility = visibility;
+        RulerTop.Visibility = visibility;
+        RulerLeft.Visibility = visibility;
+        RulerTicksPath.Visibility = visibility;
+        RulerLabels.Visibility = visibility;
         SupportPath.Visibility = visibility;
         LayoutOutlinePath.Visibility = visibility;
         NailsPath.Visibility = visibility;
         ReadoutText.Visibility = visibility;
+        // The caption and the readout keep clear of the rulers on the Composition tab.
+        StageCaption.Margin = _layoutMode ? new Thickness(RulerLeftPx + 8, RulerTopPx + 8, 20, 20) : new Thickness(20);
         if (!_layoutMode)
             return;
-        Canvas.SetLeft(ReadoutText, 20);
+        Canvas.SetLeft(ReadoutText, RulerLeftPx + 8);
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
+        BoardPath.Data = OutlineGeometry(filled: true);
         SupportPath.Data = OutlineGeometry();
         LayoutOutlinePath.Data = OutlineGeometry();
         NailsPath.Data = NailsGeometry();
+        DimPath.Data = StageGraphics.DimOutside(Stage.ActualWidth, Stage.ActualHeight,
+            new Rect(CentreX + _edit.FrameLeft, CentreY + _edit.FrameTop, _edit.FrameWidth, _edit.FrameHeight),
+            _edit.Fit == "Circular");
+        RenderRulers();
         ApplyLayoutOffset();
+    }
+
+    // The millimetre rulers: the top ruler and the left one, marked every 10 mm from the centre of the support (0 mm), with a
+    // label every 50 mm. The marks are rebuilt only when the stage's size or the scale changes.
+    private void RenderRulers()
+    {
+        double width = Stage.ActualWidth;
+        double height = Stage.ActualHeight;
+        if ((width, height, _mmScale) == _rulerKey)
+            return;
+        _rulerKey = (width, height, _mmScale);
+        RulerTop.Width = width;
+        RulerTop.Height = RulerTopPx;
+        RulerLeft.Width = RulerLeftPx;
+        RulerLeft.Height = height;
+        RulerLabels.Children.Clear();
+        var ticks = new GeometryGroup();
+        // The marks are drawn while they are at least MinMarkSpacingPx apart (a huge support would give a dense, useless ruler).
+        if (10 * _mmScale >= MinMarkSpacingPx)
+        {
+            // The visible marks, as multiples of 10 mm (k times 10 mm), from the first one at or after each edge of the stage.
+            for (int k = (int)Math.Ceiling(-CentreX / _mmScale / 10); k * 10 * _mmScale <= width - CentreX; k++)
+            {
+                double x = CentreX + k * 10 * _mmScale;
+                AddMark(ticks, k, new Point(x, RulerTopPx - (k % 5 == 0 ? 10 : 5)), new Point(x, RulerTopPx), x + 3, 3);
+            }
+            for (int k = (int)Math.Ceiling(-CentreY / _mmScale / 10); k * 10 * _mmScale <= height - CentreY; k++)
+            {
+                double y = CentreY + k * 10 * _mmScale;
+                AddMark(ticks, k, new Point(RulerLeftPx - (k % 5 == 0 ? 10 : 5), y), new Point(RulerLeftPx, y), 3, y - 2);
+            }
+        }
+        RulerTicksPath.Data = ticks;
+    }
+
+    // Adds one mark: its tick, and for a mark every 50 mm (k a multiple of 5) its label at (left, top).
+    private void AddMark(GeometryGroup ticks, int k, Point from, Point to, double left, double top)
+    {
+        ticks.Children.Add(new LineGeometry { StartPoint = from, EndPoint = to });
+        if (k % 5 != 0)
+            return;
+        var label = new TextBlock { Text = (k * 10).ToString(CultureInfo.InvariantCulture), FontSize = 12 };
+        Canvas.SetLeft(label, left);
+        Canvas.SetTop(label, top);
+        RulerLabels.Children.Add(label);
     }
 
     // Moves the nails and the layout outline to the offset, in the stage's pixels, and shows the layout position.
@@ -523,12 +596,12 @@ public sealed partial class JobStage : UserControl
     }
 
     // The support outline as a closed polyline, or null when it has fewer than three points.
-    private Geometry? OutlineGeometry()
+    private Geometry? OutlineGeometry(bool filled = false)
     {
         if (_outline == null || _outline.Points.Count < 3)
             return null;
         IReadOnlyList<(double X, double Y)> points = _outline.Points;
-        var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = false };
+        var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = filled };
         for (int i = 1; i < points.Count; i++)
             figure.Segments.Add(new LineSegment { Point = ToStage(points[i].X, points[i].Y) });
         return new PathGeometry { Figures = new PathFigureCollection { figure } };
