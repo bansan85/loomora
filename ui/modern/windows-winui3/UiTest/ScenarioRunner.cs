@@ -40,7 +40,7 @@ internal sealed partial class ScenarioRunner
 
     private static readonly string[] StepKinds =
     {
-        "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_enabled", "expect_list",
+        "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_enabled", "expect_absent", "expect_list",
         "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
         "timer", "timer_stop", "heartbeat", "second_window", "expect_progress", "delete", "expect_first_window_theme",
         "expect_named", "expect_live", "expect_announced", "expect_tab_order"
@@ -255,6 +255,9 @@ internal sealed partial class ScenarioRunner
                     break;
                 case "expect_enabled":
                     await ExpectEnabledAsync(step, label, timeout);
+                    break;
+                case "expect_absent":
+                    await ExpectAbsentAsync(step, label, timeout);
                     break;
                 case "expect_list":
                     await ExpectListAsync(step, label, timeout);
@@ -736,6 +739,18 @@ internal sealed partial class ScenarioRunner
             _lines.Pass(Name, label, id + " is enabled");
         else
             _lines.FailExpected(Name, label, id, "enabled", "disabled");
+    }
+
+    // Not found within the timeout: the mirror of expect_enabled (no reason and no invoke here). The control is looked
+    // up until the timeout ends, so a control a page removes a moment after a change has the time to go.
+    private async Task ExpectAbsentAsync(JsonElement step, string label, int timeout)
+    {
+        string id = step.GetProperty("expect_absent").GetString()!;
+        FrameworkElement? element = await FindAsync(id, timeout);
+        if (element == null)
+            _lines.Pass(Name, label, id + " is absent");
+        else
+            _lines.FailExpected(Name, label, id, "absent", "present");
     }
 
     private void NotFound(string label, string id, int timeout)
