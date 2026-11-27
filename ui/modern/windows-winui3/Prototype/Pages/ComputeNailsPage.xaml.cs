@@ -273,6 +273,7 @@ public sealed partial class ComputeNailsPage : Page
             _savedImages = new HashSet<uint>(Session.Items(Native.KindImage));
 
         ShowStatus();
+        ShowSeed();
         CheckPlacement();
     }
 
@@ -305,6 +306,21 @@ public sealed partial class ComputeNailsPage : Page
         lines.AddRange(reasons);
         StatusText.Text = string.Join(" ", lines);
         StatusText.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // The seed of compute_nails, the value the first save writes to compute.json (JobsEntry.NewSeed, drawn once). A project
+    // that holds none gets one drawn here, the one CurrentParameters keeps, so the text is the value written. A read-only
+    // project writes nothing: it shows only the seed it holds. Collapsed while there is no project.
+    private void ShowSeed()
+    {
+        if (!Session.HasProject || (_seed == null && Session.IsReadOnly))
+        {
+            SeedText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        _seed ??= JobsEntry.NewSeed();
+        SeedText.Text = "Seed: " + _seed;
+        SeedText.Visibility = Visibility.Visible;
     }
 
     // ---- the controls ----
