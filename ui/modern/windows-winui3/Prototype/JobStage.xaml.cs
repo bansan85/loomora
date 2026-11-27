@@ -55,6 +55,18 @@ public sealed partial class JobStage : UserControl
     private (double X, double Y) _dragOffset;
     private (double X, double Y) _lastValid;
 
+    // The pointer and the edit at the press of a picture or a crop drag, and the edges the press grabbed (crop).
+    private Point _dragStart;
+    private ImageEdit _dragEdit = ImageEdit.None;
+    private bool _grabLeft;
+    private bool _grabRight;
+    private bool _grabTop;
+    private bool _grabBottom;
+
+    // The cursor shape last set on the stage, so that the cursor object is created only when it changes.
+    private InputSystemCursorShape _cursorShape = InputSystemCursorShape.Arrow;
+    private bool _cursorSet;
+
     // The longer side of the support on the stage, in px (the same scale as the frame of the job).
     private const double SupportSidePx = 280;
 
@@ -70,10 +82,16 @@ public sealed partial class JobStage : UserControl
     // The distance from a nail or from the layout outline where a press grabs it, in px.
     private const double GrabPx = 6;
 
+    // The distance from an edge or a corner of the crop frame where a press grabs it, and the smallest side of the crop, in px.
+    private const double CropGripPx = 10;
+    private const double MinCropPx = 16;
+
     private enum StageDrag
     {
         None,
         Layout,
+        Picture,
+        Crop,
     }
 
     public JobStage()
@@ -95,6 +113,11 @@ public sealed partial class JobStage : UserControl
                 return;
             if (!value)
                 CancelDrag();
+            if (!value && _cursorSet)
+            {
+                _cursorSet = false;
+                Stage.StageCursor = null;
+            }
             _layoutMode = value;
             StageFocus.IsTabStop = value;
             if (value)
@@ -138,6 +161,43 @@ public sealed partial class JobStage : UserControl
         RenderLayout();
     }
 
+    // Raised on each change of the picture's geometry on the Composition tab: by the controls, by a drag of the picture or the
+    // crop frame, and by a reset. The adjustments are not part of the geometry.
+    public event EventHandler? GeometryChanged;
+
+    // The geometry of the picture on the Composition tab. The getter gives the values as fractions of the picture as shown.
+    // The setter loads them into the controls without raising events; a value that is not finite is ignored.
+    public CompositionGeometry? Geometry
+    {
+        get => GeometryOf(Squared(_edit));
+        set
+        {
+            if (value == null || !AllFinite(value))
+                return;
+            CompositionGeometry g = value;
+            double zoom = Math.Clamp(g.ZoomPercent, 50, 200);
+            double shownWidth = Picture.Width * zoom / 100;
+            double shownHeight = Picture.Height * zoom / 100;
+            double panX = g.PanX * shownWidth;
+            double panY = g.PanY * shownHeight;
+            SetEdit(Squared(_edit with
+            {
+                Rotation = WrapAngle(g.Rotation),
+                FlipHorizontal = g.FlipHorizontal,
+                FlipVertical = g.FlipVertical,
+                Zoom = zoom,
+                PanX = panX,
+                PanY = panY,
+                FrameLeft = (g.CropX - 0.5) * shownWidth + panX,
+                FrameTop = (g.CropY - 0.5) * shownHeight + panY,
+                FrameWidth = g.CropWidth * shownWidth,
+                FrameHeight = g.CropHeight * shownHeight,
+                Fit = g.Fit == "circular" ? "Circular" : "Rectangular",
+                Centring = CentringText(g.Centring),
+            }));
+        }
+    }
+
     // The edit of the job, as the controls set it.
     internal ImageEdit Edit => _edit;
 
@@ -147,7 +207,7 @@ public sealed partial class JobStage : UserControl
     {
         _support = support;
         _input = input;
-        _edit = start;
+        _edit = _layoutMode ? Squared(start) : start;
         LoadControls(_edit);
         Render();
         if (input != null)
@@ -182,12 +242,85 @@ public sealed partial class JobStage : UserControl
 
     private void Apply(ImageEdit next)
     {
+        // On the Composition tab a circular fit is saved as its bounding square.
+        if (_layoutMode)
+            next = Squared(next);
         bool processed = Processing(next) != Processing(_edit);
+        bool geometry = _layoutMode && GeometryOf(next) != GeometryOf(_edit);
         _edit = next;
         Render();
         if (processed)
             RefreshPreview();
+        if (geometry)
+            GeometryChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    // Replaces the edit and shows it: the controls are loaded without raising their events, and the preview is asked again
+    // only when the processing changed.
+    private void SetEdit(ImageEdit next)
+    {
+        bool processed = Processing(next) != Processing(_edit);
+        _edit = next;
+        LoadControls(next);
+        Render();
+        if (processed)
+            RefreshPreview();
+    }
+
+    // The geometry of an edit, as fractions of the picture as shown (its size times the zoom). The pan and the crop are measured
+    // from the centre of the picture, the crop from its top left corner.
+    private CompositionGeometry GeometryOf(ImageEdit edit)
+    {
+        double zoom = edit.Zoom / 100;
+        double shownWidth = Picture.Width * zoom;
+        double shownHeight = Picture.Height * zoom;
+        return new CompositionGeometry(
+            ((edit.Rotation % 360) + 360) % 360,
+            edit.FlipHorizontal,
+            edit.FlipVertical,
+            edit.Zoom,
+            edit.PanX / shownWidth,
+            edit.PanY / shownHeight,
+            0.5 + (edit.FrameLeft - edit.PanX) / shownWidth,
+            0.5 + (edit.FrameTop - edit.PanY) / shownHeight,
+            edit.FrameWidth / shownWidth,
+            edit.FrameHeight / shownHeight,
+            edit.Fit == "Circular" ? "circular" : "rectangular",
+            CentringKey(edit.Centring));
+    }
+
+    // A circular fit is saved as its bounding square: the side is the shorter side of the frame, centred on the frame.
+    private static ImageEdit Squared(ImageEdit edit)
+    {
+        if (edit.Fit != "Circular")
+            return edit;
+        double side = Math.Min(edit.FrameWidth, edit.FrameHeight);
+        return edit with
+        {
+            FrameLeft = edit.FrameLeft + (edit.FrameWidth - side) / 2,
+            FrameTop = edit.FrameTop + (edit.FrameHeight - side) / 2,
+            FrameWidth = side,
+            FrameHeight = side,
+        };
+    }
+
+    private static bool AllFinite(CompositionGeometry g) =>
+        double.IsFinite(g.Rotation) && double.IsFinite(g.ZoomPercent) && double.IsFinite(g.PanX) && double.IsFinite(g.PanY)
+        && double.IsFinite(g.CropX) && double.IsFinite(g.CropY) && double.IsFinite(g.CropWidth) && double.IsFinite(g.CropHeight);
+
+    private static string CentringKey(string centring) => centring switch
+    {
+        "Centre on the frame" => "frame",
+        "Manual" => "manual",
+        _ => "subject",
+    };
+
+    private static string CentringText(string key) => key switch
+    {
+        "frame" => "Centre on the frame",
+        "manual" => "Manual",
+        _ => "Centre on the subject",
+    };
 
     // The settings that change the picture the preview shows. The zoom, the pan and the frame belong to the stage:
     // they move the picture on the stage without a new preview.
@@ -270,7 +403,7 @@ public sealed partial class JobStage : UserControl
         double top;
         double width;
         double height;
-        if (_support != null)
+        if (_support != null && !_layoutMode)
         {
             // The support's longer side is 280 px on screen; the frame takes its proportions, centred.
             double scale = 280.0 / Math.Max(_support.WidthMm, _support.HeightMm);
@@ -289,7 +422,7 @@ public sealed partial class JobStage : UserControl
             top = _edit.FrameTop;
             width = _edit.FrameWidth;
             height = _edit.FrameHeight;
-            CropFrame.CornerRadius = new CornerRadius(0);
+            CropFrame.CornerRadius = new CornerRadius(_layoutMode && _edit.Fit == "Circular" ? width / 2 : 0);
             StageCaption.Text = "Drag an edge of the blue frame to resize it. Drag the picture to move it under the frame.";
         }
 
@@ -466,25 +599,34 @@ public sealed partial class JobStage : UserControl
         return Math.Sqrt(ex * ex + ey * ey);
     }
 
-    // A press on a nail or on the layout outline starts the layout drag; the drag is only on the Composition tab.
+    // On the Composition tab a press starts a drag: on a nail or on the layout outline, the layout; else on an edge or a corner of
+    // the crop frame, the frame; elsewhere, the picture. The Compute path has no pointer edit.
     private void Stage_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
         if (!_layoutMode)
             return;
-        (double x, double y) = ToMm(e.GetCurrentPoint(Stage).Position);
-        if (NailAt(x, y) < 0 && !NearLayoutOutline(x, y))
-            return;
-        _drag = StageDrag.Layout;
-        _dragPointer = (x, y);
-        _dragOffset = _offset;
-        _lastValid = _offset;
+        Point p = e.GetCurrentPoint(Stage).Position;
+        (double x, double y) = ToMm(p);
+        if (NailAt(x, y) >= 0 || NearLayoutOutline(x, y))
+        {
+            _drag = StageDrag.Layout;
+            _dragPointer = (x, y);
+            _dragOffset = _offset;
+            _lastValid = _offset;
+        }
+        else
+        {
+            EdgesAt(p, out _grabLeft, out _grabRight, out _grabTop, out _grabBottom);
+            _drag = _grabLeft || _grabRight || _grabTop || _grabBottom ? StageDrag.Crop : StageDrag.Picture;
+            _dragStart = p;
+            _dragEdit = _edit;
+        }
         StageFocus.Focus(FocusState.Pointer);
         Stage.CapturePointer(e.Pointer);
         e.Handled = true;
     }
 
-    // Without a drag the pointer shows its readout. The layout follows the pointer: up to CheckPerMoveLimit nails every move
-    // is checked; above it, the position is checked on release (EndDrag).
+    // Without a drag the pointer shows its readout and its cursor. A drag follows the pointer.
     private void Stage_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
         if (!_layoutMode)
@@ -493,10 +635,22 @@ public sealed partial class JobStage : UserControl
         if (_drag == StageDrag.None)
         {
             ShowPointer(pointer);
+            SetCursor(HoverCursor(pointer));
             return;
         }
-        if (_drag != StageDrag.Layout)
-            return;
+        if (_drag == StageDrag.Layout)
+            MoveLayout(pointer);
+        else if (_drag == StageDrag.Picture)
+            MovePicture(pointer);
+        else
+            MoveCrop(pointer);
+        e.Handled = true;
+    }
+
+    // The layout follows the pointer: up to CheckPerMoveLimit nails every move is checked; above it, the position is checked
+    // on release (EndDrag).
+    private void MoveLayout(Point pointer)
+    {
         (double x, double y) = ToMm(pointer);
         (double X, double Y) candidate = (_dragOffset.X + x - _dragPointer.X, _dragOffset.Y + y - _dragPointer.Y);
         if (_nails.Count > CheckPerMoveLimit)
@@ -508,7 +662,102 @@ public sealed partial class JobStage : UserControl
         {
             TryMove(candidate);
         }
-        e.Handled = true;
+    }
+
+    // The picture moves under the frame by the pointer's move.
+    private void MovePicture(Point pointer)
+    {
+        Apply(_dragEdit with
+        {
+            PanX = _dragEdit.PanX + pointer.X - _dragStart.X,
+            PanY = _dragEdit.PanY + pointer.Y - _dragStart.Y,
+        });
+    }
+
+    // The frame follows the edges and the corners the press grabbed, at least MinCropPx on each side. A circular frame keeps
+    // its sides equal: the side follows the edge dragged (the larger of the two for a corner), and the edges that are not
+    // dragged stay where they were.
+    private void MoveCrop(Point pointer)
+    {
+        double dx = pointer.X - _dragStart.X;
+        double dy = pointer.Y - _dragStart.Y;
+        ImageEdit start = _dragEdit;
+        double left = start.FrameLeft;
+        double top = start.FrameTop;
+        double width = start.FrameWidth;
+        double height = start.FrameHeight;
+        if (_grabLeft)
+        {
+            double newLeft = Math.Min(left + dx, left + width - MinCropPx);
+            width = left + width - newLeft;
+            left = newLeft;
+        }
+        if (_grabRight)
+            width = Math.Max(MinCropPx, width + dx);
+        if (_grabTop)
+        {
+            double newTop = Math.Min(top + dy, top + height - MinCropPx);
+            height = top + height - newTop;
+            top = newTop;
+        }
+        if (_grabBottom)
+            height = Math.Max(MinCropPx, height + dy);
+        if (start.Fit == "Circular")
+        {
+            bool horizontal = _grabLeft || _grabRight;
+            bool vertical = _grabTop || _grabBottom;
+            double side = horizontal && vertical ? Math.Max(width, height) : horizontal ? width : height;
+            if (_grabLeft)
+                left = start.FrameLeft + start.FrameWidth - side;
+            if (_grabTop)
+                top = start.FrameTop + start.FrameHeight - side;
+            width = side;
+            height = side;
+        }
+        Apply(start with { FrameLeft = left, FrameTop = top, FrameWidth = width, FrameHeight = height });
+    }
+
+    // The edges of the crop frame the pointer is on, within the grip distance (only along the frame's own span).
+    private void EdgesAt(Point p, out bool left, out bool right, out bool top, out bool bottom)
+    {
+        double frameLeft = CentreX + _edit.FrameLeft;
+        double frameRight = frameLeft + _edit.FrameWidth;
+        double frameTop = CentreY + _edit.FrameTop;
+        double frameBottom = frameTop + _edit.FrameHeight;
+        bool withinX = p.X >= frameLeft - CropGripPx && p.X <= frameRight + CropGripPx;
+        bool withinY = p.Y >= frameTop - CropGripPx && p.Y <= frameBottom + CropGripPx;
+        left = withinY && Math.Abs(p.X - frameLeft) <= CropGripPx;
+        right = withinY && Math.Abs(p.X - frameRight) <= CropGripPx;
+        top = withinX && Math.Abs(p.Y - frameTop) <= CropGripPx;
+        bottom = withinX && Math.Abs(p.Y - frameBottom) <= CropGripPx;
+    }
+
+    // The cursor over the stage: a move over the layout, a resize over an edge or a corner of the frame, else the arrow.
+    private InputSystemCursorShape HoverCursor(Point p)
+    {
+        (double x, double y) = ToMm(p);
+        if (NailAt(x, y) >= 0 || NearLayoutOutline(x, y))
+            return InputSystemCursorShape.SizeAll;
+        EdgesAt(p, out bool left, out bool right, out bool top, out bool bottom);
+        if ((left && top) || (right && bottom))
+            return InputSystemCursorShape.SizeNorthwestSoutheast;
+        if ((right && top) || (left && bottom))
+            return InputSystemCursorShape.SizeNortheastSouthwest;
+        if (left || right)
+            return InputSystemCursorShape.SizeWestEast;
+        if (top || bottom)
+            return InputSystemCursorShape.SizeNorthSouth;
+        return InputSystemCursorShape.Arrow;
+    }
+
+    // Sets the stage cursor only when its shape changes.
+    private void SetCursor(InputSystemCursorShape shape)
+    {
+        if (_cursorSet && shape == _cursorShape)
+            return;
+        _cursorShape = shape;
+        _cursorSet = true;
+        Stage.StageCursor = InputSystemCursor.Create(shape);
     }
 
     private void Stage_PointerReleased(object sender, PointerRoutedEventArgs e)
@@ -546,6 +795,13 @@ public sealed partial class JobStage : UserControl
         {
             _offset = _dragOffset;
             ApplyLayoutOffset();
+        }
+        else if ((_drag == StageDrag.Picture || _drag == StageDrag.Crop) && _edit != _dragEdit)
+        {
+            // The edit goes back to its value at the press; the geometry it had during the drag is reported again.
+            _edit = _dragEdit;
+            Render();
+            GeometryChanged?.Invoke(this, EventArgs.Empty);
         }
         _drag = StageDrag.None;
         Stage.ReleasePointerCaptures();
@@ -688,10 +944,13 @@ public sealed partial class JobStage : UserControl
 
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
+        CompositionGeometry? before = _layoutMode ? GeometryOf(_edit) : null;
         _edit = ImageEdit.None;
         LoadControls(_edit);
         Render();
         RefreshPreview();
+        if (before != null && before != GeometryOf(_edit))
+            GeometryChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Stores the adjustments of the job when the picture is stored in the project (ImageEditPipeline.StoreAdjustmentsAsync).
