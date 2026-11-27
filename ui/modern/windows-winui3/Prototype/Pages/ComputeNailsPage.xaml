@@ -131,6 +131,11 @@
                                AutomationProperties.HelpText="Upper limit of the edge gradient (0 to 255)."
                                AutomationProperties.AutomationId="nails.high-threshold-number" />
                 </Grid>
+                <!-- Shown for Sobel only: the two thresholds are disabled and keep their values (contracts/ui-generate-nails.md). -->
+                <TextBlock x:Name="SobelReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="480"
+                           HorizontalAlignment="Left" Visibility="Collapsed"
+                           Text="Low and high thresholds apply to Canny only; Sobel keeps their values."
+                           AutomationProperties.AutomationId="nails.sobel-threshold-reason" />
             </StackPanel>
 
             <StackPanel x:Name="DensityPanel" Spacing="20" Visibility="Collapsed">
