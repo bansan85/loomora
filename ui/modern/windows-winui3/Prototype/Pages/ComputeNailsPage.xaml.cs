@@ -636,11 +636,32 @@ public sealed partial class ComputeNailsPage : Page
         PlacementPicture? picture = await PictureOfAsync(parameters);
         if (ticket != _checkTicket || _run != null)
             return;
-        (double width, double height) = PlacementGeometry.BoxOf(frame);
-        var request = new PlacementRequest(JobsEntry.PlacementJson(parameters, nailParams, hasPicture), width, height,
-                                           frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), picture);
+        PlacementRequest request = RequestOf(frame, parameters, nailParams,
+                                             JobsEntry.PlacementJson(parameters, nailParams, hasPicture), picture);
         PlacementAnswer answer = PlacementBackend.Validate(Session.EditorHandle, request);
         ShowCheck(answer.Passed, answer.Message, answer.Field);
+    }
+
+    // The geometry of a run. Evenly along the outline follows the contour of the shape of the nail layout (its zone), so the
+    // nails are on it; the placements that read the picture keep the outline of the support, which the picture is mapped to,
+    // and the backend drops the nails that fall outside the zone.
+    private static PlacementRequest RequestOf(FrameInfo frame, ComputeNailsParams parameters, LayoutParams nailParams,
+                                              string json, PlacementPicture? picture)
+    {
+        (double width, double height) = PlacementGeometry.BoxOf(frame);
+        double[] outline = frame.Outline;
+        IReadOnlyList<double[]> exclusions = PlacementGeometry.ExclusionsOf(frame.Json);
+        if (parameters.Placement == JobsEntry.PlacementOutline && nailParams.ZoneJson != null &&
+            SupportStore.ShapeFromParamsJson(nailParams.ZoneJson, out double[]? polyline) is ShapeSpec spec &&
+            SupportStore.Resolve(spec, polyline, out _) is double[] zone && zone.Length >= 6)
+        {
+            var box = SupportPoints.Bounds(zone);
+            outline = zone;
+            width = box.Width;
+            height = box.Height;
+            exclusions = Array.Empty<double[]>();
+        }
+        return new PlacementRequest(json, width, height, outline, exclusions, picture);
     }
 
     // The picture of a run: the adjusted picture of the chosen image as 8-bit luminance
@@ -746,10 +767,8 @@ public sealed partial class ComputeNailsPage : Page
             ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image?.Id);
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
             string json = JobsEntry.PlacementJson(parameters, nailParams, image != null);
-            (double width, double height) = PlacementGeometry.BoxOf(frame);
             PlacementPicture? picture = await PictureOfAsync(parameters);
-            var request = new PlacementRequest(json, width, height, frame.Outline,
-                                               PlacementGeometry.ExclusionsOf(frame.Json), picture);
+            PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture);
 
             PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, ShowRunProgress, source.Token);
             if (outcome.Succeeded)

@@ -77,7 +77,7 @@
                           AutomationProperties.HelpText="Chooses where the nails are placed."
                           AutomationProperties.AutomationId="nails.placement-group">
                 <RadioButton AutomationProperties.Name="Evenly along the outline"
-                             AutomationProperties.HelpText="Nails are spaced equally along the outline of the support."
+                             AutomationProperties.HelpText="Nails are spaced equally along the outline of the shape of the nail layout."
                              AutomationProperties.AutomationId="nails.placement-outline-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <Border Width="36" Height="36" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
