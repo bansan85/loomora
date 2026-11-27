@@ -792,43 +792,43 @@ public sealed partial class JobStage : UserControl
         });
     }
 
-    // The frame follows the edges and the corners the press grabbed, at least MinCropPx on each side. A circular frame keeps
-    // its sides equal: the side follows the edge dragged (the larger of the two for a corner), and the edges that are not
-    // dragged stay where they were.
+    // The frame follows the edges and the corners the press grabbed. It stays inside the picture and at least MinCropPx on each
+    // side: a grabbed edge stops at the picture's edge, or at the minimum size. A circular frame keeps its sides equal: the
+    // side follows the edge dragged (the larger of the two for a corner), and the edges that are not dragged stay where they
+    // were; the side stops where the frame would leave the picture.
     private void MoveCrop(Point pointer)
     {
         double dx = pointer.X - _dragStart.X;
         double dy = pointer.Y - _dragStart.Y;
         ImageEdit start = _dragEdit;
+        (double picLeft, double picTop, double picRight, double picBottom) = PictureBounds(start);
         double left = start.FrameLeft;
         double top = start.FrameTop;
-        double width = start.FrameWidth;
-        double height = start.FrameHeight;
+        double right = start.FrameLeft + start.FrameWidth;
+        double bottom = start.FrameTop + start.FrameHeight;
         if (_grabLeft)
-        {
-            double newLeft = Math.Min(left + dx, left + width - MinCropPx);
-            width = left + width - newLeft;
-            left = newLeft;
-        }
+            left = Math.Min(Math.Max(left + dx, picLeft), right - MinCropPx);
         if (_grabRight)
-            width = Math.Max(MinCropPx, width + dx);
+            right = Math.Max(Math.Min(right + dx, picRight), left + MinCropPx);
         if (_grabTop)
-        {
-            double newTop = Math.Min(top + dy, top + height - MinCropPx);
-            height = top + height - newTop;
-            top = newTop;
-        }
+            top = Math.Min(Math.Max(top + dy, picTop), bottom - MinCropPx);
         if (_grabBottom)
-            height = Math.Max(MinCropPx, height + dy);
+            bottom = Math.Max(Math.Min(bottom + dy, picBottom), top + MinCropPx);
+        double width = right - left;
+        double height = bottom - top;
         if (start.Fit == "Circular")
         {
             bool horizontal = _grabLeft || _grabRight;
             bool vertical = _grabTop || _grabBottom;
             double side = horizontal && vertical ? Math.Max(width, height) : horizontal ? width : height;
+            // The room in the picture from the fixed edge of each direction: the left edge is fixed when the right one is dragged.
+            double roomX = _grabLeft ? right - picLeft : picRight - left;
+            double roomY = _grabTop ? bottom - picTop : picBottom - top;
+            side = Math.Max(MinCropPx, Math.Min(side, Math.Min(roomX, roomY)));
             if (_grabLeft)
-                left = start.FrameLeft + start.FrameWidth - side;
+                left = right - side;
             if (_grabTop)
-                top = start.FrameTop + start.FrameHeight - side;
+                top = bottom - side;
             width = side;
             height = side;
         }
