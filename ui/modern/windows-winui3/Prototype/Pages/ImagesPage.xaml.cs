@@ -26,6 +26,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 // for the row (a record would otherwise read "ImageItem { Id = 1, ... }").
 internal sealed record ImageItem(uint Id, string Name, string Summary)
 {
+    // The thumbnail of the picture, null until it is read (and when the file has none): the row then shows an icon.
+    public Microsoft.UI.Xaml.Media.ImageSource? Thumbnail { get; init; }
+
     public override string ToString() => Name;
 }
 
@@ -80,6 +83,34 @@ public sealed partial class ImagesPage : Page
         ImageList.ItemsSource = rows;
         ImageList.SelectedItem = rows.FirstOrDefault(row => row.Id == keep);
         ApplyState();
+        _ = ShowThumbnailsAsync(rows, keep);
+    }
+
+    // The rows again with their thumbnails, read off the UI thread: the list is shown first, then replaced. A newer
+    // refresh makes this one stop.
+    private int _thumbnailTicket;
+
+    private async Task ShowThumbnailsAsync(ImageItem[] rows, uint? keep)
+    {
+        int ticket = ++_thumbnailTicket;
+        ImageItem[] shown = await WithThumbnailsAsync(rows);
+        if (ticket != _thumbnailTicket || shown.All(row => row.Thumbnail == null))
+            return;
+        uint? current = (ImageList.SelectedItem as ImageItem)?.Id ?? keep;
+        ImageList.ItemsSource = shown;
+        ImageList.SelectedItem = shown.FirstOrDefault(row => row.Id == current);
+    }
+
+    // The rows with the thumbnail of each picture (the staged one of a picture not saved yet, else the file's).
+    internal static async Task<ImageItem[]> WithThumbnailsAsync(ImageItem[] rows)
+    {
+        var shown = new ImageItem[rows.Length];
+        for (int i = 0; i < rows.Length; i++)
+        {
+            byte[]? png = await Session.ImageThumbnailAsync(rows[i].Id);
+            shown[i] = rows[i] with { Thumbnail = await PngSource.DecodeAsync(png) };
+        }
+        return shown;
     }
 
     // The pictures of the project in the order of the session, each with the type and mode saved for it.
@@ -219,6 +250,8 @@ public sealed partial class ImagesPage : Page
         uint id = 0;
         SessionResult added = await Session.EditAsync(editor =>
             AddImage(editor, json, picture.Source, target, thumbnail, out id));
+        if (added.Succeeded)
+            Session.StageEntry("images/" + id.ToString(CultureInfo.InvariantCulture) + "/thumb.png", thumbnail);
         if (!added.Succeeded)
         {
             Notice.Error(operation, added.Reason, added.Unchanged, "Try again.");

@@ -51,6 +51,14 @@ internal sealed partial class ProjectSession
         });
     }
 
+    // Keeps the bytes of an entry the editor was given (the thumbnail of a picture) so that ReadEntry shows it before the
+    // save; the next save reads it back from the file.
+    public void StageEntry(string name, byte[] data) => stagedEntries[name] = data;
+
+    // The thumbnail of a picture of the project (a PNG), or null when there is none to read.
+    public Task<byte[]?> ImageThumbnailAsync(uint image) =>
+        ReadEntryAsync("images/" + image.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/thumb.png");
+
     // Sets (or, with null, removes) compute.json through the editor; the project becomes Dirty.
     public async Task<SessionResult> SetComputeAsync(byte[]? data)
     {

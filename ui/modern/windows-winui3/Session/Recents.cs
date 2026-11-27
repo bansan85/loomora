@@ -83,6 +83,9 @@ internal sealed class Recents
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    // Raises Changed with the list as it is (a thumbnail changed).
+    public void Refresh() => Changed?.Invoke(this, EventArgs.Empty);
+
     // Removes a project from the list. Nothing changes when the project is not listed.
     public void Remove(string path)
     {
