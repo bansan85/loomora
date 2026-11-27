@@ -26,17 +26,25 @@ DensityField density_field(const Raster &picture, double density_percent) {
     field.rho.resize(grid.luma.size());
 
     bool any_non_zero = false;
+    std::uint8_t lowest = 255;
+    std::uint8_t highest = 0;
     for (std::size_t i = 0; i < grid.luma.size(); ++i) {
         // rho = (1 - s) + s * d: exactly 1 at 0 %, the darkness d at 100 %.
         const double rho = (1.0 - s) + s * darkness(grid.luma[i]);
         field.rho[i] = rho;
         if (rho != 0.0)
             any_non_zero = true;
+        lowest = std::min(lowest, grid.luma[i]);
+        highest = std::max(highest, grid.luma[i]);
     }
 
-    // All-zero rule (R7): zero everywhere (a white picture at 100 %) gives rho 1 everywhere, no_detail.
-    field.no_detail = !any_non_zero;
-    if (field.no_detail)
+    // No-detail rule (R7): the field has no variation, its minimum equals its maximum (a flat picture, at any
+    // density). The darkness falls as the luma rises, so the test on the luma is the same. rho is uniform then,
+    // and the nails are spread evenly.
+    field.no_detail = lowest == highest;
+
+    // All-zero rule (R7): zero everywhere (a white picture at 100 %) gives rho 1 everywhere.
+    if (!any_non_zero)
         for (std::size_t i = 0; i < field.rho.size(); ++i)
             field.rho[i] = 1.0;
     return field;

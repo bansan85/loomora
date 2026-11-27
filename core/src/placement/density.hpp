@@ -28,8 +28,9 @@ struct DensityField {
     std::uint32_t width;     // columns of the working grid
     std::uint32_t height;    // rows of the working grid
     std::vector<double> rho; // width times height values, row-major, row 0 at the top
-    // True when rho was zero everywhere before the all-zero rule (a white picture at 100 %). Then rho
-    // is set to 1 everywhere, and the report gives no_detail.
+    // True when the field has no variation (its minimum equals its maximum: a flat picture, at any density).
+    // The report gives no_detail. rho keeps its values, except in the all-zero case (a white picture at
+    // 100 %): rho is then set to 1 everywhere.
     bool no_detail;
 };
 

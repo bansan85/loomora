@@ -96,7 +96,8 @@ TEST_CASE("without the interior target every nail lies on the outer contour", "[
     p.count = 40;
     const placement::Result r = placement::place(p, flat_geometry(128), NULL, NULL);
     REQUIRE(r.nails.size() == 40u);
-    REQUIRE(r.report.reason == placement::kNone);
+    // The picture is flat, so the reason is no_detail (R7), though every nail is placed.
+    REQUIRE(r.report.reason == placement::kNoDetail);
     for (std::size_t i = 0; i < r.nails.size(); ++i)
         REQUIRE(r.nails[i].kind == static_cast<std::uint32_t>(placement::kKindBoundary));
 }
@@ -149,6 +150,17 @@ TEST_CASE("a white picture at 100 % gives reason no_detail", "[density-run][plac
     REQUIRE(r.report.reason == placement::kNoDetail);
 }
 
+TEST_CASE("a flat grey picture gives reason no_detail, and the nails are placed", "[density-run][placement]") {
+    // Edge case of spec 005 (research R7): a 64 by 64 picture of one grey level has no variation, so the reason
+    // is no_detail; the nails are still placed, spread at the minimum distance.
+    Params p = density_params();
+    p.density_percent = 100.0;
+    const placement::Result r = placement::place(p, flat_geometry(128), NULL, NULL);
+    REQUIRE(r.nails.size() == static_cast<std::size_t>(p.count));
+    REQUIRE(min_distance_holds(r.nails, 5000));
+    REQUIRE(r.report.reason == placement::kNoDetail);
+}
+
 TEST_CASE("the density run with the same seed gives the same nails", "[density-run][placement]") {
     const Geometry g = flat_geometry(100);
     const placement::Result a = placement::place(density_params(), g, NULL, NULL);
@@ -187,7 +199,11 @@ TEST_CASE("no selected zone gives reason no_zone", "[density-run][placement]") {
 }
 
 TEST_CASE("an interior covered by its exclusion zones gives reason no_room", "[density-run][placement]") {
-    Geometry g = flat_geometry(128);
+    // Black left half, white right half: a flat picture would give no_detail first (the edge case of R7).
+    Geometry g = flat_geometry(0);
+    for (std::uint32_t row = 0; row < 64; ++row)
+        for (std::uint32_t column = 32; column < 64; ++column)
+            g.raster.luma[row * 64 + column] = 255;
     g.exclusions.push_back(square(50.0));
     Params p = density_params();
     p.targets.outer = false;
