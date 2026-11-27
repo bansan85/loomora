@@ -760,9 +760,14 @@ public sealed partial class ComputePage : Page
 
     // The reason Start computation is refused for the page: its own range check, then the first refusal of
     // loomora_path_validate, verbatim (spec 006 D-UI2). Null when the request is valid. The project is read, not changed.
-    private string? CurrentRefusal() =>
-        SelectedComposition == null ? ChooseComposition
-        : Problem() ?? PathComputationSession.Validate(Session, JobsEntry.RequestFor(PageParameters()));
+    private string? CurrentRefusal()
+    {
+        CompositionParams? composition = SelectedComposition;
+        if (composition == null)
+            return ChooseComposition;
+        string? request = PathComputationSession.CompositionRequest(JobsEntry.RequestFor(PageParameters()), composition);
+        return Problem() ?? (request == null ? null : PathComputationSession.Validate(Session, request));
+    }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.
     private void ScheduleValidation()
@@ -807,13 +812,13 @@ public sealed partial class ComputePage : Page
             return;
         }
         CompositionParams? composition = SelectedComposition;
-        string? request = composition == null ? null : JobsEntry.RequestJson(Session);
+        string? request = composition == null ? null : PathComputationSession.CompositionRequest(JobsEntry.RequestJson(Session), composition);
         if (composition == null || request == null)
         {
             UpdateJob();
             return;
         }
-        string? refusal = await job.StartAsync(Session, request, composition.Image);
+        string? refusal = await job.StartAsync(Session, request, composition);
         if (refusal != null)
             ReadyText.Text = refusal;
         UpdateJob();
