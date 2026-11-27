@@ -54,6 +54,12 @@ public sealed partial class LayoutsPage : Page
     private double[]? _zonePolyline;
     private bool _syncingMax;
 
+    // A new layout starts with its nails evenly along the contour of its zone (or of its support), as many as its
+    // number of nails. They follow the support, the zone and the number until the first edit of the table (_autoNails).
+    private const int DefaultNailCount = 200;
+    private bool _autoNails;
+    private int _fillTicket;
+
     private bool _populating;
     private bool _busy;
 
@@ -67,6 +73,7 @@ public sealed partial class LayoutsPage : Page
 
         NailCountSlider.Maximum = 500;
         NailCountSlider.Minimum = 0;
+        NailShapePanel.SpecChanged += Zone_SpecChanged;
 
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
@@ -261,11 +268,14 @@ public sealed partial class LayoutsPage : Page
         ShowEditor();
         ApplyState();
 
+        _autoNails = layout == null;
         if (layout == null)
         {
             _nails = NailSet.Empty();
             AttachNails(_nails);
             _loading = Task.CompletedTask;
+            ShowMax(DefaultNailCount);
+            _ = FillAlongContourAsync();
         }
         else
         {
@@ -341,7 +351,12 @@ public sealed partial class LayoutsPage : Page
         NoNailsText.Visibility = set.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void Nails_Edited(object? sender, EventArgs e) => RedrawPreview();
+    // A hand edit of the table ends the automatic nails: the draft is the person's from then on.
+    private void Nails_Edited(object? sender, EventArgs e)
+    {
+        _autoNails = false;
+        RedrawPreview();
+    }
 
     // Closes the editor and frees the draft (the nails are in unmanaged memory).
     private void CloseNails()
@@ -394,6 +409,7 @@ public sealed partial class LayoutsPage : Page
         _syncingMax = true;
         NailCountBox.Value = e.NewValue;
         _syncingMax = false;
+        _ = FillAlongContourAsync();
     }
 
     private void NailCountBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
@@ -403,6 +419,63 @@ public sealed partial class LayoutsPage : Page
         _syncingMax = true;
         NailCountSlider.Value = Math.Clamp(double.IsNaN(sender.Value) ? 0 : sender.Value, NailCountSlider.Minimum, NailCountSlider.Maximum);
         _syncingMax = false;
+        _ = FillAlongContourAsync();
+    }
+
+    // The nails of a new layout, evenly along the contour of its zone, else of its support (the outline placement of the
+    // backend, the same as Generate nails). Asked again by each change of the support, the zone or the number of nails
+    // while the table has not been edited; a short delay keeps a dragged slider from running at every step. A change the
+    // backend refuses (a zone out of range, a minimum distance that is not a number) leaves the nails as they are.
+    private async Task FillAlongContourAsync()
+    {
+        if (!_autoNails || !_editorOpen || _editing != null || !Session.HasProject || Session.IsReadOnly)
+            return;
+        int ticket = ++_fillTicket;
+        await Task.Delay(250);
+        if (ticket != _fillTicket || !_autoNails || !_editorOpen || _editing != null)
+            return;
+        FrameInfo? frame = CurrentFrame();
+        int count = MaxNails();
+        if (frame == null || count < 5 || !TryNumber(MinDistanceBox.Text, out double minDistance) || double.IsNaN(NailDiameterBox.Value))
+            return;
+
+        double[] outline = frame.Outline;
+        (double width, double height) = PlacementGeometry.BoxOf(frame);
+        if (ZoneCheck.IsChecked == true)
+        {
+            double[]? zone = SupportStore.Resolve(NailShapePanel.Spec, _zonePolyline, out _);
+            if (zone == null || zone.Length < 6)
+                return;
+            outline = zone;
+            width = Extent(zone, 0);
+            height = Extent(zone, 1);
+        }
+        var json = new System.Text.Json.Nodes.JsonObject
+        {
+            ["frame"] = frame.Id,
+            ["layout"] = 0,
+            ["placement"] = JobsEntry.PlacementOutline,
+            ["targets"] = new System.Text.Json.Nodes.JsonObject { ["outer"] = true, ["exclusions"] = false, ["interior"] = false },
+            ["computed_name"] = Guid.NewGuid().ToString("N"),
+            ["count"] = count,
+            ["seed"] = JobsEntry.NewSeed(),
+            ["min_distance_mm"] = minDistance,
+            ["nail_diameter_mm"] = NailDiameterBox.Value,
+        };
+        var request = new PlacementRequest(json.ToJsonString(), width, height, outline, Array.Empty<double[]>());
+        PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, null, System.Threading.CancellationToken.None);
+        if (!outcome.Succeeded)
+            return;
+        if (ticket != _fillTicket || !_autoNails || !_editorOpen || _editing != null)
+        {
+            outcome.Nails!.Dispose();
+            return;
+        }
+        if (_nails != null)
+            _nails.Edited -= Nails_Edited;
+        _nails?.Dispose();
+        _nails = outcome.Nails;
+        AttachNails(_nails!);
     }
 
     // The zone of the layout on the check box and the shape fields (no zone: the check box is off).
@@ -417,13 +490,25 @@ public sealed partial class LayoutsPage : Page
         ApplyState();
     }
 
-    private void ZoneCheck_Changed(object sender, RoutedEventArgs e) => ApplyState();
+    private void ZoneCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        ApplyState();
+        _ = FillAlongContourAsync();
+    }
+
+    private void Zone_SpecChanged(object? sender, EventArgs e) => _ = FillAlongContourAsync();
+
+    private void Frame_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        RedrawPreview();
+        _ = FillAlongContourAsync();
+    }
 
     // The number of nails allowed and the zone as the page shows them, for the save (0 and null: no limit).
     private int MaxNails() => double.IsNaN(NailCountBox.Value) ? 0 : (int)Math.Clamp(NailCountBox.Value, 0, 100000);
 
     private string? ZoneJson() =>
-        ZoneCheck.IsChecked == true ? SupportStore.ShapeParamsJson(NailShapePanel.Spec, _zonePolyline) : null;
+        ZoneCheck.IsChecked == true ? SupportStore.ShapeJson(NailShapePanel.Spec, _zonePolyline) : null;
 
     private FrameInfo? CurrentFrame() => FrameBox.SelectedItem as FrameInfo;
 

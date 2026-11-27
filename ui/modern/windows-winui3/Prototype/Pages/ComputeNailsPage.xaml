@@ -191,39 +191,17 @@
                            AutomationProperties.AutomationId="nails.mesh-targets-text" />
             </StackPanel>
 
-            <!-- Logarithmic: the slider goes from 5 to 100000 nails on a log scale; the field takes any number, the backend refuses the ones out of range. -->
-            <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Slider x:Name="NailCountSlider" Header="Number of nails" Minimum="0" Maximum="1000" Value="0"
-                        StepFrequency="1" ValueChanged="NailCountSlider_ValueChanged"
-                        AutomationProperties.Name="Number of nails (slider)"
-                        AutomationProperties.HelpText="Logarithmic scale, from 5 to 100000 nails."
-                        AutomationProperties.AutomationId="nails.nail-count-slider" />
-                <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="200"
-                           SpinButtonPlacementMode="Compact" Width="150"
-                           ValueChanged="NailCountBox_ValueChanged"
-                           AutomationProperties.Name="Number of nails"
-                           AutomationProperties.HelpText="Any whole number of nails, from 5 to 100000."
-                           AutomationProperties.AutomationId="nails.nail-count-number" />
-            </Grid>
-
-            <StackPanel Spacing="8">
-                <TextBox x:Name="ComputedNailsBox" Header="Computed nails" Text="Computed nails" MaxWidth="360" HorizontalAlignment="Left"
-                         TextChanged="ComputedName_TextChanged"
-                         AutomationProperties.Name="Computed nails"
-                         AutomationProperties.HelpText="The name of the nails this computation creates, for the nail layout chosen above."
-                         AutomationProperties.AutomationId="nails.computed-nails-box" />
-            </StackPanel>
+            <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
+                       Text="The nails replace those of the nail layout chosen above. Its number of nails, its zone and its minimum distance are set on the Nail layouts page."
+                       AutomationProperties.Name="Where the generated nails go"
+                       AutomationProperties.AutomationId="nails.replace-text" />
 
             <!-- The seed of compute_nails (FR-013): the value the first save writes to compute.json, shown as it is stored (ShowSeed). -->
             <TextBlock x:Name="SeedText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
                        AutomationProperties.AutomationId="nails.seed-text" />
 
             <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails."
+                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones."
                        AutomationProperties.Name="What is saved"
                        AutomationProperties.AutomationId="nails.not-saved-text" />
 

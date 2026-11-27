@@ -133,6 +133,7 @@
 
                         <!-- The support of the layout: chosen for a new layout, fixed afterwards. -->
                         <ComboBox x:Name="FrameBox" Header="Support" MinWidth="240" HorizontalAlignment="Left"
+                                  SelectionChanged="Frame_SelectionChanged"
                                   AutomationProperties.Name="Support of the layout"
                                   AutomationProperties.AutomationId="layouts.frame-combo" />
 
