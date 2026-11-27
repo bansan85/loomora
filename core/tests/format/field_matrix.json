@@ -397,7 +397,7 @@
     "manifest.json": {
       "compare": "json",
       "size": 15089,
-      "sha256": "a21ca9d08bd08dbd12fe6b0e4cfd1ffe60ceef0230c9e6007f5bd5edb6de87a3",
+      "sha256": "c56977cf254cdb9c1dfb1567148e52fe4e7c76094a9851293b3bed41a1ea12c6",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -2445,8 +2445,8 @@
     },
     "x-loomora/jobs.json": {
       "compare": "json",
-      "size": 853,
-      "sha256": "cb148353d724115cc5c3212fc6d46cd4f3575c343a6c55dab805136f4c92ecce",
+      "size": 864,
+      "sha256": "8d0b00f7bebacaf379958df7ca737b554b11fe5b9abf7efdf1550bc1970863b6",
       "json": {
         "version": 1,
         "network": {"mode": "local"},
@@ -2462,7 +2462,7 @@
               "grayscale": true,
               "invert": false,
               "invert_mode": "auto",
-              "type": "photo",
+              "type": "photograph",
               "mode": "gray"
             }
           },
@@ -2476,7 +2476,7 @@
               "grayscale": false,
               "invert": true,
               "invert_mode": "manual",
-              "type": "logo",
+              "type": "solid_shapes",
               "mode": "color"
             }
           }
@@ -2486,9 +2486,7 @@
           "layout": 1,
           "image": 1,
           "placement": "edge",
-          "edge": {"count": 200},
-          "density": {"levels": 3},
-          "mesh": {"subdivisions": 2}
+          "edge": {"detector": "canny", "low_threshold": 50, "high_threshold": 150}
         },
         "compute_path": {
           "mode": "greedy",
@@ -2689,7 +2687,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 14993,
-          "sha256": "d1ae880b58dd74795a4c539ba82e58f55edf471834dc9dc400036528870ce335",
+          "sha256": "a211cf39ab6a58a88e05fcb172d3010584607d3ba35c06403537d0e8cd299f52",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2720,8 +2718,8 @@
         },
         "x-loomora/jobs.json": {
           "compare": "json",
-          "size": 544,
-          "sha256": "133c1e17afd779f6ea8e8dcdc0601e51080b77eb52843b86a119a8bc34b2e300",
+          "size": 637,
+          "sha256": "2d2e98910dbc92c87ced3a8e5e21efdc84718e2c43237bafd131bca69d01aa11",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -2737,21 +2735,27 @@
                   "grayscale": false,
                   "invert": false,
                   "invert_mode": "auto",
-                  "type": "a",
-                  "mode": "a"
+                  "type": "photograph",
+                  "mode": "color"
                 }
               }
             },
-            "compute_nails": {"frame": 0, "layout": 0, "image": 0, "placement": "a"},
+            "compute_nails": {
+              "frame": 0,
+              "layout": 0,
+              "image": 0,
+              "placement": "density",
+              "density": {"method": "blue_noise", "percent": 0}
+            },
             "compute_path": {
-              "mode": "a",
-              "fill_pattern": "a",
+              "mode": "greedy",
+              "fill_pattern": "eulerian_path",
               "nail_count": 3,
               "line_count": 1,
               "transparency": 0.001,
               "string_diameter_mm": 0.001,
               "contrast": -100,
-              "resolution": "a",
+              "resolution": "high_quality",
               "engine": "cpu",
               "strategy": "interleaved"
             }
@@ -2765,8 +2769,8 @@
       "replace": {
         "manifest.json": {
           "compare": "json",
-          "size": 20192,
-          "sha256": "f0702a41f74a8f22604880a562414fb04cd1ac884fc18853c1dc5a5a5c55b0ca",
+          "size": 20191,
+          "sha256": "52b5c303f4e75992dbea36f58138b01233d151e86a77d53c3a631549835a9a89",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2803,8 +2807,8 @@
         },
         "x-loomora/jobs.json": {
           "compare": "json",
-          "size": 1044,
-          "sha256": "bd34fab68138f270d59d03424a789351bc0551bf1aa123ebfa4abe9f63586d1e",
+          "size": 704,
+          "sha256": "5eca4016c675a11848c4e770296c1e3ab6d924d81662c22ca01ece5b1b066df6",
           "json": {
             "version": 1,
             "network": {"mode": "local"},
@@ -2820,8 +2824,8 @@
                   "grayscale": true,
                   "invert": true,
                   "invert_mode": "manual",
-                  "type": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
-                  "mode": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"
+                  "type": "solid_shapes",
+                  "mode": "gray"
                 }
               }
             },
@@ -2829,20 +2833,18 @@
               "frame": 4294967295,
               "layout": 4294967295,
               "image": 4294967295,
-              "placement": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
-              "edge": {"count": 100000},
-              "density": {"levels": 255},
-              "mesh": {"subdivisions": 8}
+              "placement": "mesh",
+              "mesh": {"method": "delaunay_triangulation", "grid_spacing_mm": 100}
             },
             "compute_path": {
-              "mode": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
-              "fill_pattern": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "mode": "metaheuristic",
+              "fill_pattern": "triangulation",
               "nail_count": 100000,
               "line_count": 100000,
               "transparency": 1,
               "string_diameter_mm": 100,
               "contrast": 100,
-              "resolution": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+              "resolution": "standard",
               "engine": "gpu",
               "strategy": "sequential"
             }

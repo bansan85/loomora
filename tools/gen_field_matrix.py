@@ -1041,6 +1041,11 @@ def _od(*pairs):
     return OrderedDict(pairs)
 
 
+# Values of jobs.json. The tokens are the closed lists of ADR 0025: typical takes the typical values; min and
+# max take the lexicographically smallest and largest token of each list (the placeholders "a" and "z" * 64
+# of the first version), except the placement, which is the one whose object takes a bound: density (percent
+# 0) for min, mesh (grid_spacing_mm 100) for max, so that every object is set and left out somewhere. edge,
+# density and mesh are written only for their placement (ADR 0025, decision 6).
 def jobs_doc(case):
     if case == "empty":
         return _od(("version", 1))
@@ -1051,12 +1056,12 @@ def jobs_doc(case):
                             ("2", _od(("min_distance_mm", 3), ("nail_diameter_mm", 2.5))))),
             ("images", _od(
                 ("1", _od(("adjustments", _adj(brightness=10, contrast=-5, gamma=1.2, blur=0.5, threshold=128,
-                                                grayscale=True, invert=False, invert_mode="auto", type="photo", mode="gray")))),
+                                                grayscale=True, invert=False, invert_mode="auto", type="photograph", mode="gray")))),
                 ("2", _od(("adjustments", _adj(brightness=0, contrast=0, gamma=1, blur=0, threshold=100,
-                                                grayscale=False, invert=True, invert_mode="manual", type="logo", mode="color")))))),
+                                                grayscale=False, invert=True, invert_mode="manual", type="solid_shapes", mode="color")))))),
             ("compute_nails", _od(("frame", 1), ("layout", 1), ("image", 1), ("placement", "edge"),
-                                  ("edge", _od(("count", 200))), ("density", _od(("levels", 3))),
-                                  ("mesh", _od(("subdivisions", 2))))),
+                                  ("edge", _od(("detector", "canny"), ("low_threshold", 50),
+                                               ("high_threshold", 150))))),
             ("compute_path", _od(("mode", "greedy"), ("fill_pattern", "none"), ("nail_count", 200), ("line_count", 3000),
                                  ("transparency", 0.5), ("string_diameter_mm", 0.3), ("contrast", 10),
                                  ("resolution", "standard"), ("engine", "auto"), ("strategy", "sequential"))))
@@ -1065,23 +1070,22 @@ def jobs_doc(case):
             ("version", 1), ("network", _od(("mode", "local"))),
             ("layouts", _od(("0", _od(("min_distance_mm", 0), ("nail_diameter_mm", EPS))))),
             ("images", _od(("0", _od(("adjustments", _adj(brightness=-100, contrast=-100, gamma=0.1, blur=0, threshold=0,
-                                                          grayscale=False, invert=False, invert_mode="auto", type="a", mode="a")))))),
-            ("compute_nails", _od(("frame", 0), ("layout", 0), ("image", 0), ("placement", "a"))),
-            ("compute_path", _od(("mode", "a"), ("fill_pattern", "a"), ("nail_count", 3), ("line_count", 1),
+                                                          grayscale=False, invert=False, invert_mode="auto", type="photograph", mode="color")))))),
+            ("compute_nails", _od(("frame", 0), ("layout", 0), ("image", 0), ("placement", "density"),
+                                  ("density", _od(("method", "blue_noise"), ("percent", 0))))),
+            ("compute_path", _od(("mode", "greedy"), ("fill_pattern", "eulerian_path"), ("nail_count", 3), ("line_count", 1),
                                  ("transparency", EPS), ("string_diameter_mm", EPS), ("contrast", -100),
-                                 ("resolution", "a"), ("engine", "cpu"), ("strategy", "interleaved"))))
-    z = "z" * 64
+                                 ("resolution", "high_quality"), ("engine", "cpu"), ("strategy", "interleaved"))))
     return _od(
         ("version", 1), ("network", _od(("mode", "local"))),
         ("layouts", _od((str(U32), _od(("min_distance_mm", 1000), ("nail_diameter_mm", 100))))),
         ("images", _od((str(U32), _od(("adjustments", _adj(brightness=100, contrast=100, gamma=3, blur=10, threshold=255,
-                                                           grayscale=True, invert=True, invert_mode="manual", type=z, mode=z)))))),
-        ("compute_nails", _od(("frame", U32), ("layout", U32), ("image", U32), ("placement", z),
-                              ("edge", _od(("count", 100000))), ("density", _od(("levels", 255))),
-                              ("mesh", _od(("subdivisions", 8))))),
-        ("compute_path", _od(("mode", z), ("fill_pattern", z), ("nail_count", 100000), ("line_count", 100000),
+                                                           grayscale=True, invert=True, invert_mode="manual", type="solid_shapes", mode="gray")))))),
+        ("compute_nails", _od(("frame", U32), ("layout", U32), ("image", U32), ("placement", "mesh"),
+                              ("mesh", _od(("method", "delaunay_triangulation"), ("grid_spacing_mm", 100))))),
+        ("compute_path", _od(("mode", "metaheuristic"), ("fill_pattern", "triangulation"), ("nail_count", 100000), ("line_count", 100000),
                              ("transparency", 1), ("string_diameter_mm", 100), ("contrast", 100),
-                             ("resolution", z), ("engine", "gpu"), ("strategy", "sequential"))))
+                             ("resolution", "standard"), ("engine", "gpu"), ("strategy", "sequential"))))
 
 
 def manifest_fields(case):
