@@ -65,26 +65,33 @@ internal static class ImageEditPipeline
         return await Pictures.DecodeAsync(bytes, name);
     }
 
-    // The picture as the preview shows it: the mirror and the rotation, then the crop to the support of a job (with the
-    // circle mask when the fit is circular), then the adjustments. The zoom and the pan of the stage are not in it.
-    public static async Task<RgbaImage> PreviewAsync(RgbaImage source, ImageEdit edit, SupportRow? support)
+    // The target pixels of a picture under an edit: the geometry, then the adjustments. The mirror and the rotation, then
+    // the crop to the support (with the circle mask when the fit is circular), go through loomora_image_crop_rotate;
+    // without a support the whole rotated picture is kept. The colour adjustments then go through loomora_image_adjust.
+    // The zoom and the pan of the stage are not in it. Compute nails and Compute path will use this builder for a
+    // composition (spec 007, D5); the import target (TargetAsync) and the luminance raster do not use it.
+    public static async Task<RgbaImage> BuildTargetAsync(RgbaImage picture, ImageEdit edit, SupportRow? support)
     {
         uint flags = FlipFlags(edit);
-        RgbaImage picture;
+        RgbaImage geometry;
         if (support == null)
         {
-            picture = await ImageOperations.CropRotateAsync(source, flags, edit.Rotation, 0, 0, 0, 0);
+            geometry = await ImageOperations.CropRotateAsync(picture, flags, edit.Rotation, 0, 0, 0, 0);
         }
         else
         {
-            (int width, int height) = await ImageOperations.CanvasSizeAsync(source, flags, edit.Rotation);
+            (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, flags, edit.Rotation);
             (int x, int y, int w, int h) = SupportCrop(width, height, support);
             uint mask = edit.Fit == "Circular" ? ImageOperations.MaskCircle : 0;
-            picture = await ImageOperations.CropRotateAsync(source, flags | mask, edit.Rotation, x, y, w, h);
+            geometry = await ImageOperations.CropRotateAsync(picture, flags | mask, edit.Rotation, x, y, w, h);
         }
-        return await ImageOperations.AdjustAsync(picture, edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur,
+        return await ImageOperations.AdjustAsync(geometry, edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur,
             (int)Math.Round(edit.Threshold ?? 128), AdjustFlags(edit));
     }
+
+    // The picture as the job preview shows it: the target of BuildTargetAsync.
+    public static Task<RgbaImage> PreviewAsync(RgbaImage source, ImageEdit edit, SupportRow? support) =>
+        BuildTargetAsync(source, edit, support);
 
     // The processed target of an import: the mirror, the rotation and the crop frame, as the stage shows them. The
     // adjustments are not in it: they belong to a job.
