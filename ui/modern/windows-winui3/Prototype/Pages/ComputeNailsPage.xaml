@@ -120,12 +120,12 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <NumberBox x:Name="LowThresholdBox" Header="Low threshold" Value="50" Minimum="0" Maximum="255"
+                    <NumberBox x:Name="LowThresholdBox" Header="Low threshold" Value="50"
                                SpinButtonPlacementMode="Compact" ValueChanged="Number_Changed"
                                AutomationProperties.Name="Low threshold"
                                AutomationProperties.HelpText="Lower limit of the edge gradient (0 to 255)."
                                AutomationProperties.AutomationId="nails.low-threshold-number" />
-                    <NumberBox x:Name="HighThresholdBox" Grid.Column="1" Header="High threshold" Value="150" Minimum="0" Maximum="255"
+                    <NumberBox x:Name="HighThresholdBox" Grid.Column="1" Header="High threshold" Value="150"
                                SpinButtonPlacementMode="Compact" ValueChanged="Number_Changed"
                                AutomationProperties.Name="High threshold"
                                AutomationProperties.HelpText="Upper limit of the edge gradient (0 to 255)."
@@ -143,7 +143,7 @@
                     <ComboBoxItem Content="Voronoi halftoning" />
                     <ComboBoxItem Content="Poisson disk sampling" />
                 </ComboBox>
-                <NumberBox x:Name="DensityBox" Header="Density (%)" Value="50" Minimum="0" Maximum="100"
+                <NumberBox x:Name="DensityBox" Header="Density (%)" Value="50"
                            SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                            AutomationProperties.Name="Density (%)"
                            AutomationProperties.HelpText="From 0 to 100 percent."
@@ -159,7 +159,7 @@
                     <ComboBoxItem Content="Adaptive grid" />
                     <ComboBoxItem Content="Delaunay triangulation" />
                 </ComboBox>
-                <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Value="10" Minimum="1" Maximum="100"
+                <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Value="10"
                            SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                            AutomationProperties.Name="Grid spacing (mm)"
                            AutomationProperties.HelpText="Distance between two nodes of the mesh, in mm."
@@ -186,7 +186,7 @@
                            AutomationProperties.AutomationId="nails.mesh-targets-text" />
             </StackPanel>
 
-            <!-- Logarithmic: the slider goes from 5 to 100000 nails on a log scale; the field takes the same range. -->
+            <!-- Logarithmic: the slider goes from 5 to 100000 nails on a log scale; the field takes any number, the backend refuses the ones out of range. -->
             <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -197,7 +197,7 @@
                         AutomationProperties.Name="Number of nails (slider)"
                         AutomationProperties.HelpText="Logarithmic scale, from 5 to 100000 nails."
                         AutomationProperties.AutomationId="nails.nail-count-slider" />
-                <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="200" Minimum="5" Maximum="100000"
+                <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="200"
                            SpinButtonPlacementMode="Compact" Width="150"
                            ValueChanged="NailCountBox_ValueChanged"
                            AutomationProperties.Name="Number of nails"

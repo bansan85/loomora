@@ -763,7 +763,7 @@ public sealed partial class ComputeNailsPage : Page
     private void SetNailCount(double nails)
     {
         _syncingCount = true;
-        NailCountBox.Value = Math.Clamp(nails, MinNails, MaxNails);
+        NailCountBox.Value = nails;
         NailCountSlider.Value = PositionOf(NailCountBox.Value);
         _syncingCount = false;
     }
@@ -771,14 +771,14 @@ public sealed partial class ComputeNailsPage : Page
     // The slider position for a number of nails: 0 at 5 nails, 1000 at 100000, logarithmic in between.
     private static double PositionOf(double nails)
     {
-        double clamped = Math.Clamp(double.IsNaN(nails) ? MinNails : nails, MinNails, MaxNails);
-        return SliderMax * Math.Log(clamped / MinNails) / Math.Log(MaxNails / MinNails);
+        double value = double.IsNaN(nails) ? MinNails : nails;
+        return SliderMax * Math.Log(value / MinNails) / Math.Log(MaxNails / MinNails);
     }
 
     // The number of nails for a slider position.
     private static double NailsAt(double position)
     {
-        return MinNails * Math.Pow(MaxNails / MinNails, Math.Clamp(position, 0, SliderMax) / SliderMax);
+        return MinNails * Math.Pow(MaxNails / MinNails, position / SliderMax);
     }
 
     private void NailCountSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
