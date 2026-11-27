@@ -8,7 +8,7 @@ Usage:
 
 Standard library only (Python 3.8+). Output is deterministic: sorted file names, LF line endings, no
 timestamps. Running it twice writes the same bytes. The format of a case file is the one of
-specs/006-path-computation/contracts/clipper2-port-acceptance.md ("Corpus case file"):
+docs/implementation/specs/006-path-computation/contracts/clipper2-port-acceptance.md ("Corpus case file"):
 
   case <name>
   in <number of paths>

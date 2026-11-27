@@ -7,7 +7,7 @@ Usage:
 For each result (results/<rid>/sequence.bin) the sequence is decoded with the record layout of spec
 002 contracts/project-format.md section 5.1, and the geometry of every segment is rebuilt from the
 frame, the layout, the spool and compute.json. Every segment that breaks FR-002 is reported
-(specs/006-path-computation/spec.md; research D5 and D6):
+(docs/implementation/specs/006-path-computation/spec.md; research D5 and D6):
 
   - the two nails are different, not at the same place, and their centres are at least the minimum
     step apart (layouts.<lid>.min_distance_mm of compute.json);

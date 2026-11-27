@@ -5,7 +5,7 @@ Usage:
   python tools/check_clipper2_port.py --reference DIR --port DIR
 
 Each directory holds one dump per case (every regular file of the directory is read), in the
-text format of specs/006-path-computation/contracts/clipper2-port-acceptance.md. The reference
+text format of docs/implementation/specs/006-path-computation/contracts/clipper2-port-acceptance.md. The reference
 dumps come from the official C++17 build, the port dumps from the port build. The four rules of
 the contract are applied to each case, in this order, and the first rule broken is reported:
 
