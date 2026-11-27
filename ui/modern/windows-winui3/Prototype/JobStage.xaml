@@ -41,6 +41,9 @@
             <!-- The board (LayoutMode only): the support's shape filled with its colour, or the neutral board. Under the picture. -->
             <Path x:Name="BoardPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Board" />
 
+            <!-- The source picture: the whole picture with the edit (rotation, mirror, adjustments), at the same place in both
+                 modes. In the Compute path it is the crop preview. On the Composition tab it shows over the whole stage, under
+                 the composition picture, and the dim darkens it outside the crop. -->
             <Border x:Name="Picture" Width="300" Height="225"
                     Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                     RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False"

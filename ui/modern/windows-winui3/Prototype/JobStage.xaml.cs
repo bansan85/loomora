@@ -483,33 +483,41 @@ public sealed partial class JobStage : UserControl
         RefreshPreview();
     }
 
-    // Shows the picture processed with the current settings. On the Composition tab it is the composition's target
-    // (CompositionTargetAsync), the picture that Compute nails and Compute path use; in the Compute path it is the job
-    // preview (ImageEditPipeline.PreviewAsync). Both run on a worker thread.
+    // Shows the picture processed with the current settings. On the Composition tab two pictures are shown: the source
+    // picture, the whole picture with the same settings and no crop (under the frame and outside it), and the composition's
+    // target (CompositionTargetAsync), the picture that Compute nails and Compute path use, drawn in the crop frame. In the
+    // Compute path it is the job preview (ImageEditPipeline.PreviewAsync). All run on a worker thread.
     private async void RefreshPreview()
     {
         if (_picture == null)
             return;
+        RgbaImage picture = _picture.Image;
         int version = ++_previewVersion;
         ImageEdit edit = _edit;
         try
         {
             RgbaImage? processed = _layoutMode
-                ? await CompositionTargetAsync(_picture.Image, edit)
-                : await ImageEditPipeline.PreviewAsync(_picture.Image, edit, _support);
+                ? await CompositionTargetAsync(picture, edit)
+                : await ImageEditPipeline.PreviewAsync(picture, edit, _support);
             if (processed == null)
                 return;
             byte[] png = await Pictures.MakeThumbnailPngAsync(processed, ImageEditPipeline.PreviewMaxSide);
-            if (version != _previewVersion)
-                return;
-            BitmapImage bitmap = await ToBitmapAsync(png);
             if (_layoutMode)
             {
-                TargetImage.Source = bitmap;
+                // The source picture: the whole picture with the same settings, without the crop.
+                RgbaImage source = await ImageEditPipeline.PreviewAsync(picture, edit, null);
+                byte[] sourcePng = await Pictures.MakeThumbnailPngAsync(source, ImageEditPipeline.PreviewMaxSide);
+                if (version != _previewVersion)
+                    return;
+                PreviewImage.Source = await ToBitmapAsync(sourcePng);
+                TargetImage.Source = await ToBitmapAsync(png);
+                PreviewIcon.Visibility = Visibility.Collapsed;
             }
             else
             {
-                PreviewImage.Source = bitmap;
+                if (version != _previewVersion)
+                    return;
+                PreviewImage.Source = await ToBitmapAsync(png);
                 PreviewIcon.Visibility = Visibility.Collapsed;
             }
         }
@@ -550,7 +558,6 @@ public sealed partial class JobStage : UserControl
         PictureMove.Y = _edit.PanY;
         Canvas.SetLeft(Picture, cx - Picture.Width / 2);
         Canvas.SetTop(Picture, cy - Picture.Height / 2);
-        Picture.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
         TargetImage.Visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
 
         double left;
