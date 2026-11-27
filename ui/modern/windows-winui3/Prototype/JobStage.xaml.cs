@@ -157,6 +157,9 @@ public sealed partial class JobStage : UserControl
             }
             _layoutMode = value;
             StageFocus.IsTabStop = value;
+            // The page's rail carries the controls of this one on the Composition tab: this rail is collapsed there.
+            RailScroll.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+            RailColumn.Width = value ? new GridLength(0) : new GridLength(320);
             if (value)
             {
                 AutomationProperties.SetAutomationId(StageFocus, "composition.stage");

@@ -25,7 +25,7 @@
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="320" />
+            <ColumnDefinition x:Name="RailColumn" Width="320" />
         </Grid.ColumnDefinitions>
 
         <!-- The stage shows the picture under the frame. On the Composition tab (LayoutMode) it is a Tab stop and takes the keys
@@ -116,7 +116,9 @@
         </local:StageCanvas>
         </ContentControl>
 
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"
+        <!-- The rail of the job mode (imgedit.* controls). On the Composition tab (LayoutMode) the page's rail carries the same
+             controls, so this rail is collapsed and the stage takes the whole width. -->
+        <ScrollViewer x:Name="RailScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto"
                       BorderThickness="1,0,0,0" BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
             <StackPanel Padding="24" Spacing="28">
                 <StackPanel Spacing="12">
