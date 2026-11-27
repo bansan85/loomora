@@ -14,11 +14,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class CompositionPage
 {
     // The adjustments of a new composition: the neutral values of the ranges of data-model.md (threshold off).
-    private static readonly CompositionAdjustments Neutral =
-        new CompositionAdjustments(0, 0, 1, 0, null, false, false, "auto");
+    private static readonly StageAdjustments NeutralAdjustments = new StageAdjustments(0, 0, 1, 0, null, false, false);
 
-    // Whether the threshold step is on (it turns on when its slider is moved), and the invert mode saved as it was read.
-    private bool _thresholdOn;
+    // The invert mode saved with the composition as it was read (the page does not change it; the stage has no such value).
     private string _invertMode = "auto";
 
     // The ranges of the sliders (data-model.md): the maximum is set first, so that a minimum above the default maximum is valid.
@@ -149,35 +147,56 @@ public sealed partial class CompositionPage
 
     // ---- the adjustments (T038, FR-014) ----
 
-    private void Adjustment_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) => AdjustmentChanged();
+    // The panel writes the stage's Adjustments value: the sliders and checks are read into it, and the stage's preview and
+    // AdjustmentsChanged follow. The threshold step turns on when its slider is moved (data-model.md: the key is written only
+    // while the step is on); until then the stage keeps it null.
+    private void Adjustment_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) =>
+        ChangeAdjustments(adjustments => adjustments with
+        {
+            Brightness = BrightnessSlider.Value,
+            Contrast = ContrastSlider.Value,
+            Gamma = GammaSlider.Value,
+            Blur = BlurSlider.Value,
+        });
 
-    private void Adjustment_Click(object sender, RoutedEventArgs e) => AdjustmentChanged();
+    private void Adjustment_Click(object sender, RoutedEventArgs e) =>
+        ChangeAdjustments(adjustments => adjustments with
+        {
+            Grayscale = GrayscaleCheck.IsChecked == true,
+            Invert = InvertCheck.IsChecked == true,
+        });
 
-    // The threshold step turns on when its slider is moved (data-model.md: the key is written only while the step is on).
-    private void Threshold_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    private void Threshold_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) =>
+        ChangeAdjustments(adjustments => adjustments with { Threshold = (int)Math.Round(ThresholdSlider.Value) });
+
+    // Applies a change of the adjustments to the stage (the events of the controls change nothing while the page loads).
+    private void ChangeAdjustments(Func<StageAdjustments, StageAdjustments> change)
     {
         if (_loading)
             return;
-        _thresholdOn = true;
-        AdjustmentChanged();
+        Stage.Adjustments = change(Stage.Adjustments);
+        ApplyState();
     }
 
-    private void AdjustmentChanged()
+    // The stage's adjustments changed (by the panel, or by a composition shown): the panel shows them.
+    private void Stage_AdjustmentsChanged(object? sender, EventArgs e)
     {
-        if (_loading)
-            return;
+        ShowAdjustments();
         ApplyState();
     }
 
     // The adjustments as the composition stores them (the ranges are the sliders' own, data-model.md).
-    private CompositionAdjustments CurrentAdjustments() => new CompositionAdjustments(
-        BrightnessSlider.Value, ContrastSlider.Value, GammaSlider.Value, BlurSlider.Value,
-        _thresholdOn ? (int?)(int)Math.Round(ThresholdSlider.Value) : null,
-        GrayscaleCheck.IsChecked == true, InvertCheck.IsChecked == true, _invertMode);
-
-    // Shows adjustments in the sliders and checks (no event).
-    private void ShowAdjustments(CompositionAdjustments adjustments)
+    private CompositionAdjustments CurrentAdjustments()
     {
+        StageAdjustments adjustments = Stage.Adjustments;
+        return new CompositionAdjustments(adjustments.Brightness, adjustments.Contrast, adjustments.Gamma, adjustments.Blur,
+            adjustments.Threshold, adjustments.Grayscale, adjustments.Invert, _invertMode);
+    }
+
+    // Shows the stage's adjustments in the sliders and checks (no event).
+    private void ShowAdjustments()
+    {
+        StageAdjustments adjustments = Stage.Adjustments;
         Quietly(() =>
         {
             BrightnessSlider.Value = adjustments.Brightness;
@@ -188,9 +207,19 @@ public sealed partial class CompositionPage
             GrayscaleCheck.IsChecked = adjustments.Grayscale;
             InvertCheck.IsChecked = adjustments.Invert;
         });
-        _thresholdOn = adjustments.Threshold != null;
-        _invertMode = adjustments.InvertMode;
     }
+
+    // Starts the adjustments of a choice: a new composition has the neutral ones, a reopened composition its own (and its invert
+    // mode). The stage's preview follows through its event.
+    private void StartAdjustments(CompositionAdjustments? stored)
+    {
+        Stage.Adjustments = stored == null ? NeutralAdjustments : ToStageAdjustments(stored);
+        _invertMode = stored?.InvertMode ?? "auto";
+        ShowAdjustments();
+    }
+
+    private static StageAdjustments ToStageAdjustments(CompositionAdjustments stored) => new StageAdjustments(
+        stored.Brightness, stored.Contrast, stored.Gamma, stored.Blur, stored.Threshold, stored.Grayscale, stored.Invert);
 
     // ---- the conversions between the stage's fractions and the stored ones (T039) ----
 
