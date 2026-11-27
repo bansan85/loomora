@@ -130,24 +130,24 @@
 - 5b `007-it5-stage`: Files: `Prototype/JobStage.xaml.cs`.
 
 **Tasks (5a, page)**:
-- [ ] T019 Support selector: lists the project supports; layout and image selectors disabled until a support is chosen; "Choose a support to start." when none (FR-005, FR-042).
-- [ ] T020 Layout selector: only the layouts of the chosen support, read through `Session/LayoutStore.cs` (FR-006).
-- [ ] T021 Image selector: enabled once a layout is chosen; "Import an image on the Images page first." when the project has none (FR-007, FR-042).
-- [ ] T022 Name box and "Save composition" button: name required; saved through `JobsEntry`; "Composition saved"; the backend refusal for a duplicate name shown as is (FR-018).
-- [ ] T023 Large preview: support outline and nails through `Prototype/NailPicture.xaml.cs` and `PlacementPreview.xaml.cs`, picture from the shared builder (FR-004).
-- [ ] T024 Composition list: select a composition to reopen all its values (FR-019).
-- [ ] T025 Rename and delete for a composition without results (FR-020).
-- [ ] T030 x and y number boxes: step 0.1 mm; each value checked by `loomora_composition_fit_check` before it is accepted; refusal text; a value that is not a number keeps the previous one with a message naming the field (FR-009, FR-011, FR-012).
-- [ ] T033 Default position x 0.0 and y 0.0 mm when a layout is chosen (FR-008); the move to the centre animates only on the choice and is skipped when Windows animation effects are off (FR-041).
-- [ ] T038 Adjustments panel: brightness, contrast, gamma, blur, threshold (the step turns on when moved), grayscale, invert; written to `composition.adjustments` (FR-014).
-- [ ] T039 Feed the geometry and the adjustments to the shared builder (T016), so the preview is the picture that Compute nails and Compute path use.
-- [ ] T040 Guard: composition code never calls `loomora_editor_replace_image` (FR-016).
+- [x] T019 Support selector: lists the project supports; layout and image selectors disabled until a support is chosen; "Choose a support to start." when none (FR-005, FR-042).
+- [x] T020 Layout selector: only the layouts of the chosen support, read through `Session/LayoutStore.cs` (FR-006).
+- [x] T021 Image selector: enabled once a layout is chosen; "Import an image on the Images page first." when the project has none (FR-007, FR-042).
+- [x] T022 Name box and "Save composition" button: name required; saved through `JobsEntry`; "Composition saved"; the backend refusal for a duplicate name shown as is (FR-018).
+- [x] T023 Large preview: support outline and nails through `Prototype/NailPicture.xaml.cs` and `PlacementPreview.xaml.cs`, picture from the shared builder (FR-004).
+- [x] T024 Composition list: select a composition to reopen all its values (FR-019).
+- [x] T025 Rename and delete for a composition without results (FR-020).
+- [x] T030 x and y number boxes: step 0.1 mm; each value checked by `loomora_composition_fit_check` before it is accepted; refusal text; a value that is not a number keeps the previous one with a message naming the field (FR-009, FR-011, FR-012).
+- [x] T033 Default position x 0.0 and y 0.0 mm when a layout is chosen (FR-008); the move to the centre animates only on the choice and is skipped when Windows animation effects are off (FR-041).
+- [x] T038 Adjustments panel: brightness, contrast, gamma, blur, threshold (the step turns on when moved), grayscale, invert; written to `composition.adjustments` (FR-014).
+- [x] T039 Feed the geometry and the adjustments to the shared builder (T016), so the preview is the picture that Compute nails and Compute path use.
+- [x] T040 Guard: composition code never calls `loomora_editor_replace_image` (FR-016).
 
 **Tasks (5b, stage)**:
-- [ ] T031 Layout drag in `Prototype/JobStage.xaml.cs`: starts on a nail or on the layout outline; checked on each move up to the threshold of T029, on release above it; a refused move keeps the last valid position (FR-010, FR-011).
-- [ ] T032 Keyboard nudges: arrows 0.1 mm, Shift + arrow 1 mm; reached by Tab in the order of the steps (FR-038).
-- [ ] T034 Hover readout: nail number and pointer position in mm (`contracts/ui-composition.md`, Stage).
-- [ ] T037 Picture drag, crop frame drag (edges and corners, minimum 16 px), zoom 50 to 200, rotation slider and quarter-turn buttons, mirror, fit tool (circular frame saved as its bounding square), centring. Stage pixels converted to fractions of the picture on save (FR-013, FR-014, FR-015).
+- [x] T031 Layout drag in `Prototype/JobStage.xaml.cs`: starts on a nail or on the layout outline; checked on each move up to the threshold of T029, on release above it; a refused move keeps the last valid position (FR-010, FR-011).
+- [x] T032 Keyboard nudges: arrows 0.1 mm, Shift + arrow 1 mm; reached by Tab in the order of the steps (FR-038).
+- [x] T034 Hover readout: nail number and pointer position in mm (`contracts/ui-composition.md`, Stage).
+- [x] T037 Picture drag, crop frame drag (edges and corners, minimum 16 px), zoom 50 to 200, rotation slider and quarter-turn buttons, mirror, fit tool (circular frame saved as its bounding square), centring. Stage pixels converted to fractions of the picture on save (FR-013, FR-014, FR-015).
 
 **Gate**: WinUI build for the four configurations. Then merge into `master`.
 
@@ -226,4 +226,4 @@ The first usable increment is iterations 1 to 5: the Composition tab works end t
 
 - Total: 71 tasks, all accounted for in the 8 iterations.
 - Per iteration: 1: 7; 2: 7; 3: 11; 4: 10; 5: 16; 6: 9; 7: 5; 8: 6.
-- Done so far: iterations 1 to 4 closed (T001 to T012, T026, T027 to T029, T035, T036, T042, T043, T050 to T053, T059 and the T006 to T010 group). Remaining: iterations 5 to 8.
+- Done so far: iterations 1 to 5 closed (T001 to T012, T026, T027 to T029, T035, T036, T042, T043, T050 to T053, T059 and the T006 to T010 group). Remaining: iterations 6 to 8.
