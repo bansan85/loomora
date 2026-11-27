@@ -406,6 +406,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| ComboBox "Nail layout" | `nails-positioning-layout-combo` | ComboBox | Nail layout (the layout of the first result when none is chosen) |
 | Button "Nail template" | `positioning.nail-template-button` | Button | Nail template |
 | Button "Nail files" | `positioning.nail-files-button` | Button | Nail files |
 | Button "Augmented reality" | `positioning.augmented-reality-button` | Button | Augmented reality |
