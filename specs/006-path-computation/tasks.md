@@ -340,13 +340,22 @@ Each increment is a commit group on `feat/path-computation` (and on `cpp11` in t
 
 ---
 
+## Status on 2026-11-27
+
+- Integration branch `feat/spec-006-integration`: the WinUI branch (errors list on show, network mode on change, project page events, one-spool check) and the matrix regeneration (cherry-picked from master, `dbffb54`). Not merged into `master`.
+- Quick verification (`python tools/verify.py quick`) on the integration branch: 6 of 6 pass.
+- Full UI battery on the final build (21 scenarios, one run each): 19 pass. `file-activation` failed at step 45 (errors list not refreshed on show, fixed; 64 of 64 on the fixed build). `open-invalid` failed at step 148 (known, present on `master`); it passed 798 of 798 in a later run of the five scenarios around the fix, so the cause needs a second look.
+- `fallbacks` passes 17 of 17 with the test-double build. `lossy-double` passes (13 checks in the earlier run).
+- Benchmark: SC-001 measured without the length cap, 1,435 lines in about 49 seconds (two runs), within the 2-minute rule. The benchmark source now has no cap (commit `0d9091d` on `feat/spec-006-backend-p5`).
+- Windows 2000 (i686): `loomora_tests [path]` 85 of 85 pass in the VM (exit 0).
+- Linux x86_64: `loomora_tests [path]` 85 of 85 pass; `ctest -R loomora_path` passes.
+- Not verified: the Mavericks run (T088, `not_tested` by the owner's decision), the manual check SC-007 (T089, owner), ARM64 (`not_tested`), archive (T092, after owner approval).
+
 ## Follow-ups (not in this spec)
 
 Found while validating spec 006. None of them is a task of this spec; each is handled as its own change.
 
 - `dependents` (UI scenario): unstable on the same binary (374 of 374 on one run, 7 failures on another). Step 350 (spool list empty) already fails on master.
 - `open-invalid` (UI scenario): step 148 expects "schema." and reads "num.not_finite ... (manifest.json)". Already fails on master.
-- `fallbacks` (UI scenario): needs the test-double build (`python tools/build.py windows modern --ui-test-double`) with `LOOMORA_TEST_NO_WEBP=1` and `LOOMORA_TEST_NO_PDF_HANDLER=1`.
-- `lossy-double` (UI scenario): needs the test-double build; not run, status `not_tested`.
-- The WebP fixture generator: branch `fix/ui-fixture-webp` (b812f1c), not merged.
-- The publish fix: branch `fix/winui-publish-xaml` (27783be), not merged.
+- The `disabled-features` expectations, the hatching checks and the Network page write were aligned with spec 006 and are in the integration branch (see Status on 2026-11-27).
+- Merged into `master` on 2026-11-27: the WebP fixture generator, the publish fix and the field matrix regeneration (fix branches deleted locally).
