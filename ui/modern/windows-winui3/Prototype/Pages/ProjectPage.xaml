@@ -48,8 +48,11 @@
             <!-- The row shows the title; the path of the file is its tooltip, so a row is one text. -->
             <StackPanel Orientation="Horizontal" Spacing="12" ToolTipService.ToolTip="{Binding Path}">
                 <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                    <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Grid>
+                        <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                    </Grid>
                 </Border>
                 <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" />

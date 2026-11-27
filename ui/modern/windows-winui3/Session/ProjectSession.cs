@@ -597,7 +597,14 @@ internal sealed partial class ProjectSession : IDisposable
             }
             Path = target;
             if (saveAs)
+            {
                 RecordRecent(target, Title);
+            }
+            else
+            {
+                StoreRecentThumbnail(target);
+                RecentProjects.Refresh();
+            }
             RefreshItems();
             return SessionResult.Ok(issues);
         }
@@ -798,6 +805,7 @@ internal sealed partial class ProjectSession : IDisposable
     // settings.json cannot be written, the list keeps the entry in memory and the next change writes it.
     private void RecordRecent(string path, string title)
     {
+        StoreRecentThumbnail(path);
         string name = string.IsNullOrWhiteSpace(title) ? System.IO.Path.GetFileNameWithoutExtension(path) : title;
         RecentProjects.Add(path, name);
         try
@@ -808,6 +816,25 @@ internal sealed partial class ProjectSession : IDisposable
         {
             // kept in memory; the next Add, Remove or Save writes it
         }
+    }
+
+    // Keeps the thumbnail of the project the reader shows for the recent list: the last result's, else the first picture's.
+    private void StoreRecentThumbnail(string path)
+    {
+        if (reader == 0)
+            return;
+        byte[]? png = null;
+        lock (BlockSources.ReaderLock)
+        {
+            foreach (string entry in RecentThumbnails.Candidates(ProjectBackend.ReaderIds(reader, Native.KindResult),
+                                                                 ProjectBackend.ReaderIds(reader, Native.KindImage)))
+            {
+                png = ExtensionBackend.ReadEntry(reader, entry);
+                if (png != null)
+                    break;
+            }
+        }
+        RecentThumbnails.Write(path, png);
     }
 
     private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);

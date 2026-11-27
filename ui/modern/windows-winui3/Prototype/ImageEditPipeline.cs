@@ -149,9 +149,12 @@ internal static class ImageEditPipeline
         byte[] png = await Pictures.EncodePngAsync(target);
         byte[] thumb = await Pictures.MakeThumbnailPngAsync(target);
         string json = ImageJson(item, target);
-        return await DependentsDialog.EditAsync(root, session,
+        SessionResult replaced = await DependentsDialog.EditAsync(root, session,
             (editor, confirm) => ReplaceImage(editor, id, json, png, thumb, confirm),
             Native.KindImage, id, DependentsChange.Change, "Change \"" + name + "\"");
+        if (replaced.Succeeded)
+            session.StageEntry("images/" + id.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/thumb.png", thumb);
+        return replaced;
     }
 
     // Stores the adjustments of a job for an image: images.<id>.adjustments of compute.json. The text is checked

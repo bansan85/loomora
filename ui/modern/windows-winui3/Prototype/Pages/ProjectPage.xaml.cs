@@ -493,15 +493,35 @@ public sealed partial class ProjectPage : Page
     // ListView shows it.
     private void RefreshRecents()
     {
-        RecentList.ItemsSource = Session.RecentProjects.Entries.ToList();
+        List<RecentRow> rows = Session.RecentProjects.Entries.Select(entry => new RecentRow(entry, null)).ToList();
+        RecentList.ItemsSource = rows;
+        _ = ShowRecentThumbnailsAsync(rows);
+    }
+
+    private int _recentTicket;
+
+    // The rows again with the thumbnail kept for each project (RecentThumbnails), read off the UI thread; a newer
+    // refresh makes this one stop.
+    private async Task ShowRecentThumbnailsAsync(List<RecentRow> rows)
+    {
+        int ticket = ++_recentTicket;
+        var shown = new List<RecentRow>();
+        foreach (RecentRow row in rows)
+        {
+            byte[]? png = await Task.Run(() => RecentThumbnails.Read(row.Entry.Path));
+            shown.Add(new RecentRow(row.Entry, await PngSource.DecodeAsync(png)));
+        }
+        if (ticket == _recentTicket && shown.Any(row => row.Thumbnail != null))
+            RecentList.ItemsSource = shown;
     }
 
     // A click opens the project through the Open command (the unsaved prompt first). A file that is not there is not
     // opened: the notice says so and offers to remove the entry from the list.
     private async void RecentList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is not RecentEntry entry)
+        if (e.ClickedItem is not RecentRow row)
             return;
+        RecentEntry entry = row.Entry;
         if (!File.Exists(entry.Path))
         {
             ShowMissingRecent(entry.Path);
@@ -576,4 +596,25 @@ public sealed partial class ProjectPage : Page
         RefreshResultRows();
     }
 
+}
+
+// A recent project as the list shows it: its entry and its thumbnail (null: the row shows an icon). ToString is the
+// title, which is what assistive technology reads for the row.
+internal sealed class RecentRow
+{
+    internal RecentRow(RecentEntry entry, Microsoft.UI.Xaml.Media.ImageSource? thumbnail)
+    {
+        Entry = entry;
+        Thumbnail = thumbnail;
+    }
+
+    public RecentEntry Entry { get; }
+
+    public string Title => Entry.Title;
+
+    public string Path => Entry.Path;
+
+    public Microsoft.UI.Xaml.Media.ImageSource? Thumbnail { get; }
+
+    public override string ToString() => Title;
 }
