@@ -6,6 +6,7 @@
 // know is refused naming it (LOOMORA_ERR_UNSUPPORTED_FEATURE); a project of 2D frames lists no feature that
 // only 3D needs. The files are assembled here from the entries of a `basic` project with the test-side
 // ZIP builder, so no code of the writer is used to make them.
+// The compositions held by compute.json (spec 007, FR-033) are read and rewritten without change (last case).
 #include <catch2/catch.hpp>
 
 #include <cstdint>
@@ -443,4 +444,87 @@ TEST_CASE("version skew: a project of 2D frames lists no feature that only 3D ne
         CHECK(m["required_features"].Size() == 0);
     }
     loomora_editor_close(e);
+}
+
+namespace {
+
+// A composition of compute.json as the Composition tab writes it (data-model.md): complete over the references given,
+// which may name no item (the composition is then kept, research D4).
+std::string composition_text(const std::string &name, const std::string &frame, const std::string &layout,
+                             const std::string &image) {
+    return "{\"name\":\"" + name + "\",\"frame\":" + frame + ",\"layout\":" + layout +
+           ",\"offset\":{\"x\":0,\"y\":0},\"image\":" + image +
+           ",\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,\"zoom\":120,"
+           "\"pan\":{\"x\":0.05,\"y\":-0.02},\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8},"
+           "\"fit\":\"circular\",\"centring\":\"subject\"},"
+           "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,\"grayscale\":true,"
+           "\"invert\":false,\"invert_mode\":\"auto\"}}";
+}
+
+} // namespace
+
+TEST_CASE("version skew: compositions in compute.json are read and rewritten without change",
+          "[version][format][composition]") {
+    fstest::ScratchDir dir("compositions");
+    const std::string path = dir.file("compositions.loomora");
+
+    // A project whose compute.json holds two compositions: a complete one, whose picture is 64 x 64 px (the crop
+    // minimum of 16 px is checked against it), and one whose picture is missing.
+    multi_project::Ids ids;
+    loomora_editor *e = nullptr;
+    REQUIRE(multi_project::build_small(&e, &ids) == 0);
+    const Bytes source = basic_project::make_png(64, 64, 30);
+    const Bytes target = basic_project::make_png(64, 64, 80);
+    const Bytes thumb = basic_project::make_png(8, 8, 10);
+    const std::string picture = "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\",\"width_px\":64,"
+                                "\"height_px\":64}";
+    std::uint32_t big = 0;
+    REQUIRE(loomora_editor_add_image(e, picture.c_str(), &source[0], source.size(), &target[0], target.size(),
+                                     &thumb[0], thumb.size(), &big) == 0);
+    const std::string frame = std::to_string(ids.frame_a);
+    const std::string layout = std::to_string(ids.layout_a1);
+    const std::string text = "{\"version\":1,\"next_composition_id\":3,\"compositions\":{\"1\":" +
+                             composition_text("Portrait", frame, layout, std::to_string(big)) + ",\"2\":" +
+                             composition_text("Lost picture", frame, layout, "4000") + "}}";
+    REQUIRE(loomora_editor_set_compute(e, reinterpret_cast<const std::uint8_t *>(text.data()), text.size()) == 0);
+    const Bytes made = save_bytes(e);
+    loomora_editor_close(e);
+    REQUIRE(fstest::write_file(path, made));
+
+    // Read as the page reads it: the editor of the file validates its compute.json. The report names the composition
+    // whose picture is missing, and nothing is refused.
+    Opened before(made);
+    const Bytes compute_before = read_entry(before.p, "compute.json");
+    const std::string compute_text(compute_before.begin(), compute_before.end());
+    loomora_editor *reader = nullptr;
+    REQUIRE(loomora_editor_open_path(path.c_str(), nullptr, nullptr, &reader, nullptr) == 0);
+    loomora_report *report = nullptr;
+    const int64_t status = loomora_jobs_validate(compute_text.c_str(), reader, nullptr, 0, &report);
+    REQUIRE(status >= 0);
+    REQUIRE(report != nullptr);
+    CHECK(loomora_report_error_count(report) == 0);
+    CHECK(loomora_report_count(report) == 1);
+    if (loomora_report_count(report) == 1)
+        CHECK(report_text(report, 0, 1) == "jobs.composition_incomplete");
+    loomora_report_free(report);
+
+    // Rewritten by this build: the validated text is stored, the file is edited and saved again.
+    std::string normalised(static_cast<std::size_t>(status), '\0');
+    REQUIRE(loomora_jobs_validate(compute_text.c_str(), reader, reinterpret_cast<std::uint8_t *>(&normalised[0]),
+                                  normalised.size(), nullptr) == status);
+    REQUIRE(loomora_editor_set_compute(reader, reinterpret_cast<const std::uint8_t *>(normalised.data()),
+                                       normalised.size()) == 0);
+    REQUIRE(loomora_editor_set_title(reader, "Compositions") == 0);
+    const Bytes rewritten = save_bytes(reader, "2026-11-27T10:00:00Z");
+    loomora_editor_close(reader);
+
+    // The compositions are the same in the rewritten file (FR-033), the one whose picture is missing is not pruned.
+    Opened after(rewritten);
+    rapidjson::Document mb, ma;
+    parse(compute_before, mb);
+    parse(read_entry(after.p, "compute.json"), ma);
+    REQUIRE(ma.HasMember("compositions"));
+    CHECK(dump(ma["compositions"]) == dump(mb["compositions"]));
+    CHECK(ma.HasMember("next_composition_id"));
+    CHECK(ma["compositions"].HasMember("2"));
 }
