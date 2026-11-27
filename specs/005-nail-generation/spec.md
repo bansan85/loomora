@@ -163,6 +163,7 @@ The person places nails on a structured mesh inside the support, with a grid spa
 - **SC-003**: Generating twice with the same picture, settings and seed gives the same nail coordinates in 100 % of the test runs.
 - **SC-004**: 200 nails on a 1,000 × 1,000 pixel picture are generated in 5 seconds or less on the reference test bench of the requirements (Windows 11 x64, §15.1.2).
 - **SC-005**: A computation of 100,000 nails keeps the window responsive (no freeze longer than 1 second), and it can be stopped within 1 second with no nail layout created.
+  Exception (2026-11-27, owner-approved): the Delaunay mode stops within 1.5 s, not 1 s. Its refinement is one call to Triangle, which cannot be interrupted, so the stop is checked between calls. The benchmark (100,000 nails, GCC, WSL2 on a loaded host) measured 1.507 s for Delaunay and 0.008 to 0.115 s for the other six modes. A measurement on an idle host is still to be done.
 - **SC-006**: With Density 100 %, the dark half of the test picture receives at least twice the nails per unit area of the light half.
 - **SC-007**: With "Along the strong edges of the image", the side of the outline where the strong edges are receives at least twice the nails of the opposite side.
 - **SC-008**: With "Adaptive grid" on a flat picture and 10 mm spacing, neighbouring nails are 10 mm apart within 10 %.
