@@ -104,25 +104,95 @@ double min_distance_of(const json::Document &doc, std::uint32_t layout) {
     return value->GetDouble();
 }
 
+// A member of a composition of compute.json, which must be present (jobs::validate has checked it;
+// this is a guard).
+const json::Value &composition_member(const json::Value &composition, const char *name) {
+    const json::Value *v = member(composition, name);
+    if (v == nullptr)
+        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
+                                  std::string("composition: the member ") + name + " is missing");
+    return *v;
+}
+
+// The composition the request names (spec 007, research D8): its frame, layout and image become the
+// ids of the job, and its offset is read. A member of the request that is also given must agree
+// with the composition, else the refusal has the field composition. The composition is read from
+// the normalised compute.json (out->compute).
+void resolve_composition(const Request &rq, Checked *out) {
+    const json::Value *compositions = member(out->compute, "compositions");
+    const json::Value *c = nullptr;
+    if (compositions != nullptr)
+        c = member(*compositions, json::dec(rq.composition).c_str());
+    if (c == nullptr)
+        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
+                                  "composition: no such composition in the project");
+    const json::Value &frame = composition_member(*c, "frame");
+    const json::Value &layout = composition_member(*c, "layout");
+    const json::Value &image = composition_member(*c, "image");
+    if (!frame.IsUint() || !layout.IsUint() || !image.IsUint())
+        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
+                                  "composition: the frame, layout and image must be ids");
+    if (rq.has_frame && rq.frame != frame.GetUint())
+        throw format::FormatError(
+            LOOMORA_ERR_INVALID_ITEM,
+            "composition: the frame of the request is not the frame of the composition");
+    if (rq.has_layout && rq.layout != layout.GetUint())
+        throw format::FormatError(
+            LOOMORA_ERR_INVALID_ITEM,
+            "composition: the layout of the request is not the layout of the composition");
+    if (rq.has_image && rq.image != image.GetUint())
+        throw format::FormatError(
+            LOOMORA_ERR_INVALID_ITEM,
+            "composition: the image of the request is not the image of the composition");
+    const json::Value &offset = composition_member(*c, "offset");
+    const json::Value &x = composition_member(offset, "x");
+    const json::Value &y = composition_member(offset, "y");
+    if (!x.IsNumber() || !y.IsNumber())
+        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
+                                  "composition: the offset must be numbers");
+
+    out->has_composition = true;
+    out->composition = rq.composition;
+    out->frame = frame.GetUint();
+    out->layout = layout.GetUint();
+    out->image = image.GetUint();
+    out->offset_x_mm = x.GetDouble();
+    out->offset_y_mm = y.GetDouble();
+}
+
 } // namespace
 
 std::int32_t check_project(const format::ProjectReader &project, const Request &rq, std::uint32_t target_w,
                            std::uint32_t target_h, Checked *out, char *msg, std::size_t cap) {
     try {
+        // The composition, when the request names one (research D8): compute.json is read first,
+        // since the composition gives the frame, the layout and the image. Otherwise the ids are
+        // the request's, and compute.json is read below.
+        if (rq.has_composition) {
+            read_compute(project, out->compute);
+            resolve_composition(rq, out);
+        } else {
+            out->has_composition = false;
+            out->composition = 0;
+            out->frame = rq.frame;
+            out->layout = rq.layout;
+            out->image = rq.image;
+        }
+
         // The frame: 2D only (a 3D frame is planned, not supported yet).
-        const format::FrameRecord *frame = project.frame(rq.frame);
+        const format::FrameRecord *frame = project.frame(out->frame);
         if (frame == nullptr)
             return refuse(msg, cap, "frame", "no such frame in the project");
         if (frame->frame.kind != format::model::kFrame2D)
             return refuse(msg, cap, "frame", "3D, planned: only a 2D frame is supported");
 
         // The layout of the frame.
-        const format::LayoutRecord *layout = project.layout(rq.layout);
-        if (layout == nullptr || layout->layout.frame != rq.frame)
+        const format::LayoutRecord *layout = project.layout(out->layout);
+        if (layout == nullptr || layout->layout.frame != out->frame)
             return refuse(msg, cap, "layout", "no such layout of the frame");
 
         // The image: it has a target, and the picture's aspect ratio is within 1 % of the frame box (research D11).
-        const format::ImageRecord *image = project.image(rq.image);
+        const format::ImageRecord *image = project.image(out->image);
         if (image == nullptr)
             return refuse(msg, cap, "image", "no such image in the project");
         if (!image->image.has_target)
@@ -142,7 +212,7 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
             return refuse(msg, cap, "spools", "no such spool in the project");
 
         // The nails of the layout: at least 2, and the start nail among them.
-        project.load_nails(rq.layout, out->nails);
+        project.load_nails(out->layout, out->nails);
         if (out->nails.size() < 2)
             return refuse(msg, cap, "layout", "at least 2 nails are needed");
         out->start = 0;
@@ -158,9 +228,10 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
                 return refuse(msg, cap, "start_nail", "no such nail in the layout");
         }
 
-        // compute.json: the minimum step of the layout.
-        read_compute(project, out->compute);
-        out->min_distance_mm = min_distance_of(out->compute, rq.layout);
+        // compute.json: the minimum step of the layout (read above with a composition).
+        if (!rq.has_composition)
+            read_compute(project, out->compute);
+        out->min_distance_mm = min_distance_of(out->compute, out->layout);
 
         // The string: the request's diameter, else the spool's; at least 1 micrometre.
         out->string_diameter_mm = rq.has_string_diameter ? rq.string_diameter_mm : spool->spool.diameter_mm;
