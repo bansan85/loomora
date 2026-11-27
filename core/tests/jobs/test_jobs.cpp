@@ -1404,10 +1404,42 @@ TEST_CASE("compositions: a missing reference keeps the composition with a warnin
         CHECK(v.mentions("jobs.composition_incomplete"));
         CHECK(v.json == texts[i]); // kept as it is: nothing is pruned (research D4)
     }
-    // A reference of the wrong kind is refused, not warned: a picture as the support, a 3D frame, a layout of
-    // another support, a frame as the picture.
-    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.picture(), d.layout(), d.picture()), "2"),
-                "compositions.1.frame");
+    // Ids are numbered per kind, so a number that exists as another kind is no refusal (decision A). The picture 5 as
+    // the support names no frame (there is no frame 5): kept with the warning. A 3D frame as the support and a layout
+    // of another frame stay refused.
+    REQUIRE(d.big != d.ids.frame_a);
+    REQUIRE(d.big != d.ids.frame_b);
+    REQUIRE(d.big != d.ids.frame_3d);
+    const std::string picture_as_support =
+        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.picture(), d.layout(), d.picture()), "2");
+    const Validated missing_frame = validate(d.e, picture_as_support);
+    REQUIRE(missing_frame.status >= 0);
+    CHECK(missing_frame.errors == 0);
+    CHECK(missing_frame.warnings == 1);
+    CHECK(missing_frame.mentions("compositions.1.frame: no frame " + d.picture()));
+    CHECK(missing_frame.json == picture_as_support);
+    // The frame 1 as the picture names the picture 1, which exists: accepted. The picture 1 of build_small is 8 px, too
+    // small for a crop of 16 px (FR-013), so this case is made on a project of its own, with a frame 1 and a picture 1
+    // of 64 px.
+    loomora_editor *own = nullptr;
+    REQUIRE(basic_project::create(&own) == 0);
+    std::uint32_t own_frame = 0, own_layout = 0, own_picture = 0;
+    REQUIRE(basic_project::add_frame_and_layout(own, &own_frame, &own_layout) == 0);
+    REQUIRE(own_frame == 1);
+    const Bytes source = basic_project::make_png(64, 64, 30);
+    const Bytes target = basic_project::make_png(64, 64, 80);
+    const Bytes thumb = basic_project::make_png(8, 8, 10);
+    const std::string picture_json = "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\","
+                                     "\"width_px\":64,\"height_px\":64}";
+    REQUIRE(loomora_editor_add_image(own, picture_json.c_str(), &source[0], source.size(), &target[0], target.size(),
+                                     &thumb[0], thumb.size(), &own_picture) == 0);
+    REQUIRE(own_picture == 1);
+    const Validated picture_one =
+        validate(own, CompDoc::doc("\"1\":" + composition("\"Portrait\"", "1", "1", "1"), "2"));
+    loomora_editor_close(own);
+    REQUIRE(picture_one.status >= 0);
+    CHECK(picture_one.errors == 0);
+    CHECK(picture_one.warnings == 0);
     d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", std::to_string(d.ids.frame_3d), d.layout(),
                                                     d.picture()),
                              "2"),
@@ -1416,8 +1448,6 @@ TEST_CASE("compositions: a missing reference keeps the composition with a warnin
                                                     d.picture()),
                              "2"),
                 "compositions.1.layout");
-    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), d.layout(), d.frame()), "2"),
-                "compositions.1.image");
     // A picture removed from the project: the composition that names it is kept, with the warning.
     REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.big, 1) == 0);
     const Validated gone_picture = validate(d.e, CompDoc::doc("\"1\":" + d.one(), "2"));
