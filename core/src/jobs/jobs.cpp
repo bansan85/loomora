@@ -549,9 +549,9 @@ void check_composition(const Value &c, const std::string &path, const ItemIds &i
 
 // The compositions object: each key a canonical id (ADR 0026, point 5), each composition checked, and the names unique
 // in the project (the message names the member .name). `ids` gets the ids; `incomplete` the warning of each composition
-// that names a missing item.
+// that names a missing item, and `incomplete_ids` the ids of those compositions.
 void check_compositions(const Value &list, const ItemIds &items, std::set<std::uint32_t> &ids,
-                        std::vector<std::string> &incomplete) {
+                        std::vector<std::string> &incomplete, std::set<std::uint32_t> &incomplete_ids) {
     std::map<std::string, std::string> owner_of_name; // name -> the path of the composition that has it
     for (Value::ConstMemberIterator it = list.MemberBegin(); it != list.MemberEnd(); ++it) {
         const std::uint32_t id = id_key(it->name, "compositions");
@@ -564,8 +564,10 @@ void check_compositions(const Value &list, const ItemIds &items, std::set<std::u
             refuse("jobs.value", join(path, "name"), "the name is already used by " + dup->second);
         owner_of_name[name] = path;
         ids.insert(id);
-        if (!missing.empty())
+        if (!missing.empty()) {
             incomplete.push_back(missing);
+            incomplete_ids.insert(id);
+        }
     }
 }
 
@@ -676,6 +678,14 @@ void prune_composition(Value &doc, const char *name, const std::set<std::uint32_
         warn(warnings, join(name, "composition"), "composition", format::kItemNone, id);
         erase_member(job->value, "composition");
     }
+}
+
+// True when the job object `job` (compute_nails or compute_path) names a composition that is incomplete (ADR 0035,
+// point 3). The job takes its frame, layout and image from that composition, so it is kept as it is: its ids are not
+// pruned nor dropped, and the warning of the composition is the only report. The UI does not run it.
+bool names_incomplete(const Value &job, const std::set<std::uint32_t> &incomplete_ids) {
+    const Value *composition = find(job, "composition");
+    return composition != nullptr && incomplete_ids.count(static_cast<std::uint32_t>(composition->GetInt64())) != 0;
 }
 
 // ---- the defaults of an entry saved before ADR 0028 (ADR 0028, point 4) -------------------------------------------
@@ -827,8 +837,9 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     }
     // The compositions (spec 007): the object, then next_composition_id, which is required when there is an object and
     // greater than every id of it (data-model.md, rule 2). `incomplete` keeps the warning of each composition that
-    // names a missing item, added with the other warnings below.
+    // names a missing item, added with the other warnings below; `incomplete_ids` names those compositions.
     std::set<std::uint32_t> composition_ids;
+    std::set<std::uint32_t> incomplete_ids;
     std::vector<std::string> incomplete;
     const Value *compositions = find(doc, "compositions");
     const Value *next = find(doc, "next_composition_id");
@@ -841,7 +852,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     if (next != nullptr)
         next_id = uint64_at(*next, "next_composition_id", 1);
     if (compositions != nullptr)
-        check_compositions(*compositions, items, composition_ids, incomplete);
+        check_compositions(*compositions, items, composition_ids, incomplete, incomplete_ids);
     if (next != nullptr)
         for (std::set<std::uint32_t>::const_iterator id = composition_ids.begin(); id != composition_ids.end(); ++id)
             if (static_cast<std::uint64_t>(*id) >= next_id)
@@ -874,7 +885,7 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     // 3. Ids that name no item are pruned, each with a warning (ADR 0026, point 2; ADR 0028, point 3). This runs here,
     // when the caller validates, and not on save: loomora_editor_set_compute stores the bytes it is given and prunes
     // nothing. compute_path.start_nail is never pruned. A composition is never pruned (ADR 0035): the ones that name a
-    // missing item are kept, and each one is reported here.
+    // missing item are kept, and each one is reported here; the jobs that name one keep their ids (names_incomplete).
     for (std::size_t i = 0; i < incomplete.size(); ++i)
         warnings.add(format::kWarning, kCompositionIncomplete, kEntryName, incomplete[i]);
     if (doc.HasMember("layouts"))
@@ -882,10 +893,12 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     if (doc.HasMember("images"))
         prune_table(doc["images"], items.images, "images", "image", format::kItemImage, warnings);
     {
-        // compute_path loses only the dangling id; the other members of the object stay.
+        // compute_path loses only the dangling id; the other members of the object stay. A job that names an incomplete
+        // composition keeps all of them (ADR 0035, point 3).
         const std::set<std::uint32_t> *known[3] = {&items.frames, &items.layouts, &items.images};
         Value::MemberIterator m = doc.FindMember("compute_path");
-        for (int i = 0; m != doc.MemberEnd() && i < 3; ++i) {
+        const bool kept = m != doc.MemberEnd() && names_incomplete(m->value, incomplete_ids);
+        for (int i = 0; m != doc.MemberEnd() && !kept && i < 3; ++i) {
             Value &p = m->value;
             Value::MemberIterator id = p.FindMember(kItemIds[i].name);
             if (id == p.MemberEnd())
@@ -901,7 +914,8 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
     if (doc.HasMember("compute_path") && doc["compute_path"].HasMember("spools"))
         prune_spools(doc["compute_path"]["spools"], items.spools, warnings);
     Value::MemberIterator nails = doc.FindMember("compute_nails");
-    if (nails != doc.MemberEnd()) {
+    // A job that names an incomplete composition is kept as it is, whatever its ids (ADR 0035, point 3).
+    if (nails != doc.MemberEnd() && !names_incomplete(nails->value, incomplete_ids)) {
         const std::set<std::uint32_t> *known[3] = {&items.frames, &items.layouts, &items.images};
         bool dangling = false;
         for (int i = 0; i < 3; ++i) {
