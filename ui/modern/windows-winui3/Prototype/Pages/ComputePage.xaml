@@ -6,41 +6,6 @@
     xmlns:proto="using:Loomora.WinUI.Prototype">
 
     <Page.Resources>
-        <!-- Image of the project: its name and summary, with a picture icon. -->
-        <DataTemplate x:Key="ImageItemTemplate">
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                    <FontIcon Glyph="&#xE8B9;" FontSize="16" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
-                </StackPanel>
-            </Grid>
-        </DataTemplate>
-
-        <!-- Nail layout: the same drawing as its preview in Nail layouts (its shape and its nails). -->
-        <DataTemplate x:Key="LayoutItemTemplate">
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Canvas Width="48" Height="48">
-                    <Path Data="{Binding Thumbnail}" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
-                </Canvas>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
-                </StackPanel>
-            </Grid>
-        </DataTemplate>
-
         <DataTemplate x:Key="SpoolPickTemplate">
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <!-- The spool drawn in its colour, as on the Spools page. -->
@@ -59,7 +24,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
-                <TextBlock Text="A job uses the inputs of the project: an image, a support, a nail layout and the spools. It generates the string path. Start computation runs it, and Save computation keeps the result in the project."
+                <TextBlock Text="A job uses a composition of the project (its picture, its support and its nail layout) and the spools. It generates the string path. Start computation runs it, and Save computation keeps the result in the project."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
@@ -91,32 +56,16 @@
                                  AutomationProperties.HelpText="The name the saved result will get."
                                  AutomationProperties.AutomationId="compute.result-name-box" />
 
-                        <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
-                                  ItemTemplate="{StaticResource ImageItemTemplate}" PlaceholderText="Choose an image"
-                                  SelectionChanged="ImageBox_SelectionChanged"
-                                  AutomationProperties.Name="Image of the job"
-                                  AutomationProperties.AutomationId="compute.image-combo" />
-                        <Button x:Name="EditJobButton" Content="Edit image for this job…" Tag="window"
-                                HorizontalAlignment="Left" Click="EditJob_Click"
-                                AutomationProperties.Name="Edit image for this job"
-                                AutomationProperties.HelpText="Fits the image to the support and adjusts it. The imported image does not change."
-                                AutomationProperties.AutomationId="compute.edit-image-for-this-job-button" />
-
-                        <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Stretch"
-                                  DisplayMemberPath="Name" PlaceholderText="Choose a support"
-                                  SelectionChanged="SupportBox_SelectionChanged"
-                                  AutomationProperties.Name="Support of the job"
-                                  AutomationProperties.HelpText="The nail layout is placed on this support."
-                                  AutomationProperties.AutomationId="compute.support-combo" />
-
-                        <!-- Fixed height: the box shows a 48 px thumbnail when closed and a shorter text when open, which moved the controls below. -->
-                        <ComboBox x:Name="LayoutBox" Header="Nail layout" MinWidth="240" Height="88" HorizontalAlignment="Stretch"
-                                  ItemTemplate="{StaticResource LayoutItemTemplate}"
-                                  PlaceholderText="Choose a nail layout"
-                                  SelectionChanged="LayoutBox_SelectionChanged"
-                                  AutomationProperties.Name="Nail layout of the job"
-                                  AutomationProperties.HelpText="The nails of the layout are placed on the support above."
-                                  AutomationProperties.AutomationId="compute.layout-combo" />
+                        <!-- The job takes its picture, support and nail layout from one composition (FR-027, FR-028). -->
+                        <ComboBox x:Name="CompositionBox" Header="Composition" MinWidth="240" HorizontalAlignment="Stretch"
+                                  DisplayMemberPath="Name" PlaceholderText="Choose a composition first."
+                                  SelectionChanged="CompositionBox_SelectionChanged"
+                                  AutomationProperties.Name="Composition of the job"
+                                  AutomationProperties.HelpText="The picture, the support and the nail layout of the job are those of this composition."
+                                  AutomationProperties.AutomationId="compute.composition-combo" />
+                        <TextBlock x:Name="CompositionSummaryText" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   AutomationProperties.Name="Composition summary" AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="compute.composition-summary" />
 
                         <StackPanel Spacing="8">
                             <TextBlock Text="Spools" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -488,7 +437,7 @@
                                AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
                                AutomationProperties.AutomationId="compute.problem-text" />
                     <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               Text="Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine."
+                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine."
                                AutomationProperties.Name="What is saved"
                                AutomationProperties.AutomationId="compute.not-saved-text" />
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
