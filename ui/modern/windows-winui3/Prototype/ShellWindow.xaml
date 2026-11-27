@@ -46,6 +46,8 @@
                     AutomationProperties.AutomationId="shell.nav-header-computation" />
                 <NavigationViewItem Content="Network" Tag="network" Icon="Globe"
                     AutomationProperties.AutomationId="shell.nav-network" />
+                <NavigationViewItem Content="Composition" Tag="composition" Icon="Edit"
+                    AutomationProperties.AutomationId="shell.nav-composition" />
                 <NavigationViewItem Content="Compute nails" Tag="computenails" Icon="Pin"
                     AutomationProperties.AutomationId="shell.nav-compute-nails" />
                 <NavigationViewItem Content="Compute path" Tag="compute" Icon="Calculator"

@@ -50,6 +50,13 @@ Buttons name the action (no "Submit", no "OK" for a deletion).
 
 - The default shape of a new support is Rectangle, 200 mm × 200 mm. Zones keep their default circle (FR-002).
 
+## Additional automation ids (validated 2026-11-27)
+
+- Rail, step 4 (geometry): `composition.rotate-left-button`, `composition.rotate-right-button` (quarter turns), `composition.mirror-check`.
+- Step 5 (adjustments): `composition.adjust-brightness-slider`, `composition.adjust-contrast-slider`, `composition.adjust-gamma-slider`, `composition.adjust-blur-slider`, `composition.adjust-threshold-slider`, `composition.adjust-grayscale-check`, `composition.adjust-invert-check`.
+- Stage empty state text: `composition.empty-text`.
+- Tab order: the rail comes first (steps 1 to 6 in order), then the stage (validated 2026-11-27).
+
 ## Accessibility floor
 
 - Text contrast of at least 4.5:1 in both themes; focus ring on the stage and every control; each nail announced as "Nail <id>, x <value> mm, y <value> mm"; reduced motion respected (FR-041): the move to the centre is skipped when Windows animation effects are off.

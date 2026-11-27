@@ -1659,3 +1659,34 @@ TEST_CASE("compositions: a job member pointing to a missing composition is prune
     CHECK(both.mentions("compute_nails.composition: no composition 4, pruned"));
     CHECK(both.json == kept.json);
 }
+
+TEST_CASE("compositions: a job on an incomplete composition is kept with a warning", "[jobs][composition]") {
+    Doc d;
+    // Composition 1 names a picture that the project does not have: it is kept and incomplete (D4). A job that names it
+    // takes its support, layout and picture (ADR 0035, point 1), so the picture of the job is the missing one too.
+    const std::string gone = "4000";
+    const std::string base =
+        replaced(d.valid(), "\"version\":1,",
+                 "\"version\":1,\"next_composition_id\":2,\"compositions\":{\"1\":" +
+                     composition("\"Portrait\"", d.frame(), d.layout(), gone) + "},");
+    // compute_nails names the composition 1 and the missing picture.
+    const std::string nails_text =
+        replaced(replaced(base, "\"image\":" + d.image() + ",\"placement\"", "\"image\":" + gone + ",\"placement\""),
+                 "\"placement\":\"edge\"", "\"placement\":\"edge\",\"composition\":1");
+    const Validated nails = validate(d.e, nails_text);
+    REQUIRE(nails.status >= 0);
+    CHECK(nails.errors == 0);
+    CHECK(nails.warnings == 1);
+    CHECK(nails.mentions("jobs.composition_incomplete"));
+    CHECK(nails.mentions("compositions.1.image: no picture " + gone));
+    CHECK(nails.json == nails_text); // the job and the composition are kept as they are
+    // compute_path names the composition 1 and the missing picture, compute_nails is complete.
+    const std::string path_text =
+        add_to_path(in_path(base, "\"image\":" + d.image() + ",", "\"image\":" + gone + ","), "\"composition\":1");
+    const Validated path = validate(d.e, path_text);
+    REQUIRE(path.status >= 0);
+    CHECK(path.errors == 0);
+    CHECK(path.warnings == 1);
+    CHECK(path.mentions("jobs.composition_incomplete"));
+    CHECK(path.json == path_text);
+}
