@@ -115,6 +115,37 @@ Adjustments adjustments_of(const json::Value *adj) {
     return a;
 }
 
+// The snapshot of the composition of the job, as JSON text (FR-030, data-model.md "Result"):
+// {id, offset, geometry, adjustments}. The geometry and the adjustments are copied as they are in
+// compute.json when the job is created, so a later edit of the composition does not change the
+// result.
+std::string composition_snapshot_of(const Checked &c) {
+    const json::Value *entry = entry_of(c.compute, "compositions", c.composition);
+    const json::Value *geometry = entry != nullptr ? member(*entry, "geometry") : nullptr;
+    const json::Value *adjustments = entry != nullptr ? member(*entry, "adjustments") : nullptr;
+    if (geometry == nullptr || adjustments == nullptr)
+        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
+                                  "composition: the geometry or the adjustments are missing");
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> w(buffer);
+    w.StartObject();
+    w.Key("id");
+    w.Uint(c.composition);
+    w.Key("offset");
+    w.StartObject();
+    w.Key("x");
+    w.Double(c.offset_x_mm);
+    w.Key("y");
+    w.Double(c.offset_y_mm);
+    w.EndObject();
+    w.Key("geometry");
+    geometry->Accept(w);
+    w.Key("adjustments");
+    adjustments->Accept(w);
+    w.EndObject();
+    return std::string(buffer.GetString(), buffer.GetSize());
+}
+
 // The outline or an exclusion of the frame, in integer micrometres.
 Polygon polygon_um(const format::model::Shape &shape) {
     Polygon out;
@@ -219,6 +250,7 @@ struct Job::Impl {
     double length_um;
     double error_percent;
     std::vector<JobStep> steps;
+    std::string composition_snapshot; // the composition snapshot, empty without a composition
 
     Impl()
         : frame_id(0), layout_id(0), image_id(0), spool_id(0), line_count(0), level(0), canvas_w(0), canvas_h(0),
@@ -364,6 +396,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.source.min_distance_mm = min_distance_mm;
         s.source.string_diameter_mm = diameter_mm;
 
+        if (checked.has_composition)
+            s.composition_snapshot = composition_snapshot_of(checked);
         *out = std::move(job);
         return 0;
     } catch (const format::FormatError &e) {
@@ -523,6 +557,11 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
     w.EndArray();
     w.Key("levels");
     w.Bool(false);
+    if (!s.composition_snapshot.empty()) {
+        w.Key("composition");
+        w.RawValue(s.composition_snapshot.data(), s.composition_snapshot.size(),
+                   rapidjson::kObjectType);
+    }
     w.EndObject();
     out->assign(buffer.GetString(), buffer.GetSize());
     return 0;
