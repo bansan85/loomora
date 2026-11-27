@@ -118,8 +118,10 @@ public sealed partial class LayoutsPage : Page
         _layouts = Session.HasProject ? _store.Layouts(_frames) : Array.Empty<LayoutInfo>();
 
         _populating = true;
-        LayoutList.ItemsSource = _layouts.Select(layout => new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)))).ToList();
+        List<LayoutListRow> rows = _layouts.Select(layout => new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)))).ToList();
+        LayoutList.ItemsSource = rows;
         _populating = false;
+        _ = ShowDotsAsync(rows);
 
         if (_editorOpen && (_editing != null && !_layouts.Any(layout => layout.Id == _editing.Id) || !Session.HasProject))
             ShowList();
@@ -159,9 +161,8 @@ public sealed partial class LayoutsPage : Page
         ReadOnly.Apply(SaveButton, Session);
         ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
 
-        // The limits of the layout: its zone (the shape fields follow the check box) and the number of nails it allows.
-        ReadOnly.Apply(ZoneCheck, Session, ZoneHelp);
-        ReadOnly.Apply(NailShapePanel, Session, ZoneHelp, ZoneCheck.IsChecked == true);
+        // The limits of the layout: its zone and the number of nails it allows.
+        ReadOnly.Apply(NailShapePanel, Session, ZoneHelp);
         ReadOnly.Apply(NailCountSlider, Session, CountHelp);
         ReadOnly.Apply(NailCountBox, Session, CountHelp);
 
@@ -441,7 +442,6 @@ public sealed partial class LayoutsPage : Page
 
         double[] outline = frame.Outline;
         (double width, double height) = PlacementGeometry.BoxOf(frame);
-        if (ZoneCheck.IsChecked == true)
         {
             double[]? zone = SupportStore.Resolve(NailShapePanel.Spec, _zonePolyline, out _);
             if (zone == null || zone.Length < 6)
@@ -478,37 +478,38 @@ public sealed partial class LayoutsPage : Page
         AttachNails(_nails!);
     }
 
-    // The zone of the layout on the check box and the shape fields (no zone: the check box is off).
+    // The zone of the layout on the shape fields: the one stored with it, else the shape of its support.
     private void ShowZone(string? zoneJson)
     {
-        ShapeSpec? spec = zoneJson == null ? null : SupportStore.ShapeFromParamsJson(zoneJson, out _zonePolyline);
-        if (zoneJson == null || spec == null)
-            _zonePolyline = null;
-        ZoneCheck.IsChecked = spec != null;
+        double[]? polyline = null;
+        ShapeSpec? spec = zoneJson == null ? null : SupportStore.ShapeFromParamsJson(zoneJson, out polyline);
+        if (spec == null && CurrentFrame() is FrameInfo frame && !frame.Is3D)
+        {
+            SupportItem? support = SupportStore.Read(Session).FirstOrDefault(item => item.Id == frame.Id);
+            spec = support?.Spec;
+            polyline = support?.Polyline;
+        }
+        _zonePolyline = polyline;
         if (spec != null)
             NailShapePanel.SetSpec(spec);
         ApplyState();
     }
 
-    private void ZoneCheck_Changed(object sender, RoutedEventArgs e)
-    {
-        ApplyState();
-        _ = FillAlongContourAsync();
-    }
-
     private void Zone_SpecChanged(object? sender, EventArgs e) => _ = FillAlongContourAsync();
 
+    // Another support for a new layout: its zone starts as the shape of that support.
     private void Frame_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         RedrawPreview();
+        if (_editorOpen && _editing == null)
+            ShowZone(null);
         _ = FillAlongContourAsync();
     }
 
-    // The number of nails allowed and the zone as the page shows them, for the save (0 and null: no limit).
+    // The number of nails allowed (0: no maximum) and the zone, as the page shows them, for the save.
     private int MaxNails() => double.IsNaN(NailCountBox.Value) ? 0 : (int)Math.Clamp(NailCountBox.Value, 0, 100000);
 
-    private string? ZoneJson() =>
-        ZoneCheck.IsChecked == true ? SupportStore.ShapeJson(NailShapePanel.Spec, _zonePolyline) : null;
+    private string? ZoneJson() => SupportStore.ShapeJson(NailShapePanel.Spec, _zonePolyline);
 
     private FrameInfo? CurrentFrame() => FrameBox.SelectedItem as FrameInfo;
 
@@ -586,6 +587,7 @@ public sealed partial class LayoutsPage : Page
                 Reload();
                 return;
             }
+            LayoutDrawing.Forget(_editing?.Id ?? _store.LastAddedId);
         }
         finally
         {
@@ -856,25 +858,37 @@ public sealed partial class LayoutsPage : Page
         return points;
     }
 
-    // The thumbnail of a layout in the list: the outline of its support in 48 px.
-    private static Geometry? Thumbnail(FrameInfo? frame)
+    // The nails of each layout of the list drawn in its thumbnail (at most ThumbnailDots, evenly spread), read off the UI
+    // thread one layout after the other.
+    private const int ThumbnailDots = 150;
+    private int _dotsTicket;
+
+    private async Task ShowDotsAsync(List<LayoutListRow> rows)
     {
-        if (frame == null)
-            return null;
-        double scale = Fit(frame, ThumbnailSize - 4);
-        PointCollection points = OutlinePoints(frame, scale, ThumbnailSize / 2);
-        if (points.Count < 3)
-            return null;
-        PathFigure figure = new PathFigure { StartPoint = points[0], IsClosed = true, IsFilled = true };
-        for (int i = 1; i < points.Count; i++)
-            figure.Segments.Add(new LineSegment { Point = points[i] });
-        return new PathGeometry { Figures = new PathFigureCollection { figure } };
+        int ticket = ++_dotsTicket;
+        foreach (LayoutListRow row in rows)
+        {
+            if (ticket != _dotsTicket)
+                return;
+            LayoutInfo layout = row.Info;
+            FrameInfo? frame = _frames.Find(layout.Frame);
+            if (layout.Is3D || frame == null || layout.NailCount == 0)
+                continue;
+            List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(_store, Session, layout);
+            if (nails == null || ticket != _dotsTicket)
+                continue;
+            int stride = Math.Max(1, (nails.Count + ThumbnailDots - 1) / ThumbnailDots);
+            row.Dots = LayoutDrawing.Dots(frame, nails.Where((_, index) => index % stride == 0), ThumbnailSize, 1);
+        }
     }
+
+    // The thumbnail of a layout in the list: the outline of its support in 48 px, not filled.
+    private static Geometry? Thumbnail(FrameInfo? frame) => frame == null ? null : LayoutDrawing.Outline(frame, ThumbnailSize);
 }
 
 // A layout as the list shows it: its name, "3D, planned" for a layout of a 3D support (nothing for the others), and
 // the outline of its support. ToString is the name, which is what assistive technology reads for the row.
-internal sealed class LayoutListRow
+internal sealed class LayoutListRow : System.ComponentModel.INotifyPropertyChanged
 {
     internal LayoutListRow(LayoutInfo info, Geometry? thumbnail)
     {
@@ -889,6 +903,21 @@ internal sealed class LayoutListRow
     public string Summary => Info.Is3D ? "3D, planned" : string.Empty;
 
     public Geometry? Thumbnail { get; }
+
+    private Geometry? dots;
+
+    // The nails of the layout drawn on the outline, set when they are read.
+    public Geometry? Dots
+    {
+        get => dots;
+        set
+        {
+            dots = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Dots)));
+        }
+    }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
     public override string ToString() => Name;
 }

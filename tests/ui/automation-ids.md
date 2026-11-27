@@ -170,8 +170,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
-| CheckBox `ZoneCheck` | `layouts.nail-zone-check` | CheckBox | Limit the nails to a zone |
-| ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; enabled by `layouts.nail-zone-check`) |
+| ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider) |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |

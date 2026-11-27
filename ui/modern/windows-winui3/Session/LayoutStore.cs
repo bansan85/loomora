@@ -40,11 +40,14 @@ internal sealed class FrameInfo
     public double[] Outline { get; }
     public string Json { get; }
 
+    // The outline of the support in a 32 px square, for a list or a combo box (not filled).
+    public Microsoft.UI.Xaml.Media.Geometry? Thumbnail => Prototype.LayoutDrawing.Outline(this, 32);
+
     public override string ToString() => Name;
 }
 
 // A nail layout of the project. Is3D is true when its support is a 3D frame (listed read-only, "3D, planned").
-internal sealed class LayoutInfo
+internal sealed class LayoutInfo : System.ComponentModel.INotifyPropertyChanged
 {
     internal LayoutInfo(uint id, string name, uint frame, bool is3D, long nailCount, string json)
     {
@@ -62,6 +65,23 @@ internal sealed class LayoutInfo
     public bool Is3D { get; }
     public long NailCount { get; }
     public string Json { get; }
+
+    // The outline of its support and its nails in a 32 px square, for a combo box: the nails are set when they are read.
+    public Microsoft.UI.Xaml.Media.Geometry? Thumbnail { get; init; }
+
+    private Microsoft.UI.Xaml.Media.Geometry? dots;
+
+    public Microsoft.UI.Xaml.Media.Geometry? Dots
+    {
+        get => dots;
+        set
+        {
+            dots = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Dots)));
+        }
+    }
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
     // The name, which is what a list or a combo box reads for the layout.
     public override string ToString() => Name;
@@ -168,7 +188,10 @@ internal sealed class LayoutStore
                 uint frame = root.TryGetProperty("frame", out JsonElement f) && f.TryGetUInt32(out uint value) ? value : 0;
                 long count = root.TryGetProperty("nail_count", out JsonElement c) && c.TryGetInt64(out long total) ? total : 0;
                 FrameInfo? support = frames.Find(frame);
-                layouts.Add(new LayoutInfo(id, name, frame, support == null || support.Is3D, count, json));
+                layouts.Add(new LayoutInfo(id, name, frame, support == null || support.Is3D, count, json)
+                {
+                    Thumbnail = support == null ? null : Prototype.LayoutDrawing.Outline(support, 32),
+                });
             }
             catch (JsonException)
             {

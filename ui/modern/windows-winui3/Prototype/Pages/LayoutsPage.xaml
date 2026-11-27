@@ -6,7 +6,7 @@
     xmlns:local="using:Loomora.WinUI.Prototype.Pages">
 
     <Page.Resources>
-        <!-- Same row as the supports: 48 px outline, name and summary, 6 px above and below. -->
+        <!-- Same row as the supports: 48 px outline of the support with the nails of the layout, name and summary, 6 px above and below. -->
         <DataTemplate x:Key="LayoutItemTemplate">
             <Grid ColumnSpacing="12" Padding="0,6">
                 <Grid.ColumnDefinitions>
@@ -14,7 +14,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Canvas Width="48" Height="48">
-                    <Path Data="{Binding Thumbnail}" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                    <Path Data="{Binding Thumbnail}" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
+                    <Path Data="{Binding Dots}" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
                 </Canvas>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -153,11 +154,7 @@
                                 AutomationProperties.AutomationId="layouts.preview-hint-text" />
                         </StackPanel>
 
-                        <!-- The zone the nails of the layout must lie in: stored with the layout, checked on save and kept by Generate nails. -->
-                        <CheckBox x:Name="ZoneCheck" Content="Limit the nails to a zone"
-                                  Checked="ZoneCheck_Changed" Unchecked="ZoneCheck_Changed"
-                                  AutomationProperties.Name="Limit the nails to a zone"
-                                  AutomationProperties.AutomationId="layouts.nail-zone-check" />
+                        <!-- The shape: the zone the nails of the layout must lie in. Stored with the layout, checked on save and kept by Generate nails; it starts as the shape of the support. -->
                         <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True"
                                                 AutomationProperties.AutomationId="layouts.nail-shape-panel" AutomationProperties.Name="Nail shape" />
 
