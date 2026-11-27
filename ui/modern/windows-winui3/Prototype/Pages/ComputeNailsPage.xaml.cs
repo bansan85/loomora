@@ -45,6 +45,7 @@ public sealed partial class ComputeNailsPage : Page
 
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string MeshTargetsReason = "The mesh is an inner structure: Outer edge and Inner edges are off, and Interior is on.";
+    private const string SobelReason = "Low and high thresholds apply to Canny only; Sobel keeps their values.";
     private const string StopText = "Stop";
     private const string GenerateText = "Generate nails";
 
@@ -256,6 +257,15 @@ public sealed partial class ComputeNailsPage : Page
         {
             AutomationProperties.SetHelpText(OuterCheck, MeshTargetsReason);
             AutomationProperties.SetHelpText(InnerCheck, MeshTargetsReason);
+        }
+
+        // With Sobel the thresholds are disabled: the reason is said beside them (SobelReasonText) and is their help text too.
+        bool sobel = PlacementRadios.SelectedIndex == EdgesIndex && !canny;
+        SobelReasonText.Visibility = VisibilityOf(sobel);
+        if (sobel && blocked == null && ReadOnly.Reason(Session) == null)
+        {
+            AutomationProperties.SetHelpText(LowThresholdBox, SobelReason);
+            AutomationProperties.SetHelpText(HighThresholdBox, SobelReason);
         }
 
         // The pictures of the saved project: while the project is clean, the editor's pictures are the saved ones.
