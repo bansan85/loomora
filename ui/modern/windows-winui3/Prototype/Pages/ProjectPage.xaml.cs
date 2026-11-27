@@ -43,6 +43,9 @@ public sealed partial class ProjectPage : Page
     // The recent project whose file was not found when it was clicked: the notice offers to remove it from the list.
     private string? _missingRecent;
 
+    // The report the page shows: a report that replaced it while the page was hidden is shown when the page is shown again.
+    private SessionReport? _shownReport;
+
     public ProjectPage()
     {
         InitializeComponent();
@@ -60,6 +63,9 @@ public sealed partial class ProjectPage : Page
             ResultRowSource.MenuClosed += ResultMenu_Closed;
             RefreshProjectState();
             RefreshRecents();
+            // The listener was removed while the page was hidden, so a new report is shown here; a closed one stays closed.
+            if (!ReferenceEquals(Session.LastReport, _shownReport))
+                ShowReport();
         };
         Unloaded += (sender, e) =>
         {
@@ -414,6 +420,7 @@ public sealed partial class ProjectPage : Page
     private void ShowReport()
     {
         SessionReport? report = Session.LastReport;
+        _shownReport = report;
         if (report == null)
         {
             ReportPanel.Visibility = Visibility.Collapsed;
