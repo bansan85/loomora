@@ -19,14 +19,26 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
 // One picture of the project as the list shows it. ToString is the name, which is what assistive technology reads
 // for the row (a record would otherwise read "ImageItem { Id = 1, ... }").
-internal sealed record ImageItem(uint Id, string Name, string Summary)
+// The thumbnail (PNG) is not part of the identity of a row: two rows of the same picture are equal.
+internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? ThumbnailPng = null)
 {
+    private ImageSource? _thumbnail;
+
     public override string ToString() => Name;
+
+    // What the row shows beside the name; null (the placeholder icon stays) when the picture has no thumbnail.
+    public ImageSource? Thumbnail => ThumbnailPng == null ? null : _thumbnail ??= PngSource.FromPng(ThumbnailPng);
+
+    public bool Equals(ImageItem? other) =>
+        other != null && Id == other.Id && Name == other.Name && Summary == other.Summary;
+
+    public override int GetHashCode() => HashCode.Combine(Id, Name, Summary);
 }
 
 public sealed partial class ImagesPage : Page
@@ -92,7 +104,7 @@ public sealed partial class ImagesPage : Page
         return Session.Items(Native.KindImage).Select(id =>
         {
             ImageFacts known = facts.TryGetValue(id, out ImageFacts? found) ? found : new ImageFacts(id, "Picture " + id, 0, 0);
-            return new ImageItem(id, known.Name, Summary(jobs, known));
+            return new ImageItem(id, known.Name, Summary(jobs, known), Session.ImageThumbnail(id));
         }).ToArray();
     }
 
@@ -217,8 +229,15 @@ public sealed partial class ImagesPage : Page
             name = "Picture";
         string json = ImageJson(name, picture, chosen.Value);
         uint id = 0;
+        // The thumbnail is kept inside the edit: the session tells the pages as soon as the edit is done, and the list
+        // they rebuild then already finds it.
         SessionResult added = await Session.EditAsync(editor =>
-            AddImage(editor, json, picture.Source, target, thumbnail, out id));
+        {
+            int code = AddImage(editor, json, picture.Source, target, thumbnail, out id);
+            if (code == 0)
+                Session.StageImageThumbnail(id, thumbnail);
+            return code;
+        });
         if (!added.Succeeded)
         {
             Notice.Error(operation, added.Reason, added.Unchanged, "Try again.");

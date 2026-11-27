@@ -149,8 +149,15 @@ internal static class ImageEditPipeline
         byte[] png = await Pictures.EncodePngAsync(target);
         byte[] thumb = await Pictures.MakeThumbnailPngAsync(target);
         string json = ImageJson(item, target);
+        // The thumbnail is kept inside the edit, before the session tells the pages that the project changed.
         return await DependentsDialog.EditAsync(root, session,
-            (editor, confirm) => ReplaceImage(editor, id, json, png, thumb, confirm),
+            (editor, confirm) =>
+            {
+                int code = ReplaceImage(editor, id, json, png, thumb, confirm);
+                if (code == 0)
+                    session.StageImageThumbnail(id, thumb);
+                return code;
+            },
             Native.KindImage, id, DependentsChange.Change, "Change \"" + name + "\"");
     }
 
