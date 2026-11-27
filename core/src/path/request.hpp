@@ -22,8 +22,16 @@ enum Strategy { kSequential };
 // The members of the computation request that this feature reads (data-model.md, request table). A member absent
 // from the JSON takes its default; the members with a default that depends on the spool say so with a flag.
 struct Request {
+    // The composition (spec 007, research D8): when has_composition, frame, layout and image are
+    // optional, and a given one must agree with the composition (refused by check_project with the
+    // field composition).
+    bool has_composition;
+    std::uint32_t composition;
+    bool has_frame; // false: no frame member (only possible with a composition)
     std::uint32_t frame;
+    bool has_layout;
     std::uint32_t layout;
+    bool has_image;
     std::uint32_t image;
     std::uint32_t spool;           // the one id of "spools"
     bool has_start_nail;           // false when "start_nail" is null or absent: the first nail of the layout
