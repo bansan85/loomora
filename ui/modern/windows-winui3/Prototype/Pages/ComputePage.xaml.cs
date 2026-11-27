@@ -4,19 +4,28 @@
 // error threshold, start nail, transparency, string diameter, contrast, resolution, engine, weaving strategy, seed,
 // comparison, the image, support, layout and spools, and the name of the result) are edited here, validated the way
 // the backend validates them and saved through Session/JobsEntry.cs, so that they survive a save and a restart.
-// "Start computation", "Stop" and "Save result" are disabled with their reason from Session/Unavailable.cs
-// ("compute.start"): the path computation algorithms are not available in this version. A light project is
+// "Start computation" and "Save computation" run and save the path computation (Session/PathComputationSession.cs,
+// spec 006): Start is enabled when the inputs allow a run, Save when a run has stopped with lines and a name. "Stop"
+// is enabled while a run is in progress and ends it after the line being drawn (spec 006 T069). A light project is
 // read-only (Session/ReadOnly.cs).
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.ComponentModel;
+using System.Globalization;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading.Tasks;
+using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Storage.Streams;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -48,6 +57,9 @@ public sealed partial class ComputePage : Page
 
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string Unchanged = "The project is unchanged.";
+
+    // The side of the preview bitmap the backend draws (loomora_path_job_preview).
+    private const uint PreviewMaxSide = 256;
 
     // The tokens of the closed lists of compute_path (ADR 0025 and 0026), in the order of the XAML items.
     private static readonly string[] FillPatterns = { "hatching", "triangulation", "polygonal_patterns", "eulerian_path" };
@@ -82,29 +94,54 @@ public sealed partial class ComputePage : Page
     private IReadOnlyList<FrameInfo> _frames = Array.Empty<FrameInfo>();
     private IReadOnlyList<LayoutInfo> _layouts = Array.Empty<LayoutInfo>();
 
+    // Refreshes the preview bitmap every 500 ms during a run (spec 006 T059); a refresh asked while one is running runs after it.
+    private readonly DispatcherQueueTimer _previewTimer;
+    private bool _previewBusy;
+    private bool _previewAgain;
+
+    // The validation of the page (spec 006 T063): 200 ms after the last change, loomora_path_validate checks the
+    // parameters the page holds; _refusal is the reason Start computation is disabled (null when the inputs are valid).
+    private readonly DispatcherQueueTimer _validateTimer;
+    private string? _refusal;
+
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
 
     public ComputePage()
     {
         InitializeComponent();
+        _previewTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _previewTimer.Interval = TimeSpan.FromMilliseconds(500);
+        _previewTimer.Tick += (sender, e) => _ = RefreshPreviewAsync();
+        _validateTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _validateTimer.Interval = TimeSpan.FromMilliseconds(200);
+        _validateTimer.Tick += (sender, e) =>
+        {
+            _validateTimer.Stop();
+            RunValidation();
+        };
         Notice.WireAll(this);
         Loaded += (sender, e) =>
         {
             ProjectState.Changed -= ProjectState_Changed;
             ProjectState.Changed += ProjectState_Changed;
+            PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
+            PathComputationSession.Shared.PropertyChanged += Job_PropertyChanged;
             Refresh();
+            UpdateProgress();
+            _ = RefreshPreviewAsync();
         };
-        Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
-
-        // The computation is unavailable in this version: these buttons are disabled, with the reason, and never enabled.
-        Unavailable.Apply(StartButton, "compute.start");
-        Unavailable.Apply(StopButton, "compute.start");
-        Unavailable.Apply(SaveResultButton, "compute.start");
+        Unloaded += (sender, e) =>
+        {
+            ProjectState.Changed -= ProjectState_Changed;
+            PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
+            _previewTimer.Stop();
+        };
 
         foreach (Control control in EditingControls())
             _helps[control] = AutomationProperties.GetHelpText(control);
 
+        DisablePlanned();
         UpdatePictureType();
         UpdateFillPattern();
         UpdateAlgorithm();
@@ -123,6 +160,41 @@ public sealed partial class ComputePage : Page
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox, TransparencyBox, StringDiameterBox,
         ContrastBox, ResolutionBox, EngineBox,
     };
+
+    // The choices this feature does not deliver (FR-018, ui-compute-path.md): disabled, each with its reason as the help
+    // text. The page delivers photo, greedy, automatic or CPU, and sequential weaving. A saved value of the others is
+    // shown as saved and kept as saved (UndeliveredChoices), and Start stays disabled while it is shown.
+    private void DisablePlanned()
+    {
+        Planned(SolidShapesRadio, "Vector patterns: planned");
+        Planned(AlgorithmBox.Items[1] as Control, "Least squares: planned");
+        Planned(AlgorithmBox.Items[2] as Control, "Metaheuristic: planned");
+        Planned(EngineBox.Items[2] as Control, "GPU: planned");
+        Planned(InterleavedRadio, "Interleaved weaving: planned (several spools)");
+        Planned(CompareCheck, "Comparison of the weaving orders: planned");
+    }
+
+    private static void Planned(Control? choice, string reason)
+    {
+        if (choice == null)
+            return;
+        choice.IsEnabled = false;
+        AutomationProperties.SetHelpText(choice, reason);
+    }
+
+    private const string RunningReason = "A computation is running";
+
+    // Why the editing controls are disabled: the read-only project first, then a run in progress (FR-016); null when
+    // they can be edited.
+    private static string? EditingReason() =>
+        ReadOnly.Reason(Session) ?? (PathComputationSession.Shared.IsRunning ? RunningReason : null);
+
+    private static void ApplyEditing(Control control, string normalHelp)
+    {
+        string? reason = EditingReason();
+        control.IsEnabled = reason == null;
+        AutomationProperties.SetHelpText(control, reason ?? normalHelp);
+    }
 
     private ImageItem? SelectedImage => ImageBox.SelectedItem as ImageItem;
 
@@ -187,7 +259,11 @@ public sealed partial class ComputePage : Page
                     SpoolPicker.SelectedItems.Add(spool);
 
             if (reload)
+            {
                 ShowParameters(saved, stored);
+                if (saved.StartNail == null)
+                    SetFirstNail(layoutId);
+            }
 
             // Inside the loading guard: these set the controls, and what they set must not be saved again.
             UpdateWeaving();
@@ -219,10 +295,9 @@ public sealed partial class ComputePage : Page
     // type follows the type saved for the image.
     private void ShowParameters(ComputePathParams p, bool stored)
     {
-        string mode = p.Mode;
-        if (!stored && SelectedImage is ImageItem image)
-            mode = JobsEntry.ImageType(Session, image.Id) == "solid_shapes" ? JobsEntry.ModeVector : JobsEntry.ModePhoto;
-        PictureTypeRadios.SelectedIndex = mode == JobsEntry.ModeVector ? 0 : 1;
+        // The saved values are shown as they are, the ones this version does not deliver included (FR-018): they are not
+        // remapped, and the next save writes them back unchanged.
+        PictureTypeRadios.SelectedIndex = p.Mode == JobsEntry.ModeVector ? 0 : 1;
         FillPatternRadios.SelectedIndex = Math.Max(0, Array.IndexOf(FillPatterns, p.FillPattern));
         AlgorithmBox.SelectedIndex = Math.Max(0, Array.IndexOf(Algorithms, p.Algorithm));
         HatchAngleBox.Value = p.Hatching.AngleDeg;
@@ -265,11 +340,11 @@ public sealed partial class ComputePage : Page
             }
             else
             {
-                ReadOnly.Apply(control, Session, help);
+                ApplyEditing(control, help);
             }
         }
-        // The weaving radio buttons and the comparison follow the number of spools, and the project.
-        bool editable = blocked == null && ReadOnly.Reason(Session) == null;
+        // The weaving radio buttons follow the project and the run; the interleaved choice stays disabled (FR-018).
+        bool editable = blocked == null && EditingReason() == null;
         WeavingRadios.IsEnabled = editable;
         UpdateWeaving();
 
@@ -291,6 +366,7 @@ public sealed partial class ComputePage : Page
         }
         StatusText.Text = string.Join(" ", lines);
         StatusText.Visibility = lines.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        UpdateStop();
         UpdateJob();
     }
 
@@ -302,9 +378,10 @@ public sealed partial class ComputePage : Page
         if (_loading || ImageBox == null || PictureTypeRadios == null)
             return;
         _jobEdit = ImageEdit.None;
-        // The picture type follows the type saved for the image; the person can change it afterwards.
-        if (SelectedImage is ImageItem image && JobsEntry.ImageType(Session, image.Id) is string type)
-            PictureTypeRadios.SelectedIndex = type == "solid_shapes" ? 0 : 1;
+        // Choosing an image selects the picture type from the type saved for it. A solid-shapes image selects the
+        // photograph, the type this version delivers (vector patterns are planned, FR-018), so Start is not blocked.
+        if (SelectedImage is ImageItem image && JobsEntry.ImageType(Session, image.Id) != null)
+            PictureTypeRadios.SelectedIndex = 1;
         UpdatePictureType();
     }
 
@@ -312,8 +389,25 @@ public sealed partial class ComputePage : Page
     {
         if (_loading)
             return;
+        // The start nail of the new layout is its first nail (FR-004); set without saving twice.
+        _loading = true;
+        try
+        {
+            SetFirstNail(SelectedLayout?.Info.Id);
+        }
+        finally
+        {
+            _loading = false;
+        }
         UpdateJob();
-        Save();
+        _ = Save();
+    }
+
+    // The start nail is the first nail of the layout, or empty when the layout's nails are not in the saved file yet.
+    private void SetFirstNail(uint? layout)
+    {
+        uint? first = layout is uint id ? PathComputationSession.FirstNail(Session, id) : null;
+        StartNailBox.Value = first.HasValue ? first.Value : double.NaN;
     }
 
     private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -330,7 +424,7 @@ public sealed partial class ComputePage : Page
             _loading = false;
         }
         ApplyState();
-        Save();
+        _ = Save();
     }
 
     private void SpoolPicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -339,27 +433,26 @@ public sealed partial class ComputePage : Page
             return;
         UpdateJob();
         UpdateWeaving();
-        Save();
+        _ = Save();
     }
 
     // The name of the result is saved as it is typed; an empty name is not stored, a name over 256 bytes is refused.
     private void ResultName_TextChanged(object sender, TextChangedEventArgs e)
     {
-        Save();
+        _ = Save();
+        UpdateJob();
     }
 
-    // Interleaving mixes two or more spools: with one spool, only the sequential order is possible, and the
-    // comparison (which shows the interleaved order) is off too. The strategy the person chose is kept for when two
-    // spools are chosen again.
+    // Interleaving mixes two or more spools: with one spool, the sequential order is shown. The strategy kept in _strategy
+    // stays saved as it is (a saved interleaved strategy is not delivered, see UndeliveredChoices), and so does a saved
+    // comparison: nothing here changes a saved value.
     private void UpdateWeaving()
     {
         if (SpoolPicker == null || WeavingRadios == null || InterleavedRadio == null || WeavingHint == null || CompareCheck == null)
             return;
 
         bool several = SpoolPicker.SelectedItems.Count >= 2;
-        InterleavedRadio.IsEnabled = several;
         WeavingHint.Visibility = Show(!several);
-        CompareCheck.IsEnabled = several && ReadOnly.Reason(Session) == null && Session.HasProject;
         _forcing = true;
         try
         {
@@ -369,8 +462,6 @@ public sealed partial class ComputePage : Page
         {
             _forcing = false;
         }
-        if (!several)
-            CompareCheck.IsChecked = false;
         UpdateCompare();
     }
 
@@ -379,7 +470,7 @@ public sealed partial class ComputePage : Page
         if (_loading || _forcing || WeavingRadios == null)
             return;
         _strategy = WeavingRadios.SelectedIndex == 1 ? JobsEntry.Interleaved : JobsEntry.Sequential;
-        Save();
+        _ = Save();
     }
 
     // ---- the parameters ----
@@ -392,7 +483,7 @@ public sealed partial class ComputePage : Page
     private void FillPattern_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateFillPattern();
-        Save();
+        _ = Save();
     }
 
     // Solid shapes show the fill patterns; photographs show the algorithms.
@@ -405,7 +496,7 @@ public sealed partial class ComputePage : Page
         PhotoPanel.Visibility = Show(!solid);
         AlgorithmParamsPanel.Visibility = Show(!solid);
         UpdateJob();
-        Save();
+        _ = Save();
     }
 
     // Each fill pattern shows its own parameters: hatching the angle and step, polygonal patterns the shape and
@@ -426,7 +517,7 @@ public sealed partial class ComputePage : Page
     private void AlgorithmBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateAlgorithm();
-        Save();
+        _ = Save();
     }
 
     private void UpdateAlgorithm()
@@ -439,11 +530,11 @@ public sealed partial class ComputePage : Page
         MetaheuristicParams.Visibility = Show(algorithm == 2);
     }
 
-    // The engine is chosen and saved; no computation runs in this version, so the line says what is chosen.
+    // The engine is chosen and saved; the line says what is chosen and where the computation runs.
     private void EngineBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateEngine();
-        Save();
+        _ = Save();
     }
 
     private void UpdateEngine()
@@ -456,17 +547,17 @@ public sealed partial class ComputePage : Page
             2 => "GPU",
             _ => "Automatic",
         };
-        EngineText.Text = "Engine chosen: " + chosen + ". No computation runs in this version.";
+        EngineText.Text = "Engine chosen: " + chosen + ". The computation runs on the processor.";
     }
 
     private void SavedChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        Save();
+        _ = Save();
     }
 
     private void SavedNumber_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        Save();
+        _ = Save();
     }
 
     private static Visibility Show(bool visible)
@@ -478,7 +569,7 @@ public sealed partial class ComputePage : Page
     private void LinesBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         UpdateLayer();
-        Save();
+        _ = Save();
     }
 
     private void LayerSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
@@ -498,20 +589,20 @@ public sealed partial class ComputePage : Page
     private void Lambda_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         _lambdaStep.Changed(sender);
-        Save();
+        _ = Save();
     }
 
     // The check boxes of the parameters are saved as they are ticked.
     private void SavedToggle_Click(object sender, RoutedEventArgs e)
     {
-        Save();
+        _ = Save();
     }
 
     // Comparing shows the sequential and the interleaved previews side by side, and is saved.
     private void CompareCheck_Click(object sender, RoutedEventArgs e)
     {
         UpdateCompare();
-        Save();
+        _ = Save();
     }
 
     private void UpdateCompare()
@@ -581,21 +672,15 @@ public sealed partial class ComputePage : Page
 
     private string AlgorithmChosen() => Algorithms[Math.Clamp(AlgorithmBox.SelectedIndex, 0, Algorithms.Length - 1)];
 
-    private async void Save()
+    // The parameters of the page as the project saves them (ADR 0025, 0026 and 0028). The page's own range checks are in
+    // Problem(); the request as a whole is checked by loomora_path_validate (CurrentRefusal).
+    private ComputePathParams PageParameters()
     {
-        if (_loading || !Session.HasProject || Session.IsReadOnly || LinesBox == null || ProblemText == null)
-            return;
-        string? problem = Problem();
-        ProblemText.Text = problem == null ? string.Empty : problem + " It is not saved.";
-        ProblemText.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
-        if (problem != null)
-            return;
-
         bool vector = PictureTypeRadios.SelectedIndex == 0;
-        // The spools chosen (none is an empty list); the comparison only with at least two of them (ADR 0028, point 5).
+        // The spools chosen (none is an empty list).
         uint[] spools = SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(spool => spool.Id).ToArray();
         string? resultName = ResultNameBox.Text.Length == 0 ? null : ResultNameBox.Text;
-        var parameters = new ComputePathParams(
+        return new ComputePathParams(
             vector ? JobsEntry.ModeVector : JobsEntry.ModePhoto,
             AlgorithmChosen(),
             FillPatternChosen(),
@@ -613,10 +698,28 @@ public sealed partial class ComputePage : Page
                 Variants[Math.Clamp(MetaheuristicVariantRadios.SelectedIndex, 0, Variants.Length - 1)],
                 (int)Math.Round(IterationsBox.Value)),
             (uint)Math.Round(SeedBox.Value),
-            CompareCheck.IsChecked == true && spools.Length >= 2);
+            CompareCheck.IsChecked == true);
+    }
 
-        (SessionResult result, string? refused) = await JobsEntry.SetComputePathAsync(Session, parameters);
-        if (!result.Succeeded && !result.Cancelled)
+    // Saves the parameters of the page when they are valid; true when they are saved (or already are). A value out of range
+    // is not saved: the controls show the saved parameters again, and the message gives the allowed range (FR-011).
+    private async Task<bool> Save()
+    {
+        if (_loading || !Session.HasProject || Session.IsReadOnly || LinesBox == null || ProblemText == null)
+            return false;
+        string? problem = Problem();
+        ProblemText.Text = problem == null ? string.Empty : problem + " It is not saved.";
+        ProblemText.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
+        if (problem != null)
+        {
+            RestoreSaved();
+            return false;
+        }
+
+        (SessionResult result, string? refused) = await JobsEntry.SetComputePathAsync(Session, PageParameters());
+        if (result.Succeeded)
+            return true;
+        if (!result.Cancelled)
         {
             string reason = refused ?? result.Reason;
             ProblemText.Text = reason + " It is not saved.";
@@ -624,6 +727,251 @@ public sealed partial class ComputePage : Page
             Notice.Error("Save the compute parameters", reason,
                          result.Unchanged.Length > 0 ? result.Unchanged : Unchanged, "Change the value, then try again.");
         }
+        return false;
+    }
+
+    // Shows again the parameters the project holds: the last valid ones (every valid change is saved).
+    private void RestoreSaved()
+    {
+        (ComputePathParams saved, bool stored) = JobsEntry.ComputePath(Session);
+        _loading = true;
+        try
+        {
+            ShowParameters(saved, stored);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    // The reason Start computation is refused for the page: its own range check, then the first refusal of
+    // loomora_path_validate, verbatim (spec 006 D-UI2). Null when the request is valid. The project is read, not changed.
+    private string? CurrentRefusal() =>
+        Problem() ?? PathComputationSession.Validate(Session, JobsEntry.RequestFor(PageParameters()));
+
+    // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.
+    private void ScheduleValidation()
+    {
+        // The timer is created after InitializeComponent: a change raised while the XAML is parsed has nothing to schedule.
+        if (_validateTimer == null || PathComputationSession.Shared.IsRunning)
+            return;
+        _validateTimer.Stop();
+        _validateTimer.Start();
+    }
+
+    // The validation timer: the refusal is recomputed, and the page is updated only when it changed.
+    private void RunValidation()
+    {
+        if (!Session.HasProject || _loading)
+            return;
+        string? refusal = CurrentRefusal();
+        if (refusal == _refusal)
+            return;
+        _refusal = refusal;
+        UpdateJob();
+    }
+
+    // ---- the computation: start, progress, preview and save ----
+
+    // Start computation: the run of the job on the saved project, with the compute_path object as the request. An unsaved
+    // finished computation is discarded only after the person confirmed it.
+    private async void StartButton_Click(object sender, RoutedEventArgs e)
+    {
+        PathComputationSession job = PathComputationSession.Shared;
+        if (job.HasJob && !job.IsRunning)
+        {
+            if (!await ConfirmDiscardAsync())
+                return;
+            job.Discard();
+        }
+        // The run reads the saved project (spec 006 D-UI1): the parameters of the page are saved first, and the run does not
+        // start when they cannot be saved.
+        if (!await Save())
+        {
+            UpdateJob();
+            return;
+        }
+        string? request = JobsEntry.RequestJson(Session);
+        ImageItem? image = SelectedImage;
+        if (request == null || image == null)
+        {
+            UpdateJob();
+            return;
+        }
+        string? refusal = await job.StartAsync(Session, request, image.Id);
+        if (refusal != null)
+            ReadyText.Text = refusal;
+        UpdateJob();
+    }
+
+    // Stop is enabled while a run is in progress. It ends the run after the line being drawn and keeps the lines, so the
+    // person can save them: nothing is discarded, hence no confirmation (FR-007, SC-006).
+    private void StopButton_Click(object sender, RoutedEventArgs e) => PathComputationSession.Shared.Stop();
+
+    private void UpdateStop()
+    {
+        bool running = PathComputationSession.Shared.IsRunning;
+        StopButton.IsEnabled = running;
+        AutomationProperties.SetHelpText(StopButton, running
+            ? "Stops the computation. The lines drawn so far are kept and can be saved."
+            : "No computation is running.");
+    }
+
+    private async void SaveResultButton_Click(object sender, RoutedEventArgs e)
+    {
+        SessionResult result = await PathComputationSession.Shared.SaveAsync(Session, ResultNameBox.Text);
+        if (!result.Succeeded && !result.Cancelled)
+        {
+            Notice.Error("Save the computation", result.Reason,
+                         result.Unchanged.Length > 0 ? result.Unchanged : Unchanged, "Try again.");
+        }
+        UpdateJob();
+    }
+
+    // A ContentDialog cannot be shown twice at once: a second Start while the prompt is open keeps the computation, as Keep
+    // does (the same rule as DependentsDialog). Showing it twice ends the application.
+    private bool _discardOpen;
+
+    private async Task<bool> ConfirmDiscardAsync()
+    {
+        if (_discardOpen)
+            return false;
+        _discardOpen = true;
+        var dialog = new ContentDialog
+        {
+            Title = "Discard the unsaved computation?",
+            Content = "The computation is not saved. Starting a new one discards it.",
+            PrimaryButtonText = "Discard",
+            CloseButtonText = "Keep",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        bool discard = await dialog.ShowAsync() == ContentDialogResult.Primary;
+        _discardOpen = false;
+        return discard;
+    }
+
+    // The progress of the job from the session's properties: the phase, the lines, the string, the error, the reason and
+    // the resolution, and the progress bar.
+    private void UpdateProgress()
+    {
+        if (ProgressPhaseText == null || LinesBox == null)
+            return;
+        PathComputationSession job = PathComputationSession.Shared;
+        if (!job.HasJob)
+        {
+            ProgressPhaseText.Text = string.Empty;
+            ProgressLinesText.Text = string.Empty;
+            ProgressLengthText.Text = string.Empty;
+            ProgressErrorText.Text = string.Empty;
+            ProgressReasonText.Text = job.Error ?? string.Empty;
+            ProgressLevelText.Text = string.Empty;
+            ComputeProgress.Value = 0;
+            return;
+        }
+
+        string lines = job.Lines.ToString("N0", CultureInfo.InvariantCulture);
+        ProgressPhaseText.Text = job.Phase switch
+        {
+            PathComputationSession.PhasePrepare => "Preparing: checking the nails",
+            PathComputationSession.PhaseRun => "Drawing: " + lines + " lines",
+            PathComputationSession.PhaseFinished => "Finished",
+            _ => "Stopped",
+        };
+        ProgressLinesText.Text = "Lines: " + lines;
+        ProgressLengthText.Text = "String used: " + Math.Round(job.LengthMm).ToString("N0", CultureInfo.InvariantCulture) + " mm";
+        ProgressErrorText.Text = "Error: " + job.ErrorPercent.ToString("0.0", CultureInfo.InvariantCulture) + " %";
+        ProgressReasonText.Text = job.Error ?? StopText(job);
+
+        int requested = Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1);
+        ProgressLevelText.Text = job.Level > requested
+            ? "Lower resolution used: memory is limited"
+            : "Resolution: " + Resolutions[Math.Clamp((int)job.Level, 0, Resolutions.Length - 1)].Replace('_', ' ');
+
+        double total = double.IsNaN(LinesBox.Value) ? 0 : LinesBox.Value;
+        ComputeProgress.Value = total > 0 ? Math.Min(100, 100 * job.Lines / total) : 0;
+    }
+
+    // The reason the run stopped (ui-compute-path.md); empty while it runs.
+    private static string StopText(PathComputationSession job)
+    {
+        if (job.IsRunning || job.Phase == PathComputationSession.PhasePrepare)
+            return string.Empty;
+        if (job.Phase == PathComputationSession.PhaseFinished && job.Lines == 0)
+            return "No string can be drawn with these nails and parameters";
+        return job.StopReason switch
+        {
+            1 => "Line limit reached",
+            2 => "String limit reached",
+            3 => "Error threshold reached",
+            4 => "No line improves the picture",
+            5 => "Stopped by you",
+            _ => string.Empty,
+        };
+    }
+
+    private void Job_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        PathComputationSession job = PathComputationSession.Shared;
+        if (job.IsRunning)
+        {
+            if (!_previewTimer.IsRunning)
+                _previewTimer.Start();
+        }
+        else
+        {
+            // Once at the end of a run; when the job is dropped the picture goes too.
+            _previewTimer.Stop();
+            _ = RefreshPreviewAsync();
+        }
+        UpdateProgress();
+        // A run starts or ends: the editing controls follow it (FR-016), and ApplyState updates the job too.
+        ApplyState();
+    }
+
+    // The drawing of the job in the preview (compute.path-preview), drawn by the backend at 256 px.
+    private async Task RefreshPreviewAsync()
+    {
+        if (_previewBusy)
+        {
+            _previewAgain = true;
+            return;
+        }
+        _previewBusy = true;
+        try
+        {
+            RgbaImage? image = await PathComputationSession.Shared.PreviewAsync(PreviewMaxSide);
+            if (image == null)
+            {
+                PathPreview.Source = null;
+                PathPreview.Visibility = Visibility.Collapsed;
+                PreviewPlaceholder.Visibility = Visibility.Visible;
+                return;
+            }
+            PathPreview.Source = await ToBitmapAsync(await Pictures.EncodePngAsync(image));
+            PathPreview.Visibility = Visibility.Visible;
+            PreviewPlaceholder.Visibility = Visibility.Collapsed;
+        }
+        finally
+        {
+            _previewBusy = false;
+            if (_previewAgain)
+            {
+                _previewAgain = false;
+                _ = RefreshPreviewAsync();
+            }
+        }
+    }
+
+    private static async Task<BitmapImage> ToBitmapAsync(byte[] png)
+    {
+        using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
+        await stream.WriteAsync(png.AsBuffer());
+        stream.Seek(0);
+        BitmapImage bitmap = new BitmapImage();
+        await bitmap.SetSourceAsync(stream);
+        return bitmap;
     }
 
     // ---- the editor and the job summary ----
@@ -673,12 +1021,13 @@ public sealed partial class ComputePage : Page
         return max - min;
     }
 
-    // Shows the job built from the choices, and what is missing. Starting is unavailable in this version: the reason
-    // is shown in place of "Ready to compute".
+    // Shows the job built from the choices and what is missing, why Start computation is disabled (its reason is shown
+    // under the button), and the state of Save computation.
     private void UpdateJob()
     {
         if (ImageBox == null || SupportBox == null || LayoutBox == null || SpoolPicker == null || PictureTypeRadios == null
-            || SourceText == null || EditJobButton == null || NailsText == null)
+            || SourceText == null || EditJobButton == null || NailsText == null || StartButton == null
+            || SaveResultButton == null || ReadyText == null || ResultNameBox == null)
             return;
 
         ImageItem? image = SelectedImage;
@@ -687,11 +1036,9 @@ public sealed partial class ComputePage : Page
         List<string> spools = SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(spool => spool.Name).ToList();
 
         SourceText.Text = image == null ? "No image chosen" : image.Name + ", " + _jobEdit.Summary + ".";
-        if (image == null || support == null || !Session.HasProject || ReadOnly.Reason(Session) != null)
-            EditJobButton.IsEnabled = false;
-        else
-            EditJobButton.IsEnabled = true;
-        AutomationProperties.SetHelpText(EditJobButton, ReadOnly.Reason(Session)
+        string? editing = EditingReason();
+        EditJobButton.IsEnabled = image != null && support != null && Session.HasProject && editing == null;
+        AutomationProperties.SetHelpText(EditJobButton, editing
             ?? "Fits the image to the support and adjusts it. The imported image does not change.");
 
         List<string> missing = new List<string>();
@@ -701,14 +1048,21 @@ public sealed partial class ComputePage : Page
             missing.Add("a support");
         if (layout == null)
             missing.Add("a nail layout");
-        if (spools.Count == 0)
-            missing.Add("at least one spool");
 
-        bool ready = missing.Count == 0;
-        ReadyText.Text = ready ? Unavailable.Find("compute.start")!.Reason : "Missing: " + string.Join(", ", missing) + ".";
+        string? reason = !Session.HasProject ? NoProjectReason
+            : missing.Count > 0 ? "Missing: " + string.Join(", ", missing) + "."
+            : StartRefusal();
+        StartButton.IsEnabled = reason == null;
+        ReadyText.Text = reason ?? string.Empty;
+        AutomationProperties.SetHelpText(StartButton, reason ?? "Starts the computation of the path with the chosen inputs.");
+
+        PathComputationSession job = PathComputationSession.Shared;
+        string? saveReason = SaveRefusal(job);
+        SaveResultButton.IsEnabled = saveReason == null;
+        AutomationProperties.SetHelpText(SaveResultButton, saveReason ?? "Saves the computation as a result of the project.");
 
         string type = PictureTypeRadios.SelectedIndex == 0 ? "solid shapes" : "photograph";
-        JobText.Text = ready
+        JobText.Text = reason == null
             ? "Job: " + (image?.Name ?? string.Empty) + " (" + type + ") on " + (support?.Name ?? string.Empty)
               + " with " + (layout?.Name ?? string.Empty) + ", and " + string.Join(", ", spools) + "."
             : "Choose the image, the support, the nail layout and the spools to build the job.";
@@ -716,6 +1070,61 @@ public sealed partial class ComputePage : Page
         NailsText.Text = layout == null || support == null
             ? "Nails: from the nail layout, on the support."
             : "Nails: " + layout.Info.NailCount + " on " + support.Name + ".";
+        ScheduleValidation();
+    }
+
+    // Why a run cannot start from the page's own state; null when it can (the backend checks the inputs too).
+    private string? StartRefusal()
+    {
+        if (ReadOnly.Reason(Session) is string readOnly)
+            return readOnly;
+        if (PathComputationSession.Shared.IsRunning)
+            return "A computation is already running";
+        if (SpoolPicker.Items.Count == 0)
+            return "Add a spool first";
+        // A saved value this version does not deliver: Start stays disabled, and the value stays as it is in the project.
+        List<string> undelivered = UndeliveredChoices();
+        if (undelivered.Count > 0)
+            return "This saved value is not available in this version: " + string.Join(", ", undelivered) + ".";
+        // The page's range check and the first refusal of loomora_path_validate, verbatim (spec 006 D-UI2).
+        return _refusal;
+    }
+
+    // The values the page shows that this version does not deliver (FR-018): a vector picture, a least squares or
+    // metaheuristic algorithm, the GPU engine, interleaved weaving and the comparison. They come from the saved project
+    // only (the controls for them are disabled), so the list is empty for a choice the person made on the page.
+    private List<string> UndeliveredChoices()
+    {
+        var names = new List<string>();
+        if (PictureTypeRadios.SelectedIndex == 0)
+            names.Add("picture type vector");
+        if (AlgorithmBox.SelectedIndex == 1)
+            names.Add("algorithm least squares");
+        else if (AlgorithmBox.SelectedIndex == 2)
+            names.Add("algorithm metaheuristic");
+        if (EngineBox.SelectedIndex == 2)
+            names.Add("engine GPU");
+        if (_strategy == JobsEntry.Interleaved)
+            names.Add("weaving interleaved");
+        if (CompareCheck.IsChecked == true)
+            names.Add("comparison of the weaving orders");
+        return names;
+    }
+
+    // Why the result cannot be saved; null when it can.
+    private string? SaveRefusal(PathComputationSession job)
+    {
+        if (!Session.HasProject)
+            return NoProjectReason;
+        if (!job.IsDone)
+            return "Run the computation first";
+        if (job.Lines == 0)
+            return "Nothing to save: no line was drawn";
+        if (ReadOnly.Reason(Session) is string readOnly)
+            return readOnly;
+        if (ResultNameBox.Text.Length == 0)
+            return "Type a name for the result";
+        return null;
     }
 
     private void ApplyLayout(double width)
