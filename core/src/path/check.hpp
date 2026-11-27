@@ -26,6 +26,14 @@ struct Checked {
     double min_distance_mm;         // compute.json, layouts.<lid>.min_distance_mm
     double string_diameter_mm;      // the request's diameter, else the spool's
     format::json::Document compute; // compute.json, normalised by the jobs module (image adjustments, research D2)
+    // The ids the job uses: the request's, or the composition's when the request names one (D8).
+    std::uint32_t frame = 0;
+    std::uint32_t layout = 0;
+    std::uint32_t image = 0;
+    bool has_composition = false;
+    std::uint32_t composition = 0; // the id of the composition, in compute.json "compositions"
+    double offset_x_mm = 0.0;      // the composition offset, mm (0 without a composition)
+    double offset_y_mm = 0.0;
 };
 
 // Checks the request against the project, in the order of the request table. target_w and target_h are the pixel

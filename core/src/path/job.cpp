@@ -247,9 +247,6 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const std::int32_t parsed = parse_request(json, len, &rq, msg, cap);
         if (parsed != 0)
             return parsed;
-        s.frame_id = rq.frame;
-        s.layout_id = rq.layout;
-        s.image_id = rq.image;
         s.spool_id = rq.spool;
         s.line_count = rq.line_count;
 
@@ -261,7 +258,11 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const std::int32_t checked_rc = check_project(project, rq, tw, th, &checked, msg, cap);
         if (checked_rc != 0)
             return checked_rc;
-        const format::FrameRecord *frame = project.frame(rq.frame);
+        // The ids of the job: the request's, or the composition's (research D8).
+        s.frame_id = checked.frame;
+        s.layout_id = checked.layout;
+        s.image_id = checked.image;
+        const format::FrameRecord *frame = project.frame(checked.frame);
         const format::SpoolRecord *spool = project.spool(rq.spool);
         const format::model::NailTable &nails_table = checked.nails;
         const std::size_t start = checked.start;
