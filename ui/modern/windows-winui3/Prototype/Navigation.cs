@@ -1,4 +1,4 @@
-// Navigation model of the prototype: the three parts, the 12 sections and their pages.
+// Navigation model of the prototype: the three parts, the 14 sections and their pages.
 using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Prototype.Pages;
@@ -49,6 +49,7 @@ internal static class Navigation
         new Section("layouts", "Nail layouts", Inputs, false, typeof(LayoutsPage)),
         new Section("spools", "Spools", Inputs, false, typeof(SpoolsPage)),
         new Section("network", "Network", Computation, false, typeof(NetworkPage)),
+        new Section("composition", "Composition", Computation, false, typeof(CompositionPage)),
         new Section("computenails", "Compute nails", Computation, false, typeof(ComputeNailsPage)),
         new Section("compute", "Compute path", Computation, false, typeof(ComputePage)),
         new Section("workshop", "Workshop", Realisation, false, typeof(WorkshopPage)),
