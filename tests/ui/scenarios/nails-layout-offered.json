@@ -1,12 +1,12 @@
 {
   "name": "nails-layout-offered",
-  "description": "T072 of spec 005 (tasks.md, FR-016, SC-009): after a successful outline run of 200 nails, the computed layout is offered to the pages that take a layout, and the nail count it shows is the count the run reported. The run's report ('200 nails created in \"Outline 200\".') is checked, then the Nail layouts page shows the new layout with 200 nails, and the Compute path page offers it as the nail layout of a job. The Nail positioning page and the exports are listed in the assumptions: the runner cannot reach what the current page does not show.",
+  "description": "T072 of spec 005 (tasks.md, FR-016, SC-009): after a successful outline run of 200 nails, the updated layout is still offered to the pages that take a layout, and the nail count it shows is the count the run reported. The Nail layouts page sets the Number of nails of Circle 5 mm to 200, the run on the Compute nails page replaces its nails and reports 200 nails created in \"Circle 5 mm\"., then the Nail layouts page shows the layout with 200 nails, the Nail positioning page offers it, and the Compute path page offers it as the nail layout of a job. The nail positioning and the exports are listed in the assumptions: the runner cannot reach what the current page does not show.",
   "assumptions": [
     "fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed; the same as nails-outline-200): frame Circle 200 with no exclusion zone, one layout Circle 5 mm, no picture",
-    "the run is the one of nails-outline-200: Evenly along the outline, 200 nails, the name Outline 200; the report sentence 'N nails created in \"name\".' of contracts/ui-generate-nails.md (step 5) is read from nails.status-text, so the count reported is the count checked",
-    "Nail layouts page: layouts.layout-list selects the row Outline 200; layouts.nail-count-number shows its number of nails, which must be the reported count (200); the layout is not changed (the scenario only reads it)",
-    "Compute path page: compute.support-combo chooses Circle 200 (the support of the new layout) and compute.layout-combo must offer the row Outline 200: a set on a name that the list does not offer fails the step, and the expect reads the chosen one back. The page's layout list is the one of the job (ComputePage.xaml LayoutBox, filtered by the support); the job is not started and nothing is saved",
-    "the Nail positioning page offers the 2D layouts in nails-positioning-layout-combo (the chosen one is the export source): the scenario chooses Outline 200 and reads it back; the nail and template exports are not checked here, because tools/check_exports_content.py covers path results, not the nail layout count",
+    "the run is the one of nails-outline-200: the Number of nails of the layout is 200 (set on the Nail layouts page), Evenly along the outline; the report sentence 'N nails created in \"name\".' of contracts/ui-generate-nails.md (step 5) is read from nails.run-result-text, so the count reported is the count checked",
+    "Nail layouts page: layouts.layout-list selects the row Circle 5 mm; layouts.nail-count-number shows the number of nails it allows (200) and layouts.preview-hint-text the nails it holds, which must be the reported count (200); the layout is not changed (the scenario only reads it)",
+    "Compute path page: compute.support-combo chooses Circle 200 (the support of the layout) and compute.layout-combo must offer the row Circle 5 mm: a set on a name that the list does not offer fails the step, and the expect reads the chosen one back. The page's layout list is the one of the job (ComputePage.xaml LayoutBox, filtered by the support); the job is not started and nothing is saved",
+    "the Nail positioning page offers the 2D layouts in nails-positioning-layout-combo (the chosen one is the export source): the scenario chooses Circle 5 mm and reads it back; the nail and template exports are not checked here, because tools/check_exports_content.py covers path results, not the nail layout count",
     "the project is left dirty and not saved; no close, so no prompt"
   ],
   "files": [
@@ -18,6 +18,14 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
 
+    {"go": "shell.nav-layouts"},
+    {"set": "layouts.layout-list", "value": "Circle 5 mm"},
+    {"set": "layouts.nail-count-number", "value": 200},
+    {"expect": "layouts.nail-count-number", "value": 200},
+    {"expect": "layouts.preview-hint-text", "contains": "200 nails in the", "timeout_ms": 10000},
+    {"invoke": "layouts.save-layout-button", "timeout_ms": 10000},
+    {"wait": 1000},
+
     {"go": "shell.nav-compute-nails"},
     {"set": "nails.support-combo", "value": "Circle 200"},
     {"expect": "nails.support-combo", "value": "Circle 200"},
@@ -25,28 +33,24 @@
     {"expect": "nails.nail-layout-combo", "value": "Circle 5 mm"},
     {"set": "nails.placement-outline-radio", "value": true},
     {"expect": "nails.placement-outline-radio", "value": true},
-    {"set": "nails.nail-count-number", "value": 200},
-    {"expect": "nails.nail-count-number", "value": 200},
-    {"set": "nails.computed-nails-box", "value": "Outline 200"},
-    {"expect": "nails.computed-nails-box", "value": "Outline 200"},
     {"invoke": "nails.generate-nails-button", "timeout_ms": 10000},
-    {"expect": "nails.status-text", "contains": "200 nails created in \"Outline 200\".", "timeout_ms": 10000},
+    {"expect": "nails.run-result-text", "contains": "200 nails created in \"Circle 5 mm\".", "timeout_ms": 10000},
 
     {"go": "shell.nav-layouts"},
-    {"set": "layouts.layout-list", "value": "Outline 200"},
-    {"expect": "layouts.name-box", "value": "Outline 200"},
+    {"set": "layouts.layout-list", "value": "Circle 5 mm"},
+    {"expect": "layouts.name-box", "value": "Circle 5 mm"},
     {"expect": "layouts.frame-combo", "value": "Circle 200"},
     {"expect": "layouts.nail-count-number", "value": 200},
     {"invoke": "layouts.back-to-the-nail-layouts-button"},
 
     {"go": "shell.nav-positioning"},
-    {"set": "nails-positioning-layout-combo", "value": "Outline 200"},
-    {"expect": "nails-positioning-layout-combo", "value": "Outline 200"},
+    {"set": "nails-positioning-layout-combo", "value": "Circle 5 mm"},
+    {"expect": "nails-positioning-layout-combo", "value": "Circle 5 mm"},
 
     {"go": "shell.nav-compute"},
     {"set": "compute.support-combo", "value": "Circle 200"},
     {"expect": "compute.support-combo", "value": "Circle 200"},
-    {"set": "compute.layout-combo", "value": "Outline 200"},
-    {"expect": "compute.layout-combo", "value": "Outline 200"}
+    {"set": "compute.layout-combo", "value": "Circle 5 mm"},
+    {"expect": "compute.layout-combo", "value": "Circle 5 mm"}
   ]
 }

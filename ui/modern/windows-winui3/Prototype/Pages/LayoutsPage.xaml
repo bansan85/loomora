@@ -6,7 +6,7 @@
     xmlns:local="using:Loomora.WinUI.Prototype.Pages">
 
     <Page.Resources>
-        <!-- Same row as the supports: 48 px outline, name and summary, 6 px above and below. -->
+        <!-- Same row as the supports: 48 px outline of the support with the nails of the layout, name and summary, 6 px above and below. -->
         <DataTemplate x:Key="LayoutItemTemplate">
             <Grid ColumnSpacing="12" Padding="0,6">
                 <Grid.ColumnDefinitions>
@@ -14,7 +14,8 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Canvas Width="48" Height="48">
-                    <Path Data="{Binding Thumbnail}" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                    <Path Data="{Binding Thumbnail}" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
+                    <Path Data="{Binding Dots}" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
                 </Canvas>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -133,6 +134,7 @@
 
                         <!-- The support of the layout: chosen for a new layout, fixed afterwards. -->
                         <ComboBox x:Name="FrameBox" Header="Support" MinWidth="240" HorizontalAlignment="Left"
+                                  SelectionChanged="Frame_SelectionChanged"
                                   AutomationProperties.Name="Support of the layout"
                                   AutomationProperties.AutomationId="layouts.frame-combo" />
 
@@ -152,24 +154,25 @@
                                 AutomationProperties.AutomationId="layouts.preview-hint-text" />
                         </StackPanel>
 
-                        <!-- The shape of the nail path (used when nails are generated, which is not available in this version). -->
-                        <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="False"
+                        <!-- The shape: the zone the nails of the layout must lie in. Stored with the layout, checked on save and kept by Generate nails; it starts as the shape of the support. -->
+                        <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True"
                                                 AutomationProperties.AutomationId="layouts.nail-shape-panel" AutomationProperties.Name="Nail shape" />
 
-                        <!-- The slider goes from 100 to 500; the field beside it takes any number of nails. -->
+                        <!-- The number of nails the layout allows: the slider goes from 0 to 500 (0 is no maximum); the field beside it takes any number up to 100,000. -->
                         <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <Slider x:Name="NailCountSlider" Header="Number of nails" StepFrequency="10"
+                                    ValueChanged="NailCountSlider_ValueChanged"
                                     AutomationProperties.Name="Number of nails (slider)"
-                                    AutomationProperties.HelpText="From 100 to 500 nails. The field beside it gives any other number."
+                                    AutomationProperties.HelpText="From 0 to 500 nails. The field beside it gives any other number."
                                     AutomationProperties.AutomationId="layouts.nail-count-slider" />
-                            <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="0" Minimum="0" Maximum="2147483647"
-                                       SpinButtonPlacementMode="Compact" Width="150"
+                            <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="0" Minimum="0" Maximum="100000"
+                                       SpinButtonPlacementMode="Compact" Width="150" ValueChanged="NailCountBox_ValueChanged"
                                        AutomationProperties.Name="Number of nails"
-                                       AutomationProperties.HelpText="The number of nails of the layout."
+                                       AutomationProperties.HelpText="The most nails the layout allows; 0 for no limit."
                                        AutomationProperties.AutomationId="layouts.nail-count-number" />
                         </Grid>
 

@@ -1812,7 +1812,7 @@ UI_RULES = [
     ("layout.id", "derived", "allocated by the editor"),
     ("layout.name", "typed", "layouts.name-box"),
     ("layout.frame", "read", "layouts.frame-combo"),
-    ("layout.nail_count", "read", "layouts.nail-count-number"),
+    ("layout.nail_count", "read", "layouts.preview-hint-text"),
     ("nail.*", "unreachable", "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"),
     ("image.id", "derived", "allocated by the editor"),
     ("image.name", "typed", "images.import-image-button: the name is the file name without its extension"),
@@ -1991,7 +1991,7 @@ def build_values(model, fields):
         item["read_back"] = le["doc"]["name"] not in [i["name"] for i in layouts]
         layouts.append(item)
     out["layouts"] = OrderedDict([("list", "layouts.layout-list"), ("name-box", "layouts.name-box"),
-                                  ("frame-combo", "layouts.frame-combo"), ("nail-count", "layouts.nail-count-number"),
+                                  ("frame-combo", "layouts.frame-combo"), ("nail-count", "layouts.preview-hint-text"),
                                   ("items", layouts), ("skipped", UI_LAYOUT_SKIPPED)])
 
     used = set()                               # the spools a result uses: changing their geometry removes results

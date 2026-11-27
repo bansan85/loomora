@@ -39,6 +39,7 @@ internal sealed record PlacementReport(long Requested, long Placed, string Reaso
         "no_edge" => "the picture has no edge in the chosen zones",
         "no_detail" => "the picture has no detail, the nails are spread evenly",
         "no_zone" => "the chosen zones are empty",
+        "outside_zone" => "some nails would have been outside the zone of the layout",
         _ => "the computation stopped before every nail was placed",
     };
 }

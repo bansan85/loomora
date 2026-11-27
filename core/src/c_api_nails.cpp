@@ -13,6 +13,7 @@
 #include "internal/config.hpp"
 #include "nails_io/nails_export.hpp"
 #include "nails_io/nails_io.hpp"
+#include "shape/shape.hpp"
 
 using loomora::nails_io::Frame;
 using loomora::nails_io::Nail;
@@ -109,6 +110,52 @@ int32_t loomora_nails_validate(const loomora_nail *nails, size_t count, const ch
         loomora::nails_io::validate_nails(list, has_frame ? &frame : nullptr, min_distance, rep);
         give(report, rep);
         return rep.has_errors() ? LOOMORA_ERR_INVALID_ITEM : 0;
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int32_t loomora_nails_check_limits(const loomora_nail *nails, size_t count, const char *zone_json, uint32_t max_nails,
+                                   loomora_report **report) {
+    if (report != nullptr)
+        *report = nullptr;
+    if (LOOMORA_UNLIKELY(nails == nullptr && count != 0))
+        return LOOMORA_ERR_INVALID;
+    loomora::format::Report rep;
+    try {
+        Frame zone;
+        bool has_zone = zone_json != nullptr && zone_json[0] != '\0';
+        if (has_zone) {
+            rapidjson::Document doc;
+            loomora::shape::parse_text(zone_json, std::strlen(zone_json), doc);
+            const std::vector<loomora::shape::Point> outline = loomora::shape::resolve_zone(doc, std::string());
+            std::vector<std::pair<double, double> > points;
+            points.reserve(outline.size());
+            for (size_t i = 0; i < outline.size(); ++i)
+                points.push_back(std::make_pair(outline[i].x, outline[i].y));
+            zone = Frame::from_polygon(points);
+        }
+        std::vector<Nail> list;
+        list.reserve(count);
+        for (size_t i = 0; i < count; ++i) {
+            Nail n;
+            n.id = nails[i].id;
+            n.kind = nails[i].kind;
+            n.x = nails[i].x;
+            n.y = nails[i].y;
+            n.diameter = nails[i].diameter;
+            list.push_back(n);
+        }
+        loomora::nails_io::check_layout_limits(list, has_zone ? &zone : nullptr, max_nails, rep);
+        give(report, rep);
+        return rep.has_errors() ? LOOMORA_ERR_INVALID_ITEM : 0;
+    } catch (const loomora::format::FormatError &err) {
+        try {
+            rep.add(err, "nails.zone", "shape");
+        } catch (...) {
+        }
+        give(report, rep);
+        return err.code();
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }

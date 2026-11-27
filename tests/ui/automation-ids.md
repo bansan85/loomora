@@ -170,7 +170,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
-| ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (added) |
+| ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider) |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
@@ -241,7 +241,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| TextBlock `StatusText` | `nails.status-text` | Text | the text itself: the outcome of the last Generate nails (the report, "Stopped. No nails were created.", the refusal), then why the parameters cannot be saved |
+| TextBlock `StatusText` | `nails.status-text` | Text | the text itself: the refusal of the last save of the parameters, then why they cannot be saved (the outcome of the last Generate nails is in `nails.run-result-text`) |
 | ComboBox `SupportBox` | `nails.support-combo` | ComboBox | Support |
 | ComboBox `NailLayoutBox` | `nails.nail-layout-combo` | ComboBox | Nail layout |
 | RadioButtons `PlacementRadios` | `nails.placement-group` | Group | Placement |
@@ -261,12 +261,12 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | CheckBox `OuterCheck` | `nails.outer-check` | CheckBox | Outer edge |
 | CheckBox `InnerCheck` | `nails.inner-check` | CheckBox | Inner edges (exclusion zones) |
 | CheckBox `InteriorCheck` | `nails.interior-check` | CheckBox | Interior |
-| Slider `NailCountSlider` | `nails.nail-count-slider` | Slider | Number of nails (slider) |
-| NumberBox `NailCountBox` | `nails.nail-count-number` | Spinner/Edit | Number of nails |
-| TextBox `ComputedNailsBox` | `nails.computed-nails-box` | Edit | Computed nails |
+| TextBlock (hint) | `nails.replace-text` | Text | Where the generated nails go: they replace those of the nail layout chosen above |
 | TextBlock `SeedText`, shows "Seed: " and the 16 hex digits of the seed of compute_nails (collapsed without a project) | `nails.seed-text` | Text | the text itself |
-| TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails." | `nails.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones." | `nails.not-saved-text` | Text | What is saved |
 | Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (enabled when `loomora_placement_validate` returns 0; disabled otherwise, with its message in `nails.generate-reason-text`) |
+| TextBlock `RunResultText` | `nails.run-result-text` | Text | The outcome of the last Generate nails (the report, the stop text, the refusal), beside the button |
+| PlacementPreview `Preview` | `nails.preview` | Image | Preview of the image, the support and the nails |
 | TextBlock `GenerateReasonText` | `nails.generate-reason-text` | Text | Why Generate nails is disabled (the message of the check, beside the button) |
 | TextBlock `MeshTargetsText` | `nails.mesh-targets-text` | Text | Why the target zones are fixed for the mesh (shown for the mesh only; Outer edge and Inner edges are disabled then) |
 | ProgressBar `RunProgress` | `nails.run-progress-bar` | ProgressBar | Nails placed (shown while Generate nails runs; the same button then reads Stop) |

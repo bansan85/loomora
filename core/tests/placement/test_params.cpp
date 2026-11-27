@@ -436,3 +436,35 @@ TEST_CASE("params: text that is not a JSON object is refused with its field", "[
     refused("{\"count\":", "params_json");
     refused("[]", "params_json");
 }
+
+TEST_CASE("params: the layout's maximum and zone are optional", "[placement][params]") {
+    Members m = valid("outline");
+    Params p = accepted(text_of(m));
+    CHECK(p.max_nails == 0);
+    CHECK(p.zone.empty());
+
+    m["max_nails"] = "200";
+    m["shape"] = "{\"shape\":\"rectangle\",\"width_mm\":100,\"height_mm\":50}";
+    p = accepted(text_of(m));
+    CHECK(p.max_nails == 200);
+    REQUIRE(p.zone.size() >= 4);
+    CHECK(p.zone[0].first == Approx(-50.0));
+    CHECK(p.zone[0].second == Approx(-25.0));
+}
+
+TEST_CASE("params: count above the layout's maximum, and a bad maximum or zone, are refused", "[placement][params]") {
+    Members m = valid("outline");
+    m["max_nails"] = "199";
+    refused(text_of(m), "count");
+    m["max_nails"] = "0";
+    refused(text_of(m), "max_nails");
+    m["max_nails"] = "100001";
+    refused(text_of(m), "max_nails");
+    m["max_nails"] = "\"200\"";
+    refused(text_of(m), "max_nails");
+    m.erase("max_nails");
+    m["shape"] = "[]";
+    refused(text_of(m), "shape");
+    m["shape"] = "{\"shape\":\"circle\",\"width_mm\":1,\"height_mm\":1}";
+    refused(text_of(m), "shape.width_mm");
+}

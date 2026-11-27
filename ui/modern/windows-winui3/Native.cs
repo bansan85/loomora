@@ -580,6 +580,12 @@ internal static unsafe partial class Native
                                               [MarshalAs(UnmanagedType.LPUTF8Str)] string? frameJson,
                                               double minDistance, out nint report);
 
+    [LibraryImport(Library, EntryPoint = "loomora_nails_check_limits")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int NailsCheckLimits(LoomoraNail* nails, nuint count,
+                                                 [MarshalAs(UnmanagedType.LPUTF8Str)] string? zoneJson,
+                                                 uint maxNails, out nint report);
+
     [LibraryImport(Library, EntryPoint = "loomora_nail_list_count")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long NailListCount(nint list);

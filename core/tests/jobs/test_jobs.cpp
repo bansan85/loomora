@@ -1209,3 +1209,20 @@ TEST_CASE("jobs_validate: layouts min_distance_mm is greater than 0 and at most 
     d.refuse(d.with(from, "\"min_distance_mm\":0.0"), "min_distance_mm");
     d.refuse(d.with(from, "\"min_distance_mm\":1000.5"), "min_distance_mm");
 }
+
+TEST_CASE("jobs_validate: a layout keeps an optional zone and number of nails", "[jobs]") {
+    Doc d;
+    const std::string head = "{\"version\":1,\"layouts\":{\"" + d.layout() + "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2";
+    d.accept(head + "}}}");
+    d.accept(head + ",\"max_nails\":1}}}");
+    d.accept(head + ",\"max_nails\":100000}}}");
+    d.accept(head + ",\"shape\":{\"shape\":\"circle\",\"width_mm\":200,\"height_mm\":200},\"max_nails\":250}}}");
+    d.refuse(head + ",\"max_nails\":0}}}", "layouts." + d.layout() + ".max_nails");
+    d.refuse(head + ",\"max_nails\":100001}}}", "layouts." + d.layout() + ".max_nails");
+    d.refuse(head + ",\"max_nails\":2.5}}}", "layouts." + d.layout() + ".max_nails");
+    d.refuse(head + ",\"max_nails\":\"10\"}}}", "layouts." + d.layout() + ".max_nails");
+    d.refuse(head + ",\"shape\":[]}}}", "layouts." + d.layout() + ".shape");
+    d.refuse(head + ",\"shape\":{\"width_mm\":200,\"height_mm\":200}}}}", "layouts." + d.layout() + ".shape.shape");
+    d.refuse(head + ",\"shape\":{\"shape\":\"circle\",\"width_mm\":5,\"height_mm\":200}}}}",
+             "layouts." + d.layout() + ".shape.width_mm");
+}
