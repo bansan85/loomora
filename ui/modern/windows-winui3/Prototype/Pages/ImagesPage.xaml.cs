@@ -57,7 +57,14 @@ public sealed partial class ImagesPage : Page
         InitializeComponent();
         Notice.WireAll(this);
         ImageList.SelectionChanged += (sender, e) => ApplyState();
-        ProjectState.Changed += ProjectState_Changed;
+        // The page is cached by its frame: it listens to the project state only while it is shown.
+        Loaded += (sender, e) =>
+        {
+            ProjectState.Changed -= ProjectState_Changed;
+            ProjectState.Changed += ProjectState_Changed;
+            Refresh(null);
+        };
+        Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
         Refresh(null);
     }
 

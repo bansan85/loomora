@@ -282,9 +282,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | ListView `SpoolPicker` | `compute.spool-list` | List | Spools of the job |
 | TextBlock `JobText` | `compute.job-text` | Text | Job summary |
 | TextBlock `ReadyText` | `compute.ready-text` | Text | Readiness |
-| Button `StartButton` | `compute.start-computation-button` | Button | Start computation (disabled: the name ends with the reason of `compute.start`) |
-| Button `StopButton` | `compute.stop-button` | Button | Stop (disabled: the name ends with the reason of `compute.start`) |
-| Button `SaveResultButton` | `compute.save-result-button` | Button | Save result (disabled: the name ends with the reason of `compute.start`) |
+| Button `StartButton` | `compute.start-computation-button` | Button | Start computation (disabled: the name ends with the reason of `compute.ready-text`) |
+| Button `StopButton` | `compute.stop-button` | Button | Stop (disabled: the name ends with the reason of `compute.ready-text`) |
+| Button `SaveResultButton` | `compute.save-result-button` | Button | Save computation (the name stays fixed; when disabled, the reason is in `compute.ready-text` and in the button help text) |
 | TextBlock `SourceText` | `compute.source-text` | Text | text shown |
 | Slider `LayerSlider` | `compute.layer-slider` | Slider | Layer |
 | TextBlock `LayerText` | `compute.layer-text` | Text | text shown |

@@ -329,10 +329,23 @@ internal sealed class LayoutStore
         NailSet nails = edit.Nails;
         if (nails.NailsChanged)
         {
-            SessionResult replaced = await DependentsDialog.EditAsync(root, session,
-                (handle, confirm) => LayoutBackend.ReplaceNails(handle, existing.Id, nails, confirm),
-                Native.KindLayout, existing.Id, DependentsChange.Change,
-                "Changing the nails of the layout \"" + edit.Name + "\"");
+            // A nail removed from a layout a run uses asks first (FR-015): refused, the nails are kept; confirmed, the run
+            // is stopped before the removal.
+            bool removesUsedNail = nails.NailRemoved && PathComputationSession.Shared.Uses(Native.KindLayout, existing.Id);
+            SessionResult replaced;
+            if (removesUsedNail && !await RunPrompt.ConfirmStopAsync(root,
+                    "A nail of the layout \"" + edit.Name + "\" is removed, and a computation is running that uses it.",
+                    "Stop and remove"))
+                replaced = SessionResult.Fail(Native.ErrCancelled, "The change was cancelled.", Untouched);
+            else
+            {
+                if (removesUsedNail)
+                    await PathComputationSession.Shared.StopAndDiscardAsync();
+                replaced = await DependentsDialog.EditAsync(root, session,
+                    (handle, confirm) => LayoutBackend.ReplaceNails(handle, existing.Id, nails, confirm),
+                    Native.KindLayout, existing.Id, DependentsChange.Change,
+                    "Changing the nails of the layout \"" + edit.Name + "\"");
+            }
             if (!replaced.Succeeded)
             {
                 if (nameChanged)
