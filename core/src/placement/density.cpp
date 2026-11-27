@@ -335,7 +335,7 @@ bool poisson_radius(const DensityField &field, const Lattice &lattice, const Poi
 // A point of the annulus of radii [r, 2r] around (px, py), in millimetres, rounded to the micrometre.
 // The area is uniform: the radius is r * sqrt(1 + 3u). The direction is a point of the square [-1, 1]^2
 // drawn until it lies in the unit disc (two draws per try), normalised with sqrt: no trigonometric
-// function is needed (ADR 0031).
+// function is needed (ADR 0034).
 PointUm annulus_point(double px, double py, double r_mm, Prng &prng) {
     double a = 0.0;
     double b = 0.0;

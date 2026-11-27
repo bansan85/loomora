@@ -3,7 +3,7 @@
 // (raster.hpp), stored on the working grid as doubles, row 0 at the top; the three methods that place
 // nails from it: blue noise (best-candidate), Poisson disk (Bridson) and weighted Voronoi halftoning
 // (Lloyd); and the contour part (T050): the nails of the selected contours at the quantiles of rho, and
-// the sharing of the count between the zones. Only + - * / and sqrt are used (ADR 0031, decision 1).
+// the sharing of the count between the zones. Only + - * / and sqrt are used (ADR 0034, decision 1).
 // Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_DENSITY_HPP
 #define LOOMORA_PLACEMENT_DENSITY_HPP

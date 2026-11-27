@@ -1,7 +1,7 @@
 // Adaptive grid of the mesh placement (spec 005, T060; research R8): a square grid of spacing s on the frame's
 // bounding box, one refinement level (four cells of spacing s/2) where the mean edge strength m of a cell's
 // pixels is above 16, and the cell corners as nodes, deduplicated and kept when they lie inside the support
-// and outside the exclusion zones. Positions are integer micrometres (ADR 0031), rounded to the micrometre
+// and outside the exclusion zones. Positions are integer micrometres (ADR 0034), rounded to the micrometre
 // before any distance check. The nodes are emitted in row-major order, row 0 at the top of the frame. The
 // method is plugged in through method_of() in placement.cpp (T064). Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_MESH_HPP
