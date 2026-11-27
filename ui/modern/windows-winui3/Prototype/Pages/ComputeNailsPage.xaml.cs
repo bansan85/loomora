@@ -1,16 +1,18 @@
-// The Compute nails page (spec 004, T086), bound to the project. The support, the nail layout and the image are the
-// project's own (the session's items); the placement and the parameters of the chosen placement are saved in
-// compute.json (compute_nails, ADR 0025, 0026, 0028 and 0033: the target zones, the computed name, the number of nails
-// and the seed too) through Session/JobsEntry.cs, so that they survive a save and a restart. "Generate nails" is enabled
-// by the backend's check of the run's input (loomora_placement_validate, Session/PlacementCheck.cs): the page holds no rule.
-// A light project is read-only (Session/ReadOnly.cs). "Generate nails" runs the placement (Session/PlacementRun.cs) on a
-// worker thread and writes the layout it computed (contracts/ui-generate-nails.md, "Running").
+// The Compute nails page (spec 004, T086, spec 007 iteration 6), bound to the project. Its input is a composition
+// (FR-022): the support, the nail layout, the image and the offset of the nails come from it. The composition chosen and
+// the parameters of the chosen placement are saved in compute.json (compute_nails, ADR 0025, 0026, 0028 and 0033: the target
+// zones, the computed name, the number of nails and the seed too) through Session/JobsEntry.cs, so that they survive a save
+// and a restart. "Generate nails" is enabled by the backend's check of the run's input (loomora_placement_validate,
+// Session/PlacementCheck.cs): the page holds no rule. A light project is read-only (Session/ReadOnly.cs). "Generate nails"
+// runs the placement (Session/PlacementRun.cs) on a worker thread and writes the layout it computed (contracts/ui-generate-nails.md,
+// "Running").
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -85,7 +87,10 @@ public sealed partial class ComputeNailsPage : Page
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
 
+    // The 2D supports, the nail layouts and the pictures of the project: what the chosen composition names is looked up here.
+    private IReadOnlyList<FrameInfo> _frames = Array.Empty<FrameInfo>();
     private IReadOnlyList<LayoutInfo> _layouts = Array.Empty<LayoutInfo>();
+    private IReadOnlyList<ImageItem> _images = Array.Empty<ImageItem>();
 
     public ComputeNailsPage()
     {
@@ -116,7 +121,7 @@ public sealed partial class ComputeNailsPage : Page
 
     private IEnumerable<Control> EditingControls() => new Control[]
     {
-        SupportBox, NailLayoutBox, PlacementRadios, ImageBox, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
+        CompositionBox, PlacementRadios, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
         DensityMethodBox, DensityBox, MeshBox, GridSpacingBox, OuterCheck, InnerCheck, InteriorCheck,
     };
 
@@ -133,8 +138,9 @@ public sealed partial class ComputeNailsPage : Page
 
     // ---- the project's items and the saved parameters ----
 
-    // Fills the three lists from the project and, when the project changed since the last time, sets the controls from
-    // the parameters it holds. A choice that still exists is kept.
+    // Fills the composition list and the lists the compositions name (the supports, the nail layouts and the pictures) from the
+    // project and, when the project changed since the last time, sets the controls from the parameters it holds. The chosen
+    // composition is kept when it still exists; a new project starts from the composition its compute_nails names.
     private void Refresh()
     {
         bool reload = _generation != Session.HandleGeneration || _projectId != Session.ProjectId;
@@ -143,28 +149,25 @@ public sealed partial class ComputeNailsPage : Page
         _loading = true;
         try
         {
+            uint? compositionId = reload ? JobsEntry.ComputeNailsComposition(Session) : (CompositionBox.SelectedItem as CompositionParams)?.Id;
             ComputeNailsParams? stored = reload ? JobsEntry.ComputeNails(Session) : null;
-            uint? frameId = reload ? stored?.Frame : (SupportBox.SelectedItem as FrameInfo)?.Id;
-            uint? layoutId = reload ? stored?.Layout : (NailLayoutBox.SelectedItem as LayoutInfo)?.Id;
-            uint? imageId = reload ? stored?.Image : (ImageBox.SelectedItem as ImageItem)?.Id;
 
-            IReadOnlyList<FrameInfo> frames = Array.Empty<FrameInfo>();
-            IReadOnlyList<ImageItem> images = Array.Empty<ImageItem>();
+            IReadOnlyList<CompositionParams> compositions = Array.Empty<CompositionParams>();
+            _frames = Array.Empty<FrameInfo>();
             _layouts = Array.Empty<LayoutInfo>();
+            _images = Array.Empty<ImageItem>();
             if (Session.HasProject)
             {
                 var store = new LayoutStore(Session);
                 IReadOnlyList<FrameInfo> all = store.Frames();
-                frames = all.Where(frame => !frame.Is3D).ToList();
+                _frames = all.Where(frame => !frame.Is3D).ToList();
                 _layouts = store.Layouts(all).Where(layout => !layout.Is3D).ToList();
-                images = ImagesPage.Rows();
+                _images = ImagesPage.Rows();
+                compositions = JobsEntry.Compositions(Session);
             }
 
-            SupportBox.ItemsSource = frames;
-            SupportBox.SelectedItem = frames.FirstOrDefault(frame => frame.Id == frameId) ?? frames.FirstOrDefault();
-            FillLayouts(layoutId);
-            ImageBox.ItemsSource = images;
-            ImageBox.SelectedItem = images.FirstOrDefault(image => image.Id == imageId) ?? images.FirstOrDefault();
+            CompositionBox.ItemsSource = compositions;
+            CompositionBox.SelectedItem = compositions.FirstOrDefault(composition => composition.Id == compositionId);
 
             // A project that holds no compute_nails object shows the defaults, not the values of the previous project.
             // Its seed is the one stored, if any: a seed is drawn only for a project that holds none.
@@ -181,43 +184,52 @@ public sealed partial class ComputeNailsPage : Page
         }
         UpdatePlacement();
         ApplyState();
-        _ = ShowThumbnailsAsync();
+        _ = UpdatePreviewAsync();
+        _ = ShowSummaryAsync();
     }
 
-    // The large preview and the nails drawn in the thumbnails of the layouts of the chosen support, read off the UI thread
-    // after the lists are shown (the thumbnails of the pictures come with their rows).
-    private int _thumbnailTicket;
+    // The composition chosen, or null when none is chosen.
+    private CompositionParams? Chosen => CompositionBox.SelectedItem as CompositionParams;
 
-    private async Task ShowThumbnailsAsync()
+    // The support, the nail layout and the picture a composition names, as the project holds them now (null when it no longer
+    // holds one of them: MissingOf names it). The layout must be one of the support.
+    private FrameInfo? FrameOf(CompositionParams composition) => _frames.FirstOrDefault(frame => frame.Id == composition.Frame);
+
+    private LayoutInfo? LayoutOf(CompositionParams composition) =>
+        _layouts.FirstOrDefault(layout => layout.Id == composition.Layout && layout.Frame == composition.Frame);
+
+    private ImageItem? ImageOf(CompositionParams composition) => _images.FirstOrDefault(image => image.Id == composition.Image);
+
+    // What a composition is missing from the project ("support", "nail layout" or "image"), or null when all of it is there.
+    private string? MissingOf(CompositionParams composition)
     {
-        int ticket = ++_thumbnailTicket;
-        if (!Session.HasProject)
-        {
-            await UpdatePreviewAsync();
-            return;
-        }
-        await UpdatePreviewAsync();
-        var store = new LayoutStore(Session);
-        foreach (LayoutInfo layout in (NailLayoutBox.ItemsSource as IEnumerable<LayoutInfo>)?.ToList() ?? new List<LayoutInfo>())
-        {
-            FrameInfo? support = (SupportBox.SelectedItem as FrameInfo);
-            if (ticket != _thumbnailTicket || support == null || layout.NailCount == 0)
-                continue;
-            List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(store, Session, layout);
-            if (nails != null)
-                layout.Dots = LayoutDrawing.Dots(support, nails.Where((_, index) => index % Math.Max(1, nails.Count / 150) == 0), 32, 0.8);
-        }
+        if (FrameOf(composition) == null)
+            return "support";
+        if (LayoutOf(composition) == null)
+            return "nail layout";
+        if (ImageOf(composition) == null)
+            return "image";
+        return null;
     }
 
-    // The large preview: the chosen picture, the chosen support and the nails of the chosen layout.
+    // The text that says what a composition is missing (the Composition page gives the same case the same wording).
+    private static string IncompleteText(string missing) => missing switch
+    {
+        "support" => "This composition is missing its support. Choose a support on the Composition page to use it.",
+        "nail layout" => "This composition is missing its nail layout. Choose a nail layout on the Composition page to use it.",
+        _ => "This composition is missing its image. Choose an image on the Composition page to use it.",
+    };
+
+    // The large preview: the picture of the chosen composition, its support and the nails of its nail layout.
     private int _previewTicket;
 
     private async Task UpdatePreviewAsync()
     {
         int ticket = ++_previewTicket;
-        FrameInfo? support = SupportBox.SelectedItem as FrameInfo;
-        LayoutInfo? layout = NailLayoutBox.SelectedItem as LayoutInfo;
-        Microsoft.UI.Xaml.Media.ImageSource? picture = (ImageBox.SelectedItem as ImageItem)?.Thumbnail;
+        CompositionParams? composition = Chosen;
+        FrameInfo? support = composition == null ? null : FrameOf(composition);
+        LayoutInfo? layout = composition == null ? null : LayoutOf(composition);
+        Microsoft.UI.Xaml.Media.ImageSource? picture = composition == null ? null : ImageOf(composition)?.Thumbnail;
         Preview.Show(picture, support, null);
         if (support == null || layout == null || layout.NailCount == 0 || !Session.HasProject)
             return;
@@ -226,13 +238,53 @@ public sealed partial class ComputeNailsPage : Page
             Preview.Show(picture, support, nails);
     }
 
-    // The layouts of the chosen support; the one with the id `keep` stays chosen when it is among them.
-    private void FillLayouts(uint? keep)
+    // The one-line summary of the chosen composition, in the wording of contracts/ui-composition.md:
+    // "Test: Circle 200 mm, layout Ring 200, rotated 90°, crop 200 × 120 px." The crop is in pixels of the picture after its
+    // rotation, so the picture is read; when it cannot be read the summary leaves the crop out.
+    private int _summaryTicket;
+
+    private async Task ShowSummaryAsync()
     {
-        uint? support = (SupportBox.SelectedItem as FrameInfo)?.Id;
-        List<LayoutInfo> own = _layouts.Where(layout => layout.Frame == support).ToList();
-        NailLayoutBox.ItemsSource = own;
-        NailLayoutBox.SelectedItem = own.FirstOrDefault(layout => layout.Id == keep) ?? own.FirstOrDefault();
+        int ticket = ++_summaryTicket;
+        string text = Chosen is CompositionParams composition ? await SummaryOfAsync(composition) : string.Empty;
+        if (ticket != _summaryTicket)
+            return;
+        CompositionSummaryText.Text = text;
+        CompositionSummaryText.Visibility = VisibilityOf(text.Length > 0);
+    }
+
+    private async Task<string> SummaryOfAsync(CompositionParams composition)
+    {
+        FrameInfo? frame = FrameOf(composition);
+        LayoutInfo? layout = LayoutOf(composition);
+        if (frame == null || layout == null)
+            return string.Empty;
+        SupportItem? support = SupportStore.Read(Session).FirstOrDefault(item => item.Id == frame.Id);
+        string shape = support == null ? frame.Name : support.Spec.Shape + " " + SizeText(support.Spec.WidthMm, support.Spec.HeightMm);
+        string rotation = composition.Geometry.Rotation.ToString("0.#", CultureInfo.InvariantCulture);
+        string crop = string.Empty;
+        try
+        {
+            DecodedPicture picture = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, Session, composition.Image));
+            (int canvasWidth, int canvasHeight) = await ImageOperations.CanvasSizeAsync(picture.Image, 0, composition.Geometry.Rotation);
+            int width = (int)Math.Round(composition.Geometry.Crop.Width * canvasWidth);
+            int height = (int)Math.Round(composition.Geometry.Crop.Height * canvasHeight);
+            crop = ", crop " + width.ToString(CultureInfo.InvariantCulture) + " × " + height.ToString(CultureInfo.InvariantCulture) + " px";
+        }
+        catch (PictureException)
+        {
+            crop = string.Empty;
+        }
+        return composition.Name + ": " + shape + ", layout " + layout.Name + ", rotated " + rotation + "°" + crop + ".";
+    }
+
+    // "200 mm" for a square outline, "200 × 120 mm" otherwise.
+    private static string SizeText(double width, double height)
+    {
+        string w = width.ToString("0.#", CultureInfo.InvariantCulture);
+        if (Math.Abs(width - height) < 1e-9)
+            return w + " mm";
+        return w + " × " + height.ToString("0.#", CultureInfo.InvariantCulture) + " mm";
     }
 
     // Shows the saved placement and the parameters of the placement.
@@ -322,14 +374,14 @@ public sealed partial class ComputeNailsPage : Page
         }
         else
         {
-            if (SupportBox.Items.Count == 0)
-                reasons.Add("The project has no support yet. Add one on the Supports page.");
-            else if (NailLayoutBox.Items.Count == 0)
-                reasons.Add("This support has no nail layout yet. Add one on the Nail layouts page.");
+            if (CompositionBox.Items.Count == 0)
+                reasons.Add("The project has no composition yet. Create one on the Composition page.");
+            else if (Chosen is not CompositionParams composition)
+                reasons.Add("Choose a composition to compute its nails.");
+            else if (MissingOf(composition) is string missing)
+                reasons.Add(IncompleteText(missing));
             if (ReadOnly.Reason(Session) is string reason)
                 reasons.Add(reason);
-            else if (reasons.Count > 0)
-                reasons.Add("Choose a support and a nail layout to save these parameters in the project.");
         }
         var lines = new List<string>();
         if (_saveText.Length > 0)
@@ -356,31 +408,16 @@ public sealed partial class ComputeNailsPage : Page
 
     // ---- the controls ----
 
-    private void Support_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading)
-            return;
-        _loading = true;
-        try
-        {
-            FillLayouts(null);
-        }
-        finally
-        {
-            _loading = false;
-        }
-        ApplyState();
-        Save();
-        _ = ShowThumbnailsAsync();
-    }
-
-    private void Layout_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // The chosen composition is the input of the nails: its support, nail layout and image follow it. Its choice is saved with
+    // the parameters (SaveParametersAsync stores nothing for an incomplete composition).
+    private void Composition_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading)
             return;
         ApplyState();
         Save();
         _ = UpdatePreviewAsync();
+        _ = ShowSummaryAsync();
     }
 
     private void Parameter_Changed(object sender, SelectionChangedEventArgs e)
@@ -466,17 +503,18 @@ public sealed partial class ComputeNailsPage : Page
     // loomora_placement_validate). The seed is drawn once, the first time it is needed.
     // The nails of a run replace those of the chosen layout: its name is the computed name, and the number of nails it
     // allows (its "Number of nails", set on the Nail layouts page) is the count. A layout that has no maximum asks for as
-    // many nails as it holds, or the default of 200 when it holds fewer than the least a run can place.
-    private ComputeNailsParams CurrentParameters(uint frame, uint layout, uint? image)
+    // many nails as it holds, or the default of 200 when it holds fewer than the least a run can place. The support, the
+    // layout and the image are those of the composition (FR-022).
+    private ComputeNailsParams CurrentParameters(CompositionParams composition, LayoutInfo layout)
     {
-        LayoutInfo? chosen = NailLayoutBox.SelectedItem as LayoutInfo;
-        string layoutName = chosen?.Name is string { Length: > 0 } named ? named : "Computed nails";
-        int max = new LayoutStore(Session).ParamsOf(layout).MaxNails;
-        int count = max > 0 ? max : chosen != null && chosen.NailCount >= 5 && chosen.NailCount <= 100000 ? (int)chosen.NailCount : DefaultNailCount;
+        string layoutName = layout.Name.Length > 0 ? layout.Name : "Computed nails";
+        int max = new LayoutStore(Session).ParamsOf(layout.Id).MaxNails;
+        int count = max > 0 ? max : layout.NailCount >= 5 && layout.NailCount <= 100000 ? (int)layout.NailCount : DefaultNailCount;
         // The interior is a target only for the placements that fill the support; it is stored false otherwise.
         bool densityOrMesh = PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex;
         return new ComputeNailsParams(
-            frame, layout, image, Placements[Math.Clamp(PlacementRadios.SelectedIndex, 0, Placements.Length - 1)],
+            composition.Frame, composition.Layout, composition.Image,
+            Placements[Math.Clamp(PlacementRadios.SelectedIndex, 0, Placements.Length - 1)],
             Detectors[Math.Clamp(EdgeDetectorBox.SelectedIndex, 0, Detectors.Length - 1)],
             double.IsNaN(LowThresholdBox.Value) ? 50 : ToBackendInt(LowThresholdBox.Value),
             double.IsNaN(HighThresholdBox.Value) ? 150 : ToBackendInt(HighThresholdBox.Value),
@@ -499,15 +537,15 @@ public sealed partial class ComputeNailsPage : Page
     {
         if (_loading || !Session.HasProject || Session.IsReadOnly)
             return false;
-        if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout)
+        if (Chosen is not CompositionParams composition || composition.Id is not uint id || MissingOf(composition) != null ||
+            LayoutOf(composition) is not LayoutInfo layout)
             return false;
 
-        // Without a picture the image member is left out (its picture is optional for the outline, ADR 0033). Whether the
-        // placement needs one is the backend's rule: a save it refuses names the field, and nothing is stored.
-        uint? image = (ImageBox.SelectedItem as ImageItem)?.Id;
-        ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image);
+        // The composition's image is always there (MissingOf): the picture is the one of the composition. Whether the placement
+        // needs one is the backend's rule: a save it refuses names the field, and nothing is stored.
+        ComputeNailsParams parameters = CurrentParameters(composition, layout);
 
-        (SessionResult result, string? refused) = await JobsEntry.SetComputeNailsAsync(Session, parameters);
+        (SessionResult result, string? refused) = await StoreAsync(parameters, id);
         if (result.Succeeded || result.Cancelled)
         {
             ShowSaveText(string.Empty);
@@ -516,6 +554,25 @@ public sealed partial class ComputeNailsPage : Page
         // The backend refused the value and named its field: nothing is saved. Its message goes to the status text only.
         ShowSaveText((refused ?? result.Reason) + " It is not saved.");
         return false;
+    }
+
+    // Writes the composition chosen and the parameters of the placement. The composition copies its support, layout and image
+    // into compute_nails (JobsEntry, when the composition is set), so the composition is set after the object exists and
+    // before the parameters are written; when there is no object yet, the parameters create it first (the composition member
+    // is then added to it). The first refusal is the result.
+    private static async Task<(SessionResult Result, string? Refused)> StoreAsync(ComputeNailsParams parameters, uint composition)
+    {
+        if (JobsEntry.ComputeNails(Session) != null)
+        {
+            (SessionResult chosen, string? refusedChoice) = await JobsEntry.SetComputeNailsCompositionAsync(Session, composition);
+            if (!chosen.Succeeded && !chosen.Cancelled)
+                return (chosen, refusedChoice);
+            return await JobsEntry.SetComputeNailsAsync(Session, parameters);
+        }
+        (SessionResult stored, string? refusedStore) = await JobsEntry.SetComputeNailsAsync(Session, parameters);
+        if (!stored.Succeeded)
+            return (stored, refusedStore);
+        return await JobsEntry.SetComputeNailsCompositionAsync(Session, composition);
     }
 
     // Shows the refusal of the last save in the status text (an empty text removes it).
@@ -580,7 +637,8 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, NoProjectReason, string.Empty);
             return;
         }
-        if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout)
+        if (Chosen is not CompositionParams composition || FrameOf(composition) is not FrameInfo frame ||
+            LayoutOf(composition) is not LayoutInfo layout)
         {
             ShowCheck(false, string.Empty, string.Empty);
             return;
@@ -590,8 +648,7 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, readOnly, string.Empty);
             return;
         }
-        bool hasPicture = ImageBox.SelectedItem is ImageItem;
-        ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, (ImageBox.SelectedItem as ImageItem)?.Id);
+        ComputeNailsParams parameters = CurrentParameters(composition, layout);
         LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
         SessionResult ensured = await Session.EnsureEditorAsync();
         if (ticket != _checkTicket || _run != null)
@@ -616,7 +673,7 @@ public sealed partial class ComputeNailsPage : Page
         if (ticket != _checkTicket || _run != null)
             return;
         PlacementRequest request = RequestOf(frame, parameters, nailParams,
-                                             JobsEntry.PlacementJson(parameters, nailParams, hasPicture), picture);
+                                             JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), picture);
         PlacementAnswer answer = PlacementBackend.Validate(Session.EditorHandle, request);
         ShowCheck(answer.Passed, answer.Message, answer.Field);
     }
@@ -682,13 +739,13 @@ public sealed partial class ComputeNailsPage : Page
         }
     }
 
-    // The control of a member of compute_nails (its JSON name, as the check names it), or null when no control shows it.
+    // The control of a member of compute_nails (its JSON name, as the check names it), or null when no control shows it. The
+    // support, the nail layout and the image are the composition's: a refusal of them is marked on the composition.
     private Control? FieldControl(string field) => field switch
     {
-        "frame" => SupportBox,
-        "layout" or "min_distance_mm" or "nail_diameter_mm" or "max_nails" or "shape" => NailLayoutBox,
-        string zone when zone.StartsWith("shape.", StringComparison.Ordinal) => NailLayoutBox,
-        "image" => ImageBox,
+        "frame" or "layout" or "image" or "composition" or "composition_offset_mm" => CompositionBox,
+        "min_distance_mm" or "nail_diameter_mm" or "max_nails" or "shape" or "count" or "computed_name" => CompositionBox,
+        string zone when zone.StartsWith("shape.", StringComparison.Ordinal) => CompositionBox,
         "placement" => PlacementRadios,
         "edge.detector" => EdgeDetectorBox,
         "edge.low_threshold" => LowThresholdBox,
@@ -700,7 +757,6 @@ public sealed partial class ComputeNailsPage : Page
         "targets.outer" => OuterCheck,
         "targets.exclusions" => InnerCheck,
         "targets.interior" => InteriorCheck,
-        "count" or "computed_name" => NailLayoutBox,
         _ => null,
     };
 
@@ -724,7 +780,8 @@ public sealed partial class ComputeNailsPage : Page
     {
         if (_run != null || !Session.HasProject || Session.IsReadOnly)
             return;
-        if (SupportBox.SelectedItem is not FrameInfo frame || NailLayoutBox.SelectedItem is not LayoutInfo layout)
+        if (Chosen is not CompositionParams composition || MissingOf(composition) != null ||
+            FrameOf(composition) is not FrameInfo frame || LayoutOf(composition) is not LayoutInfo layout)
             return;
 
         // The run is marked before its first await, so that a second press cannot start another one.
@@ -734,18 +791,16 @@ public sealed partial class ComputeNailsPage : Page
         try
         {
             // A picture added to the job and not saved yet: the project is saved before the run reads it.
-            ComputeNailsParams pending = CurrentParameters(frame.Id, layout.Id, (ImageBox.SelectedItem as ImageItem)?.Id);
+            ComputeNailsParams pending = CurrentParameters(composition, layout);
             if (!await SavePendingPictureAsync(pending))
                 return;
-            // The parameters are written to the project before each run (decision D9), with a picture or, for outline, without
-            // one (its picture is optional, ADR 0033). The backend refuses the other placements without a picture: the button
-            // is then disabled by the validation and the run does not start.
+            // The parameters are written to the project before each run (decision D9). The composition has its picture, so the
+            // placement input always carries one (the backend refuses the placements that read it when it cannot read it).
             if (!await SaveParametersAsync())
                 return;
-            ImageItem? image = ImageBox.SelectedItem as ImageItem;
-            ComputeNailsParams parameters = CurrentParameters(frame.Id, layout.Id, image?.Id);
+            ComputeNailsParams parameters = CurrentParameters(composition, layout);
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
-            string json = JobsEntry.PlacementJson(parameters, nailParams, image != null);
+            string json = JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true);
             PlacementPicture? picture = await PictureOfAsync(parameters);
             PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture);
 
@@ -761,7 +816,7 @@ public sealed partial class ComputeNailsPage : Page
             else if (outcome.Code == Native.ErrInvalidItem)
             {
                 // The backend named the refused member. Its check of the same parameters gives the message.
-                PlacementAnswer answer = PlacementBackend.Check(Session.EditorHandle, json, image != null);
+                PlacementAnswer answer = PlacementBackend.Check(Session.EditorHandle, json, hasPicture: true);
                 ShowRunText(answer.Passed
                     ? "No nails were created: the computation refused \"" + outcome.Field + "\"."
                     : answer.Message);
@@ -805,7 +860,7 @@ public sealed partial class ComputeNailsPage : Page
         LayoutDrawing.Forget(layout.Id);
         ReloadLayouts();
         ShowRunText(outcome.Report!.Text(parameters.ComputedName));
-        _ = ShowThumbnailsAsync();
+        _ = UpdatePreviewAsync();
     }
 
     // The state of the page during a run: the button reads Stop, the progress shows, the editing controls are disabled.
@@ -843,21 +898,11 @@ public sealed partial class ComputeNailsPage : Page
         RunResultText.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    // Reads the nail layouts of the project again, so that a layout the run created is listed. The chosen one is kept.
+    // Reads the nail layouts of the project again, so that the nails the run stored are the ones the composition shows.
     private void ReloadLayouts()
     {
         var store = new LayoutStore(Session);
         IReadOnlyList<FrameInfo> all = store.Frames();
         _layouts = store.Layouts(all).Where(layout => !layout.Is3D).ToList();
-        uint? keep = (NailLayoutBox.SelectedItem as LayoutInfo)?.Id;
-        _loading = true;
-        try
-        {
-            FillLayouts(keep);
-        }
-        finally
-        {
-            _loading = false;
-        }
     }
 }
