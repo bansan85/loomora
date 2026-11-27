@@ -88,11 +88,16 @@ bool flag_of(const json::Value &object, const char *name) {
     return v != nullptr && v->IsBool() && v->GetBool();
 }
 
-Adjustments adjustments_of(const json::Document &doc, std::uint32_t image) {
+// The entry `id` of the section `section` ("images" or "compositions") of compute.json, or null.
+const json::Value *entry_of(const json::Document &doc, const char *section, std::uint32_t id) {
+    const json::Value *list = member(doc, section);
+    return list != nullptr ? member(*list, json::dec(id).c_str()) : nullptr;
+}
+
+// The adjustments object `adj` of compute.json (null: none), as the job applies them (research D2,
+// D5).
+Adjustments adjustments_of(const json::Value *adj) {
     Adjustments a;
-    const json::Value *images = member(doc, "images");
-    const json::Value *entry = images != nullptr ? member(*images, json::dec(image).c_str()) : nullptr;
-    const json::Value *adj = entry != nullptr ? member(*entry, "adjustments") : nullptr;
     if (adj == nullptr)
         return a;
     a.brightness = number_of(*adj, "brightness", 0.0);
@@ -269,7 +274,13 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
 
         // compute.json: the minimum step of the layout and the image adjustments.
         const double min_distance_mm = checked.min_distance_mm;
-        const Adjustments adjustments = adjustments_of(checked.compute, rq.image);
+        // The adjustments of the composition when the request names one, else those of the picture
+        // (research D5).
+        const json::Value *source =
+            checked.has_composition ? entry_of(checked.compute, "compositions", checked.composition)
+                                    : entry_of(checked.compute, "images", checked.image);
+        const json::Value *adj = source != nullptr ? member(*source, "adjustments") : nullptr;
+        const Adjustments adjustments = adjustments_of(adj);
 
         // The string diameter, checked by check_project (at least 1 micrometre).
         const double diameter_mm = checked.string_diameter_mm;
