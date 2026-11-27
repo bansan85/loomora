@@ -5,7 +5,8 @@
 // The loomora_jobs_validate cases (T016: the frozen schema of ADR 0025, ranges, closed token lists, edge /
 // density / mesh rules, pruned ids, unknown members kept) follow, on the same public C API, then the cases of
 // ADR 0028 (targets and computed_name, the pattern and algorithm objects, seed, compare_strategies, the item ids,
-// spools and result_name of compute_path, and the defaults an old file is read with).
+// spools and result_name of compute_path, and the defaults an old file is read with), then the cases of ADR 0033
+// (count and seed of compute_nails, image by placement, the threshold rule for both detectors, the minimum distance).
 #include <catch2/catch.hpp>
 
 #include <cstdint>
@@ -373,6 +374,8 @@ const char kMesh[] = ",\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\
 const char kTargets[] = ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}";
 const char kComputedName[] = ",\"computed_name\":\"Computed nails\"";
 const char kSeedCompare[] = ",\"seed\":42,\"compare_strategies\":false";
+// The stored count and seed of compute_nails (ADR 0033, point 1): both required.
+const char kCountSeed[] = ",\"count\":200,\"seed\":\"0123456789abcdef\"";
 
 // A complete valid document over the items of build_small: every member of the schema, placement "edge".
 struct Doc {
@@ -390,7 +393,7 @@ struct Doc {
                "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,\"threshold\":128,"
                "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"photograph\","
                "\"mode\":\"gray\"}}},\"compute_nails\":{\"frame\":" + frame() + ",\"layout\":" + layout() +
-               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + kTargets + kComputedName +
+               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + kCountSeed + kTargets + kComputedName +
                "},\"compute_path\":{\"mode\":\"photo\","
                "\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"max_length_m\":500,"
                "\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,\"transparency\":0.2,"
@@ -577,7 +580,7 @@ TEST_CASE("jobs_validate: a number out of its range is refused and never repaire
         const char *bad[4];
     };
     const Row rows[] = {
-        {"\"min_distance_mm\":", "5", "min_distance_mm", {"0", "1000", "0.25"}, {"-1", "1000.1", "-0.001", "1001"}},
+        {"\"min_distance_mm\":", "5", "min_distance_mm", {"1000", "0.25", "0.001"}, {"0", "-1", "1000.1", "1001"}},
         {"\"nail_diameter_mm\":", "2", "nail_diameter_mm", {"0.001", "100", "2"}, {"0", "-1", "100.1", "101"}},
         {"\"brightness\":", "10", "adjustments.brightness", {"-100", "100", "0"}, {"-100.5", "101", "1000", "-101"}},
         {"\"contrast\":", "-5", "adjustments.contrast", {"-100", "100", "7.5"}, {"-100.01", "100.5", "255", "-200"}},
@@ -1146,4 +1149,63 @@ TEST_CASE("jobs_validate: an entry saved before ADR 0028 is read with the defaul
     d.refuse(add_to_path(replaced(d.valid(), "\"fill_pattern\":\"none\"", "\"fill_pattern\":\"hatching\""),
                          "\"hatching\":{\"angle_deg\":45}"),
              "compute_path.hatching.step_mm");
+}
+
+// ---- loomora_jobs_validate, ADR 0033 ---------------------------------------------------------------------------
+
+TEST_CASE("jobs_validate: compute_nails count is an integer from 5 to 100000, required", "[jobs]") {
+    Doc d;
+    d.accept(d.with("\"count\":200", "\"count\":5"));
+    d.accept(d.with("\"count\":200", "\"count\":100000"));
+    d.accept(d.with("\"count\":200", "\"count\":200"));
+    const char *const bad[] = {"4", "0", "-1", "100001", "200.5", "1e2", "\"200\"", "null", "true"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("count " << bad[i]);
+        d.refuse(d.with("\"count\":200", std::string("\"count\":") + bad[i]), "compute_nails.count");
+    }
+    d.refuse(d.with("\"count\":200,", ""), "compute_nails.count");
+}
+
+TEST_CASE("jobs_validate: compute_nails seed is a string of 16 lowercase hex digits, required", "[jobs]") {
+    Doc d;
+    const std::string from = "\"seed\":\"0123456789abcdef\"";
+    d.accept(d.with(from, "\"seed\":\"ffffffffffffffff\""));
+    d.accept(d.with(from, "\"seed\":\"0000000000000000\""));
+    const char *const bad[] = {"0123456789ABCDEF", "0123456789abcde", "0123456789abcdef0", "0123456789abcdeg",
+                               "",                 " 0123456789abcde", "0x123456789abcdef"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("seed " << bad[i]);
+        d.refuse(d.with(from, std::string("\"seed\":\"") + bad[i] + "\""), "compute_nails.seed");
+    }
+    d.refuse(d.with(from, "\"seed\":1234567890123456"), "compute_nails.seed"); // a number, not a string
+    d.refuse(d.with(from, "\"seed\":null"), "compute_nails.seed");
+    d.refuse(d.with(",\"seed\":\"0123456789abcdef\"", ""), "compute_nails.seed");
+}
+
+TEST_CASE("jobs_validate: image is optional for outline, required for edge, density and mesh", "[jobs]") {
+    Doc d;
+    const std::string no_image = "\"image\":" + d.image() + ",\"placement\":\"edge\"";
+    d.accept(replaced(replaced(d.valid(), no_image, "\"placement\":\"outline\""), kEdge, ""));
+    d.refuse(replaced(d.valid(), no_image, "\"placement\":\"edge\""), "compute_nails.image");
+    d.refuse(replaced(replaced(d.valid(), no_image, "\"placement\":\"density\""), kEdge, kDensity),
+             "compute_nails.image");
+    d.refuse(replaced(replaced(d.valid(), no_image, "\"placement\":\"mesh\""), kEdge, kMesh), "compute_nails.image");
+}
+
+TEST_CASE("jobs_validate: high_threshold below low_threshold is refused for sobel too", "[jobs]") {
+    Doc d;
+    const std::string sobel = d.with("\"detector\":\"canny\"", "\"detector\":\"sobel\"");
+    d.accept(sobel);
+    d.refuse(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":49"), "compute_nails.edge.high_threshold");
+    d.accept(replaced(sobel, "\"high_threshold\":150", "\"high_threshold\":50")); // equal is allowed
+}
+
+TEST_CASE("jobs_validate: layouts min_distance_mm is greater than 0 and at most 1000", "[jobs]") {
+    Doc d;
+    const std::string from = "\"min_distance_mm\":5";
+    d.accept(d.with(from, "\"min_distance_mm\":0.001"));
+    d.accept(d.with(from, "\"min_distance_mm\":1000"));
+    d.refuse(d.with(from, "\"min_distance_mm\":0"), "min_distance_mm"); // zero is refused (ADR 0033, point 3)
+    d.refuse(d.with(from, "\"min_distance_mm\":0.0"), "min_distance_mm");
+    d.refuse(d.with(from, "\"min_distance_mm\":1000.5"), "min_distance_mm");
 }

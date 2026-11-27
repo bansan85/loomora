@@ -357,6 +357,8 @@ NOT_A_FALLBACK = OrderedDict([
     ("LOOMORA_XLIB_REQUIRED", "build option: a missing X11 is an error instead of a skipped target"),
     ("LOOMORA_HAVE_PROJECT_EXPORT", "build switch of the UI round-trip probe: compiled when the backend has "
                                     "the export (core/src/c_api_project_export.cpp); no platform takes another path"),
+    ("LOOMORA_PLACEMENT_MATH_SOURCES", "build rule, always on: no fused multiply and add in the placement sources, "
+                                       "on every compiler (/fp:precise or -ffp-contract=off), not a platform choice (spec 005, research R4)"),
 ])
 
 

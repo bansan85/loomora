@@ -16,6 +16,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Loomora.WinUI.Services;
 
 namespace Loomora.WinUI.Session;
 
@@ -54,17 +55,19 @@ internal sealed record ComputePathParams(
 
 // The members of compute_nails: the ids of the support, the nail layout and the image, the placement and the
 // parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6), the target
-// zones and the name of the computed nails (ADR 0028, point 1). Frame, Layout and Image are not read from Default
-// (the page takes the first item when nothing is stored).
+// zones, the name of the computed nails (ADR 0028, point 1), the number of nails requested and the seed (ADR 0033).
+// Frame, Layout and Image are not read from Default (the page takes the first item when nothing is stored). Image is
+// null when the project has no picture: only the outline placement is saved then (ADR 0033, point 2), and the member
+// is absent from the file. Seed is null while no seed is held: the page draws it once (JobsEntry.NewSeed).
 internal sealed record ComputeNailsParams(
-    uint Frame, uint Layout, uint Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
+    uint Frame, uint Layout, uint? Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
     string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm,
-    bool Outer, bool Exclusions, bool Interior, string ComputedName)
+    bool Outer, bool Exclusions, bool Interior, string ComputedName, int Count, string? Seed)
 {
     // The values of a project that holds no compute_nails object (the defaults of the page, ADR 0028, point 1).
     public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
-        0, 0, 0, JobsEntry.PlacementOutline, "canny", 50, 150, "blue_noise", 50, "adaptive_grid", 10,
-        true, false, false, "Computed nails");
+        0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, "blue_noise", 50, "adaptive_grid", 10,
+        true, false, false, "Computed nails", 200, null);
 }
 
 internal static class JobsEntry
@@ -190,71 +193,98 @@ internal static class JobsEntry
         if (ReadRoot(session)?["compute_nails"] is not JsonObject nails)
             return null;
         if (Id(nails, "frame") is not uint frame || Id(nails, "layout") is not uint layout ||
-            Id(nails, "image") is not uint image || Token(nails, "placement") is not string placement)
+            Token(nails, "placement") is not string placement)
             return null;
         JsonObject edge = nails["edge"] as JsonObject ?? new JsonObject();
         JsonObject density = nails["density"] as JsonObject ?? new JsonObject();
         JsonObject mesh = nails["mesh"] as JsonObject ?? new JsonObject();
         JsonObject targets = nails["targets"] as JsonObject ?? new JsonObject();
         ComputeNailsParams defaults = ComputeNailsParams.Default;
-        return new ComputeNailsParams(frame, layout, image, placement,
+        return new ComputeNailsParams(frame, layout, Id(nails, "image"), placement,
             Token(edge, "detector") ?? "canny", (int?)Number(edge, "low_threshold") ?? 50,
             (int?)Number(edge, "high_threshold") ?? 150, Token(density, "method") ?? "blue_noise",
             Number(density, "percent") ?? 50, Token(mesh, "method") ?? "adaptive_grid",
             Number(mesh, "grid_spacing_mm") ?? 10,
             Flag(targets, "outer") ?? defaults.Outer, Flag(targets, "exclusions") ?? defaults.Exclusions,
-            Flag(targets, "interior") ?? defaults.Interior, Token(nails, "computed_name") ?? defaults.ComputedName);
+            Flag(targets, "interior") ?? defaults.Interior, Token(nails, "computed_name") ?? defaults.ComputedName,
+            (int?)Number(nails, "count") ?? defaults.Count, Token(nails, "seed"));
     }
 
-    // Saves compute_nails: the three ids, the placement, and the one parameter object the placement needs (the
-    // others are removed: what is stored is what is used). The members this class does not know are kept.
+    // Saves compute_nails (FillNails): the one parameter object the placement needs is kept and the others are removed,
+    // so that what is stored is what is used. The members this class does not know are kept.
     public static Task<(SessionResult Result, string? Problem)> SetComputeNailsAsync(ProjectSession session,
                                                                                        ComputeNailsParams parameters) =>
         UpdateAsync(session, root =>
         {
             JsonObject nails = root["compute_nails"] as JsonObject ?? new JsonObject();
-            nails["frame"] = parameters.Frame;
-            nails["layout"] = parameters.Layout;
-            nails["image"] = parameters.Image;
-            nails["placement"] = parameters.Placement;
-            nails["targets"] = new JsonObject
-            {
-                ["outer"] = parameters.Outer,
-                ["exclusions"] = parameters.Exclusions,
-                ["interior"] = parameters.Interior,
-            };
-            nails["computed_name"] = parameters.ComputedName;
-            nails.Remove("edge");
-            nails.Remove("density");
-            nails.Remove("mesh");
-            switch (parameters.Placement)
-            {
-                case PlacementEdge:
-                    nails["edge"] = new JsonObject
-                    {
-                        ["detector"] = parameters.Detector,
-                        ["low_threshold"] = parameters.LowThreshold,
-                        ["high_threshold"] = parameters.HighThreshold,
-                    };
-                    break;
-                case PlacementDensity:
-                    nails["density"] = new JsonObject
-                    {
-                        ["method"] = parameters.DensityMethod,
-                        ["percent"] = parameters.DensityPercent,
-                    };
-                    break;
-                case PlacementMesh:
-                    nails["mesh"] = new JsonObject
-                    {
-                        ["method"] = parameters.MeshMethod,
-                        ["grid_spacing_mm"] = parameters.GridSpacingMm,
-                    };
-                    break;
-            }
+            FillNails(nails, parameters);
             root["version"] = 1;
             root["compute_nails"] = nails;
         });
+
+    // The parameters of the placement check as JSON (contracts/c-api-placement.md, Check): the members of compute_nails,
+    // the image left out when there is no picture, and the minimum distance and the nail diameter of the chosen layout
+    // (data-model.md, sections 1 and 2).
+    internal static string PlacementJson(ComputeNailsParams parameters, LayoutParams layout, bool hasPicture)
+    {
+        var json = new JsonObject();
+        FillNails(json, parameters);
+        if (!hasPicture)
+            json.Remove("image");
+        json["min_distance_mm"] = layout.MinDistanceMm;
+        json["nail_diameter_mm"] = layout.NailDiameterMm;
+        return json.ToJsonString();
+    }
+
+    // A new seed: 8 of the system random bytes, as 16 lowercase hex digits (research R12).
+    internal static string NewSeed() => Convert.ToHexString(RandomBytes.Get16(), 0, 8).ToLowerInvariant();
+
+    // Sets the members of compute_nails from `parameters`, with the placement object of the chosen placement only. A seed
+    // already stored is kept: it is drawn once and never changes (ADR 0033).
+    private static void FillNails(JsonObject nails, ComputeNailsParams parameters)
+    {
+        nails["frame"] = parameters.Frame;
+        nails["layout"] = parameters.Layout;
+        SetOrRemove(nails, "image", parameters.Image.HasValue ? JsonValue.Create(parameters.Image.Value) : null);
+        nails["placement"] = parameters.Placement;
+        nails["targets"] = new JsonObject
+        {
+            ["outer"] = parameters.Outer,
+            ["exclusions"] = parameters.Exclusions,
+            ["interior"] = parameters.Interior,
+        };
+        nails["computed_name"] = parameters.ComputedName;
+        nails["count"] = parameters.Count;
+        nails["seed"] = Token(nails, "seed") ?? parameters.Seed ?? NewSeed();
+        nails.Remove("edge");
+        nails.Remove("density");
+        nails.Remove("mesh");
+        switch (parameters.Placement)
+        {
+            case PlacementEdge:
+                nails["edge"] = new JsonObject
+                {
+                    ["detector"] = parameters.Detector,
+                    ["low_threshold"] = parameters.LowThreshold,
+                    ["high_threshold"] = parameters.HighThreshold,
+                };
+                break;
+            case PlacementDensity:
+                nails["density"] = new JsonObject
+                {
+                    ["method"] = parameters.DensityMethod,
+                    ["percent"] = parameters.DensityPercent,
+                };
+                break;
+            case PlacementMesh:
+                nails["mesh"] = new JsonObject
+                {
+                    ["method"] = parameters.MeshMethod,
+                    ["grid_spacing_mm"] = parameters.GridSpacingMm,
+                };
+                break;
+        }
+    }
 
     // ---- images ----
 

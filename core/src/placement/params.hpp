@@ -1,0 +1,62 @@
+// Parameters of the placement (spec 005, data-model.md sections 1 and 2): the params_json text of
+// loomora_placement_input (the compute_nails block, plus min_distance_mm and nail_diameter_mm of the
+// chosen layout), parsed and checked by the rules of those sections. The rules live here, never in
+// a UI. A refusal is LOOMORA_ERR_INVALID_ITEM with the message "<field>: <why>", where the field is the
+// dotted JSON path of the member refused (such as "density.percent"). Internal header, never installed.
+#ifndef LOOMORA_PLACEMENT_PARAMS_HPP
+#define LOOMORA_PLACEMENT_PARAMS_HPP
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+namespace loomora {
+namespace placement {
+
+enum Placement { kOutline = 0, kEdge = 1, kDensity = 2, kMesh = 3 };
+enum Detector { kCanny = 0, kSobel = 1 };
+enum DensityMethod { kBlueNoise = 0, kVoronoiHalftoning = 1, kPoissonDiskSampling = 2 };
+enum MeshMethod { kAdaptiveGrid = 0, kDelaunayTriangulation = 1 };
+
+// The target zones (compute_nails.targets).
+struct Targets {
+    bool outer;
+    bool exclusions;
+    bool interior;
+};
+
+// The checked parameters. The members that a placement does not use keep their zero value.
+struct Params {
+    std::uint32_t frame;
+    std::uint32_t layout;
+    bool has_image;      // false when the params have no picture id (outline only)
+    std::uint32_t image; // meaningful only when has_image
+    Placement placement;
+    Targets targets;
+    std::string computed_name; // 1 to 256 bytes of UTF-8
+
+    Detector detector;                           // edge only
+    std::uint32_t low_threshold;                 // edge only, 0 to 255
+    std::uint32_t high_threshold;                // edge only, 0 to 255, at least low_threshold
+
+    DensityMethod density_method;                // density only
+    double density_percent;                      // density only, 0 to 100
+
+    MeshMethod mesh_method;                      // mesh only
+    double grid_spacing_mm;                      // mesh only, 1 to 100
+
+    std::uint32_t count;                         // 5 to 100000 (ADR 0033)
+    std::uint64_t seed;                          // the 16 hexadecimal digits of compute_nails.seed
+    double min_distance_mm;                      // greater than 0, at most 1000
+    double nail_diameter_mm;                     // greater than 0, at most 100
+};
+
+// Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.
+// Throws format::FormatError with LOOMORA_ERR_INVALID_ITEM for the first member refused, and
+// LOOMORA_ERR_INVALID for a NULL text. Nothing is clamped or repaired.
+Params parse_params(const char *json, std::size_t len);
+
+} // namespace placement
+} // namespace loomora
+
+#endif

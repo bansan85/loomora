@@ -1,0 +1,308 @@
+#include "placement/mesh.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "placement/delaunay_refine.hpp"
+#include "placement/density.hpp"
+#include "placement/edges.hpp"
+#include "placement/geometry.hpp"
+#include "placement/grid.hpp"
+#include "placement/prng.hpp"
+#include "placement/sizing.hpp"
+
+namespace loomora {
+namespace placement {
+
+namespace {
+
+// Rounds a position given in half micrometres (twice its value in micrometres) to the nearest micrometre,
+// ties away from zero, as round_to_um does. Integer arithmetic, so a tie is decided exactly.
+std::int64_t round_half_um(std::int64_t twice_um) {
+    return twice_um >= 0 ? (twice_um + 1) / 2 : -((-twice_um + 1) / 2);
+}
+
+// The candidate nodes of one run. The lattice of the nodes has half the spacing: the fine column p counts the
+// half steps from the left edge of the box and the fine row q the half steps down from its top edge, so the
+// corners of the cells lie on the even rows and columns. Each node is visited once, in row-major order.
+struct Walk {
+    const Geometry &geometry;
+    const MeshHooks &hooks;
+    std::int64_t spacing_um;
+    std::int64_t left_um;
+    std::int64_t top_um;
+    DistanceGrid grid; // the minimum distance among the nodes kept by this run
+    MeshRun run;
+
+    Walk(const Geometry &g, const MeshHooks &h, std::int64_t s, std::int64_t d_min_um)
+        : geometry(g), hooks(h), spacing_um(s), left_um(round_to_um(-g.width_mm / 2.0)),
+          top_um(round_to_um(g.height_mm / 2.0)), grid(d_min_um), run() {}
+
+    // True when the point (in micrometres) is inside the support and outside every exclusion zone.
+    bool inside(std::int64_t x_um, std::int64_t y_um) const {
+        const double x = static_cast<double>(x_um) / 1000.0;
+        const double y = static_cast<double>(y_um) / 1000.0;
+        if (!point_in_polygon(x, y, geometry.outline))
+            return false;
+        for (std::size_t z = 0; z < geometry.exclusions.size(); ++z) {
+            if (point_in_polygon(x, y, geometry.exclusions[z]))
+                return false;
+        }
+        return true;
+    }
+
+    // Visits the node (p, q). Returns false when the run must stop.
+    bool visit(std::int64_t p, std::int64_t q) {
+        if (!hooks.attempt()) {
+            run.cancelled = true;
+            return false;
+        }
+        const std::int64_t x = round_half_um(2 * left_um + p * spacing_um);
+        const std::int64_t y = round_half_um(2 * top_um - q * spacing_um);
+        if (!inside(x, y))
+            return true;
+        if (!grid.accepts(x, y)) {
+            ++run.dropped_min_distance;
+            return true;
+        }
+        if (!hooks.accepts(PointUm{x, y}))
+            return true;
+        grid.insert(x, y, static_cast<std::uint32_t>(run.placed));
+        PlacedNail nail;
+        nail.kind = kKindInterior;
+        nail.x_um = x;
+        nail.y_um = y;
+        hooks.add(nail);
+        ++run.placed;
+        return true;
+    }
+};
+
+} // namespace
+
+void check_grid_cap(const Geometry &geometry, std::int64_t spacing_um) {
+    const std::int64_t width_um = round_to_um(geometry.width_mm);
+    const std::int64_t height_um = round_to_um(geometry.height_mm);
+    if (width_um <= 0 || height_um <= 0)
+        return;
+    const std::int64_t nx = (width_um + spacing_um - 1) / spacing_um;
+    const std::int64_t ny = (height_um + spacing_um - 1) / spacing_um;
+    if (nx > kMeshMaxCellsSide || ny > kMeshMaxCellsSide)
+        throw std::invalid_argument(
+            "grid_spacing_mm: the grid would have more than 4096 x 4096 cells");
+}
+
+MeshRun adaptive_grid(const Geometry &geometry, const EdgeStrength &edges, std::int64_t spacing_um,
+                      std::int64_t min_distance_um, const MeshHooks &hooks) {
+    if (spacing_um < 2)
+        throw std::invalid_argument("adaptive_grid: the spacing must be at least 2 micrometres");
+    if (edges.width == 0 || edges.height == 0 ||
+        edges.values.size() != static_cast<std::size_t>(edges.width) * edges.height)
+        throw std::invalid_argument("adaptive_grid: the edge map does not match the picture");
+    // The cap is checked before any cell is visited (decision D4 of tasks.md).
+    check_grid_cap(geometry, spacing_um);
+
+    Walk walk(geometry, hooks, spacing_um, min_distance_um);
+    const std::int64_t width_um = round_to_um(geometry.width_mm);
+    const std::int64_t height_um = round_to_um(geometry.height_mm);
+    if (width_um <= 0 || height_um <= 0)
+        return walk.run;
+
+    // The coarse cells cover the box: nx columns and ny rows of side spacing_um (the last ones may stick out).
+    const std::int64_t nx = (width_um + spacing_um - 1) / spacing_um;
+    const std::int64_t ny = (height_um + spacing_um - 1) / spacing_um;
+    const std::int64_t pw = edges.width;
+    const std::int64_t ph = edges.height;
+
+    // The cell of each pixel: its centre lies at (2 c + 1) / (2 pw) of the width (row 0 at the top for the
+    // rows), and the cell is the integer part of that position in units of the spacing. The cell index is
+    // below nx (ny) because the centre lies inside the box.
+    std::vector<std::int64_t> column_of(static_cast<std::size_t>(pw));
+    for (std::int64_t c = 0; c < pw; ++c)
+        column_of[static_cast<std::size_t>(c)] = (2 * c + 1) * width_um / (2 * pw * spacing_um);
+    std::vector<std::int64_t> row_of(static_cast<std::size_t>(ph));
+    for (std::int64_t r = 0; r < ph; ++r)
+        row_of[static_cast<std::size_t>(r)] = (2 * r + 1) * height_um / (2 * ph * spacing_um);
+
+    // Row by row: the pixels of a coarse row are summed, the refined cells of the row are marked, then the
+    // nodes of its two lattice rows are visited. Only two rows of marks are kept.
+    const std::size_t columns = static_cast<std::size_t>(nx);
+    std::vector<std::uint64_t> sum(columns);
+    std::vector<std::uint64_t> count(columns);
+    std::vector<std::uint8_t> above(columns, 0); // refined cells of the coarse row above
+    std::vector<std::uint8_t> cur(columns, 0);   // refined cells of the coarse row
+    std::int64_t next_row = 0;                   // first pixel row not summed yet
+    for (std::int64_t j = 0; j <= ny; ++j) {
+        std::fill(sum.begin(), sum.end(), 0);
+        std::fill(count.begin(), count.end(), 0);
+        if (j < ny) {
+            for (; next_row < ph && row_of[static_cast<std::size_t>(next_row)] <= j; ++next_row) {
+                for (std::int64_t c = 0; c < pw; ++c) {
+                    const std::size_t i = static_cast<std::size_t>(column_of[static_cast<std::size_t>(c)]);
+                    sum[i] += edges.values[static_cast<std::size_t>(next_row * pw + c)];
+                    ++count[i];
+                }
+            }
+            // The mean of the pixels is above kMeshRefineMean: sum > kMeshRefineMean * count, in integers.
+            for (std::size_t i = 0; i < columns; ++i) {
+                const bool refined = count[i] > 0 && sum[i] > static_cast<std::uint64_t>(kMeshRefineMean) * count[i];
+                cur[i] = refined ? 1 : 0;
+            }
+        } else {
+            std::fill(cur.begin(), cur.end(), 0); // below the last row: nothing is refined
+        }
+
+        // The lattice row 2 j is the top edge of coarse row j. Its corners are always nodes; an odd column is
+        // the middle of a horizontal edge, a node when one of the two cells sharing it is refined.
+        for (std::int64_t p = 0; p <= 2 * nx; ++p) {
+            bool node = true;
+            if (p % 2 == 1) {
+                const std::size_t i = static_cast<std::size_t>((p - 1) / 2);
+                node = above[i] != 0 || cur[i] != 0;
+            }
+            if (node && !walk.visit(p, 2 * j))
+                return walk.run;
+        }
+        // The lattice row 2 j + 1 is the middle of coarse row j. An odd column is the centre of a cell, a node
+        // when the cell is refined; an even column is the middle of a vertical edge, a node when one of the
+        // two cells sharing it is refined.
+        if (j < ny) {
+            for (std::int64_t p = 0; p <= 2 * nx; ++p) {
+                bool node = false;
+                if (p % 2 == 1) {
+                    node = cur[static_cast<std::size_t>((p - 1) / 2)] != 0;
+                } else {
+                    const std::int64_t i = p / 2;
+                    node = (i >= 1 && cur[static_cast<std::size_t>(i - 1)] != 0) ||
+                           (i < nx && cur[static_cast<std::size_t>(i)] != 0);
+                }
+                if (node && !walk.visit(p, 2 * j + 1))
+                    return walk.run;
+            }
+        }
+        above.swap(cur);
+    }
+    return walk.run;
+}
+
+std::int64_t grown_spacing_um(std::int64_t spacing_um) {
+    // 2 % of the spacing rounded up: ceil(2 s / 100) = (2 s + 99) / 100 for s >= 1, so the spacing always grows.
+    return spacing_um + (2 * spacing_um + 99) / 100;
+}
+
+namespace {
+
+// The input of the Delaunay refinement for the geometry at spacing_um: the frame, the outline and the
+// exclusion zones. The size criterion is set by the caller (the checks do not need it).
+DelaunayInput delaunay_input_of(const Geometry &geometry, std::int64_t spacing_um) {
+    DelaunayInput input;
+    input.frame = FrameBox{geometry.width_mm, geometry.height_mm};
+    input.outline = geometry.outline;
+    input.exclusions = geometry.exclusions;
+    input.spacing_um = spacing_um;
+    return input;
+}
+
+// The Delaunay nodes of one spacing (research R8): the refinement of the initial Poisson points,
+// whose radii follow the density field (rule R7), sized by the field through target_size_um; then
+// the nodes closer than the minimum distance to a node kept before are dropped, in generation
+// order.
+std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityField &field, const FrameBox &frame,
+                                       std::int64_t spacing_um, std::int64_t min_distance_um, std::uint64_t seed,
+                                       std::uint64_t &dropped) {
+    DelaunayInput input = delaunay_input_of(geometry, spacing_um);
+    input.density = &field;
+    // The argument is a position in micrometres (a double, from the triangle centroid); the field is read at the
+    // micrometre that holds it.
+    input.target_squared_um2 = [&field, &frame, spacing_um](double x_um, double y_um) -> double {
+        const PointUm p = PointUm{round_to_um(x_um / 1000.0), round_to_um(y_um / 1000.0)};
+        const double h = target_size_um(density_at(field, frame, p), spacing_um);
+        return h * h;
+    };
+    Prng prng(seed);
+    const DelaunayResult refined = delaunay_refine(input, prng);
+
+    dropped = refined.dropped_min_distance;
+    DistanceGrid grid(min_distance_um);
+    std::vector<PlacedNail> nails;
+    for (std::size_t i = 0; i < refined.nails.size(); ++i) {
+        const PointUm &q = refined.nails[i];
+        if (!grid.accepts(q.x, q.y)) {
+            ++dropped;
+            continue;
+        }
+        grid.insert(q.x, q.y, static_cast<std::uint32_t>(nails.size()));
+        PlacedNail nail;
+        nail.kind = kKindInterior;
+        nail.x_um = q.x;
+        nail.y_um = q.y;
+        nails.push_back(nail);
+    }
+    return nails;
+}
+
+} // namespace
+
+void check_mesh_input(const Params &params, const Geometry &geometry, std::int64_t spacing_um) {
+    if (params.mesh_method == kAdaptiveGrid) {
+        check_grid_cap(geometry, spacing_um);
+        return;
+    }
+    std::string field;
+    std::string reason;
+    if (!delaunay_validate(delaunay_input_of(geometry, spacing_um), &field, &reason))
+        throw std::invalid_argument(field + ": " + reason);
+}
+
+MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std::int64_t spacing_um,
+                             std::int64_t min_distance_um, const std::function<bool()> &attempt) {
+    MeshPlacement out;
+    out.cancelled = false;
+    out.spacing_um = spacing_um;
+    out.dropped_min_distance = 0;
+
+    // The floored Sobel strength of the picture is the edge strength of the adaptive grid (decision D3). The
+    // density field at 100 % is the darkness of the picture (research R8), for the sizes of the Delaunay mode.
+    const bool adaptive = params.mesh_method == kAdaptiveGrid;
+    EdgeStrength edges;
+    edges.width = geometry.raster.width;
+    edges.height = geometry.raster.height;
+    if (adaptive)
+        edges.values = edge_map(geometry.raster, kSobel, 0, 0);
+    const FrameBox frame = {geometry.width_mm, geometry.height_mm};
+    const DensityField field = adaptive ? DensityField() : density_field(geometry.raster, 100.0);
+
+    for (;;) {
+        out.nails.clear();
+        if (adaptive) {
+            MeshHooks hooks;
+            hooks.accepts = [](const PointUm &) { return true; };
+            hooks.add = [&out](const PlacedNail &nail) { out.nails.push_back(nail); };
+            hooks.attempt = attempt;
+            const MeshRun run = adaptive_grid(geometry, edges, out.spacing_um, min_distance_um, hooks);
+            if (run.cancelled) {
+                out.cancelled = true;
+                return out;
+            }
+            out.dropped_min_distance = run.dropped_min_distance;
+        } else {
+            if (!attempt()) {
+                out.cancelled = true;
+                return out;
+            }
+            out.dropped_min_distance = 0;
+            out.nails = delaunay_nodes(geometry, field, frame, out.spacing_um, min_distance_um, params.seed,
+                                       out.dropped_min_distance);
+        }
+        // The count cap: the spacing grows in 2 % steps until the nodes fit the requested count (Q5).
+        if (out.nails.size() <= static_cast<std::size_t>(params.count))
+            return out;
+        out.spacing_um = grown_spacing_um(out.spacing_um);
+    }
+}
+
+} // namespace placement
+} // namespace loomora
