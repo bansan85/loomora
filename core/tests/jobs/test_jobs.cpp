@@ -1404,10 +1404,42 @@ TEST_CASE("compositions: a missing reference keeps the composition with a warnin
         CHECK(v.mentions("jobs.composition_incomplete"));
         CHECK(v.json == texts[i]); // kept as it is: nothing is pruned (research D4)
     }
-    // A reference of the wrong kind is refused, not warned: a picture as the support, a 3D frame, a layout of
-    // another support, a frame as the picture.
-    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.picture(), d.layout(), d.picture()), "2"),
-                "compositions.1.frame");
+    // Ids are numbered per kind, so a number that exists as another kind is no refusal (decision A). The picture 5 as
+    // the support names no frame (there is no frame 5): kept with the warning. A 3D frame as the support and a layout
+    // of another frame stay refused.
+    REQUIRE(d.big != d.ids.frame_a);
+    REQUIRE(d.big != d.ids.frame_b);
+    REQUIRE(d.big != d.ids.frame_3d);
+    const std::string picture_as_support =
+        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.picture(), d.layout(), d.picture()), "2");
+    const Validated missing_frame = validate(d.e, picture_as_support);
+    REQUIRE(missing_frame.status >= 0);
+    CHECK(missing_frame.errors == 0);
+    CHECK(missing_frame.warnings == 1);
+    CHECK(missing_frame.mentions("compositions.1.frame: no frame " + d.picture()));
+    CHECK(missing_frame.json == picture_as_support);
+    // The frame 1 as the picture names the picture 1, which exists: accepted. The picture 1 of build_small is 8 px, too
+    // small for a crop of 16 px (FR-013), so this case is made on a project of its own, with a frame 1 and a picture 1
+    // of 64 px.
+    loomora_editor *own = nullptr;
+    REQUIRE(basic_project::create(&own) == 0);
+    std::uint32_t own_frame = 0, own_layout = 0, own_picture = 0;
+    REQUIRE(basic_project::add_frame_and_layout(own, &own_frame, &own_layout) == 0);
+    REQUIRE(own_frame == 1);
+    const Bytes source = basic_project::make_png(64, 64, 30);
+    const Bytes target = basic_project::make_png(64, 64, 80);
+    const Bytes thumb = basic_project::make_png(8, 8, 10);
+    const std::string picture_json = "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\","
+                                     "\"width_px\":64,\"height_px\":64}";
+    REQUIRE(loomora_editor_add_image(own, picture_json.c_str(), &source[0], source.size(), &target[0], target.size(),
+                                     &thumb[0], thumb.size(), &own_picture) == 0);
+    REQUIRE(own_picture == 1);
+    const Validated picture_one =
+        validate(own, CompDoc::doc("\"1\":" + composition("\"Portrait\"", "1", "1", "1"), "2"));
+    loomora_editor_close(own);
+    REQUIRE(picture_one.status >= 0);
+    CHECK(picture_one.errors == 0);
+    CHECK(picture_one.warnings == 0);
     d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", std::to_string(d.ids.frame_3d), d.layout(),
                                                     d.picture()),
                              "2"),
@@ -1416,8 +1448,6 @@ TEST_CASE("compositions: a missing reference keeps the composition with a warnin
                                                     d.picture()),
                              "2"),
                 "compositions.1.layout");
-    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), d.layout(), d.frame()), "2"),
-                "compositions.1.image");
     // A picture removed from the project: the composition that names it is kept, with the warning.
     REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.big, 1) == 0);
     const Validated gone_picture = validate(d.e, CompDoc::doc("\"1\":" + d.one(), "2"));
@@ -1447,16 +1477,28 @@ TEST_CASE("compositions: closed objects refuse unknown members, a composition ke
     d.refuse_at(replaced(base, "\"name\":\"Portrait\",", ""), "compositions.1.name");
 }
 
-TEST_CASE("compositions: a number that is not finite is refused, the message names its field", "[jobs][composition]") {
+TEST_CASE("compositions: a number that is not finite refuses the whole document", "[jobs][composition]") {
     CompDoc d;
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    d.refuse_at(replaced(base, "\"x\":0,", "\"x\":1e999,"), "compositions.1.offset.x");
-    d.refuse_at(replaced(base, "\"y\":0}", "\"y\":-1e999}"), "compositions.1.offset.y");
-    d.refuse_at(replaced(base, "\"x\":0.05", "\"x\":1e400"), "compositions.1.geometry.pan.x");
-    d.refuse_at(replaced(base, "\"rotation\":90", "\"rotation\":1e999"), "compositions.1.geometry.rotation");
-    d.refuse_at(replaced(base, "\"zoom\":120", "\"zoom\":-1e999"), "compositions.1.geometry.zoom");
-    d.refuse_at(replaced(base, "\"left\":0.1", "\"left\":1e999"), "compositions.1.geometry.crop.left");
-    d.refuse_at(replaced(base, "\"gamma\":1,", "\"gamma\":1e999,"), "compositions.1.adjustments.gamma");
+    // The JSON reader refuses the document before any field is read (decision B): INVALID_ITEM with a message, and no
+    // field name in front of it.
+    const std::string texts[] = {
+        replaced(base, "\"x\":0,", "\"x\":1e999,"),
+        replaced(base, "\"y\":0}", "\"y\":-1e999}"),
+        replaced(base, "\"x\":0.05", "\"x\":1e400"),
+        replaced(base, "\"rotation\":90", "\"rotation\":1e999"),
+        replaced(base, "\"zoom\":120", "\"zoom\":-1e999"),
+        replaced(base, "\"left\":0.1", "\"left\":1e999"),
+        replaced(base, "\"gamma\":1,", "\"gamma\":1e999,"),
+    };
+    for (std::size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
+        INFO("not finite number " << i);
+        const Validated v = validate(d.e, texts[i]);
+        CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(v.errors >= 1);
+        REQUIRE(!v.issues.empty());
+        CHECK(!message_of(v.issues[0]).empty());
+    }
 }
 
 // ---- compositions, geometry and adjustments (spec 007, T035; data-model.md, ADR 0025) --------------------------
@@ -1581,4 +1623,39 @@ TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][compo
     d.accept(replaced(base, "\"invert_mode\":\"auto\"", "\"invert_mode\":\"manual\""));
     d.refuse_at(replaced(base, "\"invert_mode\":\"auto\"", "\"invert_mode\":\"none\""),
                 "compositions.1.adjustments.invert_mode");
+}
+
+TEST_CASE("compositions: a job member pointing to a missing composition is pruned with a warning",
+          "[jobs][composition]") {
+    Doc d;
+    // The document has no composition, so compute_path and compute_nails name the composition 4, which does not exist
+    // (decision C): the member is removed with one warning, and the job is kept as a validated project.
+    const Validated kept = validate(d.e, d.valid());
+    REQUIRE(kept.status >= 0);
+    CHECK(kept.errors == 0);
+    CHECK(kept.warnings == 0);
+    // compute_path.composition alone: the member is removed, the job stays.
+    const Validated path = validate(d.e, add_to_path(d.valid(), "\"composition\":4"));
+    REQUIRE(path.status >= 0);
+    CHECK(path.errors == 0);
+    CHECK(path.warnings == 1);
+    CHECK(path.mentions("compute_path.composition: no composition 4, pruned"));
+    CHECK(path.json == kept.json);
+    // compute_nails.composition alone: the same, the compute_nails object stays.
+    const std::string nails_text =
+        replaced(d.valid(), "\"placement\":\"edge\"", "\"placement\":\"edge\",\"composition\":4");
+    const Validated nails = validate(d.e, nails_text);
+    REQUIRE(nails.status >= 0);
+    CHECK(nails.errors == 0);
+    CHECK(nails.warnings == 1);
+    CHECK(nails.mentions("compute_nails.composition: no composition 4, pruned"));
+    CHECK(nails.json == kept.json);
+    // Both: two warnings, the same text once pruned.
+    const Validated both = validate(d.e, add_to_path(nails_text, "\"composition\":4"));
+    REQUIRE(both.status >= 0);
+    CHECK(both.errors == 0);
+    CHECK(both.warnings == 2);
+    CHECK(both.mentions("compute_path.composition: no composition 4, pruned"));
+    CHECK(both.mentions("compute_nails.composition: no composition 4, pruned"));
+    CHECK(both.json == kept.json);
 }

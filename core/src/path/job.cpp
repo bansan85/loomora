@@ -88,11 +88,16 @@ bool flag_of(const json::Value &object, const char *name) {
     return v != nullptr && v->IsBool() && v->GetBool();
 }
 
-Adjustments adjustments_of(const json::Document &doc, std::uint32_t image) {
+// The entry `id` of the section `section` ("images" or "compositions") of compute.json, or null.
+const json::Value *entry_of(const json::Document &doc, const char *section, std::uint32_t id) {
+    const json::Value *list = member(doc, section);
+    return list != nullptr ? member(*list, json::dec(id).c_str()) : nullptr;
+}
+
+// The adjustments object `adj` of compute.json (null: none), as the job applies them (research D2,
+// D5).
+Adjustments adjustments_of(const json::Value *adj) {
     Adjustments a;
-    const json::Value *images = member(doc, "images");
-    const json::Value *entry = images != nullptr ? member(*images, json::dec(image).c_str()) : nullptr;
-    const json::Value *adj = entry != nullptr ? member(*entry, "adjustments") : nullptr;
     if (adj == nullptr)
         return a;
     a.brightness = number_of(*adj, "brightness", 0.0);
@@ -108,6 +113,37 @@ Adjustments adjustments_of(const json::Document &doc, std::uint32_t image) {
     if (flag_of(*adj, "invert"))
         a.flags |= LOOMORA_IMAGE_ADJ_INVERT;
     return a;
+}
+
+// The snapshot of the composition of the job, as JSON text (FR-030, data-model.md "Result"):
+// {id, offset, geometry, adjustments}. The geometry and the adjustments are copied as they are in
+// compute.json when the job is created, so a later edit of the composition does not change the
+// result.
+std::string composition_snapshot_of(const Checked &c) {
+    const json::Value *entry = entry_of(c.compute, "compositions", c.composition);
+    const json::Value *geometry = entry != nullptr ? member(*entry, "geometry") : nullptr;
+    const json::Value *adjustments = entry != nullptr ? member(*entry, "adjustments") : nullptr;
+    if (geometry == nullptr || adjustments == nullptr)
+        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
+                                  "composition: the geometry or the adjustments are missing");
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> w(buffer);
+    w.StartObject();
+    w.Key("id");
+    w.Uint(c.composition);
+    w.Key("offset");
+    w.StartObject();
+    w.Key("x");
+    w.Double(c.offset_x_mm);
+    w.Key("y");
+    w.Double(c.offset_y_mm);
+    w.EndObject();
+    w.Key("geometry");
+    geometry->Accept(w);
+    w.Key("adjustments");
+    adjustments->Accept(w);
+    w.EndObject();
+    return std::string(buffer.GetString(), buffer.GetSize());
 }
 
 // The outline or an exclusion of the frame, in integer micrometres.
@@ -214,6 +250,7 @@ struct Job::Impl {
     double length_um;
     double error_percent;
     std::vector<JobStep> steps;
+    std::string composition_snapshot; // the composition snapshot, empty without a composition
 
     Impl()
         : frame_id(0), layout_id(0), image_id(0), spool_id(0), line_count(0), level(0), canvas_w(0), canvas_h(0),
@@ -247,9 +284,6 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const std::int32_t parsed = parse_request(json, len, &rq, msg, cap);
         if (parsed != 0)
             return parsed;
-        s.frame_id = rq.frame;
-        s.layout_id = rq.layout;
-        s.image_id = rq.image;
         s.spool_id = rq.spool;
         s.line_count = rq.line_count;
 
@@ -261,14 +295,24 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const std::int32_t checked_rc = check_project(project, rq, tw, th, &checked, msg, cap);
         if (checked_rc != 0)
             return checked_rc;
-        const format::FrameRecord *frame = project.frame(rq.frame);
+        // The ids of the job: the request's, or the composition's (research D8).
+        s.frame_id = checked.frame;
+        s.layout_id = checked.layout;
+        s.image_id = checked.image;
+        const format::FrameRecord *frame = project.frame(checked.frame);
         const format::SpoolRecord *spool = project.spool(rq.spool);
         const format::model::NailTable &nails_table = checked.nails;
         const std::size_t start = checked.start;
 
         // compute.json: the minimum step of the layout and the image adjustments.
         const double min_distance_mm = checked.min_distance_mm;
-        const Adjustments adjustments = adjustments_of(checked.compute, rq.image);
+        // The adjustments of the composition when the request names one, else those of the picture
+        // (research D5).
+        const json::Value *source =
+            checked.has_composition ? entry_of(checked.compute, "compositions", checked.composition)
+                                    : entry_of(checked.compute, "images", checked.image);
+        const json::Value *adj = source != nullptr ? member(*source, "adjustments") : nullptr;
+        const Adjustments adjustments = adjustments_of(adj);
 
         // The string diameter, checked by check_project (at least 1 micrometre).
         const double diameter_mm = checked.string_diameter_mm;
@@ -352,6 +396,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.source.min_distance_mm = min_distance_mm;
         s.source.string_diameter_mm = diameter_mm;
 
+        if (checked.has_composition)
+            s.composition_snapshot = composition_snapshot_of(checked);
         *out = std::move(job);
         return 0;
     } catch (const format::FormatError &e) {
@@ -511,6 +557,11 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
     w.EndArray();
     w.Key("levels");
     w.Bool(false);
+    if (!s.composition_snapshot.empty()) {
+        w.Key("composition");
+        w.RawValue(s.composition_snapshot.data(), s.composition_snapshot.size(),
+                   rapidjson::kObjectType);
+    }
     w.EndObject();
     out->assign(buffer.GetString(), buffer.GetSize());
     return 0;

@@ -534,13 +534,15 @@ TEST_CASE("params: composition_offset_mm is an array of two numbers, and is refu
     }
 }
 
-TEST_CASE("params: a non-finite composition offset is refused with its field", "[placement][params][composition]") {
-    // An out-of-range number is not a finite double. The contract names the field composition_offset_mm for it.
+TEST_CASE("params: a non-finite composition offset is refused (field params_json)",
+          "[placement][params][composition]") {
+    // An out-of-range number is not a finite double. The JSON reader refuses the whole document before the member
+    // is read, so the field is params_json (contracts/c-api.md section 2).
     Members m = valid("outline");
     m["composition_offset_mm"] = "[1e400,0]";
-    refused(text_of(m), "composition_offset_mm");
+    refused(text_of(m), "params_json");
     m["composition_offset_mm"] = "[0,-1e400]";
-    refused(text_of(m), "composition_offset_mm");
+    refused(text_of(m), "params_json");
 }
 
 TEST_CASE("params: a zero composition offset gives the nails of no offset, and an offset moves them",

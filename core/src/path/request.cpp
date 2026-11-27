@@ -92,12 +92,19 @@ std::uint32_t id_of(const json::Value &v, const char *field) {
     refuse(field, rule);
 }
 
-// A required identifier member.
-std::uint32_t required_id(const json::Fields &root, const char *field) {
+// A picture member (frame, layout or image): required when the request names no composition,
+// optional otherwise, since the composition gives it (research D8). Returns whether the member is
+// given; *out is set in that case.
+bool picture_id(const json::Fields &root, const char *field, bool has_composition,
+                std::uint32_t *out) {
     const json::Value *v = root.find(field);
-    if (v == nullptr)
-        refuse(field, "a required member is missing");
-    return id_of(*v, field);
+    if (v == nullptr) {
+        if (!has_composition)
+            refuse(field, "a required member is missing");
+        return false;
+    }
+    *out = id_of(*v, field);
+    return true;
 }
 
 // A string member that takes one of a few words; `fallback` when the member is absent.
@@ -157,9 +164,13 @@ void read_request(const char *text, std::size_t len, Request &r) {
     parse_text(text, len, doc);
     const json::Fields root = root_fields(doc);
 
-    r.frame = required_id(root, "frame");
-    r.layout = required_id(root, "layout");
-    r.image = required_id(root, "image");
+    // composition: null or absent means none (research D8).
+    const json::Value *composition = root.find("composition");
+    r.has_composition = composition != nullptr && !json::is_null(*composition);
+    r.composition = r.has_composition ? id_of(*composition, "composition") : 0u;
+    r.has_frame = picture_id(root, "frame", r.has_composition, &r.frame);
+    r.has_layout = picture_id(root, "layout", r.has_composition, &r.layout);
+    r.has_image = picture_id(root, "image", r.has_composition, &r.image);
     r.spool = spool_of(root);
 
     // start_nail: null, or absent, is the first nail of the layout.

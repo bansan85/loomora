@@ -37,9 +37,10 @@ struct Walk {
     DistanceGrid grid; // the minimum distance among the nodes kept by this run
     MeshRun run;
 
+    // The left and top edges of the box, which its centre sets (the origin without a composition offset).
     Walk(const Geometry &g, const MeshHooks &h, std::int64_t s, std::int64_t d_min_um)
-        : geometry(g), hooks(h), spacing_um(s), left_um(round_to_um(-g.width_mm / 2.0)),
-          top_um(round_to_um(g.height_mm / 2.0)), grid(d_min_um), run() {}
+        : geometry(g), hooks(h), spacing_um(s), left_um(round_to_um(g.centre_x_mm - g.width_mm / 2.0)),
+          top_um(round_to_um(g.centre_y_mm + g.height_mm / 2.0)), grid(d_min_um), run() {}
 
     // True when the point (in micrometres) is inside the support and outside every exclusion zone.
     bool inside(std::int64_t x_um, std::int64_t y_um) const {
@@ -199,7 +200,7 @@ namespace {
 // exclusion zones. The size criterion is set by the caller (the checks do not need it).
 DelaunayInput delaunay_input_of(const Geometry &geometry, std::int64_t spacing_um) {
     DelaunayInput input;
-    input.frame = FrameBox{geometry.width_mm, geometry.height_mm};
+    input.frame = FrameBox{geometry.width_mm, geometry.height_mm, geometry.centre_x_mm, geometry.centre_y_mm};
     input.outline = geometry.outline;
     input.exclusions = geometry.exclusions;
     input.spacing_um = spacing_um;
@@ -264,6 +265,9 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     out.spacing_um = spacing_um;
     out.dropped_min_distance = 0;
 
+    // The outline, the exclusions and the frame of the grid at the composition offset (research D7); the picture
+    // is the one of the geometry given.
+    const Geometry support = geometry_at_offset(geometry, params);
     // The floored Sobel strength of the picture is the edge strength of the adaptive grid (decision D3). The
     // density field at 100 % is the darkness of the picture (research R8), for the sizes of the Delaunay mode.
     const bool adaptive = params.mesh_method == kAdaptiveGrid;
@@ -272,7 +276,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     edges.height = geometry.raster.height;
     if (adaptive)
         edges.values = edge_map(geometry.raster, kSobel, 0, 0);
-    const FrameBox frame = {geometry.width_mm, geometry.height_mm};
+    const FrameBox frame = {support.width_mm, support.height_mm, support.centre_x_mm, support.centre_y_mm};
     const DensityField field = adaptive ? DensityField() : density_field(geometry.raster, 100.0);
 
     for (;;) {
@@ -282,7 +286,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
             hooks.accepts = [](const PointUm &) { return true; };
             hooks.add = [&out](const PlacedNail &nail) { out.nails.push_back(nail); };
             hooks.attempt = attempt;
-            const MeshRun run = adaptive_grid(geometry, edges, out.spacing_um, min_distance_um, hooks);
+            const MeshRun run = adaptive_grid(support, edges, out.spacing_um, min_distance_um, hooks);
             if (run.cancelled) {
                 out.cancelled = true;
                 return out;
@@ -294,7 +298,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
                 return out;
             }
             out.dropped_min_distance = 0;
-            out.nails = delaunay_nodes(geometry, field, frame, out.spacing_um, min_distance_um, params.seed,
+            out.nails = delaunay_nodes(support, field, frame, out.spacing_um, min_distance_um, params.seed,
                                        out.dropped_min_distance);
         }
         // The count cap: the spacing grows in 2 % steps until the nodes fit the requested count (Q5).

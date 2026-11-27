@@ -292,11 +292,11 @@ std::vector<std::uint32_t> allocate_by_length(std::uint32_t n,
 
 Reason place_outline(Context &ctx) {
     const Params &params = ctx.params();
-    const Geometry &geometry = ctx.geometry();
+    const Geometry support = geometry_at_offset(ctx.geometry(), params);
 
     std::vector<const std::vector<Point> *> contours;
     std::vector<std::uint32_t> kinds;
-    selected_contours(params, geometry, contours, kinds);
+    selected_contours(params, support, contours, kinds);
 
     std::vector<std::int64_t> lengths(contours.size(), 0);
     bool any = false;
@@ -429,10 +429,12 @@ std::vector<PointUm> place_on_quantiles(const std::vector<Point> &contour, std::
 Reason place_edge(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
+    // The contours, and the frame the picture is mapped on (the bounding box of the outline), move with the offset.
+    const Geometry support = geometry_at_offset(geometry, params);
 
     std::vector<const std::vector<Point> *> contours;
     std::vector<std::uint32_t> kinds;
-    selected_contours(params, geometry, contours, kinds);
+    selected_contours(params, support, contours, kinds);
     std::vector<std::int64_t> lengths(contours.size(), 0);
     bool any = false;
     for (std::size_t i = 0; i < contours.size(); ++i) {
@@ -465,7 +467,7 @@ Reason place_edge(Context &ctx) {
         if (lengths[i] <= 0)
             continue;
         steps[i] = sample_step_um(lengths[i], d_min_um, diameter_um);
-        weights[i] = sample_weights(*contours[i], geometry.outline, steps[i], edges, width, height);
+        weights[i] = sample_weights(*contours[i], support.outline, steps[i], edges, width, height);
         masses[i] = mass_of(lengths[i], steps[i], weights[i]);
         for (std::size_t j = 0; j < weights[i].size(); ++j) {
             if (weights[i][j] > 0)
