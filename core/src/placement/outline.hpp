@@ -4,7 +4,7 @@
 // edge placement (spec 005, T055 and T056; research R6) uses the same contours and the same sharing, with
 // the mass of each contour instead of its length, and places the nails at equal-mass quantiles: the mass
 // is higher where the strong edges of the picture reach the contour. The positions are integer micrometres
-// (ADR 0031). The methods are place_outline and place_edge, plugged into method_of() in placement.cpp.
+// (ADR 0034). The methods are place_outline and place_edge, plugged into method_of() in placement.cpp.
 // Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_OUTLINE_HPP
 #define LOOMORA_PLACEMENT_OUTLINE_HPP

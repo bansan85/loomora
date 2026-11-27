@@ -89,8 +89,8 @@ double interior_mean_rho(const DensityField &field, const Geometry &geometry) {
 // The density placement (T051; research R7): the selected contours take their nails at the quantiles of rho,
 // the count is shared between them and the interior by expected count, and the interior nails are placed by the
 // chosen method on the support minus the exclusion zones. Reason: no_zone when no zone can take nails, no_detail
-// for a white picture at 100 %, no_room when the interior has no room or a zone is out of mass, min_distance
-// otherwise (a contour cap or a refused site).
+// for a picture with no variation (a flat picture), no_room when the interior has no room or a zone is out of
+// mass, min_distance otherwise (a contour cap or a refused site).
 Reason place_density(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
@@ -164,7 +164,8 @@ Reason place_density(Context &ctx) {
         interior_end = result.end;
     }
 
-    // The white picture at 100 %: rho is uniform and the nails are spread evenly (research R7).
+    // A picture with no variation (a flat picture, or a white one at 100 %): rho is uniform and the nails are
+    // spread evenly (research R7).
     if (field.no_detail)
         return kNoDetail;
     if (ctx.nails().size() >= static_cast<std::size_t>(params.count))

@@ -3,7 +3,7 @@
 // (raster.hpp), stored on the working grid as doubles, row 0 at the top; the three methods that place
 // nails from it: blue noise (best-candidate), Poisson disk (Bridson) and weighted Voronoi halftoning
 // (Lloyd); and the contour part (T050): the nails of the selected contours at the quantiles of rho, and
-// the sharing of the count between the zones. Only + - * / and sqrt are used (ADR 0031, decision 1).
+// the sharing of the count between the zones. Only + - * / and sqrt are used (ADR 0034, decision 1).
 // Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_DENSITY_HPP
 #define LOOMORA_PLACEMENT_DENSITY_HPP
@@ -28,8 +28,9 @@ struct DensityField {
     std::uint32_t width;     // columns of the working grid
     std::uint32_t height;    // rows of the working grid
     std::vector<double> rho; // width times height values, row-major, row 0 at the top
-    // True when rho was zero everywhere before the all-zero rule (a white picture at 100 %). Then rho
-    // is set to 1 everywhere, and the report gives no_detail.
+    // True when the field has no variation (its minimum equals its maximum: a flat picture, at any density).
+    // The report gives no_detail. rho keeps its values, except in the all-zero case (a white picture at
+    // 100 %): rho is then set to 1 everywhere.
     bool no_detail;
 };
 

@@ -57,8 +57,9 @@ double mean_over_columns(const DensityField &field, std::uint32_t first, std::ui
 TEST_CASE("at density 100 % a dark picture has a higher rho than a light one", "[placement][density]") {
     const DensityField dark = density_field(make_raster(4, 4, 0), 100.0);
     const DensityField light = density_field(make_raster(4, 4, 200), 100.0);
-    REQUIRE_FALSE(dark.no_detail);
-    REQUIRE_FALSE(light.no_detail);
+    // Both pictures are flat: no variation, so no_detail (R7 edge case); their rho values are kept.
+    REQUIRE(dark.no_detail);
+    REQUIRE(light.no_detail);
     REQUIRE(dark.rho[0] == Approx(1.0));
     REQUIRE(light.rho[0] == Approx(1.0 - 200.0 / 255.0));
     REQUIRE(dark.rho[0] > light.rho[0]);
@@ -82,8 +83,9 @@ TEST_CASE("at density 0 % rho is 1 everywhere, whatever the picture", "[placemen
     for (double value : halves.rho)
         REQUIRE(value == 1.0);
 
+    // A flat picture gives no_detail at any density, the rho of 1 is kept.
     const DensityField white = density_field(make_raster(3, 2, 255), 0.0);
-    REQUIRE_FALSE(white.no_detail);
+    REQUIRE(white.no_detail);
     for (double value : white.rho)
         REQUIRE(value == 1.0);
 }
@@ -92,11 +94,12 @@ TEST_CASE("between the two ends rho is (1 - s) + s d", "[placement][density]") {
     // Density 50 %: luma 200 gives rho = 0.5 + 0.5 * (55 / 255); luma 255 (d = 0) gives 0.5.
     const DensityField mid = density_field(make_raster(2, 2, 200), 50.0);
     REQUIRE(mid.rho[0] == Approx(0.5 + 0.5 * (1.0 - 200.0 / 255.0)));
-    REQUIRE_FALSE(mid.no_detail);
+    // Both pictures are flat, so no_detail (R7 edge case).
+    REQUIRE(mid.no_detail);
 
     const DensityField white = density_field(make_raster(2, 2, 255), 50.0);
     REQUIRE(white.rho[0] == Approx(0.5));
-    REQUIRE_FALSE(white.no_detail);
+    REQUIRE(white.no_detail);
 }
 
 TEST_CASE("a white picture at 100 % gives rho 1 everywhere and no_detail (all-zero rule)",

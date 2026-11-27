@@ -36,7 +36,7 @@ const double kMinFeatureDistanceUm = 1.0;
 const std::int64_t kGridSide = 64;
 
 // The size criterion of Triangle (EXTERNAL_TEST): set by delaunay_refine for the time of one triangulate().
-// Triangle runs on one thread and the placement starts none (ADR 0031, rule 5).
+// Triangle runs on one thread and the placement starts none (ADR 0034, rule 5).
 const std::function<double(double, double)> *g_target = NULL;
 
 // A closed edge of one ring (the outline is ring 0, the exclusion zones rings 1 and up).
