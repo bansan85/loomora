@@ -242,14 +242,13 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | TextBlock `StatusText` | `nails.status-text` | Text | the text itself: the refusal of the last save of the parameters, then why they cannot be saved (the outcome of the last Generate nails is in `nails.run-result-text`) |
-| ComboBox `SupportBox` | `nails.support-combo` | ComboBox | Support |
-| ComboBox `NailLayoutBox` | `nails.nail-layout-combo` | ComboBox | Nail layout |
+| ComboBox `CompositionBox` | `computenails.composition-combo` | ComboBox | Composition |
+| TextBlock `CompositionSummaryText` | `computenails.composition-summary` | Text | the text itself: the name, the support size, the layout and the rotation of the chosen composition (collapsed without one) |
 | RadioButtons `PlacementRadios` | `nails.placement-group` | Group | Placement |
 | RadioButton "Evenly along the outline" | `nails.placement-outline-radio` | RadioButton | Evenly along the outline |
 | RadioButton "Along the strong edges of the image" | `nails.placement-edges-radio` | RadioButton | Along the strong edges of the image |
 | RadioButton "Denser where the image is darker" | `nails.placement-density-radio` | RadioButton | Denser where the image is darker |
 | RadioButton "In a structured inner mesh" | `nails.placement-mesh-radio` | RadioButton | In a structured inner mesh |
-| ComboBox `ImageBox` | `nails.image-combo` | ComboBox | Image |
 | ComboBox `EdgeDetectorBox` | `nails.edge-detector-combo` | ComboBox | Edge detector |
 | NumberBox `LowThresholdBox` | `nails.low-threshold-number` | Spinner/Edit | Low threshold |
 | NumberBox `HighThresholdBox` | `nails.high-threshold-number` | Spinner/Edit | High threshold |
