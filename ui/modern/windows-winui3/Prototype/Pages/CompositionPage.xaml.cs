@@ -421,7 +421,7 @@ public sealed partial class CompositionPage : Page
         IReadOnlyList<ResultRecord> results = id is uint known
             ? JobsEntry.ResultsOfComposition(Session, known)
             : Array.Empty<ResultRecord>();
-        if (results.Count > 0 && !await ConfirmResultsAsync(results))
+        if (results.Count > 0 && !await ConfirmResultsAsync(results, "Save changes"))
         {
             ApplyState();
             return;
@@ -475,7 +475,7 @@ public sealed partial class CompositionPage : Page
         // The results computed from it are listed first (FR-031): "Delete results" deletes them with the composition.
         IReadOnlyList<ResultRecord> results = JobsEntry.ResultsOfComposition(Session, id);
         bool confirmed = results.Count > 0
-            ? await ConfirmResultsAsync(results)
+            ? await ConfirmResultsAsync(results, "Delete composition")
             : await Notice.ConfirmAsync(XamlRoot, "Delete this composition?",
                 "Delete the composition \"" + _open.Name + "\". The support, the nail layout and the picture it uses stay in the project.",
                 "Delete composition");
@@ -494,14 +494,15 @@ public sealed partial class CompositionPage : Page
         await RefreshAsync();
     }
 
-    // The confirmation of the results a change of a composition takes with it (FR-031), through the dependents dialog. Its
-    // answer "Remove the results" is the confirmation; Cancel keeps everything.
-    private Task<bool> ConfirmResultsAsync(IReadOnlyList<ResultRecord> results)
+    // The confirmation of the results a change of a composition takes with it (FR-031), through the dependents dialog, in the
+    // wording of contracts/ui-composition.md. Its answer "Delete results" is the confirmation; Cancel keeps everything.
+    private Task<bool> ConfirmResultsAsync(IReadOnlyList<ResultRecord> results, string title)
     {
         string description = "Deleting this composition deletes " + results.Count + (results.Count == 1 ? " result" : " results")
             + " computed from it";
         var items = results.Select(result => new DependentItem(Native.KindResult, result.Id, result.Name)).ToList();
-        return DependentsDialog.AskAsync(XamlRoot, description, items);
+        return DependentsDialog.AskAsync(XamlRoot, description, items, title, description + ". Delete them?",
+            "Delete results", "Cancel");
     }
 
     // Removes the results the person confirmed, after the change of the composition (a refused change removes nothing). A result
