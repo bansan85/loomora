@@ -109,6 +109,10 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # an empty glob.
   file(GLOB LOOMORA_PLACEMENT_TESTS CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/placement/test_*.cpp")
+  # The tests of the composition (spec 007) are every composition/test_*.cpp, picked up by glob
+  # (CONFIGURE_DEPENDS) like the placement tests: a new test file needs no edit here.
+  file(GLOB LOOMORA_COMPOSITION_TESTS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/composition/test_*.cpp")
   # The headers of the public C API are compiled as C89 and as C++98 by two tiny libraries
   # (format/header_c89.c, format/header_cpp98.cpp) that test_c_header.cpp calls.
   add_library(loomora_header_c89 STATIC format/header_c89.c)
@@ -130,7 +134,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
       "Path of vectors-006.json compiled into loomora_tests (a Windows path for the guest run)")
   add_executable(loomora_tests
     test_main.cpp test_greet.cpp test_eol.cpp test_probe.cpp ${LOOMORA_FORMAT_TESTS}
-    ${LOOMORA_MODULE_TESTS} ${LOOMORA_PLACEMENT_TESTS}
+    ${LOOMORA_MODULE_TESTS} ${LOOMORA_PLACEMENT_TESTS} ${LOOMORA_COMPOSITION_TESTS}
     "${LOOMORA_VECTORS_INC}")
   add_dependencies(loomora_tests loomora_vectors)
   # Windows 2000 (and XP x64): the shim of the Legacy UI (ADR 0002, spec 006 decision A), as for the selftests.

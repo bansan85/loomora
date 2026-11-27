@@ -61,15 +61,15 @@
 - 2c `007-it2-placement-path-tests`: T042, T050. Files: `core/tests/placement/test_params.cpp`, `core/tests/path/test_c_api_path.cpp`.
 
 **Tasks**:
-- [ ] T006 [P] Failing validation tests for compositions in `core/tests/jobs/test_jobs.cpp`, quoting the rules of `data-model.md`: ids as decimal strings without leading zero, at most 10 digits; `next_composition_id` greater than every id and never decreasing; name "1 to 256 bytes of UTF-8; unique in the project"; a missing reference keeps the composition with the warning `jobs.composition_incomplete`, no pruning; closed objects refuse unknown members; a non-finite value is refused with a message starting with the field name.
-- [ ] T007 [P] Failing compatibility test in `core/tests/format/test_version_skew.cpp`: a `compute.json` holding compositions is read and rewritten without changing the compositions (FR-033).
-- [ ] T035 [P] Failing geometry and adjustment tests in `core/tests/jobs/test_jobs.cpp`, quoting `data-model.md`: zoom 50 to 200; crop width and height at least 16 px and inside the picture; rotation normalised to [0, 360); fit and centring from their closed lists; adjustment ranges of ADR 0025.
-- [ ] T026 [P] Failing containment tests in `core/tests/composition/test_c_api_composition.cpp` (register the file in `core/tests/CMakeLists.txt`): nails inside; one nail outside refused with field `offset`; nail exactly on the border; NaN offset refused; unknown layout refused with field `layout`; layout of another frame refused; NULL editor gives `LOOMORA_ERR_INVALID`; truncated buffers.
-- [ ] T011 Declare `loomora_composition_fit_check` in `core/include/loomora_composition.h` (contracts/c-api.md, section 1), include it at the end of `core/include/loomora.h`, and add the stub `core/src/c_api_composition.cpp`. The tree must compile.
-- [ ] T042 [P] Failing placement tests in `core/tests/placement/test_params.cpp`: `composition_offset_mm` as `[x, y]`, finite, default `[0, 0]`; a non-array, a length other than 2 or a non-finite value refused with field `composition_offset_mm`; zero offset gives the same nails as before.
-- [ ] T050 [P] Failing path tests in `core/tests/path/test_c_api_path.cpp`: request with `composition`; disagreeing `frame`, `layout` or `image` refused with field `composition`; composition adjustments applied; composition offset shifts the nails; the result JSON carries the snapshot and is unchanged after a later composition edit.
+- [x] T006 [P] Failing validation tests for compositions in `core/tests/jobs/test_jobs.cpp`, quoting the rules of `data-model.md`: ids as decimal strings without leading zero, at most 10 digits; `next_composition_id` greater than every id and never decreasing; name "1 to 256 bytes of UTF-8; unique in the project"; a missing reference keeps the composition with the warning `jobs.composition_incomplete`, no pruning; closed objects refuse unknown members; a non-finite value is refused with a message starting with the field name.
+- [x] T007 [P] Failing compatibility test in `core/tests/format/test_version_skew.cpp`: a `compute.json` holding compositions is read and rewritten without changing the compositions (FR-033).
+- [x] T035 [P] Failing geometry and adjustment tests in `core/tests/jobs/test_jobs.cpp`, quoting `data-model.md`: zoom 50 to 200; crop width and height at least 16 px and inside the picture; rotation normalised to [0, 360); fit and centring from their closed lists; adjustment ranges of ADR 0025.
+- [x] T026 [P] Failing containment tests in `core/tests/composition/test_c_api_composition.cpp` (register the file in `core/tests/CMakeLists.txt`): nails inside; one nail outside refused with field `offset`; nail exactly on the border; NaN offset refused; unknown layout refused with field `layout`; layout of another frame refused; NULL editor gives `LOOMORA_ERR_INVALID`; truncated buffers.
+- [x] T011 Declare `loomora_composition_fit_check` in `core/include/loomora_composition.h` (contracts/c-api.md, section 1), include it at the end of `core/include/loomora.h`, and add the stub `core/src/c_api_composition.cpp`. The tree must compile.
+- [x] T042 [P] Failing placement tests in `core/tests/placement/test_params.cpp`: `composition_offset_mm` as `[x, y]`, finite, default `[0, 0]`; a non-array, a length other than 2 or a non-finite value refused with field `composition_offset_mm`; zero offset gives the same nails as before.
+- [x] T050 [P] Failing path tests in `core/tests/path/test_c_api_path.cpp`: request with `composition`; disagreeing `frame`, `layout` or `image` refused with field `composition`; composition adjustments applied; composition offset shifts the nails; the result JSON carries the snapshot and is unchanged after a later composition edit.
 
-**Gate**: `--only build,ctest` compiles; every new test fails; every existing test passes. The red output is recorded in the branch notes.
+**Gate**: `--only build,ctest` compiles; every new test fails; every existing test passes. **Recorded**: build PASS; ctest 827 cases, 799 existing pass, 28 new fail (8 composition C API, 12 jobs and format, 8 placement and path); `loomora_path` fails only on the new cases.
 
 ---
 
@@ -226,4 +226,4 @@ The first usable increment is iterations 1 to 5: the Composition tab works end t
 
 - Total: 71 tasks, all accounted for in the 8 iterations.
 - Per iteration: 1: 7; 2: 7; 3: 11; 4: 10; 5: 16; 6: 9; 7: 5; 8: 6.
-- Done so far: T001 to T005, T012, T059 (iteration 1 closed). Remaining: iterations 2 to 8.
+- Done so far: iterations 1 and 2 closed (T001 to T007, T011, T012, T026, T035, T042, T050, T059). Remaining: iterations 3 to 8.
