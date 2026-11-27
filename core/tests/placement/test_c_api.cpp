@@ -431,6 +431,7 @@ TEST_CASE("placement run: a name used by a layout of the frame is refused before
     Fixture f;
     const std::string before = layouts_text(f.editor);
     Spec s = spec_for(f, "outline");
+    s.layout = f.layout + 1; // not the layout that has the name
     s.name = "Circle 200"; // the layout of the frame
     Probe probe = {0, 0, 0};
     const Outcome o = run_call(f.editor, call_of(s), &probe);
@@ -439,6 +440,16 @@ TEST_CASE("placement run: a name used by a layout of the frame is refused before
     REQUIRE(o.handle == NULL);
     REQUIRE(probe.calls == 0);
     REQUIRE(layouts_text(f.editor) == before);
+}
+
+TEST_CASE("placement run: the name of the chosen layout itself is accepted", "[placement][c_api]") {
+    Fixture f;
+    Spec s = spec_for(f, "outline");
+    s.name = "Circle 200"; // the chosen layout, whose nails the run replaces
+    const Outcome o = run_call(f.editor, call_of(s), NULL);
+    REQUIRE(o.rc == 0);
+    REQUIRE(o.handle != NULL);
+    loomora_placement_free(o.handle);
 }
 
 TEST_CASE("placement run: a name used by a layout of another frame is accepted", "[placement][c_api]") {
@@ -834,9 +845,14 @@ TEST_CASE("check: an empty name and a name used by a layout are refused with com
     REQUIRE(field == "computed_name");
 
     Spec taken = spec_for(f, "outline");
+    taken.layout = f.layout + 1; // not the layout that has the name
     taken.name = "Circle 200";
     REQUIRE(check_call(f.editor, render(taken), 0, field, message) == LOOMORA_ERR_INVALID_ITEM);
     REQUIRE(field == "computed_name");
+
+    // The chosen layout may keep its own name: its nails are replaced.
+    taken.layout = f.layout;
+    REQUIRE(check_call(f.editor, render(taken), 0, field, message) == 0);
 }
 
 TEST_CASE("check: min_distance_mm 0 is refused with min_distance_mm", "[placement][c_api][check]") {
@@ -1105,6 +1121,7 @@ TEST_CASE("validate: a name used by a layout is refused as computed_name, editor
     Fixture f;
     const std::string before = layouts_text(f.editor);
     Spec taken = spec_for(f, "outline");
+    taken.layout = f.layout + 1; // not the layout that has the name
     taken.name = "Circle 200";
     const Validation v = validate_call(f.editor, call_of(taken));
     REQUIRE(v.rc == LOOMORA_ERR_INVALID_ITEM);

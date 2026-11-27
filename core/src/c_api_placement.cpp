@@ -120,7 +120,8 @@ std::vector<char> layouts_text(const loomora_editor *e) {
 }
 
 // The name rule of run and check (FR-002; contracts/c-api-placement.md, Check): computed_name is not empty, and no
-// layout of the frame named by params has that name. The layouts are read through the editor, whose JSON has the
+// layout of the frame named by params, other than the chosen layout (params.layout, whose nails the run replaces), has
+// that name. The layouts are read through the editor, whose JSON has the
 // "name" and "frame" members of layout.schema.json (spec 002). Nothing is changed. Throws the refusal.
 void name_rule(const loomora_editor *e, const lp::Params &params) {
     if (params.computed_name.empty())
@@ -136,6 +137,9 @@ void name_rule(const loomora_editor *e, const lp::Params &params) {
         if (frame == layout->MemberEnd() || name == layout->MemberEnd())
             continue;
         if (!frame->value.IsUint() || !name->value.IsString())
+            continue;
+        const Value::ConstMemberIterator id = layout->FindMember("id");
+        if (id != layout->MemberEnd() && id->value.IsUint() && id->value.GetUint() == params.layout)
             continue;
         const std::string layout_name(name->value.GetString(), name->value.GetStringLength());
         if (frame->value.GetUint() == params.frame && layout_name == params.computed_name)
