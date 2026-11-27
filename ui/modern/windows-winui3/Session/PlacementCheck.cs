@@ -2,6 +2,7 @@
 // Every rule is the backend's: this file only passes the input to it and reads its answer, the page holds no rule.
 using System;
 using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Loomora.WinUI.Session;
 
@@ -13,6 +14,16 @@ internal static unsafe class PlacementBackend
 {
     private const int FieldCapacity = 128;
     private const int MessageCapacity = 512;
+
+    // The parameters of a placement with the offset of a composition (spec 007, D7): composition_offset_mm is [x, y] in
+    // millimetres, as stored. The backend shifts the outline, the exclusions and the raster by minus the offset; the page does
+    // not move the pixels itself, and the offset is never written into the layout's nails.
+    internal static string WithOffset(string paramsJson, CompositionPoint offset)
+    {
+        JsonObject json = JsonNode.Parse(paramsJson) as JsonObject ?? new JsonObject();
+        json["composition_offset_mm"] = new JsonArray(JsonValue.Create(offset.X), JsonValue.Create(offset.Y));
+        return json.ToJsonString();
+    }
 
     // Checks the parameters (the JSON of JobsEntry.PlacementJson) against the editor, without any computation.
     internal static PlacementAnswer Check(nint editor, string paramsJson, bool hasPicture)
