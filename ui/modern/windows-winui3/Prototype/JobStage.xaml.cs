@@ -20,6 +20,11 @@ using Windows.UI.Core;
 
 namespace Loomora.WinUI.Prototype;
 
+// The adjustments of the picture on the Composition tab, with the keys and ranges of images.<id>.adjustments (ADR 0025): brightness
+// and contrast -100 to 100, gamma 0.1 to 3, blur 0 to 10, threshold 0 to 255 (null while its step is off), grayscale and invert.
+public sealed record StageAdjustments(double Brightness, double Contrast, double Gamma, double Blur, int? Threshold,
+    bool Grayscale, bool Invert);
+
 // The stage of a job, hosted by ImageEditorWindow in the job mode: the picture processed by the backend under the frame
 // of the support's shape, with the rotation, zoom, fit and adjustments of one computation (the import mode stays in
 // ImageEditorWindow).
@@ -230,6 +235,32 @@ public sealed partial class JobStage : UserControl
         }
     }
 
+    // The adjustments of the picture on the Composition tab. The getter gives the values of the edit. The setter applies them:
+    // the preview follows, and AdjustmentsChanged is raised. A value that is not finite is ignored; nothing is clamped (the
+    // backend refuses a value out of range on save).
+    public StageAdjustments Adjustments
+    {
+        get => AdjustmentsOf(_edit);
+        set
+        {
+            if (!AllFinite(value))
+                return;
+            Apply(_edit with
+            {
+                Brightness = value.Brightness,
+                Contrast = value.Contrast,
+                Gamma = value.Gamma,
+                Blur = value.Blur,
+                Threshold = value.Threshold,
+                Grayscale = value.Grayscale,
+                Invert = value.Invert,
+            });
+        }
+    }
+
+    // Raised on the Composition tab when the adjustments change: by the setter, or by a change of the edit.
+    public event EventHandler? AdjustmentsChanged;
+
     // The conversion of the stage's geometry to the stored one of a composition, given the size of the picture after its
     // rotation. The page gives it (CompositionPage.ToStored, the only conversion); the stage draws the composition picture
     // from it on the Composition tab.
@@ -283,13 +314,24 @@ public sealed partial class JobStage : UserControl
         if (_layoutMode)
             next = Squared(next);
         bool processed = NeedsPreview(next);
-        bool geometry = _layoutMode && GeometryOf(next) != GeometryOf(_edit);
+        ImageEdit before = _edit;
         _edit = next;
         Render();
         if (processed)
             RefreshPreview();
-        if (geometry)
+        RaiseLayoutChanges(before);
+    }
+
+    // The events of the composition, on the Composition tab only: the geometry and the adjustments, when the change of the edit
+    // altered them. The Compute path raises none.
+    private void RaiseLayoutChanges(ImageEdit before)
+    {
+        if (!_layoutMode)
+            return;
+        if (GeometryOf(before) != GeometryOf(_edit))
             GeometryChanged?.Invoke(this, EventArgs.Empty);
+        if (AdjustmentsOf(before) != AdjustmentsOf(_edit))
+            AdjustmentsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     // Replaces the edit and shows it: the controls are loaded without raising their events, and the preview is asked again
@@ -335,13 +377,24 @@ public sealed partial class JobStage : UserControl
             return null;
         CompositionGeometry geometry = GeometryOf(edit);
         (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, 0, geometry.Rotation);
-        return await ImageEditPipeline.BuildTargetAsync(picture, storedOf(geometry, (width, height)), AdjustmentsOf(edit));
+        return await ImageEditPipeline.BuildTargetAsync(picture, storedOf(geometry, (width, height)), CompositionAdjustmentsOf(edit));
     }
 
-    // The adjustments of an edit as a composition stores them. The invert mode is the page's: the target does not read it.
-    private static Loomora.WinUI.Session.CompositionAdjustments AdjustmentsOf(ImageEdit edit) =>
-        new Loomora.WinUI.Session.CompositionAdjustments(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur,
-            edit.Threshold == null ? null : (int?)Math.Round(edit.Threshold.Value), edit.Grayscale, edit.Invert, "auto");
+    // The adjustments of an edit, as the Adjustments value gives them.
+    private static StageAdjustments AdjustmentsOf(ImageEdit edit) =>
+        new StageAdjustments(edit.Brightness, edit.Contrast, edit.Gamma, edit.Blur,
+            edit.Threshold == null ? null : (int?)Math.Round(edit.Threshold.Value), edit.Grayscale, edit.Invert);
+
+    // The adjustments of an edit as the composition's target takes them. The invert mode is the page's: the target does not read it.
+    private static Loomora.WinUI.Session.CompositionAdjustments CompositionAdjustmentsOf(ImageEdit edit)
+    {
+        StageAdjustments a = AdjustmentsOf(edit);
+        return new Loomora.WinUI.Session.CompositionAdjustments(a.Brightness, a.Contrast, a.Gamma, a.Blur, a.Threshold,
+            a.Grayscale, a.Invert, "auto");
+    }
+
+    private static bool AllFinite(StageAdjustments a) =>
+        double.IsFinite(a.Brightness) && double.IsFinite(a.Contrast) && double.IsFinite(a.Gamma) && double.IsFinite(a.Blur);
 
     // A circular fit is saved as its bounding square: the side is the shorter side of the frame, centred on the frame.
     private static ImageEdit Squared(ImageEdit edit)
@@ -1172,13 +1225,12 @@ public sealed partial class JobStage : UserControl
 
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
-        CompositionGeometry? before = _layoutMode ? GeometryOf(_edit) : null;
+        ImageEdit before = _edit;
         _edit = ImageEdit.None;
         LoadControls(_edit);
         Render();
         RefreshPreview();
-        if (before != null && before != GeometryOf(_edit))
-            GeometryChanged?.Invoke(this, EventArgs.Empty);
+        RaiseLayoutChanges(before);
     }
 
     // Stores the adjustments of the job when the picture is stored in the project (ImageEditPipeline.StoreAdjustmentsAsync).
