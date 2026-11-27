@@ -62,9 +62,9 @@ endif()
 
 # Triangle 1.6 (Jonathan Richard Shewchuk; spec 005, research R15, decision D6): the Delaunay refinement of
 # the placement (core/src/placement/delaunay_refine.cpp). The sources are the submodule third_party/triangle,
-# the fork bansan85/triangle at commit 21a41f8: Triangle 1.6 unmodified, plus the 64-bit pointer fix. They are
-# compiled by the C static library loomora_triangle, which sets its own C standard: the C++11 target property
-# of libloomora never applies to it.
+# the fork bansan85/triangle at commit 21a41f8: Triangle 1.6 with one change, the 64-bit pointer fix of that
+# commit. They are compiled by the C static library loomora_triangle, which sets its own C standard: the C++11
+# target property of libloomora never applies to it.
 if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/triangle/triangle.c")
   message(FATAL_ERROR "third_party/triangle is missing: run git submodule update --init third_party/triangle")
 endif()
