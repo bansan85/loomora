@@ -5,39 +5,10 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:proto="using:Loomora.WinUI.Prototype">
 
-    <Page.Resources>
-        <!-- The items of the three lists: their thumbnail (32 px) and their name. -->
-        <DataTemplate x:Key="ImageItemTemplate">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Border Width="32" Height="32" CornerRadius="3" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
-                </Border>
-                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-            </StackPanel>
-        </DataTemplate>
-        <DataTemplate x:Key="SupportItemTemplate">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Canvas Width="32" Height="32">
-                    <Path Data="{Binding Thumbnail}" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
-                </Canvas>
-                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-            </StackPanel>
-        </DataTemplate>
-        <DataTemplate x:Key="LayoutItemTemplate">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Canvas Width="32" Height="32">
-                    <Path Data="{Binding Thumbnail}" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
-                    <Path Data="{Binding Dots}" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
-                </Canvas>
-                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-            </StackPanel>
-        </DataTemplate>
-    </Page.Resources>
-
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28" MaxWidth="720" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
-                <TextBlock Text="Place the nails of a nail layout on a support: choose the image, the support and the layout, then where the nails go."
+                <TextBlock Text="Place the nails of a nail layout on its support: choose the composition, then where the nails go."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
@@ -48,26 +19,17 @@
                        AutomationProperties.LiveSetting="Polite"
                        AutomationProperties.AutomationId="nails.status-text" />
 
-                        <!-- The image is saved with the parameters; only the image-based placements use it, and the outline placement saves without one (ADR 0033). -->
-            <ComboBox x:Name="ImageBox" Header="Image" MinWidth="240" HorizontalAlignment="Stretch"
-                      ItemTemplate="{StaticResource ImageItemTemplate}" PlaceholderText="Choose an image" SelectionChanged="Parameter_Changed"
-                      AutomationProperties.Name="Image"
-                      AutomationProperties.HelpText="The picture used by the image-based placements."
-                      AutomationProperties.AutomationId="nails.image-combo" />
+            <!-- The composition is the input of the page: its support, its nail layout and its image (as edited) are the ones the
+                 nails use (FR-022). Its one-line summary is shown under it when a composition is chosen. -->
+            <ComboBox x:Name="CompositionBox" Header="Composition" MinWidth="240" HorizontalAlignment="Stretch"
+                      DisplayMemberPath="Name" PlaceholderText="Choose a composition" SelectionChanged="Composition_SelectionChanged"
+                      AutomationProperties.Name="Composition"
+                      AutomationProperties.HelpText="The composition the nails are computed for: its support, its nail layout and its image."
+                      AutomationProperties.AutomationId="computenails.composition-combo" />
+            <TextBlock x:Name="CompositionSummaryText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                       AutomationProperties.AutomationId="computenails.composition-summary" />
 
-            <ComboBox x:Name="SupportBox" Header="Support" MinWidth="240" HorizontalAlignment="Stretch"
-                      ItemTemplate="{StaticResource SupportItemTemplate}" PlaceholderText="Choose a support" SelectionChanged="Support_SelectionChanged"
-                      AutomationProperties.Name="Support"
-                      AutomationProperties.HelpText="The support the nails are placed on."
-                      AutomationProperties.AutomationId="nails.support-combo" />
-
-            <ComboBox x:Name="NailLayoutBox" Header="Nail layout" MinWidth="240" HorizontalAlignment="Stretch"
-                      ItemTemplate="{StaticResource LayoutItemTemplate}" PlaceholderText="Choose a nail layout" SelectionChanged="Layout_SelectionChanged"
-                      AutomationProperties.Name="Nail layout"
-                      AutomationProperties.HelpText="The nail layout whose nails are computed."
-                      AutomationProperties.AutomationId="nails.nail-layout-combo" />
-
-            <!-- The picture, the support and the nails of the chosen layout. -->
+            <!-- The picture, the support and the nails of the nail layout of the composition. -->
             <proto:PlacementPreview x:Name="Preview" HorizontalAlignment="Left"
                                     AutomationProperties.Name="Preview of the image, the support and the nails"
                                     AutomationProperties.AutomationId="nails.preview" />
@@ -227,7 +189,7 @@
             </StackPanel>
 
             <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       Text="The nails replace those of the nail layout chosen above. Its number of nails, its zone and its minimum distance are set on the Nail layouts page."
+                       Text="The nails replace those of the nail layout of the composition. Its number of nails, its zone and its minimum distance are set on the Nail layouts page."
                        AutomationProperties.Name="Where the generated nails go"
                        AutomationProperties.AutomationId="nails.replace-text" />
 
@@ -236,7 +198,7 @@
                        AutomationProperties.AutomationId="nails.seed-text" />
 
             <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones."
+                       Text="Saved in the project: the composition, the placement and its parameters, the target zones."
                        AutomationProperties.Name="What is saved"
                        AutomationProperties.AutomationId="nails.not-saved-text" />
 
