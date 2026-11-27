@@ -2,24 +2,60 @@
 <Page
     x:Class="Loomora.WinUI.Prototype.Pages.CompositionPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- Skeleton of the Composition tab (spec 007, T015; contracts/ui-composition.md): the rail of the six numbered
-         sections and the stage. No data is read and no control reacts yet: every control is disabled or empty. -->
-    <Grid ColumnSpacing="24" Padding="24">
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="320" />
-        </Grid.ColumnDefinitions>
+    <!-- The Composition tab (spec 007, iteration 5; contracts/ui-composition.md). The rail of the six numbered sections comes
+         first in the markup, so the Tab order follows the steps (FR-038); the list of the compositions and the stage follow.
+         Wide (1040 px and more): the rail is beside the stage. Narrow: the stage is full width, the list and then the rail
+         go under it (FR-040). The state changes only the placement of the three blocks; the controls are the same. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24">
+        <Grid x:Name="PageGrid" ColumnSpacing="24" RowSpacing="24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="320" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup>
+                    <VisualState>
+                        <VisualState.StateTriggers>
+                            <AdaptiveTrigger MinWindowWidth="1040" />
+                        </VisualState.StateTriggers>
+                    </VisualState>
+                    <VisualState>
+                        <VisualState.StateTriggers>
+                            <AdaptiveTrigger MinWindowWidth="0" />
+                        </VisualState.StateTriggers>
+                        <VisualState.Setters>
+                            <Setter Target="StageHost.(Grid.ColumnSpan)" Value="2" />
+                            <Setter Target="ListPanel.(Grid.ColumnSpan)" Value="2" />
+                            <Setter Target="ListPanel.(Grid.Row)" Value="1" />
+                            <Setter Target="Rail.(Grid.Column)" Value="0" />
+                            <Setter Target="Rail.(Grid.ColumnSpan)" Value="2" />
+                            <Setter Target="Rail.(Grid.Row)" Value="2" />
+                            <Setter Target="Rail.(Grid.RowSpan)" Value="1" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
 
-        <!-- The rail, first in the markup: the Tab order follows the numbered sections (FR-038). -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Spacing="24">
+            <!-- The rail: the status line, then the six numbered sections. -->
+            <StackPanel x:Name="Rail" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Spacing="24">
+
+                <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                           AutomationProperties.LiveSetting="Polite"
+                           AutomationProperties.AutomationId="composition.status-text" />
 
                 <StackPanel Spacing="8">
                     <TextBlock Text="1 Support" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <ComboBox PlaceholderText="Choose a support" HorizontalAlignment="Stretch"
+                    <ComboBox x:Name="SupportBox" PlaceholderText="Choose a support" HorizontalAlignment="Stretch"
+                              SelectionChanged="SupportBox_SelectionChanged"
                               AutomationProperties.Name="Support"
                               AutomationProperties.AutomationId="composition.support-combo" />
                 </StackPanel>
@@ -27,7 +63,8 @@
                 <StackPanel Spacing="8">
                     <TextBlock Text="2 Nail layout" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <ComboBox PlaceholderText="Choose a nail layout" HorizontalAlignment="Stretch" IsEnabled="False"
+                    <ComboBox x:Name="LayoutBox" PlaceholderText="Choose a nail layout" HorizontalAlignment="Stretch"
+                              IsEnabled="False" SelectionChanged="LayoutBox_SelectionChanged"
                               AutomationProperties.Name="Nail layout"
                               AutomationProperties.AutomationId="composition.layout-combo" />
                 </StackPanel>
@@ -36,12 +73,12 @@
                     <TextBlock Text="3 Position" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <NumberBox Header="x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
-                                   IsEnabled="False"
+                        <NumberBox x:Name="XBox" Header="x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                   IsEnabled="False" ValueChanged="XBox_ValueChanged"
                                    AutomationProperties.Name="x in millimetres"
                                    AutomationProperties.AutomationId="composition.x-box" />
-                        <NumberBox Header="y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
-                                   IsEnabled="False"
+                        <NumberBox x:Name="YBox" Header="y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                   IsEnabled="False" ValueChanged="YBox_ValueChanged"
                                    AutomationProperties.Name="y in millimetres"
                                    AutomationProperties.AutomationId="composition.y-box" />
                     </StackPanel>
@@ -50,56 +87,71 @@
                 <StackPanel Spacing="8">
                     <TextBlock Text="4 Image" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <ComboBox PlaceholderText="Choose an image" HorizontalAlignment="Stretch" IsEnabled="False"
+                    <ComboBox x:Name="ImageBox" PlaceholderText="Choose an image" HorizontalAlignment="Stretch"
+                              IsEnabled="False" SelectionChanged="ImageBox_SelectionChanged"
                               AutomationProperties.Name="Image"
                               AutomationProperties.AutomationId="composition.image-combo" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="Rotate left" IsEnabled="False"
+                        <Button x:Name="RotateLeftButton" Content="Rotate left" IsEnabled="False" Click="RotateLeft_Click"
                                 AutomationProperties.Name="Rotate left"
                                 AutomationProperties.AutomationId="composition.rotate-left-button" />
-                        <Button Content="Rotate right" IsEnabled="False"
+                        <Button x:Name="RotateRightButton" Content="Rotate right" IsEnabled="False" Click="RotateRight_Click"
                                 AutomationProperties.Name="Rotate right"
                                 AutomationProperties.AutomationId="composition.rotate-right-button" />
                     </StackPanel>
-                    <Slider Header="Rotation (degrees)" Minimum="0" Maximum="360" IsEnabled="False"
+                    <Slider x:Name="RotationSlider" Header="Rotation (degrees)" IsEnabled="False"
+                            ValueChanged="RotationSlider_ValueChanged"
                             AutomationProperties.Name="Rotation"
                             AutomationProperties.AutomationId="composition.rotation-slider" />
-                    <CheckBox Content="Mirror" IsEnabled="False"
-                              AutomationProperties.Name="Mirror"
+                    <CheckBox x:Name="MirrorCheck" Content="Mirror horizontal" IsEnabled="False" Click="Mirror_Click"
+                              AutomationProperties.Name="Mirror horizontal"
                               AutomationProperties.AutomationId="composition.mirror-check" />
-                    <Slider Header="Zoom (%)" Minimum="50" Maximum="200" Value="100" IsEnabled="False"
+                    <CheckBox x:Name="MirrorVerticalCheck" Content="Mirror vertical" IsEnabled="False" Click="Mirror_Click"
+                              AutomationProperties.Name="Mirror vertical"
+                              AutomationProperties.AutomationId="composition.mirror-vertical-check" />
+                    <Slider x:Name="ZoomSlider" Header="Zoom (%)" IsEnabled="False" ValueChanged="ZoomSlider_ValueChanged"
                             AutomationProperties.Name="Zoom"
                             AutomationProperties.AutomationId="composition.zoom-slider" />
-                    <ComboBox Header="Fit" PlaceholderText="Choose a fit" HorizontalAlignment="Stretch" IsEnabled="False"
+                    <ComboBox x:Name="FitBox" Header="Fit" HorizontalAlignment="Stretch" IsEnabled="False"
+                              SelectionChanged="FitBox_SelectionChanged"
                               AutomationProperties.Name="Fit"
-                              AutomationProperties.AutomationId="composition.fit-combo" />
-                    <ComboBox Header="Centring" PlaceholderText="Choose a centring" HorizontalAlignment="Stretch" IsEnabled="False"
+                              AutomationProperties.AutomationId="composition.fit-combo">
+                        <ComboBoxItem Content="Rectangular" Tag="rectangular" />
+                        <ComboBoxItem Content="Circular" Tag="circular" />
+                    </ComboBox>
+                    <ComboBox x:Name="CentringBox" Header="Centring" HorizontalAlignment="Stretch" IsEnabled="False"
+                              SelectionChanged="CentringBox_SelectionChanged"
                               AutomationProperties.Name="Centring"
-                              AutomationProperties.AutomationId="composition.centring-combo" />
+                              AutomationProperties.AutomationId="composition.centring-combo">
+                        <ComboBoxItem Content="Centre on the subject" Tag="subject" />
+                        <ComboBoxItem Content="Centre on the frame" Tag="frame" />
+                        <ComboBoxItem Content="Manual" Tag="manual" />
+                    </ComboBox>
                 </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Text="5 Adjustments" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <Slider Header="Brightness" IsEnabled="False"
+                    <Slider x:Name="BrightnessSlider" Header="Brightness" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
                             AutomationProperties.Name="Brightness"
                             AutomationProperties.AutomationId="composition.adjust-brightness-slider" />
-                    <Slider Header="Contrast" IsEnabled="False"
+                    <Slider x:Name="ContrastSlider" Header="Contrast" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
                             AutomationProperties.Name="Contrast"
                             AutomationProperties.AutomationId="composition.adjust-contrast-slider" />
-                    <Slider Header="Gamma" IsEnabled="False"
+                    <Slider x:Name="GammaSlider" Header="Gamma" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
                             AutomationProperties.Name="Gamma"
                             AutomationProperties.AutomationId="composition.adjust-gamma-slider" />
-                    <Slider Header="Blur" IsEnabled="False"
+                    <Slider x:Name="BlurSlider" Header="Blur" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
                             AutomationProperties.Name="Blur"
                             AutomationProperties.AutomationId="composition.adjust-blur-slider" />
-                    <Slider Header="Threshold" IsEnabled="False"
+                    <Slider x:Name="ThresholdSlider" Header="Threshold" IsEnabled="False" ValueChanged="Threshold_ValueChanged"
                             AutomationProperties.Name="Threshold"
+                            AutomationProperties.HelpText="Off until the slider is moved."
                             AutomationProperties.AutomationId="composition.adjust-threshold-slider" />
-                    <CheckBox Content="Grayscale" IsEnabled="False"
+                    <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" IsEnabled="False" Click="Adjustment_Click"
                               AutomationProperties.Name="Grayscale"
                               AutomationProperties.AutomationId="composition.adjust-grayscale-check" />
-                    <CheckBox Content="Invert" IsEnabled="False"
+                    <CheckBox x:Name="InvertCheck" Content="Invert" IsEnabled="False" Click="Adjustment_Click"
                               AutomationProperties.Name="Invert"
                               AutomationProperties.AutomationId="composition.adjust-invert-check" />
                 </StackPanel>
@@ -107,26 +159,44 @@
                 <StackPanel Spacing="8">
                     <TextBlock Text="6 Save" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <TextBox Header="Name" PlaceholderText="Name of the composition" IsEnabled="False"
+                    <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the composition" IsEnabled="False"
+                             TextChanged="NameBox_TextChanged"
                              AutomationProperties.Name="Composition name"
                              AutomationProperties.AutomationId="composition.name-box" />
-                    <Button Content="Save composition" Style="{StaticResource AccentButtonStyle}" IsEnabled="False"
+                    <Button x:Name="SaveButton" Content="Save composition" Style="{StaticResource AccentButtonStyle}"
+                            IsEnabled="False" Click="Save_Click"
                             AutomationProperties.Name="Save composition"
                             AutomationProperties.AutomationId="composition.save-button" />
+                    <Button x:Name="RenameButton" Content="Rename composition" IsEnabled="False" Click="Rename_Click"
+                            AutomationProperties.Name="Rename composition"
+                            AutomationProperties.AutomationId="composition.rename-button" />
+                    <Button x:Name="DeleteButton" Content="Delete composition" IsEnabled="False" Click="Delete_Click"
+                            AutomationProperties.Name="Delete composition"
+                            AutomationProperties.AutomationId="composition.delete-button" />
                 </StackPanel>
 
             </StackPanel>
-        </ScrollViewer>
 
-        <!-- The stage: the board of the support, drawn in a later step. Its empty state is the text of the contract. -->
-        <ContentControl Grid.Column="0" MinHeight="360" IsTabStop="True" CornerRadius="8" BorderThickness="1"
-                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                        AutomationProperties.Name="Composition stage"
-                        AutomationProperties.AutomationId="composition.stage">
-            <TextBlock Text="Choose a support to start." Style="{StaticResource Lead}" TextAlignment="Center"
-                       AutomationProperties.AutomationId="composition.empty-text" />
-        </ContentControl>
-    </Grid>
+            <!-- The compositions of the project: selecting one reopens all its values (FR-019). -->
+            <StackPanel x:Name="ListPanel" Grid.Row="1" Grid.Column="0" Spacing="8">
+                <TextBlock Text="Compositions" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="CompositionEmptyText" Text="No composition yet. Choose the choices, name them and save."
+                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                <ListView x:Name="CompositionList" SelectionMode="Single" MaxHeight="240"
+                          SelectionChanged="CompositionList_SelectionChanged"
+                          AutomationProperties.Name="Compositions"
+                          AutomationProperties.AutomationId="composition.list" />
+            </StackPanel>
+
+            <!-- The stage: the support outline, the nails of the layout, the picture under the crop frame. The empty text
+                 shows what to choose first while no layout is chosen. -->
+            <Grid x:Name="StageHost" Grid.Row="0" Grid.Column="0" Height="560">
+                <local:JobStage x:Name="Stage" />
+                <TextBlock x:Name="EmptyText" Style="{StaticResource Lead}" TextAlignment="Center" TextWrapping="Wrap"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" IsHitTestVisible="False"
+                           AutomationProperties.AutomationId="composition.empty-text" />
+            </Grid>
+        </Grid>
+    </ScrollViewer>
 </Page>
