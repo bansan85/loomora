@@ -56,6 +56,8 @@ Buttons name the action (no "Submit", no "OK" for a deletion).
 - Step 5 (adjustments): `composition.adjust-brightness-slider`, `composition.adjust-contrast-slider`, `composition.adjust-gamma-slider`, `composition.adjust-blur-slider`, `composition.adjust-threshold-slider`, `composition.adjust-grayscale-check`, `composition.adjust-invert-check`.
 - Stage empty state text: `composition.empty-text`.
 - Tab order: the rail comes first (steps 1 to 6 in order), then the stage (validated 2026-11-27).
+- Composition list and actions: `composition.list`, `composition.status-text`, `composition.rename-button`, `composition.delete-button`; geometry: `composition.mirror-vertical-check`.
+- Y axis (decided 2026-11-27): the offset keeps the sign of the nails stored in the project file, as the layout editor and the stage draw them (Y down), so no conversion is made. The wording "Y up" of data-model.md and requirements §9.1 is to be corrected when the spec is closed.
 
 ## Accessibility floor
 
