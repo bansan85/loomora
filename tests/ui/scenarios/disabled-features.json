@@ -3,7 +3,7 @@
   "description": "The nine features of Session/Unavailable.cs (research D13, FR-031 to FR-033, SC-007) are shown disabled with their reason and cannot be invoked: Network (remote server), Compute nails (Generate nails), Nail positioning (the whole Augmented reality group), Transfer (navigation item), the 3D support choice and the 3D row, the SVG file choice of a free silhouette, Workshop (Voice mode), Settings (Voice and Language). Compute path is not in that table: Start computation is enabled when its inputs are valid, Stop is disabled while no run is in progress and Save computation until a computation is done, and the solid shapes picture type and interleaved weaving are disabled with their reason (spec 006, FR-007, FR-018). Network keeps This device selected and saved; the Compute parameters stay editable and are saved in the project; Settings lists the nine with their reasons. The outer and exclusion targets and the name of the computed nails of the Compute nails page are saved in the project and checked after the restart, the interior target only unchecked (see the assumptions).",
   "assumptions": [
     "the reason texts and the feature locations are those of ui/modern/windows-winui3/Session/Unavailable.cs, copied exactly; expect_disabled checks that the reason is in the help text, that the control is disabled and named, and that an invoke is refused (contract)",
-    "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): refgen/basic.loomora (title Living room, one frame Square 50, one layout Circle 200, one image Portrait, three spools, one result) is editable and is the project of every page step; refgen/multi.loomora (title Several items, frames Square 50, Wide 60 and the 3D frame Cube 100) is used for the 3D support steps only",
+    "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): refgen/basic.loomora (title Living room, one frame Square 50, one layout Circle 200, one image Portrait, three spools, one result) is editable and is the project of every page step, except the Start check at the end (steps 136 to 140), which opens path-reference.loomora (one spool, the project of compute-path.json): Start is disabled on basic, with three spools; refgen/multi.loomora (title Several items, frames Square 50, Wide 60 and the 3D frame Cube 100) is used for the 3D support steps only",
     "a radio is read back with expect and value true when it is selected (set takes value true, the convention of the other scenarios)",
     "a list is chosen with set on its id and the row name (the convention of export-profiles and roundtrip-matrix): the 3D row is named Cube 100, 3D, planned (ui/modern/windows-winui3/Prototype/Pages/SupportZones.cs, RowName)",
     "the expanders that are collapsed by default (no IsExpanded in the XAML) are opened by invoke on their section id, the convention of export-profiles (project.save-as-options-section): settings.workshop-section, workshop.mode-and-pace-section, compute.weaving-and-limits-section, compute.quality-and-engine-section; the Workshop expander is inside the player, which is shown only once a result is started (workshop.result1-start-button, the one result of the basic fixture), so that step comes first; each is invoked once per page visit, a restart or a new page visit collapses them again",
@@ -22,7 +22,8 @@
   ],
   "files": [
     "refgen/multi.loomora",
-    "refgen/basic.loomora"
+    "refgen/basic.loomora",
+    "path-reference.loomora"
   ],
   "steps": [
     {"go": "shell.nav-project"},
@@ -183,6 +184,9 @@
 
     {"go": "shell.nav-project"},
     {"expect_file": "refgen/basic.loomora", "check": "validate"},
+    {"go": "shell.nav-project"},
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"go": "shell.nav-compute"},
     {"expect_enabled": "compute.start-computation-button"}
   ]
