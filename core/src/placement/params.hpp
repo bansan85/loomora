@@ -9,6 +9,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace loomora {
 namespace placement {
@@ -49,6 +51,8 @@ struct Params {
     std::uint64_t seed;                          // the 16 hexadecimal digits of compute_nails.seed
     double min_distance_mm;                      // greater than 0, at most 1000
     double nail_diameter_mm;                     // greater than 0, at most 100
+    std::uint32_t max_nails;                     // the layout's maximum (1 to 100000), 0 when it has none
+    std::vector<std::pair<double, double> > zone; // the layout's zone (closed polygon, x y), empty when it has none
 };
 
 // Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.

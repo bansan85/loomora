@@ -683,6 +683,62 @@ TEST_CASE("placement run: the outline gives count, read and reason none, and the
     loomora_placement_free(o.handle);
 }
 
+namespace {
+
+// The params of the outline call with extra members of the layout (its zone and its maximum) added at the end.
+Call call_with_limits(const Fixture &f, const std::string &extra) {
+    Call c = call_of(spec_for(f, "outline"));
+    const size_t end = c.json.rfind('}');
+    REQUIRE(end != std::string::npos);
+    c.json = c.json.substr(0, end) + "," + extra + "}";
+    return c;
+}
+
+} // namespace
+
+TEST_CASE("placement run: the zone of the layout drops the nails outside it and says outside_zone",
+          "[placement][c_api]") {
+    Fixture f;
+    // A zone that holds the whole 200 mm square: nothing is dropped.
+    Outcome o = run_call(f.editor,
+                         call_with_limits(f, "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":300,\"height_mm\":300}"),
+                         NULL);
+    REQUIRE(o.rc == 0);
+    CHECK(loomora_placement_count(o.handle) == 100);
+    expect_report(o.handle, 100);
+    loomora_placement_free(o.handle);
+
+    // A zone that holds the left and right sides over 100 mm of height: the nails outside it are dropped.
+    o = run_call(f.editor,
+                 call_with_limits(f, "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}"),
+                 NULL);
+    REQUIRE(o.rc == 0);
+    const std::vector<loomora_nail> nails = nails_of(o.handle);
+    CHECK(nails.size() > 0u);
+    CHECK(nails.size() < 100u);
+    for (size_t k = 0; k < nails.size(); ++k)
+        CHECK(std::fabs(nails[k].y) <= 50.011);
+    rapidjson::Document doc;
+    doc.Parse(report_text(o.handle).c_str());
+    REQUIRE_FALSE(doc.HasParseError());
+    CHECK(std::string(doc["reason"].GetString()) == "outside_zone");
+    CHECK(doc["placed"].GetUint() == nails.size());
+    loomora_placement_free(o.handle);
+}
+
+TEST_CASE("placement run: a count above the maximum of the layout is refused with field count",
+          "[placement][c_api]") {
+    Fixture f;
+    Outcome o = run_call(f.editor, call_with_limits(f, "\"max_nails\":99"), NULL);
+    CHECK(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(o.field == "count");
+    CHECK(o.handle == NULL);
+    o = run_call(f.editor, call_with_limits(f, "\"max_nails\":100"), NULL);
+    REQUIRE(o.rc == 0);
+    CHECK(loomora_placement_count(o.handle) == 100);
+    loomora_placement_free(o.handle);
+}
+
 TEST_CASE("placement read: count, read and report of a handle with nails", "[placement][c_api]") {
     loomora_placement *h = new_placement_handle(line_result(), 2.0);
     REQUIRE(loomora_placement_count(h) == static_cast<int64_t>(kLineNails));

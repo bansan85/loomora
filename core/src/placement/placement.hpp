@@ -26,7 +26,7 @@ namespace placement {
 constexpr std::uint64_t kProgressInterval = 1000;
 
 // Why fewer nails than requested were placed (data-model.md section 4). kNone: nothing was missing.
-enum Reason { kNone = 0, kNoRoom, kMinDistance, kNoEdge, kNoDetail, kNoZone };
+enum Reason { kNone = 0, kNoRoom, kMinDistance, kNoEdge, kNoDetail, kNoZone, kOutsideZone };
 
 // Kind of a nail, as loomora_nail.kind (data-model.md section 4).
 enum NailKind { kKindBoundary = 1, kKindExclusionBoundary = 2, kKindInterior = 3 };
