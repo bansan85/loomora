@@ -39,6 +39,14 @@ public sealed partial class JobStage : UserControl
     private ImageEditInput? _input;
     private DecodedPicture? _picture;
 
+    // The canvas of the picture under its rotation, as CompositionTargetAsync measures it: the size of the picture after the
+    // rotation, before any crop, the same size the page's conversion measures. Kept with its picture and rotation (DisplayedSizeOf).
+    private (RgbaImage Source, double Rotation, int Width, int Height)? _canvas;
+
+    // True while a new whole picture waits for its picture to be decoded (FrameWholePictureAsync). StartEdit sets it, a stored
+    // geometry given by the page (Geometry) cancels it.
+    private bool _wholePending;
+
     // The number of the last preview asked for: a result that arrives after a newer one is dropped.
     private int _previewVersion;
 
@@ -214,6 +222,8 @@ public sealed partial class JobStage : UserControl
         {
             if (value == null || !AllFinite(value))
                 return;
+            // A stored geometry replaces the whole picture of a new composition (see _wholePending).
+            _wholePending = false;
             CompositionGeometry g = value;
             double zoom = Math.Clamp(g.ZoomPercent, 50, 200);
             double shownWidth = Picture.Width * zoom / 100;
@@ -286,13 +296,18 @@ public sealed partial class JobStage : UserControl
     }
 
     // The edit a choice starts with: on the Composition tab a new composition has the whole picture (see WholePicture), the
-    // Compute path keeps the edit it is given.
-    private ImageEdit StartEdit(ImageEdit start) => _layoutMode ? WholePicture(start) : start;
+    // Compute path keeps the edit it is given. Until the picture is decoded the whole picture is framed on the box; then its
+    // displayed size is taken (FrameWholePictureAsync).
+    private ImageEdit StartEdit(ImageEdit start)
+    {
+        _wholePending = _layoutMode;
+        return _layoutMode ? WholePicture(start, (Picture.Width, Picture.Height)) : start;
+    }
 
-    // The whole picture as the crop: the frame is the whole box of the picture (CropX 0, CropY 0, CropWidth 1, CropHeight 1 as
-    // the composition stores it), at zoom 100 %, with no turn and no mirror, a rectangular fit centred on the subject. The
-    // adjustments are those of start.
-    private ImageEdit WholePicture(ImageEdit start) => start with
+    // The whole picture as the crop: the frame is the displayed picture (shown: its size after the fit in the box, centred on the
+    // box, as the composition stores it: CropX 0, CropY 0, CropWidth 1, CropHeight 1), at zoom 100 %, with no turn and no mirror,
+    // a rectangular fit centred on the subject. The adjustments are those of start.
+    private static ImageEdit WholePicture(ImageEdit start, (double Width, double Height) shown) => start with
     {
         Rotation = 0,
         FlipHorizontal = false,
@@ -300,10 +315,10 @@ public sealed partial class JobStage : UserControl
         Zoom = 100,
         PanX = 0,
         PanY = 0,
-        FrameLeft = -Picture.Width / 2,
-        FrameTop = -Picture.Height / 2,
-        FrameWidth = Picture.Width,
-        FrameHeight = Picture.Height,
+        FrameLeft = -shown.Width / 2,
+        FrameTop = -shown.Height / 2,
+        FrameWidth = shown.Width,
+        FrameHeight = shown.Height,
         Fit = "Rectangular",
         Centring = "Centre on the subject",
     };
@@ -403,6 +418,7 @@ public sealed partial class JobStage : UserControl
             return null;
         CompositionGeometry geometry = GeometryOf(edit);
         (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, 0, geometry.Rotation);
+        _canvas = (picture, geometry.Rotation, width, height);
         return await ImageEditPipeline.BuildTargetAsync(picture, storedOf(geometry, (width, height)), CompositionAdjustmentsOf(edit));
     }
 
@@ -468,48 +484,78 @@ public sealed partial class JobStage : UserControl
     private bool NeedsPreview(ImageEdit next) =>
         Processing(next) != Processing(_edit) || (_layoutMode && GeometryOf(next) != GeometryOf(_edit));
 
-    // Decodes the picture of the input, then shows it with the current settings.
+    // Decodes the picture of the input, then shows it with the current settings. A new whole picture is framed on it first.
     private async void LoadPicture(ImageEditInput input)
     {
+        DecodedPicture picture;
         try
         {
-            _picture = await ImageEditPipeline.LoadSourceAsync(input);
+            picture = await ImageEditPipeline.LoadSourceAsync(input);
         }
         catch (PictureException e)
         {
             ShowMessage(e.Message);
             return;
         }
+        _picture = picture;
+        if (_wholePending)
+            await FrameWholePictureAsync(picture);
         RefreshPreview();
     }
 
-    // Shows the picture processed with the current settings. On the Composition tab it is the composition's target
-    // (CompositionTargetAsync), the picture that Compute nails and Compute path use; in the Compute path it is the job
-    // preview (ImageEditPipeline.PreviewAsync). Both run on a worker thread.
+    // The frame of a new whole picture takes the displayed size of the picture, known now that it is decoded (the whole picture
+    // has rotation 0, so its canvas is the picture itself). A stored geometry given meanwhile, or a newer picture, cancels it.
+    private async Task FrameWholePictureAsync(DecodedPicture picture)
+    {
+        try
+        {
+            (int width, int height) = await ImageOperations.CanvasSizeAsync(picture.Image, 0, 0);
+            if (!_layoutMode || !_wholePending || !ReferenceEquals(picture, _picture))
+                return;
+            _wholePending = false;
+            Apply(WholePicture(_edit, FittedSize(width, height)));
+        }
+        catch (PictureException e)
+        {
+            ShowMessage(e.Message);
+        }
+    }
+
+    // Shows the picture processed with the current settings. On the Composition tab two pictures are shown: the source
+    // picture, the whole picture with the same settings and no crop (under the frame and outside it), and the composition's
+    // target (CompositionTargetAsync), the picture that Compute nails and Compute path use, drawn in the crop frame. In the
+    // Compute path it is the job preview (ImageEditPipeline.PreviewAsync). All run on a worker thread.
     private async void RefreshPreview()
     {
         if (_picture == null)
             return;
+        RgbaImage picture = _picture.Image;
         int version = ++_previewVersion;
         ImageEdit edit = _edit;
         try
         {
             RgbaImage? processed = _layoutMode
-                ? await CompositionTargetAsync(_picture.Image, edit)
-                : await ImageEditPipeline.PreviewAsync(_picture.Image, edit, _support);
+                ? await CompositionTargetAsync(picture, edit)
+                : await ImageEditPipeline.PreviewAsync(picture, edit, _support);
             if (processed == null)
                 return;
             byte[] png = await Pictures.MakeThumbnailPngAsync(processed, ImageEditPipeline.PreviewMaxSide);
-            if (version != _previewVersion)
-                return;
-            BitmapImage bitmap = await ToBitmapAsync(png);
             if (_layoutMode)
             {
-                TargetImage.Source = bitmap;
+                // The source picture: the whole picture with the same settings, without the crop.
+                RgbaImage source = await ImageEditPipeline.PreviewAsync(picture, edit, null);
+                byte[] sourcePng = await Pictures.MakeThumbnailPngAsync(source, ImageEditPipeline.PreviewMaxSide);
+                if (version != _previewVersion)
+                    return;
+                PreviewImage.Source = await ToBitmapAsync(sourcePng);
+                TargetImage.Source = await ToBitmapAsync(png);
+                PreviewIcon.Visibility = Visibility.Collapsed;
             }
             else
             {
-                PreviewImage.Source = bitmap;
+                if (version != _previewVersion)
+                    return;
+                PreviewImage.Source = await ToBitmapAsync(png);
                 PreviewIcon.Visibility = Visibility.Collapsed;
             }
         }
@@ -550,7 +596,6 @@ public sealed partial class JobStage : UserControl
         PictureMove.Y = _edit.PanY;
         Canvas.SetLeft(Picture, cx - Picture.Width / 2);
         Canvas.SetTop(Picture, cy - Picture.Height / 2);
-        Picture.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
         TargetImage.Visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
 
         double left;
@@ -1147,12 +1192,34 @@ public sealed partial class JobStage : UserControl
             LayoutOffsetCommitted?.Invoke(this, _offset);
     }
 
-    // The picture's bounds in the stage's coordinates from its centre, for an edit: the picture is Picture.Width by
-    // Picture.Height at 100 percent, scaled by the zoom and moved by the pan (the placement of Render).
+    // The rectangle the picture takes in the box once fitted (Stretch Uniform, centred on the box: no offset from its centre), for a
+    // picture of width x height pixels. CompositionPage's ScaleOf takes the same fit for the conversion of the stored fractions.
+    private static (double Width, double Height) FittedSize(int width, int height)
+    {
+        double fitWidth = Math.Min(ImageEditPipeline.BoxWidth, ImageEditPipeline.BoxHeight * width / (double)height);
+        double fitHeight = Math.Min(ImageEditPipeline.BoxHeight, ImageEditPipeline.BoxWidth * height / (double)width);
+        return (fitWidth, fitHeight);
+    }
+
+    // The displayed size of the picture under the rotation of an edit, from the canvas measured for this picture and this rotation.
+    // Null while that canvas is not known: no picture decoded yet, or a rotation not previewed yet.
+    private (double Width, double Height)? DisplayedSizeOf(ImageEdit edit)
+    {
+        DecodedPicture? picture = _picture;
+        if (_canvas is not { } canvas || picture == null || !ReferenceEquals(canvas.Source, picture.Image)
+            || canvas.Rotation != GeometryOf(edit).Rotation || canvas.Width <= 0 || canvas.Height <= 0)
+            return null;
+        return FittedSize(canvas.Width, canvas.Height);
+    }
+
+    // The picture's bounds in the stage's coordinates from its centre, for an edit: the displayed picture (DisplayedSizeOf) scaled by
+    // the zoom and moved by the pan (the placement of Render). Unbounded while the displayed size is not known.
     private (double Left, double Top, double Right, double Bottom) PictureBounds(ImageEdit edit)
     {
-        double halfWidth = Picture.Width * edit.Zoom / 200;
-        double halfHeight = Picture.Height * edit.Zoom / 200;
+        if (DisplayedSizeOf(edit) is not { } shown)
+            return (double.NegativeInfinity, double.NegativeInfinity, double.PositiveInfinity, double.PositiveInfinity);
+        double halfWidth = shown.Width * edit.Zoom / 200;
+        double halfHeight = shown.Height * edit.Zoom / 200;
         return (edit.PanX - halfWidth, edit.PanY - halfHeight, edit.PanX + halfWidth, edit.PanY + halfHeight);
     }
 
@@ -1257,6 +1324,9 @@ public sealed partial class JobStage : UserControl
         Render();
         RefreshPreview();
         RaiseLayoutChanges(before);
+        DecodedPicture? picture = _picture;
+        if (_wholePending && picture != null)
+            _ = FrameWholePictureAsync(picture);
     }
 
     // Stores the adjustments of the job when the picture is stored in the project (ImageEditPipeline.StoreAdjustmentsAsync).
