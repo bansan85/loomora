@@ -637,8 +637,18 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, NoProjectReason, string.Empty);
             return;
         }
-        if (Chosen is not CompositionParams composition || FrameOf(composition) is not FrameInfo frame ||
-            LayoutOf(composition) is not LayoutInfo layout)
+        // Generate nails stays disabled, with the reason, while no composition is chosen or the chosen one is incomplete (FR-024).
+        if (Chosen is not CompositionParams composition)
+        {
+            ShowCheck(false, "Choose a composition to compute its nails.", string.Empty);
+            return;
+        }
+        if (MissingOf(composition) is string missing)
+        {
+            ShowCheck(false, IncompleteText(missing), string.Empty);
+            return;
+        }
+        if (FrameOf(composition) is not FrameInfo frame || LayoutOf(composition) is not LayoutInfo layout)
         {
             ShowCheck(false, string.Empty, string.Empty);
             return;
