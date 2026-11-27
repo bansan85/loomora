@@ -667,13 +667,13 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, string.Empty, string.Empty);
             return;
         }
-        // The input of the run, built the same way: the box and the outline of the support, its exclusions, and the picture
-        // of the run (PictureOfAsync).
-        PlacementPicture? picture = await PictureOfAsync(parameters);
+        // The input of the run, built the same way: the box and the outline of the support, its exclusions, the offset of the
+        // composition and the picture of the run (PictureOfAsync).
+        PlacementPicture? picture = await PictureOfAsync(composition, parameters);
         if (ticket != _checkTicket || _run != null)
             return;
-        PlacementRequest request = RequestOf(frame, parameters, nailParams,
-                                             JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), picture);
+        string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), composition.Offset);
+        PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture);
         PlacementAnswer answer = PlacementBackend.Validate(Session.EditorHandle, request);
         ShowCheck(answer.Passed, answer.Message, answer.Field);
     }
@@ -700,14 +700,14 @@ public sealed partial class ComputeNailsPage : Page
         return new PlacementRequest(json, width, height, outline, exclusions, picture);
     }
 
-    // The picture of a run: the adjusted picture of the chosen image as 8-bit luminance
-    // (ImageEditPipeline.LuminanceAsync), for the placements that read one (edge, density, mesh). The outline placement
-    // reads none, so it gets none (NULL).
-    private async Task<PlacementPicture?> PictureOfAsync(ComputeNailsParams parameters)
+    // The picture of a run: the picture of the composition as 8-bit luminance (ImageEditPipeline.LuminanceAsync, built by the
+    // shared builder: the geometry and the adjustments of the composition), for the placements that read one (edge, density,
+    // mesh). The outline placement reads none, so it gets none (NULL).
+    private static async Task<PlacementPicture?> PictureOfAsync(CompositionParams composition, ComputeNailsParams parameters)
     {
-        if (parameters.Placement == JobsEntry.PlacementOutline || parameters.Image is not uint image)
+        if (parameters.Placement == JobsEntry.PlacementOutline)
             return null;
-        return await ImageEditPipeline.LuminanceAsync(Session, image);
+        return await ImageEditPipeline.LuminanceAsync(Session, composition);
     }
 
     // Shows an answer of the check: Generate nails enabled or not, its message beside it, and the control named by
@@ -800,8 +800,8 @@ public sealed partial class ComputeNailsPage : Page
                 return;
             ComputeNailsParams parameters = CurrentParameters(composition, layout);
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
-            string json = JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true);
-            PlacementPicture? picture = await PictureOfAsync(parameters);
+            string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), composition.Offset);
+            PlacementPicture? picture = await PictureOfAsync(composition, parameters);
             PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture);
 
             PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, ShowRunProgress, source.Token);
