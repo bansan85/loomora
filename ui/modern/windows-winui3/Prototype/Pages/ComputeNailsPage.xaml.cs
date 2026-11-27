@@ -683,16 +683,18 @@ public sealed partial class ComputeNailsPage : Page
         if (ticket != _checkTicket || _run != null)
             return;
         string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), composition.Offset);
-        PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture);
+        PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture, composition.Offset);
         PlacementAnswer answer = PlacementBackend.Validate(Session.EditorHandle, request);
         ShowCheck(answer.Passed, answer.Message, answer.Field);
     }
 
     // The geometry of a run. Evenly along the outline follows the contour of the shape of the nail layout (its zone), so the
     // nails are on it; the placements that read the picture keep the outline of the support, which the picture is mapped to,
-    // and the backend drops the nails that fall outside the zone.
+    // and the backend drops the nails that fall outside the zone. The backend moves the outline and the exclusions by minus the
+    // composition offset (D7), so the zone, which belongs to the layout and moves with it, is given at its place on the support:
+    // plus the offset.
     private static PlacementRequest RequestOf(FrameInfo frame, ComputeNailsParams parameters, LayoutParams nailParams,
-                                              string json, PlacementPicture? picture)
+                                              string json, PlacementPicture? picture, CompositionPoint offset)
     {
         (double width, double height) = PlacementGeometry.BoxOf(frame);
         double[] outline = frame.Outline;
@@ -702,12 +704,21 @@ public sealed partial class ComputeNailsPage : Page
             SupportStore.Resolve(spec, polyline, out _) is double[] zone && zone.Length >= 6)
         {
             var box = SupportPoints.Bounds(zone);
-            outline = zone;
+            outline = MovedBy(zone, offset);
             width = box.Width;
             height = box.Height;
             exclusions = Array.Empty<double[]>();
         }
         return new PlacementRequest(json, width, height, outline, exclusions, picture);
+    }
+
+    // The flat x, y pairs of a polygon moved by an offset (millimetres).
+    private static double[] MovedBy(double[] polygon, CompositionPoint offset)
+    {
+        var moved = new double[polygon.Length];
+        for (int i = 0; i < polygon.Length; i++)
+            moved[i] = polygon[i] + (i % 2 == 0 ? offset.X : offset.Y);
+        return moved;
     }
 
     // The picture of a run: the picture of the composition as 8-bit luminance (ImageEditPipeline.LuminanceAsync, built by the
@@ -812,7 +823,7 @@ public sealed partial class ComputeNailsPage : Page
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
             string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), composition.Offset);
             PlacementPicture? picture = await PictureOfAsync(composition, parameters);
-            PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture);
+            PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture, composition.Offset);
 
             PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, ShowRunProgress, source.Token);
             if (outcome.Succeeded)
