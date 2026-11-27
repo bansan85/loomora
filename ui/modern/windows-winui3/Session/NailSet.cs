@@ -95,7 +95,7 @@ internal sealed class NailEditRow : IBlockRow
 
 internal sealed unsafe class NailSet : IDisposable
 {
-    private const int ReadStep = 4096;
+    private const int ReadStep = 4096; // the offset reads of the layout and the nail list (not the placement read)
     private const uint HasLabelFlag = 2; // bit 1 of loomora_nail.flags
 
     private readonly object sync = new object();
@@ -202,6 +202,34 @@ internal sealed unsafe class NailSet : IDisposable
                 if (label.Length > 0)
                     set.labels[set.items[i].Id] = label;
             }
+            return set;
+        }
+        catch (OutOfMemoryException)
+        {
+            set?.Dispose();
+            return null;
+        }
+    }
+
+    // The nails placed by a run (loomora_placement_read, spec 005): all of them new, with no label. The handle is not
+    // freed. Called on the worker thread that ran the placement; null when the nails do not fit in memory.
+    internal static NailSet? FromPlacement(nint placement)
+    {
+        long total = Native.PlacementCount(placement);
+        if (total < 0 || total > int.MaxValue)
+            return null;
+        NailSet? set = null;
+        try
+        {
+            set = new NailSet((int)total);
+            // loomora_placement_read copies every nail in one call and refuses a buffer smaller than the count
+            // (LOOMORA_ERR_CAPACITY), so the whole set is read at once.
+            if (total > 0 && Native.PlacementRead(placement, set.items, (nuint)total) != total)
+            {
+                set.Dispose();
+                return null;
+            }
+            set.count = (int)total;
             return set;
         }
         catch (OutOfMemoryException)

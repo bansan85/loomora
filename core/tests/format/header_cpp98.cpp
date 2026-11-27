@@ -7,6 +7,8 @@
 #include "loomora_image.h"
 #include "loomora_export.h"
 #include "loomora_workshop.h"
+// The spec 005 header is not included by loomora.h: it is included here, after loomora.h, as C++98.
+#include "loomora_placement.h"
 // The spec 006 header is included by loomora.h as well; including it again proves its guard
 #include "loomora_path.h"
 
@@ -80,5 +82,20 @@ extern "C" int loomora_header_cpp98_check(void) {
     // The machine files (spec 004, T075): declared and callable as C++98; a NULL project is LOOMORA_ERR_INVALID.
     if (loomora_export_machine(0, 0, LOOMORA_MACHINE_GCODE, "{}", sink, 0, progress) != LOOMORA_ERR_INVALID)
         return 19;
+    // The placement block (spec 005): the seven functions are declared and callable as C++98; a NULL editor or
+    // handle is LOOMORA_ERR_INVALID.
+    if (loomora_placement_check(0, 0, 0, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 20;
+    if (loomora_placement_run(0, 0, 0, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 21;
+    if (loomora_placement_count(0) != LOOMORA_ERR_INVALID)
+        return 22;
+    if (loomora_placement_read(0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 23;
+    if (loomora_placement_report(0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 24;
+    if (loomora_placement_validate(0, 0, 0, 0, 0, 0) != LOOMORA_ERR_INVALID)
+        return 25;
+    loomora_placement_free(0);
     return loomora_abi_version() == 1u ? 0 : 4;
 }

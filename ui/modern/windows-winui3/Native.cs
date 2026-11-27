@@ -495,6 +495,69 @@ internal static unsafe partial class Native
     internal static partial long JobsValidate([MarshalAs(UnmanagedType.LPUTF8Str)] string json, nint editor,
                                               byte* buffer, nuint capacity, out nint report);
 
+    // The nail placement check (loomora_placement.h, spec 005): 0 when every rule of the parameters holds, otherwise
+    // the code, with the JSON name of the refused member in field and the English reason in message (both NUL-terminated).
+    [LibraryImport(Library, EntryPoint = "loomora_placement_check")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PlacementCheck(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string paramsJson,
+                                               int hasPicture, byte* field, nuint fieldCap, byte* message, nuint messageCap);
+
+    // The whole check of a run's input (loomora_placement.h, spec 005): the rules of loomora_placement_check, then the
+    // outline, the exclusions and the raster of the input, as loomora_placement_run refuses them. It enables Generate
+    // nails. 0 when every rule holds, otherwise the code, with the JSON name of the refused member in field and the English
+    // reason in message (both NUL-terminated).
+    [LibraryImport(Library, EntryPoint = "loomora_placement_validate")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PlacementValidate(nint editor, LoomoraPlacementInput* input, byte* field, nuint fieldCap,
+                                                  byte* message, nuint messageCap);
+
+    // loomora_point (loomora_placement.h): millimetres, frame convention.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraPoint
+    {
+        internal double X, Y;
+    }
+
+    // loomora_placement_input (loomora_placement.h): the caller keeps every array alive during the call.
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LoomoraPlacementInput
+    {
+        internal byte* ParamsJson;
+        internal double WidthMm, HeightMm;
+        internal LoomoraPoint* Outline;
+        internal nuint OutlineCount;
+        internal LoomoraPoint* Exclusions;
+        internal nuint* ExclusionCounts;
+        internal nuint ExclusionTotal;
+        internal byte* Gray;
+        internal uint GrayWidth, GrayHeight;
+    }
+
+    // Runs the placement (contracts/c-api-placement.md, Run). Blocking: call it on a worker thread. On success the handle
+    // is returned in handle and must be freed with PlacementFree; on a refusal field names the refused member.
+    [LibraryImport(Library, EntryPoint = "loomora_placement_run")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int PlacementRun(nint editor, LoomoraPlacementInput* input, nint progress, nint user,
+                                             out nint handle, byte* field, nuint fieldCap);
+
+    // The placed nails and the report of a run: the count, then the records, then the JSON report (a NULL buffer
+    // with capacity 0 measures the report).
+    [LibraryImport(Library, EntryPoint = "loomora_placement_count")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PlacementCount(nint placement);
+
+    [LibraryImport(Library, EntryPoint = "loomora_placement_read")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PlacementRead(nint placement, LoomoraNail* buffer, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_placement_report")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PlacementReport(nint placement, byte* buffer, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_placement_free")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial void PlacementFree(nint placement);
+
     // ---- Nail table import and validation (loomora_nails.h, spec 004) ---------------------------
     internal const int NailsCsv = 1;
     internal const int NailsTsv = 2;
