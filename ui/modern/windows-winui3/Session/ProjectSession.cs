@@ -300,6 +300,7 @@ internal sealed partial class ProjectSession : IDisposable
             State = SessionState.Open;
             Adopt(outcome.Snapshot.Items);
             RecordRecent(path, Title);
+            RecentThumbnails.Write(path, FirstImageThumbnail());
             SessionResult opened = SessionResult.Ok(outcome.Issues);
             Report(false, path, opened, new[]
             {
@@ -599,6 +600,7 @@ internal sealed partial class ProjectSession : IDisposable
             if (saveAs)
                 RecordRecent(target, Title);
             RefreshItems();
+            RecentThumbnails.Write(target, FirstImageThumbnail());
             return SessionResult.Ok(issues);
         }
         finally

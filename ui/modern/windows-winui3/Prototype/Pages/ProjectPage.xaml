@@ -43,13 +43,16 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Recent project (RecentEntry): a 48 px thumbnail of its drawing (a placeholder, since no picture file is read in this prototype), its title and its path. -->
+        <!-- Recent project (RecentRow): a 48 px thumbnail (its first image, the placeholder when it has none) and its title; its path is the tooltip. -->
         <DataTemplate x:Key="RecentItemTemplate">
             <!-- The row shows the title; the path of the file is its tooltip, so a row is one text. -->
             <StackPanel Orientation="Horizontal" Spacing="12" ToolTipService.ToolTip="{Binding Path}">
                 <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                    <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Grid>
+                        <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                    </Grid>
                 </Border>
                 <StackPanel VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
