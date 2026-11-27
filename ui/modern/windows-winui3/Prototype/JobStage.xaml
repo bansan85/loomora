@@ -36,7 +36,8 @@
         <local:StageCanvas x:Name="Stage" Background="{ThemeResource LayerFillColorDefaultBrush}"
                 SizeChanged="Stage_SizeChanged"
                 PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
-                PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost">
+                PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost"
+                PointerWheelChanged="Stage_PointerWheelChanged">
             <!-- The board (LayoutMode only): the support's shape filled with its colour, or the neutral board. Under the picture. -->
             <Path x:Name="BoardPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Board" />
 
