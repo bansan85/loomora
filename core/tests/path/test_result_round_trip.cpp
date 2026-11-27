@@ -13,6 +13,8 @@
 // segment record per nail visit), not of an implementation. Fails until T053.
 #include <catch2/catch.hpp>
 
+#include <rapidjson/document.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -24,6 +26,22 @@
 #include "fixtures/reference_project.hpp"
 
 namespace {
+
+// The settings entry of a project holds the same object as the job's settings, compacted by the writer: the bytes can
+// differ (a whole double is written without its ".0") while the values are equal, so the objects are compared.
+bool settings_equal(const loomora_project *p, const std::string &entry, const std::string &expected) {
+    const int64_t n = loomora_project_entry_size(p, entry.c_str());
+    if (n <= 0)
+        return false;
+    std::vector<uint8_t> bytes(static_cast<std::size_t>(n));
+    if (loomora_project_read_entry(p, entry.c_str(), 0, &bytes[0], bytes.size()) != n)
+        return false;
+    rapidjson::Document stored;
+    rapidjson::Document want;
+    stored.Parse(std::string(bytes.begin(), bytes.end()).c_str());
+    want.Parse(expected.c_str());
+    return !stored.HasParseError() && !want.HasParseError() && stored == want;
+}
 
 const std::uint32_t kTargetSide = 512;
 const std::uint64_t kAvailableBytes = 1024ull * 1024ull * 1024ull; // the standard level fits (D9)
@@ -142,5 +160,36 @@ TEST_CASE("a computed result is saved, reopened and reads back the same steps", 
         CHECK(back[i].level == steps[i].level);
     }
     CHECK(back[0].type == 1); // start record first (D10)
+
+    // The settings of the result are kept in the full profile (D14, FR-016): the entry holds the settings object of
+    // the job, copied at add_result (later edits of the compute parameters do not change it).
+    const std::string settings_entry = "results/" + std::to_string(result_id) + "/settings.json";
+    const std::string settings_text(&settings[0], static_cast<std::size_t>(size));
+    const int64_t kept_size = loomora_project_entry_size(project, settings_entry.c_str());
+    CHECK(settings_equal(project, settings_entry, settings_text));
+
+    // A full export keeps the settings. A light export drops them (FR-016, the writer rule of spec 002) and keeps the
+    // steps readable.
+    const std::string full_path = dir.file("full.loomora");
+    const std::string light_path = dir.file("light.loomora");
+    REQUIRE(loomora_project_export_path(project, full_path.c_str(), LOOMORA_PROFILE_FULL, nullptr, 0, created_at, 0,
+                                        nullptr, nullptr, &report) == 0);
+    loomora_report_free(report);
+    REQUIRE(loomora_project_export_path(project, light_path.c_str(), LOOMORA_PROFILE_LIGHT, nullptr, 0, created_at,
+                                        0, nullptr, nullptr, &report) == 0);
+    loomora_report_free(report);
     loomora_project_close(project);
+
+    loomora_project *full = nullptr;
+    REQUIRE(loomora_project_open_path(full_path.c_str(), nullptr, nullptr, &full, &report) == 0);
+    loomora_report_free(report);
+    CHECK(settings_equal(full, settings_entry, settings_text));
+    loomora_project_close(full);
+
+    loomora_project *light = nullptr;
+    REQUIRE(loomora_project_open_path(light_path.c_str(), nullptr, nullptr, &light, &report) == 0);
+    loomora_report_free(report);
+    CHECK(loomora_project_entry_size(light, settings_entry.c_str()) < 0); // absent
+    REQUIRE(loomora_result_step_count(light, result_id) == count);
+    loomora_project_close(light);
 }

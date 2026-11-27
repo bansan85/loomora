@@ -261,3 +261,16 @@ TEST_CASE("path request: start_nail is a nail id or null", "[path]") {
         REQUIRE(r.start_nail == 7);
     }
 }
+
+// A fuzzer find (T077): a text cut in the middle of its JSON was refused by a throw made inside a catch handler, which
+// crashed the clang AddressSanitizer build on Windows. The bytes are the 140-byte crash input, unterminated.
+TEST_CASE("path request: a truncated JSON text is refused without a crash", "[path]") {
+    SECTION("the crash input of the fuzzer: an unterminated text") {
+        refused("{\"frame\":1,\"layout\":2,\"image\":3,\"spools\":[4],\"mode\":\"photo\",\"algorithm\":\"greedyential\","
+                "\"engine\":\"auto\",\"line_count\":200,\"max_length_m\":300,\"",
+                "request");
+    }
+    SECTION("a member of the wrong type is refused without a crash") {
+        refused("{\"frame\":\"1\",\"layout\":2,\"image\":3,\"spools\":[4]}", "frame");
+    }
+}

@@ -67,9 +67,10 @@ public:
                                std::uint64_t available_bytes, std::unique_ptr<Job> *out, char *msg, std::size_t cap);
     ~Job();
 
-    // Prepares the admissibility table (no callback), then runs at most max_lines lines, calling cb after each new
-    // line with (lines drawn, line limit). Returns 0; LOOMORA_ERR_CANCELLED when cb returns non-zero (the lines drawn
-    // stay and the job is stopped). A finished or stopped job, or max_lines 0, changes nothing and returns 0.
+    // Prepares the admissibility table in chunks, calling cb after each chunk with (0, line limit), then runs at most
+    // max_lines lines, calling cb after each new line with (lines drawn, line limit). Returns 0;
+    // LOOMORA_ERR_CANCELLED when cb returns non-zero, during the preparation or the run (the lines drawn stay and the
+    // job is stopped). A finished or stopped job, or max_lines 0, changes nothing and returns 0.
     std::int32_t advance(std::uint32_t max_lines, JobCallback cb, void *user);
 
     JobProgress progress() const;
