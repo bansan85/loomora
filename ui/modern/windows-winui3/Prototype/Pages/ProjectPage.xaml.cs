@@ -48,7 +48,14 @@ public sealed partial class ProjectPage : Page
         InitializeComponent();
         Session.RecentProjects.Changed += RecentProjects_Changed;
         RefreshRecents();
-        ProjectState.Changed += ProjectState_Changed;
+        // The page is cached by its frame: it listens to the project state only while it is shown.
+        Loaded += (sender, e) =>
+        {
+            ProjectState.Changed -= ProjectState_Changed;
+            ProjectState.Changed += ProjectState_Changed;
+            RefreshProjectState();
+        };
+        Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
         Session.ReportChanged += Session_ReportChanged;
         ResultRowSource.MenuClosed += ResultMenu_Closed;
         RefreshProjectState();
