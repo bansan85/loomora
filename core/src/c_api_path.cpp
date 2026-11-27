@@ -213,15 +213,41 @@ int32_t no_progress(void *user, uint64_t done, uint64_t total) {
     return 0;
 }
 
-// The canvas bytes of the request at one resolution level (contracts/c-api-path.md, Estimate): the frame box and the
-// string diameter (the request's, else the spool's) give the canvas size (canvas_size, research D9), the layout gives
-// the nail count, and Job::estimate_bytes gives the bytes. Unknown items are LOOMORA_ERR_NOT_FOUND, a frame that is not
-// 2D or a string diameter too small is LOOMORA_ERR_INVALID_ITEM.
-int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq, int32_t level) {
-    const loomora::format::FrameRecord *frame = reader.frame(rq.frame);
-    const loomora::format::LayoutRecord *layout = reader.layout(rq.layout);
+// The frame and the layout of the job of `rq`: the request's, or the composition's (research D8). A
+// composition is read by check_project with the stored picture size. Returns 0 or the refusal code.
+int32_t picture_ids_of(const loomora::format::ProjectReader &reader,
+                       const loomora::path::Request &rq, std::uint32_t *frame_id,
+                       std::uint32_t *layout_id) {
+    *frame_id = rq.frame;
+    *layout_id = rq.layout;
+    if (!rq.has_composition)
+        return 0;
+    loomora::path::Checked checked;
+    char msg[512];
+    msg[0] = '\0';
+    const int32_t rc = loomora::path::check_project(reader, rq, 0, 0, &checked, msg, sizeof msg);
+    if (rc != 0)
+        return rc;
+    *frame_id = checked.frame;
+    *layout_id = checked.layout;
+    return 0;
+}
+
+// The canvas bytes of the request at one resolution level (contracts/c-api-path.md, Estimate): the
+// frame box and the string diameter (the request's, else the spool's) give the canvas size
+// (canvas_size, research D9), the layout gives the nail count, and Job::estimate_bytes gives the
+// bytes. The frame and the layout are the ids of the job (picture_ids_of). Unknown items are
+// LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is
+// LOOMORA_ERR_INVALID_ITEM.
+int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
+                        const loomora::path::Request &rq, std::uint32_t frame_id,
+                        std::uint32_t layout_id, int32_t level) {
+    const loomora::format::FrameRecord *frame = reader.frame(frame_id);
+    const loomora::format::LayoutRecord *layout = reader.layout(layout_id);
     const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
-    if (frame == nullptr || layout == nullptr || spool == nullptr || layout->layout.frame != rq.frame)
+    if (frame == nullptr || layout == nullptr || spool == nullptr)
+        return LOOMORA_ERR_NOT_FOUND;
+    if (layout->layout.frame != frame_id)
         return LOOMORA_ERR_NOT_FOUND;
     if (frame->frame.kind != loomora::format::model::kFrame2D)
         return LOOMORA_ERR_INVALID_ITEM;
@@ -230,7 +256,7 @@ int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader, const loom
     if (e_um < 1)
         return LOOMORA_ERR_INVALID_ITEM;
     loomora::format::model::NailTable nails;
-    reader.load_nails(rq.layout, nails);
+    reader.load_nails(layout_id, nails);
     const loomora::path::CanvasSize size =
         loomora::path::canvas_size(loomora::path::mm_to_um(frame->frame.width_mm),
                                    loomora::path::mm_to_um(frame->frame.height_mm), e_um,
@@ -255,7 +281,12 @@ int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_
             loomora::path::parse_request(request_json, std::strlen(request_json), &rq, msg, sizeof msg);
         if (parsed != 0)
             return parsed;
-        return canvas_bytes_of(*p->reader, rq, level);
+        std::uint32_t frame_id = 0;
+        std::uint32_t layout_id = 0;
+        const int32_t ids_rc = picture_ids_of(*p->reader, rq, &frame_id, &layout_id);
+        if (ids_rc != 0)
+            return ids_rc;
+        return canvas_bytes_of(*p->reader, rq, frame_id, layout_id, level);
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }
@@ -276,7 +307,7 @@ int32_t loomora_path_validate(const loomora_project *p, const char *request_json
         const int32_t checked_rc = loomora::path::check_project(*p->reader, rq, 0, 0, &checked, msg, cap);
         if (checked_rc != 0)
             return checked_rc;
-        const int64_t need = canvas_bytes_of(*p->reader, rq, 2);
+        const int64_t need = canvas_bytes_of(*p->reader, rq, checked.frame, checked.layout, 2);
         if (need < 0)
             return static_cast<int32_t>(need);
         return static_cast<uint64_t>(need) > available_bytes ? LOOMORA_ERR_NO_MEMORY : 0;
@@ -310,19 +341,25 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         if (parsed != 0)
             return parsed;
 
-        const loomora::format::FrameRecord *frame = reader.frame(rq.frame);
+        // The picture of the job as the checks give it (check.hpp): the request's ids, or the
+        // composition's with its offset (research D8). The preview uses the same nails as the job.
+        loomora::path::Checked checked;
+        const int32_t checked_rc =
+            loomora::path::check_project(reader, rq, target_w, target_h, &checked, msg, sizeof msg);
+        if (checked_rc != 0)
+            return checked_rc;
+        const loomora::format::FrameRecord *frame = reader.frame(checked.frame);
         const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
         if (frame == nullptr || spool == nullptr)
             return LOOMORA_ERR_NOT_FOUND;
-        loomora::format::model::NailTable table;
-        reader.load_nails(rq.layout, table);
+        const loomora::format::model::NailTable &table = checked.nails;
         if (table.size() == 0)
             return LOOMORA_ERR_NOT_FOUND;
 
         std::unique_ptr<loomora_path_job> h(new loomora_path_job);
         h->job = std::move(created);
         h->request = rq;
-        h->start_nail = rq.has_start_nail ? rq.start_nail : table.id[0];
+        h->start_nail = table.id[checked.start];
         h->frame_half_width_mm = frame->frame.width_mm / 2.0;
         h->frame_half_height_mm = frame->frame.height_mm / 2.0;
         h->transparency = rq.has_transparency ? rq.transparency : spool->spool.opacity;
