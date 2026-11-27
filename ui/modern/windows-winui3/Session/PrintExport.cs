@@ -1,5 +1,5 @@
 // The nail template and the nail files of the Nail positioning page (spec 004, T081). The nails are read from the
-// saved file (the reader) of the layout of a result on a 2D support: a file made from a project with unsaved changes
+// saved file (the reader) of the layout chosen on the page, or else of the layout of a result on a 2D support: a file made from a project with unsaved changes
 // would leave the changes out, so the same rule as the project export applies (Session/ProjectCommands.cs).
 // The backend makes the bytes (loomora_export_pdf_template, loomora_nails_export); this file calls it on a worker
 // thread, with progress and Cancel through the session operation (ProjectSession.BeginOperation), and writes the
@@ -31,9 +31,10 @@ internal enum NailFileFormat
 // millimetres (the backend refuses a NaN or an out-of-range value). The scale is 100 %: the page has no scale control.
 internal sealed record TemplateSettings(bool A3Paper, double OverlapMm, double MarginMm);
 
-// The layout whose nails a template or a nail file is made from: the layout of a result on a 2D support, with the
-// bounding box of its frame in millimetres (the template is centred on it).
-internal sealed record NailSource(uint Result, uint Layout, double WidthMm, double HeightMm);
+// The layout whose nails a template or a nail file is made from: the layout of a result on a 2D support, or the layout
+// chosen on the page (Result is null then), with the bounding box of its frame in millimetres (the template is centred
+// on it).
+internal sealed record NailSource(uint? Result, uint Layout, double WidthMm, double HeightMm);
 
 // The reads of the Nail positioning page and the reason why its exports are not offered.
 internal static class NailExports
@@ -62,6 +63,23 @@ internal static class NailExports
             return new NailSource(result, layout.Id, frame.WidthMm, frame.HeightMm);
         }
         return null;
+    }
+
+    // The layout the page chose (its list of 2D layouts), with the bounding box of its frame, as FirstTwoDimensional gives
+    // it for a result. Null when the layout is not in the project, is on a 3D support (never exported, research D17), or
+    // there is no saved file.
+    public static NailSource? ForLayout(ProjectSession session, uint layoutId)
+    {
+        nint reader = session.ReaderHandle;
+        if (!session.HasProject || reader == 0)
+            return null;
+        var store = new LayoutStore(session);
+        IReadOnlyList<FrameInfo> frames = store.Frames();
+        LayoutInfo? layout = store.Layouts(frames).FirstOrDefault(candidate => candidate.Id == layoutId);
+        if (layout == null || layout.Is3D)
+            return null;
+        FrameInfo? frame = frames.Find(layout.Frame);
+        return frame == null ? null : new NailSource(null, layout.Id, frame.WidthMm, frame.HeightMm);
     }
 
     // Why the nail template and the nail files cannot be exported now; null when they can.

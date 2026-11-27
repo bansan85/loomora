@@ -23,6 +23,15 @@
                                Style="{StaticResource Lead}" />
                 </StackPanel>
 
+                <!-- The nail layout the template and the nail files are made from: the layouts of the project, as the Nail layouts
+                     page lists them (2D supports only). With none chosen, the layout of the first result is used. -->
+                <ComboBox x:Name="LayoutBox" Header="Nail layout" MinWidth="240" MaxWidth="480" HorizontalAlignment="Stretch"
+                          DisplayMemberPath="Name" PlaceholderText="Layout of the first result"
+                          SelectionChanged="LayoutBox_SelectionChanged"
+                          AutomationProperties.Name="Nail layout"
+                          AutomationProperties.HelpText="The nail layout the nail template and the nail files are made from. Without one chosen, the layout of the first result is used."
+                          AutomationProperties.AutomationId="nails-positioning-layout-combo" />
+
                 <StackPanel Spacing="8">
                     <Button Style="{StaticResource Row}" Tag="window" Click="OpenTemplate_Click"
                             AutomationProperties.Name="Nail template"

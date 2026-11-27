@@ -253,6 +253,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | ComboBox `EdgeDetectorBox` | `nails.edge-detector-combo` | ComboBox | Edge detector |
 | NumberBox `LowThresholdBox` | `nails.low-threshold-number` | Spinner/Edit | Low threshold |
 | NumberBox `HighThresholdBox` | `nails.high-threshold-number` | Spinner/Edit | High threshold |
+| TextBlock `SobelReasonText` | `nails.sobel-threshold-reason` | Text | Why the thresholds are disabled: "Low and high thresholds apply to Canny only; Sobel keeps their values." (shown for Sobel with the edge placement only) |
 | ComboBox `DensityMethodBox` | `nails.density-method-combo` | ComboBox | Density method |
 | NumberBox `DensityBox` | `nails.density-number` | Spinner/Edit | Density (%) |
 | ComboBox `MeshBox` | `nails.mesh-combo` | ComboBox | Mesh |
@@ -263,6 +264,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | Slider `NailCountSlider` | `nails.nail-count-slider` | Slider | Number of nails (slider) |
 | NumberBox `NailCountBox` | `nails.nail-count-number` | Spinner/Edit | Number of nails |
 | TextBox `ComputedNailsBox` | `nails.computed-nails-box` | Edit | Computed nails |
+| TextBlock `SeedText`, shows "Seed: " and the 16 hex digits of the seed of compute_nails (collapsed without a project) | `nails.seed-text` | Text | the text itself |
 | TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails." | `nails.not-saved-text` | Text | What is saved |
 | Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (enabled when `loomora_placement_validate` returns 0; disabled otherwise, with its message in `nails.generate-reason-text`) |
 | TextBlock `GenerateReasonText` | `nails.generate-reason-text` | Text | Why Generate nails is disabled (the message of the check, beside the button) |
@@ -405,6 +407,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/PositioningPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| ComboBox "Nail layout" | `nails-positioning-layout-combo` | ComboBox | Nail layout (the layout of the first result when none is chosen) |
 | Button "Nail template" | `positioning.nail-template-button` | Button | Nail template |
 | Button "Nail files" | `positioning.nail-files-button` | Button | Nail files |
 | Button "Augmented reality" | `positioning.augmented-reality-button` | Button | Augmented reality |

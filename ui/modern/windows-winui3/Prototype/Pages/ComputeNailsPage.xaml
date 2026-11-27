@@ -131,6 +131,11 @@
                                AutomationProperties.HelpText="Upper limit of the edge gradient (0 to 255)."
                                AutomationProperties.AutomationId="nails.high-threshold-number" />
                 </Grid>
+                <!-- Shown for Sobel only: the two thresholds are disabled and keep their values (contracts/ui-generate-nails.md). -->
+                <TextBlock x:Name="SobelReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="480"
+                           HorizontalAlignment="Left" Visibility="Collapsed"
+                           Text="Low and high thresholds apply to Canny only; Sobel keeps their values."
+                           AutomationProperties.AutomationId="nails.sobel-threshold-reason" />
             </StackPanel>
 
             <StackPanel x:Name="DensityPanel" Spacing="20" Visibility="Collapsed">
@@ -212,6 +217,10 @@
                          AutomationProperties.HelpText="The name of the nails this computation creates, for the nail layout chosen above."
                          AutomationProperties.AutomationId="nails.computed-nails-box" />
             </StackPanel>
+
+            <!-- The seed of compute_nails (FR-013): the value the first save writes to compute.json, shown as it is stored (ShowSeed). -->
+            <TextBlock x:Name="SeedText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                       AutomationProperties.AutomationId="nails.seed-text" />
 
             <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
                        Text="Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails."
