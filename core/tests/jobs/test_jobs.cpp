@@ -1624,3 +1624,38 @@ TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][compo
     d.refuse_at(replaced(base, "\"invert_mode\":\"auto\"", "\"invert_mode\":\"none\""),
                 "compositions.1.adjustments.invert_mode");
 }
+
+TEST_CASE("compositions: a job member pointing to a missing composition is pruned with a warning",
+          "[jobs][composition]") {
+    Doc d;
+    // The document has no composition, so compute_path and compute_nails name the composition 4, which does not exist
+    // (decision C): the member is removed with one warning, and the job is kept as a validated project.
+    const Validated kept = validate(d.e, d.valid());
+    REQUIRE(kept.status >= 0);
+    CHECK(kept.errors == 0);
+    CHECK(kept.warnings == 0);
+    // compute_path.composition alone: the member is removed, the job stays.
+    const Validated path = validate(d.e, add_to_path(d.valid(), "\"composition\":4"));
+    REQUIRE(path.status >= 0);
+    CHECK(path.errors == 0);
+    CHECK(path.warnings == 1);
+    CHECK(path.mentions("compute_path.composition: no composition 4, pruned"));
+    CHECK(path.json == kept.json);
+    // compute_nails.composition alone: the same, the compute_nails object stays.
+    const std::string nails_text =
+        replaced(d.valid(), "\"placement\":\"edge\"", "\"placement\":\"edge\",\"composition\":4");
+    const Validated nails = validate(d.e, nails_text);
+    REQUIRE(nails.status >= 0);
+    CHECK(nails.errors == 0);
+    CHECK(nails.warnings == 1);
+    CHECK(nails.mentions("compute_nails.composition: no composition 4, pruned"));
+    CHECK(nails.json == kept.json);
+    // Both: two warnings, the same text once pruned.
+    const Validated both = validate(d.e, add_to_path(nails_text, "\"composition\":4"));
+    REQUIRE(both.status >= 0);
+    CHECK(both.errors == 0);
+    CHECK(both.warnings == 2);
+    CHECK(both.mentions("compute_path.composition: no composition 4, pruned"));
+    CHECK(both.mentions("compute_nails.composition: no composition 4, pruned"));
+    CHECK(both.json == kept.json);
+}

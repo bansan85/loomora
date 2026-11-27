@@ -324,20 +324,13 @@ void check_adjustments(const Value &adj, const std::string &path) {
         token_in(*v, join(path, "mode"), kColourModes);
 }
 
-// compute_nails.composition and compute_path.composition: a composition of the document (ADR 0035). It is refused when
-// no composition has that id, the same way as a reference of a composition.
-void check_composition_ref(const Value &v, const std::string &path, const std::set<std::uint32_t> &compositions) {
-    const std::int64_t id = integer_in(v, path, 0, kMaxId);
-    if (compositions.count(static_cast<std::uint32_t>(id)) == 0)
-        refuse("jobs.value", path, "composition " + format::json::dec(static_cast<std::uint64_t>(id)) + " does not exist");
-}
-
 // Checks compute_path (ADR 0025 as amended by ADR 0026 and ADR 0028). `mode` is the drawing mode (photo or vector) and
 // `algorithm` the computation algorithm. `nail_count` is no longer stored: an old file that holds it keeps it as an
 // unknown member, which is never read. `start_nail` is a nail id or null; it names a nail of the layout chosen on the
 // page, so it is not checked here against the project and never pruned (the computation checks it when it starts).
 // The members of ADR 0028 are checked when present; the ones an old file lacks are supplied by complete_compute_path.
-void check_compute_path(const Value &p, const std::string &path, const std::set<std::uint32_t> &compositions) {
+// The composition (ADR 0035) is an id here; validate prunes it when no composition has that id.
+void check_compute_path(const Value &p, const std::string &path) {
     object_at(p, path);
     token_in(required(p, "mode", path), join(path, "mode"), kPathModes);
     token_in(required(p, "algorithm", path), join(path, "algorithm"), kAlgorithms);
@@ -374,7 +367,7 @@ void check_compute_path(const Value &p, const std::string &path, const std::set<
     if (const Value *name = find(p, "result_name"))
         text_in(*name, join(path, "result_name"), 256);
     if (const Value *composition = find(p, "composition"))
-        check_composition_ref(*composition, join(path, "composition"), compositions);
+        integer_in(*composition, join(path, "composition"), 0, kMaxId);
 }
 
 // A seed: exactly 16 lowercase hexadecimal digits (ADR 0033, point 1).
@@ -578,8 +571,9 @@ void check_compositions(const Value &list, const ItemIds &items, std::set<std::u
 
 // Checks compute_nails: the ids, the count and the seed, the placement, the picture and the object the placement needs,
 // the targets and the computed name (ADR 0025, 0026, 0028 and 0033). The members an old file lacks are supplied by
-// complete_compute_nails, except count and seed, which are never supplied (ADR 0033, point 6).
-void check_compute_nails(const Value &n, const std::string &path, const std::set<std::uint32_t> &compositions) {
+// complete_compute_nails, except count and seed, which are never supplied (ADR 0033, point 6). The composition
+// (ADR 0035) is an id here; validate prunes it when no composition has that id.
+void check_compute_nails(const Value &n, const std::string &path) {
     object_at(n, path);
     integer_in(required(n, kItemIds[0].name, path), join(path, kItemIds[0].name), 0, kMaxId);
     integer_in(required(n, kItemIds[1].name, path), join(path, kItemIds[1].name), 0, kMaxId);
@@ -620,7 +614,7 @@ void check_compute_nails(const Value &n, const std::string &path, const std::set
     if (const Value *name = find(n, "computed_name"))
         text_in(*name, join(path, "computed_name"), 256);
     if (const Value *composition = find(n, "composition"))
-        check_composition_ref(*composition, join(path, "composition"), compositions);
+        integer_in(*composition, join(path, "composition"), 0, kMaxId);
 }
 
 void warn(Report &warnings, const std::string &path, const char *what, format::ItemKind kind, std::uint32_t id) {
@@ -665,6 +659,22 @@ void prune_spools(Value &spools, const std::set<std::uint32_t> &ids, Report &war
             ++it;
         }
         ++index;
+    }
+}
+
+// Removes the member composition of the object `name` of `doc` (compute_nails or compute_path) when no composition
+// of `ids` has that id, with one warning (ADR 0035; decision C of spec 007). The object stays without its composition.
+void prune_composition(Value &doc, const char *name, const std::set<std::uint32_t> &ids, Report &warnings) {
+    Value::MemberIterator job = doc.FindMember(name);
+    if (job == doc.MemberEnd())
+        return;
+    Value::MemberIterator m = job->value.FindMember("composition");
+    if (m == job->value.MemberEnd())
+        return;
+    const std::uint32_t id = static_cast<std::uint32_t>(m->value.GetInt64());
+    if (ids.count(id) == 0) {
+        warn(warnings, join(name, "composition"), "composition", format::kItemNone, id);
+        erase_member(job->value, "composition");
     }
 }
 
@@ -838,9 +848,9 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
                 refuse("jobs.value", "next_composition_id", "must be greater than every composition id");
 
     if (const Value *nails = find(doc, "compute_nails"))
-        check_compute_nails(*nails, "compute_nails", composition_ids);
+        check_compute_nails(*nails, "compute_nails");
     if (const Value *path = find(doc, "compute_path"))
-        check_compute_path(*path, "compute_path", composition_ids);
+        check_compute_path(*path, "compute_path");
 
     // 2. The members an entry saved before ADR 0028 lacks get the defaults of the page (ADR 0028, point 4). Nothing
     // here can refuse: every check above has passed.
@@ -909,6 +919,9 @@ std::string validate(const char *json, std::size_t len, const ItemIds &items, Re
         if (dangling)
             erase_member(doc, "compute_nails");
     }
+    // A composition of compute_path or compute_nails that names no composition loses that member only (ADR 0035).
+    prune_composition(doc, "compute_path", composition_ids, warnings);
+    prune_composition(doc, "compute_nails", composition_ids, warnings);
 
     std::string out;
     format::json::JsonWriter writer(out);

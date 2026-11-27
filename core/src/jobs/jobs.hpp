@@ -44,16 +44,19 @@ struct ItemIds {
 // returned is complete.
 // The entries that name an id absent from `items` are removed, one warning of code "jobs.pruned" added to
 // `warnings` for each such id: a layouts or images entry, a compute_nails object, a frame, layout or image member
-// of compute_path, and an entry of the spools array of compute_path (the others keep their order). The pruning is
-// done here, when the caller validates, not on save; compute_path.start_nail is never pruned (ADR 0028, point 3).
+// of compute_path, an entry of the spools array of compute_path (the others keep their order), and the composition
+// member of compute_nails or compute_path when no composition has its id (that member only, ADR 0035, decision C of
+// spec 007). The pruning is done here, when the caller validates, not on save; compute_path.start_nail is never pruned
+// (ADR 0028, point 3).
 // A composition is never pruned (ADR 0035): one that names a missing item is kept, with one warning of code
 // "jobs.composition_incomplete" for the first missing item. The rotation of a composition is normalised to [0, 360).
 // Nothing else is clamped or repaired: anything else
 // wrong (syntax, a number that is not finite, a type, a range, a token outside its closed list, a missing
 // member of a present object, an object that does not match its placement, pattern or algorithm, a reference of
-// a composition to an item of another kind, a duplicate composition name, a composition id that compute_nails or
-// compute_path names and that does not exist) throws FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue (code
-// "jobs.*", entry kEntryName) has a message that starts with the field name, such as "compute_path.resolution".
+// a composition to an item of another kind, a duplicate composition name) throws
+// FormatError(LOOMORA_ERR_INVALID_ITEM) whose issue (code "jobs.*", entry kEntryName) has a message that starts with
+// the field name, such as "compute_path.resolution". A number that is not finite is refused by the JSON reader before
+// any field is read: its message names no field.
 std::string validate(const char *json, std::size_t len, const ItemIds &items, format::Report &warnings);
 
 // The next_composition_id of the text `json`, 0 when it has none or is not a well-formed JSON object (spec 007).
