@@ -278,12 +278,35 @@ public sealed partial class JobStage : UserControl
     {
         _support = support;
         _input = input;
-        _edit = _layoutMode ? Squared(start) : start;
+        _edit = StartEdit(start);
         LoadControls(_edit);
         Render();
         if (input != null)
             LoadPicture(input);
     }
+
+    // The edit a choice starts with: on the Composition tab a new composition has the whole picture (see WholePicture), the
+    // Compute path keeps the edit it is given.
+    private ImageEdit StartEdit(ImageEdit start) => _layoutMode ? WholePicture(start) : start;
+
+    // The whole picture as the crop: the frame is the whole box of the picture (CropX 0, CropY 0, CropWidth 1, CropHeight 1 as
+    // the composition stores it), at zoom 100 %, with no turn and no mirror, a rectangular fit centred on the subject. The
+    // adjustments are those of start.
+    private ImageEdit WholePicture(ImageEdit start) => start with
+    {
+        Rotation = 0,
+        FlipHorizontal = false,
+        FlipVertical = false,
+        Zoom = 100,
+        PanX = 0,
+        PanY = 0,
+        FrameLeft = -Picture.Width / 2,
+        FrameTop = -Picture.Height / 2,
+        FrameWidth = Picture.Width,
+        FrameHeight = Picture.Height,
+        Fit = "Rectangular",
+        Centring = "Centre on the subject",
+    };
 
     private void LoadControls(ImageEdit edit)
     {
@@ -1229,7 +1252,7 @@ public sealed partial class JobStage : UserControl
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
         ImageEdit before = _edit;
-        _edit = ImageEdit.None;
+        _edit = StartEdit(ImageEdit.None);
         LoadControls(_edit);
         Render();
         RefreshPreview();
