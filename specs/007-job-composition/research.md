@@ -36,10 +36,29 @@ Each decision lists what was chosen, why, and what was rejected. No open clarifi
 
 ## D6. Containment check and drag cost
 
-- **Decision**: a new backend function `loomora_composition_fit_check` decides whether every nail of the layout, shifted by the offset, lies inside the support outline (centre of the nail and its radius, with the same tolerance as the format's nails-within-frame rule). The Composition tab calls it on each pointer move while the layout has at most 2,000 nails, and on release above that. The threshold is provisional until quickstart step 6 measures it.
+- **Decision**: a new backend function `loomora_composition_fit_check` decides whether every nail of the layout, shifted by the offset, lies inside the support outline (centre of the nail and its radius, with the same tolerance as the format's nails-within-frame rule). The Composition tab calls it on each pointer move while the layout has at most 20,000 nails, and on release above that. The threshold is the one measured below.
 - **Why**: FR-010 and FR-011 need the refusal during the move; the rule stays in the backend.
 - **Rejected**: a point-in-polygon test in C# (a second rule); checking only on release (the refusal would appear too late for the move).
-- **Open**: the exact threshold, decided by the measurement, recorded in `validation/results/007-job-composition/`.
+- **Measurement (T029, quickstart step 6)**: one call of `loomora_composition_fit_check` on a 200 mm square support, a layout of 1 mm nails on a grid inside the support (every call scans the whole layout and returns 0), Release build of the backend (clang, -O3), Windows 11 host. Median over the calls of each run, two runs:
+
+  | Nails | Calls per run | Median per call | Mean per call | Share of a 16 ms frame |
+  |---|---|---|---|---|
+  | 200 | 2,000 | 0.010 ms | 0.011 ms | 0.07 % |
+  | 2,000 | 1,000 | 0.102 ms | 0.103 ms | 0.6 % |
+  | 20,000 | 300 | 1.017 ms | 1.04 ms | 6 % |
+
+  The two runs agree within 1 %. The three counts fit comfortably in one frame.
+
+  **Circular support (the case that matters: the default circle is a polygon of 192 points, `core/src/shape/shape.cpp`)**: the same measurement on a 200 mm circle, median of 5 calls, zero offset:
+
+  | Nails | Median per call | Min to max | Share of a 16 ms frame |
+  |---|---|---|---|
+  | 200 | 0.017 ms | 0.017 to 0.017 ms | 0.1 % |
+  | 2,000 | 0.126 ms | 0.126 to 0.134 ms | 0.8 % |
+  | 20,000 | 1.209 ms | 1.205 to 1.242 ms | 7.6 % |
+  | 100,000 (format maximum) | 7.08 ms | 6.21 to 13.4 ms | 44 % |
+
+  The threshold is **20,000 nails**: the largest count whose circular median stays under 4 ms (a quarter of a frame, margin for slower machines). At 100,000 nails the check is above that margin, so above 20,000 the check runs on release only. The check is not the limit of the drag: the frame time of the stage during a real 10-second drag is not measured here (it needs the Composition tab, T031). The measurement programs are throwaway and not committed. The result record of the documentation repository (T065) is still to be written.
 
 ## D7. Offset in the placement input
 

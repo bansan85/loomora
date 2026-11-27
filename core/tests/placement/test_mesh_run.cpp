@@ -196,3 +196,30 @@ TEST_CASE("a Delaunay outline that crosses itself is refused as outline", "[mesh
         REQUIRE(std::string(err.what()).find("outline: ") == 0);
     }
 }
+
+TEST_CASE("the composition offset shifts the mesh nails by minus the offset", "[mesh-run][placement][composition]") {
+    // A picture dark on its left half and white on its right half: the grid is refined along the edge in the middle.
+    // The offset (10, -5) mm moves the outline, the exclusions and the box of the grid by (-10, 5) mm, so every nail
+    // of the run with the offset is the nail of the run without it, shifted by (-10, 5) mm.
+    Geometry g = flat_geometry(100.0, 45.0, 0);
+    for (std::uint32_t row = 0; row < 64; ++row)
+        for (std::uint32_t column = 32; column < 64; ++column)
+            g.raster.luma[row * 64 + column] = 255;
+    const placement::MeshMethod methods[] = {placement::kAdaptiveGrid, placement::kDelaunayTriangulation};
+    for (std::size_t m = 0; m < sizeof(methods) / sizeof(methods[0]); ++m) {
+        INFO("mesh method " << m);
+        Params p = mesh_params(methods[m]);
+        const placement::Result zero = placement::place(p, g, NULL, NULL);
+        p.offset_x_mm = 10.0;
+        p.offset_y_mm = -5.0;
+        const placement::Result moved = placement::place(p, g, NULL, NULL);
+        REQUIRE(zero.nails.size() > 20u);
+        REQUIRE(moved.nails.size() == zero.nails.size());
+        for (std::size_t i = 0; i < zero.nails.size(); ++i) {
+            INFO("nail " << i);
+            CHECK(moved.nails[i].kind == zero.nails[i].kind);
+            CHECK(moved.nails[i].x_um == zero.nails[i].x_um - 10000);
+            CHECK(moved.nails[i].y_um == zero.nails[i].y_um + 5000);
+        }
+    }
+}

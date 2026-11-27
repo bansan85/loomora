@@ -42,11 +42,16 @@ DensityField density_field(const Raster &picture, double density_percent);
 // The value of rho used for a radius: rho, floored at kDensityFloor.
 double density_for_radius(double rho);
 
-// The bounding box of the frame, in millimetres, centred on the origin. The working grid of the field
-// covers it: cell (column, row) spans the box in equal parts, row 0 at the top (cell_centre, raster.hpp).
+// The bounding box of the frame, in millimetres, centred on (centre_x_mm, centre_y_mm): the origin for a layout with
+// no composition offset (research D7). The working grid of the field covers it: cell (column, row) spans the box in
+// equal parts, row 0 at the top (cell_centre, raster.hpp, shifted by the centre).
 struct FrameBox {
+    FrameBox(double width = 0.0, double height = 0.0, double centre_x = 0.0, double centre_y = 0.0)
+        : width_mm(width), height_mm(height), centre_x_mm(centre_x), centre_y_mm(centre_y) {}
     double width_mm;
     double height_mm;
+    double centre_x_mm;
+    double centre_y_mm;
 };
 
 // The rho of the working-grid cell that holds a micrometre position (the cell of the density placement, so the

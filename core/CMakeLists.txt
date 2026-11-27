@@ -43,9 +43,10 @@ file(GLOB_RECURSE LOOMORA_PLACEMENT_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/placement/*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_placement*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_PLACEMENT_SOURCES})
-# The composition (spec 007): every src/c_api_composition*.cpp is picked up by glob (CONFIGURE_DEPENDS),
-# so a new file needs no edit here.
+# The composition (spec 007): every .cpp of src/composition/ and every src/c_api_composition*.cpp is picked up
+# by glob (CONFIGURE_DEPENDS), so a new file needs no edit here.
 file(GLOB LOOMORA_COMPOSITION_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/composition/*.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_composition*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_COMPOSITION_SOURCES})
 

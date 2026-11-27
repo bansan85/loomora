@@ -82,19 +82,19 @@
 - 3d `007-it3-path` (after 3a is merged into its branch, because the path reads the composition members validated in 3a): T051, T052, T053. Files: `core/src/path/request.hpp`, `request.cpp`, `check.hpp`, `check.cpp`, `job.cpp`.
 
 **Tasks**:
-- [ ] T008 Composition members in `core/src/jobs/jobs.cpp` and `jobs.hpp`: `compositions`, `next_composition_id`, references (existence and kind), unique names, closed objects, no pruning for compositions (exception of ADR 0035 to ADR 0026). Makes T006 pass.
-- [ ] T009 Optional `composition` member of `compute_nails` and `compute_path` validated in `core/src/jobs/jobs.cpp` (the id must exist when present).
-- [ ] T036 Geometry and adjustment rules in `core/src/jobs/jobs.cpp` so that T035 passes.
-- [ ] T010 Pass the members through in `core/src/c_api_jobs.cpp`: `loomora_jobs_validate` and `loomora_editor_set_compute` keep them unchanged.
-- [ ] T027 Containment in `core/src/composition/fit.cpp`: each nail, shifted by the offset, lies inside the support outline; tolerance `nail_in_frame_tolerance_mm` of `core/src/format/limits.hpp` (0.01 mm) (FR-011).
-- [ ] T028 Implement `loomora_composition_fit_check` in `core/src/c_api_composition.cpp`, replacing the stub. Makes T026 pass.
-- [ ] T029 Measure the drag cost (quickstart step 6) at 200, 2,000 and 20,000 nails; write the threshold of D6 into `specs/007-job-composition/research.md` on the branch.
-- [ ] T043 Implement `composition_offset_mm` in `core/src/placement/params.cpp`; shift the outline, the exclusions and the raster mapping by minus the offset (D7). Makes T042 pass.
-- [ ] T051 Parse the `composition` member in `core/src/path/request.hpp` and `request.cpp`; derive `frame`, `layout`, `image` in `check.hpp` and `check.cpp`; refuse a disagreement (D8).
-- [ ] T052 Apply the offset to the layout nails and outline in `core/src/path/check.cpp`; apply the composition adjustments in `core/src/path/job.cpp`.
-- [ ] T053 Add the snapshot `{id, offset, geometry, adjustments}` to the result JSON of `core/src/path/job.cpp` (FR-030). Makes T050 pass.
+- [x] T008 Composition members in `core/src/jobs/jobs.cpp` and `jobs.hpp`: `compositions`, `next_composition_id`, references (existence and kind), unique names, closed objects, no pruning for compositions (exception of ADR 0035 to ADR 0026). Makes T006 pass.
+- [x] T009 Optional `composition` member of `compute_nails` and `compute_path` validated in `core/src/jobs/jobs.cpp` (the id must exist when present).
+- [x] T036 Geometry and adjustment rules in `core/src/jobs/jobs.cpp` so that T035 passes.
+- [x] T010 Pass the members through in `core/src/c_api_jobs.cpp`: `loomora_jobs_validate` and `loomora_editor_set_compute` keep them unchanged.
+- [x] T027 Containment in `core/src/composition/fit.cpp`: each nail, shifted by the offset, lies inside the support outline; tolerance `nail_in_frame_tolerance_mm` of `core/src/format/limits.hpp` (0.01 mm) (FR-011).
+- [x] T028 Implement `loomora_composition_fit_check` in `core/src/c_api_composition.cpp`, replacing the stub. Makes T026 pass.
+- [x] T029 Measure the drag cost (quickstart step 6) at 200, 2,000 and 20,000 nails; write the threshold of D6 into `specs/007-job-composition/research.md` on the branch.
+- [x] T043 Implement `composition_offset_mm` in `core/src/placement/params.cpp`; shift the outline, the exclusions and the raster mapping by minus the offset (D7). Makes T042 pass.
+- [x] T051 Parse the `composition` member in `core/src/path/request.hpp` and `request.cpp`; derive `frame`, `layout`, `image` in `check.hpp` and `check.cpp`; refuse a disagreement (D8).
+- [x] T052 Apply the offset to the layout nails and outline in `core/src/path/check.cpp`; apply the composition adjustments in `core/src/path/job.cpp`.
+- [x] T053 Add the snapshot `{id, offset, geometry, adjustments}` to the result JSON of `core/src/path/job.cpp` (FR-030). Makes T050 pass.
 
-**Gate**: `--only build,ctest` all green; `format-files`, `run-vectors-legacy` unchanged for a file without compositions; `field-matrix` if the format rules changed; threshold of D6 written. Then merge into `master`.
+**Gate passed**: `--only build,ctest` build PASS and ctest 4/4 (all cases pass, the composition cases included); threshold of D6 set to 20,000 nails (circle measurement, `research.md`). `format-files`, `run-vectors-legacy` and `field-matrix` run at the gate (see the commit message).
 
 ---
 
@@ -226,4 +226,4 @@ The first usable increment is iterations 1 to 5: the Composition tab works end t
 
 - Total: 71 tasks, all accounted for in the 8 iterations.
 - Per iteration: 1: 7; 2: 7; 3: 11; 4: 10; 5: 16; 6: 9; 7: 5; 8: 6.
-- Done so far: iterations 1 and 2 closed (T001 to T007, T011, T012, T026, T035, T042, T050, T059). Remaining: iterations 3 to 8.
+- Done so far: iterations 1 to 3 closed (T001 to T012, T026, T027 to T029, T035, T036, T042, T043, T050 to T053, T059 and the T006 to T010 group). Remaining: iterations 4 to 8.
