@@ -65,12 +65,21 @@ public sealed partial class LayoutsPage : Page
         NailCountSlider.Maximum = 500;
         NailCountSlider.Minimum = 100;
 
-        ProjectState.Changed += (sender, e) => OnSessionChanged();
+        // The page is cached by its frame: it listens to the project state only while it is shown.
+        Loaded += (sender, e) =>
+        {
+            ProjectState.Changed -= ProjectState_Changed;
+            ProjectState.Changed += ProjectState_Changed;
+            OnSessionChanged();
+        };
+        Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
         Reload();
         ShowList();
     }
 
     // ---- the list ----
+
+    private void ProjectState_Changed(object? sender, EventArgs e) => OnSessionChanged();
 
     // The session changed: the list is read again only when the project, its read-only state, its handles or the
     // identifiers of its layouts and supports changed (the editor of a change made here reads the list itself).
