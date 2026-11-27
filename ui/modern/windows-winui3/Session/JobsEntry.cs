@@ -468,6 +468,52 @@ internal static class JobsEntry
         return CompositionFitBackend.Check(session.EditorHandle, frame, layout, offsetXMm, offsetYMm);
     }
 
+    // The reason a composition cannot be deleted, shown by the page and enforced by DeleteCompositionAsync: a job
+    // names it (compute_nails or compute_path). The results check comes with the Compute pages (spec 007, iteration 6).
+    public const string InJobReason = "Remove this composition from its job first.";
+
+    public static string? InJobReasonFor(ProjectSession session, uint id) =>
+        ComputeNailsComposition(session) == id || ComputePathComposition(session) == id ? InJobReason : null;
+
+    // Renames a composition (FR-020): compositions.<id>.name takes `name`. The backend refuses an empty name and a
+    // name another composition already has; its message passes through as the problem.
+    public static async Task<(SessionResult Result, string? Problem)> RenameCompositionAsync(ProjectSession session,
+                                                                                             uint id, string name)
+    {
+        string key = id.ToString(CultureInfo.InvariantCulture);
+        bool found = false;
+        (SessionResult result, string? problem) = await UpdateAsync(session, root =>
+        {
+            if (root["compositions"] is JsonObject compositions && compositions[key] is JsonObject entry)
+            {
+                entry["name"] = name;
+                found = true;
+            }
+        });
+        if (!found && result.Succeeded)
+        {
+            string missing = "This composition is not in the project.";
+            return (SessionResult.Fail(Native.ErrNotFound, missing, Unchanged), missing);
+        }
+        return (result, problem);
+    }
+
+    // Deletes a composition without results (FR-020): compositions.<id> is removed; next_composition_id keeps its
+    // value, so the identifier is never reused. A composition a job names is refused (InJobReason).
+    public static async Task<(SessionResult Result, string? Problem)> DeleteCompositionAsync(ProjectSession session,
+                                                                                            uint id)
+    {
+        string? reason = InJobReasonFor(session, id);
+        if (reason != null)
+            return (SessionResult.Fail(Native.ErrInvalidItem, reason, Unchanged), reason);
+        string key = id.ToString(CultureInfo.InvariantCulture);
+        return await UpdateAsync(session, root =>
+        {
+            if (root["compositions"] is JsonObject compositions)
+                compositions.Remove(key);
+        });
+    }
+
     // ---- internals ----
 
     // Reads the entry, lets `change` edit it, checks and normalises the result against the items of the editor, and
