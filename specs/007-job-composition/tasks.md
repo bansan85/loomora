@@ -108,16 +108,16 @@
 - 4e `007-it4-support`: T060. File: `Prototype/Pages/SupportsPage.xaml.cs`.
 
 **Tasks**:
-- [ ] T013 Extract the job mode of `ImageEditorWindow` into `Prototype/JobStage.xaml(.cs)`, without change of behaviour; the import mode is unchanged.
-- [ ] T014 [P] Section "Composition" in the Computation group, between Network and Compute nails: `Prototype/Navigation.cs` and the `NavigationViewItem` (Tag `composition`) in `Prototype/ShellWindow.xaml`.
-- [ ] T015 [P] Page stub `Prototype/Pages/CompositionPage.xaml(.cs)` with the rail and the stage placeholders of `contracts/ui-composition.md`.
-- [ ] T016 Shared target builder in `Prototype/ImageEditPipeline.cs`: geometry through `loomora_image_crop_rotate`, then `loomora_image_adjust`. One function, used by Compute nails and Compute path.
-- [ ] T017 Composition read and write in `Session/JobsEntry.cs` through `loomora_jobs_validate` then `loomora_editor_set_compute`; the binding of `loomora_composition_fit_check` in `Native.cs`. No rule in the UI (constitution II).
-- [ ] T041 Composition writes in `Session/JobsEntry.cs` do not touch `images.<id>.type` or `mode` (FR-017).
-- [ ] T048 `compute_nails.composition` and the derived `frame`, `layout`, `image` in `Session/JobsEntry.cs`.
-- [ ] T056 `compute_path.composition` and the derived members in `Session/JobsEntry.cs`.
-- [ ] T060 [P] Default shape of a new support: `Prototype/Pages/SupportsPage.xaml.cs` line 203, `ShapeSpec("Circle", 200, 200, ...)` becomes Rectangle, 200 mm × 200 mm; the default zone (line 512) stays a circle (FR-001, FR-002).
-- [ ] T018 Checkpoint: `--changed` passes for the backend of iteration 3; the WinUI build of T004 still succeeds.
+- [x] T013 Extract the job mode of `ImageEditorWindow` into `Prototype/JobStage.xaml(.cs)`, without change of behaviour; the import mode is unchanged.
+- [x] T014 [P] Section "Composition" in the Computation group, between Network and Compute nails: `Prototype/Navigation.cs` and the `NavigationViewItem` (Tag `composition`) in `Prototype/ShellWindow.xaml`.
+- [x] T015 [P] Page stub `Prototype/Pages/CompositionPage.xaml(.cs)` with the rail and the stage placeholders of `contracts/ui-composition.md`.
+- [x] T016 Shared target builder in `Prototype/ImageEditPipeline.cs`: geometry through `loomora_image_crop_rotate`, then `loomora_image_adjust`. One function, used by Compute nails and Compute path.
+- [x] T017 Composition read and write in `Session/JobsEntry.cs` through `loomora_jobs_validate` then `loomora_editor_set_compute`; the binding of `loomora_composition_fit_check` in `Native.cs`. No rule in the UI (constitution II).
+- [x] T041 Composition writes in `Session/JobsEntry.cs` do not touch `images.<id>.type` or `mode` (FR-017).
+- [x] T048 `compute_nails.composition` and the derived `frame`, `layout`, `image` in `Session/JobsEntry.cs`.
+- [x] T056 `compute_path.composition` and the derived members in `Session/JobsEntry.cs`.
+- [x] T060 [P] Default shape of a new support: `Prototype/Pages/SupportsPage.xaml.cs` line 203, `ShapeSpec("Circle", 200, 200, ...)` becomes Rectangle, 200 mm × 200 mm; the default zone (line 512) stays a circle (FR-001, FR-002).
+- [x] T018 Checkpoint: `--changed` passes for the backend of iteration 3; the WinUI build of T004 still succeeds.
 
 **Gate**: WinUI build for the four configurations, warnings as errors. Then merge into `master`.
 
@@ -226,4 +226,4 @@ The first usable increment is iterations 1 to 5: the Composition tab works end t
 
 - Total: 71 tasks, all accounted for in the 8 iterations.
 - Per iteration: 1: 7; 2: 7; 3: 11; 4: 10; 5: 16; 6: 9; 7: 5; 8: 6.
-- Done so far: iterations 1 to 3 closed (T001 to T012, T026, T027 to T029, T035, T036, T042, T043, T050 to T053, T059 and the T006 to T010 group). Remaining: iterations 4 to 8.
+- Done so far: iterations 1 to 4 closed (T001 to T012, T026, T027 to T029, T035, T036, T042, T043, T050 to T053, T059 and the T006 to T010 group). Remaining: iterations 5 to 8.
