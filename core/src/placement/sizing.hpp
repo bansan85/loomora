@@ -1,5 +1,5 @@
 // Target size of the mesh placement (spec 005, T061; research R8): h(p) = s / sqrt(rho(p)), capped at 4 s, where
-// rho is the density field floored at 0.02. Only sqrt and the four arithmetic operations are used (ADR 0031).
+// rho is the density field floored at 0.02. Only sqrt and the four arithmetic operations are used (ADR 0034).
 // The Delaunay refinement (T062) reads the size through this function. Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_SIZING_HPP
 #define LOOMORA_PLACEMENT_SIZING_HPP
