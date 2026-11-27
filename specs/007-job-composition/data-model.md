@@ -19,7 +19,7 @@
 | `geometry.crop` | `{left, top, width, height}` as fractions of the picture after rotation | `width` and `height` at least 16 px of the source picture (FR-013, minimum size); inside the picture. |
 | `geometry.fit` | `"rectangular"` or `"circular"` | Closed list (D3). |
 | `geometry.centring` | `"subject"`, `"frame"` or `"manual"` | Closed list (D3). |
-| `adjustments` | object | Same keys and ranges as `images.<id>.adjustments` (ADR 0025): `brightness` −100 to 100, `contrast` −100 to 100, `gamma` 0.1 to 3, `blur` 0 to 10, `threshold` integer 0 to 255 present only while the step is on, `grayscale` bool, `invert` bool, `invert_mode` `auto` or `manual`. |
+| `adjustments` | object | Same keys and ranges as `images.<id>.adjustments` (ADR 0025, ranges as amended by ADR 0026): `brightness` −100 to 100, `contrast` −100 to 100, `gamma` 0.1 to 3, `blur` 0 to 10, `threshold` integer 0 to 255 present only while the step is on, `grayscale` bool, `invert` bool, `invert_mode` `auto` or `manual`. |
 
 **Derived state (not stored)**: `complete`, or `incomplete` with one reason: `missing_frame`, `missing_layout`, `missing_image`, `layout_outside` (the layout no longer fits its support, for instance after a support change). An incomplete composition is kept (D4) and cannot be computed.
 
