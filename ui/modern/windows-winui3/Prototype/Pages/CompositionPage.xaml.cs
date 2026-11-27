@@ -152,9 +152,10 @@ public sealed partial class CompositionPage : Page
             _open = open is uint id ? compositions.FirstOrDefault(composition => composition.Id == id) : null;
             if (reload)
             {
+                // A new project: the stage drops the layout of the old one, and the form starts empty.
                 NameBox.Text = string.Empty;
-                _offset = (0, 0);
-                ShowOffset();
+                ShowAdjustments(Neutral);
+                ClearLayout();
             }
             ShowCompositions();
         });
