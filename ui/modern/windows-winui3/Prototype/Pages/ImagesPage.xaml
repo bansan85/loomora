@@ -13,9 +13,12 @@
                 </Grid.ColumnDefinitions>
                 <Border Width="56" Height="56" CornerRadius="4"
                         Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                    <FontIcon Glyph="&#xE8B9;" FontSize="20"
-                              Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Grid>
+                        <FontIcon Glyph="&#xE8B9;" FontSize="20"
+                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                    </Grid>
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />

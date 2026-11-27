@@ -8,8 +8,33 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
+
+// A recent project as the list shows it: its entry and the thumbnail of its first image (null: the placeholder icon
+// stays). ToString is the title, which is what assistive technology reads for the row.
+internal sealed class RecentRow
+{
+    private readonly byte[]? _png;
+    private ImageSource? _thumbnail;
+
+    internal RecentRow(RecentEntry entry)
+    {
+        Entry = entry;
+        _png = RecentThumbnails.Read(entry.Path);
+    }
+
+    public RecentEntry Entry { get; }
+
+    public string Path => Entry.Path;
+
+    public string Title => Entry.Title;
+
+    public ImageSource? Thumbnail => _png == null ? null : _thumbnail ??= PngSource.FromPng(_png);
+
+    public override string ToString() => Entry.Title;
+}
 
 public sealed partial class ProjectPage : Page
 {
@@ -493,14 +518,14 @@ public sealed partial class ProjectPage : Page
     // ListView shows it.
     private void RefreshRecents()
     {
-        RecentList.ItemsSource = Session.RecentProjects.Entries.ToList();
+        RecentList.ItemsSource = Session.RecentProjects.Entries.Select(entry => new RecentRow(entry)).ToList();
     }
 
     // A click opens the project through the Open command (the unsaved prompt first). A file that is not there is not
     // opened: the notice says so and offers to remove the entry from the list.
     private async void RecentList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is not RecentEntry entry)
+        if (e.ClickedItem is not RecentRow { Entry: RecentEntry entry })
             return;
         if (!File.Exists(entry.Path))
         {
