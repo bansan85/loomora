@@ -7,9 +7,12 @@
 // ADR 0028 (targets and computed_name, the pattern and algorithm objects, seed, compare_strategies, the item ids,
 // spools and result_name of compute_path, and the defaults an old file is read with), then the cases of ADR 0033
 // (count and seed of compute_nails, image by placement, the threshold rule for both detectors, the minimum distance).
+// Then the cases of spec 007 (compositions in compute.json, T006 and T035), at the end of the file.
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -1225,4 +1228,357 @@ TEST_CASE("jobs_validate: a layout keeps an optional zone and number of nails", 
     d.refuse(head + ",\"shape\":{\"width_mm\":200,\"height_mm\":200}}}}", "layouts." + d.layout() + ".shape.shape");
     d.refuse(head + ",\"shape\":{\"shape\":\"circle\",\"width_mm\":5,\"height_mm\":200}}}}",
              "layouts." + d.layout() + ".shape.width_mm");
+}
+
+// ---- compositions (spec 007, T006 and T035; data-model.md, research.md D2 to D4) -----------------------------------
+//
+// A composition is an object of compute.json keyed by its decimal id, next_composition_id beside them. The cases
+// below go through loomora_jobs_validate, as the cases above do: a refusal names its field at the start of its
+// message (data-model.md, rule 4), and a missing reference is a warning (jobs.composition_incomplete) that keeps the
+// composition. The picture of the compositions is 64 x 64 px: the 16 px minimum of a crop is checked against the
+// source picture, and the pictures of build_small (8 x 8 px) are too small for any crop.
+
+namespace {
+
+const char kCompOffset[] = "\"offset\":{\"x\":0,\"y\":0}";
+const char kCompGeometry[] = "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
+                             "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
+                             "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8},"
+                             "\"fit\":\"circular\",\"centring\":\"subject\"}";
+const char kCompAdjustments[] = "\"adjustments\":{\"brightness\":10,\"contrast\":0,\"gamma\":1,\"blur\":0,"
+                                "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\"}";
+
+// A complete composition named by the JSON value `name_json`, over the three references given as text.
+std::string composition(const std::string &name_json, const std::string &frame, const std::string &layout,
+                        const std::string &image) {
+    return "{\"name\":" + name_json + ",\"frame\":" + frame + ",\"layout\":" + layout + "," + kCompOffset +
+           ",\"image\":" + image + "," + kCompGeometry + "," + kCompAdjustments + "}";
+}
+
+// The number written after the first occurrence of `key` in `json`; NaN when there is none.
+double number_after(const std::string &json, const std::string &key) {
+    const std::size_t at = json.find(key);
+    if (at == std::string::npos)
+        return std::nan("");
+    return std::strtod(json.c_str() + at + key.size(), nullptr);
+}
+
+// The message of an issue line "severity|code|kind|id|message" (the lines that validate builds).
+std::string message_of(const std::string &issue) {
+    std::size_t at = 0;
+    for (int i = 0; i < 4; ++i) {
+        at = issue.find('|', at);
+        if (at == std::string::npos)
+            return std::string();
+        ++at;
+    }
+    return issue.substr(at);
+}
+
+// True when an error (severity 2) of the report has a message that begins with `field` (data-model.md, rule 4).
+bool error_starts_with(const Validated &v, const std::string &field) {
+    for (std::size_t i = 0; i < v.issues.size(); ++i)
+        if (v.issues[i].compare(0, 2, "2|") == 0 && message_of(v.issues[i]).compare(0, field.size(), field) == 0)
+            return true;
+    return false;
+}
+
+// build_small plus one picture of 64 x 64 px (its id is `big`), for the compositions.
+struct CompDoc {
+    multi_project::Ids ids;
+    loomora_editor *e;
+    std::uint32_t big;
+    CompDoc() : e(nullptr), big(0) {
+        REQUIRE(multi_project::build_small(&e, &ids) == 0);
+        const Bytes source = basic_project::make_png(64, 64, 30);
+        const Bytes target = basic_project::make_png(64, 64, 80);
+        const Bytes thumb = basic_project::make_png(8, 8, 10);
+        const std::string json = "{\"name\":\"Large\",\"color_mode\":\"gray\",\"shape\":\"square\",\"width_px\":64,"
+                                 "\"height_px\":64}";
+        REQUIRE(loomora_editor_add_image(e, json.c_str(), &source[0], source.size(), &target[0], target.size(),
+                                         &thumb[0], thumb.size(), &big) == 0);
+    }
+    ~CompDoc() { loomora_editor_close(e); }
+    std::string frame() const { return std::to_string(ids.frame_a); }
+    std::string layout() const { return std::to_string(ids.layout_a1); }
+    std::string picture() const { return std::to_string(big); }
+    // The composition "Portrait", complete over the support, the layout and the picture of the fixture.
+    std::string one() const { return composition("\"Portrait\"", frame(), layout(), picture()); }
+    // compute.json with the compositions `members` (the text between their braces) and next_composition_id `next`.
+    static std::string doc(const std::string &members, const std::string &next) {
+        return "{\"version\":1,\"next_composition_id\":" + next + ",\"compositions\":{" + members + "}}";
+    }
+    // Refused with LOOMORA_ERR_INVALID_ITEM, and an error whose message begins with `field`.
+    void refuse_at(const std::string &text, const std::string &field) const {
+        INFO("expected a refusal beginning with '" << field << "' for " << text);
+        const Validated v = validate(e, text);
+        CHECK(v.status == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(error_starts_with(v, field));
+    }
+    // Accepted without error.
+    void accept(const std::string &text) const {
+        INFO("expected acceptance of " << text);
+        const Validated v = validate(e, text);
+        CHECK(v.status >= 0);
+        CHECK(v.errors == 0);
+    }
+};
+
+} // namespace
+
+TEST_CASE("compositions: ids are decimal strings without leading zero, at most 10 digits", "[jobs][composition]") {
+    CompDoc d;
+    const std::string c = d.one();
+    d.accept(CompDoc::doc("\"1\":" + c, "2"));
+    d.accept(CompDoc::doc("\"9\":" + c, "10"));
+    d.accept(CompDoc::doc("\"1234567890\":" + c, "1234567891"));
+    d.accept(CompDoc::doc("\"4294967295\":" + c, "4294967296"));
+    const char *const bad[] = {"007", "01", "00", "+7", "-1", "7 ", " 7", "7a", "", "12345678901", "4294967296"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("key " << bad[i]);
+        d.refuse_at(CompDoc::doc("\"" + std::string(bad[i]) + "\":" + c, "1"), std::string("compositions.") + bad[i]);
+    }
+}
+
+TEST_CASE("compositions: next_composition_id is greater than every id and never decreases", "[jobs][composition]") {
+    CompDoc d;
+    const std::string c = d.one();
+    const std::string second = composition("\"Landscape\"", d.frame(), d.layout(), d.picture());
+    d.accept(CompDoc::doc("\"1\":" + c, "2"));
+    d.accept(CompDoc::doc("\"1\":" + c, "100"));
+    d.accept(CompDoc::doc("\"1\":" + c + ",\"5\":" + second, "6"));
+    d.refuse_at(CompDoc::doc("\"1\":" + c, "1"), "next_composition_id");
+    d.refuse_at(CompDoc::doc("\"1\":" + c + ",\"5\":" + second, "5"), "next_composition_id");
+    const char *const bad[] = {"0", "-1", "1.5", "\"2\"", "null", "18446744073709551616"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("next_composition_id " << bad[i]);
+        d.refuse_at(CompDoc::doc("\"1\":" + c, bad[i]), "next_composition_id");
+    }
+    // The member is required when compositions is present (contracts/compute-json.md).
+    d.refuse_at("{\"version\":1,\"compositions\":{\"1\":" + c + "}}", "next_composition_id");
+    // A value once saved is never lowered (data-model.md, rule 2): the saved value stays 7.
+    const Validated high = validate(d.e, CompDoc::doc("\"1\":" + c, "7"));
+    REQUIRE(high.status >= 0);
+    CHECK(high.json.find("\"next_composition_id\":7") != std::string::npos);
+    REQUIRE(set_compute(d.e, high.json.c_str()) == 0);
+    (void)set_compute(d.e, CompDoc::doc("\"1\":" + c, "2").c_str()); // refused, or stored and never saved lower
+    const Opened s(save_memory(d.e));
+    CHECK(s.text(kCompute).find("\"next_composition_id\":7") != std::string::npos);
+    CHECK(s.text(kCompute).find("\"next_composition_id\":2") == std::string::npos);
+}
+
+TEST_CASE("compositions: a name is 1 to 256 bytes of UTF-8 and unique in the project", "[jobs][composition]") {
+    CompDoc d;
+    const std::string c = d.one();
+    const std::string name = "\"name\":\"Portrait\"";
+    d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":\"a\""), "2"));
+    d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + quoted(ascii(256))), "2"));
+    d.accept(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + quoted(utf8_e(128))), "2")); // 256 bytes
+    const std::string bad[] = {quoted(""), quoted(ascii(257)), quoted(utf8_e(129)), "1", "null", "[\"Portrait\"]"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("name " << bad[i]);
+        d.refuse_at(CompDoc::doc("\"1\":" + replaced(c, name, "\"name\":" + bad[i]), "2"), "compositions.1.name");
+    }
+    // Two compositions of one name: refused, and the message names the name.
+    const Validated dup = validate(d.e, CompDoc::doc("\"1\":" + c + ",\"2\":" + c, "3"));
+    CHECK(dup.status == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(error_starts_with(dup, "compositions."));
+    CHECK(dup.mentions(".name"));
+    d.accept(CompDoc::doc("\"1\":" + c + ",\"2\":" + replaced(c, name, "\"name\":\"Landscape\""), "3"));
+}
+
+TEST_CASE("compositions: a missing reference keeps the composition with a warning", "[jobs][composition]") {
+    CompDoc d;
+    const std::string gone = "4000"; // no item of the project has this id
+    const std::string texts[] = {
+        CompDoc::doc("\"1\":" + composition("\"Portrait\"", gone, d.layout(), d.picture()), "2"),
+        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), gone, d.picture()), "2"),
+        CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), d.layout(), gone), "2"),
+    };
+    for (std::size_t i = 0; i < sizeof texts / sizeof texts[0]; ++i) {
+        INFO("missing reference " << i);
+        const Validated v = validate(d.e, texts[i]);
+        REQUIRE(v.status >= 0);
+        CHECK(v.errors == 0);
+        CHECK(v.warnings == 1);
+        CHECK(v.mentions("jobs.composition_incomplete"));
+        CHECK(v.json == texts[i]); // kept as it is: nothing is pruned (research D4)
+    }
+    // A reference of the wrong kind is refused, not warned: a picture as the support, a 3D frame, a layout of
+    // another support, a frame as the picture.
+    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.picture(), d.layout(), d.picture()), "2"),
+                "compositions.1.frame");
+    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", std::to_string(d.ids.frame_3d), d.layout(),
+                                                    d.picture()),
+                             "2"),
+                "compositions.1.frame");
+    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), std::to_string(d.ids.layout_b),
+                                                    d.picture()),
+                             "2"),
+                "compositions.1.layout");
+    d.refuse_at(CompDoc::doc("\"1\":" + composition("\"Portrait\"", d.frame(), d.layout(), d.frame()), "2"),
+                "compositions.1.image");
+    // A picture removed from the project: the composition that names it is kept, with the warning.
+    REQUIRE(loomora_editor_remove_item(d.e, LOOMORA_KIND_IMAGE, d.big, 1) == 0);
+    const Validated gone_picture = validate(d.e, CompDoc::doc("\"1\":" + d.one(), "2"));
+    REQUIRE(gone_picture.status >= 0);
+    CHECK(gone_picture.errors == 0);
+    CHECK(gone_picture.warnings == 1);
+    CHECK(gone_picture.mentions("jobs.composition_incomplete"));
+    CHECK(gone_picture.json.find("\"image\":" + d.picture()) != std::string::npos);
+}
+
+TEST_CASE("compositions: closed objects refuse unknown members, a composition keeps them", "[jobs][composition]") {
+    CompDoc d;
+    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+    // An unknown member of the composition itself is kept on rewrite (data-model.md, rule 3).
+    const std::string kept = replaced(base, "\"name\":\"Portrait\",", "\"name\":\"Portrait\",\"label\":\"a\",");
+    const Validated v = validate(d.e, kept);
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+    CHECK(v.json == kept);
+    // The closed objects refuse them: the geometry, the offset and the adjustments.
+    d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"sharpen\":1,"), "compositions.1.geometry.sharpen");
+    d.refuse_at(replaced(base, "\"offset\":{", "\"offset\":{\"z\":0,"), "compositions.1.offset.z");
+    d.refuse_at(replaced(base, "\"adjustments\":{", "\"adjustments\":{\"sharpen\":3,"),
+                "compositions.1.adjustments.sharpen");
+    // The name is required.
+    d.refuse_at(replaced(base, "\"name\":\"Portrait\",", ""), "compositions.1.name");
+}
+
+TEST_CASE("compositions: a number that is not finite is refused, the message names its field", "[jobs][composition]") {
+    CompDoc d;
+    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+    d.refuse_at(replaced(base, "\"x\":0,", "\"x\":1e999,"), "compositions.1.offset.x");
+    d.refuse_at(replaced(base, "\"y\":0}", "\"y\":-1e999}"), "compositions.1.offset.y");
+    d.refuse_at(replaced(base, "\"x\":0.05", "\"x\":1e400"), "compositions.1.geometry.pan.x");
+    d.refuse_at(replaced(base, "\"rotation\":90", "\"rotation\":1e999"), "compositions.1.geometry.rotation");
+    d.refuse_at(replaced(base, "\"zoom\":120", "\"zoom\":-1e999"), "compositions.1.geometry.zoom");
+    d.refuse_at(replaced(base, "\"left\":0.1", "\"left\":1e999"), "compositions.1.geometry.crop.left");
+    d.refuse_at(replaced(base, "\"gamma\":1,", "\"gamma\":1e999,"), "compositions.1.adjustments.gamma");
+}
+
+// ---- compositions, geometry and adjustments (spec 007, T035; data-model.md, ADR 0025) --------------------------
+
+TEST_CASE("compositions: zoom is from 50 to 200 percent", "[jobs][composition]") {
+    CompDoc d;
+    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+    const char *const good[] = {"50", "200", "120.5"};
+    const char *const bad[] = {"49.9", "200.1", "0", "-10", "1000"};
+    for (std::size_t i = 0; i < sizeof good / sizeof good[0]; ++i) {
+        INFO("zoom " << good[i]);
+        d.accept(replaced(base, "\"zoom\":120", std::string("\"zoom\":") + good[i]));
+    }
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
+        INFO("zoom " << bad[i]);
+        d.refuse_at(replaced(base, "\"zoom\":120", std::string("\"zoom\":") + bad[i]), "compositions.1.geometry.zoom");
+    }
+}
+
+TEST_CASE("compositions: crop width and height are at least 16 px and inside the picture", "[jobs][composition]") {
+    CompDoc d; // the picture is 64 x 64 px: 16 px is a quarter of it
+    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+    const std::string crop = "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}";
+    const std::string field = "compositions.1.geometry.crop";
+    d.accept(replaced(base, crop, "\"crop\":{\"left\":0,\"top\":0,\"width\":0.25,\"height\":0.25}"));
+    d.accept(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0.25,\"width\":0.5,\"height\":0.75}"));
+    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.2,\"height\":0.8}"),
+                field + ".width"); // 12.8 px
+    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.2}"),
+                field + ".height"); // 12.8 px
+    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0,\"height\":0.8}"),
+                field + ".width");
+    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.125}"),
+                field + ".height"); // 8 px
+    // Inside the picture: the right and the bottom edges, and the left and the top edges.
+    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0,\"width\":0.6,\"height\":0.5}"), field);
+    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0.8,\"width\":0.25,\"height\":0.25}"), field);
+    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":-0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}"), field);
+    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":-0.1,\"width\":0.8,\"height\":0.8}"), field);
+}
+
+TEST_CASE("compositions: rotation is finite and normalised to [0, 360) when saved", "[jobs][composition]") {
+    CompDoc d;
+    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+    struct Row {
+        const char *in;
+        double out;
+    };
+    const Row rows[] = {{"0", 0.0},    {"90", 90.0},  {"359.5", 359.5}, {"360", 0.0},
+                        {"450", 90.0}, {"720", 0.0},  {"-90", 270.0},   {"-0.5", 359.5}};
+    for (std::size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        INFO("rotation " << rows[i].in);
+        const Validated v = validate(d.e, replaced(base, "\"rotation\":90", std::string("\"rotation\":") + rows[i].in));
+        REQUIRE(v.status >= 0);
+        CHECK(v.errors == 0);
+        CHECK(std::fabs(number_after(v.json, "\"rotation\":") - rows[i].out) < 1e-9);
+    }
+}
+
+TEST_CASE("compositions: fit and centring are closed lists", "[jobs][composition]") {
+    CompDoc d;
+    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+    d.accept(replaced(base, "\"fit\":\"circular\"", "\"fit\":\"rectangular\""));
+    d.accept(replaced(base, "\"centring\":\"subject\"", "\"centring\":\"frame\""));
+    d.accept(replaced(base, "\"centring\":\"subject\"", "\"centring\":\"manual\""));
+    const char *const fits[] = {"square", "Circular", "round", ""};
+    for (std::size_t i = 0; i < sizeof fits / sizeof fits[0]; ++i) {
+        INFO("fit '" << fits[i] << "'");
+        d.refuse_at(replaced(base, "\"fit\":\"circular\"", std::string("\"fit\":\"") + fits[i] + "\""),
+                    "compositions.1.geometry.fit");
+    }
+    d.refuse_at(replaced(base, "\"fit\":\"circular\"", "\"fit\":null"), "compositions.1.geometry.fit");
+    const char *const centrings[] = {"center", "Subject", "none", ""};
+    for (std::size_t i = 0; i < sizeof centrings / sizeof centrings[0]; ++i) {
+        INFO("centring '" << centrings[i] << "'");
+        d.refuse_at(replaced(base, "\"centring\":\"subject\"", std::string("\"centring\":\"") + centrings[i] + "\""),
+                    "compositions.1.geometry.centring");
+    }
+    d.refuse_at(replaced(base, "\"centring\":\"subject\"", "\"centring\":1"), "compositions.1.geometry.centring");
+}
+
+TEST_CASE("compositions: adjustments keep the ranges of ADR 0025", "[jobs][composition]") {
+    CompDoc d;
+    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+    // A number of the adjustments: its member, the value it has in the composition, the values accepted and the
+    // values refused (the ranges of the picture adjustments, ADR 0025 with the maxima of ADR 0026).
+    struct Row {
+        const char *key;
+        const char *current;
+        const char *field;
+        const char *good[3];
+        const char *bad[4];
+    };
+    const Row rows[] = {
+        {"\"brightness\":", "10", "adjustments.brightness", {"-100", "100", "0"}, {"-100.5", "101", "1000", "-101"}},
+        {"\"contrast\":", "0", "adjustments.contrast", {"-100", "100", "7.5"}, {"-100.01", "100.5", "255", "-200"}},
+        {"\"gamma\":", "1", "adjustments.gamma", {"0.1", "3", "1"}, {"0.09", "0", "3.01", "10"}},
+        {"\"blur\":", "0", "adjustments.blur", {"0", "10", "0.5"}, {"-0.1", "10.5", "11", "100"}},
+    };
+    for (std::size_t r = 0; r < sizeof rows / sizeof rows[0]; ++r) {
+        const std::string from = std::string(rows[r].key) + rows[r].current;
+        for (int g = 0; g < 3; ++g)
+            d.accept(replaced(base, from, rows[r].key + std::string(rows[r].good[g])));
+        for (int b = 0; b < 4; ++b)
+            d.refuse_at(replaced(base, from, rows[r].key + std::string(rows[r].bad[b])),
+                        "compositions.1." + std::string(rows[r].field));
+    }
+    // threshold is present only while its step is on: when it is present, an integer from 0 to 255.
+    const std::string thresh = replaced(base, "\"grayscale\":true", "\"threshold\":128,\"grayscale\":true");
+    d.accept(thresh);
+    d.accept(replaced(thresh, "\"threshold\":128", "\"threshold\":0"));
+    d.accept(replaced(thresh, "\"threshold\":128", "\"threshold\":255"));
+    const char *const thresholds[] = {"-1", "256", "12.5", "300"};
+    for (std::size_t i = 0; i < sizeof thresholds / sizeof thresholds[0]; ++i) {
+        INFO("threshold " << thresholds[i]);
+        d.refuse_at(replaced(thresh, "\"threshold\":128", std::string("\"threshold\":") + thresholds[i]),
+                    "compositions.1.adjustments.threshold");
+    }
+    // Booleans and the closed list of invert_mode.
+    d.refuse_at(replaced(base, "\"grayscale\":true", "\"grayscale\":1"), "compositions.1.adjustments.grayscale");
+    d.refuse_at(replaced(base, "\"invert\":false", "\"invert\":\"false\""), "compositions.1.adjustments.invert");
+    d.accept(replaced(base, "\"invert_mode\":\"auto\"", "\"invert_mode\":\"manual\""));
+    d.refuse_at(replaced(base, "\"invert_mode\":\"auto\"", "\"invert_mode\":\"none\""),
+                "compositions.1.adjustments.invert_mode");
 }
