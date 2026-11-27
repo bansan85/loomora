@@ -7,8 +7,11 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "../../include/loomora.h"
+#include "../../include/loomora_placement.h"
+#include "../basic_project.hpp"
 #include "format/report.hpp"
 #include "placement/params.hpp"
 
@@ -467,4 +470,105 @@ TEST_CASE("params: count above the layout's maximum, and a bad maximum or zone, 
     refused(text_of(m), "shape");
     m["shape"] = "{\"shape\":\"circle\",\"width_mm\":1,\"height_mm\":1}";
     refused(text_of(m), "shape.width_mm");
+}
+
+// ---- composition offset (spec 007, T042; contracts/c-api.md section 2, research D7) ----
+// Fails until the placement reads composition_offset_mm (T043): the member is ignored today.
+
+namespace {
+
+// The params of an outline placement on the frame and the layout `frame` and `layout` of an editor. `offset` is the
+// JSON text of composition_offset_mm, or "" when the member is absent.
+std::string outline_params(uint32_t frame, uint32_t layout, const std::string &offset) {
+    Members m = valid("outline");
+    m["frame"] = basic_project::num(frame);
+    m["layout"] = basic_project::num(layout);
+    if (!offset.empty())
+        m["composition_offset_mm"] = offset;
+    return text_of(m);
+}
+
+// Runs the outline placement of `params` on `editor`, with no picture: the square of 200 mm of test_c_api.cpp, from
+// -100 to 100 mm on both axes. Returns the nails of the result; the run must succeed.
+std::vector<loomora_nail> run_outline(const loomora_editor *editor, const std::string &params) {
+    std::vector<loomora_point> outline;
+    const double corners[4][2] = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
+    for (std::size_t i = 0; i < 4; ++i) {
+        loomora_point p = {corners[i][0], corners[i][1]};
+        outline.push_back(p);
+    }
+    loomora_placement_input in = loomora_placement_input();
+    in.params_json = params.c_str();
+    in.width_mm = 200.0;
+    in.height_mm = 200.0;
+    in.outline = &outline[0];
+    in.outline_count = outline.size();
+
+    loomora_placement *handle = NULL;
+    char field[128];
+    field[0] = '\0';
+    const int32_t rc = loomora_placement_run(editor, &in, NULL, NULL, &handle, field, sizeof field);
+    INFO("the run refused field '" << field << "' for " << params);
+    REQUIRE(rc == 0);
+    REQUIRE(handle != NULL);
+    const int64_t count = loomora_placement_count(handle);
+    REQUIRE(count > 0);
+    std::vector<loomora_nail> nails(static_cast<std::size_t>(count));
+    REQUIRE(loomora_placement_read(handle, &nails[0], nails.size()) == count);
+    loomora_placement_free(handle);
+    return nails;
+}
+
+} // namespace
+
+TEST_CASE("params: composition_offset_mm is an array of two numbers, and is refused otherwise",
+          "[placement][params][composition]") {
+    Members m = valid("outline");
+    accepted(text_of(m)); // absent: the offset is [0, 0]
+    m["composition_offset_mm"] = "[2.5,-1]";
+    accepted(text_of(m));
+    const char *const bad[] = {"5", "{\"x\":1,\"y\":2}", "\"[1,2]\"", "[]", "[1]", "[1,2,3]", "[1,\"2\"]", "[1,null]"};
+    for (std::size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); ++i) {
+        m["composition_offset_mm"] = bad[i];
+        refused(text_of(m), "composition_offset_mm");
+    }
+}
+
+TEST_CASE("params: a non-finite composition offset is refused with its field", "[placement][params][composition]") {
+    // An out-of-range number is not a finite double. The contract names the field composition_offset_mm for it.
+    Members m = valid("outline");
+    m["composition_offset_mm"] = "[1e400,0]";
+    refused(text_of(m), "composition_offset_mm");
+    m["composition_offset_mm"] = "[0,-1e400]";
+    refused(text_of(m), "composition_offset_mm");
+}
+
+TEST_CASE("params: a zero composition offset gives the nails of no offset, and an offset moves them",
+          "[placement][params][composition]") {
+    loomora_editor *editor = NULL;
+    uint32_t frame = 0;
+    uint32_t layout = 0;
+    REQUIRE(basic_project::create(&editor) == 0);
+    REQUIRE(basic_project::add_frame_and_layout(editor, &frame, &layout) == 0);
+
+    // Regression: [0, 0] gives the same nails as no member at all.
+    const std::vector<loomora_nail> none = run_outline(editor, outline_params(frame, layout, ""));
+    const std::vector<loomora_nail> zero = run_outline(editor, outline_params(frame, layout, "[0,0]"));
+    REQUIRE(zero.size() == none.size());
+    for (std::size_t i = 0; i < none.size(); ++i) {
+        CHECK(zero[i].x == none[i].x);
+        CHECK(zero[i].y == none[i].y);
+    }
+
+    // The outline moves by minus the offset (research D7): with [50, 0] it spans x from -150 to 50 mm, and every nail
+    // lies in it (2 mm of tolerance). Without the offset the nails span -100 to 100 mm, so this fails until T043.
+    const std::vector<loomora_nail> shifted = run_outline(editor, outline_params(frame, layout, "[50,0]"));
+    for (std::size_t i = 0; i < shifted.size(); ++i) {
+        INFO("nail " << shifted[i].id);
+        CHECK(shifted[i].x >= -152.0);
+        CHECK(shifted[i].x <= 52.0);
+        CHECK(shifted[i].y >= -102.0);
+        CHECK(shifted[i].y <= 102.0);
+    }
+    loomora_editor_close(editor);
 }
