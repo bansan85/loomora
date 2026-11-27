@@ -5,22 +5,22 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- The picture moves under a fixed frame, as in a basic photo editor. Import: the frame is resized with the mouse
-         (its edges) and the picture is dragged. Job: the frame is the support's shape. The preview is the picture processed
-         by the backend (rotation, mirror, crop, adjustments); the icon stands for the picture until it is shown. -->
+    <!-- Import: the picture moves under a fixed frame, as in a basic photo editor. The frame is resized with the mouse
+         (its edges) and the picture is dragged. The preview is the picture processed by the backend (rotation, mirror,
+         crop, adjustments); the icon stands for the picture until it is shown. The job mode is hosted by JobStage. -->
     <Grid x:Name="RootGrid" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0">
+        <Grid x:Name="ImportArea" Grid.Row="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="320" />
             </Grid.ColumnDefinitions>
 
-            <!-- The stage: pointer events move the picture and resize the frame (import only). -->
+            <!-- The stage: pointer events move the picture and resize the frame. -->
             <local:StageCanvas x:Name="Stage" Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}"
                     SizeChanged="Stage_SizeChanged"
                     PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
@@ -48,7 +48,7 @@
                         BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                         IsHitTestVisible="False" AutomationProperties.Name="Crop frame" />
 
-                <!-- Grips of the frame (import): drawn only, the pointer is read on the stage. -->
+                <!-- Grips of the frame: drawn only, the pointer is read on the stage. -->
                 <Border x:Name="GripTopLeft" Width="10" Height="10" Background="{ThemeResource AccentFillColorDefaultBrush}" IsHitTestVisible="False" />
                 <Border x:Name="GripTop" Width="10" Height="10" Background="{ThemeResource AccentFillColorDefaultBrush}" IsHitTestVisible="False" />
                 <Border x:Name="GripTopRight" Width="10" Height="10" Background="{ThemeResource AccentFillColorDefaultBrush}" IsHitTestVisible="False" />
@@ -134,52 +134,14 @@
                     <Slider x:Name="ZoomSlider" Header="Zoom (%)" StepFrequency="5"
                             ValueChanged="Zoom_ValueChanged" AutomationProperties.Name="Zoom" />
 
-                    <!-- Job only: the fit to the support and the adjustments of this computation. -->
-                    <StackPanel x:Name="FitPanel" Spacing="24" Visibility="Collapsed">
-                        <RadioButtons x:Name="FitRadios" Header="Crop to the support" SelectedIndex="1"
-                                      SelectionChanged="Fit_SelectionChanged"
-                                      AutomationProperties.Name="Crop to the support"
-                                      AutomationProperties.HelpText="Circular keeps a disc; rectangular keeps the rectangle around the support.">
-                            <RadioButtons.Items>
-                                <x:String>Circular</x:String>
-                                <x:String>Rectangular</x:String>
-                            </RadioButtons.Items>
-                        </RadioButtons>
-
-                        <ComboBox x:Name="CentringBox" Header="Centring" MinWidth="240" HorizontalAlignment="Stretch"
-                                  SelectionChanged="Centring_SelectionChanged" AutomationProperties.Name="Centring">
-                            <ComboBoxItem Content="Centre on the subject" />
-                            <ComboBoxItem Content="Centre on the frame" />
-                            <ComboBoxItem Content="Manual" />
-                        </ComboBox>
-
-                        <Expander Header="Adjustments" HorizontalAlignment="Stretch" AutomationProperties.Name="Adjustments">
-                            <StackPanel Spacing="20">
-                                <Slider x:Name="BrightnessSlider" Header="Brightness" Minimum="-100" Maximum="100" Value="0"
-                                        ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Brightness" />
-                                <Slider x:Name="ContrastSlider" Header="Contrast" Minimum="-100" Maximum="100" Value="0"
-                                        ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Contrast" />
-                                <Slider x:Name="GammaSlider" Header="Gamma" Minimum="0.1" Maximum="3" Value="1"
-                                        ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Gamma" />
-                                <Slider x:Name="BlurSlider" Header="Blur" Minimum="0" Maximum="10" Value="0"
-                                        ValueChanged="Adjustment_ValueChanged" AutomationProperties.Name="Blur" />
-                                <Slider x:Name="ThresholdSlider" Header="Threshold" Minimum="0" Maximum="255" Value="128"
-                                        ValueChanged="Threshold_ValueChanged" AutomationProperties.Name="Threshold" />
-                                <StackPanel Spacing="8">
-                                    <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" Click="Adjustment_Click"
-                                              AutomationProperties.Name="Grayscale" />
-                                    <CheckBox x:Name="InvertCheck" Content="Invert" Click="Adjustment_Click"
-                                              AutomationProperties.Name="Invert" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Expander>
-                    </StackPanel>
-
                     <Button Content="Reset all edits" HorizontalAlignment="Left" Click="Reset_Click"
                             AutomationProperties.Name="Reset all edits" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>
+
+        <!-- Job mode: the stage and its controls (JobStage). Collapsed in the import mode. -->
+        <local:JobStage x:Name="JobEditor" Grid.Row="0" Visibility="Collapsed" />
 
         <Border Grid.Row="1" Padding="24,16" BorderThickness="0,1,0,0"
                 BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}">
