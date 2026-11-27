@@ -6,7 +6,7 @@
     "the run is the one of nails-outline-200: Evenly along the outline, 200 nails, the name Outline 200; the report sentence 'N nails created in \"name\".' of contracts/ui-generate-nails.md (step 5) is read from nails.status-text, so the count reported is the count checked",
     "Nail layouts page: layouts.layout-list selects the row Outline 200; layouts.nail-count-number shows its number of nails, which must be the reported count (200); the layout is not changed (the scenario only reads it)",
     "Compute path page: compute.support-combo chooses Circle 200 (the support of the new layout) and compute.layout-combo must offer the row Outline 200: a set on a name that the list does not offer fails the step, and the expect reads the chosen one back. The page's layout list is the one of the job (ComputePage.xaml LayoutBox, filtered by the support); the job is not started and nothing is saved",
-    "not expressible, not written: the Nail positioning page (positioning.*) shows no layout list at this commit (PositioningPage.xaml holds the nail template, the nail files and the augmented reality group only), so the 'layout list of the Nail positioning page' of T072 has no control to check; the nail and template exports are not reachable either: the exports take no layout choice on that page, and the export content check of tools/check_exports_content.py covers path results, not the nail layout count",
+    "the Nail positioning page offers the 2D layouts in nails-positioning-layout-combo (the chosen one is the export source): the scenario chooses Outline 200 and reads it back; the nail and template exports are not checked here, because tools/check_exports_content.py covers path results, not the nail layout count",
     "the project is left dirty and not saved; no close, so no prompt"
   ],
   "files": [
@@ -38,6 +38,10 @@
     {"expect": "layouts.frame-combo", "value": "Circle 200"},
     {"expect": "layouts.nail-count-number", "value": 200},
     {"invoke": "layouts.back-to-the-nail-layouts-button"},
+
+    {"go": "shell.nav-positioning"},
+    {"set": "nails-positioning-layout-combo", "value": "Outline 200"},
+    {"expect": "nails-positioning-layout-combo", "value": "Outline 200"},
 
     {"go": "shell.nav-compute"},
     {"set": "compute.support-combo", "value": "Circle 200"},
