@@ -200,7 +200,7 @@ public sealed partial class SupportsPage : Page
         Shape2DPanel.Visibility = Visibility.Visible;
         Shape3DPanel.Visibility = Visibility.Collapsed;
         _polyline = support?.Polyline;
-        SupportShape.SetSpec(support?.Spec ?? new ShapeSpec("Circle", 200, 200, new ShapeDetails()));
+        SupportShape.SetSpec(support?.Spec ?? new ShapeSpec("Rectangle", 200, 200, new ShapeDetails()));
         _zones.Clear();
         if (support != null)
         {
