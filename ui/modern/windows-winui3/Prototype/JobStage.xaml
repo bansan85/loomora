@@ -60,6 +60,11 @@
                 </Grid>
             </Border>
 
+            <!-- The composition picture (LayoutMode only): the target of the composition, drawn in the crop frame; its zoom and
+                 pan are already in it. Collapsed in the Compute path, where the picture above is shown. -->
+            <Image x:Name="TargetImage" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"
+                   AutomationProperties.Name="Composition picture" />
+
             <!-- The dim outside the crop (LayoutMode only), over the picture and under the crop frame and the rulers. -->
             <Path x:Name="DimPath" Fill="{ThemeResource StageDimBrush}" Visibility="Collapsed" IsHitTestVisible="False"
                   AutomationProperties.Name="Dim outside the crop" />
