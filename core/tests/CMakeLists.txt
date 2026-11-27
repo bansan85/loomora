@@ -104,6 +104,11 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     "${CMAKE_CURRENT_SOURCE_DIR}/exports/test_*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/workshop/test_*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/jobs/test_*.cpp")
+  # The tests of the placement module (spec 005) are every placement/test_*.cpp, picked up by glob
+  # (CONFIGURE_DEPENDS) like the format tests: a new test file needs no edit here. An empty folder is
+  # an empty glob.
+  file(GLOB LOOMORA_PLACEMENT_TESTS CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/placement/test_*.cpp")
   # The headers of the public C API are compiled as C89 and as C++98 by two tiny libraries
   # (format/header_c89.c, format/header_cpp98.cpp) that test_c_header.cpp calls.
   add_library(loomora_header_c89 STATIC format/header_c89.c)
@@ -121,7 +126,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
 
   add_executable(loomora_tests
     test_main.cpp test_greet.cpp test_eol.cpp test_probe.cpp ${LOOMORA_FORMAT_TESTS}
-    ${LOOMORA_MODULE_TESTS}
+    ${LOOMORA_MODULE_TESTS} ${LOOMORA_PLACEMENT_TESTS}
     "${LOOMORA_VECTORS_INC}")
   add_dependencies(loomora_tests loomora_vectors)
   target_include_directories(loomora_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}"
@@ -151,6 +156,9 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # written by tools/gen_workshop_vectors.py.
   target_compile_definitions(loomora_tests PRIVATE
     WORKSHOP_VECTORS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/workshop")
+  # The reference values of the placement PRNG (spec 005, T011), read by placement/test_prng.cpp.
+  target_compile_definitions(loomora_tests PRIVATE
+    VECTORS_005_JSON="${CMAKE_CURRENT_SOURCE_DIR}/vectors-005.json")
   # The PDF checker run by exports/test_exports.cpp (spec 004, T069): the Python of the build and the
   # standard-library tool tools/pdf_check.py.
   target_compile_definitions(loomora_tests PRIVATE
@@ -160,6 +168,28 @@ else()
   message(STATUS "Catch2 submodule not checked out (git submodule update --init): "
                  "loomora_tests is not defined")
 endif()
+
+# --- loomora_bench_placement: the placement benchmark (spec 005, T066; quickstart.md) ----------
+# Not part of the default build nor of ctest: build it by hand with
+# `cmake --build <dir> --target loomora_bench_placement --config Release`, and time it in Release only.
+# Host only (std::thread and the steady clock), so the cross toolchains do not get it.
+if(NOT CMAKE_CROSSCOMPILING AND NOT LOOMORA_TARGET_ANDROID AND NOT LOOMORA_TARGET_WEB
+   AND NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WINXP64
+   AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  find_package(Threads)
+  add_executable(loomora_bench_placement EXCLUDE_FROM_ALL bench_placement.cpp)
+  target_include_directories(loomora_bench_placement PRIVATE "${PROJECT_SOURCE_DIR}/core/src")
+  target_link_libraries(loomora_bench_placement PRIVATE loomora)
+  if(Threads_FOUND)
+    target_link_libraries(loomora_bench_placement PRIVATE Threads::Threads)
+  endif()
+  set_target_properties(loomora_bench_placement PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
+                                                           CXX_EXTENSIONS OFF)
+  if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    target_compile_options(loomora_bench_placement PRIVATE -Wall -Wextra -pedantic)
+  endif()
+endif()
+# --- end of loomora_bench_placement -----------------------------------------------------------
 
 # --- spike S-F1 (spec 002, T009): zlib and RapidJSON on a toolchain ---------------------------
 # Not part of the default build or of ctest: build it by hand with

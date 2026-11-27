@@ -1,0 +1,129 @@
+{
+  "name": "nails-close-after-run",
+  "description": "T071 of spec 005 (tasks.md), the close part of the spec 005 Assumptions, after a completed run: on the Compute nails page, a picture-free outline job of 100,000 nails is started with Generate nails and completes (the status text reports 100000 nails created). The application is then closed: it exits within the timeout, the project file is not written (same bytes as the fixture), it keeps its one layout after a restart, and it stays valid. The close during a run is not proven here: the outline run lasts about 68 ms, so the close cannot be made while it runs (see spec 005 tasks.md T071).",
+  "assumptions": [
+    "the fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed; the same one as nails-outline-200): title Circle outline, one frame Circle 200 with no exclusion zone, one layout Circle 5 mm (minimum distance 5 mm, nail diameter 2 mm), no picture, no result",
+    "the close follows a completed run: the outline run lasts about 68 ms, so the close during the run is not proven and no progress text is read (spec 005 tasks.md T071)",
+    "the project is dirty after the parameters are set (each change is saved in the project as it is made), so the close shows the unsaved-changes prompt; the armed answer Discard ends the process without a save. A Save here would be a different scenario",
+    "close passes only when the process exits within its timeout (20 s): a run that holds the window open fails it",
+    "restart starts a fresh process; it does not reopen the last project, so the file is picked and opened again (as in nails-reopen)",
+    "same-bytes checks that the project file was not written at all, by the run or by the close; validate checks that it is still a valid project. The one layout is read from the Nail layouts page (expect_list, one row Circle 5 mm): a new layout would add a row",
+    "not checked: that the process was still computing when it got the close; the nails of a stopped run in memory (no step reads them)"
+  ],
+  "files": [
+    "nails/circle-outline.loomora"
+  ],
+  "steps": [
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "pick": "nails/circle-outline.loomora"
+    },
+    {
+      "invoke": "project.open-project-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "project.title-box",
+      "value": "Circle outline",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-compute-nails"
+    },
+    {
+      "set": "nails.support-combo",
+      "value": "Circle 200"
+    },
+    {
+      "expect": "nails.support-combo",
+      "value": "Circle 200"
+    },
+    {
+      "set": "nails.nail-layout-combo",
+      "value": "Circle 5 mm"
+    },
+    {
+      "expect": "nails.nail-layout-combo",
+      "value": "Circle 5 mm"
+    },
+    {
+      "set": "nails.placement-outline-radio",
+      "value": true
+    },
+    {
+      "expect": "nails.placement-outline-radio",
+      "value": true
+    },
+    {
+      "set": "nails.nail-count-number",
+      "value": 100000
+    },
+    {
+      "expect": "nails.nail-count-number",
+      "value": 100000
+    },
+    {
+      "set": "nails.computed-nails-box",
+      "value": "Stopped run"
+    },
+    {
+      "expect": "nails.computed-nails-box",
+      "value": "Stopped run"
+    },
+    {
+      "invoke": "nails.generate-nails-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "nails.status-text",
+      "contains": "100000 nails created",
+      "timeout_ms": 10000
+    },
+    {
+      "answer": "Discard"
+    },
+    {
+      "close": true,
+      "timeout_ms": 20000
+    },
+    {
+      "restart": true
+    },
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "pick": "nails/circle-outline.loomora"
+    },
+    {
+      "invoke": "project.open-project-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "project.title-box",
+      "value": "Circle outline",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-layouts"
+    },
+    {
+      "expect_list": "layouts.layout-list",
+      "rows": [
+        [
+          "Circle 5 mm"
+        ]
+      ]
+    },
+    {
+      "expect_file": "nails/circle-outline.loomora",
+      "check": "same-bytes"
+    },
+    {
+      "expect_file": "nails/circle-outline.loomora",
+      "check": "validate"
+    }
+  ]
+}

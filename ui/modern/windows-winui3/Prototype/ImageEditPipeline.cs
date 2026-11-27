@@ -37,6 +37,9 @@ internal static class ImageEditPipeline
     // The longest side of the preview, in px: the box is 300 px wide and the zoom enlarges it up to 200 %.
     public const int PreviewMaxSide = 600;
 
+    // The longest side of the picture of a placement run (loomora_placement_input.gray: at most 4096 pixels a side).
+    private const int PlacementMaxSide = 4096;
+
     private const string JobsEntry = "compute.json";
     private const string EmptyJobs = "{\"version\":1}";
     private const string Unchanged = "The project is unchanged.";
@@ -91,6 +94,44 @@ internal static class ImageEditPipeline
         (int width, int height) = await ImageOperations.CanvasSizeAsync(source, flags, edit.Rotation);
         (int x, int y, int w, int h) = FrameCrop(edit, width, height);
         return await ImageOperations.CropRotateAsync(source, flags, edit.Rotation, x, y, w, h);
+    }
+
+    // The adjusted picture of an image of the project as 8-bit luminance, the raster of a nail placement (spec 005, research
+    // R3). It is the target of the image (the picture as imported: its mirror, rotation and crop are baked in) with the
+    // adjustments of its job (images.<id>.adjustments of compute.json), then its luminance: loomora_image_adjust with the
+    // grayscale flag writes red = green = blue = luma, so the red channel is the luminance. A picture over 4096 px a side is
+    // scaled down first. Null when the picture cannot be read (no target in the saved file, or not a readable picture): the
+    // backend then refuses the placement with "image", and the page holds no rule of its own.
+    public static async Task<PlacementPicture?> LuminanceAsync(ProjectSession session, uint id)
+    {
+        SessionResult ensured = await session.EnsureEditorAsync();
+        if (!ensured.Succeeded)
+            return null;
+        JsonObject? item = ImageItem(session.EditorHandle, id);
+        if (item == null)
+            return null;
+        string? entry = TextOf((item["target"] as JsonObject)?["entry"]);
+        byte[]? bytes = entry == null ? null : await session.ReadEntryAsync(entry);
+        if (bytes == null)
+            return null;
+        try
+        {
+            DecodedPicture decoded = await Pictures.DecodeAsync(bytes, Text(item, "name", "This picture"));
+            ImageEdit edit = JobAdjustments(session.ReadEntry(JobsEntry), id);
+            RgbaImage picture = await ImageOperations.AdjustAsync(decoded.Image, edit.Brightness, edit.Contrast, edit.Gamma,
+                edit.Blur, (int)Math.Round(edit.Threshold ?? 128), AdjustFlags(edit));
+            if (picture.Width > PlacementMaxSide || picture.Height > PlacementMaxSide)
+                picture = await Pictures.MakeThumbnailAsync(picture, PlacementMaxSide);
+            RgbaImage luma = await ImageOperations.AdjustAsync(picture, 0, 0, 1, 0, 0, ImageOperations.Grayscale);
+            byte[] gray = new byte[luma.Width * luma.Height];
+            for (int i = 0; i < gray.Length; i++)
+                gray[i] = luma.Pixels[4 * i];
+            return new PlacementPicture(gray, luma.Width, luma.Height);
+        }
+        catch (Exception e) when (e is PictureException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     // Stores the processed target of an image (loomora_editor_replace_image, through the dependents dialog of the
@@ -204,6 +245,30 @@ internal static class ImageEditPipeline
         adjustments["invert"] = JsonValue.Create(edit.Invert);
         return root.ToJsonString();
     }
+
+    // The adjustments of a job for an image, read from images.<id>.adjustments of compute.json (the members MergeAdjustments
+    // writes). An absent member is the neutral value of its step; without an entry there is no adjustment.
+    private static ImageEdit JobAdjustments(byte[]? jobs, uint id)
+    {
+        if (jobs == null || !(JsonNode.Parse(Encoding.UTF8.GetString(jobs)) is JsonObject root))
+            return ImageEdit.None;
+        if (root["images"]?[id.ToString(CultureInfo.InvariantCulture)]?["adjustments"] is not JsonObject adjustments)
+            return ImageEdit.None;
+        return new ImageEdit(
+            Brightness: Number(adjustments, "brightness", 0),
+            Contrast: Number(adjustments, "contrast", 0),
+            Gamma: Number(adjustments, "gamma", 1),
+            Blur: Number(adjustments, "blur", 0),
+            Threshold: adjustments["threshold"] == null ? null : (double?)Number(adjustments, "threshold", 128),
+            Grayscale: Flag(adjustments, "grayscale"),
+            Invert: Flag(adjustments, "invert"));
+    }
+
+    private static double Number(JsonObject adjustments, string key, double fallback) =>
+        adjustments[key] is JsonValue value && value.TryGetValue(out double number) ? number : fallback;
+
+    private static bool Flag(JsonObject adjustments, string key) =>
+        adjustments[key] is JsonValue value && value.TryGetValue(out bool flag) && flag;
 
     // The compute.json text to change: the entry as the project holds it now (shared with every page that writes it), else
     // an empty one.
