@@ -199,30 +199,6 @@ std::int64_t mass_of(std::int64_t length_um, std::int64_t step_um, const std::ve
     return mass;
 }
 
-// A polygon moved by minus the composition offset (research D7). With a zero offset the coordinates are unchanged.
-std::vector<Point> moved_polygon(const std::vector<Point> &polygon, const Params &params) {
-    std::vector<Point> moved;
-    moved.reserve(polygon.size());
-    for (std::size_t i = 0; i < polygon.size(); ++i) {
-        const Point p = {polygon[i].x - params.offset_x_mm, polygon[i].y - params.offset_y_mm};
-        moved.push_back(p);
-    }
-    return moved;
-}
-
-// The support of the outline and edge placements, moved by minus the composition offset (research D7): the nails
-// are stored relative to the support centre, so the outline and the exclusions they are placed on are the support
-// seen from the layout at its offset. Only the polygons are copied; the raster stays with the geometry of the context.
-Geometry support_moved_by_offset(const Geometry &geometry, const Params &params) {
-    Geometry moved = Geometry();
-    moved.width_mm = geometry.width_mm;
-    moved.height_mm = geometry.height_mm;
-    moved.outline = moved_polygon(geometry.outline, params);
-    for (std::size_t i = 0; i < geometry.exclusions.size(); ++i)
-        moved.exclusions.push_back(moved_polygon(geometry.exclusions[i], params));
-    return moved;
-}
-
 } // namespace
 
 void selected_contours(const Params &params, const Geometry &geometry,
@@ -316,7 +292,7 @@ std::vector<std::uint32_t> allocate_by_length(std::uint32_t n,
 
 Reason place_outline(Context &ctx) {
     const Params &params = ctx.params();
-    const Geometry support = support_moved_by_offset(ctx.geometry(), params);
+    const Geometry support = geometry_at_offset(ctx.geometry(), params);
 
     std::vector<const std::vector<Point> *> contours;
     std::vector<std::uint32_t> kinds;
@@ -454,7 +430,7 @@ Reason place_edge(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
     // The contours, and the frame the picture is mapped on (the bounding box of the outline), move with the offset.
-    const Geometry support = support_moved_by_offset(geometry, params);
+    const Geometry support = geometry_at_offset(geometry, params);
 
     std::vector<const std::vector<Point> *> contours;
     std::vector<std::uint32_t> kinds;
