@@ -16,7 +16,9 @@
 
         <!-- The stage shows the picture under the frame; the job has no pointer edit (the controls set the edit). -->
         <local:StageCanvas x:Name="Stage" Grid.Column="0" Background="{ThemeResource LayerFillColorDefaultBrush}"
-                SizeChanged="Stage_SizeChanged">
+                SizeChanged="Stage_SizeChanged"
+                PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
+                PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost">
             <Border x:Name="Picture" Width="300" Height="225"
                     Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                     RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False"
@@ -39,6 +41,24 @@
             <Border x:Name="CropFrame" Width="300" Height="200"
                     BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                     IsHitTestVisible="False" AutomationProperties.Name="Crop frame" />
+
+            <!-- The composition layer (LayoutMode only, collapsed otherwise): the support outline (solid), and the nails and
+                 the layout outline (dashed) moved by the layout offset. -->
+            <Path x:Name="SupportPath" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2"
+                  Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support outline" />
+            <Path x:Name="LayoutOutlinePath" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5"
+                  StrokeDashArray="4 3" Visibility="Collapsed" IsHitTestVisible="False"
+                  AutomationProperties.Name="Layout outline">
+                <Path.RenderTransform>
+                    <TranslateTransform x:Name="LayoutOutlineMove" />
+                </Path.RenderTransform>
+            </Path>
+            <Path x:Name="NailsPath" Fill="{ThemeResource SystemFillColorCriticalBrush}"
+                  Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nails">
+                <Path.RenderTransform>
+                    <TranslateTransform x:Name="NailsMove" />
+                </Path.RenderTransform>
+            </Path>
 
             <TextBlock x:Name="StageCaption" Style="{StaticResource Hint}" Margin="20"
                        IsHitTestVisible="False" AutomationProperties.Name="Crop description" />
