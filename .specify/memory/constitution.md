@@ -1,46 +1,39 @@
-<!--
-Sync Impact Report (temporaire, à retirer avant le commit)
-Version : 1.0.0 → 1.0.1 (PATCH : correction du principe IX, builds par plateforme)
-Principe modifié : IX. Builds (liste par plateforme). Aucun ajout ni retrait.
-TODO différés : aucun.
--->
-
-# Constitution Loomora
+# Loomora Constitution
 
 ## Core Principles
 
-### I. Backend unique en C++11
-Le backend est compilé en C++11 (propriété de cible, jamais global), sans seconde implémentation. UI Legacy en C++11, UI Modernes jusqu'à C++17.
+### I. Single backend in C++11
+The backend is compiled as C++11 (as a target property, never globally), with no second implementation. Legacy UIs are C++11; Modern UIs may use up to C++17.
 
-### II. Une seule frontière : l'API C
-Aucune logique dans les UI. Pas de type C++ ni d'exception dans l'en-tête ; les données passent par des tampons de l'appelant. L'API est additive tant que `LOOMORA_ABI_VERSION` n'est pas changé par le propriétaire.
+### II. One boundary: the C API
+No logic in the UIs. No C++ type and no exception in the header; data passes through buffers supplied by the caller. The API stays additive as long as the owner does not change `LOOMORA_ABI_VERSION`.
 
-### III. Replis par cas
-Un repli ne vise que la plateforme, le compilateur ou la version fautive, jamais le plus restrictif pour tous. Chacun est déclaré dans `validation/fallbacks.json`.
+### III. Fallbacks per case
+A fallback targets only the platform, compiler or version at fault, never the most restrictive one for everyone. Each fallback is declared in `validation/fallbacks.json`.
 
-### IV. Tests d'abord
-Tests are written before the code. `python tools/verify.py quick` is a global sanity check, not the proof of a branch: `python tools/verify.py --changed` runs the checks that match the changed files, and `python tools/verify.py all` runs only on the owner's request. `full` only for a graphical change; no screenshot to check that it works.
+### IV. Tests first
+Tests are written before the code. `python tools/verify.py quick` is a global sanity check, not the proof of a branch: `python tools/verify.py --changed` runs the checks that match the changed files, and `python tools/verify.py all` runs only on the owner's request. `full` only for a graphical change; no screenshot to check that something works.
 
-### V. Preuves sobres
-Une preuve n'est stockée que si elle montre du nouveau. Aucune image sans accord du propriétaire.
+### V. Sober evidence
+Evidence is stored only if it shows something new. No image without the owner's agreement.
 
-### VI. Flux Git
-`master` ne contient que des merges `--no-ff`. Tout changement est sur une branche dédiée. Aucun merge ni déplacement du pointeur du sous-module docs sans accord explicite du propriétaire.
+### VI. Git flow
+`master` contains only `--no-ff` merges. Every change is on a dedicated branch. No merge and no move of the docs submodule pointer without the owner's explicit agreement.
 
 ### VII. Commits
-En anglais, Conventional Commits, titre de 50 caractères au plus, impératif.
+In English, Conventional Commits, title of 50 characters at most, imperative mood.
 
-### VIII. Documentation d'implémentation
-ADR, validation et évidence vivent dans le sous-module `docs/implementation` ; les specs Spec Kit dans `specs/`. Le build n'a jamais besoin du sous-module.
+### VIII. Implementation documentation
+ADRs, validation and evidence live in the `docs/implementation` submodule; Spec Kit specs live in `specs/`. The build never needs the submodule.
 
 ### IX. Builds
-Linux Legacy et Modern : compilés depuis WSL. Windows Legacy : cross-compilé avec MinGW-w64 depuis WSL ; Windows Modern : avec Visual Studio. Apple : compilé depuis les VM VirtualBox. WebAssembly : depuis WSL avec Emscripten. Tout build WSL est sous `$HOME`.
+Linux Legacy and Modern: built from WSL. Windows Legacy: cross-compiled with MinGW-w64 from WSL; Windows Modern: built with Visual Studio. Apple: built from macOS VMs under QEMU/KVM in WSL2 (ADR 0019). WebAssembly: built from WSL with Emscripten. Every WSL build is under `$HOME`.
 
-### X. Outils hôtes
-Python 3.8+ avec la bibliothèque standard (`jsonschema` accepté).
+### X. Host tools
+Python 3.8+ with the standard library (`jsonschema` accepted).
 
 ## Governance
 
-Ces principes priment sur toute autre pratique. Toute dérogation exige un ADR (raison et alternative plus simple écartée). Amendement : modification de ce fichier validée par le propriétaire, version sémantique (MAJOR retrait ou redéfinition d'un principe, MINOR ajout, PATCH reformulation). Chaque revue de plan ou d'analyse vérifie la conformité.
+These principles take precedence over any other practice. Any exception requires an ADR (the reason and the simpler alternative rejected). Amendment: a change to this file validated by the owner, with semantic versioning (MAJOR: removal or redefinition of a principle; MINOR: addition; PATCH: rewording). Every plan or analysis review checks compliance.
 
-**Version**: 1.0.1 | **Ratified**: 2026-11-17 | **Last Amended**: 2026-11-17
+**Version**: 1.0.2 | **Ratified**: 2026-11-17 | **Last Amended**: 2026-11-25
