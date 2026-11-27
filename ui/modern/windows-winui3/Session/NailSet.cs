@@ -124,6 +124,14 @@ internal sealed unsafe class NailSet : IDisposable
     // True when a nail was removed since the set was read or committed: the removal of a nail a run uses asks first (FR-015).
     internal bool NailRemoved { get; private set; }
 
+    // Marks the set as the replacement of the nails of a layout: it is saved as a whole, and `removesNails` (the layout
+    // had nails) asks first when a computation uses the layout.
+    internal void MarkReplaced(bool removesNails)
+    {
+        NailsChanged = true;
+        NailRemoved = removesNails;
+    }
+
     internal int Count
     {
         get

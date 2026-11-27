@@ -170,7 +170,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
-| ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (added) |
+| CheckBox `ZoneCheck` | `layouts.nail-zone-check` | CheckBox | Limit the nails to a zone |
+| ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; enabled by `layouts.nail-zone-check`) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider) |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
@@ -261,11 +262,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | CheckBox `OuterCheck` | `nails.outer-check` | CheckBox | Outer edge |
 | CheckBox `InnerCheck` | `nails.inner-check` | CheckBox | Inner edges (exclusion zones) |
 | CheckBox `InteriorCheck` | `nails.interior-check` | CheckBox | Interior |
-| Slider `NailCountSlider` | `nails.nail-count-slider` | Slider | Number of nails (slider) |
-| NumberBox `NailCountBox` | `nails.nail-count-number` | Spinner/Edit | Number of nails |
-| TextBox `ComputedNailsBox` | `nails.computed-nails-box` | Edit | Computed nails |
+| TextBlock (hint) | `nails.replace-text` | Text | Where the generated nails go: they replace those of the nail layout chosen above |
 | TextBlock `SeedText`, shows "Seed: " and the 16 hex digits of the seed of compute_nails (collapsed without a project) | `nails.seed-text` | Text | the text itself |
-| TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones, the name of the computed nails and the number of nails." | `nails.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones." | `nails.not-saved-text` | Text | What is saved |
 | Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (enabled when `loomora_placement_validate` returns 0; disabled otherwise, with its message in `nails.generate-reason-text`) |
 | TextBlock `GenerateReasonText` | `nails.generate-reason-text` | Text | Why Generate nails is disabled (the message of the check, beside the button) |
 | TextBlock `MeshTargetsText` | `nails.mesh-targets-text` | Text | Why the target zones are fixed for the mesh (shown for the mesh only; Outer edge and Inner edges are disabled then) |
