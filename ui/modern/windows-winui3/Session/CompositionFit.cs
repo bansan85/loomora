@@ -8,7 +8,7 @@ namespace Loomora.WinUI.Session;
 
 // The answer of the check: Fits when every nail of the layout lies inside the support once shifted by the offset;
 // otherwise Field names the refused member ("offset", "frame" or "layout") and Message says why, in English.
-internal sealed record CompositionFitAnswer(bool Fits, string Field, string Message);
+public sealed record CompositionFitAnswer(bool Fits, string Field, string Message);
 
 internal static unsafe class CompositionFitBackend
 {
