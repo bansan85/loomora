@@ -1,11 +1,11 @@
 {
   "name": "nails-reopen",
-  "description": "FR-017 of spec 005 (spec.md): the parameters, the seed and the chosen placement of the Compute nails page are the same after the project is closed and reopened. The density placement is chosen with values that are not the defaults (method, percent, interior target, number of nails, computed name), the project is saved, the application is restarted and the project is opened again: the page shows the same support, nail layout, image, placement, density, target zones, number of nails and computed name, and the saved file is valid. The seed is drawn once and kept (research R12, ADR 0033); no control shows it, so the scenario does not compare it (see the assumptions).",
+  "description": "FR-017 of spec 005 (spec.md): the parameters, the seed and the chosen placement of the Compute nails page are the same after the project is closed and reopened. The density placement is chosen with values that are not the defaults (method, percent, interior target), the project is saved, the application is restarted and the project is opened again: the page shows the same support, nail layout, image, placement, density and target zones, and the saved file is valid. The number of nails and the name of the nails are no longer page parameters: they are the Number of nails and the name of the nail layout, which the Nail layouts page keeps (nails-outline-200). The seed is drawn once and kept (research R12, ADR 0033); no control shows it, so the scenario does not compare it (see the assumptions).",
   "assumptions": [
     "the fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed, as disabled-features uses it): title Living room, one frame Square 50, one layout Circle 200, one image Portrait. No new fixture is needed",
     "the placement written is density, the only object stored for it is compute_nails.density (ADR 0025 decision 6): density.method poisson_disk_sampling (the ComboBoxItem Poisson disk sampling), density.percent 60, targets.outer true (the default, not changed), targets.exclusions false (the Inner edges check is not set: the layout has no exclusion zone), targets.interior true (the density placement fills the support), count 180 (compute_nails.count, ADR 0033), computed_name Reopen 180, and the ids of the support, the nail layout and the image",
     "the seed (compute_nails.seed, 16 lowercase hex digits, drawn once when the page first saves a value, research R12) is not compared: no control shows it, and the runner has no expect_file check that reads one member of compute.json (the jobs kind of the field matrix is blocked, tests/ui/matrix-values.json). expect_file validate at the end proves that the saved file holds a count and a seed in range (ADR 0033). A comparison of the seed before and after the restart needs a check the runner does not have; it is not added here",
-    "the count is read back from compute_nails.count when the page opens (nails.nail-count-number expects 180): until the page reads it back (T040), the page shows the count of the nail layout instead, and this scenario fails at that step, as the test-first order of T039 expects",
+    "the count (compute_nails.count) and the computed name are written with the other parameters but are no longer typed on the page: they follow the nail layout (its Number of nails, else the nails it holds; its name), so the scenario neither sets nor reads them",
     "each change of a parameter is saved in the project as it is made (the project becomes dirty); project.save-button writes the file. restart closes the application and starts it again: it does not reopen the last project, so the file is opened with pick and project.open-project-button, as in disabled-features",
     "the nails are not compared: they are computed from T041 and T042 on. Their reopen is covered by the round-trip test (T031) and, for the outline placement, by nails-outline-200"
   ],
@@ -33,10 +33,6 @@
     {"expect": "nails.density-number", "value": 60},
     {"set": "nails.interior-check", "value": true},
     {"expect": "nails.interior-check", "value": true},
-    {"set": "nails.nail-count-number", "value": 180},
-    {"expect": "nails.nail-count-number", "value": 180},
-    {"set": "nails.computed-nails-box", "value": "Reopen 180"},
-    {"expect": "nails.computed-nails-box", "value": "Reopen 180"},
 
     {"go": "shell.nav-project"},
     {"invoke": "project.save-button", "timeout_ms": 10000},
@@ -57,8 +53,6 @@
     {"expect": "nails.outer-check", "value": true},
     {"expect": "nails.inner-check", "value": false},
     {"expect": "nails.interior-check", "value": true},
-    {"expect": "nails.nail-count-number", "value": 180},
-    {"expect": "nails.computed-nails-box", "value": "Reopen 180"},
 
     {"go": "shell.nav-project"},
     {"expect_file": "refgen/basic.loomora", "check": "validate"}

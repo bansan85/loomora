@@ -277,8 +277,11 @@ internal sealed class LayoutStore
         if (!ensured.Succeeded)
             return ensured;
         CheckGeneration();
-        // The nails against the zone and the maximum of the layout, by the backend, before anything is staged.
-        string? outside = ImportBackend.CheckLimits(edit.Nails, edit.ZoneJson, edit.MaxNails);
+        // The nails against the zone and the maximum of the layout, by the backend, before anything is staged. The maximum is
+        // the number a computation places and what the table may grow to: lowering it below the nails a layout already holds
+        // is allowed (the next computation replaces them), adding nails beyond it is not.
+        bool grows = edit.Existing == null || edit.Nails.Count > edit.Existing.NailCount;
+        string? outside = ImportBackend.CheckLimits(edit.Nails, edit.ZoneJson, grows ? edit.MaxNails : 0);
         if (outside != null)
             return SessionResult.Fail(Native.ErrInvalidItem, outside, Untouched);
         return edit.Existing == null ? await AddAsync(edit) : await SaveExistingAsync(root, edit, edit.Existing);
