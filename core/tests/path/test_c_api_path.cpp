@@ -517,10 +517,14 @@ TEST_CASE("result_json: levels false, length_mm rounded up, the name checked", "
 
 namespace {
 
-// One composition object (compute-json.md) on the support, layout and picture of `ids`: the offset (x, y) in mm, and
-// the brightness adjustment. The geometry is the whole picture, unrotated and unzoomed.
+// One composition object (compute-json.md) on the support, layout and picture of `ids`: the offset
+// (x, y) in mm, and the brightness adjustment. The geometry is the whole picture, unrotated and
+// unzoomed. The name is made of the offset and the brightness, so that two compositions of one
+// project have distinct names (FR-018).
 std::string composition_object(const path_reference::Ids &ids, double x, double y, int brightness) {
-    return "{\"name\":\"Reference composition\",\"frame\":" + path_reference::uint_text(ids.frame) +
+    const std::string name = "Reference composition " + path_reference::num_text(x) + " " +
+                             path_reference::num_text(y) + " " + std::to_string(brightness);
+    return "{\"name\":\"" + name + "\",\"frame\":" + path_reference::uint_text(ids.frame) +
            ",\"layout\":" + path_reference::uint_text(ids.layout) +
            ",\"offset\":{\"x\":" + path_reference::num_text(x) + ",\"y\":" + path_reference::num_text(y) +
            "},\"image\":" + path_reference::uint_text(ids.image) +
