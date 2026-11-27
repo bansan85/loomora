@@ -47,8 +47,12 @@ internal static class DependentsDialog
         return stop;
     }
 
-    // Shows the dialog; true when the person chose "Remove the results". Escape counts as Cancel.
-    internal static async Task<bool> AskAsync(XamlRoot root, string description, IReadOnlyList<DependentItem> items)
+    // Shows the dialog; true when the person chose the primary button. Escape counts as Cancel. The optional texts
+    // default to the removal wording: `bodyText` replaces the default body ("<description>. These will be removed
+    // with it:"), `title`, `primaryText` and `cancelText` replace the title and the button texts.
+    internal static async Task<bool> AskAsync(XamlRoot root, string description, IReadOnlyList<DependentItem> items,
+                                              string title = "Remove the dependent results?", string? bodyText = null,
+                                              string primaryText = "Remove the results", string cancelText = "Cancel")
     {
         if (open)
             return false;
@@ -60,7 +64,7 @@ internal static class DependentsDialog
         var body = new StackPanel { Spacing = 12 };
         body.Children.Add(new TextBlock
         {
-            Text = description + ". These will be removed with it:",
+            Text = bodyText ?? description + ". These will be removed with it:",
             TextWrapping = TextWrapping.Wrap,
         });
         body.Children.Add(new ScrollViewer { MaxHeight = 240, Content = list });
@@ -68,18 +72,18 @@ internal static class DependentsDialog
         ContentDialog dialog = new ContentDialog
         {
             XamlRoot = root,
-            Title = "Remove the dependent results?",
+            Title = title,
             Content = body,
-            PrimaryButtonText = "Remove the results",
-            CloseButtonText = "Cancel",
+            PrimaryButtonText = primaryText,
+            CloseButtonText = cancelText,
             DefaultButton = ContentDialogButton.Close,
         };
         // The buttons are parts of the dialog template: they are named once they exist. The Opened event can come
         // before the template is built, so the layout of the dialog names them again until both carry their id.
         void NameButtons()
         {
-            UnsavedPrompt.Name(dialog, "PrimaryButton", ConfirmId, "Remove the results");
-            UnsavedPrompt.Name(dialog, "CloseButton", CancelId, "Cancel");
+            UnsavedPrompt.Name(dialog, "PrimaryButton", ConfirmId, primaryText);
+            UnsavedPrompt.Name(dialog, "CloseButton", CancelId, cancelText);
         }
         void NameWhenBuilt(object? sender, object args)
         {
