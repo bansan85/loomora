@@ -181,6 +181,66 @@ public sealed partial class ComputeNailsPage : Page
         }
         UpdatePlacement();
         ApplyState();
+        _ = ShowThumbnailsAsync();
+    }
+
+    // The thumbnails of the three lists and the large preview, read off the UI thread after the lists are shown: the
+    // pictures of the project, then the nails of each layout of the chosen support.
+    private int _thumbnailTicket;
+
+    private async Task ShowThumbnailsAsync()
+    {
+        int ticket = ++_thumbnailTicket;
+        if (!Session.HasProject)
+        {
+            await UpdatePreviewAsync();
+            return;
+        }
+        if (ImageBox.ItemsSource is IReadOnlyList<ImageItem> rows && rows.Count > 0)
+        {
+            ImageItem[] shown = await ImagesPage.WithThumbnailsAsync(rows.ToArray());
+            if (ticket != _thumbnailTicket)
+                return;
+            uint? chosen = (ImageBox.SelectedItem as ImageItem)?.Id;
+            _loading = true;
+            try
+            {
+                ImageBox.ItemsSource = shown;
+                ImageBox.SelectedItem = shown.FirstOrDefault(image => image.Id == chosen);
+            }
+            finally
+            {
+                _loading = false;
+            }
+        }
+        await UpdatePreviewAsync();
+        var store = new LayoutStore(Session);
+        foreach (LayoutInfo layout in (NailLayoutBox.ItemsSource as IEnumerable<LayoutInfo>)?.ToList() ?? new List<LayoutInfo>())
+        {
+            FrameInfo? support = (SupportBox.SelectedItem as FrameInfo);
+            if (ticket != _thumbnailTicket || support == null || layout.NailCount == 0)
+                continue;
+            List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(store, Session, layout);
+            if (nails != null)
+                layout.Dots = LayoutDrawing.Dots(support, nails.Where((_, index) => index % Math.Max(1, nails.Count / 150) == 0), 32, 0.8);
+        }
+    }
+
+    // The large preview: the chosen picture, the chosen support and the nails of the chosen layout.
+    private int _previewTicket;
+
+    private async Task UpdatePreviewAsync()
+    {
+        int ticket = ++_previewTicket;
+        FrameInfo? support = SupportBox.SelectedItem as FrameInfo;
+        LayoutInfo? layout = NailLayoutBox.SelectedItem as LayoutInfo;
+        Microsoft.UI.Xaml.Media.ImageSource? picture = (ImageBox.SelectedItem as ImageItem)?.Thumbnail;
+        Preview.Show(picture, support, null);
+        if (support == null || layout == null || layout.NailCount == 0 || !Session.HasProject)
+            return;
+        List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(new LayoutStore(Session), Session, layout);
+        if (ticket == _previewTicket && nails != null)
+            Preview.Show(picture, support, nails);
     }
 
     // The layouts of the chosen support; the one with the id `keep` stays chosen when it is among them.
@@ -289,8 +349,6 @@ public sealed partial class ComputeNailsPage : Page
                 reasons.Add("Choose a support and a nail layout to save these parameters in the project.");
         }
         var lines = new List<string>();
-        if (_runText.Length > 0)
-            lines.Add(_runText);
         if (_saveText.Length > 0)
             lines.Add(_saveText);
         lines.AddRange(reasons);
@@ -330,6 +388,7 @@ public sealed partial class ComputeNailsPage : Page
         }
         ApplyState();
         Save();
+        _ = ShowThumbnailsAsync();
     }
 
     private void Layout_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -338,6 +397,7 @@ public sealed partial class ComputeNailsPage : Page
             return;
         ApplyState();
         Save();
+        _ = UpdatePreviewAsync();
     }
 
     private void Parameter_Changed(object sender, SelectionChangedEventArgs e)
@@ -371,6 +431,7 @@ public sealed partial class ComputeNailsPage : Page
             return;
         ApplyState();
         Save();
+        _ = UpdatePreviewAsync();
     }
 
     // Shows the parameters of the chosen placement only. The interior is a target only for the placements that fill the
@@ -737,8 +798,10 @@ public sealed partial class ComputeNailsPage : Page
                                           : (updated.Reason + " " + updated.Unchanged).Trim());
             return;
         }
+        LayoutDrawing.Forget(layout.Id);
         ReloadLayouts();
         ShowRunText(outcome.Report!.Text(parameters.ComputedName));
+        _ = ShowThumbnailsAsync();
     }
 
     // The state of the page during a run: the button reads Stop, the progress shows, the editing controls are disabled.
@@ -767,11 +830,13 @@ public sealed partial class ComputeNailsPage : Page
                                total.ToString(CultureInfo.InvariantCulture) + " nails placed";
     }
 
-    // The outcome of the last run: the report, the stop text or the refusal. It is shown in the status text (nails.status-text).
+    // The outcome of the last run: the report, the stop text or the refusal. It is shown beside the Generate nails button
+    // (nails.run-result-text), where the person looked when pressing it.
     private void ShowRunText(string text)
     {
         _runText = text;
-        ShowStatus();
+        RunResultText.Text = text;
+        RunResultText.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // Reads the nail layouts of the project again, so that a layout the run created is listed. The chosen one is kept.
