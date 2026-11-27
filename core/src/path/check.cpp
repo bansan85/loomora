@@ -10,10 +10,12 @@
 #include <vector>
 
 #include "format/json/json_in.hpp"
+#include "format/limits.hpp"
 #include "format/model/frame.hpp"
 #include "format/model/layout.hpp"
 #include "format/project_reader.hpp"
 #include "format/report.hpp"
+#include "format/validate/geometry.hpp"
 #include "jobs/jobs.hpp"
 #include "loomora.h"
 #include "path/geometry.hpp"
@@ -160,6 +162,17 @@ void resolve_composition(const Request &rq, Checked *out) {
     out->offset_y_mm = y.GetDouble();
 }
 
+// True when the nail of centre (x, y) and radius `radius` lies inside the support (research D6,
+// contract section 1): the centre is inside the outline, and no edge of the outline comes within
+// `radius` of the centre. The tolerance is the one of the format's nails-within-frame rule.
+bool inside_support(const format::Polygon &outline, double x, double y, double radius,
+                    double tolerance) {
+    if (!outline.contains(x, y) && !outline.near_boundary(x, y, tolerance))
+        return false;
+    const double reach = radius - tolerance;
+    return !(reach > 0.0 && outline.near_boundary(x, y, reach));
+}
+
 } // namespace
 
 std::int32_t check_project(const format::ProjectReader &project, const Request &rq, std::uint32_t target_w,
@@ -215,6 +228,24 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         project.load_nails(out->layout, out->nails);
         if (out->nails.size() < 2)
             return refuse(msg, cap, "layout", "at least 2 nails are needed");
+        // The composition (research D1, D6): the nails are stored relative to the support centre,
+        // and the offset moves them to their place on the support. Each one, with its disc, must
+        // lie inside the support (FR-011).
+        if (rq.has_composition) {
+            const format::Polygon outline(frame->frame.outline.polyline);
+            const double tolerance = format::limits().nail_in_frame_tolerance_mm;
+            for (std::size_t i = 0; i < out->nails.size(); ++i) {
+                out->nails.x[i] += out->offset_x_mm;
+                out->nails.y[i] += out->offset_y_mm;
+                const bool inside = inside_support(outline, out->nails.x[i], out->nails.y[i],
+                                                   out->nails.diameter[i] / 2.0, tolerance);
+                if (!inside) {
+                    const std::string reason =
+                        "nail " + json::dec(out->nails.id[i]) + " would leave the support";
+                    return refuse(msg, cap, "offset", reason.c_str());
+                }
+            }
+        }
         out->start = 0;
         if (rq.has_start_nail) {
             bool found = false;
