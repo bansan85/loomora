@@ -396,6 +396,18 @@ public sealed partial class ComputeNailsPage : Page
 
     // ---- saving ----
 
+    // The integer the backend receives for a number typed by the user (the thresholds and the count). The number is
+    // rounded as before; a value that is not finite, or that is outside the int range once rounded, becomes -1. The
+    // backend refuses -1 with its own range message (every integer field the page sends has a range check), so nothing
+    // is clamped or wrapped.
+    private static int ToBackendInt(double value)
+    {
+        double rounded = Math.Round(value);
+        if (!double.IsFinite(rounded) || rounded < int.MinValue || rounded > int.MaxValue)
+            return -1;
+        return (int)rounded;
+    }
+
     // The parameters as the controls hold them now. The page holds no rule: the backend checks them (the save, and
     // loomora_placement_validate). The seed is drawn once, the first time it is needed.
     private ComputeNailsParams CurrentParameters(uint frame, uint layout, uint? image)
@@ -405,15 +417,15 @@ public sealed partial class ComputeNailsPage : Page
         return new ComputeNailsParams(
             frame, layout, image, Placements[Math.Clamp(PlacementRadios.SelectedIndex, 0, Placements.Length - 1)],
             Detectors[Math.Clamp(EdgeDetectorBox.SelectedIndex, 0, Detectors.Length - 1)],
-            double.IsNaN(LowThresholdBox.Value) ? 50 : (int)Math.Round(LowThresholdBox.Value),
-            double.IsNaN(HighThresholdBox.Value) ? 150 : (int)Math.Round(HighThresholdBox.Value),
+            double.IsNaN(LowThresholdBox.Value) ? 50 : ToBackendInt(LowThresholdBox.Value),
+            double.IsNaN(HighThresholdBox.Value) ? 150 : ToBackendInt(HighThresholdBox.Value),
             DensityMethods[Math.Clamp(DensityMethodBox.SelectedIndex, 0, DensityMethods.Length - 1)],
             double.IsNaN(DensityBox.Value) ? 50 : DensityBox.Value,
             MeshMethods[Math.Clamp(MeshBox.SelectedIndex, 0, MeshMethods.Length - 1)],
             double.IsNaN(GridSpacingBox.Value) ? 10 : GridSpacingBox.Value,
             OuterCheck.IsChecked == true, InnerCheck.IsChecked == true, InteriorCheck.IsChecked == true && densityOrMesh,
             ComputedNailsBox.Text,
-            double.IsNaN(NailCountBox.Value) ? 200 : (int)Math.Round(NailCountBox.Value),
+            double.IsNaN(NailCountBox.Value) ? 200 : ToBackendInt(NailCountBox.Value),
             _seed ??= JobsEntry.NewSeed());
     }
 
@@ -763,22 +775,25 @@ public sealed partial class ComputeNailsPage : Page
     private void SetNailCount(double nails)
     {
         _syncingCount = true;
-        NailCountBox.Value = Math.Clamp(nails, MinNails, MaxNails);
+        NailCountBox.Value = nails;
         NailCountSlider.Value = PositionOf(NailCountBox.Value);
         _syncingCount = false;
     }
 
-    // The slider position for a number of nails: 0 at 5 nails, 1000 at 100000, logarithmic in between.
+    // The slider position for a number of nails: 0 at 5 nails, 1000 at 100000, logarithmic in between. Only a finite,
+    // positive number has a position on that scale; any other value (zero, negative, NaN, infinity) is placed at 0. The
+    // number of nails itself is never changed here: the backend refuses it.
     private static double PositionOf(double nails)
     {
-        double clamped = Math.Clamp(double.IsNaN(nails) ? MinNails : nails, MinNails, MaxNails);
-        return SliderMax * Math.Log(clamped / MinNails) / Math.Log(MaxNails / MinNails);
+        if (!double.IsFinite(nails) || nails <= 0)
+            return 0;
+        return SliderMax * (Math.Log(nails) - Math.Log(MinNails)) / Math.Log(MaxNails / MinNails);
     }
 
     // The number of nails for a slider position.
     private static double NailsAt(double position)
     {
-        return MinNails * Math.Pow(MaxNails / MinNails, Math.Clamp(position, 0, SliderMax) / SliderMax);
+        return MinNails * Math.Pow(MaxNails / MinNails, position / SliderMax);
     }
 
     private void NailCountSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
