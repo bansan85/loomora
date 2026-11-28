@@ -46,7 +46,8 @@
         <!-- Recent project (RecentRow): a 48 px thumbnail (its first image, the placeholder when it has none) and its title; its path is the tooltip. -->
         <DataTemplate x:Key="RecentItemTemplate">
             <!-- The row shows the title; the path of the file is its tooltip, so a row is one text. -->
-            <StackPanel Orientation="Horizontal" Spacing="12" ToolTipService.ToolTip="{Binding Path}">
+            <StackPanel Orientation="Horizontal" Spacing="12" Background="Transparent" ToolTipService.ToolTip="{Binding Path}"
+                        AutomationProperties.HelpText="{Binding Path}">
                 <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                     <Grid>
                         <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -97,7 +98,7 @@
                             AutomationProperties.AutomationId="project.validate-file-button" />
                 </StackPanel>
 
-                <StackPanel Spacing="8">
+                <StackPanel x:Name="RecentSection" Spacing="8">
                     <TextBlock Text="Recent projects" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <!-- Shown when a recent project was clicked and its file is not there: the removal is offered here. -->
