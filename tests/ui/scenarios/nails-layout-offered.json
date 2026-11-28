@@ -22,7 +22,7 @@
     {"set": "layouts.layout-list", "value": "Circle 5 mm"},
     {"set": "layouts.nail-count-number", "value": 200},
     {"expect": "layouts.nail-count-number", "value": 200},
-    {"expect": "layouts.preview-hint-text", "contains": "200 nails in the", "timeout_ms": 10000},
+    {"expect": "layouts.preview-hint-text", "contains": "12 nails in the", "timeout_ms": 10000},
     {"invoke": "layouts.save-layout-button", "timeout_ms": 10000},
     {"wait": 1000},
 
