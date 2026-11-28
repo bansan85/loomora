@@ -254,7 +254,7 @@ public sealed partial class CompositionPage
 
     // The stage's geometry as the composition stores it: the crop and the pan as fractions of the picture after the rotation.
     // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail); the other members as they are.
-    private static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas)
+    internal static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas)
     {
         (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height);
         double left = 0.5 + (stage.CropX - 0.5) * kx;
