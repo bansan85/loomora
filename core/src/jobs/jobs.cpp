@@ -395,12 +395,17 @@ void finite_at(const Value &v, const std::string &path) {
         refuse("jobs.value", path, "must be a finite number");
 }
 
-// An unsigned integer from `lo` to 2^64 - 1 (next_composition_id, ADR 0030: 64 bits).
+// The composition counter next_composition_id is at most 2^32: the highest value usable on 32-bit platforms, so a file
+// is the same on 32-bit and 64-bit builds (research.md D2, as ADR 0030 next_id).
+const std::uint64_t kMaxCompositionCounter = 4294967296ULL;
+
+// An unsigned integer from `lo` to kMaxCompositionCounter (next_composition_id).
 std::uint64_t uint64_at(const Value &v, const std::string &path, std::uint64_t lo) {
     if (!v.IsUint64() && !v.IsInt64())
         refuse("jobs.type", path, "must be an integer, found " + type_name(v));
-    if (!v.IsUint64() || v.GetUint64() < lo)
-        refuse("jobs.value", path, "must be an integer from " + format::json::dec(lo) + " to 18446744073709551615");
+    if (!v.IsUint64() || v.GetUint64() < lo || v.GetUint64() > kMaxCompositionCounter)
+        refuse("jobs.value", path,
+               "must be an integer from " + format::json::dec(lo) + " to " + format::json::dec(kMaxCompositionCounter));
     return v.GetUint64();
 }
 

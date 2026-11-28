@@ -76,7 +76,12 @@
                     BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                     IsHitTestVisible="False" AutomationProperties.Name="Crop frame" />
 
-            <!-- The grips of the crop frame (LayoutMode only): a small handle on each corner and each edge middle. The
+            <!-- The outline of the picture (LayoutMode only): the picture's displayed size at its zoom, moved by its pan. Its
+                 handles scale the picture; the crop frame does not move. Placed by Render. -->
+            <Border x:Name="PictureOutline" BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                    Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Picture outline" />
+
+            <!-- The handles of the picture outline (LayoutMode only): a small handle on each corner and each edge middle. The
                  press that drags them is found by the hit zones of the stage, not by these shapes. -->
             <Path x:Name="GripsPath" Fill="{ThemeResource AccentFillColorDefaultBrush}"
                   Stroke="{ThemeResource ApplicationPageBackgroundThemeBrush}" StrokeThickness="1"
