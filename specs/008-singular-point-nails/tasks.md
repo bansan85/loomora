@@ -55,56 +55,56 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 
 **Commit 1 - tests first** (`test:` prefix; write the tests, do not run them):
 
-- [ ] T004 Write the test of the zones per placement (outline: outer and exclusions; edge, density, mesh: all three) in core/tests/placement/test_params.cpp
-- [ ] T005 Write the tests of the selection (strongest first, ties by y then x, squared minimum distance, stop at the count) in core/tests/placement/test_singular.cpp
-- [ ] T006 Write the tests of the layout filter and the nail kinds (boundary within half a pixel of the outer contour, exclusion_boundary, interior; points inside an exclusion dropped) and a shape that crosses the layout contour: only its part inside is used, in core/tests/placement/test_singular.cpp
-- [ ] T012 [US1] Write the fixture tests for the black square, the five-point star, the T shape, the black cloud, the black cat and a uniform picture (0 nails, reason no_singular), built in code, in core/tests/placement/test_singular.cpp
-- [ ] T013 [US1] Write the test of the Otsu threshold on a known histogram in core/tests/placement/test_singular.cpp
-- [ ] T017a [US1] Write the fill test: 40 nails requested on the black cloud, the nails beyond the singular points are spread along the whole outline with equal arc spacing and the minimum distance is kept; and the Photograph fill: a grey picture with a bright cloud, black-and-white threshold 128, the nails beyond the edge corners spread along the shape outline inside the layout, in core/tests/placement/test_singular.cpp
-- [ ] T020 [US2] Write the tests of the bright rectangle on a dark background, the flat background, the detailed area against the flat area, the disc (its nails are spread along the disc outline, FR-007a), and the Photograph SC-003 check (nails on edge corners within 2% of the larger side), in core/tests/placement/test_singular.cpp
-- [ ] T021 [US2] Write the test that grey and colour pictures give the same candidates from the adjusted luminance, in core/tests/placement/test_singular.cpp
-- [ ] T013a [US2] Write the test of the black-and-white conversion at a threshold and of the Otsu default, in core/tests/placement/test_singular.cpp
-- [ ] T027 [US3] Write the test of a layout with an exclusion zone holding singular points: no nail in the zone, in core/tests/placement/test_singular.cpp
-- [ ] T028 [US3] Write the test that singular points outside the layout are not moved and give `outside_zone`, in core/tests/placement/test_singular.cpp
-- [ ] T029 [US3] Write the test that a nail on an exclusion contour is kept with kind `exclusion_boundary`, in core/tests/placement/test_singular.cpp
-- [ ] T030 [US3] Write the test that two runs with the same inputs give identical nails (SC-005), in core/tests/placement/test_singular.cpp
-- [ ] T033 [US4] Write the test that a job with a `targets` member opens, the member is ignored and not written back, in core/tests/jobs/test_jobs.cpp
-- [ ] T034 [US4] Write the test that `complete_compute_nails` adds no `targets` member, in core/tests/jobs/test_jobs.cpp
-- [ ] T013b [US4] Write the test that `edge.black_white_threshold` is read (0 to 255; absent in an older file means the Otsu default; ignored for Solid shapes) and written back, in core/tests/jobs/test_jobs.cpp and core/tests/placement/test_params.cpp
-- [ ] T035 [US4] Write the test that the mesh keeps the nodes on the outer and exclusion contours, in core/tests/placement/test_mesh.cpp
-- [ ] T036 [US4] Write the mesh run test on a layout: contour nodes present, spacing rule kept, in core/tests/placement/test_mesh_run.cpp
-- [ ] T037 [US4] Replace the SC-007 equal-mass test (near line 356) by a test that the edge method uses no outline mass, in core/tests/placement/test_edges.cpp
-- [ ] T044 [US4] Update the vectors read by core/tests/placement/test_vectors_005_sections.cpp to the new zones
+- [X] T004 Write the test of the zones per placement (outline: outer and exclusions; edge, density, mesh: all three) in core/tests/placement/test_params.cpp
+- [X] T005 Write the tests of the selection (strongest first, ties by y then x, squared minimum distance, stop at the count) in core/tests/placement/test_singular.cpp
+- [X] T006 Write the tests of the layout filter and the nail kinds (boundary within half a pixel of the outer contour, exclusion_boundary, interior; points inside an exclusion dropped) and a shape that crosses the layout contour: only its part inside is used, in core/tests/placement/test_singular.cpp
+- [X] T012 [US1] Write the fixture tests for the black square, the five-point star, the T shape, the black cloud, the black cat and a uniform picture (0 nails, reason no_singular), built in code, in core/tests/placement/test_singular.cpp
+- [X] T013 [US1] Write the test of the Otsu threshold on a known histogram in core/tests/placement/test_singular.cpp
+- [X] T017a [US1] Write the fill test: 40 nails requested on the black cloud, the nails beyond the singular points are spread along the whole outline with equal arc spacing and the minimum distance is kept; and the Photograph fill: a grey picture with a bright cloud, black-and-white threshold 128, the nails beyond the edge corners spread along the shape outline inside the layout, in core/tests/placement/test_singular.cpp
+- [X] T020 [US2] Write the tests of the bright rectangle on a dark background, the flat background, the detailed area against the flat area, the disc (its nails are spread along the disc outline, FR-007a), and the Photograph SC-003 check (nails on edge corners within 2% of the larger side), in core/tests/placement/test_singular.cpp
+- [X] T021 [US2] Write the test that grey and colour pictures give the same candidates from the adjusted luminance, in core/tests/placement/test_singular.cpp
+- [X] T013a [US2] Write the test of the black-and-white conversion at a threshold and of the Otsu default, in core/tests/placement/test_singular.cpp
+- [X] T027 [US3] Write the test of a layout with an exclusion zone holding singular points: no nail in the zone, in core/tests/placement/test_singular.cpp
+- [X] T028 [US3] Write the test that singular points outside the layout are not moved and give `outside_zone`, in core/tests/placement/test_singular.cpp
+- [X] T029 [US3] Write the test that a nail on an exclusion contour is kept with kind `exclusion_boundary`, in core/tests/placement/test_singular.cpp
+- [X] T030 [US3] Write the test that two runs with the same inputs give identical nails (SC-005), in core/tests/placement/test_singular.cpp
+- [X] T033 [US4] Write the test that a job with a `targets` member opens, the member is ignored and not written back, in core/tests/jobs/test_jobs.cpp
+- [X] T034 [US4] Write the test that `complete_compute_nails` adds no `targets` member, in core/tests/jobs/test_jobs.cpp
+- [X] T013b [US4] Write the test that `edge.black_white_threshold` is read (0 to 255; absent in an older file means the Otsu default; ignored for Solid shapes) and written back, in core/tests/jobs/test_jobs.cpp and core/tests/placement/test_params.cpp
+- [X] T035 [US4] Write the test that the mesh keeps the nodes on the outer and exclusion contours, in core/tests/placement/test_mesh.cpp
+- [X] T036 [US4] Write the mesh run test on a layout: contour nodes present, spacing rule kept, in core/tests/placement/test_mesh_run.cpp
+- [X] T037 [US4] Replace the SC-007 equal-mass test (near line 356) by a test that the edge method uses no outline mass, in core/tests/placement/test_edges.cpp
+- [X] T044 [US4] Update the vectors read by core/tests/placement/test_vectors_005_sections.cpp to the new zones
 
 **Commit 2 - code** (`feat:` prefix):
 
-- [ ] T007 Add `kNoSingular` at the end of the `Reason` enum in core/src/placement/placement.hpp and its name `no_singular` in the reason names of core/src/placement/placement.cpp (near line 426)
-- [ ] T008 Create core/src/placement/singular.hpp: the candidate struct (x_um, y_um, strength, source), the detection declarations for both picture types, the selection declaration; C++11, integer only, header comment as in core/src/placement/edges.hpp
-- [ ] T009 Implement the selection and the layout filter with the nail kinds in core/src/placement/singular.cpp, so that the singular points are located in the layout as for the other picture-based placements (FR-003)
-- [ ] T010 Implement the zones per placement in core/src/placement/params.hpp and core/src/placement/params.cpp: one function gives outer, exclusions, interior for a placement; `Params.targets` is filled from it
-- [ ] T011 Add core/src/placement/singular.cpp to the placement sources and core/tests/placement/test_singular.cpp to the test target in core/CMakeLists.txt
-- [ ] T014 [US1] Implement the Otsu threshold on the 8-bit luminance histogram (integer) in core/src/placement/singular.cpp
-- [ ] T015 [US1] Trace the outer and inner boundaries of the ink mask in core/src/placement/singular.cpp; the background is the colour covering the picture border; the shape is the other region (FR-002b), for Solid shapes
-- [ ] T016 [US1] Implement the sharp corner test (arms of k = 4 pixels, integer 30-degree test, strength `-dot` within each class, larger = sharper turn; corners before extrema) and the curvature extrema (resampled outline, integer turning measure, local maxima above a named floor, an extremum within k pixels of a sharp corner dropped) in core/src/placement/singular.cpp
-- [ ] T017 [US1] Implement the Solid shapes detection returning sharp corners and curvature extrema as candidates in core/src/placement/singular.cpp
-- [ ] T018 [US1] Route the edge method to place_singular in core/src/placement/placement.cpp (`method_of`, near line 340)
-- [ ] T019 [US1] Report `no_singular` when the picture has no shape outline (a uniform picture) in core/src/placement/placement.cpp
-- [ ] T017b [US1] Implement the outline fill of FR-007a with `place_on_contour` and `allocate_by_length` in core/src/placement/singular.cpp and core/src/placement/placement.cpp, and report the two counts
-- [ ] T022 [US2] Compute the structure tensor over 5x5 windows of the Sobel gradients of the blurred picture (`gaussian_blur`, `sobel_gradients` of core/src/placement/edges.hpp) in core/src/placement/singular.cpp
-- [ ] T023 [US2] Compute the response `R = 25*det - trace^2` in 64-bit integers in core/src/placement/singular.cpp
-- [ ] T024 [US2] Keep only the pixels set in `edge_map()` of the chosen detector (Sobel ignores the thresholds) in core/src/placement/singular.cpp
-- [ ] T025 [US2] Apply 5x5 non-maximum suppression and the floor on R; the floor is a named constant documented in core/src/placement/singular.hpp; its value is fixed on the reference pictures (the tests assert properties, not an exact value), in core/src/placement/singular.cpp
-- [ ] T026 [US2] Implement the Photograph detection and dispatch on the picture type in `place_singular` in core/src/placement/placement.cpp
-- [ ] T017c [US2] Implement the black-and-white conversion at the threshold and the fill outline for Photographs with the border rule, in core/src/placement/singular.cpp
-- [ ] T017d [US2] Implement the Otsu default and expose it through an additive C API function `loomora_placement_default_threshold` (no LOOMORA_ABI_VERSION change), in core/src/placement/singular.cpp and core/include/loomora_placement.h
-- [ ] T031 [US3] Apply the layout filter of T009 in `place_singular` in core/src/placement/placement.cpp, counting `outside_zone`
-- [ ] T032 [US3] Check the tie-break by (y, x) and fix it if the runs differ, in core/src/placement/singular.cpp
-- [ ] T038 [US4] Remove the reading of `targets` and its refusals (lines 194 to 208) in core/src/placement/params.cpp; the zones come from T010
-- [ ] T038b [US4] Read and validate `edge.black_white_threshold` (integer 0 to 255; absent means the Otsu default; a value outside 0 to 255 is refused; ignored for Solid shapes), in core/src/placement/params.cpp and core/src/jobs/jobs.cpp
-- [ ] T039 [US4] Remove `check_targets` (lines 207 to 217) and its call (lines 621 to 622) in core/src/jobs/jobs.cpp
-- [ ] T040 [US4] Remove the default `targets` in `complete_compute_nails` (lines 733 to 742) in core/src/jobs/jobs.cpp
-- [ ] T041 [US4] Keep the contour nodes in the mesh accept rule in core/src/placement/mesh.cpp and in `place_mesh` in core/src/placement/placement.cpp (near line 196)
-- [ ] T042 [US4] Remove `place_edge` (equal mass along the outline) from core/src/placement/outline.cpp and its declaration in core/src/placement/outline.hpp; `place_outline` unchanged
+- [X] T007 Add `kNoSingular` at the end of the `Reason` enum in core/src/placement/placement.hpp and its name `no_singular` in the reason names of core/src/placement/placement.cpp (near line 426)
+- [X] T008 Create core/src/placement/singular.hpp: the candidate struct (x_um, y_um, strength, source), the detection declarations for both picture types, the selection declaration; C++11, integer only, header comment as in core/src/placement/edges.hpp
+- [X] T009 Implement the selection and the layout filter with the nail kinds in core/src/placement/singular.cpp, so that the singular points are located in the layout as for the other picture-based placements (FR-003)
+- [X] T010 Implement the zones per placement in core/src/placement/params.hpp and core/src/placement/params.cpp: one function gives outer, exclusions, interior for a placement; `Params.targets` is filled from it
+- [X] T011 Add core/src/placement/singular.cpp to the placement sources and core/tests/placement/test_singular.cpp to the test target in core/CMakeLists.txt
+- [X] T014 [US1] Implement the Otsu threshold on the 8-bit luminance histogram (integer) in core/src/placement/singular.cpp
+- [X] T015 [US1] Trace the outer and inner boundaries of the ink mask in core/src/placement/singular.cpp; the background is the colour covering the picture border; the shape is the other region (FR-002b), for Solid shapes
+- [X] T016 [US1] Implement the sharp corner test (arms of k = 4 pixels, integer 30-degree test, strength `-dot` within each class, larger = sharper turn; corners before extrema) and the curvature extrema (resampled outline, integer turning measure, local maxima above a named floor, an extremum within k pixels of a sharp corner dropped) in core/src/placement/singular.cpp
+- [X] T017 [US1] Implement the Solid shapes detection returning sharp corners and curvature extrema as candidates in core/src/placement/singular.cpp
+- [X] T018 [US1] Route the edge method to place_singular in core/src/placement/placement.cpp (`method_of`, near line 340)
+- [X] T019 [US1] Report `no_singular` when the picture has no shape outline (a uniform picture) in core/src/placement/placement.cpp
+- [X] T017b [US1] Implement the outline fill of FR-007a with `place_on_contour` and `allocate_by_length` in core/src/placement/singular.cpp and core/src/placement/placement.cpp, and report the two counts
+- [X] T022 [US2] Compute the structure tensor over 5x5 windows of the Sobel gradients of the blurred picture (`gaussian_blur`, `sobel_gradients` of core/src/placement/edges.hpp) in core/src/placement/singular.cpp
+- [X] T023 [US2] Compute the response `R = 25*det - trace^2` in 64-bit integers in core/src/placement/singular.cpp
+- [X] T024 [US2] Keep only the pixels set in `edge_map()` of the chosen detector (Sobel ignores the thresholds) in core/src/placement/singular.cpp
+- [X] T025 [US2] Apply 5x5 non-maximum suppression and the floor on R; the floor is a named constant documented in core/src/placement/singular.hpp; its value is fixed on the reference pictures (the tests assert properties, not an exact value), in core/src/placement/singular.cpp
+- [X] T026 [US2] Implement the Photograph detection and dispatch on the picture type in `place_singular` in core/src/placement/placement.cpp
+- [X] T017c [US2] Implement the black-and-white conversion at the threshold and the fill outline for Photographs with the border rule, in core/src/placement/singular.cpp
+- [X] T017d [US2] Implement the Otsu default and expose it through an additive C API function `loomora_placement_default_threshold` (no LOOMORA_ABI_VERSION change), in core/src/placement/singular.cpp and core/include/loomora_placement.h
+- [X] T031 [US3] Apply the layout filter of T009 in `place_singular` in core/src/placement/placement.cpp, counting `outside_zone`
+- [X] T032 [US3] Check the tie-break by (y, x) and fix it if the runs differ, in core/src/placement/singular.cpp
+- [X] T038 [US4] Remove the reading of `targets` and its refusals (lines 194 to 208) in core/src/placement/params.cpp; the zones come from T010
+- [X] T038b [US4] Read and validate `edge.black_white_threshold` (integer 0 to 255; absent means the Otsu default; a value outside 0 to 255 is refused; ignored for Solid shapes), in core/src/placement/params.cpp and core/src/jobs/jobs.cpp
+- [X] T039 [US4] Remove `check_targets` (lines 207 to 217) and its call (lines 621 to 622) in core/src/jobs/jobs.cpp
+- [X] T040 [US4] Remove the default `targets` in `complete_compute_nails` (lines 733 to 742) in core/src/jobs/jobs.cpp
+- [X] T041 [US4] Keep the contour nodes in the mesh accept rule in core/src/placement/mesh.cpp and in `place_mesh` in core/src/placement/placement.cpp (near line 196)
+- [X] T042 [US4] Remove `place_edge` (equal mass along the outline) from core/src/placement/outline.cpp and its declaration in core/src/placement/outline.hpp; `place_outline` unchanged
 
 **Checkpoint**: the core compiles (build only, in `~/loomora-build/`); the tests are written and not run.
 
@@ -112,21 +112,21 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 
 ### Sub-agent B - UI and tools (worktree `../loomora-008-ui`, branch `008-ui`, Sonnet)
 
-- [ ] T043 Remove the `targets` member from tools/gen_field_matrix.py, tools/gen_placement_vectors.py, tools/gen_ui_scenarios.py and tools/check_loomora.py, and add `edge.black_white_threshold` (integer 0 to 255) to the compute_nails samples of the singular-point placement in the same four files. Do not regenerate core/tests/format/field_matrix.json here: the regeneration is done in iteration 3, after the merge, if the generator needs the built core
-- [ ] T045 [US4] Remove the `OuterCheck`, `InnerCheck` and `InteriorCheck` controls and their handlers in ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml and ComputeNailsPage.xaml.cs; the mesh label reads "In a structured mesh"; check that the page text does not state that the placement stays on the outline (FR-005)
-- [ ] T045a [US4] Add the threshold number box (0 to 255, default from the core function `loomora_placement_default_threshold`, editable), shown for Photograph pictures only, in ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml and ComputeNailsPage.xaml.cs
-- [ ] T045b [US4] Rename the placement label to "Along the singular points of the image" in the same XAML and in tests/ui/automation-ids.md (the automation id nails.placement-edges-radio does not change)
-- [ ] T046 [US4] Remove the default `targets` in ui/modern/windows-winui3/Session/JobsEntry.cs
-- [ ] T047 [US4] Update tests/ui/automation-ids.md: remove the three check box rows and the `MeshTargetsText` row; the `NotSavedText` text and the mesh label change
-- [ ] T048 [US4] Update tests/ui/scenarios/nails-density-5000.json, nails-outline-200.json, nails-refused-values.json, nails-reopen.json, nails-report-texts.json, disabled-features.json and tests/ui/matrix-values.json: remove the zone check boxes
-- [ ] T051 Update the edge detection wording of docs/requirements-specification.md §3.4, item 1
+- [X] T043 Remove the `targets` member from tools/gen_field_matrix.py, tools/gen_placement_vectors.py, tools/gen_ui_scenarios.py and tools/check_loomora.py, and add `edge.black_white_threshold` (integer 0 to 255) to the compute_nails samples of the singular-point placement in the same four files. Do not regenerate core/tests/format/field_matrix.json here: the regeneration is done in iteration 3, after the merge, if the generator needs the built core
+- [X] T045 [US4] Remove the `OuterCheck`, `InnerCheck` and `InteriorCheck` controls and their handlers in ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml and ComputeNailsPage.xaml.cs; the mesh label reads "In a structured mesh"; check that the page text does not state that the placement stays on the outline (FR-005)
+- [X] T045a [US4] Add the threshold number box (0 to 255, default from the core function `loomora_placement_default_threshold`, editable), shown for Photograph pictures only, in ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml and ComputeNailsPage.xaml.cs
+- [X] T045b [US4] Rename the placement label to "Along the singular points of the image" in the same XAML and in tests/ui/automation-ids.md (the automation id nails.placement-edges-radio does not change)
+- [X] T046 [US4] Remove the default `targets` in ui/modern/windows-winui3/Session/JobsEntry.cs
+- [X] T047 [US4] Update tests/ui/automation-ids.md: remove the three check box rows and the `MeshTargetsText` row; the `NotSavedText` text and the mesh label change
+- [X] T048 [US4] Update tests/ui/scenarios/nails-density-5000.json, nails-outline-200.json, nails-refused-values.json, nails-reopen.json, nails-report-texts.json, disabled-features.json and tests/ui/matrix-values.json: remove the zone check boxes
+- [X] T051 Update the edge detection wording of docs/requirements-specification.md §3.4, item 1
 
 ### Sub-agent C - docs submodule (worktree `../loomora-docs-008`, docs branch `008-singular-point-nails`, Haiku)
 
 Paths below are relative to the docs repository root.
 
-- [ ] T049 Write `adr/0036-singular-point-nails-zones.md` (0036 is the next free number after 0035; check the folder first) superseding ADR 0028, point 1 (the `targets` member), and recording the `edge.black_white_threshold` member
-- [ ] T050 Remove `targets` from `specs/002-loomora-file-format/contracts/schemas/compute.schema.json` and add `edge.black_white_threshold` (integer 0 to 255) to it
+- [X] T049 Write `adr/0036-singular-point-nails-zones.md` (0036 is the next free number after 0035; check the folder first) superseding ADR 0028, point 1 (the `targets` member), and recording the `edge.black_white_threshold` member
+- [X] T050 Remove `targets` from `specs/002-loomora-file-format/contracts/schemas/compute.schema.json` and add `edge.black_white_threshold` (integer 0 to 255) to it
 
 **Checkpoint of iteration 2**: branches `008-core`, `008-ui` and the docs branch are ready.
 
@@ -134,7 +134,7 @@ Paths below are relative to the docs repository root.
 
 ## Iteration 3 - Regeneration and checks (after iteration 2 merged; T053/T054 only when ordered)
 
-- [ ] T-I1 Merge the iteration 2 branches into master at the end of the iteration (no gate)
+- [X] T-I1 Merge the iteration 2 branches into master at the end of the iteration (no gate)
 - [ ] T043 (remainder) If `tools/gen_field_matrix.py` needs the built core, build it under `~/loomora-build/` and regenerate core/tests/format/field_matrix.json; otherwise regenerate it with the generator alone
 - [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` when the owner orders it (quickstart.md §3)
 - [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement)
@@ -145,7 +145,7 @@ Paths below are relative to the docs repository root.
 
 ## End of each iteration
 
-- [ ] T055 (new) Merge `008-singular-point-nails` into master in `c:\r\loomora` with `--no-ff`; merge the docs branch into the docs repository's master with `--no-ff`; sync the submodule pointer on master; remove the worktrees `../loomora-008-core`, `../loomora-008-ui`, `../loomora-docs-008` and the branches `008-core`, `008-ui` and the docs branch (done at each iteration end)
+- [X] T055 (new) Merge `008-singular-point-nails` into master in `c:\r\loomora` with `--no-ff`; merge the docs branch into the docs repository's master with `--no-ff`; sync the submodule pointer on master; remove the worktrees `../loomora-008-core`, `../loomora-008-ui`, `../loomora-docs-008` and the branches `008-core`, `008-ui` and the docs branch (done at each iteration end)
 
 ---
 
