@@ -61,7 +61,7 @@ const char *const kVariants[] = {"matrix",           "text-combining",      "tex
                                  "max",              "jobs-empty",          "empty",
                                  "light",            "jobs-triangulation",  "jobs-hatching-min",
                                  "jobs-hatching-max", "jobs-polygon-squares", "jobs-polygon-diamonds",
-                                 "jobs-polygon-honeycomb"};
+                                 "jobs-polygon-honeycomb", "jobs-edge-no-threshold"};
 
 Bytes read_whole(const std::string &path) {
     Bytes b;
