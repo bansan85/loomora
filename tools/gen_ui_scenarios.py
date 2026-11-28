@@ -115,6 +115,10 @@ CIRCLE_NAILS = 12
 CIRCLE_RADIUS_MM = 50                  # the nails sit on a circle of this radius, inside the frame
 CIRCLE_MIN_DISTANCE_MM = 5             # the layout settings of compute.json
 CIRCLE_NAIL_DIAMETER_MM = 2
+CIRCLE_PICTURE = "Portrait"            # one grey picture, 32 x 32 px: a composition crops at least 16 px (jobs.cpp)
+CIRCLE_PICTURE_PX = 32
+CIRCLE_COMPOSITION = "Test"            # complete: its support, its layout and the picture above
+CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the project does not hold: incomplete (ADR 0035)
 
 # The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
 # (about 14 MB and 1 MB; the large one takes about 10 s to write).
@@ -924,13 +928,40 @@ def check_workshop(data):
 
 
 # ---- the outline project (nails-outline-200) -----------------------------------------------------
+def circle_composition(name, image):
+    """A composition of compute.json (contracts/compute-json.md) on the support CIRCLE_FRAME and its layout 1, at the
+    centre of the support, the picture `image` as it is (no rotation, no crop, the whole picture)."""
+    return OrderedDict([("name", name), ("frame", 1), ("layout", 1),
+                        ("offset", OrderedDict([("x", 0.0), ("y", 0.0)])), ("image", image),
+                        ("geometry", OrderedDict([("rotation", 0.0), ("flip_horizontal", False), ("flip_vertical", False),
+                                                  ("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
+                                                  ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0),
+                                                                        ("height", 1.0)])),
+                                                  ("fit", "circular"), ("centring", "subject")])),
+                        ("adjustments", OrderedDict([("brightness", 0), ("contrast", 0), ("gamma", 1.0), ("blur", 0),
+                                                     ("grayscale", True), ("invert", False), ("invert_mode", "auto")]))])
+
+
 def circle_outline_bytes():
-    """nails/circle-outline.loomora, the project of the nails-outline-200 scenario: one 2D frame CIRCLE_FRAME, one nail
+    """nails/circle-outline.loomora, the project of the Compute nails scenarios: one 2D frame CIRCLE_FRAME, one nail
     layout CIRCLE_LAYOUT of CIRCLE_NAILS interior nails on a circle of CIRCLE_RADIUS_MM, its minimum distance and nail
-    diameter in compute.json, and no picture, no spool and no result. Built with the entries of the field matrix
-    (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
+    diameter in compute.json, one picture CIRCLE_PICTURE (CIRCLE_PICTURE_PX square, a grey PNG), and two compositions in
+    compute.json: CIRCLE_COMPOSITION, complete, and CIRCLE_INCOMPLETE, whose picture (number 2) is not in the project.
+    No spool and no result. Built with the entries of the field matrix (gen_field_matrix.assemble) and written by its
+    write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
+    side = CIRCLE_PICTURE_PX
+    picture_png = gfm.png_bytes(side, side, 1)
+    picture_gen = {"format": "png", "width": side, "height": side, "channels": 1}
+    model.images = [dict(case="circle", id=1, source=("png", picture_png, picture_gen), target=None,
+                         thumb=(picture_png, picture_gen),
+                         doc=OrderedDict([("id", 1), ("name", CIRCLE_PICTURE), ("color_mode", "gray"), ("shape", "circle"),
+                                          ("width_px", side), ("height_px", side),
+                                          ("source", OrderedDict([("entry", "images/1/source.png"), ("format", "png"),
+                                                                  ("size", len(picture_png))])),
+                                          ("thumbnail", OrderedDict([("entry", "images/1/thumb.png"), ("format", "png"),
+                                                                     ("size", len(picture_png))]))]))]
     nails = [OrderedDict([("id", k),
                           ("x", gfm.num(CIRCLE_RADIUS_MM * math.cos(2 * math.pi * k / CIRCLE_NAILS))),
                           ("y", gfm.num(CIRCLE_RADIUS_MM * math.sin(2 * math.pi * k / CIRCLE_NAILS))),
@@ -948,6 +979,9 @@ def circle_outline_bytes():
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", CIRCLE_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", CIRCLE_NAIL_DIAMETER_MM)]))]))])
+    jobs["compositions"] = OrderedDict([("1", circle_composition(CIRCLE_COMPOSITION, 1)),
+                                        ("2", circle_composition(CIRCLE_INCOMPLETE, 2))])
+    jobs["next_composition_id"] = 3   # greater than every key of compositions (data-model.md, rule 2)
     entries = gfm.assemble(model, "typical", jobs)
     entries["manifest.json"]["json"]["title"] = CIRCLE_TITLE
     buf = io.BytesIO()
@@ -968,9 +1002,12 @@ def check_circle_outline(data):
         def j(name):
             return json.loads(z.read(name).decode("utf-8"))
         man = j("manifest.json")
-        want = {"frames": 1, "layouts": 1, "images": 0, "spools": 0, "results": 0}
+        want = {"frames": 1, "layouts": 1, "images": 1, "spools": 0, "results": 0}
         if man["title"] != CIRCLE_TITLE or dict(man["counts"]) != want:
             raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
+        picture = j("images/1/image.json")
+        if picture["name"] != CIRCLE_PICTURE or picture["width_px"] != CIRCLE_PICTURE_PX or picture["height_px"] != CIRCLE_PICTURE_PX:
+            raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], CIRCLE_PICTURE, CIRCLE_PICTURE_PX))
         frame = j("frames/1/frame.json")
         if frame["name"] != CIRCLE_FRAME or frame["kind"] != "2d" or frame["exclusions"] != []:
             raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], CIRCLE_FRAME))
@@ -987,6 +1024,11 @@ def check_circle_outline(data):
         compute = j("compute.json")["layouts"]["1"]
         if compute != {"min_distance_mm": CIRCLE_MIN_DISTANCE_MM, "nail_diameter_mm": CIRCLE_NAIL_DIAMETER_MM}:
             raise Fail("%s: the layout settings of compute.json are %r" % (label, compute))
+        jobs = j("compute.json")
+        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
+        want_compositions = {"1": (CIRCLE_COMPOSITION, 1, 1, 1), "2": (CIRCLE_INCOMPLETE, 1, 1, 2)}
+        if found != want_compositions or jobs["next_composition_id"] != 3:
+            raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
     return len(pts)
