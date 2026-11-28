@@ -5,7 +5,7 @@ Changes to the `compute_nails` member of a job in the `.loomora` project file. T
 ## Writing
 
 - The member `targets` is no longer written.
-- `edge.black_white_threshold` is written for the singular-point placement: the value set in the UI, an integer from 0 to 255 (default: the Otsu value computed by the core).
+- `edge.black_white_threshold` is written for the singular-point placement: the value set in the UI, an integer from 0 to 255 (default: the Otsu value computed by the core, through `loomora_placement_default_threshold`).
 - Other members are written as before.
 
 ## Reading
@@ -17,7 +17,7 @@ Changes to the `compute_nails` member of a job in the `.loomora` project file. T
 
 ## Placement report
 
-- New reason `no_singular` ("no singular point found"), returned when the picture gives no candidate for the edge placement.
+- New reason `no_singular` ("no singular point found"), returned when the picture has no shape outline (a uniform picture), for the edge placement.
 - The other reasons are unchanged.
 
 ## Placement names

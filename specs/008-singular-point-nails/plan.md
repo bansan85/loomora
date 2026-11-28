@@ -1,6 +1,6 @@
 # Implementation Plan: Nails at the singular points of the picture
 
-**Branch**: `008-singular-point-nails` (not created yet; no commit made) | **Date**: 2026-11-28 | **Spec**: [spec.md](spec.md)
+**Branch**: `008-singular-point-nails` (merged into master at 13315aa) | **Date**: 2026-11-28 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/008-singular-point-nails/spec.md`
 
