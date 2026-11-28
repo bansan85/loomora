@@ -1,0 +1,136 @@
+// Singular points of the picture for the placement "Along the singular points of the image" (spec 008, T008 to
+// T017b; research R2, R4, R9): the detection on a Solid shapes picture (flat colours, FR-002b), the selection
+// by strength with the minimum distance (FR-006, FR-007), the layout test with the nail kinds (FR-004, FR-005),
+// and the Otsu threshold of the 8-bit luminance histogram. Everything is integer arithmetic on the pixel grid,
+// so the same picture gives the same points on every platform; the only floating-point step is the conversion
+// of a pixel corner to millimetres and micrometres at the output of the detection. The Photograph detection
+// (research R3) and the threshold dispatch on the picture type are not in this header yet. Internal header,
+// never installed.
+#ifndef LOOMORA_PLACEMENT_SINGULAR_HPP
+#define LOOMORA_PLACEMENT_SINGULAR_HPP
+
+#include <cstdint>
+#include <vector>
+
+#include "placement/geometry.hpp"
+#include "placement/placement.hpp"
+#include "placement/raster.hpp"
+
+namespace loomora {
+namespace placement {
+
+// Arm of the sharp corner test, in pixels (research R2): a = p[i] - p[i - kCornerArm] and
+// b = p[i + kCornerArm] - p[i] along the traced outline. The arm is four pixels so that a staircase of a straight
+// edge, whose windows turn by at most 26.6 degrees, is not taken for a corner.
+constexpr std::uint32_t kCornerArm = 4;
+
+// Sharp corner angle, in degrees, and its integer test (research R2): the outline turns by at most the angle when
+// dot >= 0 and kCornerCos2Den * dot^2 >= kCornerCos2Num * |a|^2 |b|^2, that is cos^2(angle) = 3/4 for 30 degrees.
+// A point that fails the test is a sharp corner.
+constexpr std::int64_t kCornerAngleDeg = 30;
+constexpr std::int64_t kCornerCos2Num = 3;
+constexpr std::int64_t kCornerCos2Den = 4;
+
+// A sharp corner ranks above every curvature extremum (FR-007): its strength is kCornerClassBase plus -dot, and the
+// strength of an extremum is its turn measure -dot, far below the base (a turn measure is at most 144 with the arms
+// of the extremum test).
+constexpr std::int64_t kCornerClassBase = 1000000;
+
+// Curvature extrema (research R2): the outline is sampled every kCurveStep pixel steps along the traced chain, and
+// the turn is measured over kCurveArm samples on each side of a sample. The smoothing scale is fixed by these two
+// constants, not by the picture.
+constexpr std::uint32_t kCurveStep = 4;
+constexpr std::uint32_t kCurveArm = 3;
+
+// Floor of a curvature extremum (research R2): the turn over its arms must be above 15 degrees, tested as
+// kCurvatureCos2Den * dot^2 > kCurvatureCos2Num * |a|^2 |b|^2 for dot >= 0 (cos^2(15 degrees) is about 0.9330).
+constexpr std::int64_t kCurvatureFloorDeg = 15;
+constexpr std::int64_t kCurvatureCos2Num = 933;
+constexpr std::int64_t kCurvatureCos2Den = 1000;
+
+// Where a singular point comes from (the source of the candidate). Fill nails of FR-007a are not singular points.
+enum SingularSource {
+    kSourceNone = 0,
+    kOutlineCorner = 1,    // Solid shapes: sharp corner of the outline
+    kOutlineExtremum = 2,  // Solid shapes: curvature extremum of a smooth part of the outline
+    kEdgeCorner = 3        // Photograph: corner of the edge map (research R3, not wired yet)
+};
+
+// A candidate singular point: integer micrometres in the frame convention, the strength (larger is stronger) and
+// the source.
+struct SingularPoint {
+    std::int64_t x_um;
+    std::int64_t y_um;
+    std::int64_t strength;
+    std::uint32_t source;
+};
+
+// A corner of the pixel grid of the raster: x from 0 to the width, y from 0 to the height, row 0 at the top.
+struct PixelPoint {
+    std::int32_t x;
+    std::int32_t y;
+};
+
+// One traced piece of the outline of the shape (research R2): a closed loop (an outer contour or a hole) or an open
+// chain that meets the picture border, which is not traced. The points are in order along the outline.
+struct Outline {
+    std::vector<PixelPoint> points;
+    bool closed;
+};
+
+// The frame of a raster laid over the layout frame (research R3): the pixel corner (x, y) lies at
+// centre_x - width / 2 + x * (width / columns) on X and at centre_y + height / 2 - y * (height / rows) on Y, in
+// millimetres, frame convention.
+struct RasterFrame {
+    std::uint32_t columns;
+    std::uint32_t rows;
+    double centre_x_mm;
+    double centre_y_mm;
+    double width_mm;
+    double height_mm;
+};
+
+// The millimetre position of a pixel corner in the frame.
+Point corner_mm(const RasterFrame &frame, const PixelPoint &corner);
+
+// The Otsu threshold of the 8-bit luminance histogram (research R2, R10): the value t in 1 to 255 that maximises the
+// between-class variance of the classes "luma < t" and "luma >= t", the smallest t when several are best. The
+// maximisation is exact: the criterion (S0 N - S N0)^2 / (N0 N1) is compared with 32-bit limbs, no rounding. A
+// picture with one value only (no split) gives 128.
+std::uint32_t otsu_threshold(const std::vector<std::uint8_t> &luma);
+
+// The black-and-white conversion at a threshold: 255 where luma >= threshold, 0 elsewhere.
+std::vector<std::uint8_t> binarize(const std::vector<std::uint8_t> &luma, std::uint32_t threshold);
+
+// The outlines of the shape of a Solid shapes raster (research R2, FR-002b): the background is the class (luma at or
+// above the Otsu threshold, or below it) that covers the picture border, the shape is the other class, and the
+// outlines are traced on the pixel grid between the shape and the background pixels. The picture border is not
+// traced: a shape that meets it gives open chains. A uniform picture gives no outline.
+std::vector<Outline> trace_solid_outlines(const Raster &raster);
+
+// The candidate singular points of the outlines of a Solid shapes picture (research R2): the sharp corners (arm
+// kCornerArm, the strength -dot, the corners of one run of a turn kept once, the strongest), then the curvature
+// extrema of the closed loops and the open chains (sampled every kCurveStep steps, turn over kCurveArm samples, local
+// maxima above the floor), those within kCornerArm pixels of a corner dropped. The points are in micrometres.
+std::vector<SingularPoint> solid_singular_candidates(const std::vector<Outline> &outlines,
+                                                     const RasterFrame &frame);
+
+// The outline of a closed loop in millimetres, for the fill of FR-007a (place_on_contour of outline.hpp).
+std::vector<Point> outline_polygon(const Outline &outline, const RasterFrame &frame);
+
+// The selection (research R4, FR-006, FR-007): the candidates sorted by strength, largest first, ties by y then by x,
+// and each kept when its squared distance to every kept point is at least the squared minimum distance, until count
+// points are kept. The input is not sorted by the caller.
+std::vector<SingularPoint> select_singular(std::vector<SingularPoint> candidates, std::int64_t min_distance_um,
+                                           std::uint32_t count);
+
+// The nail kind of a point of the layout, in micrometres (research R5, FR-004, FR-005): kKindBoundary when the point
+// lies within half_pixel_mm of the outer contour, kKindExclusionBoundary when it lies within half_pixel_mm of an
+// exclusion contour, kKindInterior otherwise. A point outside the outer contour, or strictly inside an exclusion
+// zone, is not in the layout and gives 0.
+std::uint32_t layout_kind(const Geometry &geometry, double half_pixel_mm, std::int64_t x_um, std::int64_t y_um);
+
+} // namespace placement
+} // namespace loomora
+
+#endif

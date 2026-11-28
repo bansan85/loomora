@@ -26,7 +26,7 @@ namespace placement {
 constexpr std::uint64_t kProgressInterval = 1000;
 
 // Why fewer nails than requested were placed (data-model.md section 4). kNone: nothing was missing.
-enum Reason { kNone = 0, kNoRoom, kMinDistance, kNoEdge, kNoDetail, kNoZone, kOutsideZone };
+enum Reason { kNone = 0, kNoRoom, kMinDistance, kNoEdge, kNoDetail, kNoZone, kOutsideZone, kNoSingular };
 
 // Kind of a nail, as loomora_nail.kind (data-model.md section 4).
 enum NailKind { kKindBoundary = 1, kKindExclusionBoundary = 2, kKindInterior = 3 };
@@ -114,6 +114,13 @@ class Context {
     // Effective spacing of the mesh, in micrometres. It starts at the requested grid_spacing_mm.
     std::int64_t spacing_um() const { return spacing_um_; }
     void set_spacing_um(std::int64_t spacing_um) { spacing_um_ = spacing_um; }
+    // Nails of the singular-point placement (FR-009): on the singular points, and on the shape outline (FR-007a).
+    void set_singular_counts(std::uint32_t singular, std::uint32_t outline) {
+        placed_singular_ = singular;
+        placed_outline_ = outline;
+    }
+    std::uint32_t placed_singular() const { return placed_singular_; }
+    std::uint32_t placed_outline() const { return placed_outline_; }
 
   private:
     const Params &params_;
@@ -122,6 +129,8 @@ class Context {
     DistanceGrid grid_;
     std::vector<PlacedNail> nails_;
     std::int64_t spacing_um_;
+    std::uint32_t placed_singular_;
+    std::uint32_t placed_outline_;
 };
 
 // A placement method: it places nails with ctx.add_nail(), counts each candidate with ctx.attempt()
@@ -139,6 +148,8 @@ struct Report {
     std::uint32_t placed_outer;
     std::uint32_t placed_exclusions;
     std::uint32_t placed_interior;
+    std::uint32_t placed_singular; // singular-point placement: nails on singular points (FR-009)
+    std::uint32_t placed_outline;  // singular-point placement: nails on the shape outline (FR-007a)
 };
 
 // The outcome of a run. A cancelled run has no nails, and its report is not meaningful.

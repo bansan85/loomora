@@ -1,5 +1,6 @@
 #include "placement/placement.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -14,6 +15,7 @@
 #include "placement/density.hpp"
 #include "placement/mesh.hpp"
 #include "placement/outline.hpp"
+#include "placement/singular.hpp"
 
 namespace loomora {
 namespace placement {
@@ -215,6 +217,102 @@ Reason place_mesh(Context &ctx) {
     return mesh.dropped_min_distance > 0 ? kMinDistance : kNoRoom;
 }
 
+// The singular points of a Solid shapes picture (spec 008, US1; research R2, R4, R9): the sharp corners and the
+// curvature extrema of the shape outline, kept inside the layout, selected by strength with the minimum distance. The
+// nails still missing are spread along the outline of the shape by equal arc length (FR-007a), on the same minimum
+// distance. Reason: no_singular when the picture has no shape outline (a uniform picture), outside_zone when a
+// candidate lies outside the layout, min_distance when a candidate or a fill nail is refused by the minimum distance,
+// no_room otherwise. The Photograph detection and the threshold dispatch are not here yet.
+Reason place_singular(Context &ctx) {
+    const Params &params = ctx.params();
+    const Geometry &geometry = ctx.geometry();
+    const std::vector<Outline> outlines = trace_solid_outlines(geometry.raster);
+    if (outlines.empty())
+        return kNoSingular;
+
+    RasterFrame frame = RasterFrame();
+    frame.columns = geometry.raster.width;
+    frame.rows = geometry.raster.height;
+    frame.centre_x_mm = geometry.centre_x_mm;
+    frame.centre_y_mm = geometry.centre_y_mm;
+    frame.width_mm = geometry.width_mm;
+    frame.height_mm = geometry.height_mm;
+    const double pixel_mm = std::max(geometry.width_mm / geometry.raster.width,
+                                     geometry.height_mm / geometry.raster.height);
+    const double half_pixel_mm = pixel_mm / 2.0;
+    std::int64_t min_um = round_to_um(params.min_distance_mm);
+    if (min_um < 1)
+        min_um = 1;
+
+    bool dropped_outside = false;
+    std::vector<SingularPoint> inside;
+    const std::vector<SingularPoint> candidates = solid_singular_candidates(outlines, frame);
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        if (!ctx.attempt())
+            return kNone; // cancelled: no reason is kept
+        if (layout_kind(geometry, half_pixel_mm, candidates[i].x_um, candidates[i].y_um) == 0)
+            dropped_outside = true;
+        else
+            inside.push_back(candidates[i]);
+    }
+    const std::vector<SingularPoint> chosen = select_singular(inside, min_um, params.count);
+    bool refused_spacing = chosen.size() < params.count && inside.size() > chosen.size();
+    for (std::size_t i = 0; i < chosen.size(); ++i) {
+        if (!ctx.attempt())
+            return kNone;
+        const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, chosen[i].x_um, chosen[i].y_um);
+        ctx.add_nail(kind, chosen[i].x_um, chosen[i].y_um);
+    }
+    const std::uint32_t singular_count = static_cast<std::uint32_t>(chosen.size());
+
+    // The outline fill (FR-007a): the missing nails are shared between the closed outlines by length, and each share
+    // is spread along its outline by equal arc length.
+    std::uint32_t outline_count = 0;
+    if (params.count > singular_count) {
+        std::vector<std::vector<Point> > contours;
+        std::vector<std::int64_t> lengths;
+        for (std::size_t i = 0; i < outlines.size(); ++i) {
+            if (!outlines[i].closed)
+                continue;
+            std::vector<Point> polygon = outline_polygon(outlines[i], frame);
+            if (polygon.size() < 3)
+                continue;
+            lengths.push_back(round_to_um(closed_arc_length(polygon)));
+            contours.push_back(polygon);
+        }
+        const std::vector<std::uint32_t> shares = allocate_by_length(params.count - singular_count, lengths);
+        for (std::size_t i = 0; i < contours.size(); ++i) {
+            if (shares[i] == 0)
+                continue;
+            const std::vector<PointUm> positions = place_on_contour(contours[i], shares[i]);
+            for (std::size_t k = 0; k < positions.size(); ++k) {
+                if (!ctx.attempt())
+                    return kNone;
+                const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, positions[k].x, positions[k].y);
+                if (kind == 0) {
+                    dropped_outside = true;
+                    continue;
+                }
+                if (!ctx.accepts(positions[k].x, positions[k].y)) {
+                    refused_spacing = true;
+                    continue;
+                }
+                ctx.add_nail(kind, positions[k].x, positions[k].y);
+                ++outline_count;
+            }
+        }
+    }
+    ctx.set_singular_counts(singular_count, outline_count);
+
+    if (ctx.nails().size() >= params.count)
+        return kNone;
+    if (dropped_outside)
+        return kOutsideZone;
+    if (refused_spacing)
+        return kMinDistance;
+    return kNoRoom;
+}
+
 // A polygon moved by minus the composition offset (research D7). With a zero offset the coordinates are unchanged.
 // The outline of the support clipped to the zone of the layout (Clipper2 intersection, in micrometres): the nails are placed
 // inside the zone from the start, so the nails a method counts are the nails it keeps. A zone that cuts the outline into
@@ -322,7 +420,7 @@ bool Progress::call() {
 Context::Context(const Params &params, const Geometry &geometry, Progress &progress)
     : params_(params), geometry_(geometry), progress_(progress),
       grid_(round_to_um(params.min_distance_mm)), nails_(),
-      spacing_um_(round_to_um(params.grid_spacing_mm)) {}
+      spacing_um_(round_to_um(params.grid_spacing_mm)), placed_singular_(0), placed_outline_(0) {}
 
 void Context::add_nail(std::uint32_t kind, std::int64_t x_um, std::int64_t y_um) {
     const PlacedNail nail = {kind, x_um, y_um};
@@ -337,7 +435,7 @@ MethodFn method_of(Placement placement) {
     case kOutline:
         return place_outline; // T036 (Phase 3): outline placement, outline.cpp
     case kEdge:
-        return place_edge; // T056 (Phase 5): edge placement, outline.cpp
+        return place_singular; // spec 008: singular points of the picture, place_singular above
     case kDensity:
         return place_density; // T051 (Phase 4): density placement, place_density above
     case kMesh:
@@ -383,6 +481,8 @@ Result run_method(const Params &params, const Geometry &geometry, MethodFn metho
     report.placed_outer = 0;
     report.placed_exclusions = 0;
     report.placed_interior = 0;
+    report.placed_singular = ctx.placed_singular();
+    report.placed_outline = ctx.placed_outline();
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         const std::uint32_t kind = result.nails[i].kind;
         if (kind == kKindBoundary)
@@ -434,6 +534,8 @@ const char *reason_name(Reason reason) {
         return "no_zone";
     case kOutsideZone:
         return "outside_zone";
+    case kNoSingular:
+        return "no_singular";
     }
     return "none";
 }
