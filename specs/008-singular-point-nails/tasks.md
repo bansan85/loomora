@@ -13,8 +13,8 @@
 | Iteration | Sub-agent | Tasks | Model | Branch and worktree |
 |---|---|---|---|---|
 | 1 Preparation | S1 | T001–T003 | Haiku | `008-singular-point-nails`; `../loomora-008-core`, `../loomora-008-ui`, `../loomora-docs-008` |
-| 2 Implementation | A core | T004–T011, T012–T032, T033–T042, T044, T017a, T017b (42) | Sonnet | `008-core`, `../loomora-008-core` |
-| 2 Implementation | B UI and tools | T043 (generators), T045–T048, T051 (6) | Sonnet | `008-ui`, `../loomora-008-ui` |
+| 2 Implementation | A core | T004–T011, T012–T032, T033–T042, T044, T013a, T013b, T017a–T017d, T038b (47) | Sonnet | `008-core`, `../loomora-008-core` |
+| 2 Implementation | B UI and tools | T043 (generators), T045–T048, T045a, T045b, T051 (8) | Sonnet | `008-ui`, `../loomora-008-ui` |
 | 2 Implementation | C docs submodule | T049, T050 (2) | Haiku | docs branch `008-singular-point-nails`, `../loomora-docs-008` |
 | Gate G1 | owner | approval of the three branches | — | — |
 | 3 Integration | I | merges into `008-singular-point-nails`, T043 regeneration, T053 and T054 if ordered | Haiku | `008-singular-point-nails` |
@@ -53,7 +53,7 @@ Each prompt states these inline (CLAUDE.md), since the sub-agents do not share t
 
 ### Sub-agent A - core (worktree `../loomora-008-core`, branch `008-core`, Sonnet)
 
-One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seven tasks, `params.cpp` in two). Splitting them would force merges before the owner's approval.
+One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seven tasks, `params.cpp` in three). Splitting them would force merges before the owner's approval.
 
 **Commit 1 - tests first** (`test:` prefix; write the tests, do not run them):
 
@@ -65,12 +65,14 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 - [ ] T017a [US1] Write the fill test: 40 nails requested on the black cloud, the nails beyond the singular points are spread along the whole outline with equal arc spacing and the minimum distance is kept, in core/tests/placement/test_singular.cpp
 - [ ] T020 [US2] Write the tests of the bright rectangle on a dark background, the flat background, the detailed area against the flat area, and the disc, in core/tests/placement/test_singular.cpp
 - [ ] T021 [US2] Write the test that grey and colour pictures give the same candidates from the adjusted luminance, in core/tests/placement/test_singular.cpp
+- [ ] T013a [US2] Write the test of the black-and-white conversion at a threshold and of the Otsu default, in core/tests/placement/test_singular.cpp
 - [ ] T027 [US3] Write the test of a layout with an exclusion zone holding singular points: no nail in the zone, in core/tests/placement/test_singular.cpp
 - [ ] T028 [US3] Write the test that singular points outside the layout are not moved and give `outside_zone`, in core/tests/placement/test_singular.cpp
 - [ ] T029 [US3] Write the test that a nail on an exclusion contour is kept with kind `exclusion_boundary`, in core/tests/placement/test_singular.cpp
 - [ ] T030 [US3] Write the test that two runs with the same inputs give identical nails (SC-005), in core/tests/placement/test_singular.cpp
 - [ ] T033 [US4] Write the test that a job with a `targets` member opens, the member is ignored and not written back, in core/tests/jobs/test_jobs.cpp
 - [ ] T034 [US4] Write the test that `complete_compute_nails` adds no `targets` member, in core/tests/jobs/test_jobs.cpp
+- [ ] T013b [US4] Write the test that `edge.black_white_threshold` is read (0 to 255, required for the singular-point placement, ignored for Solid shapes) and written back, in core/tests/jobs/test_jobs.cpp and core/tests/placement/test_params.cpp
 - [ ] T035 [US4] Write the test that the mesh keeps the nodes on the outer and exclusion contours, in core/tests/placement/test_mesh.cpp
 - [ ] T036 [US4] Write the mesh run test on a layout: contour nodes present, spacing rule kept, in core/tests/placement/test_mesh_run.cpp
 - [ ] T037 [US4] Replace the SC-007 equal-mass test (near line 356) by a test that the edge method uses no outline mass, in core/tests/placement/test_edges.cpp
@@ -85,7 +87,7 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 - [ ] T011 Add core/src/placement/singular.cpp to the placement sources and core/tests/placement/test_singular.cpp to the test target in core/CMakeLists.txt
 - [ ] T014 [US1] Implement the Otsu threshold on the 8-bit luminance histogram (integer) in core/src/placement/singular.cpp
 - [ ] T015 [US1] Trace the outer and inner boundaries of the ink mask in core/src/placement/singular.cpp
-- [ ] T016 [US1] Implement the sharp corner test (arms of k = 4 pixels, integer 30-degree test, strength `|cross|`) and the curvature extrema (resampled outline, integer turning measure, local maxima above a named floor) in core/src/placement/singular.cpp
+- [ ] T016 [US1] Implement the sharp corner test (arms of k = 4 pixels, integer 30-degree test, strength `-dot`, larger = sharper turn) and the curvature extrema (resampled outline, integer turning measure, local maxima above a named floor, an extremum within k pixels of a sharp corner dropped) in core/src/placement/singular.cpp
 - [ ] T017 [US1] Implement the Solid shapes detection returning sharp corners and curvature extrema as candidates in core/src/placement/singular.cpp
 - [ ] T018 [US1] Route the edge method to place_singular in core/src/placement/placement.cpp (`method_of`, near line 340)
 - [ ] T019 [US1] Report `no_singular` when there is no candidate in core/src/placement/placement.cpp
@@ -95,9 +97,12 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 - [ ] T024 [US2] Keep only the pixels set in `edge_map()` of the chosen detector (Sobel ignores the thresholds) in core/src/placement/singular.cpp
 - [ ] T025 [US2] Apply 5x5 non-maximum suppression and the floor on R; the floor is a named constant documented in core/src/placement/singular.hpp; its value is fixed on the reference pictures (the tests assert properties, not an exact value), in core/src/placement/singular.cpp
 - [ ] T026 [US2] Implement the Photograph detection and dispatch on the picture type in `place_singular` in core/src/placement/placement.cpp
+- [ ] T017c [US2] Implement the black-and-white conversion at the threshold and the fill outline for Photographs with the border rule, in core/src/placement/singular.cpp
+- [ ] T017d [US2] Implement the Otsu default and expose it through an additive C API function (no LOOMORA_ABI_VERSION change), in core/src/placement/singular.cpp and core/include/loomora_placement.h
 - [ ] T031 [US3] Apply the layout filter of T009 in `place_singular` in core/src/placement/placement.cpp, counting `outside_zone`
 - [ ] T032 [US3] Check the tie-break by (y, x) and fix it if the runs differ, in core/src/placement/singular.cpp
 - [ ] T038 [US4] Remove the reading of `targets` and its refusals (lines 194 to 208) in core/src/placement/params.cpp; the zones come from T010
+- [ ] T038b [US4] Read and validate `edge.black_white_threshold` (integer 0 to 255, required for the singular-point placement, ignored for Solid shapes), in core/src/placement/params.cpp and core/src/jobs/jobs.cpp
 - [ ] T039 [US4] Remove `check_targets` (lines 207 to 217) and its call (lines 621 to 622) in core/src/jobs/jobs.cpp
 - [ ] T040 [US4] Remove the default `targets` in `complete_compute_nails` (lines 733 to 742) in core/src/jobs/jobs.cpp
 - [ ] T041 [US4] Keep the contour nodes in the mesh accept rule in core/src/placement/mesh.cpp and in `place_mesh` in core/src/placement/placement.cpp (near line 196)
@@ -111,6 +116,8 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 
 - [ ] T043 Remove the `targets` member from tools/gen_field_matrix.py, tools/gen_placement_vectors.py, tools/gen_ui_scenarios.py and tools/check_loomora.py. Do not regenerate core/tests/format/field_matrix.json here: the regeneration is done in iteration 3, after the merge, if the generator needs the built core
 - [ ] T045 [US4] Remove the `OuterCheck`, `InnerCheck` and `InteriorCheck` controls and their handlers in ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml and ComputeNailsPage.xaml.cs; the mesh label reads "In a structured mesh"
+- [ ] T045a [US4] Add the threshold number box (0 to 255, default from the core Otsu function, editable), shown for Photograph pictures only, in ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml and ComputeNailsPage.xaml.cs
+- [ ] T045b [US4] Rename the placement label to "Along the singular points of the image" in the same XAML and in tests/ui/automation-ids.md (the automation id nails.placement-edges-radio does not change)
 - [ ] T046 [US4] Remove the default `targets` in ui/modern/windows-winui3/Session/JobsEntry.cs
 - [ ] T047 [US4] Update tests/ui/automation-ids.md: remove the three check box rows and the `MeshTargetsText` row; the `NotSavedText` text and the mesh label change
 - [ ] T048 [US4] Update tests/ui/scenarios/nails-density-5000.json, nails-outline-200.json, nails-refused-values.json, nails-reopen.json, nails-report-texts.json, disabled-features.json and tests/ui/matrix-values.json: remove the zone check boxes
@@ -120,8 +127,8 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 
 Paths below are relative to the docs repository root.
 
-- [ ] T049 Write `adr/0036-singular-point-nails-zones.md` (0036 is the next free number after 0035; check the folder first) superseding ADR 0028, point 1 (the `targets` member)
-- [ ] T050 Remove `targets` from `specs/002-loomora-file-format/contracts/schemas/compute.schema.json`
+- [ ] T049 Write `adr/0036-singular-point-nails-zones.md` (0036 is the next free number after 0035; check the folder first) superseding ADR 0028, point 1 (the `targets` member), and recording the `edge.black_white_threshold` member
+- [ ] T050 Remove `targets` from `specs/002-loomora-file-format/contracts/schemas/compute.schema.json` and add `edge.black_white_threshold` (integer 0 to 255) to it
 
 **Checkpoint of iteration 2**: branches `008-core`, `008-ui` and the docs branch are ready. Claude reports them to the owner (T052), then gate G1.
 
@@ -168,6 +175,6 @@ The owner approves the merge into master, the pointer sync on master, and the de
 
 ## Notes
 
-- Lot counts: iteration 1 = 3 tasks; iteration 2 = 42 (A) + 6 (B) + 2 (C) = 50; iteration 3 = 2 + the T043 remainder; iteration 4 = 1 (T055). Claude's T052 is written at each gate.
-- T055 is the only new task; it is the master merge the constitution requires.
+- Lot counts: iteration 1 = 3 tasks; iteration 2 = 47 (A) + 8 (B) + 2 (C) = 57; iteration 3 = 2 + the T043 remainder; iteration 4 = 1 (T055). Claude's T052 is written at each gate.
+- New task IDs since the first version: T013a, T013b, T017a to T017d, T038b, T045a, T045b; T055 is the master merge the constitution requires.
 - The tests of A are written first and not run: their failure before the code is not observed.

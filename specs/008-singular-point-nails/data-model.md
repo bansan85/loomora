@@ -3,13 +3,13 @@
 ## Singular point (transient, not stored)
 
 - `x_um`, `y_um`: integer micrometres in the frame convention (as `PlacedNail`).
-- `strength`: integer, larger is stronger (R2 turn strength, or R3 response).
+- `strength`: integer, larger is stronger (R2 `-dot` sharpness, or R3 response).
 - `source`: `outline_corner` or `outline_extremum` (Solid shapes), `edge_corner` (Photograph).
 - Produced per run, ranked, and dropped after selection (R4). Not in the project file.
 
 ## Outline fill nails (transient, not stored)
 
-- Solid shapes only (FR-007a, R9): the nails added along the outline when singular points are fewer than the requested count.
+- Solid shapes and Photographs (FR-007a, R9): the nails added along the outline of the shape, on the part inside the layout, when singular points are fewer than the requested count. For a Photograph the outline comes from the black-and-white threshold (R10).
 - `source`: `outline_fill`. Kind as their zone (R5). Not in the project file.
 
 ## Zones per placement (derived, not stored)
@@ -31,7 +31,8 @@
 ## compute_nails (stored, changed)
 
 - Removed: `targets` (its three required booleans).
-- Unchanged: `placement`, `picture` (id), `edge`, `density`, `mesh`, `count`, `seed`, `computed_name`, `composition`.
+- Added inside `edge`: `black_white_threshold` (integer 0 to 255). Required for the singular-point placement, used only for Photographs, ignored for Solid shapes. Default: the Otsu value computed by the core (R10); editable in the UI.
+- Unchanged: `placement`, `picture` (id), the other members of `edge`, `density`, `mesh`, `count`, `seed`, `computed_name`, `composition`.
 - See [contracts/compute-json.md](contracts/compute-json.md).
 
 ## Report reasons (changed)

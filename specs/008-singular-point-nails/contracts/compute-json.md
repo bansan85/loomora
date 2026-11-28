@@ -1,10 +1,11 @@
 # Contract: compute_nails (job JSON) - spec 008
 
-Changes to the `compute_nails` member of a job in the `.loomora` project file. The C API signatures are unchanged; `LOOMORA_ABI_VERSION` stays 1.
+Changes to the `compute_nails` member of a job in the `.loomora` project file. The C API signatures of existing functions are unchanged; one additive function (the Otsu default, T017d) is added; `LOOMORA_ABI_VERSION` stays 1.
 
 ## Writing
 
 - The member `targets` is no longer written.
+- `edge.black_white_threshold` is written for the singular-point placement: the value set in the UI, an integer from 0 to 255 (default: the Otsu value computed by the core).
 - Other members are written as before.
 
 ## Reading
@@ -12,6 +13,7 @@ Changes to the `compute_nails` member of a job in the `.loomora` project file. T
 - A file that holds `targets` still opens. The member is accepted, its value is ignored, and it is not written at the next save.
 - No refusal is raised for `targets`, whatever its value (the rule "interior only for density and mesh" is removed with the member).
 - A file without `targets` opens; no default is added to the job.
+- `edge.black_white_threshold` is required for the singular-point placement: a missing value, or one outside 0 to 255, is refused. It is used only for Photographs and ignored for Solid shapes.
 
 ## Placement report
 
@@ -20,5 +22,5 @@ Changes to the `compute_nails` member of a job in the `.loomora` project file. T
 
 ## Placement names
 
-- `edge` keeps its name in the file: the stored placement name does not change, so existing files open unchanged.
-- The UI label "Along the strong edges of the image" is kept (spec Assumptions).
+- `edge` keeps its name in the file: the stored placement name does not change. A file of this placement must hold `edge.black_white_threshold` (see Reading).
+- The UI label is "Along the singular points of the image" (owner decision 4B; spec Assumptions); the stored name does not change.
