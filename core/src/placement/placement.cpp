@@ -193,8 +193,9 @@ Reason place_density(Context &ctx) {
 }
 
 // The mesh placement (T064; research R8): the nodes of the adaptive grid or of the Delaunay triangulation after the
-// count cap (mesh_placement). The nails are interior only (data-model.md section 1). Reason: no_room when no node is
-// kept, min_distance when fewer nails than requested were placed, none otherwise.
+// count cap (mesh_placement). The nodes lie in the layout: inside it, or on its outer and exclusion contours (spec 008,
+// FR-012), and each nail takes the kind of its node. Reason: no_room when no node is kept, min_distance when fewer
+// nails than requested were placed, none otherwise.
 Reason place_mesh(Context &ctx) {
     const Params &params = ctx.params();
     std::int64_t min_um = round_to_um(params.min_distance_mm);
@@ -207,7 +208,7 @@ Reason place_mesh(Context &ctx) {
         return kNone; // cancelled: no reason is kept
     ctx.set_spacing_um(mesh.spacing_um);
     for (std::size_t i = 0; i < mesh.nails.size(); ++i)
-        ctx.add_nail(static_cast<std::uint32_t>(kKindInterior), mesh.nails[i].x_um, mesh.nails[i].y_um);
+        ctx.add_nail(mesh.nails[i].kind, mesh.nails[i].x_um, mesh.nails[i].y_um);
     if (ctx.nails().size() >= static_cast<std::size_t>(params.count))
         return kNone;
     // The count is a cap (FR-008): a grid whose spacing grew to fit it is complete; the report gives the effective spacing.
