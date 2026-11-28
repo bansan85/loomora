@@ -2,3 +2,5 @@
 *.loomora
 # Pictures are generated too.
 *.jpg
+# Pictures are generated too (WebP).
+*.webp

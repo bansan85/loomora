@@ -64,7 +64,7 @@
                                   AutomationProperties.HelpText="The picture, the support and the nail layout of the job are those of this composition."
                                   AutomationProperties.AutomationId="compute.composition-combo" />
                         <TextBlock x:Name="CompositionSummaryText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Composition summary" AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="compute.composition-summary" />
 
                         <StackPanel Spacing="8">

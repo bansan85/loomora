@@ -1,11 +1,11 @@
 {
   "name": "nails-disabled-states",
-  "description": "T071 of spec 005 (tasks.md), the disabled states of Generate nails: the button is disabled, with the reason as its help text, in two cases. A light project (the reason of the read-only rule, shown in the status line), and an edge placement without a picture (the backend's refusal of the picture rule). The messages are those of loomora_placement_validate and of the read-only rule, copied exactly. The two cases about the name of the new layout (a name that clashes, an empty name) are gone with the name field: Generate nails keeps the name of the layout it updates, and the name rule of the backend accepts it (core/tests/placement/test_c_api.cpp).",
+  "description": "T071 of spec 005 (tasks.md), the disabled states of Generate nails: the button is disabled, with the reason as its help text, in two cases. A light project (the reason of the read-only rule, shown in the status line), and an edge placement of an incomplete composition, whose picture is not in the project (the text of the page for an incomplete composition, which the page shows before it asks the backend, so the backend's picture rule is not reached). The messages are those of the page (ComputeNailsPage.xaml.cs, IncompleteText) and of the read-only rule, copied exactly. The two cases about the name of the new layout (a name that clashes, an empty name) are gone with the name field: Generate nails keeps the name of the layout it updates, and the name rule of the backend accepts it (core/tests/placement/test_c_api.cpp).",
   "assumptions": [
-    "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): refgen/multi-light.loomora (title Several items, profile light, not editable, three frames and five layouts), refgen/basic.loomora (title Living room, frame Square 50, layout Circle 200 on it, image Portrait), nails/circle-outline.loomora (title Circle outline, frame Circle 200, layout Circle 5 mm, no picture)",
-    "light project: the page reads the read-only reason of the project (Session/ReadOnly.cs, ProjectSession.ReadOnlyReason: 'This project is a light copy and cannot be edited.'), not a backend message; CheckPlacement shows it as the reason of Generate nails and the status line carries it too (ShowStatus), so both are checked. The controls of a light project are disabled, so the page is only read",
-    "edge placement without a picture: loomora_placement_validate refuses 'image: is required for edge, density and mesh' (picture rule); the circle-outline fixture has no picture, so the image box is empty",
-    "where the backend message appears: ShowCheck writes it to the help text of Generate nails (checked by expect_disabled, which reads the help text) and to nails.generate-reason-text beside the button (checked by expect contains). It is not written to nails.status-text, which shows the outcome of the last run and the refusal of the last save only (ShowStatus). The status line is checked for the light project only, where the read-only reason is written there",
+    "fixtures written by python tools/gen_ui_scenarios.py --fixtures --refgen (not committed): refgen/multi-light.loomora (title Several items, profile light, not editable, three frames and five layouts), refgen/basic.loomora (title Living room, frame Square 50, layout Circle 200 on it, image Portrait), nails/circle-outline.loomora (title Circle outline, frame Circle 200, layout Circle 5 mm, one picture Portrait, the composition Test complete on them, and the composition Without picture whose picture is number 2, not in the project: incomplete)",
+    "light project: the page reads the read-only reason of the project (Session/ReadOnly.cs, ProjectSession.ReadOnlyReason: 'This project is a light copy and cannot be edited.'). The fixture multi-light has no composition, so CheckPlacement gives the composition reason first ('Choose a composition to compute its nails.'), and that is the reason of Generate nails (expect_disabled and expect contains). The read-only reason is checked in the status line (ShowStatus), where the page writes it. The controls of a light project are disabled, so the page is only read. Open point: a light project with a composition would show the read-only reason on the button (ReadOnly is checked after the composition in CheckPlacement); no fixture covers that case",
+    "edge placement of an incomplete composition: CheckPlacement refuses a composition whose support, layout or picture is missing before it asks the backend, with IncompleteText ('This composition is missing its image. Choose an image on the Composition page to use it.'). So the backend's picture rule ('image: is required for edge, density and mesh') is not reached: no complete composition reaches it, and the step checks the page's text instead",
+    "where the message appears: ShowCheck writes the message to the help text of Generate nails (checked by expect_disabled, which reads the help text) and to nails.generate-reason-text beside the button (checked by expect contains). It is not written to nails.status-text by this step: that shows the outcome of the last run and the refusal of the last save, and the reason of an incomplete composition too (ShowStatus), which is not checked here. The status line is checked for the light project only, where the read-only reason is written there",
     "expect_disabled needs the button disabled and its help text to contain the reason: an invoke is refused when disabled, as in disabled-features"
   ],
   "files": [
@@ -19,8 +19,8 @@
     {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
 
     {"go": "shell.nav-compute-nails"},
-    {"expect_disabled": "nails.generate-nails-button", "reason": "This project is a light copy and cannot be edited."},
-    {"expect": "nails.generate-reason-text", "contains": "This project is a light copy and cannot be edited."},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "Choose a composition to compute its nails."},
+    {"expect": "nails.generate-reason-text", "contains": "Choose a composition to compute its nails."},
     {"expect": "nails.status-text", "contains": "This project is a light copy and cannot be edited."},
 
     {"go": "shell.nav-project"},
@@ -29,12 +29,11 @@
     {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
 
     {"go": "shell.nav-compute-nails"},
-    {"set": "computenails.composition-combo", "value": "Test"},
-    {"expect": "computenails.composition-combo", "value": "Test"},
-    {"expect": "computenails.composition-summary", "contains": "200 mm, layout Circle 5 mm"},
+    {"set": "computenails.composition-combo", "value": "Without picture"},
+    {"expect": "computenails.composition-combo", "value": "Without picture"},
     {"set": "nails.placement-edges-radio", "value": true},
     {"expect": "nails.placement-edges-radio", "value": true},
-    {"expect_disabled": "nails.generate-nails-button", "reason": "image: is required for edge, density and mesh"},
-    {"expect": "nails.generate-reason-text", "contains": "image: is required for edge, density and mesh"}
+    {"expect_disabled": "nails.generate-nails-button", "reason": "This composition is missing its image. Choose an image on the Composition page to use it."},
+    {"expect": "nails.generate-reason-text", "contains": "This composition is missing its image. Choose an image on the Composition page to use it."}
   ]
 }

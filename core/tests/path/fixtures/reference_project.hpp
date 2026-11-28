@@ -189,13 +189,32 @@ inline std::string spool_json() {
     return "{\"name\":\"Black 0.2 mm\",\"color\":\"#101010\",\"opacity\":0.6,\"diameter_mm\":0.2}";
 }
 
+// The composition "Test" (compositions.1, spec 007, contracts/compute-json.md): the support, the layout and the
+// picture of the project, the whole picture (no rotation, zoom 100 %) centred on the support. Complete: its crop is
+// the 512 px of the picture, at least 16 px.
+inline std::string composition_json(const Ids &ids) {
+    return "{\"name\":\"Test\",\"frame\":" + uint_text(ids.frame) + ",\"layout\":" + uint_text(ids.layout) +
+           ",\"image\":" + uint_text(ids.image) + ",\"offset\":{\"x\":0,\"y\":0},"
+           "\"geometry\":{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"zoom\":100,"
+           "\"pan\":{\"x\":0,\"y\":0},\"crop\":{\"left\":0,\"top\":0,\"width\":1,\"height\":1},"
+           "\"fit\":\"circular\",\"centring\":\"frame\"},"
+           "\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,\"blur\":0,\"grayscale\":false,"
+           "\"invert\":false,\"invert_mode\":\"auto\"}}";
+}
+
 // compute.json (ADR 0029; members of ADR 0025, 0026 and 0028, schema compute.schema.json): the layout, the image
 // and the page parameters of compute_path. `start_nail` is null (the first nail of the layout), `seed` is the
-// page default 42, `spools` names the one spool of the selection.
-inline std::string compute_json(const Ids &ids) {
+// page default 42, `spools` names the one spool of the selection. With `with_composition`, the composition "Test"
+// (compositions.1) is added and compute_path names it: the page takes the composition of the project, and without
+// one Start computation is disabled.
+inline std::string compute_json(const Ids &ids, bool with_composition = false) {
     const std::string layout = uint_text(ids.layout);
     const std::string image = uint_text(ids.image);
-    return "{\"version\":1,"
+    const std::string compositions = with_composition
+        ? "\"next_composition_id\":2,\"compositions\":{\"1\":" + composition_json(ids) + "},"
+        : std::string();
+    const std::string composition = with_composition ? "\"composition\":1," : std::string();
+    return "{\"version\":1," + compositions +
            "\"layouts\":{\"" + layout + "\":{\"min_distance_mm\":1,\"nail_diameter_mm\":2}},"
            "\"images\":{\"" + image + "\":{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,"
            "\"blur\":0,\"threshold\":128,\"grayscale\":false,\"invert\":false,\"invert_mode\":\"auto\","
@@ -203,7 +222,7 @@ inline std::string compute_json(const Ids &ids) {
            "\"compute_path\":{\"mode\":\"photo\",\"fill_pattern\":\"none\",\"line_count\":3000,"
            "\"transparency\":0.6,\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\","
            "\"engine\":\"auto\",\"strategy\":\"sequential\",\"algorithm\":\"greedy\",\"max_length_m\":300,"
-           "\"error_threshold_pct\":1,\"start_nail\":null,\"seed\":42,\"compare_strategies\":false,"
+           "\"error_threshold_pct\":1,\"start_nail\":null,\"seed\":42,\"compare_strategies\":false," + composition +
            "\"frame\":" + uint_text(ids.frame) + ",\"layout\":" + layout + ",\"image\":" + image +
            ",\"spools\":[" + uint_text(ids.spool) + "],\"result_name\":\"Reference path\"}}";
 }
@@ -270,8 +289,8 @@ inline int32_t add_items(loomora_editor *e, std::uint32_t nail_count, Ids *ids) 
 
 // Validates compute.json against the items of `e` (loomora_jobs_validate: the text is refused or normalised and
 // the dangling identifiers pruned) and stores the normalised text (loomora_editor_set_compute, ADR 0029).
-inline int32_t set_compute(loomora_editor *e, const Ids &ids) {
-    const std::string json = compute_json(ids);
+inline int32_t set_compute(loomora_editor *e, const Ids &ids, bool with_composition = false) {
+    const std::string json = compute_json(ids, with_composition);
     loomora_report *report = nullptr;
     // First call: the length of the normalised text (nothing is written: cap 0).
     int64_t n = loomora_jobs_validate(json.c_str(), e, nullptr, 0, &report);
@@ -290,16 +309,17 @@ inline int32_t set_compute(loomora_editor *e, const Ids &ids) {
 
 // Builds the reference project with `nail_count` nails (kReferenceNailCount or kSmallNailCount, any count of at
 // least 2 works) and its compute.json. On success *editor is a handle to free with loomora_editor_close and
-// *ids holds the identifiers of the items; on failure *editor is NULL.
+// *ids holds the identifiers of the items; on failure *editor is NULL. `with_composition` adds the composition
+// "Test" that compute_path uses (loomora_path_fixture writes it into path-reference.loomora).
 inline int32_t build_reference_project(loomora_editor **editor, std::uint32_t nail_count, Ids *ids,
-                                       const char *title = "Path reference") {
+                                       const char *title = "Path reference", bool with_composition = false) {
     *editor = nullptr;
     int32_t rc = loomora_editor_create(project_random(), title, kCreatedAt, editor);
     if (rc != 0)
         return rc;
     rc = add_items(*editor, nail_count, ids);
     if (rc == 0)
-        rc = set_compute(*editor, *ids);
+        rc = set_compute(*editor, *ids, with_composition);
     if (rc != 0) {
         loomora_editor_close(*editor);
         *editor = nullptr;
