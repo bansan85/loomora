@@ -32,5 +32,5 @@
 ## Notes
 
 - Detection method is not fixed in the spec: FR-002 gives the singular points to find; the plan chooses the algorithm and sets the numeric defaults (Assumptions).
-- Open for the owner, not blocking planning: the label "Along the strong edges of the image" is kept (Assumptions).
+- the label is renamed to "Along the singular points of the image" (owner decision 4B).
 - The requirements document §3.4 item 1 and spec 005 are updated when this spec is implemented, not now.

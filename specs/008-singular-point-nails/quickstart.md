@@ -19,8 +19,9 @@ Run these when the owner orders the tests. Nothing here is run during planning.
   - Solid shapes, uniform picture: no shape outline, 0 nails, reason `no_singular` (Edge Cases).
   - Photograph, fill: grey picture with a bright cloud, black-and-white threshold 128, 40 nails requested: the nails beyond the edge corners are spread along the cloud outline inside the layout, equal arc spacing, minimum distance kept (FR-007a, FR-002b, research R10). The default threshold is the Otsu value computed by the core (R10).
   - Photograph, bright rectangle on dark background: nails on its 4 corners, none on the flat background (US2.1).
-  - Photograph, disc: no corner, reason `no_singular` (R8).
-  - Flat picture: 0 nails, reason `no_singular` (SC-004).
+  - Photograph, disc: no corner, 40 nails requested: the nails are spread along the disc outline inside the layout (FR-007a).
+  - Uniform picture: 0 nails, reason `no_singular` (SC-004).
+  - Photograph, uniform: 0 nails, reason `no_singular`.
   - Exclusion zone containing singular points: none inside it (US3.1).
   - Singular points outside the layout: not used, not moved, reason `outside_zone` (US3.2).
   - Same inputs twice: identical nails (SC-005).
@@ -31,7 +32,7 @@ Run these when the owner orders the tests. Nothing here is run during planning.
 
 ## 2. Generators and vectors
 
-- Regenerate `core/tests/format/field_matrix.json` with `tools/gen_field_matrix.py`; remove `targets` from `tools/gen_placement_vectors.py`, `tools/gen_ui_scenarios.py`, `tools/check_loomora.py`.
+- Regenerate `core/tests/format/field_matrix.json` with `tools/gen_field_matrix.py`; remove `targets` from `tools/gen_placement_vectors.py`, `tools/gen_ui_scenarios.py`, `tools/check_loomora.py`, and add `edge.black_white_threshold` (integer 0 to 255) to the samples of the singular-point placement in the same four files.
 
 ## 3. Global check (when ordered)
 
