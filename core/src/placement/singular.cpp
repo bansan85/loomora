@@ -543,7 +543,9 @@ std::vector<SingularPoint> select_singular(std::vector<SingularPoint> candidates
 std::uint32_t layout_kind(const Geometry &geometry, double half_pixel_mm, std::int64_t x_um, std::int64_t y_um) {
     const double x = static_cast<double>(x_um) / 1000.0;
     const double y = static_cast<double>(y_um) / 1000.0;
-    const double on_contour = 1.0e-9; // a point on a contour is within the tolerance of its own polygon
+    // A point within one micrometre of a contour is on it: the nodes are integer micrometres, and the rounding of a
+    // contour node of the mesh (delaunay_refine.cpp) moves it by less than that.
+    const double on_contour = 1.0e-3;
     const double to_outer = distance_to_contour_mm(x, y, geometry.outline);
     if (!point_in_polygon(x, y, geometry.outline) && to_outer > on_contour)
         return 0;

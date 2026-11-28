@@ -611,14 +611,15 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     triangulate(switches, &input, &output, &vorout);
     g_target = NULL;
 
-    // The nails: the interior vertices of the refined triangulation that lie inside the outline and outside
-    // the zones, rounded to the micrometre, in Triangle's order.
+    // The nails: the vertices of the refined triangulation, rounded to the micrometre, in Triangle's order. An
+    // interior vertex (marker 0) is kept when it lies inside the outline and outside the zones. A contour vertex
+    // (marker 1, on the outline or an exclusion contour) is kept as it is (research R7): the rounding moves it by
+    // less than 1 um, and the input checks keep the contours 1 um apart, so it stays on its own contour.
     std::vector<PointUm> candidates;
     for (int i = 0; i < output.numberofpoints; ++i) {
-        if (output.pointmarkerlist != NULL && output.pointmarkerlist[i] != 0)
-            continue;
         const PointUm p = PointUm{round_um(output.pointlist[2 * i]), round_um(output.pointlist[2 * i + 1])};
-        if (inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um))
+        const bool contour = output.pointmarkerlist != NULL && output.pointmarkerlist[i] != 0;
+        if (contour || (inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um)))
             candidates.push_back(p);
     }
     free_output(&output);
