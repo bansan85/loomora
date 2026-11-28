@@ -42,6 +42,7 @@ Buttons name the action (no "Submit", no "OK" for a deletion).
 
 ## Compute nails and Compute path
 
+- The preview of Compute nails is the composition as the Composition tab shows it, on a read-only stage (`nails.preview`): the picture as edited, the support outline and the nails at the offset.
 - One selector `composition-selector` (Compute nails: `computenails.composition-combo`; Compute path: `compute.composition-combo`), with a one-line summary in the wording of the edit summary: "Test: Circle 200 mm, layout Ring 200, rotated 90°, crop 200 × 120 px."
 - Compute path: the Edit image for this job button (`compute.edit-image-for-this-job-button`) is removed, and the image, support and layout selectors of the job are removed (FR-027).
 - Compute nails: the image, support and layout selectors are removed; "Generate nails" is enabled by the backend check of the run (`loomora_placement_validate`), as today.

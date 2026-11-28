@@ -150,6 +150,36 @@ public sealed partial class JobStage : UserControl
 
     // True on the Composition tab: the stage draws the layout (its support outline, nails and outline at the offset) and
     // accepts its drag. False is the Compute path: the stage is unchanged and raises none of the layout events.
+    // The automation id of the stage on the Composition tab; the Compute nails preview gives its own.
+    public string StageId { get; set; } = "composition.stage";
+
+    // A read-only stage shows the composition as the Composition tab does, without the handles, the caption, or any edit: it takes
+    // no pointer and no key (the Compute nails preview).
+    public bool ReadOnly
+    {
+        get => _readOnly;
+        set
+        {
+            _readOnly = value;
+            Stage.IsHitTestVisible = !value;
+            StageFocus.IsEnabled = !value;
+            Render();
+        }
+    }
+
+    private bool _readOnly;
+
+    // Removes the picture from the stage: a composition with no picture shows the support and the nails only.
+    public void ClearPicture()
+    {
+        _picture = null;
+        _canvas = null;
+        _input = null;
+        PreviewImage.Source = null;
+        TargetImage.Source = null;
+        Render();
+    }
+
     public bool LayoutMode
     {
         get => _layoutMode;
@@ -171,7 +201,7 @@ public sealed partial class JobStage : UserControl
             RailColumn.Width = value ? new GridLength(0) : new GridLength(320);
             if (value)
             {
-                AutomationProperties.SetAutomationId(StageFocus, "composition.stage");
+                AutomationProperties.SetAutomationId(StageFocus, StageId);
                 ShowReadout(LayoutText());
             }
             Render();
@@ -591,6 +621,7 @@ public sealed partial class JobStage : UserControl
         TargetImage.Visibility = Visibility.Collapsed;
         // On the Composition tab the crop shows by the dim outside it and the composition picture; the blue outline is the picture.
         CropFrame.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
+        StageCaption.Visibility = _readOnly ? Visibility.Collapsed : Visibility.Visible;
 
         double left;
         double top;
@@ -648,7 +679,7 @@ public sealed partial class JobStage : UserControl
     // the picture's displayed size is not known (no picture measured for its rotation).
     private (double Left, double Top, double Right, double Bottom)? OutlineBounds()
     {
-        if (!_layoutMode || DisplayedSizeOf(_edit) is null)
+        if (!_layoutMode || _readOnly || DisplayedSizeOf(_edit) is null)
             return null;
         (double left, double top, double right, double bottom) = PictureBounds(_edit);
         return (CentreX + left, CentreY + top, CentreX + right, CentreY + bottom);

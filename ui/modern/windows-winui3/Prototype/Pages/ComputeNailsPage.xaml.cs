@@ -95,6 +95,8 @@ public sealed partial class ComputeNailsPage : Page
     public ComputeNailsPage()
     {
         InitializeComponent();
+        Preview.LayoutMode = true;
+        Preview.ReadOnly = true;
         Notice.WireAll(this);
         Loaded += (sender, e) =>
         {
@@ -223,19 +225,15 @@ public sealed partial class ComputeNailsPage : Page
     // The large preview: the picture of the chosen composition, its support and the nails of its nail layout.
     private int _previewTicket;
 
+    // The preview is the composition as the Composition tab shows it, read-only (CompositionStage.ShowAsync). The latest call wins.
     private async Task UpdatePreviewAsync()
     {
         int ticket = ++_previewTicket;
         CompositionParams? composition = Chosen;
-        FrameInfo? support = composition == null ? null : FrameOf(composition);
-        LayoutInfo? layout = composition == null ? null : LayoutOf(composition);
-        Microsoft.UI.Xaml.Media.ImageSource? picture = composition == null ? null : ImageOf(composition)?.Thumbnail;
-        Preview.Show(picture, support, null);
-        if (support == null || layout == null || layout.NailCount == 0 || !Session.HasProject)
-            return;
-        List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(new LayoutStore(Session), Session, layout);
-        if (ticket == _previewTicket && nails != null)
-            Preview.Show(picture, support, nails);
+        await CompositionStage.ShowAsync(Preview, Session, composition == null ? null : FrameOf(composition),
+                                         composition == null ? null : LayoutOf(composition),
+                                         composition == null ? null : ImageOf(composition), composition,
+                                         () => ticket == _previewTicket);
     }
 
     // The one-line summary of the chosen composition, in the wording of contracts/ui-composition.md:
