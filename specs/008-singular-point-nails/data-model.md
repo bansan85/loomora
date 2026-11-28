@@ -4,8 +4,13 @@
 
 - `x_um`, `y_um`: integer micrometres in the frame convention (as `PlacedNail`).
 - `strength`: integer, larger is stronger (R2 turn strength, or R3 response).
-- `source`: `outline_corner` (Solid shapes) or `edge_corner` (Photograph).
+- `source`: `outline_corner` or `outline_extremum` (Solid shapes), `edge_corner` (Photograph).
 - Produced per run, ranked, and dropped after selection (R4). Not in the project file.
+
+## Outline fill nails (transient, not stored)
+
+- Solid shapes only (FR-007a, R9): the nails added along the outline when singular points are fewer than the requested count.
+- `source`: `outline_fill`. Kind as their zone (R5). Not in the project file.
 
 ## Zones per placement (derived, not stored)
 
@@ -31,4 +36,4 @@
 
 ## Report reasons (changed)
 
-Added: `no_singular`. Existing: `no_room`, `min_distance`, `no_edge`, `no_detail`, `no_zone`, `outside_zone`.
+Added: `no_singular`. Existing: `no_room`, `min_distance`, `no_edge`, `no_detail`, `no_zone`, `outside_zone`. The report gives the two counts of FR-009: nails on singular points and nails on the outline (FR-007a).

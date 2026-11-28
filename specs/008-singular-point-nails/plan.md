@@ -6,7 +6,7 @@
 
 ## Summary
 
-The placement "Along the strong edges of the image" stops placing nails along the outline. It finds the singular points of the picture and puts one nail on each, keeping those inside the layout (outline included, exclusion zones excluded). For Solid shapes, the singular points are the corners of the shape outlines, found on the flat-colour mask with integer turn tests. For a Photograph, they are the corners of the chosen edge map, found with a Harris-type response on the picture's gradients. The zones of each placement are no longer chosen on the page: they follow the placement (spec FR-012), so the stored `targets` member goes. The detection is integer-only, so the same inputs always give the same nails.
+The placement "Along the strong edges of the image" stops placing nails along the outline. It finds the singular points of the picture and puts one nail on each, keeping those inside the layout (outline included, exclusion zones excluded). For Solid shapes, the singular points are the sharp corners of the shape outlines and the curvature extrema of their smooth parts (bumps, rounded tips), found on the flat-colour mask with integer turn tests; when there are fewer singular points than requested nails, the missing nails are spread along the outline by the outline rule (equal arc length, layout minimum distance). For a Photograph, they are the corners of the chosen edge map, found with a Harris-type response on the picture's gradients. The zones of each placement are no longer chosen on the page: they follow the placement (spec FR-012), so the stored `targets` member goes. The detection is integer-only, so the same inputs always give the same nails.
 
 ## Technical Context
 
@@ -67,7 +67,7 @@ specs/008-singular-point-nails/
 
 ```text
 core/src/placement/
-├── singular.hpp / singular.cpp   NEW: singular points of a picture (Solid shapes corners, Photograph corners), ranked
+├── singular.hpp / singular.cpp   NEW: singular points of a picture (Solid shapes: sharp corners and curvature extrema; Photograph: corners), ranked; the outline fill (FR-007a) reuses `place_on_contour` and `allocate_by_length` of outline.hpp
 ├── placement.cpp                 method_of: edge method replaced by singular; reason no_singular; mesh keeps contour nodes
 ├── outline.cpp                   place_edge (equal mass along the outline) removed; place_outline unchanged
 ├── params.cpp / params.hpp       zones derived from the placement; the targets member is no longer read
