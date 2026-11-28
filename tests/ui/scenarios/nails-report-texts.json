@@ -2,7 +2,7 @@
   "name": "nails-report-texts",
   "description": "T071 of spec 005 (tasks.md), the report texts of contracts/ui-generate-nails.md (section Running, step 5): after a run that places fewer nails than requested, the page shows 'M of N nails created: <reason text>.' with the reason text of the report. One run per reason that the page can produce is made, and the sentence shown beside the button in nails.run-result-text is checked; the number of nails of each run is the Number of nails of the layout, set on the Nail layouts page before the run. The two reasons the page cannot produce are listed in the assumptions, not faked.",
   "assumptions": [
-    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50 (500 mm square, no exclusion zone), layout Circle 200 on it, image Portrait (a photograph: it has edges and darkness)",
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50 (500 mm square, no exclusion zone), layout Circle 200 on it, image Portrait (a photograph: it has edges and darkness). NOT WRITTEN YET: the composition Test is not in this fixture. The Portrait picture is 8 x 8 px and a composition crops at least 16 px of its picture (core/src/jobs/jobs.cpp, check_crop_in_picture), so none can be complete on it; the composition steps fail until the owner decides how basic gets a larger picture",
     "min_distance: an outline run asks 100,000 nails on the 2,000 mm outline of Square 50; a contour holds at most its length divided by the minimum distance, so fewer nails are placed, and outline.cpp gives kMinDistance. M is not fixed by the contract, so the check reads the sentence after it",
     "no_edge: an edge run with the Canny detector and both thresholds at 255 (the maximum; high is not below low) on the Portrait picture: no strong edge reaches the outer zone, so 0 nails are placed with kNoEdge (outline.cpp). If the picture still has an edge at 255, the run places nails and the step fails: a finding, not a reason to lower the threshold",
     "no_room: a density run with the interior zone asks 200 nails on Circle 200 whose minimum distance is set to 50 mm on the Nail layouts page and saved in the session (layouts.save-layout-button, not saved to the file): the frame then holds fewer nails than requested and the rejection method finds no room, which gives kNoRoom (density.cpp, placement.cpp). The count stays small on purpose: a density run with the interior fails with LOOMORA_ERR_INTERNAL ('The operation failed (error -4).') from 5,000 nails up on this fixture (measured with the same build; 200 and 1,000 nails place all their nails), so a density run of 100,000 nails is not used",
@@ -30,7 +30,7 @@
     {"go": "shell.nav-compute-nails"},
     {"set": "computenails.composition-combo", "value": "Test"},
     {"expect": "computenails.composition-combo", "value": "Test"},
-    {"expect": "computenails.composition-summary", "contains": "50 mm, layout Circle 200"},
+    {"expect": "computenails.composition-summary", "contains": "Rectangle 500 mm, layout Circle 200"},
 
     {"set": "nails.placement-outline-radio", "value": true},
     {"expect": "nails.placement-outline-radio", "value": true},
