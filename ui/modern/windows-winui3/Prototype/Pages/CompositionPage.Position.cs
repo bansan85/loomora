@@ -92,8 +92,9 @@ public sealed partial class CompositionPage
     // The stage refused a drag (or a key) that would leave a nail outside the support: the layout keeps its last valid position.
     private void Stage_MoveRefused(object? sender, string message)
     {
+        // Only the state line changes: a refusal can come on each move of a drag, so the controls are not set again.
         _status = RefusalText(message);
-        ApplyState();
+        ShowStatusLine();
     }
 
     // The stage committed a drag or a nudge that the check accepted: the boxes show the same value (FR-010).
