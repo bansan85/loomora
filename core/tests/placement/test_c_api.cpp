@@ -114,7 +114,11 @@ std::string render(const Spec &s) {
     std::string json = "{\"frame\":" + basic_project::num(s.frame) + ",\"layout\":" + basic_project::num(s.layout);
     if (s.image)
         json += ",\"image\":7";
-    json += ",\"placement\":\"" + s.placement + "\",\"targets\":{" + s.targets + "}";
+    json += ",\"placement\":\"" + s.placement + "\"";
+    // The picture of the fixture is flat, so it is a Solid shapes picture (spec 008, FR-002).
+    if (s.placement == "edge")
+        json += ",\"picture_type\":\"solid_shapes\"";
+    json += ",\"targets\":{" + s.targets + "}";
     if (!s.method.empty())
         json += "," + s.method;
     json += ",\"count\":" + s.count + ",\"seed\":\"0123456789abcdef\",\"computed_name\":\"" + s.name + "\"";

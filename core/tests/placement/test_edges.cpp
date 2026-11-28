@@ -42,6 +42,7 @@ using loomora::placement::kMinDistance;
 using loomora::placement::kNoEdge;
 using loomora::placement::kNone;
 using loomora::placement::kSobel;
+using loomora::placement::kSolidShapes;
 using loomora::placement::method_of;
 using loomora::placement::non_maximum_suppression;
 using loomora::placement::place;
@@ -149,6 +150,7 @@ Geometry frame_of(double half_mm, const std::vector<std::vector<Point> > &exclus
 Params edge_params(std::uint32_t count, double min_distance_mm, double diameter_mm, bool exclusions) {
     Params params = Params();
     params.placement = kEdge;
+    params.picture_type = kSolidShapes; // the pictures of these tests are shapes (spec 008, FR-002)
     params.frame = 1;
     params.layout = 2;
     params.has_image = true;
