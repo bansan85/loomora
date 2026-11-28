@@ -107,8 +107,14 @@ public sealed partial class CompositionPage
             FlipVertical = MirrorVerticalCheck.IsChecked == true,
         });
 
-    private void ZoomSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) =>
-        ChangeGeometry(geometry => geometry with { ZoomPercent = Math.Clamp(e.NewValue, 50, 200) });
+    // The size of the picture: the stage scales the picture around the crop frame, which keeps its place (JobStage.SetZoom).
+    private void ZoomSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+        Stage.SetZoom(e.NewValue);
+        ApplyState();
+    }
 
     private void CentringBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

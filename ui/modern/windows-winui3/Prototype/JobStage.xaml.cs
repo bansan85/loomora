@@ -1048,9 +1048,15 @@ public sealed partial class JobStage : UserControl
         e.Handled = true;
     }
 
-    // Changes the zoom by a step. The slider keeps the value within its range (50 to 200 percent) and its change event applies it.
+    // Changes the zoom by a step. On the Composition tab SetZoom applies it (the rail's slider is hidden there and is not kept in
+    // step with the edit). The Compute path's slider keeps the value within its range and its change event applies it.
     private void StepZoom(double step)
     {
+        if (_layoutMode)
+        {
+            SetZoom(_edit.Zoom + step);
+            return;
+        }
         ZoomSlider.Value = Math.Clamp(_edit.Zoom + step, ZoomSlider.Minimum, ZoomSlider.Maximum);
     }
 
@@ -1260,9 +1266,34 @@ public sealed partial class JobStage : UserControl
         });
     }
 
+    // The zoom slider of the rail: on the Composition tab the picture scales around the crop frame (ZoomAroundFrame).
     private void Zoom_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        Change(edit => edit with { Zoom = e.NewValue });
+        Change(edit => _layoutMode ? ZoomAroundFrame(edit, e.NewValue) : edit with { Zoom = e.NewValue });
+    }
+
+    // Sets the zoom of the composition (the page's Size slider; LayoutMode only): the picture scales around the crop frame.
+    public void SetZoom(double percent)
+    {
+        if (!_layoutMode)
+            return;
+        Change(edit => ZoomAroundFrame(edit, Math.Clamp(percent, 50, 200)));
+    }
+
+    // The zoom on the Composition tab: the picture scales around the centre of the crop frame, and the frame keeps its place on
+    // the stage. The pan moves by the same factor, so the point of the picture under the frame's centre stays there; the crop
+    // the composition stores is then the same point of the picture at the new zoom. The frame is not resized.
+    private static ImageEdit ZoomAroundFrame(ImageEdit edit, double percent)
+    {
+        double ratio = percent / edit.Zoom;
+        double centreX = edit.FrameLeft + edit.FrameWidth / 2;
+        double centreY = edit.FrameTop + edit.FrameHeight / 2;
+        return edit with
+        {
+            Zoom = percent,
+            PanX = centreX - ratio * (centreX - edit.PanX),
+            PanY = centreY - ratio * (centreY - edit.PanY),
+        };
     }
 
     private void Fit_SelectionChanged(object sender, SelectionChangedEventArgs e)
