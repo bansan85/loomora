@@ -80,7 +80,11 @@ internal sealed record CompositionAdjustments(
 // yet: the project gives it the next identifier. Frame, Layout and Image name items of the project.
 internal sealed record CompositionParams(
     uint? Id, string Name, uint Frame, uint Layout, uint Image, CompositionPoint Offset, CompositionGeometry Geometry,
-    CompositionAdjustments Adjustments);
+    CompositionAdjustments Adjustments)
+{
+    // The combo items of the pages show the name of a composition (the other items of the pages do too).
+    public override string ToString() => Name;
+}
 
 // The members of compute_nails: the ids of the support, the nail layout and the image, the placement and the
 // parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6), the target
