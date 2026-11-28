@@ -560,7 +560,9 @@ const char *reason_name(Reason reason) {
 
 std::string report_json(const Report &report) {
     std::string json = "{\"requested\":" + std::to_string(report.requested) +
-                       ",\"placed\":" + std::to_string(report.placed) + ",\"reason\":\"" +
+                       ",\"placed\":" + std::to_string(report.placed) +
+                       ",\"placed_singular\":" + std::to_string(report.placed_singular) +
+                       ",\"placed_outline\":" + std::to_string(report.placed_outline) + ",\"reason\":\"" +
                        reason_name(report.reason) + "\"";
     if (report.has_spacing)
         json += ",\"effective_spacing_mm\":" + format_mm(report.spacing_um);
