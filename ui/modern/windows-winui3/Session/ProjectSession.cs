@@ -299,8 +299,9 @@ internal sealed partial class ProjectSession : IDisposable
             selection.Clear();
             State = SessionState.Open;
             Adopt(outcome.Snapshot.Items);
-            RecordRecent(path, Title);
+            // The thumbnail is written before the recent list is told of the project: its rows read the file then.
             RecentThumbnails.Write(path, FirstImageThumbnail());
+            RecordRecent(path, Title);
             SessionResult opened = SessionResult.Ok(outcome.Issues);
             Report(false, path, opened, new[]
             {
@@ -597,10 +598,14 @@ internal sealed partial class ProjectSession : IDisposable
                     "The project was saved, but the saved file could not be read again to refresh the view."));
             }
             Path = target;
+            RefreshItems();
+            // The thumbnail of the saved picture is written before the recent list is told of the save (Save As adds the
+            // project to it, a plain Save only refreshes the rows that already show it).
+            RecentThumbnails.Write(target, FirstImageThumbnail());
             if (saveAs)
                 RecordRecent(target, Title);
-            RefreshItems();
-            RecentThumbnails.Write(target, FirstImageThumbnail());
+            else
+                RecentProjects.NotifyRowsChanged();
             return SessionResult.Ok(issues);
         }
         finally
@@ -793,6 +798,16 @@ internal sealed partial class ProjectSession : IDisposable
             lists[i] = editor != 0 ? ProjectBackend.EditorIds(editor, Kinds[i])
                                    : ProjectBackend.ReaderIds(reader, Kinds[i]);
         Adopt(lists);
+    }
+
+    // Writes the recent-list thumbnail of the open project from its first image, then tells the recent list so that its
+    // rows show it. A project with no file yet is not in the recent list: nothing is written.
+    public void RefreshRecentThumbnail()
+    {
+        if (!HasProject || Path == null)
+            return;
+        RecentThumbnails.Write(Path, FirstImageThumbnail());
+        RecentProjects.NotifyRowsChanged();
     }
 
     // Puts the project at the top of the recent list and writes the list into settings.json (never into the project
