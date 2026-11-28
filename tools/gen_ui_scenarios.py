@@ -6,7 +6,7 @@ Usage:
   python tools/gen_ui_scenarios.py --check               fail when a committed scenario differs from the
                                                          generated one, or when a scenario names a fixture
                                                          that the corpus or refgen no longer produces
-  python tools/gen_ui_scenarios.py --fixtures [DIR] [--refgen EXE]
+  python tools/gen_ui_scenarios.py --fixtures [DIR] [--refgen EXE] [--path-fixture EXE]
                                                          write the fixtures into DIR (default
                                                          tests/ui/fixtures; git ignores them): corpus/ (the
                                                          files of tools/gen_invalid_corpus.py that a scenario
@@ -19,7 +19,9 @@ Usage:
                          EXIF orientation 6, generated here: see picture_jpeg), and workshop/ (long-result.loomora,
                          see long_result_bytes), and large/ and usual/ (the performance projects of
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
-                         (circle-outline.loomora, see circle_outline_bytes)
+                         (circle-outline.loomora, see circle_outline_bytes), and with --path-fixture, the
+                         path-reference.loomora of spec 006 (the outputs of the host program loomora_path_fixture,
+                         which also writes path-reference-small.loomora: not used by a scenario)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
                                                          against the real outputs of loomora_refgen in DIR
   python tools/gen_ui_scenarios.py --check-image-fields FILE --images JSON
@@ -119,6 +121,11 @@ CIRCLE_PICTURE = "Portrait"            # one grey picture, 32 x 32 px: a composi
 CIRCLE_PICTURE_PX = 32
 CIRCLE_COMPOSITION = "Test"            # complete: its support, its layout and the picture above
 CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the project does not hold: incomplete (ADR 0035)
+
+# The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
+# --path-fixture (built by hand, not in CMake: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
+# that a scenario that lists it passes --check.
+PATH_FIXTURES = ("path-reference.loomora",)
 
 # The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
 # (about 14 MB and 1 MB; the large one takes about 10 s to write).
@@ -1189,7 +1196,7 @@ def check_fixture_names(cases):
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
-             | set(NAILS_FIXTURES))
+             | set(NAILS_FIXTURES) | set(PATH_FIXTURES))
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1199,7 +1206,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES and NAILS_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES and PATH_FIXTURES do not produce"
                            % (fname, path))
     return checked
 
@@ -1234,7 +1241,7 @@ def do_write():
         print("wrote %s (%d files)" % (fname, count))
 
 
-def do_fixtures(outdir, refgen_exe):
+def do_fixtures(outdir, refgen_exe, path_exe=None):
     cases = corpus_cases()
     os.makedirs(os.path.join(outdir, "corpus"), exist_ok=True)
     os.makedirs(os.path.join(outdir, "errors"), exist_ok=True)
@@ -1300,6 +1307,16 @@ def do_fixtures(outdir, refgen_exe):
         print("wrote %d refgen references into %s" % (check_refgen_dir(refdir), refdir))
     else:
         print("no --refgen: the refgen/ fixtures of open-valid are not written")
+    if path_exe:
+        rc = subprocess.call([path_exe, outdir], stdout=subprocess.DEVNULL)
+        if rc != 0:
+            raise Fail("%s exited with status %d" % (path_exe, rc))
+        for rel in PATH_FIXTURES:
+            if not os.path.isfile(os.path.join(outdir, rel)):
+                raise Fail("%s does not write %s" % (path_exe, rel))
+        print("wrote %d path reference project(s) into %s" % (len(PATH_FIXTURES), outdir))
+    else:
+        print("no --path-fixture: the path-reference fixture of compute-path is not written")
 
 
 def main(argv=None):
@@ -1311,6 +1328,8 @@ def main(argv=None):
     parser.add_argument("--fixtures", nargs="?", const=FIXTURES, metavar="DIR",
                         help="write the fixtures into DIR (default tests/ui/fixtures)")
     parser.add_argument("--refgen", metavar="EXE", help="with --fixtures: the host program loomora_refgen, run to write refgen/")
+    parser.add_argument("--path-fixture", metavar="EXE",
+                        help="with --fixtures: the host program loomora_path_fixture, run to write path-reference.loomora into DIR")
     parser.add_argument("--refgen-dir", metavar="DIR", help="check the expected content of the references against the outputs in DIR")
     parser.add_argument("--check-upright", metavar="FILE",
                         help="check that every picture of the saved project FILE is stored upright and that no entry holds metadata")
@@ -1325,6 +1344,8 @@ def main(argv=None):
         parser.error("--check-image-fields needs --images")
     if args.refgen and args.fixtures is None:
         parser.error("--refgen goes with --fixtures")
+    if args.path_fixture and args.fixtures is None:
+        parser.error("--path-fixture goes with --fixtures")
     try:
         if args.check_image_fields:
             try:
@@ -1341,7 +1362,7 @@ def main(argv=None):
         elif args.refgen_dir:
             print("ok %d refgen references match the table of this tool" % check_refgen_dir(args.refgen_dir))
         elif args.fixtures is not None:
-            do_fixtures(args.fixtures, args.refgen)
+            do_fixtures(args.fixtures, args.refgen, args.path_fixture)
         elif args.check:
             do_check()
         else:
