@@ -13,6 +13,7 @@
 #include "loomora.h"
 #include "nails_io/nails_io.hpp"
 #include "placement/density.hpp"
+#include "placement/edges.hpp"
 #include "placement/mesh.hpp"
 #include "placement/outline.hpp"
 #include "placement/singular.hpp"
@@ -218,18 +219,24 @@ Reason place_mesh(Context &ctx) {
     return mesh.dropped_min_distance > 0 ? kMinDistance : kNoRoom;
 }
 
-// The singular points of a Solid shapes picture (spec 008, US1; research R2, R4, R9): the sharp corners and the
-// curvature extrema of the shape outline, kept inside the layout, selected by strength with the minimum distance. The
-// nails still missing are spread along the outline of the shape by equal arc length (FR-007a), on the same minimum
-// distance. Reason: no_singular when the picture has no shape outline (a uniform picture), outside_zone when a
-// candidate lies outside the layout, min_distance when a candidate or a fill nail is refused by the minimum distance,
-// no_room otherwise. The Photograph detection and the threshold dispatch are not here yet.
+// The singular points of the picture (spec 008, US1 and US2; research R2 to R4, R9, R10), chosen by the picture type
+// of params (picture_type, FR-002): a Solid shapes picture gives the sharp corners and the curvature extrema of its
+// outline (research R2); a Photograph gives the corners of its edge map (research R3), and its fill outline is the
+// picture at edge.black_white_threshold (Otsu when absent, research R10). The candidates kept inside the layout are
+// selected by strength with the minimum distance. The nails still missing are spread along the outline of the shape by
+// equal arc length (FR-007a), on the same minimum distance. Reason: no_singular when the picture has no singular point
+// and no shape outline (a uniform picture), outside_zone when a candidate lies outside the layout, min_distance when a
+// candidate or a fill nail is refused by the minimum distance, no_room otherwise.
 Reason place_singular(Context &ctx) {
     const Params &params = ctx.params();
     const Geometry &geometry = ctx.geometry();
-    const std::vector<Outline> outlines = trace_solid_outlines(geometry.raster);
-    if (outlines.empty())
+    if (!is_valid_raster(geometry.raster))
         return kNoSingular;
+    const bool photograph = params.picture_type == kPhotograph;
+    const std::uint32_t fill_threshold =
+        params.has_black_white_threshold ? params.black_white_threshold : otsu_threshold(geometry.raster.luma);
+    const std::vector<Outline> outlines = photograph ? trace_threshold_outlines(geometry.raster, fill_threshold)
+                                                     : trace_solid_outlines(geometry.raster);
 
     RasterFrame frame = RasterFrame();
     frame.columns = geometry.raster.width;
@@ -245,9 +252,19 @@ Reason place_singular(Context &ctx) {
     if (min_um < 1)
         min_um = 1;
 
+    // The candidates of the picture type (FR-002): the edge map of the chosen detector for a Photograph (the thresholds
+    // are used by Canny only), the outlines of the flat shapes otherwise.
+    const std::vector<SingularPoint> candidates =
+        photograph ? photograph_singular_candidates(
+                         geometry.raster, edge_map(geometry.raster, params.detector, params.low_threshold,
+                                                   params.high_threshold),
+                         frame)
+                   : solid_singular_candidates(outlines, frame);
+    if (outlines.empty() && candidates.empty())
+        return kNoSingular;
+
     bool dropped_outside = false;
     std::vector<SingularPoint> inside;
-    const std::vector<SingularPoint> candidates = solid_singular_candidates(outlines, frame);
     for (std::size_t i = 0; i < candidates.size(); ++i) {
         if (!ctx.attempt())
             return kNone; // cancelled: no reason is kept
