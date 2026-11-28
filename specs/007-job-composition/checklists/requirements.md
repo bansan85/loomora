@@ -31,7 +31,11 @@
 
 ## Notes
 
-- Ready for `/speckit-clarify` (optional) or `/speckit-plan`.
-- Parity risk: CLAUDE.md requires the same features on every UI; FR-036 limits this spec to WinUI 3 at the owner's request. The other UIs need a §2.3 entry (not yet added).
-- Format risk: FR-032 to FR-035 add optional members to the project file. The architecture decision and the official schema update (in the `docs/implementation` submodule) are required before the merge (FR-034).
-- Compute nails changes its inputs (FR-022): this touches a page of spec 005; the plan must check that its existing contracts still hold.
+- Final status (2026-11-28): every item above is checked. Spec 007 is closed on branch `007-job-composition` (iterations 1 to 6).
+- Parity: FR-036 limits this spec to WinUI 3. The other UIs are listed as postponed, with their phase, in §2.3 of `docs/requirements-specification.md`.
+- Format: FR-032 to FR-035 add optional members to the project file. ADR 0035 is accepted (2026-11-27). The official schema carries the composition members in the documentation repository (`007-closure-docs`; the submodule pointer is not moved here).
+- Compute nails changes its inputs (FR-022), which touches a page of spec 005; see the plan for the contract check.
+
+## Verdict references
+
+- Drag record: `validation/results/007-job-composition/drag-measurement.md` in the documentation repository; merge of `007-job-composition` into `master`: pending the owner's approval.
