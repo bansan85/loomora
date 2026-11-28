@@ -11,7 +11,7 @@ Each decision lists what was chosen, why, and what was rejected. No open clarifi
 
 ## D2. Where the compositions are stored
 
-- **Decision**: in `compute.json`, as a top-level `compositions` object keyed by decimal id (same style as `layouts` and `images`), plus `next_composition_id` (64-bit, never reused, as `next_id` in ADR 0030). `compute_nails.composition` and `compute_path.composition` hold an id. No manifest change, no version bump.
+- **Decision**: in `compute.json`, as a top-level `compositions` object keyed by decimal id (same style as `layouts` and `images`), plus `next_composition_id` (never reused, as `next_id` in ADR 0030; at most 4294967296 (2^32): 32 and 64-bit compatible, the highest value usable on 32-bit platforms). `compute_nails.composition` and `compute_path.composition` hold an id. No manifest change, no version bump.
 - **Why**: `compute.json` already holds the compute parameters that exist without any result (ADR 0029). The precedent of ADR 0033 (members added without a version bump) applies.
 - **Rejected**: a second official entry `compositions.json` (a second entry for the same parameters, plus a manifest change); one archive folder per composition (no size or sharing reason).
 
