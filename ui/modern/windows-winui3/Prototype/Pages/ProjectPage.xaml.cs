@@ -13,7 +13,8 @@ using Microsoft.UI.Xaml.Media;
 namespace Loomora.WinUI.Prototype.Pages;
 
 // A recent project as the list shows it: its entry and the thumbnail of its first image (null: the placeholder icon
-// stays). ToString is the title, which is what assistive technology reads for the row.
+// stays). The row shows the file name without its extension; the full path is its tooltip. ToString is that name, which
+// is what assistive technology reads for the row.
 internal sealed class RecentRow
 {
     private readonly byte[]? _png;
@@ -29,11 +30,11 @@ internal sealed class RecentRow
 
     public string Path => Entry.Path;
 
-    public string Title => Entry.Title;
+    public string Title => System.IO.Path.GetFileNameWithoutExtension(Entry.Path);
 
     public ImageSource? Thumbnail => _png == null ? null : _thumbnail ??= PngSource.FromPng(_png);
 
-    public override string ToString() => Entry.Title;
+    public override string ToString() => Title;
 }
 
 public sealed partial class ProjectPage : Page
@@ -137,6 +138,9 @@ public sealed partial class ProjectPage : Page
         bool validateFree = !Session.IsBusy && !_validating;
         ValidateButton.IsEnabled = validateFree;
         AutomationProperties.SetHelpText(ValidateButton, validateFree ? ValidateHelp : "Another operation is in progress.");
+
+        // The recent projects are the way in while no project is open: once one is opened or created, the list goes.
+        RecentSection.Visibility = Session.HasProject ? Visibility.Collapsed : Visibility.Visible;
 
         string? saveReason = ProjectCommands.SaveDisabledReason();
         SaveButton.IsEnabled = saveReason == null;
