@@ -234,7 +234,7 @@ public sealed partial class CompositionPage
         ShowAdjustments();
     }
 
-    private static StageAdjustments ToStageAdjustments(CompositionAdjustments stored) => new StageAdjustments(
+    internal static StageAdjustments ToStageAdjustments(CompositionAdjustments stored) => new StageAdjustments(
         stored.Brightness, stored.Contrast, stored.Gamma, stored.Blur, stored.Threshold, stored.Grayscale, stored.Invert);
 
     // ---- the conversions between the stage's fractions and the stored ones (T039) ----
@@ -268,7 +268,7 @@ public sealed partial class CompositionPage
     }
 
     // The inverse of ToStored: the stored geometry as the stage's fractions, to load a reopened composition.
-    private static CompositionGeometry ToStage(Loomora.WinUI.Session.CompositionGeometry stored, (int Width, int Height) canvas)
+    internal static CompositionGeometry ToStage(Loomora.WinUI.Session.CompositionGeometry stored, (int Width, int Height) canvas)
     {
         (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height);
         return new CompositionGeometry(
@@ -285,8 +285,7 @@ public sealed partial class CompositionPage
     {
         try
         {
-            DecodedPicture picture = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, Session, image));
-            return await ImageOperations.CanvasSizeAsync(picture.Image, 0, rotation);
+            return await CompositionStage.CanvasOfAsync(Session, image, rotation);
         }
         catch (PictureException error)
         {
