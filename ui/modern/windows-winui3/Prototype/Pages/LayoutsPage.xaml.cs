@@ -39,6 +39,7 @@ public sealed partial class LayoutsPage : Page
     private IReadOnlyList<FrameInfo> _frames = Array.Empty<FrameInfo>();
     private IReadOnlyList<LayoutInfo> _layouts = Array.Empty<LayoutInfo>();
     private string _listKey = string.Empty;
+    private int _nailsGeneration; // the session's NailsGeneration when the list and the open nails were read
 
     // The editor: an existing layout (_editing) or a new one (null while _editorOpen), its draft nails and what the
     // table shows of them.
@@ -91,13 +92,14 @@ public sealed partial class LayoutsPage : Page
 
     private void ProjectState_Changed(object? sender, EventArgs e) => OnSessionChanged();
 
-    // The session changed: the list is read again only when the project, its read-only state, its handles or the
-    // identifiers of its layouts and supports changed (the editor of a change made here reads the list itself).
+    // The session changed: the list is read again when the project, its read-only state, its handles or the identifiers
+    // of its layouts and supports changed, or when the nails of a layout changed (a nails run stores them). The editor
+    // of a change made here reads the list itself.
     private void OnSessionChanged()
     {
         if (_busy)
             return;
-        if (ListKey() != _listKey)
+        if (ListKey() != _listKey || Session.NailsGeneration != _nailsGeneration)
             Reload();
         else
             ApplyState();
@@ -114,6 +116,8 @@ public sealed partial class LayoutsPage : Page
     private void Reload()
     {
         _listKey = ListKey();
+        bool nailsChanged = Session.NailsGeneration != _nailsGeneration;
+        _nailsGeneration = Session.NailsGeneration;
         _frames = Session.HasProject ? _store.Frames() : Array.Empty<FrameInfo>();
         _layouts = Session.HasProject ? _store.Layouts(_frames) : Array.Empty<LayoutInfo>();
 
@@ -128,6 +132,16 @@ public sealed partial class LayoutsPage : Page
         else if (_editing != null)
             _editing = _layouts.First(layout => layout.Id == _editing.Id); // the name and the count as the project has them now
         ApplyState();
+        if (nailsChanged && _editorOpen && _editing != null)
+            ReloadOpenNails(_editing);
+    }
+
+    // The nails of the open layout were stored outside this editor (a nails run): its draft is read again. The name and
+    // the parameters shown stay as they are, so an edit that is not saved yet is kept.
+    private void ReloadOpenNails(LayoutInfo layout)
+    {
+        CloseNails();
+        _loading = LoadNailsAsync(layout, _openToken, _store.OpenNailsAsync(layout.Id));
     }
 
     // The states of the controls: no project, a light (read-only) project, no support to put a layout on, and the

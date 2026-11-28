@@ -179,12 +179,13 @@ internal sealed partial class ScenarioRunner
         }
     }
 
-    // The ids of the tables of tests/ui/automation-ids.md as patterns: a `<N>` stands for digits.
+    // The ids of the tables of tests/ui/automation-ids.md as patterns: a `<N>` stands for digits. An id is dotted
+    // (page.control), or hyphenated without a page prefix (nails-positioning-layout-combo, kept as it is).
     private static List<Regex> ListedIds(string markdown)
     {
         var patterns = new List<Regex>();
         var seen = new HashSet<string>();
-        foreach (Match span in Regex.Matches(markdown, "`([a-z0-9][a-z0-9-]*\\.[^` ]+)`"))
+        foreach (Match span in Regex.Matches(markdown, "`((?:[a-z0-9][a-z0-9-]*\\.[^` ]+)|(?:[a-z0-9]+(?:-[a-z0-9]+)+))`"))
         {
             string id = span.Groups[1].Value;
             if (!seen.Add(id))

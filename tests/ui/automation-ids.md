@@ -260,9 +260,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | CheckBox `OuterCheck` | `nails.outer-check` | CheckBox | Outer edge |
 | CheckBox `InnerCheck` | `nails.inner-check` | CheckBox | Inner edges (exclusion zones) |
 | CheckBox `InteriorCheck` | `nails.interior-check` | CheckBox | Interior |
-| TextBlock (hint) | `nails.replace-text` | Text | Where the generated nails go: they replace those of the nail layout chosen above |
+| TextBlock (hint) | `nails.replace-text` | Text | Where the generated nails go: they replace those of the nail layout of the composition (its number of nails, zone and minimum distance are set on the Nail layouts page) |
 | TextBlock `SeedText`, shows "Seed: " and the 16 hex digits of the seed of compute_nails (collapsed without a project) | `nails.seed-text` | Text | the text itself |
-| TextBlock `NotSavedText`, shows "Saved in the project: the support, the nail layout, the image, the placement and its parameters, the target zones." | `nails.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the composition, the placement and its parameters, the target zones." | `nails.not-saved-text` | Text | What is saved |
 | Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (enabled when `loomora_placement_validate` returns 0; disabled otherwise, with its message in `nails.generate-reason-text`) |
 | TextBlock `RunResultText` | `nails.run-result-text` | Text | The outcome of the last Generate nails (the report, the stop text, the refusal), beside the button |
 | PlacementPreview `Preview` | `nails.preview` | Image | Preview of the image, the support and the nails |
@@ -279,10 +279,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 |---------|----|------|-----------------|
 | TextBlock `StatusText` | `compute.status-text` | Text | Status |
 | TextBox `ResultNameBox` | `compute.result-name-box` | Edit | Name of the result |
-| ComboBox `ImageBox` | `compute.image-combo` | ComboBox | Image of the job |
-| Button `EditJobButton` | `compute.edit-image-for-this-job-button` | Button | Edit image for this job |
-| ComboBox `SupportBox` | `compute.support-combo` | ComboBox | Support of the job |
-| ComboBox `LayoutBox` | `compute.layout-combo` | ComboBox | Nail layout of the job |
+| ComboBox `CompositionBox` | `compute.composition-combo` | ComboBox | Composition of the job (its picture, support and nail layout are those of the composition) |
+| TextBlock `CompositionSummaryText` | `compute.composition-summary` | Text | the text itself: the name, the support, the layout and the crop of the chosen composition (collapsed without one) |
 | ListView `SpoolPicker` | `compute.spool-list` | List | Spools of the job |
 | TextBlock `JobText` | `compute.job-text` | Text | Job summary |
 | TextBlock `ReadyText` | `compute.ready-text` | Text | Readiness |

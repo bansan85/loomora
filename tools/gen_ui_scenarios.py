@@ -6,7 +6,7 @@ Usage:
   python tools/gen_ui_scenarios.py --check               fail when a committed scenario differs from the
                                                          generated one, or when a scenario names a fixture
                                                          that the corpus or refgen no longer produces
-  python tools/gen_ui_scenarios.py --fixtures [DIR] [--refgen EXE]
+  python tools/gen_ui_scenarios.py --fixtures [DIR] [--refgen EXE] [--path-fixture EXE]
                                                          write the fixtures into DIR (default
                                                          tests/ui/fixtures; git ignores them): corpus/ (the
                                                          files of tools/gen_invalid_corpus.py that a scenario
@@ -19,7 +19,11 @@ Usage:
                          EXIF orientation 6, generated here: see picture_jpeg), and workshop/ (long-result.loomora,
                          see long_result_bytes), and large/ and usual/ (the performance projects of
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
-                         (circle-outline.loomora, see circle_outline_bytes)
+                         (circle-outline.loomora, see circle_outline_bytes; refgen/basic.loomora gets the
+                         composition Test, see add_basic_composition), and with --path-fixture, the
+                         path-reference.loomora of spec 006, with the composition Test (the outputs of the host
+                         program loomora_path_fixture, which also writes path-reference-small.loomora: not used by a
+                         scenario)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
                                                          against the real outputs of loomora_refgen in DIR
   python tools/gen_ui_scenarios.py --check-image-fields FILE --images JSON
@@ -55,6 +59,7 @@ Exit status: 0 on success, 1 on a failed check, 2 on a usage error.
 """
 import argparse
 import io
+import hashlib
 import json
 import math
 import os
@@ -115,6 +120,21 @@ CIRCLE_NAILS = 12
 CIRCLE_RADIUS_MM = 50                  # the nails sit on a circle of this radius, inside the frame
 CIRCLE_MIN_DISTANCE_MM = 5             # the layout settings of compute.json
 CIRCLE_NAIL_DIAMETER_MM = 2
+CIRCLE_PICTURE = "Portrait"            # one grey picture, 32 x 32 px: a composition crops at least 16 px (jobs.cpp)
+CIRCLE_PICTURE_PX = 32
+CIRCLE_COMPOSITION = "Test"            # complete: its support, its layout and the picture above
+CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the project does not hold: incomplete (ADR 0035)
+
+# The composition of refgen/basic.loomora (scenarios nails-density-5000, nails-refused-values, nails-reopen and
+# nails-report-texts). loomora_refgen writes no composition, so add_basic_composition adds compute.json with it: complete,
+# on the support 1 (Square 50), the layout 1 (Circle 200) and the picture 1 (Portrait) of the project.
+BASIC_COMPOSITION = "Test"
+REFGEN_BASIC = "refgen/basic.loomora"
+
+# The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
+# --path-fixture (built by hand, not in CMake: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
+# that a scenario that lists it passes --check.
+PATH_FIXTURES = ("path-reference.loomora",)
 
 # The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
 # (about 14 MB and 1 MB; the large one takes about 10 s to write).
@@ -131,23 +151,27 @@ _MULTI_FRAMES = [("Square 50", False), ("Wide 60", False), ("Cube 100", True)]
 _MULTI_LAYOUTS = ["Circle 200", "Heart 190", "Ring 100", "Ring 50", "Top ring"]
 _MULTI_IMAGES = ["Portrait", "Landscape", "Color", "Square"]
 _MULTI_RESULTS = [("Heart", False), ("Circle", False), ("Ring", False), ("Cube", True), ("Circle again", False)]
+# The side in pixels of the Portrait of the references that have one (core/tests/refgen.cpp, kPortraitSide): a
+# composition crops at least 16 px of its picture. The other pictures of the references keep 8 x 8 px.
+REFGEN_SIZE = 64
+_PORTRAIT = "%d \u00d7 %d px" % (REFGEN_SIZE, REFGEN_SIZE)
 _SIZE = "8 \u00d7 8 px"
 _THREAD = ", 0.3 mm, 200 m"
 _RGB = ["#000000" + _THREAD, "#ff0000" + _THREAD, "#0000ff" + _THREAD]
-_MULTI_DETAILS = dict(layout_details=["", "", "", "", "3D, planned"], image_details=[_SIZE] * 4,
+_MULTI_DETAILS = dict(layout_details=["", "", "", "", "3D, planned"], image_details=[_PORTRAIT] + [_SIZE] * 3,
                       spool_details=[c + _THREAD for c in ("#000000", "#ff0000", "#0000ff", "#00aa00", "#ffaa00", "#808080")],
                       result_facts=["400 steps, 2 spools", "600 steps, 3 spools", "300 steps, 2 spools",
                                     "240 steps, 2 spools", "500 steps, 4 spools"])
 REFGEN = {
     "basic": dict(title="Living room", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                   images=["Portrait"], spools=["Spool 1", "Spool 2", "Spool 3"],
-                  results=[("Portrait on circle", False)], layout_details=[""], image_details=[_SIZE],
+                  results=[("Portrait on circle", False)], layout_details=[""], image_details=[_PORTRAIT],
                   spool_details=_RGB, result_facts=["5000 steps, 3 spools"]),
     "empty": dict(title="", editable=True, frames=[], layouts=[], images=[], spools=[], results=[],
                   layout_details=[], image_details=[], spool_details=[], result_facts=[]),
     "escape40": dict(title="Forty spools", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                      images=["Portrait"], spools=["Spool %d" % i for i in range(1, 41)],
-                     results=[("Portrait on circle", False)], layout_details=[""], image_details=[_SIZE],
+                     results=[("Portrait on circle", False)], layout_details=[""], image_details=[_PORTRAIT],
                      spool_details=[_RGB[i % 3] for i in range(40)], result_facts=["400 steps, 40 spools"]),
     "multi": dict(title="Several items", editable=True, frames=_MULTI_FRAMES, layouts=_MULTI_LAYOUTS,
                   images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS, **_MULTI_DETAILS),
@@ -924,13 +948,117 @@ def check_workshop(data):
 
 
 # ---- the outline project (nails-outline-200) -----------------------------------------------------
+def composition(name, frame, layout, image, fit):
+    """A composition of compute.json (contracts/compute-json.md) on the support `frame` and its layout `layout`, with
+    the fit `fit`, at the centre of the support, the picture `image` as it is (no rotation, no crop, the whole picture)."""
+    return OrderedDict([("name", name), ("frame", frame), ("layout", layout),
+                        ("offset", OrderedDict([("x", 0.0), ("y", 0.0)])), ("image", image),
+                        ("geometry", OrderedDict([("rotation", 0.0), ("flip_horizontal", False), ("flip_vertical", False),
+                                                  ("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
+                                                  ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0),
+                                                                        ("height", 1.0)])),
+                                                  ("fit", fit), ("centring", "subject")])),
+                        ("adjustments", OrderedDict([("brightness", 0), ("contrast", 0), ("gamma", 1.0), ("blur", 0),
+                                                     ("grayscale", True), ("invert", False), ("invert_mode", "auto")]))])
+
+
+def circle_composition(name, image):
+    """A composition on the support CIRCLE_FRAME and its layout 1 (see composition), fit circular."""
+    return composition(name, 1, 1, image, "circular")
+
+
+def add_basic_composition(data):
+    """refgen/basic.loomora as loomora_refgen writes it, with compute.json added: the composition BASIC_COMPOSITION on the
+    support 1, the layout 1 and the picture 1 of the project, fit rectangular, the whole picture. loomora_refgen writes
+    no composition (its host program is not changed for it), so the entry is added to the archive here, and the manifest
+    lists it with its size and SHA-256, as the entries of gen_field_matrix.assemble do. Returns the new bytes."""
+    import gen_field_matrix as gfm
+    src = zipfile.ZipFile(io.BytesIO(data))
+    files = OrderedDict((info.filename, src.read(info.filename)) for info in src.infolist())
+    if "compute.json" in files:
+        raise Fail("%s already holds a compute.json" % REFGEN_BASIC)
+    jobs = OrderedDict([("version", 1), ("next_composition_id", 2),
+                        ("compositions", OrderedDict([("1", composition(BASIC_COMPOSITION, 1, 1, 1, "rectangular"))]))])
+    compute = gfm.canon(jobs)
+    man = json.loads(files["manifest.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
+    man["entries"]["compute.json"] = OrderedDict([("size", len(compute)), ("sha256", gfm.sha256(compute))])
+    files["manifest.json"] = gfm.canon(man)
+    files["compute.json"] = compute
+    buf = io.BytesIO()
+    gfm.write_loomora(buf, OrderedDict((name, gfm.spec_bytes(content)) for name, content in files.items()))
+    return buf.getvalue()
+
+
+def check_basic_composition(data):
+    """refgen/basic.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest's entries (size
+    and SHA-256 of each), and the composition BASIC_COMPOSITION of compute.json with its complete geometry. It is complete
+    when its support, its layout and its picture are in the project (frames/1, frames/1/layouts/1, images/1)."""
+    label = REFGEN_BASIC
+    basic = REFGEN["basic"]
+    frame_name, layout_name, image_name = basic["frames"][0][0], basic["layouts"][0], basic["images"][0]
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        if z.testzip() is not None:
+            raise Fail("%s: an entry fails its CRC-32" % label)
+        names = set(z.namelist())
+
+        def j(name):
+            return json.loads(z.read(name).decode("utf-8"))
+        man = j("manifest.json")
+        if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
+            raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
+        for name, entry in man["entries"].items():
+            content = z.read(name)
+            if entry["size"] != len(content) or entry["sha256"] != hashlib.sha256(content).hexdigest():
+                raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
+        for part in ("frames/1/frame.json", "frames/1/layouts/1/layout.json", "images/1/image.json"):
+            if part not in names:
+                raise Fail("%s: %s is missing, so the composition would be incomplete" % (label, part))
+        if j("frames/1/frame.json")["name"] != frame_name or j("frames/1/layouts/1/layout.json")["name"] != layout_name:
+            raise Fail("%s: the support or the layout is not %r and %r" % (label, frame_name, layout_name))
+        picture = j("images/1/image.json")
+        if picture["name"] != image_name or picture["width_px"] != REFGEN_SIZE or picture["height_px"] != REFGEN_SIZE:
+            raise Fail("%s: the picture is %r of %r x %r px, expected %r of %d x %d px" % (
+                label, picture["name"], picture["width_px"], picture["height_px"], image_name, REFGEN_SIZE, REFGEN_SIZE))
+        jobs = j("compute.json")
+        if jobs.get("version") != 1 or jobs.get("next_composition_id") != 2:
+            raise Fail("%s: compute.json has the version %r and next_composition_id %r" % (label, jobs.get("version"),
+                                                                                       jobs.get("next_composition_id")))
+        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
+        if found != {"1": (BASIC_COMPOSITION, 1, 1, 1)}:
+            raise Fail("%s: the compositions are %r" % (label, found))
+        want = {"name": BASIC_COMPOSITION, "frame": 1, "layout": 1, "image": 1, "offset": {"x": 0, "y": 0},
+                "geometry": {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
+                             "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1},
+                             "fit": "rectangular", "centring": "subject"},
+                "adjustments": {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True,
+                                "invert": False, "invert_mode": "auto"}}
+        if jobs["compositions"]["1"] != want:
+            raise Fail("%s: the composition %s is not the default one: %r" % (label, BASIC_COMPOSITION, jobs["compositions"]["1"]))
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+
+
 def circle_outline_bytes():
-    """nails/circle-outline.loomora, the project of the nails-outline-200 scenario: one 2D frame CIRCLE_FRAME, one nail
+    """nails/circle-outline.loomora, the project of the Compute nails scenarios: one 2D frame CIRCLE_FRAME, one nail
     layout CIRCLE_LAYOUT of CIRCLE_NAILS interior nails on a circle of CIRCLE_RADIUS_MM, its minimum distance and nail
-    diameter in compute.json, and no picture, no spool and no result. Built with the entries of the field matrix
-    (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
+    diameter in compute.json, one picture CIRCLE_PICTURE (CIRCLE_PICTURE_PX square, a grey PNG), and two compositions in
+    compute.json: CIRCLE_COMPOSITION, complete, and CIRCLE_INCOMPLETE, whose picture (number 2) is not in the project.
+    No spool and no result. Built with the entries of the field matrix (gen_field_matrix.assemble) and written by its
+    write_loomora (zipfile, fixed timestamps): the same bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
+    side = CIRCLE_PICTURE_PX
+    picture_png = gfm.png_bytes(side, side, 1)
+    picture_gen = {"format": "png", "width": side, "height": side, "channels": 1}
+    model.images = [dict(case="circle", id=1, source=("png", picture_png, picture_gen), target=None,
+                         thumb=(picture_png, picture_gen),
+                         doc=OrderedDict([("id", 1), ("name", CIRCLE_PICTURE), ("color_mode", "gray"), ("shape", "circle"),
+                                          ("width_px", side), ("height_px", side),
+                                          ("source", OrderedDict([("entry", "images/1/source.png"), ("format", "png"),
+                                                                  ("size", len(picture_png))])),
+                                          ("thumbnail", OrderedDict([("entry", "images/1/thumb.png"), ("format", "png"),
+                                                                     ("size", len(picture_png))]))]))]
     nails = [OrderedDict([("id", k),
                           ("x", gfm.num(CIRCLE_RADIUS_MM * math.cos(2 * math.pi * k / CIRCLE_NAILS))),
                           ("y", gfm.num(CIRCLE_RADIUS_MM * math.sin(2 * math.pi * k / CIRCLE_NAILS))),
@@ -948,6 +1076,9 @@ def circle_outline_bytes():
     jobs = OrderedDict([("version", 1), ("network", OrderedDict([("mode", "local")])),
                         ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", CIRCLE_MIN_DISTANCE_MM),
                                                                    ("nail_diameter_mm", CIRCLE_NAIL_DIAMETER_MM)]))]))])
+    jobs["compositions"] = OrderedDict([("1", circle_composition(CIRCLE_COMPOSITION, 1)),
+                                        ("2", circle_composition(CIRCLE_INCOMPLETE, 2))])
+    jobs["next_composition_id"] = 3   # greater than every key of compositions (data-model.md, rule 2)
     entries = gfm.assemble(model, "typical", jobs)
     entries["manifest.json"]["json"]["title"] = CIRCLE_TITLE
     buf = io.BytesIO()
@@ -968,9 +1099,12 @@ def check_circle_outline(data):
         def j(name):
             return json.loads(z.read(name).decode("utf-8"))
         man = j("manifest.json")
-        want = {"frames": 1, "layouts": 1, "images": 0, "spools": 0, "results": 0}
+        want = {"frames": 1, "layouts": 1, "images": 1, "spools": 0, "results": 0}
         if man["title"] != CIRCLE_TITLE or dict(man["counts"]) != want:
             raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
+        picture = j("images/1/image.json")
+        if picture["name"] != CIRCLE_PICTURE or picture["width_px"] != CIRCLE_PICTURE_PX or picture["height_px"] != CIRCLE_PICTURE_PX:
+            raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], CIRCLE_PICTURE, CIRCLE_PICTURE_PX))
         frame = j("frames/1/frame.json")
         if frame["name"] != CIRCLE_FRAME or frame["kind"] != "2d" or frame["exclusions"] != []:
             raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], CIRCLE_FRAME))
@@ -987,6 +1121,11 @@ def check_circle_outline(data):
         compute = j("compute.json")["layouts"]["1"]
         if compute != {"min_distance_mm": CIRCLE_MIN_DISTANCE_MM, "nail_diameter_mm": CIRCLE_NAIL_DIAMETER_MM}:
             raise Fail("%s: the layout settings of compute.json are %r" % (label, compute))
+        jobs = j("compute.json")
+        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
+        want_compositions = {"1": (CIRCLE_COMPOSITION, 1, 1, 1), "2": (CIRCLE_INCOMPLETE, 1, 1, 2)}
+        if found != want_compositions or jobs["next_composition_id"] != 3:
+            raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
     return len(pts)
@@ -1147,7 +1286,7 @@ def check_fixture_names(cases):
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
-             | set(NAILS_FIXTURES))
+             | set(NAILS_FIXTURES) | set(PATH_FIXTURES))
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1157,7 +1296,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES and NAILS_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES and PATH_FIXTURES do not produce"
                            % (fname, path))
     return checked
 
@@ -1192,7 +1331,7 @@ def do_write():
         print("wrote %s (%d files)" % (fname, count))
 
 
-def do_fixtures(outdir, refgen_exe):
+def do_fixtures(outdir, refgen_exe, path_exe=None):
     cases = corpus_cases()
     os.makedirs(os.path.join(outdir, "corpus"), exist_ok=True)
     os.makedirs(os.path.join(outdir, "errors"), exist_ok=True)
@@ -1256,8 +1395,27 @@ def do_fixtures(outdir, refgen_exe):
         if rc != 0:
             raise Fail("%s exited with status %d" % (refgen_exe, rc))
         print("wrote %d refgen references into %s" % (check_refgen_dir(refdir), refdir))
+        basic_path = os.path.join(refdir, "basic.loomora")
+        with open(basic_path, "rb") as f:
+            data = add_basic_composition(f.read())
+        with open(basic_path, "wb") as f:
+            f.write(data)
+        with open(basic_path, "rb") as f:
+            check_basic_composition(f.read())     # read back from the file
+        print("added the composition %s to %s (complete: support, layout and picture of the project)"
+              % (BASIC_COMPOSITION, REFGEN_BASIC))
     else:
         print("no --refgen: the refgen/ fixtures of open-valid are not written")
+    if path_exe:
+        rc = subprocess.call([path_exe, outdir], stdout=subprocess.DEVNULL)
+        if rc != 0:
+            raise Fail("%s exited with status %d" % (path_exe, rc))
+        for rel in PATH_FIXTURES:
+            if not os.path.isfile(os.path.join(outdir, rel)):
+                raise Fail("%s does not write %s" % (path_exe, rel))
+        print("wrote %d path reference project(s) into %s" % (len(PATH_FIXTURES), outdir))
+    else:
+        print("no --path-fixture: the path-reference fixture of compute-path is not written")
 
 
 def main(argv=None):
@@ -1269,6 +1427,8 @@ def main(argv=None):
     parser.add_argument("--fixtures", nargs="?", const=FIXTURES, metavar="DIR",
                         help="write the fixtures into DIR (default tests/ui/fixtures)")
     parser.add_argument("--refgen", metavar="EXE", help="with --fixtures: the host program loomora_refgen, run to write refgen/")
+    parser.add_argument("--path-fixture", metavar="EXE",
+                        help="with --fixtures: the host program loomora_path_fixture, run to write path-reference.loomora into DIR")
     parser.add_argument("--refgen-dir", metavar="DIR", help="check the expected content of the references against the outputs in DIR")
     parser.add_argument("--check-upright", metavar="FILE",
                         help="check that every picture of the saved project FILE is stored upright and that no entry holds metadata")
@@ -1283,6 +1443,8 @@ def main(argv=None):
         parser.error("--check-image-fields needs --images")
     if args.refgen and args.fixtures is None:
         parser.error("--refgen goes with --fixtures")
+    if args.path_fixture and args.fixtures is None:
+        parser.error("--path-fixture goes with --fixtures")
     try:
         if args.check_image_fields:
             try:
@@ -1299,7 +1461,7 @@ def main(argv=None):
         elif args.refgen_dir:
             print("ok %d refgen references match the table of this tool" % check_refgen_dir(args.refgen_dir))
         elif args.fixtures is not None:
-            do_fixtures(args.fixtures, args.refgen)
+            do_fixtures(args.fixtures, args.refgen, args.path_fixture)
         elif args.check:
             do_check()
         else:

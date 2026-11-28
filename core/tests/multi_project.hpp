@@ -162,12 +162,13 @@ inline int32_t add_layout(loomora_editor *e, std::uint32_t frame, const char *na
 }
 
 inline int32_t add_image_mode(loomora_editor *e, const char *name, const char *color_mode, const char *shape,
-                              unsigned gray, std::uint32_t *id) {
-    const Bytes source = basic_project::make_png(8, 8, static_cast<std::uint8_t>(gray));
-    const Bytes target = basic_project::make_png(8, 8, static_cast<std::uint8_t>(gray + 50));
+                              unsigned gray, std::uint32_t *id, std::uint32_t side = 8) {
+    const Bytes source = basic_project::make_png(side, side, static_cast<std::uint8_t>(gray));
+    const Bytes target = basic_project::make_png(side, side, static_cast<std::uint8_t>(gray + 50));
     const Bytes thumb = basic_project::make_png(4, 4, static_cast<std::uint8_t>(gray + 7));
     const std::string json = std::string("{\"name\":\"") + name + "\",\"color_mode\":\"" + color_mode +
-                             "\",\"shape\":\"" + shape + "\",\"width_px\":8,\"height_px\":8}";
+                             "\",\"shape\":\"" + shape + "\",\"width_px\":" + basic_project::num(side) +
+                             ",\"height_px\":" + basic_project::num(side) + "}";
     return loomora_editor_add_image(e, json.c_str(), &source[0], source.size(), &target[0], target.size(), &thumb[0],
                                     thumb.size(), id);
 }
@@ -318,7 +319,7 @@ inline std::vector<loomora_nail> heart_2d(unsigned count, double size, std::uint
 // on the circle). `scale` multiplies the nails of each layout and the steps of each result.
 // Ids: layout_a1 the circle, layout_a2 the heart; result_a2 the heart result, result_a1 the circle
 // result, result_shared the second result on the circle.
-inline int32_t build_multi(loomora_editor **out, Ids *ids, unsigned scale = 1) {
+inline int32_t build_multi(loomora_editor **out, Ids *ids, unsigned scale = 1, std::uint32_t portrait_side = 8) {
     Ids local;
     Ids &d = ids != nullptr ? *ids : local;
     d = Ids();
@@ -352,7 +353,7 @@ inline int32_t build_multi(loomora_editor **out, Ids *ids, unsigned scale = 1) {
         if ((rc = loomora_editor_layout_set_label(e, d.layout_a1, 0, "first")) != 0 ||
             (rc = loomora_editor_layout_set_label(e, d.layout_a2, 0, "cleft")) != 0)
             break;
-        if ((rc = add_image_mode(e, "Portrait", "bw", "circle", 40, &d.image[0])) != 0 ||
+        if ((rc = add_image_mode(e, "Portrait", "bw", "circle", 40, &d.image[0], portrait_side)) != 0 ||
             (rc = add_image_mode(e, "Landscape", "gray", "landscape", 80, &d.image[1])) != 0 ||
             (rc = add_image_mode(e, "Color", "color", "portrait", 120, &d.image[2])) != 0 ||
             (rc = add_image_mode(e, "Square", "color", "square", 160, &d.image[3])) != 0)
