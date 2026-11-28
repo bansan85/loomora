@@ -169,6 +169,9 @@ public sealed partial class JobStage : UserControl
 
     private bool _readOnly;
 
+    // The message of the last failure to show the picture: a read-only stage has no caption of its own, so it shows this.
+    private string _message = string.Empty;
+
     // Removes the picture from the stage: a composition with no picture shows the support and the nails only.
     public void ClearPicture()
     {
@@ -318,6 +321,7 @@ public sealed partial class JobStage : UserControl
     // is one. Without an input, the stage shows the settings and only applies them.
     internal void Start(SupportRow? support, ImageEdit start, ImageEditInput? input)
     {
+        _message = string.Empty;
         _support = support;
         _input = input;
         _edit = StartEdit(start);
@@ -598,7 +602,9 @@ public sealed partial class JobStage : UserControl
 
     private void ShowMessage(string message)
     {
+        _message = message;
         StageCaption.Text = message;
+        StageCaption.Visibility = Visibility.Visible;
     }
 
     // Places the picture and the frame on the stage. The picture moves under the fixed frame. The rotation and the
@@ -621,7 +627,7 @@ public sealed partial class JobStage : UserControl
         TargetImage.Visibility = Visibility.Collapsed;
         // On the Composition tab the crop shows by the dim outside it and the composition picture; the blue outline is the picture.
         CropFrame.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
-        StageCaption.Visibility = _readOnly ? Visibility.Collapsed : Visibility.Visible;
+        StageCaption.Visibility = _readOnly && _message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         double left;
         double top;
@@ -647,7 +653,7 @@ public sealed partial class JobStage : UserControl
             width = _edit.FrameWidth;
             height = _edit.FrameHeight;
             CropFrame.CornerRadius = new CornerRadius(_layoutMode && _edit.Fit == "Circular" ? width / 2 : 0);
-            StageCaption.Text = "Drag a handle of the blue outline to scale the picture. Drag the picture to move it under the frame.";
+            StageCaption.Text = _readOnly ? _message : "Drag a handle of the blue outline to scale the picture. Drag the picture to move it under the frame.";
         }
 
         CropFrame.Width = width;
