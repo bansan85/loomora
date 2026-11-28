@@ -155,7 +155,8 @@ internal static class ImageEditPipeline
             // The part of the frame that is not on the picture is transparent: it has no ink, so it is white, which gives no nail.
             for (int i = 0; i < gray.Length; i++)
                 gray[i] = luma.Pixels[4 * i + 3] == 0 ? (byte)255 : luma.Pixels[4 * i];
-            return new PlacementPicture(gray, luma.Width, luma.Height);
+            // The picture type saved with the picture (images.<id>.adjustments.type) goes with it: the run gives it to the core.
+            return new PlacementPicture(gray, luma.Width, luma.Height, JobsEntry.ImageType(session, composition.Image));
         }
         catch (PictureException)
         {

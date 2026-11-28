@@ -51,8 +51,8 @@
                         <TextBlock Text="Evenly along the outline" VerticalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton AutomationProperties.Name="Along the strong edges of the image"
-                             AutomationProperties.HelpText="Nails are placed along the strong edges of the image, such as the eyes or the silhouette."
+                <RadioButton AutomationProperties.Name="Along the singular points of the image"
+                             AutomationProperties.HelpText="Nails are placed on the singular points of the image: the corners and the rounded tips of its shapes, wherever they lie in the layout."
                              AutomationProperties.AutomationId="nails.placement-edges-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <Border Width="36" Height="36" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
@@ -67,7 +67,7 @@
                                 </Path>
                             </Canvas>
                         </Border>
-                        <TextBlock Text="Along the strong edges of the image" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Text="Along the singular points of the image" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </RadioButton>
                 <RadioButton AutomationProperties.Name="Denser where the image is darker"
@@ -89,7 +89,7 @@
                         <TextBlock Text="Denser where the image is darker" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton AutomationProperties.Name="In a structured inner mesh"
+                <RadioButton AutomationProperties.Name="In a structured mesh"
                              AutomationProperties.HelpText="Nails form a structured mesh inside the support."
                              AutomationProperties.AutomationId="nails.placement-mesh-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
@@ -98,7 +98,7 @@
                                 <Path x:Name="PlacementIcon3" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
                             </Canvas>
                         </Border>
-                        <TextBlock Text="In a structured inner mesh" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <TextBlock Text="In a structured mesh" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </RadioButton>
             </RadioButtons>
@@ -134,6 +134,14 @@
                            HorizontalAlignment="Left" Visibility="Collapsed"
                            Text="Low and high thresholds apply to Canny only; Sobel keeps their values."
                            AutomationProperties.AutomationId="nails.sobel-threshold-reason" />
+                <!-- Shown for Photograph pictures only: the grey level that turns the picture into black and white, whose
+                     outline gives the nails that the singular points do not fill. Its first value is the automatic one. -->
+                <NumberBox x:Name="ThresholdBox" Header="Black and white threshold" Minimum="0" Maximum="255"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" Visibility="Collapsed"
+                           ValueChanged="ThresholdBox_ValueChanged"
+                           AutomationProperties.Name="Black and white threshold"
+                           AutomationProperties.HelpText="Grey level from 0 to 255 that separates the shape from the background of the photograph."
+                           AutomationProperties.AutomationId="nails.black-white-threshold-number" />
             </StackPanel>
 
             <StackPanel x:Name="DensityPanel" Spacing="20" Visibility="Collapsed">
@@ -157,7 +165,7 @@
                 <ComboBox x:Name="MeshBox" Header="Mesh" SelectedIndex="0" MinWidth="240"
                           HorizontalAlignment="Left" SelectionChanged="Parameter_Changed"
                           AutomationProperties.Name="Mesh"
-                          AutomationProperties.HelpText="The structure of the inner mesh."
+                          AutomationProperties.HelpText="The structure of the mesh."
                           AutomationProperties.AutomationId="nails.mesh-combo">
                     <ComboBoxItem Content="Adaptive grid" />
                     <ComboBoxItem Content="Delaunay triangulation" />
@@ -167,26 +175,6 @@
                            AutomationProperties.Name="Grid spacing (mm)"
                            AutomationProperties.HelpText="Distance between two nodes of the mesh, in mm."
                            AutomationProperties.AutomationId="nails.grid-spacing-number" />
-            </StackPanel>
-
-            <StackPanel Spacing="8">
-                <TextBlock Text="Target zone" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <CheckBox x:Name="OuterCheck" IsChecked="True" Content="Outer edge" Click="Target_Click"
-                          AutomationProperties.Name="Outer edge"
-                          AutomationProperties.AutomationId="nails.outer-check" />
-                <CheckBox x:Name="InnerCheck" Content="Inner edges (exclusion zones)" Click="Target_Click"
-                          AutomationProperties.Name="Inner edges (exclusion zones)"
-                          AutomationProperties.HelpText="Nails are kept out of the exclusion zones of the layout."
-                          AutomationProperties.AutomationId="nails.inner-check" />
-                <!-- Disabled for the outline and the strong edges placements, which stay on the outline. -->
-                <CheckBox x:Name="InteriorCheck" Content="Interior" Click="Target_Click"
-                          AutomationProperties.Name="Interior"
-                          AutomationProperties.AutomationId="nails.interior-check" />
-                <!-- Shown for the mesh: its two contour targets are disabled, so the reason is said here (data-model.md, section 1). -->
-                <TextBlock x:Name="MeshTargetsText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                           Text="The mesh is an inner structure: Outer edge and Inner edges are off, and Interior is on."
-                           AutomationProperties.Name="Why the target zones are fixed for the mesh"
-                           AutomationProperties.AutomationId="nails.mesh-targets-text" />
             </StackPanel>
 
             <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
@@ -199,7 +187,7 @@
                        AutomationProperties.AutomationId="nails.seed-text" />
 
             <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       Text="Saved in the project: the composition, the placement and its parameters, the target zones."
+                       Text="Saved in the project: the composition, the placement and its parameters."
                        AutomationProperties.Name="What is saved"
                        AutomationProperties.AutomationId="nails.not-saved-text" />
 

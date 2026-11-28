@@ -246,28 +246,25 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | TextBlock `CompositionSummaryText` | `computenails.composition-summary` | Text | the text itself: the name, the support size, the layout and the rotation of the chosen composition (collapsed without one) |
 | RadioButtons `PlacementRadios` | `nails.placement-group` | Group | Placement |
 | RadioButton "Evenly along the outline" | `nails.placement-outline-radio` | RadioButton | Evenly along the outline |
-| RadioButton "Along the strong edges of the image" | `nails.placement-edges-radio` | RadioButton | Along the strong edges of the image |
+| RadioButton "Along the singular points of the image" | `nails.placement-edges-radio` | RadioButton | Along the singular points of the image |
 | RadioButton "Denser where the image is darker" | `nails.placement-density-radio` | RadioButton | Denser where the image is darker |
-| RadioButton "In a structured inner mesh" | `nails.placement-mesh-radio` | RadioButton | In a structured inner mesh |
+| RadioButton "In a structured mesh" | `nails.placement-mesh-radio` | RadioButton | In a structured mesh |
 | ComboBox `EdgeDetectorBox` | `nails.edge-detector-combo` | ComboBox | Edge detector |
 | NumberBox `LowThresholdBox` | `nails.low-threshold-number` | Spinner/Edit | Low threshold |
 | NumberBox `HighThresholdBox` | `nails.high-threshold-number` | Spinner/Edit | High threshold |
 | TextBlock `SobelReasonText` | `nails.sobel-threshold-reason` | Text | Why the thresholds are disabled: "Low and high thresholds apply to Canny only; Sobel keeps their values." (shown for Sobel with the edge placement only) |
+| NumberBox `ThresholdBox` | `nails.black-white-threshold-number` | Spinner/Edit | Black and white threshold (0 to 255; shown for a photograph with the singular-point placement only; its first value is the automatic one of the picture) |
 | ComboBox `DensityMethodBox` | `nails.density-method-combo` | ComboBox | Density method |
 | NumberBox `DensityBox` | `nails.density-number` | Spinner/Edit | Density (%) |
 | ComboBox `MeshBox` | `nails.mesh-combo` | ComboBox | Mesh |
 | NumberBox `GridSpacingBox` | `nails.grid-spacing-number` | Spinner/Edit | Grid spacing (mm) |
-| CheckBox `OuterCheck` | `nails.outer-check` | CheckBox | Outer edge |
-| CheckBox `InnerCheck` | `nails.inner-check` | CheckBox | Inner edges (exclusion zones) |
-| CheckBox `InteriorCheck` | `nails.interior-check` | CheckBox | Interior |
 | TextBlock (hint) | `nails.replace-text` | Text | Where the generated nails go: they replace those of the nail layout of the composition (its number of nails, zone and minimum distance are set on the Nail layouts page) |
 | TextBlock `SeedText`, shows "Seed: " and the 16 hex digits of the seed of compute_nails (collapsed without a project) | `nails.seed-text` | Text | the text itself |
-| TextBlock `NotSavedText`, shows "Saved in the project: the composition, the placement and its parameters, the target zones." | `nails.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the composition, the placement and its parameters." | `nails.not-saved-text` | Text | What is saved |
 | Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (enabled when `loomora_placement_validate` returns 0; disabled otherwise, with its message in `nails.generate-reason-text`) |
 | TextBlock `RunResultText` | `nails.run-result-text` | Text | The outcome of the last Generate nails (the report, the stop text, the refusal), beside the button |
 | JobStage `Preview` (read-only, the Composition stage) | `nails.preview` | Image | Preview of the image, the support and the nails: the composition as the Composition tab shows it |
 | TextBlock `GenerateReasonText` | `nails.generate-reason-text` | Text | Why Generate nails is disabled (the message of the check, beside the button) |
-| TextBlock `MeshTargetsText` | `nails.mesh-targets-text` | Text | Why the target zones are fixed for the mesh (shown for the mesh only; Outer edge and Inner edges are disabled then) |
 | ProgressBar `RunProgress` | `nails.run-progress-bar` | ProgressBar | Nails placed (shown while Generate nails runs; the same button then reads Stop) |
 | TextBlock `RunProgressText` | `nails.run-progress-text` | Text | Progress of Generate nails ("done of requested nails placed") |
 

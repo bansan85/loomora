@@ -1,11 +1,10 @@
 {
   "name": "nails-density-5000",
-  "description": "Regression (spec 005): the density placement with the interior target and 5,000 nails completes and reports 5000 nails created in the layout (its Number of nails is set to 5000 on the Nail layouts page; the Compute nails page has no number of its own). It failed with LOOMORA_ERR_INTERNAL before the whole-set read of NailSet.FromPlacement.",
+  "description": "Regression (spec 005): the density placement with 5,000 nails completes and reports 5000 nails created in the layout (its Number of nails is set to 5000 on the Nail layouts page; the Compute nails page has no number of its own). It failed with LOOMORA_ERR_INTERNAL before the whole-set read of NailSet.FromPlacement.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed), as in disabled-features: frame Square 50 (500 mm square), layout Circle 200, image Portrait. The composition Test is in this fixture too (compute.json, added by --fixtures: complete, default geometry). The Portrait picture is 64 x 64 px (core/tests/refgen.cpp kPortraitSide: a composition crops at least 16 px of its picture, core/src/jobs/jobs.cpp check_crop_in_picture)",
     "the picture is the Portrait image of the composition Test (computenails.composition-combo, set and read back as in disabled-features); the picture steps 29 to 30 of disabled-features open the project and are not repeated here",
     "the density method and the density percent are not set: the page defaults are used, since the report gives no other value. Add their steps here if the failure needs them",
-    "the interior target is set after the density placement is chosen: nails.interior-check is enabled only for the density and mesh placements (ComputeNailsPage.xaml.cs)",
     "the result text beside Generate nails (nails.run-result-text) is collapsed while a run runs and shows the outcome when it ends (ShowRunText). ScenarioRunner's expect polls the text for at most 2 s after it finds the control, so the 60 s wait is six wait steps of 10 s (the wait step is clamped to 10 s) before the expect",
     "the message is ProjectSession.CodeText(-4): 'The operation failed (error -4).' The run gives no other reason for an internal error. nails.run-result-text has no accessible name of its own, so its text is the name the runner reads",
     "the project is not saved and the capture file is not checked here: the scenario only reproduces the failure and reads the message"
@@ -72,14 +71,6 @@
     },
     {
       "expect": "nails.placement-density-radio",
-      "value": true
-    },
-    {
-      "set": "nails.interior-check",
-      "value": true
-    },
-    {
-      "expect": "nails.interior-check",
       "value": true
     },
     {

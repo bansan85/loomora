@@ -7,7 +7,6 @@
     "no_edge: an edge run with the Canny detector and both thresholds at 255 (the maximum; high is not below low) on the Portrait picture: no strong edge reaches the outer zone, so 0 nails are placed with kNoEdge (outline.cpp). If the picture still has an edge at 255, the run places nails and the step fails: a finding, not a reason to lower the threshold",
     "no_room: a density run with the interior zone asks 200 nails on Circle 200 whose minimum distance is set to 50 mm on the Nail layouts page and saved in the session (layouts.save-layout-button, not saved to the file): the frame then holds fewer nails than requested and the rejection method finds no room, which gives kNoRoom (density.cpp, placement.cpp). The count stays small on purpose: a density run with the interior fails with LOOMORA_ERR_INTERNAL ('The operation failed (error -4).') from 5,000 nails up on this fixture (measured with the same build; 200 and 1,000 nails place all their nails), so a density run of 100,000 nails is not used",
     "no_detail: not written. The reason is given when the picture is flat (its darkest and its lightest pixels are equal), at any density: a constant density field (density_field, T084 of spec 005). No fixture is flat, and the fixtures are not changed here",
-    "no_zone: not written. The page cannot reach it: loomora_placement_validate refuses a placement with no target zone selected ('targets: at least one target zone must be selected'), so Generate nails is disabled and no run starts",
     "the result text (nails.run-result-text) is collapsed while a run runs (ShowRunText), so an expect on it fails at once rather than waiting: each run is followed by a wait before its check, and a check that reads the text too early fails and shows what it read",
     "each run that places nails replaces the nails of the layout Circle 200 and keeps its name; a run that places none (no_edge) leaves the layout as it is. The Number of nails of the layout is the count of the run: 100000 for the first run, 200 for the others. The project is left dirty and not saved"
   ],
@@ -77,8 +76,6 @@
     {"expect": "nails.density-method-combo", "value": "Poisson disk sampling"},
     {"set": "nails.density-number", "value": 60},
     {"expect": "nails.density-number", "value": 60},
-    {"set": "nails.interior-check", "value": true},
-    {"expect": "nails.interior-check", "value": true},
     {"invoke": "nails.generate-nails-button", "timeout_ms": 10000},
     {"wait": 4000},
     {"expect": "nails.run-result-text", "contains": "of 200 nails created: there is no room left at the minimum distance.", "timeout_ms": 60000}
