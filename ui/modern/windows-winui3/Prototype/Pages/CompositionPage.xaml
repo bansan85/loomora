@@ -47,10 +47,6 @@
             <!-- The rail: the status line, then the six numbered sections. -->
             <StackPanel x:Name="Rail" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Spacing="24">
 
-                <TextBlock x:Name="StatusText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                           AutomationProperties.LiveSetting="Polite"
-                           AutomationProperties.AutomationId="composition.status-text" />
-
                 <StackPanel Spacing="8">
                     <TextBlock Text="1 Support" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
@@ -156,10 +152,21 @@
                              TextChanged="NameBox_TextChanged"
                              AutomationProperties.Name="Composition name"
                              AutomationProperties.AutomationId="composition.name-box" />
-                    <Button x:Name="SaveButton" Content="Save composition" Style="{StaticResource AccentButtonStyle}"
-                            IsEnabled="False" Click="Save_Click"
-                            AutomationProperties.Name="Save composition"
-                            AutomationProperties.AutomationId="composition.save-button" />
+                    <!-- The state line (the result of the last action, or the next step) sits beside the Save button. -->
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="SaveButton" Content="Save composition" Style="{StaticResource AccentButtonStyle}"
+                                IsEnabled="False" Click="Save_Click"
+                                AutomationProperties.Name="Save composition"
+                                AutomationProperties.AutomationId="composition.save-button" />
+                        <TextBlock x:Name="StatusText" Grid.Column="1" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   VerticalAlignment="Center" Visibility="Collapsed"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="composition.status-text" />
+                    </Grid>
                     <Button x:Name="RenameButton" Content="Rename composition" IsEnabled="False" Click="Rename_Click"
                             AutomationProperties.Name="Rename composition"
                             AutomationProperties.AutomationId="composition.rename-button" />
