@@ -246,7 +246,7 @@ internal sealed class LayoutStore
     }
 
     // The nails of a layout as a private copy to edit, or null when they cannot be read. A layout this session
-    // changed comes from the staged copy; any other from the reader, in ranges, on a worker thread.
+    // changed comes from the session's staged copy; any other from the reader, in ranges, on a worker thread.
     internal async Task<NailSet?> OpenNailsAsync(uint layout)
     {
         NailSet? known = session.StagedNailsOf(layout);
@@ -323,7 +323,7 @@ internal sealed class LayoutStore
             return WithUnchanged(stored, "The layout was not added.");
         }
         nails.MarkCommitted();
-        Stage(id, nails);
+        session.StageNails(id, nails);
         LastAddedId = id;
         return SessionResult.Ok();
     }
@@ -399,7 +399,7 @@ internal sealed class LayoutStore
                 failure = stored;
         }
         nails.MarkCommitted();
-        Stage(existing.Id, nails);
+        session.StageNails(existing.Id, nails);
         return failure == null ? SessionResult.Ok() : WithUnchanged(failure, NailsKept);
     }
 
@@ -410,7 +410,7 @@ internal sealed class LayoutStore
             (handle, confirm) => Native.EditorRemoveItem(handle, Native.KindLayout, layout.Id, confirm),
             Native.KindLayout, layout.Id, DependentsChange.Remove, "Removing the layout \"" + layout.Name + "\"");
         if (removed.Succeeded)
-            DropStaged(layout.Id);
+            session.DropNails(layout.Id);
         return removed;
     }
 

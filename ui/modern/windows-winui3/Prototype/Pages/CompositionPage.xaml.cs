@@ -260,6 +260,8 @@ public sealed partial class CompositionPage : Page
             return;
         if (nails == null)
         {
+            // The support is still shown: only its nails are missing.
+            Stage.SetLayoutShapes(OutlineOf(frame), Array.Empty<LayoutNailMm>());
             _status = "The nails of this layout cannot be read.";
             ApplyState();
             return;
@@ -272,14 +274,16 @@ public sealed partial class CompositionPage : Page
             ShowOffset();
     }
 
-    // Removes the layout from the stage: the outline and the nails are cleared and the position goes back to the centre.
+    // Removes the layout from the stage: its nails go and the position goes back to the centre. The outline of the chosen
+    // support stays (the stage shows the support before a layout is chosen); with no support, the stage is empty.
     private void ClearLayout()
     {
         _shapesTicket++;
         _shown = null;
         _offset = (0, 0);
         ShowOffset();
-        Stage.SetLayoutShapes(new SupportOutlineMm(Array.Empty<(double X, double Y)>()), Array.Empty<LayoutNailMm>());
+        var none = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
+        Stage.SetLayoutShapes(FrameChosen is FrameInfo frame ? OutlineOf(frame) : none, Array.Empty<LayoutNailMm>());
     }
 
     // Loads the picture of the choice on the stage, with the default geometry of a new picture. With a composition to reopen,
