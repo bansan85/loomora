@@ -107,8 +107,7 @@ public sealed partial class CompositionPage
             FlipVertical = MirrorVerticalCheck.IsChecked == true,
         });
 
-    // The size of the picture: the stage scales the picture around the crop frame, which keeps its place, and keeps the frame inside
-    // the picture (JobStage.SetZoom). The slider then shows the size the stage kept, which can be above the one dragged to.
+    // The size of the picture: the stage scales the picture around the crop frame, which keeps its place (JobStage.SetZoom).
     private void ZoomSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_loading)
@@ -235,15 +234,15 @@ public sealed partial class CompositionPage
         return (ImageEditPipeline.BoxWidth / fitWidth, ImageEditPipeline.BoxHeight / fitHeight);
     }
 
-    // The stage's geometry as the composition stores it: the crop and the pan as fractions of the picture after the rotation,
-    // the crop kept inside that picture; the other members as they are.
+    // The stage's geometry as the composition stores it: the crop and the pan as fractions of the picture after the rotation.
+    // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail); the other members as they are.
     private static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas)
     {
         (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height);
-        double left = Math.Clamp(0.5 + (stage.CropX - 0.5) * kx, 0, 1);
-        double top = Math.Clamp(0.5 + (stage.CropY - 0.5) * ky, 0, 1);
-        double width = Math.Clamp(stage.CropWidth * kx, 0, 1 - left);
-        double height = Math.Clamp(stage.CropHeight * ky, 0, 1 - top);
+        double left = 0.5 + (stage.CropX - 0.5) * kx;
+        double top = 0.5 + (stage.CropY - 0.5) * ky;
+        double width = stage.CropWidth * kx;
+        double height = stage.CropHeight * ky;
         return new Loomora.WinUI.Session.CompositionGeometry(
             stage.Rotation, stage.FlipHorizontal, stage.FlipVertical, stage.ZoomPercent,
             new CompositionPoint(stage.PanX * kx, stage.PanY * ky),

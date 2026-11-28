@@ -420,18 +420,22 @@ void check_xy(const Value &v, const std::string &path) {
 
 // The crop, as fractions of the picture: left and top from 0 to 1, width and height above 0 and at most 1. Their size in
 // pixels and their place in the picture are checked against the picture by check_crop_in_picture.
+// The crop is a fraction of its picture. Its origin may lie outside the picture, and so may its frame: the part of the frame
+// that is not on the picture is transparent, and gives no nail (the picture is then shorter than the frame, spec 007).
+constexpr double kMaxCropFraction = 10.0;
+
 void check_crop(const Value &c, const std::string &path) {
     static const char *const names[] = {"left", "top", "width", "height", nullptr};
     object_at(c, path);
     closed_members(c, path, names);
-    number_in(*find(c, "left"), join(path, "left"), 0, 1);
-    number_in(*find(c, "top"), join(path, "top"), 0, 1);
-    number_in(*find(c, "width"), join(path, "width"), 0, 1, true);
-    number_in(*find(c, "height"), join(path, "height"), 0, 1, true);
+    number_in(*find(c, "left"), join(path, "left"), -kMaxCropFraction, kMaxCropFraction);
+    number_in(*find(c, "top"), join(path, "top"), -kMaxCropFraction, kMaxCropFraction);
+    number_in(*find(c, "width"), join(path, "width"), 0, kMaxCropFraction, true);
+    number_in(*find(c, "height"), join(path, "height"), 0, kMaxCropFraction, true);
 }
 
-// The crop against its picture: width and height at least 16 px of the source picture, and inside the picture. Only
-// checked when the picture exists (a composition that names no picture is kept, not checked).
+// The crop against its picture: width and height at least 16 px of the source picture. Only checked when the picture exists
+// (a composition that names no picture is kept, not checked). The crop may extend beyond the picture.
 void check_crop_in_picture(const Value &c, const std::string &path, const PictureSize &size) {
     const double left = find(c, "left")->GetDouble();
     const double top = find(c, "top")->GetDouble();
@@ -441,8 +445,6 @@ void check_crop_in_picture(const Value &c, const std::string &path, const Pictur
         refuse("jobs.value", join(path, "width"), "must be at least 16 px of the picture");
     if (height * static_cast<double>(size.height) < kMinCropPx - kEpsilon)
         refuse("jobs.value", join(path, "height"), "must be at least 16 px of the picture");
-    if (left + width > 1.0 + kEpsilon || top + height > 1.0 + kEpsilon)
-        refuse("jobs.value", path, "must lie inside the picture");
 }
 
 // geometry: a closed object, every member required. The rotation is finite here and normalised when the document is
