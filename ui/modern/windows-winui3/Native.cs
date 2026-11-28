@@ -566,6 +566,12 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial void PlacementFree(nint placement);
 
+    // loomora_placement_default_threshold (loomora_placement.h, spec 008): the automatic black and white threshold of a picture
+    // as RGBA, row 0 at the top, from 0 to 255. Called by ComputeNailsPage.
+    [LibraryImport(Library, EntryPoint = "loomora_placement_default_threshold")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial uint PlacementDefaultThreshold(byte* rgba, int width, int height);
+
     // ---- Nail table import and validation (loomora_nails.h, spec 004) ---------------------------
     internal const int NailsCsv = 1;
     internal const int NailsTsv = 2;
