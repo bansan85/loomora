@@ -235,7 +235,10 @@ public sealed partial class ImagesPage : Page
         {
             int code = AddImage(editor, json, picture.Source, target, thumbnail, out id);
             if (code == 0)
+            {
                 Session.StageImageThumbnail(id, thumbnail);
+                Session.StageImageSource(id, picture.Source);
+            }
             return code;
         });
         if (!added.Succeeded)
