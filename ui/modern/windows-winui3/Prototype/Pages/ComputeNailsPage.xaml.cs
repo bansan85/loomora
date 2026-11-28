@@ -10,7 +10,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
@@ -577,14 +576,8 @@ public sealed partial class ComputeNailsPage : Page
     private static unsafe uint DefaultThresholdOf(byte[] rgba, int width, int height)
     {
         fixed (byte* pixels = rgba)
-            return PlacementDefaultThreshold(pixels, width, height);
+            return Native.PlacementDefaultThreshold(pixels, width, height);
     }
-
-    // loomora_placement_default_threshold (loomora_placement.h, spec 008): the automatic black and white threshold of a picture
-    // as RGBA, row 0 at the top, from 0 to 255. Declared here because the page is the only caller; Native.cs holds the others.
-    [LibraryImport("loomora", EntryPoint = "loomora_placement_default_threshold")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
-    private static unsafe partial uint PlacementDefaultThreshold(byte* rgba, int width, int height);
 
     private async void Save()
     {
