@@ -8,6 +8,9 @@
 #include <utility>
 #include <vector>
 
+#include "loomora.h"
+#include "loomora_placement.h"
+
 namespace loomora {
 namespace placement {
 
@@ -463,3 +466,24 @@ std::uint32_t layout_kind(const Geometry &geometry, double half_pixel_mm, std::i
 
 } // namespace placement
 } // namespace loomora
+
+// The default black-and-white threshold of a picture (spec 008, FR-010, research R10): the Otsu value of its 8-bit
+// luminance histogram. The luminance is the one of the picture adjustment (image_ops.cpp, the grey picture of the UI),
+// so the default matches the grey picture; a pixel with a luminance at or above the threshold is white. Returns 0 for
+// a NULL picture or a size that is not positive, and when the luminance cannot be allocated (no exception crosses C).
+extern "C" uint32_t loomora_placement_default_threshold(const uint8_t *rgba, int32_t width, int32_t height) {
+    if (rgba == nullptr || width < 1 || height < 1)
+        return 0;
+    try {
+        const std::size_t count = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+        std::vector<std::uint8_t> luma(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            const std::uint8_t *p = rgba + 4 * i;
+            // Rec. 709 weights in the integer form of image_ops.cpp: (2126 r + 7152 g + 722 b + 5000) / 10000.
+            luma[i] = static_cast<std::uint8_t>((2126 * p[0] + 7152 * p[1] + 722 * p[2] + 5000) / 10000);
+        }
+        return loomora::placement::otsu_threshold(luma);
+    } catch (...) {
+        return 0;
+    }
+}
