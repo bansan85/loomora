@@ -14,18 +14,50 @@ internal sealed partial class ProjectSession
     private readonly Dictionary<string, byte[]?> stagedEntries = new Dictionary<string, byte[]?>();
     // The thumbnails (PNG) of the images added or changed in this session: the reader cannot show them before the save.
     private readonly Dictionary<uint, byte[]> stagedImageThumbnails = new Dictionary<uint, byte[]>();
+    // The nails of the layouts changed in this session (a layout saved or added, the nails of a run): the reader still
+    // shows the saved file. Held by the session, not by a store, so every store of it reads the same nails.
+    private readonly Dictionary<uint, NailSet> stagedNails = new Dictionary<uint, NailSet>();
     private int handleGeneration;
+    private int nailsGeneration;
     // The official archive entry of the compute parameters (ADR 0029).
     private const string ComputeEntryName = "compute.json";
 
     // Changes whenever the reader or the editor is replaced (New, Open, Close, a successful Save).
     public int HandleGeneration => handleGeneration;
 
+    // Changes whenever the staged nails of a layout change (a run or a save stored them, a removal dropped them): a page
+    // that shows the nails of a layout tells from it that its copy no longer matches the project.
+    public int NailsGeneration => nailsGeneration;
+
     private void ResetStaged()
     {
         stagedEntries.Clear();
         stagedImageThumbnails.Clear();
+        foreach (NailSet set in stagedNails.Values)
+            set.Dispose();
+        stagedNails.Clear();
         handleGeneration++;
+        nailsGeneration++;
+    }
+
+    // Keeps a copy of the nails of a layout that this session changed, until the next save.
+    internal void StageNails(uint layout, NailSet nails)
+    {
+        DropNails(layout);
+        stagedNails[layout] = nails.Clone();
+        nailsGeneration++;
+    }
+
+    // The staged nails of a layout, or null when this session did not change them. The caller clones them to edit.
+    internal NailSet? StagedNailsOf(uint layout) => stagedNails.TryGetValue(layout, out NailSet? set) ? set : null;
+
+    internal void DropNails(uint layout)
+    {
+        if (stagedNails.Remove(layout, out NailSet? old))
+        {
+            old.Dispose();
+            nailsGeneration++;
+        }
     }
 
     // Keeps the thumbnail of an image that the editor holds and the reader does not show yet, until the next save.
