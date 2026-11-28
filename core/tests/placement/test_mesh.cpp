@@ -338,7 +338,7 @@ TEST_CASE("the mesh keeps the nodes on the outer and the exclusion contours, wit
             ++on_exclusion;
         } else {
             REQUIRE(nail.kind == loomora::placement::kKindInterior);
-            REQUIRE_FALSE(std::fabs(x) < 30.0 && std::fabs(y) < 30.0);
+            REQUIRE_FALSE((std::fabs(x) < 30.0 && std::fabs(y) < 30.0));
         }
     }
     CHECK(on_outer > 0u);
