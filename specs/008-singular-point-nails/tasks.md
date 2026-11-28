@@ -134,7 +134,7 @@ Paths below are relative to the docs repository root.
 
 ## Iteration 3 - Regeneration and checks (after iteration 2 merged; T053/T054 only when ordered)
 
-- [ ] T-I1 Merge `008-core` and `008-ui` into `008-singular-point-nails` with `--no-ff`; merge the docs branch into the docs branch `008-singular-point-nails` (no master yet); move the submodule pointer on `008-singular-point-nails`
+- [ ] T-I1 Merge the iteration 2 branches into master at the end of the iteration (no gate)
 - [ ] T043 (remainder) If `tools/gen_field_matrix.py` needs the built core, build it under `~/loomora-build/` and regenerate core/tests/format/field_matrix.json; otherwise regenerate it with the generator alone
 - [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` when the owner orders it (quickstart.md §3)
 - [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement)
