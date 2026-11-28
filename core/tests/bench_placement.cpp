@@ -113,6 +113,8 @@ std::string params_json(const Method &method, std::uint32_t count, double distan
     json += method.interior ? ",\"targets\":{\"outer\":false,\"exclusions\":false,\"interior\":true}"
                             : ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}";
     if (kind == "edge") {
+        // The benchmark picture is a checkerboard of squares: a Solid shapes picture (spec 008, FR-002).
+        json += ",\"picture_type\":\"solid_shapes\"";
         json += std::string(",\"edge\":{\"detector\":\"") + method.sub +
                 "\",\"low_threshold\":50,\"high_threshold\":150}";
     } else if (kind == "density") {
