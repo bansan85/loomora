@@ -138,7 +138,8 @@ std::vector<SingularPoint> photograph_singular_candidates(const Raster &raster, 
 // The outline of a closed loop in millimetres, for the fill of FR-007a (place_on_contour of outline.hpp).
 std::vector<Point> outline_polygon(const Outline &outline, const RasterFrame &frame);
 
-// The selection (research R4, FR-006, FR-007): the candidates sorted by strength, largest first, ties by y then by x,
+// The selection (research R4, FR-006, FR-007): the candidates sorted by strength, largest first, ties by reading order
+// (the top row first, then the left column, as in the picture),
 // and each kept when its squared distance to every kept point is at least the squared minimum distance, until count
 // points are kept. The input is not sorted by the caller.
 std::vector<SingularPoint> select_singular(std::vector<SingularPoint> candidates, std::int64_t min_distance_um,
