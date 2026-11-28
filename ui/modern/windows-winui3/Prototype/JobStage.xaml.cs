@@ -359,9 +359,10 @@ public sealed partial class JobStage : UserControl
         ImageEdit before = _edit;
         _edit = next;
         Render();
+        // The geometry event comes first (the rail follows it), then the composition target is rebuilt from the new geometry.
+        RaiseLayoutChanges(before);
         if (processed)
             RefreshPreview();
-        RaiseLayoutChanges(before);
     }
 
     // The events of the composition, on the Composition tab only: the geometry and the adjustments, when the change of the edit
@@ -1101,8 +1102,8 @@ public sealed partial class JobStage : UserControl
             // The edit goes back to its value at the press; the geometry it had during the drag is reported again.
             _edit = _dragEdit;
             Render();
-            RefreshPreview();
             GeometryChanged?.Invoke(this, EventArgs.Empty);
+            RefreshPreview();
         }
         _drag = StageDrag.None;
         Stage.ReleasePointerCaptures();
@@ -1339,8 +1340,8 @@ public sealed partial class JobStage : UserControl
         _edit = StartEdit(ImageEdit.None);
         LoadControls(_edit);
         Render();
-        RefreshPreview();
         RaiseLayoutChanges(before);
+        RefreshPreview();
         DecodedPicture? picture = _picture;
         if (_wholePending && picture != null)
             _ = FrameWholePictureAsync(picture);
