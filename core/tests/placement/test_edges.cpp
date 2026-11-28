@@ -2,7 +2,7 @@
 // edges.hpp (Gaussian, Sobel, Canny) against the reference values of core/tests/vectors-005.json (sections
 // gaussian, sobel and canny), the outline weight and the quantile positions of outline.hpp against section
 // outline_quantile, and the edge placement run through place(): reason no_edge on a picture without edges,
-// the thresholds unused by Sobel, the side of the strong edges (SC-007), the minimum distance (FR-006) and
+// the thresholds unused by Sobel, no outline mass (SC-007), the minimum distance (FR-006) and
 // the exclusion zones (SC-002). The refusal of a high threshold below the low one is in test_params.cpp.
 #include <catch2/catch.hpp>
 
@@ -353,27 +353,30 @@ TEST_CASE("the thresholds do not change a Sobel placement", "[placement][edges]"
     }
 }
 
-TEST_CASE("the edge nails lie at least twice as often on the side of the strong edges (SC-007)",
+TEST_CASE("the edge placement uses no outline mass: its nails lie on the shape only (FR-001, SC-007)",
           "[placement][edges]") {
-    // A picture bright in its first column only: the strong edges reach the outline on its left side.
+    // A bright square well inside the layout: its strong edges never reach the outer contour. The former
+    // equal-mass placement spread nails along that contour; the singular-point placement puts them on the square
+    // (its corners, then the fill along its outline), so no nail is of kind boundary and each lies on the square.
     const std::uint32_t side = 16;
     std::vector<std::uint8_t> luma(side * side, 0);
-    for (std::uint32_t y = 0; y < side; ++y)
-        luma[y * side] = 255;
-    const Geometry geometry = frame_of(8.0, std::vector<std::vector<Point> >(), raster_of(side, side, luma));
+    for (std::uint32_t y = 4; y < 12; ++y)
+        for (std::uint32_t x = 4; x < 12; ++x)
+            luma[y * side + x] = 255;
+    const Geometry geometry = frame_of(10.0, std::vector<std::vector<Point> >(), raster_of(side, side, luma));
     const Result result = place(edge_params(60, 1.0, 0.5, false), geometry, NULL, NULL);
     REQUIRE_FALSE(result.cancelled);
-    std::uint32_t left = 0;
-    std::uint32_t right = 0;
+    REQUIRE_FALSE(result.nails.empty());
+    // The square covers pixels 4 to 11: from -5 to 5 mm with 1.25 mm pixels.
+    const std::vector<Point> shape = square(5.0);
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
-        if (result.nails[i].x_um < 0)
-            ++left;
-        else if (result.nails[i].x_um > 0)
-            ++right;
+        const PlacedNail &nail = result.nails[i];
+        const double x = nail.x_um / 1000.0;
+        const double y = nail.y_um / 1000.0;
+        INFO("nail " << i << " at " << x << ", " << y);
+        REQUIRE(nail.kind == loomora::placement::kKindInterior);
+        REQUIRE(boundary_distance(x, y, shape) <= 1.5 * 1.25);
     }
-    INFO("left " << left << ", right " << right);
-    REQUIRE(left > 0);
-    REQUIRE(left >= 2 * right);
 }
 
 TEST_CASE("the minimum distance holds between the edge nails (FR-006)", "[placement][edges]") {

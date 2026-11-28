@@ -1,5 +1,6 @@
 #include "placement/placement.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -12,8 +13,10 @@
 #include "loomora.h"
 #include "nails_io/nails_io.hpp"
 #include "placement/density.hpp"
+#include "placement/edges.hpp"
 #include "placement/mesh.hpp"
 #include "placement/outline.hpp"
+#include "placement/singular.hpp"
 
 namespace loomora {
 namespace placement {
@@ -191,8 +194,9 @@ Reason place_density(Context &ctx) {
 }
 
 // The mesh placement (T064; research R8): the nodes of the adaptive grid or of the Delaunay triangulation after the
-// count cap (mesh_placement). The nails are interior only (data-model.md section 1). Reason: no_room when no node is
-// kept, min_distance when fewer nails than requested were placed, none otherwise.
+// count cap (mesh_placement). The nodes lie in the layout: inside it, or on its outer and exclusion contours (spec 008,
+// FR-012), and each nail takes the kind of its node. Reason: no_room when no node is kept, min_distance when fewer
+// nails than requested were placed, none otherwise.
 Reason place_mesh(Context &ctx) {
     const Params &params = ctx.params();
     std::int64_t min_um = round_to_um(params.min_distance_mm);
@@ -205,7 +209,7 @@ Reason place_mesh(Context &ctx) {
         return kNone; // cancelled: no reason is kept
     ctx.set_spacing_um(mesh.spacing_um);
     for (std::size_t i = 0; i < mesh.nails.size(); ++i)
-        ctx.add_nail(static_cast<std::uint32_t>(kKindInterior), mesh.nails[i].x_um, mesh.nails[i].y_um);
+        ctx.add_nail(mesh.nails[i].kind, mesh.nails[i].x_um, mesh.nails[i].y_um);
     if (ctx.nails().size() >= static_cast<std::size_t>(params.count))
         return kNone;
     // The count is a cap (FR-008): a grid whose spacing grew to fit it is complete; the report gives the effective spacing.
@@ -213,6 +217,118 @@ Reason place_mesh(Context &ctx) {
         return kNone;
     // Nodes lost to the minimum distance give min_distance; otherwise the grid has no further node (no_room).
     return mesh.dropped_min_distance > 0 ? kMinDistance : kNoRoom;
+}
+
+// The singular points of the picture (spec 008, US1 and US2; research R2 to R4, R9, R10), chosen by the picture type
+// of params (picture_type, FR-002): a Solid shapes picture gives the sharp corners and the curvature extrema of its
+// outline (research R2); a Photograph gives the corners of its edge map (research R3), and its fill outline is the
+// picture at edge.black_white_threshold (Otsu when absent, research R10). The candidates kept inside the layout are
+// selected by strength with the minimum distance. The nails still missing are spread along the outline of the shape by
+// equal arc length (FR-007a), on the same minimum distance. Reason: no_singular when the picture has no singular point
+// and no shape outline (a uniform picture), outside_zone when a candidate lies outside the layout, min_distance when a
+// candidate or a fill nail is refused by the minimum distance, no_room otherwise.
+Reason place_singular(Context &ctx) {
+    const Params &params = ctx.params();
+    const Geometry &geometry = ctx.geometry();
+    if (!is_valid_raster(geometry.raster))
+        return kNoSingular;
+    const bool photograph = params.picture_type == kPhotograph;
+    const std::uint32_t fill_threshold =
+        params.has_black_white_threshold ? params.black_white_threshold : otsu_threshold(geometry.raster.luma);
+    const std::vector<Outline> outlines = photograph ? trace_threshold_outlines(geometry.raster, fill_threshold)
+                                                     : trace_solid_outlines(geometry.raster);
+
+    RasterFrame frame = RasterFrame();
+    frame.columns = geometry.raster.width;
+    frame.rows = geometry.raster.height;
+    frame.centre_x_mm = geometry.centre_x_mm;
+    frame.centre_y_mm = geometry.centre_y_mm;
+    frame.width_mm = geometry.width_mm;
+    frame.height_mm = geometry.height_mm;
+    const double pixel_mm = std::max(geometry.width_mm / geometry.raster.width,
+                                     geometry.height_mm / geometry.raster.height);
+    const double half_pixel_mm = pixel_mm / 2.0;
+    std::int64_t min_um = round_to_um(params.min_distance_mm);
+    if (min_um < 1)
+        min_um = 1;
+
+    // The candidates of the picture type (FR-002): the edge map of the chosen detector for a Photograph (the thresholds
+    // are used by Canny only), the outlines of the flat shapes otherwise.
+    const std::vector<SingularPoint> candidates =
+        photograph ? photograph_singular_candidates(
+                         geometry.raster, edge_map(geometry.raster, params.detector, params.low_threshold,
+                                                   params.high_threshold),
+                         frame)
+                   : solid_singular_candidates(outlines, frame);
+    if (outlines.empty() && candidates.empty())
+        return kNoSingular;
+
+    bool dropped_outside = false;
+    std::vector<SingularPoint> inside;
+    for (std::size_t i = 0; i < candidates.size(); ++i) {
+        if (!ctx.attempt())
+            return kNone; // cancelled: no reason is kept
+        if (layout_kind(geometry, half_pixel_mm, candidates[i].x_um, candidates[i].y_um) == 0)
+            dropped_outside = true;
+        else
+            inside.push_back(candidates[i]);
+    }
+    const std::vector<SingularPoint> chosen = select_singular(inside, min_um, params.count);
+    bool refused_spacing = chosen.size() < params.count && inside.size() > chosen.size();
+    for (std::size_t i = 0; i < chosen.size(); ++i) {
+        if (!ctx.attempt())
+            return kNone;
+        const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, chosen[i].x_um, chosen[i].y_um);
+        ctx.add_nail(kind, chosen[i].x_um, chosen[i].y_um);
+    }
+    const std::uint32_t singular_count = static_cast<std::uint32_t>(chosen.size());
+
+    // The outline fill (FR-007a): the missing nails are shared between the closed outlines by length, and each share
+    // is spread along its outline by equal arc length.
+    std::uint32_t outline_count = 0;
+    if (params.count > singular_count) {
+        std::vector<std::vector<Point> > contours;
+        std::vector<std::int64_t> lengths;
+        for (std::size_t i = 0; i < outlines.size(); ++i) {
+            if (!outlines[i].closed)
+                continue;
+            std::vector<Point> polygon = outline_polygon(outlines[i], frame);
+            if (polygon.size() < 3)
+                continue;
+            lengths.push_back(round_to_um(closed_arc_length(polygon)));
+            contours.push_back(polygon);
+        }
+        const std::vector<std::uint32_t> shares = allocate_by_length(params.count - singular_count, lengths);
+        for (std::size_t i = 0; i < contours.size(); ++i) {
+            if (shares[i] == 0)
+                continue;
+            const std::vector<PointUm> positions = place_on_contour(contours[i], shares[i]);
+            for (std::size_t k = 0; k < positions.size(); ++k) {
+                if (!ctx.attempt())
+                    return kNone;
+                const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, positions[k].x, positions[k].y);
+                if (kind == 0) {
+                    dropped_outside = true;
+                    continue;
+                }
+                if (!ctx.accepts(positions[k].x, positions[k].y)) {
+                    refused_spacing = true;
+                    continue;
+                }
+                ctx.add_nail(kind, positions[k].x, positions[k].y);
+                ++outline_count;
+            }
+        }
+    }
+    ctx.set_singular_counts(singular_count, outline_count);
+
+    if (ctx.nails().size() >= params.count)
+        return kNone;
+    if (dropped_outside)
+        return kOutsideZone;
+    if (refused_spacing)
+        return kMinDistance;
+    return kNoRoom;
 }
 
 // A polygon moved by minus the composition offset (research D7). With a zero offset the coordinates are unchanged.
@@ -322,7 +438,7 @@ bool Progress::call() {
 Context::Context(const Params &params, const Geometry &geometry, Progress &progress)
     : params_(params), geometry_(geometry), progress_(progress),
       grid_(round_to_um(params.min_distance_mm)), nails_(),
-      spacing_um_(round_to_um(params.grid_spacing_mm)) {}
+      spacing_um_(round_to_um(params.grid_spacing_mm)), placed_singular_(0), placed_outline_(0) {}
 
 void Context::add_nail(std::uint32_t kind, std::int64_t x_um, std::int64_t y_um) {
     const PlacedNail nail = {kind, x_um, y_um};
@@ -337,7 +453,7 @@ MethodFn method_of(Placement placement) {
     case kOutline:
         return place_outline; // T036 (Phase 3): outline placement, outline.cpp
     case kEdge:
-        return place_edge; // T056 (Phase 5): edge placement, outline.cpp
+        return place_singular; // spec 008: singular points of the picture, place_singular above
     case kDensity:
         return place_density; // T051 (Phase 4): density placement, place_density above
     case kMesh:
@@ -383,6 +499,8 @@ Result run_method(const Params &params, const Geometry &geometry, MethodFn metho
     report.placed_outer = 0;
     report.placed_exclusions = 0;
     report.placed_interior = 0;
+    report.placed_singular = ctx.placed_singular();
+    report.placed_outline = ctx.placed_outline();
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         const std::uint32_t kind = result.nails[i].kind;
         if (kind == kKindBoundary)
@@ -434,13 +552,17 @@ const char *reason_name(Reason reason) {
         return "no_zone";
     case kOutsideZone:
         return "outside_zone";
+    case kNoSingular:
+        return "no_singular";
     }
     return "none";
 }
 
 std::string report_json(const Report &report) {
     std::string json = "{\"requested\":" + std::to_string(report.requested) +
-                       ",\"placed\":" + std::to_string(report.placed) + ",\"reason\":\"" +
+                       ",\"placed\":" + std::to_string(report.placed) +
+                       ",\"placed_singular\":" + std::to_string(report.placed_singular) +
+                       ",\"placed_outline\":" + std::to_string(report.placed_outline) + ",\"reason\":\"" +
                        reason_name(report.reason) + "\"";
     if (report.has_spacing)
         json += ",\"effective_spacing_mm\":" + format_mm(report.spacing_um);

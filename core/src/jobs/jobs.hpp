@@ -38,7 +38,7 @@ struct ItemIds {
 };
 
 // Checks the UTF-8 JSON text `json` against the schema and returns it normalised: compact, members in
-// their input order, unknown members kept (not those of the closed objects: edge, density, mesh, targets,
+// their input order, unknown members kept (not those of the closed objects: edge, density, mesh,
 // hatching, polygonal_patterns, least_squares, metaheuristic, and the closed objects of a composition). The members
 // an entry saved before ADR 0028 lacks get the defaults of the page, added at the end of their object, so the text
 // returned is complete.

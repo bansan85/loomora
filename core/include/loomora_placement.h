@@ -106,6 +106,12 @@ LOOMORA_API int64_t loomora_placement_report(const loomora_placement *p, char *b
 /* Frees a handle of loomora_placement_run. NULL is accepted. */
 LOOMORA_API void loomora_placement_free(loomora_placement *p);
 
+/* The default black-and-white threshold of a picture, from 0 to 255 (spec 008, FR-010, research R10): the Otsu value
+   of its 8-bit luminance histogram. rgba holds width times height pixels of 4 bytes each (red, green, blue, alpha),
+   as loomora_image_detect reads them. Returns 0 for a NULL rgba or a size that is not positive. The function is
+   additive: LOOMORA_ABI_VERSION stays 1. */
+LOOMORA_API uint32_t loomora_placement_default_threshold(const uint8_t *rgba, int32_t width, int32_t height);
+
 #ifdef __cplusplus
 }
 #endif

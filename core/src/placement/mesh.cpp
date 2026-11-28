@@ -12,6 +12,7 @@
 #include "placement/geometry.hpp"
 #include "placement/grid.hpp"
 #include "placement/prng.hpp"
+#include "placement/singular.hpp"
 #include "placement/sizing.hpp"
 
 namespace loomora {
@@ -25,6 +26,15 @@ std::int64_t round_half_um(std::int64_t twice_um) {
     return twice_um >= 0 ? (twice_um + 1) / 2 : -((-twice_um + 1) / 2);
 }
 
+// The distance, in millimetres, under which a node lies on a contour: half a pixel of the picture, the tolerance of
+// the singular points (layout_kind, research R5). Zero when the picture has no pixel.
+double contour_tolerance_mm(const Geometry &g) {
+    if (g.raster.width == 0 || g.raster.height == 0)
+        return 0.0;
+    const double pixel_mm = std::max(g.width_mm / g.raster.width, g.height_mm / g.raster.height);
+    return pixel_mm / 2.0;
+}
+
 // The candidate nodes of one run. The lattice of the nodes has half the spacing: the fine column p counts the
 // half steps from the left edge of the box and the fine row q the half steps down from its top edge, so the
 // corners of the cells lie on the even rows and columns. Each node is visited once, in row-major order.
@@ -34,26 +44,15 @@ struct Walk {
     std::int64_t spacing_um;
     std::int64_t left_um;
     std::int64_t top_um;
-    DistanceGrid grid; // the minimum distance among the nodes kept by this run
+    double half_pixel_mm; // the contour tolerance of the kind of a node (contour_tolerance_mm)
+    DistanceGrid grid;    // the minimum distance among the nodes kept by this run
     MeshRun run;
 
     // The left and top edges of the box, which its centre sets (the origin without a composition offset).
     Walk(const Geometry &g, const MeshHooks &h, std::int64_t s, std::int64_t d_min_um)
         : geometry(g), hooks(h), spacing_um(s), left_um(round_to_um(g.centre_x_mm - g.width_mm / 2.0)),
-          top_um(round_to_um(g.centre_y_mm + g.height_mm / 2.0)), grid(d_min_um), run() {}
-
-    // True when the point (in micrometres) is inside the support and outside every exclusion zone.
-    bool inside(std::int64_t x_um, std::int64_t y_um) const {
-        const double x = static_cast<double>(x_um) / 1000.0;
-        const double y = static_cast<double>(y_um) / 1000.0;
-        if (!point_in_polygon(x, y, geometry.outline))
-            return false;
-        for (std::size_t z = 0; z < geometry.exclusions.size(); ++z) {
-            if (point_in_polygon(x, y, geometry.exclusions[z]))
-                return false;
-        }
-        return true;
-    }
+          top_um(round_to_um(g.centre_y_mm + g.height_mm / 2.0)), half_pixel_mm(contour_tolerance_mm(g)),
+          grid(d_min_um), run() {}
 
     // Visits the node (p, q). Returns false when the run must stop.
     bool visit(std::int64_t p, std::int64_t q) {
@@ -63,7 +62,10 @@ struct Walk {
         }
         const std::int64_t x = round_half_um(2 * left_um + p * spacing_um);
         const std::int64_t y = round_half_um(2 * top_um - q * spacing_um);
-        if (!inside(x, y))
+        // The support and its contours (spec 008, FR-012): a node outside the outline, or strictly inside an exclusion
+        // zone, is not kept; a node on the outer or an exclusion contour keeps the kind of that contour.
+        const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, x, y);
+        if (kind == 0)
             return true;
         if (!grid.accepts(x, y)) {
             ++run.dropped_min_distance;
@@ -73,7 +75,7 @@ struct Walk {
             return true;
         grid.insert(x, y, static_cast<std::uint32_t>(run.placed));
         PlacedNail nail;
-        nail.kind = kKindInterior;
+        nail.kind = kind;
         nail.x_um = x;
         nail.y_um = y;
         hooks.add(nail);
@@ -227,17 +229,22 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
     const DelaunayResult refined = delaunay_refine(input, prng);
 
     dropped = refined.dropped_min_distance;
+    const double half_pixel_mm = contour_tolerance_mm(geometry);
     DistanceGrid grid(min_distance_um);
     std::vector<PlacedNail> nails;
     for (std::size_t i = 0; i < refined.nails.size(); ++i) {
         const PointUm &q = refined.nails[i];
+        // The kind of the node: on the outer or an exclusion contour, or interior (layout_kind).
+        const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, q.x, q.y);
+        if (kind == 0)
+            continue; // not in the layout: the refinement keeps the nodes of the layout only
         if (!grid.accepts(q.x, q.y)) {
             ++dropped;
             continue;
         }
         grid.insert(q.x, q.y, static_cast<std::uint32_t>(nails.size()));
         PlacedNail nail;
-        nail.kind = kKindInterior;
+        nail.kind = kind;
         nail.x_um = q.x;
         nail.y_um = q.y;
         nails.push_back(nail);

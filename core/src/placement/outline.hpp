@@ -1,10 +1,9 @@
 // Outline placement, "Evenly along the outline" (spec 005, T034 to T036; research R5; data-model.md
 // sections 3 and 4): the nails are spaced by equal arc length along the outline, and shared between the
 // selected contours (the outer contour, then each exclusion polygon) in proportion to their length. The
-// edge placement (spec 005, T055 and T056; research R6) uses the same contours and the same sharing, with
-// the mass of each contour instead of its length, and places the nails at equal-mass quantiles: the mass
-// is higher where the strong edges of the picture reach the contour. The positions are integer micrometres
-// (ADR 0034). The methods are place_outline and place_edge, plugged into method_of() in placement.cpp.
+// positions are integer micrometres (ADR 0034). The method is place_outline, plugged into method_of() in
+// placement.cpp. The edge weights and quantiles below are the helpers of the former equal-mass edge method
+// (spec 005, T055 and T056), kept for their tests; the method itself is removed (spec 008, T042).
 // Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_OUTLINE_HPP
 #define LOOMORA_PLACEMENT_OUTLINE_HPP
@@ -68,14 +67,6 @@ std::vector<std::uint32_t> sample_weights(const std::vector<Point> &contour, con
 // away from zero). The nails are returned in order k = 0 .. n-1; empty when n is 0 or there is no sample.
 std::vector<PointUm> place_on_quantiles(const std::vector<Point> &contour, std::uint32_t n, std::int64_t step_um,
                                         const std::vector<std::uint32_t> &weights);
-
-// The edge placement (a MethodFn, data-model.md section 4; research R6). The contours are those of the outline
-// placement; each contour's mass is the sum of its samples' masses, and the nails are shared between the
-// contours by mass with the caps of place_outline. Each contour gets its nails at its equal-mass quantiles.
-// The edge map is that of the detector (edge_map, edges.hpp). Reason: no_zone when no selected contour has a
-// length, no_edge when no selected sample has an edge (no nail is placed), min_distance when fewer nails than
-// requested were placed, none otherwise.
-Reason place_edge(Context &ctx);
 
 } // namespace placement
 } // namespace loomora
