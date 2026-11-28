@@ -5,6 +5,7 @@
 // that asks to stop ends the grid. The count cap and the minimum distance are tested with the wiring (T064).
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <set>
@@ -278,4 +279,35 @@ TEST_CASE("the target size is s over the root of rho, capped at 4 s and floored 
     REQUIRE(target_size_um(0.02, s) == 40000.0); // 7.07 s, capped at 4 s
     REQUIRE(target_size_um(0.0, s) == 40000.0);  // floored: no division by zero
     REQUIRE(target_size_um(-0.5, s) == 40000.0); // floored
+}
+
+TEST_CASE("a mesh inside a zone keeps to the zone and grows its spacing to fit the count", "[placement][mesh]") {
+    // A flat white picture over a 500 mm square support; the layout's zone is a circle of 100 mm radius.
+    Geometry g = frame(500.0, 500.0, 0.0);
+    g.raster.width = 8;
+    g.raster.height = 8;
+    g.raster.luma.assign(64, 255);
+    loomora::placement::Params p = loomora::placement::Params();
+    p.placement = loomora::placement::kMesh;
+    p.mesh_method = loomora::placement::kAdaptiveGrid;
+    p.grid_spacing_mm = 2.0;
+    p.min_distance_mm = 2.0;
+    p.count = 50;
+    const std::size_t sides = 64;
+    for (std::size_t i = 0; i < sides; ++i) {
+        const double angle = 2.0 * 3.14159265358979323846 * static_cast<double>(i) / static_cast<double>(sides);
+        p.zone.push_back(std::make_pair(100.0 * std::cos(angle), 100.0 * std::sin(angle)));
+    }
+    const loomora::placement::Result result = loomora::placement::place(p, g, nullptr, nullptr);
+    REQUIRE_FALSE(result.cancelled);
+    // The count is the cap: the nails are those of the zone, about the requested number, and the spacing grew.
+    CHECK(result.nails.size() >= 30);
+    CHECK(result.nails.size() <= 50);
+    CHECK(result.report.spacing_um > 2000);
+    CHECK(result.report.reason == loomora::placement::kNone);
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        const double x = static_cast<double>(result.nails[i].x_um) / 1000.0;
+        const double y = static_cast<double>(result.nails[i].y_um) / 1000.0;
+        CHECK(x * x + y * y <= 100.0 * 100.0 + 1e-3);
+    }
 }

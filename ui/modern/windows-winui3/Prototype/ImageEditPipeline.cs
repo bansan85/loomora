@@ -144,6 +144,13 @@ internal static class ImageEditPipeline
             if (picture.Width > PlacementMaxSide || picture.Height > PlacementMaxSide)
                 picture = await Pictures.MakeThumbnailAsync(picture, PlacementMaxSide);
             RgbaImage luma = await ImageOperations.AdjustAsync(picture, 0, 0, 1, 0, 0, ImageOperations.Grayscale);
+            // A target with no opaque pixel has nothing to place from (the crop lies off the picture): no luminance, so the
+            // backend refuses the run with the reason "image" instead of placing no nail in silence.
+            bool opaque = false;
+            for (int i = 0; i < luma.Width * luma.Height; i++)
+                opaque |= luma.Pixels[4 * i + 3] != 0;
+            if (!opaque)
+                return null;
             byte[] gray = new byte[luma.Width * luma.Height];
             // The part of the frame that is not on the picture is transparent: it has no ink, so it is white, which gives no nail.
             for (int i = 0; i < gray.Length; i++)
