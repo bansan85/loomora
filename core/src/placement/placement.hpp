@@ -144,7 +144,7 @@ struct Report {
     Reason reason;
     bool has_spacing;        // mesh only
     std::int64_t spacing_um; // effective spacing, micrometres, when has_spacing
-    Targets zones;           // the zones selected (compute_nails.targets)
+    Targets zones;           // the zones of the placement (zones_of, research R6; no stored targets member)
     std::uint32_t placed_outer;
     std::uint32_t placed_exclusions;
     std::uint32_t placed_interior;
