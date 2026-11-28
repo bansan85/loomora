@@ -4,8 +4,8 @@ Universal String Art software (the art of stretched string).
 
 | | |
 |---|---|
-| Version | V6.8 — image import with a minimal edit, editing window for each job (§4), inputs and computation separated in the interface (§12); V6.7 — augmented-reality nail placement (§8.4, Annex B); V6.6 — `.loomora` format rewritten from spec 002 (Annex B); V6.5 was the update after the phase 0 probe (changes and sources in Annex B); V6.4 was the consolidation of versions V1 to V5 (Gemini export "String Art Requirements Document") + the decisions of §16.1; native interface per platform, themes, non-flat supports (3D, meshes) |
-| Date | 2026-11-21 (V6.7: 2026-11-20; V6.6: 2026-11-17; V6.5: 2026-11-15; V6.4: 2026-11-11) |
+| Version | V6.9 — Composition tab, WinUI 3 only (§2.3, §9.1, §12, spec 007); V6.8 — image import with a minimal edit, editing window for each job (§4), inputs and computation separated in the interface (§12); V6.7 — augmented-reality nail placement (§8.4, Annex B); V6.6 — `.loomora` format rewritten from spec 002 (Annex B); V6.5 was the update after the phase 0 probe (changes and sources in Annex B); V6.4 was the consolidation of versions V1 to V5 (Gemini export "String Art Requirements Document") + the decisions of §16.1; native interface per platform, themes, non-flat supports (3D, meshes) |
+| Date | 2026-11-28 (V6.8: 2026-11-21; V6.7: 2026-11-20; V6.6: 2026-11-17; V6.5: 2026-11-15; V6.4: 2026-11-11) |
 | Status | Draft to be validated; the phase 0 probe settled only the points listed in Annex B, **every other technical choice stays provisional until the phase 0 PoC (§15.1)**; points still open in §16.2 |
 | Convention | **[P0]** essential · **[P1]** major · **[P2]** optional / V2 of the product. Unmarked: P1. |
 
@@ -166,6 +166,17 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Android (Legacy and Modern) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
 | Windows MAUI (Modern) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
 | Web (PWA) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 7 (PWA / WebAssembly delivery) |
+
+**Composition tab postponed on the other UIs** (spec 007, FR-036, owner decision of 2026-11-27): the Composition tab of the Computation group (§12) and the composition input of Compute nails and Compute path (§9.1) are delivered on the Windows Modern UI (WinUI 3) only. Until a UI is specified, it keeps its current behaviour, and the phase is the one in which its UI is delivered (§15).
+
+| Platform (UI) | Postponed feature | Reason | Phase |
+|---|---|---|---|
+| Windows legacy (Win32, Windows 2000 and later) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 7 (Win32 Legacy UI) |
+| Linux (Legacy, Xlib; Modern, GTK) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
+| macOS, iOS and iPadOS (Apple) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
+| Android (Legacy and Modern) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
+| Windows MAUI (Modern) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
+| Web (PWA) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 7 (PWA / WebAssembly delivery) |
 
 ### 2.4 Compute engines: CPU and GPU **[P0]**
 Two interchangeable implementations behind a single interface, with automatic selection at startup according to the detected capabilities (the user can force an engine).
@@ -653,6 +664,13 @@ The step list of the machine JSON (§8.3) can be reconstructed losslessly from t
 
 **`compute.json`: the compute parameters** (ADR 0029, which replaces the extension entry `x-loomora/jobs.json` of ADR 0025). The parameters that the Compute pages, the per-image adjustments and the layouts need even when no result exists are kept in this official entry, at the root of the archive, in the `full` and `light` profiles, so the format version does not change. Its members, closed lists and ranges are those of ADR 0025, 0026, 0028 and 0033, and its official schema is `docs/implementation/specs/002-loomora-file-format/contracts/schemas/compute.schema.json` (contract §4.7); they are not repeated here. Every top-level member but `version` is optional. When `compute_nails` is present, its `count` and `seed` are required (ADR 0033), and its `image` is required for the `edge`, `density` and `mesh` placements and optional for `outline`. Each entry of the `layouts` member has a `min_distance_mm` greater than 0 and at most 1000. A value out of range, a token outside its list or a missing required member is refused with `LOOMORA_ERR_INVALID_ITEM`, and the message names the field. An identifier that names no item is pruned with a warning, never an error. Changing the entry removes no result: it is not an input of a stored result.
 
+**Compositions in `compute.json`** (ADR 0035, accepted by the owner; spec 007). Three additive members, all optional, are added to the entry. The format version stays 1 and the manifest does not change, so a file with compositions opens without error in a reader that does not know them, and keeps them when that reader rewrites it (the minor version rule above).
+- `compositions`: an object keyed by the decimal identifier of the composition, as `layouts` and `images` are. A composition names one support (`frame`), one nail layout of that support (`layout`) and one image (`image`), and holds its name, its position `offset` (`x` and `y` in millimetres from the centre of the support, default 0 and 0), its image geometry (rotation, mirror, zoom, pan and crop as fractions of the picture, fit and centring) and its image adjustments. Its identifier is never reused in the project.
+- `next_composition_id`: the next identifier, a 64-bit counter that never decreases; required when `compositions` is present.
+- `composition` (an identifier, optional) in `compute_nails` and in `compute_path`: when present, their `frame`, `layout` and `image` are taken from that composition.
+
+A composition whose support, layout or image is missing is kept, not pruned: validation gives the warning `jobs.composition_incomplete`, naming the missing item, and the composition cannot be computed. A result computed from a composition records a snapshot `composition` in `result.json` (identifier, offset, geometry and adjustments as they were at the computation), so that a later edit of the composition never changes it.
+
 **No weaving progress in the file.** There is no `progress.json` and no field for the position, the string consumed or the bookmarks. The application keeps them (§10.2), keyed by `project_id` and the result identifier. Opening a project in use mode never changes a byte of it, nor its modification time.
 
 **Export profiles and result subsets**
@@ -760,6 +778,8 @@ The application must be translatable into **any language**.
 ```
 
 The inputs (images, supports, nail layouts, spools) are data only: they are entered once and reused by any number of jobs. The computation (job) combines them and generates the string path; a nail layout is always used with the support it belongs to.
+
+In the Computation group, the **Composition** tab (spec 007, WinUI 3 UI only) is placed between Network (§9.2) and Compute nails. It combines one support, one nail layout placed on it (centred by default, positioned in millimetres on the support), one image with its geometry and its adjustments, and saves the choice as a named composition, a reusable item of the project (§9.1). Compute nails and Compute path each take one composition as their input: Compute nails in place of its own image, support and nail layout selectors, and Compute path in place of its own image, support and nail layout selectors and of the Edit image for this job button, with a summary of the selected composition. A result records the composition it was computed with, so that editing a composition never changes an existing result.
 
 Main editing screen ("split screen"):
 - **Left**: source image and processed target image.
@@ -1006,6 +1026,7 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 
 | Date | Version | Change | Source |
 |---|---|---|---|
+| 2026-11-28 | V6.9 | Composition tab in the Computation group, between Network and Compute nails, WinUI 3 UI only: §2.3 postponed table for the other UIs (FR-036); §12 tab and composition input of Compute nails and Compute path; §9.1 compositions in `compute.json` (`compositions`, `next_composition_id`, `composition` member), snapshot in `result.json`, additive, no format version change | Spec 007 (`specs/007-job-composition/spec.md`, FR-003 to FR-036); ADR 0035 (accepted 2026-11-27) |
 | 2026-11-21 | V6.8 | Image handling split in two: §4.1 import (the images page only imports; a dedicated window gives a minimal edit before the definitive import: rotation, mirror, zoom, crop); §4.2 editing for a job (same tools plus fit to the support, centring and adjustments, kept with the job, never changing the imported image); §12 flow: inputs (images, supports, nail layouts, spools) separated from the computation (job) | Owner request 2026-11-21 (WinUI prototype, pages Images and Computation) |
 | 2026-11-15 | V6.5 | Backend language: Rust, Cargo, `cbindgen` and UniFFI abandoned, one C++11 backend behind a handwritten C API; reading note, §2.1 column "Backend toolchain", §2.1.1 first sentence and 32-bit constraint, §2.2, §2.2.1, §14, §15.1.4 reading | Spec Clarifications 2026-11-12 (second session); ADR 0001, ADR 0011; spike S6 |
 | 2026-11-15 | V6.5 | Windows legacy: Windows XP SP3 and MFC replaced by Windows 2000 (validated build 2195, no service pack) and plain Win32 built with MinGW-w64; XP by inference; end-of-life warning; §2.1, §2.1.2, §2.2.1, §3.6.9, §14, §15 phase 7, §15.1.5, §16.1 no. 1, 8 and 14 | Spec Clarifications 2026-11-12 (third session) and 2026-11-15; ADR 0009, ADR 0012; verdict `windows-2000-x86-legacy`; spike S1; report section 2 |
