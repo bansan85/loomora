@@ -112,11 +112,6 @@ internal sealed class LayoutStore
 
     private readonly ProjectSession session;
 
-    // The nails of the layouts this session changed or added: the reader still shows the saved file, so these are
-    // the current state until a save replaces the reader (the generation changes then).
-    private readonly Dictionary<uint, NailSet> staged = new Dictionary<uint, NailSet>();
-    private int stagedGeneration = -1;
-
     internal LayoutStore(ProjectSession session)
     {
         this.session = session;
@@ -251,12 +246,12 @@ internal sealed class LayoutStore
     }
 
     // The nails of a layout as a private copy to edit, or null when they cannot be read. A layout this session
-    // changed comes from the staged copy; any other from the reader, in ranges, on a worker thread.
+    // changed comes from the session's staged copy; any other from the reader, in ranges, on a worker thread.
     internal async Task<NailSet?> OpenNailsAsync(uint layout)
     {
-        CheckGeneration();
-        if (staged.TryGetValue(layout, out NailSet? known))
-            return known.Clone();
+        NailSet? known = session.StagedNails(layout);
+        if (known != null)
+            return known;
         nint reader = session.ReaderHandle;
         if (reader == 0)
             return null;
@@ -276,7 +271,6 @@ internal sealed class LayoutStore
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return ensured;
-        CheckGeneration();
         // The nails against the zone and the maximum of the layout, by the backend, before anything is staged. The maximum is
         // the number a computation places and what the table may grow to: lowering it below the nails a layout already holds
         // is allowed (the next computation replaces them), adding nails beyond it is not.
@@ -329,7 +323,7 @@ internal sealed class LayoutStore
             return WithUnchanged(stored, "The layout was not added.");
         }
         nails.MarkCommitted();
-        Stage(id, nails);
+        session.StageNails(id, nails);
         LastAddedId = id;
         return SessionResult.Ok();
     }
@@ -405,7 +399,7 @@ internal sealed class LayoutStore
                 failure = stored;
         }
         nails.MarkCommitted();
-        Stage(existing.Id, nails);
+        session.StageNails(existing.Id, nails);
         return failure == null ? SessionResult.Ok() : WithUnchanged(failure, NailsKept);
     }
 
@@ -416,7 +410,7 @@ internal sealed class LayoutStore
             (handle, confirm) => Native.EditorRemoveItem(handle, Native.KindLayout, layout.Id, confirm),
             Native.KindLayout, layout.Id, DependentsChange.Remove, "Removing the layout \"" + layout.Name + "\"");
         if (removed.Succeeded)
-            DropStaged(layout.Id);
+            session.DropStagedNails(layout.Id);
         return removed;
     }
 
@@ -457,32 +451,6 @@ internal sealed class LayoutStore
 
     // ---- internals ----
 
-    private void CheckGeneration()
-    {
-        if (stagedGeneration == session.HandleGeneration)
-            return;
-        DropAllStaged();
-        stagedGeneration = session.HandleGeneration;
-    }
-
-    private void Stage(uint layout, NailSet nails)
-    {
-        DropStaged(layout);
-        staged[layout] = nails.Clone();
-    }
-
-    private void DropStaged(uint layout)
-    {
-        if (staged.Remove(layout, out NailSet? old))
-            old.Dispose();
-    }
-
-    private void DropAllStaged()
-    {
-        foreach (NailSet set in staged.Values)
-            set.Dispose();
-        staged.Clear();
-    }
 
     // The labels that changed, in one editor call (a label never has dependents).
     private async Task<SessionResult?> SetLabelsAsync(uint layout, List<(uint Id, string Label)> changes)
