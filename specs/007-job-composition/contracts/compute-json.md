@@ -7,7 +7,7 @@
 | Member | Type | Meaning |
 |---|---|---|
 | `compositions` | object, keys decimal ids | The compositions of the project (data-model.md). |
-| `next_composition_id` | integer, 1 to 2^64−1 | The next identifier; never decreases. Required when `compositions` is present. |
+| `next_composition_id` | integer, 1 to 4294967296 (2^32) | The next identifier; never decreases. 32 and 64-bit compatible, the highest value usable on 32-bit platforms, as ADR 0030 next_id. Required when `compositions` is present. |
 
 ## Example (one composition, complete)
 
