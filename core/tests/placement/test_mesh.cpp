@@ -5,6 +5,7 @@
 // that asks to stop ends the grid. The count cap and the minimum distance are tested with the wiring (T064).
 #include <catch2/catch.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -310,4 +311,36 @@ TEST_CASE("a mesh inside a zone keeps to the zone and grows its spacing to fit t
         const double y = static_cast<double>(result.nails[i].y_um) / 1000.0;
         CHECK(x * x + y * y <= 100.0 * 100.0 + 1e-3);
     }
+}
+
+TEST_CASE("the mesh keeps the nodes on the outer and the exclusion contours, with their kinds (FR-012)",
+          "[placement][mesh]") {
+    // The support is a 100 mm square (outline at +-50 mm) and the exclusion a 60 mm square (+-30 mm). With a 10 mm
+    // lattice from the frame corner, nodes lie on both contours: they are kept, as boundary and exclusion_boundary
+    // nails. Nodes strictly inside the exclusion are dropped, the others are interior.
+    Geometry geometry = frame(100.0, 100.0, 0.0);
+    geometry.exclusions.push_back(square(-30.0, -30.0, 30.0, 30.0));
+    const Outcome out = run_grid(geometry, picture(100, 100, 0), kSpacing);
+    std::size_t on_outer = 0;
+    std::size_t on_exclusion = 0;
+    for (std::size_t i = 0; i < out.nails.size(); ++i) {
+        const PlacedNail &nail = out.nails[i];
+        const double x = static_cast<double>(nail.x_um) / 1000.0;
+        const double y = static_cast<double>(nail.y_um) / 1000.0;
+        INFO("nail " << i << " at " << x << ", " << y);
+        const bool outer = std::fabs(std::fabs(x) - 50.0) < 1e-3 || std::fabs(std::fabs(y) - 50.0) < 1e-3;
+        const bool excl = !outer && std::fabs(std::max(std::fabs(x), std::fabs(y)) - 30.0) < 1e-3;
+        if (outer) {
+            REQUIRE(nail.kind == loomora::placement::kKindBoundary);
+            ++on_outer;
+        } else if (excl) {
+            REQUIRE(nail.kind == loomora::placement::kKindExclusionBoundary);
+            ++on_exclusion;
+        } else {
+            REQUIRE(nail.kind == loomora::placement::kKindInterior);
+            REQUIRE_FALSE(std::fabs(x) < 30.0 && std::fabs(y) < 30.0);
+        }
+    }
+    CHECK(on_outer > 0u);
+    CHECK(on_exclusion > 0u);
 }

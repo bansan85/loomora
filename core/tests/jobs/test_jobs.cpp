@@ -373,7 +373,7 @@ std::string utf8_e(std::size_t n) {
 const char kEdge[] = ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150}";
 const char kDensity[] = ",\"density\":{\"method\":\"blue_noise\",\"percent\":40}";
 const char kMesh[] = ",\"mesh\":{\"method\":\"adaptive_grid\",\"grid_spacing_mm\":10}";
-// The members of ADR 0028 as the page writes them for the placement edge and the algorithm greedy (the defaults).
+// A targets member of a file written before spec 008: it is no longer written and is ignored when read.
 const char kTargets[] = ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false}";
 const char kComputedName[] = ",\"computed_name\":\"Computed nails\"";
 const char kSeedCompare[] = ",\"seed\":42,\"compare_strategies\":false";
@@ -396,7 +396,7 @@ struct Doc {
                "\":{\"adjustments\":{\"brightness\":10,\"contrast\":-5,\"gamma\":1.5,\"blur\":2,\"threshold\":128,"
                "\"grayscale\":true,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"photograph\","
                "\"mode\":\"gray\"}}},\"compute_nails\":{\"frame\":" + frame() + ",\"layout\":" + layout() +
-               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + kCountSeed + kTargets + kComputedName +
+               ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + kCountSeed + kComputedName +
                "},\"compute_path\":{\"mode\":\"photo\","
                "\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"max_length_m\":500,"
                "\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,\"transparency\":0.2,"
@@ -844,27 +844,50 @@ const char kMetaheuristic[] = "\"metaheuristic\":{\"variant\":\"genetic_algorith
 
 } // namespace
 
-TEST_CASE("jobs_validate: targets is a closed object of three booleans", "[jobs]") {
+TEST_CASE("jobs_validate: a targets member opens, is ignored and is not written back (FR-013)", "[jobs]") {
     Doc d;
-    d.accept(d.with("\"outer\":true", "\"outer\":false"));
-    d.accept(d.with("\"exclusions\":false", "\"exclusions\":true"));
-    d.refuse(d.with("\"outer\":true", "\"outer\":1"), "compute_nails.targets.outer");
-    d.refuse(d.with("\"exclusions\":false", "\"exclusions\":\"false\""), "compute_nails.targets.exclusions");
-    d.refuse(d.with("\"interior\":false", "\"interior\":null"), "compute_nails.targets.interior");
-    d.refuse(d.with(kTargets, ",\"targets\":{\"outer\":true,\"exclusions\":false}"), "compute_nails.targets.interior");
-    d.refuse(d.with(kTargets, ",\"targets\":{\"outer\":true,\"exclusions\":false,\"interior\":false,\"edge\":true}"),
-             "compute_nails.targets.edge");
-    d.refuse(d.with(kTargets, ",\"targets\":[true,false,false]"), "compute_nails.targets");
+    // A file written before spec 008 holds targets: the document opens whatever the value, and the member is dropped.
+    const Validated v = validate(d.e, d.with(kCountSeed, std::string(kCountSeed) + kTargets));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json.find("\"targets\"") == std::string::npos);
+    CHECK(v.json == d.valid());
+    d.accept(d.with(kCountSeed, std::string(kCountSeed) + ",\"targets\":[1]"));
+    d.accept(d.with(kCountSeed, std::string(kCountSeed) + ",\"targets\":{\"outer\":1}"));
 }
 
-TEST_CASE("jobs_validate: targets.interior is true only for the placement density or mesh", "[jobs]") {
+TEST_CASE("jobs_validate: complete_compute_nails adds no targets member (FR-013)", "[jobs]") {
     Doc d;
-    const std::string interior = "\"interior\":true";
-    d.refuse(d.with("\"interior\":false", interior), "compute_nails.targets.interior"); // edge
-    d.refuse(replaced(d.placed("outline", ""), "\"interior\":false", interior), "compute_nails.targets.interior");
-    d.accept(replaced(d.placed("density", kDensity), "\"interior\":false", interior));
-    d.accept(replaced(d.placed("mesh", kMesh), "\"interior\":false", interior));
-    d.accept(d.placed("outline", "")); // interior false, as the page keeps it
+    // compute_nails without computed_name: the page's default is added, and no targets member with it.
+    const Validated v = validate(d.e, d.with(kComputedName, ""));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json.find("\"computed_name\":\"Computed nails\"") != std::string::npos);
+    CHECK(v.json.find("\"targets\"") == std::string::npos);
+}
+
+TEST_CASE("jobs_validate: edge.black_white_threshold is read and written back, from 0 to 255 (FR-010)", "[jobs]") {
+    Doc d;
+    const std::string edge_200 =
+        ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,\"black_white_threshold\":200}";
+    const Validated v = validate(d.e, d.placed("edge", edge_200));
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.json.find("\"black_white_threshold\":200") != std::string::npos);
+    d.accept(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
+                              "\"black_white_threshold\":0}"));
+    d.accept(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
+                              "\"black_white_threshold\":255}"));
+    d.refuse(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
+                              "\"black_white_threshold\":256}"),
+             "compute_nails.edge.black_white_threshold");
+    d.refuse(d.placed("edge", ",\"edge\":{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,"
+                              "\"black_white_threshold\":-1}"),
+             "compute_nails.edge.black_white_threshold");
+    // An absent member is not added: the placement then uses the automatic threshold of the picture.
+    const Validated absent = validate(d.e, d.valid());
+    REQUIRE(absent.status >= 0);
+    CHECK(absent.json.find("black_white_threshold") == std::string::npos);
 }
 
 TEST_CASE("jobs_validate: computed_name is 1 to 256 bytes of UTF-8", "[jobs]") {
@@ -1119,7 +1142,7 @@ TEST_CASE("jobs_validate: an entry saved before ADR 0028 is read with the defaul
     Doc d;
     // compute_nails without targets and computed_name, compute_path without seed and compare_strategies: the
     // defaults are written at the end of each object, in this order, so the normalised text is the complete one.
-    const std::string old = replaced(replaced(d.valid(), kTargets, ""), kComputedName, "");
+    const std::string old = replaced(d.valid(), kComputedName, "");
     const Validated v = validate(d.e, replaced(old, kSeedCompare, ""));
     REQUIRE(v.status >= 0);
     CHECK(v.errors == 0);
