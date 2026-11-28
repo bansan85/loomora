@@ -53,7 +53,7 @@ Unchanged. `images.<id>.adjustments` keeps the picture type (`type`, `mode`) and
 ## Validation rules (backend)
 
 1. Every id is a decimal string without leading zero, at most 10 digits (same as the other maps).
-2. `next_composition_id` is greater than every id in `compositions`; it never decreases on save.
+2. `next_composition_id` is greater than every id in `compositions`; it never decreases on save. It is at most 4294967296 (2^32): 32 and 64-bit compatible, the highest value usable on 32-bit platforms, as ADR 0030 next_id.
 3. Unknown members of a composition are kept on rewrite; the closed objects (the geometry, the adjustments, the offset) refuse unknown members, as the other closed objects do.
 4. Any number not finite, or out of range, is refused with `LOOMORA_ERR_INVALID_ITEM`, and the message starts with the field name (for example `compositions.3.offset.x`).
 5. A reference to a missing item keeps the composition and adds a warning (code `jobs.composition_incomplete`); no pruning (D4).

@@ -98,6 +98,10 @@ internal sealed class Recents
         }
     }
 
+    // Raises Changed without changing the list: the rows read their thumbnail files when they are rebuilt, so this
+    // tells them that a thumbnail file was written (a save, or a composition saved).
+    public void NotifyRowsChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
     // Writes the list into settings.json. The settings members of the file are kept as they are.
     public void Save()
     {

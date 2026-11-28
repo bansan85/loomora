@@ -413,6 +413,9 @@ internal static class JobsEntry
             ulong after = Unsigned(root, "next_composition_id") ?? 1;
             root["next_composition_id"] = JsonValue.Create(Math.Max(after, (ulong)id + 1));
         });
+        // The recent list shows the thumbnail of the project: it is brought up to date with the composition saved.
+        if (result.Succeeded)
+            session.RefreshRecentThumbnail();
         return (result, problem, result.Succeeded ? (uint?)id : null);
     }
 

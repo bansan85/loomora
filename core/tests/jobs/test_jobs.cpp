@@ -1367,6 +1367,17 @@ TEST_CASE("compositions: next_composition_id is greater than every id and never 
     CHECK(s.text(kCompute).find("\"next_composition_id\":2") == std::string::npos);
 }
 
+TEST_CASE("compositions: next_composition_id is at most 2^32", "[jobs][composition]") {
+    // The counter is compatible with 32-bit and 64-bit platforms: 4294967296 (2^32), the highest value usable on
+    // 32-bit platforms, is accepted; above it the member is refused (research.md D2, as ADR 0030 next_id).
+    CompDoc d;
+    const std::string c = d.one();
+    d.accept(CompDoc::doc("\"1\":" + c, "4294967296"));
+    d.accept(CompDoc::doc("\"4294967295\":" + c, "4294967296"));
+    d.refuse_at(CompDoc::doc("\"1\":" + c, "4294967297"), "next_composition_id");
+    d.refuse_at(CompDoc::doc("\"1\":" + c, "18446744073709551615"), "next_composition_id");
+}
+
 TEST_CASE("compositions: a name is 1 to 256 bytes of UTF-8 and unique in the project", "[jobs][composition]") {
     CompDoc d;
     const std::string c = d.one();
