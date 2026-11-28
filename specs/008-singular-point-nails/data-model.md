@@ -31,7 +31,7 @@
 ## compute_nails (stored, changed)
 
 - Removed: `targets` (its three required booleans).
-- Added inside `edge`: `black_white_threshold` (integer 0 to 255). Required for the singular-point placement, used only for Photographs, ignored for Solid shapes. Default: the Otsu value computed by the core (R10); editable in the UI.
+- Added inside `edge`: `black_white_threshold` (integer 0 to 255). Required when written: the singular-point placement always writes it; when absent (older file), the Otsu default of the picture is used. Used only for Photographs, ignored for Solid shapes. Default: the Otsu value computed by the core (R10); editable in the UI.
 - Unchanged: `placement`, `picture` (id), the other members of `edge`, `density`, `mesh`, `count`, `seed`, `computed_name`, `composition`.
 - See [contracts/compute-json.md](contracts/compute-json.md).
 
