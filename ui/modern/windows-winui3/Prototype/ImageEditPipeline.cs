@@ -145,8 +145,9 @@ internal static class ImageEditPipeline
                 picture = await Pictures.MakeThumbnailAsync(picture, PlacementMaxSide);
             RgbaImage luma = await ImageOperations.AdjustAsync(picture, 0, 0, 1, 0, 0, ImageOperations.Grayscale);
             byte[] gray = new byte[luma.Width * luma.Height];
+            // The part of the frame that is not on the picture is transparent: it has no ink, so it is white, which gives no nail.
             for (int i = 0; i < gray.Length; i++)
-                gray[i] = luma.Pixels[4 * i];
+                gray[i] = luma.Pixels[4 * i + 3] == 0 ? (byte)255 : luma.Pixels[4 * i];
             return new PlacementPicture(gray, luma.Width, luma.Height);
         }
         catch (PictureException)
