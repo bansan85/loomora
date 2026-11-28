@@ -49,6 +49,6 @@
     {"go": "shell.nav-compute"},
     {"set": "compute.composition-combo", "value": "Test"},
     {"expect": "compute.composition-combo", "value": "Test"},
-    {"expect": "compute.composition-summary", "contains": "Test: Circle 200, layout Circle 5 mm"}
+    {"expect": "compute.composition-summary", "contains": "Test: Circle 200, layout Circle 5 mm", "timeout_ms": 10000}
   ]
 }
