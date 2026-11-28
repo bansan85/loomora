@@ -2030,8 +2030,8 @@ def selftest():
     # compute_nails (ADR 0033): count and seed required, the picture required for edge, density and mesh only,
     # min_distance_mm greater than 0; the codes are the reader's (jobs.*), the rules are those of the compute schema
     nails = {"frame": 0, "layout": 0, "placement": "outline", "computed_name": "Nails", "count": 200,
-             "seed": "a3f19c07e5b2d468", "targets": {"outer": True, "exclusions": False, "interior": False}}
-    edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120}
+             "seed": "a3f19c07e5b2d468"}
+    edge = {"detector": "canny", "low_threshold": 40, "high_threshold": 120, "black_white_threshold": 100}
 
     def jobs(member):
         return {"version": 1, "compute_nails": member}
