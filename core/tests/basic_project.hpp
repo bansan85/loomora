@@ -156,13 +156,15 @@ inline int32_t add_frame_and_layout(loomora_editor *e, uint32_t *frame_id, uint3
     return loomora_editor_layout_set_label(e, *layout_id, 0, "first");
 }
 
-inline int32_t add_image(loomora_editor *e, uint32_t *image_id) {
-    const Bytes source = make_png(8, 8, 40);
-    const Bytes target = make_png(8, 8, 90);
+// The Portrait is `side` x `side` px: 8 for the core tests; loomora_refgen asks for a larger one (a composition
+// crops at least 16 px of its picture, so 8 x 8 px cannot take one).
+inline int32_t add_image(loomora_editor *e, uint32_t *image_id, std::uint32_t side = 8) {
+    const Bytes source = make_png(side, side, 40);
+    const Bytes target = make_png(side, side, 90);
     const Bytes thumb = make_png(4, 4, 10);
-    const char *json = "{\"name\":\"Portrait\",\"color_mode\":\"bw\",\"shape\":\"circle\",\"width_px\":8,"
-                       "\"height_px\":8}";
-    return loomora_editor_add_image(e, json, &source[0], source.size(), &target[0], target.size(), &thumb[0],
+    const std::string json = "{\"name\":\"Portrait\",\"color_mode\":\"bw\",\"shape\":\"circle\",\"width_px\":" +
+                             num(side) + ",\"height_px\":" + num(side) + "}";
+    return loomora_editor_add_image(e, json.c_str(), &source[0], source.size(), &target[0], target.size(), &thumb[0],
                                     thumb.size(), image_id);
 }
 
@@ -195,13 +197,14 @@ inline int32_t add_result(loomora_editor *e, uint32_t frame, uint32_t layout, ui
 }
 
 // The `basic` reference project.
-inline int32_t build_basic(loomora_editor **e) {
+inline int32_t build_basic(loomora_editor **e, std::uint32_t portrait_side = 8) {
     int32_t rc = create(e);
     if (rc != 0)
         return rc;
     uint32_t frame = 0, layout = 0, image = 0, result = 0;
     if ((rc = add_spools(*e, 3)) != 0 || (rc = add_frame_and_layout(*e, &frame, &layout)) != 0 ||
-        (rc = add_image(*e, &image)) != 0 || (rc = add_result(*e, frame, layout, image, 3, 1, kStepCount, &result)) != 0) {
+        (rc = add_image(*e, &image, portrait_side)) != 0 ||
+        (rc = add_result(*e, frame, layout, image, 3, 1, kStepCount, &result)) != 0) {
         loomora_editor_close(*e);
         *e = 0;
     }
@@ -209,13 +212,14 @@ inline int32_t build_basic(loomora_editor **e) {
 }
 
 // A result selecting 40 spools, steps using the indexes 31 to 39 (the escape path of sequence.bin).
-inline int32_t build_escape(loomora_editor **e) {
+inline int32_t build_escape(loomora_editor **e, std::uint32_t portrait_side = 8) {
     int32_t rc = create(e, "Forty spools");
     if (rc != 0)
         return rc;
     uint32_t frame = 0, layout = 0, image = 0, result = 0;
     if ((rc = add_spools(*e, 40)) != 0 || (rc = add_frame_and_layout(*e, &frame, &layout)) != 0 ||
-        (rc = add_image(*e, &image)) != 0 || (rc = add_result(*e, frame, layout, image, 40, 1, 400, &result)) != 0) {
+        (rc = add_image(*e, &image, portrait_side)) != 0 ||
+        (rc = add_result(*e, frame, layout, image, 40, 1, 400, &result)) != 0) {
         loomora_editor_close(*e);
         *e = 0;
     }

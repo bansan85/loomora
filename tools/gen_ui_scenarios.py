@@ -142,23 +142,27 @@ _MULTI_FRAMES = [("Square 50", False), ("Wide 60", False), ("Cube 100", True)]
 _MULTI_LAYOUTS = ["Circle 200", "Heart 190", "Ring 100", "Ring 50", "Top ring"]
 _MULTI_IMAGES = ["Portrait", "Landscape", "Color", "Square"]
 _MULTI_RESULTS = [("Heart", False), ("Circle", False), ("Ring", False), ("Cube", True), ("Circle again", False)]
+# The side in pixels of the Portrait of the references that have one (core/tests/refgen.cpp, kPortraitSide): a
+# composition crops at least 16 px of its picture. The other pictures of the references keep 8 x 8 px.
+REFGEN_SIZE = 64
+_PORTRAIT = "%d \u00d7 %d px" % (REFGEN_SIZE, REFGEN_SIZE)
 _SIZE = "8 \u00d7 8 px"
 _THREAD = ", 0.3 mm, 200 m"
 _RGB = ["#000000" + _THREAD, "#ff0000" + _THREAD, "#0000ff" + _THREAD]
-_MULTI_DETAILS = dict(layout_details=["", "", "", "", "3D, planned"], image_details=[_SIZE] * 4,
+_MULTI_DETAILS = dict(layout_details=["", "", "", "", "3D, planned"], image_details=[_PORTRAIT] + [_SIZE] * 3,
                       spool_details=[c + _THREAD for c in ("#000000", "#ff0000", "#0000ff", "#00aa00", "#ffaa00", "#808080")],
                       result_facts=["400 steps, 2 spools", "600 steps, 3 spools", "300 steps, 2 spools",
                                     "240 steps, 2 spools", "500 steps, 4 spools"])
 REFGEN = {
     "basic": dict(title="Living room", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                   images=["Portrait"], spools=["Spool 1", "Spool 2", "Spool 3"],
-                  results=[("Portrait on circle", False)], layout_details=[""], image_details=[_SIZE],
+                  results=[("Portrait on circle", False)], layout_details=[""], image_details=[_PORTRAIT],
                   spool_details=_RGB, result_facts=["5000 steps, 3 spools"]),
     "empty": dict(title="", editable=True, frames=[], layouts=[], images=[], spools=[], results=[],
                   layout_details=[], image_details=[], spool_details=[], result_facts=[]),
     "escape40": dict(title="Forty spools", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                      images=["Portrait"], spools=["Spool %d" % i for i in range(1, 41)],
-                     results=[("Portrait on circle", False)], layout_details=[""], image_details=[_SIZE],
+                     results=[("Portrait on circle", False)], layout_details=[""], image_details=[_PORTRAIT],
                      spool_details=[_RGB[i % 3] for i in range(40)], result_facts=["400 steps, 40 spools"]),
     "multi": dict(title="Several items", editable=True, frames=_MULTI_FRAMES, layouts=_MULTI_LAYOUTS,
                   images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS, **_MULTI_DETAILS),
