@@ -20,8 +20,9 @@ Usage:
                          see long_result_bytes), and large/ and usual/ (the performance projects of
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
                          (circle-outline.loomora, see circle_outline_bytes), and with --path-fixture, the
-                         path-reference.loomora of spec 006 (the outputs of the host program loomora_path_fixture,
-                         which also writes path-reference-small.loomora: not used by a scenario)
+                         path-reference.loomora of spec 006, with the composition Test (the outputs of the host
+                         program loomora_path_fixture, which also writes path-reference-small.loomora: not used by a
+                         scenario)
   python tools/gen_ui_scenarios.py --refgen-dir DIR      check the expected content built into this tool
                                                          against the real outputs of loomora_refgen in DIR
   python tools/gen_ui_scenarios.py --check-image-fields FILE --images JSON

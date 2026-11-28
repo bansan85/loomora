@@ -1,5 +1,5 @@
 // loomora_path_fixture (T045): writes the two reference projects of spec 006 into a directory:
-//   <dir>/path-reference.loomora        250 nails (the reference layout, SC-001 and SC-003)
+//   <dir>/path-reference.loomora        250 nails (the reference layout, SC-001 and SC-003), composition "Test"
 //   <dir>/path-reference-small.loomora  24 nails (the small variant)
 // Both are built by reference_project.hpp through the public C API and checked by tools/check_loomora.py.
 // Not registered in CMake: built by hand against the loomora static library (see the report of T045).
@@ -13,10 +13,10 @@
 
 namespace {
 
-int write_project(const std::string &path, std::uint32_t nail_count, const char *title) {
+int write_project(const std::string &path, std::uint32_t nail_count, const char *title, bool with_composition) {
     loomora_editor *editor = nullptr;
     path_reference::Ids ids = path_reference::Ids();
-    int32_t rc = path_reference::build_reference_project(&editor, nail_count, &ids, title);
+    int32_t rc = path_reference::build_reference_project(&editor, nail_count, &ids, title, with_composition);
     if (rc != 0) {
         std::fprintf(stderr, "%s: building the project failed (code %ld)\n", path.c_str(), static_cast<long>(rc));
         return 1;
@@ -42,10 +42,10 @@ int main(int argc, char **argv) {
         return 2;
     }
     const std::string dir = argv[1];
-    if (write_project(dir + "/path-reference.loomora", path_reference::kReferenceNailCount, "Path reference") != 0)
+    if (write_project(dir + "/path-reference.loomora", path_reference::kReferenceNailCount, "Path reference", true) != 0)
         return 1;
     if (write_project(dir + "/path-reference-small.loomora", path_reference::kSmallNailCount,
-                      "Path reference (small)") != 0)
+                      "Path reference (small)", false) != 0)
         return 1;
     return 0;
 }
