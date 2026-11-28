@@ -1,9 +1,10 @@
 // Nails at the singular points of the picture (spec 008, US1 to US4; research R2 to R10): the placement
 // "Along the singular points of the image" (kEdge) run through place(), the selection, the binarisation and the
 // Otsu default of singular.hpp, the default threshold of loomora_placement.h, and the adjusted luminance of
-// loomora_image.h. The fixtures are built in code (no image file). The picture type is derived from the
-// luminance raster: a picture with at least 95 % of its pixels black (<= 32) or white (>= 223) is Solid shapes;
-// the Solid fixtures use the pure values 0 and 255, the Photograph fixtures use grey levels (40, 100, 128, 200).
+// loomora_image.h. The fixtures are built in code (no image file). The picture type is not inferred from the
+// luminance raster: each fixture sets picture_type in its params (FR-002, stored with the picture). The Solid
+// fixtures use solid_shapes with the pure values 0 and 255; the Photograph fixtures use photograph with grey levels
+// (40, 100, 128, 200), and so does every grey picture, uniform ones included.
 //
 // Internal interface assumed by these tests (declared by the implementation, tasks T008 to T010, T014, T017c):
 //   core/src/placement/singular.hpp:
@@ -194,15 +195,17 @@ Geometry geometry_of(const Raster &raster, double layout_mm) {
     return g;
 }
 
-// Parameters of the singular-point placement: all three zones (the zones of kEdge), the Sobel detector, which
-// the Solid shapes do not use, and the Otsu threshold of the fill outline (no threshold member).
-Params singular_params(std::uint32_t count, double min_distance_mm = 1.0) {
+// Parameters of the singular-point placement: all three zones (the zones of kEdge), the picture type given by the
+// caller (picture_type of params_json), the Sobel detector, which the Solid shapes do not use, and the Otsu threshold
+// of the fill outline (no threshold member).
+Params singular_params(std::uint32_t count, placement::PictureType picture_type, double min_distance_mm = 1.0) {
     Params p = Params();
     p.frame = 1;
     p.layout = 1;
     p.has_image = true;
     p.image = 1;
     p.placement = placement::kEdge;
+    p.picture_type = picture_type;
     p.targets.outer = true;
     p.targets.exclusions = true;
     p.targets.interior = true;
@@ -399,7 +402,7 @@ TEST_CASE("singular: the selection stops at the requested count", "[placement][s
 
 TEST_CASE("singular: a black square gets one nail on each corner and none on its sides", "[placement][singular]") {
     const Raster raster = raster_of(box(-6, -6, 6, 6), kSolidSide, 0, 255);
-    const Result result = run(singular_params(4), geometry_of(raster, kLayoutMm));
+    const Result result = run(singular_params(4, placement::kSolidShapes), geometry_of(raster, kLayoutMm));
     REQUIRE(result.nails.size() == 4u);
     const std::vector<Point> corners = square_points(6.0);
     for (std::size_t k = 0; k < corners.size(); ++k) {
@@ -411,7 +414,7 @@ TEST_CASE("singular: a black square gets one nail on each corner and none on its
 
 TEST_CASE("singular: a five-point star gets one nail on each tip", "[placement][singular]") {
     const Raster raster = raster_of(star(), kSolidSide, 0, 255);
-    const Result result = run(singular_params(5), geometry_of(raster, kLayoutMm));
+    const Result result = run(singular_params(5, placement::kSolidShapes), geometry_of(raster, kLayoutMm));
     REQUIRE(result.nails.size() == 5u);
     const std::vector<Point> tips = star_tips();
     for (std::size_t k = 0; k < tips.size(); ++k) {
@@ -424,7 +427,7 @@ TEST_CASE("singular: a five-point star gets one nail on each tip", "[placement][
 TEST_CASE("singular: a T shape gets one nail on each of its eight corners, the concave two included",
           "[placement][singular]") {
     const Raster raster = raster_of(t_shape(), kSolidSide, 0, 255);
-    const Result result = run(singular_params(8), geometry_of(raster, kLayoutMm));
+    const Result result = run(singular_params(8, placement::kSolidShapes), geometry_of(raster, kLayoutMm));
     REQUIRE(result.nails.size() == 8u);
     const std::vector<Point> corners = t_corners();
     for (std::size_t k = 0; k < corners.size(); ++k) {
@@ -438,7 +441,7 @@ TEST_CASE("singular: a black cloud with 40 nails is spread along the whole outli
           "[placement][singular]") {
     const Shape shape = cloud();
     const Raster raster = raster_of(shape, kSolidSide, 0, 255);
-    const Result result = run(singular_params(40, 1.0), geometry_of(raster, kLayoutMm));
+    const Result result = run(singular_params(40, placement::kSolidShapes, 1.0), geometry_of(raster, kLayoutMm));
     REQUIRE(result.nails.size() == 40u);
     CHECK(every_nail_near_outline(result, shape, 0.75));
     CHECK(min_distance_holds(result, 1.0));
@@ -450,7 +453,7 @@ TEST_CASE("singular: a black cloud with 40 nails is spread along the whole outli
 TEST_CASE("singular: a black cat gets a nail on each ear tip", "[placement][singular]") {
     const Shape shape = cat();
     const Raster raster = raster_of(shape, kSolidSide, 0, 255);
-    const Result result = run(singular_params(4), geometry_of(raster, kLayoutMm));
+    const Result result = run(singular_params(4, placement::kSolidShapes), geometry_of(raster, kLayoutMm));
     REQUIRE(result.nails.size() == 4u);
     const std::vector<Point> tips = cat_tips();
     for (std::size_t k = 0; k < tips.size(); ++k) {
@@ -462,14 +465,14 @@ TEST_CASE("singular: a black cat gets a nail on each ear tip", "[placement][sing
 
 TEST_CASE("singular: a uniform picture gives no nail and the reason no_singular", "[placement][singular]") {
     const Raster white = raster_of(box(-100, -100, 100, 100), kSolidSide, 255, 255);
-    const Result solid = run(singular_params(10), geometry_of(white, kLayoutMm));
+    const Result solid = run(singular_params(10, placement::kSolidShapes), geometry_of(white, kLayoutMm));
     CHECK(solid.nails.empty());
     CHECK(solid.report.placed == 0u);
     CHECK(solid.report.reason == placement::kNoSingular);
 
     // A grey Photograph with no shape outline gets none either.
     const Raster grey = raster_of(box(-100, -100, 100, 100), kPhotoSide, 128, 128);
-    const Result photo = run(singular_params(10), geometry_of(grey, kLayoutMm));
+    const Result photo = run(singular_params(10, placement::kPhotograph), geometry_of(grey, kLayoutMm));
     CHECK(photo.nails.empty());
     CHECK(photo.report.placed == 0u);
     CHECK(photo.report.reason == placement::kNoSingular);
@@ -531,7 +534,7 @@ TEST_CASE("singular: the black-and-white conversion splits at the threshold, and
 
 TEST_CASE("singular: a bright rectangle on a dark background gets nails on its corners only", "[placement][singular]") {
     const Raster raster = raster_of(box(-6, -6, 6, 6), kPhotoSide, 200, 40);
-    const Result result = run(singular_params(4), geometry_of(raster, kLayoutMm));
+    const Result result = run(singular_params(4, placement::kPhotograph), geometry_of(raster, kLayoutMm));
     REQUIRE(result.nails.size() == 4u);
     const std::vector<Point> corners = square_points(6.0);
     for (std::size_t k = 0; k < corners.size(); ++k) {
@@ -565,7 +568,7 @@ TEST_CASE("singular: a detailed area receives more nails than a flat area", "[pl
                 detailed.luma[static_cast<std::size_t>(row) * kPhotoSide + col] = checker(x, y) ? 200 : 60;
         }
     }
-    const Result result = run(singular_params(20), geometry_of(detailed, kLayoutMm));
+    const Result result = run(singular_params(20, placement::kPhotograph), geometry_of(detailed, kLayoutMm));
     std::size_t left = 0;
     std::size_t right = 0;
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
@@ -583,7 +586,7 @@ TEST_CASE("singular: a disc has no corner, and its nails are spread along the di
           "[placement][singular]") {
     const Shape shape = disc(0.0, 0.0, 8.0);
     const Raster raster = raster_of(shape, kPhotoSide, 200, 40);
-    const Result result = run(singular_params(40, 1.0), geometry_of(raster, kLayoutMm));
+    const Result result = run(singular_params(40, placement::kPhotograph, 1.0), geometry_of(raster, kLayoutMm));
     REQUIRE(result.nails.size() == 40u);
     CHECK(every_nail_near_outline(result, shape, 0.5));
     CHECK(min_distance_holds(result, 1.0));
@@ -615,8 +618,8 @@ TEST_CASE("singular: the luminance of a colour picture and of its grey twin give
         from_colour.luma.push_back(adjusted[4 * i]);
     REQUIRE(from_colour.luma == grey.luma);
 
-    const Result a = run(singular_params(4), geometry_of(grey, kLayoutMm));
-    const Result b = run(singular_params(4), geometry_of(from_colour, kLayoutMm));
+    const Result a = run(singular_params(4, placement::kPhotograph), geometry_of(grey, kLayoutMm));
+    const Result b = run(singular_params(4, placement::kPhotograph), geometry_of(from_colour, kLayoutMm));
     REQUIRE(a.nails.size() == b.nails.size());
     for (std::size_t i = 0; i < a.nails.size(); ++i) {
         CHECK(a.nails[i].x_um == b.nails[i].x_um);
@@ -632,7 +635,7 @@ TEST_CASE("singular: the nails beyond the singular points are spread along the w
     // The cloud has no sharp corner: all 40 nails come from the outline fill, spread by equal arc length.
     const Shape shape = cloud();
     const Raster raster = raster_of(shape, kSolidSide, 0, 255);
-    const Result result = run(singular_params(40, 1.0), geometry_of(raster, kLayoutMm));
+    const Result result = run(singular_params(40, placement::kSolidShapes, 1.0), geometry_of(raster, kLayoutMm));
     REQUIRE(result.nails.size() == 40u);
     CHECK(result.report.placed == 40u);
     CHECK(result.report.placed_singular + result.report.placed_outline == result.report.placed);
@@ -644,7 +647,7 @@ TEST_CASE("singular: a Photograph fill follows the cloud outline at the threshol
     // A grey cloud (200) on a dark background (40). The black-and-white threshold 128 gives the cloud outline.
     const Shape shape = cloud();
     const Raster raster = raster_of(shape, kPhotoSide, 200, 40);
-    Params params = singular_params(40, 1.0);
+    Params params = singular_params(40, placement::kPhotograph, 1.0);
     params.has_black_white_threshold = true;
     params.black_white_threshold = 128;
     const Result result = run(params, geometry_of(raster, kLayoutMm));
@@ -666,7 +669,7 @@ TEST_CASE("singular: a nail is a boundary, an exclusion boundary or interior by 
     const Shape scene = union_of(box(-3, -3, 3, 3), union_of(box(7, 7, 10, 10), box(-10, -10, -8, -8)));
     Geometry geometry = geometry_of(raster_of(scene, kSolidSide, 0, 255), kLayoutMm);
     geometry.exclusions.push_back(hole);
-    const Result result = run(singular_params(12), geometry);
+    const Result result = run(singular_params(12, placement::kSolidShapes), geometry);
     REQUIRE_FALSE(result.nails.empty());
     const double eps = 0.001;
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
@@ -698,7 +701,7 @@ TEST_CASE("singular: a shape crossing the layout contour gives nails only in the
     const Shape shape = box(2, -2, 10, 2);
     const Raster raster = raster_of(shape, kSolidSide, 0, 255);
     Geometry geometry = geometry_of(raster, 6.0);
-    const Result result = run(singular_params(6), geometry);
+    const Result result = run(singular_params(6, placement::kSolidShapes), geometry);
     REQUIRE_FALSE(result.nails.empty());
     for (std::size_t i = 0; i < result.nails.size(); ++i)
         CHECK(to_mm(result.nails[i].x_um) <= 6.0 + 0.01);
@@ -713,7 +716,7 @@ TEST_CASE("singular: no nail lies inside an exclusion zone that holds singular p
     const Shape scene = union_of(box(-3, -3, 3, 3), box(7, 7, 10, 10));
     Geometry geometry = geometry_of(raster_of(scene, kSolidSide, 0, 255), kLayoutMm);
     geometry.exclusions.push_back(hole);
-    const Result result = run(singular_params(8), geometry);
+    const Result result = run(singular_params(8, placement::kSolidShapes), geometry);
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         const double x = to_mm(result.nails[i].x_um);
         const double y = to_mm(result.nails[i].y_um);
@@ -727,7 +730,7 @@ TEST_CASE("singular: singular points outside the layout are not moved and give o
           "[placement][singular]") {
     // The layout is a square of half side 6 mm: the black square of 8 to 10 mm lies outside it entirely.
     const Raster outside = raster_of(box(8, 8, 10, 10), kSolidSide, 0, 255);
-    const Result none = run(singular_params(4), geometry_of(outside, 6.0));
+    const Result none = run(singular_params(4, placement::kSolidShapes), geometry_of(outside, 6.0));
     CHECK(none.nails.empty());
     CHECK(none.report.placed == 0u);
     CHECK(none.report.reason == placement::kOutsideZone);
@@ -735,7 +738,7 @@ TEST_CASE("singular: singular points outside the layout are not moved and give o
     // A square whose corner (2, 2) lies inside the layout: that corner keeps its place, nothing is moved onto
     // the contour, and every nail is inside the layout.
     const Raster partly = raster_of(box(2, 2, 10, 10), kSolidSide, 0, 255);
-    const Result some = run(singular_params(4), geometry_of(partly, 6.0));
+    const Result some = run(singular_params(4, placement::kSolidShapes), geometry_of(partly, 6.0));
     REQUIRE_FALSE(some.nails.empty());
     CHECK(has_nail_at(some, 2.0, 2.0, kCornerTol));
     for (std::size_t i = 0; i < some.nails.size(); ++i) {
@@ -751,7 +754,7 @@ TEST_CASE("singular: a nail on an exclusion contour is kept with the kind exclus
     const Shape scene = box(4, -1, 8, 1);
     Geometry geometry = geometry_of(raster_of(scene, kSolidSide, 0, 255), kLayoutMm);
     geometry.exclusions.push_back(hole);
-    const Result result = run(singular_params(4), geometry);
+    const Result result = run(singular_params(4, placement::kSolidShapes), geometry);
     std::size_t on_hole = 0;
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         const PlacedNail &nail = result.nails[i];
@@ -765,8 +768,8 @@ TEST_CASE("singular: a nail on an exclusion contour is kept with the kind exclus
 
 TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)", "[placement][singular]") {
     const Raster cloud_raster = raster_of(cloud(), kSolidSide, 0, 255);
-    const Result a = run(singular_params(40, 1.0), geometry_of(cloud_raster, kLayoutMm));
-    const Result b = run(singular_params(40, 1.0), geometry_of(cloud_raster, kLayoutMm));
+    const Result a = run(singular_params(40, placement::kSolidShapes, 1.0), geometry_of(cloud_raster, kLayoutMm));
+    const Result b = run(singular_params(40, placement::kSolidShapes, 1.0), geometry_of(cloud_raster, kLayoutMm));
     REQUIRE(a.nails.size() == b.nails.size());
     for (std::size_t i = 0; i < a.nails.size(); ++i) {
         CHECK(a.nails[i].kind == b.nails[i].kind);
@@ -776,8 +779,8 @@ TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)
     CHECK(a.report.placed == b.report.placed);
 
     const Raster photo = raster_of(box(-6, -6, 6, 6), kPhotoSide, 200, 40);
-    const Result p = run(singular_params(12), geometry_of(photo, kLayoutMm));
-    const Result q = run(singular_params(12), geometry_of(photo, kLayoutMm));
+    const Result p = run(singular_params(12, placement::kPhotograph), geometry_of(photo, kLayoutMm));
+    const Result q = run(singular_params(12, placement::kPhotograph), geometry_of(photo, kLayoutMm));
     REQUIRE(p.nails.size() == q.nails.size());
     for (std::size_t i = 0; i < p.nails.size(); ++i) {
         CHECK(p.nails[i].x_um == q.nails[i].x_um);
@@ -787,10 +790,10 @@ TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)
 
 TEST_CASE("singular: the threshold of a Solid shape is ignored (FR-011)", "[placement][singular]") {
     const Raster raster = raster_of(star(), kSolidSide, 0, 255);
-    Params with_threshold = singular_params(5);
+    Params with_threshold = singular_params(5, placement::kSolidShapes);
     with_threshold.has_black_white_threshold = true;
     with_threshold.black_white_threshold = 0;
-    Params other_threshold = singular_params(5);
+    Params other_threshold = singular_params(5, placement::kSolidShapes);
     other_threshold.has_black_white_threshold = true;
     other_threshold.black_white_threshold = 255;
     const Result a = run(with_threshold, geometry_of(raster, kLayoutMm));

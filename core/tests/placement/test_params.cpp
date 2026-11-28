@@ -20,7 +20,9 @@ using loomora::placement::Params;
 using loomora::placement::parse_params;
 using loomora::placement::kCanny;
 using loomora::placement::kDensity;
+using loomora::placement::kPhotograph;
 using loomora::placement::kSobel;
+using loomora::placement::kSolidShapes;
 
 namespace {
 
@@ -70,6 +72,7 @@ Members valid(const std::string &placement) {
         m["targets"] = targets(true, false, false);
     } else if (placement == "edge") {
         m["image"] = "3";
+        m["picture_type"] = "\"solid_shapes\"";
         m["targets"] = targets(true, false, false);
         m["edge"] = edge("canny", "50", "150");
     } else if (placement == "density") {
@@ -420,6 +423,33 @@ TEST_CASE("params: edge.black_white_threshold outside 0 to 255 is refused", "[pl
     refused(text_of(m), "edge.black_white_threshold");
     m["edge"] = edge_with_threshold("-1");
     refused(text_of(m), "edge.black_white_threshold");
+}
+
+TEST_CASE("params: picture_type is required for edge and is solid_shapes or photograph (spec 008, FR-002)",
+          "[placement][params]") {
+    Members m = valid("edge");
+    m.erase("picture_type");
+    refused(text_of(m), "picture_type");
+    m["picture_type"] = "\"tiger\"";
+    refused(text_of(m), "picture_type");
+    m["picture_type"] = "\"Photograph\"";
+    refused(text_of(m), "picture_type");
+    m["picture_type"] = "3";
+    refused(text_of(m), "picture_type");
+    m["picture_type"] = "\"solid_shapes\"";
+    CHECK(accepted(text_of(m)).picture_type == kSolidShapes);
+    m["picture_type"] = "\"photograph\"";
+    CHECK(accepted(text_of(m)).picture_type == kPhotograph);
+}
+
+TEST_CASE("params: picture_type is not needed by outline, density or mesh, and is checked when present",
+          "[placement][params]") {
+    accepted(text_of(valid("outline")));
+    accepted(text_of(valid("density")));
+    accepted(text_of(valid("mesh")));
+    Members density_typed = valid("density");
+    density_typed["picture_type"] = "\"tiger\"";
+    refused(text_of(density_typed), "picture_type");
 }
 
 TEST_CASE("params: density method and percent from 0 to 100 are required with density", "[placement][params]") {

@@ -194,6 +194,15 @@ Params parse_params(const char *json, std::size_t len) {
     // The zones follow the placement (FR-012). A targets member of the file is neither read nor refused (FR-013).
     p.targets = zones_of(p.placement);
 
+    // The picture type (spec 008, FR-002): solid_shapes or photograph. It is checked for every placement when present,
+    // and required for edge, the placement of the singular points (the picture of edge is required as well).
+    static const char *const kPictureTypes[] = {"solid_shapes", "photograph", nullptr};
+    if (const Value *picture_type = optional(doc, "picture_type")) {
+        p.picture_type = static_cast<PictureType>(token_in(*picture_type, "picture_type", kPictureTypes));
+    } else if (p.placement == kEdge) {
+        refuse("params.missing", "picture_type", "is required for edge");
+    }
+
     if (p.placement == kEdge) {
         const Value &edge_obj = required(doc, "", "edge");
         object_at(edge_obj, "edge");
