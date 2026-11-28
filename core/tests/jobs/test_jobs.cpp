@@ -1529,7 +1529,7 @@ TEST_CASE("compositions: zoom is from 50 to 200 percent", "[jobs][composition]")
     }
 }
 
-TEST_CASE("compositions: crop width and height are at least 16 px and inside the picture", "[jobs][composition]") {
+TEST_CASE("compositions: crop width and height are at least 16 px; the crop may lie outside the picture", "[jobs][composition]") {
     CompDoc d; // the picture is 64 x 64 px: 16 px is a quarter of it
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
     const std::string crop = "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}";
@@ -1544,11 +1544,13 @@ TEST_CASE("compositions: crop width and height are at least 16 px and inside the
                 field + ".width");
     d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.125}"),
                 field + ".height"); // 8 px
-    // Inside the picture: the right and the bottom edges, and the left and the top edges.
-    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0,\"width\":0.6,\"height\":0.5}"), field);
-    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0.8,\"width\":0.25,\"height\":0.25}"), field);
-    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":-0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}"), field);
-    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":-0.1,\"width\":0.8,\"height\":0.8}"), field);
+    // Outside the picture: the right, the bottom, the left and the top edges. The frame is accepted; its uncovered part is transparent.
+    d.accept(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0,\"width\":0.6,\"height\":0.5}"));
+    d.accept(replaced(base, crop, "\"crop\":{\"left\":0.5,\"top\":0.8,\"width\":0.25,\"height\":0.25}"));
+    d.accept(replaced(base, crop, "\"crop\":{\"left\":-0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8}"));
+    d.accept(replaced(base, crop, "\"crop\":{\"left\":0.1,\"top\":-0.1,\"width\":0.8,\"height\":0.8}"));
+    // Far outside its range (a fraction of the picture from -10 to 10): refused.
+    d.refuse_at(replaced(base, crop, "\"crop\":{\"left\":-11,\"top\":0.1,\"width\":0.8,\"height\":0.8}"), field + ".left");
 }
 
 TEST_CASE("compositions: rotation is finite and normalised to [0, 360) when saved", "[jobs][composition]") {

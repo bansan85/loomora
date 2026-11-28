@@ -1335,7 +1335,7 @@ public sealed partial class JobStage : UserControl
     }
 
     // Sets the zoom of the composition (the page's Size slider, the wheel and the + and - keys; LayoutMode only): the picture scales
-    // around the centre of the crop frame, and the Size never goes below the zoom that keeps the frame inside the picture.
+    // around the centre of the crop frame. The frame may extend beyond the picture (the uncovered part is transparent).
     public void SetZoom(double percent)
     {
         if (!_layoutMode)
