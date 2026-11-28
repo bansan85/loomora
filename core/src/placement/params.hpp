@@ -20,7 +20,7 @@ enum Detector { kCanny = 0, kSobel = 1 };
 enum DensityMethod { kBlueNoise = 0, kVoronoiHalftoning = 1, kPoissonDiskSampling = 2 };
 enum MeshMethod { kAdaptiveGrid = 0, kDelaunayTriangulation = 1 };
 
-// The target zones (compute_nails.targets).
+// The target zones of a placement (spec 008, FR-012). Filled by zones_of, never read from the file.
 struct Targets {
     bool outer;
     bool exclusions;
@@ -40,6 +40,8 @@ struct Params {
     Detector detector;                           // edge only
     std::uint32_t low_threshold;                 // edge only, 0 to 255
     std::uint32_t high_threshold;                // edge only, 0 to 255, at least low_threshold
+    bool has_black_white_threshold;              // edge only: false when the member is absent (Otsu default)
+    std::uint32_t black_white_threshold;         // edge only, 0 to 255, meaningful when has_black_white_threshold
 
     DensityMethod density_method;                // density only
     double density_percent;                      // density only, 0 to 100
@@ -56,6 +58,10 @@ struct Params {
     double offset_x_mm;                           // composition_offset_mm[0], any finite value, 0 when absent
     double offset_y_mm;                           // composition_offset_mm[1], any finite value, 0 when absent
 };
+
+// The zones of a placement (FR-012): outline takes the outer and exclusion contours; edge, density and mesh
+// take the outer, exclusion and interior zones. Params.targets is filled from it.
+Targets zones_of(Placement placement);
 
 // Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.
 // Throws format::FormatError with LOOMORA_ERR_INVALID_ITEM for the first member refused, and
