@@ -58,8 +58,7 @@ internal static class ImageEditPipeline
         JsonObject item = ImageItem(input.Session.EditorHandle, input.ImageId.Value)
             ?? throw new PictureException("This image is not in the project.");
         string name = Text(item, "name", "This picture");
-        string? entry = TextOf((item["source"] as JsonObject)?["entry"]);
-        byte[]? bytes = entry == null ? null : ReadEntry(input.Session.ReaderHandle, entry);
+        byte[]? bytes = input.Session.ImageSource(input.ImageId.Value);
         if (bytes == null)
             throw new PictureException("The picture of \"" + name + "\" is not in the saved file: save the project first.");
         return await Pictures.DecodeAsync(bytes, name);
