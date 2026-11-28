@@ -1,11 +1,11 @@
 // Singular points of the picture for the placement "Along the singular points of the image" (spec 008, T008 to
-// T017b; research R2, R4, R9): the detection on a Solid shapes picture (flat colours, FR-002b), the selection
-// by strength with the minimum distance (FR-006, FR-007), the layout test with the nail kinds (FR-004, FR-005),
-// and the Otsu threshold of the 8-bit luminance histogram. Everything is integer arithmetic on the pixel grid,
-// so the same picture gives the same points on every platform; the only floating-point step is the conversion
-// of a pixel corner to millimetres and micrometres at the output of the detection. The Photograph detection
-// (research R3) and the threshold dispatch on the picture type are not in this header yet. Internal header,
-// never installed.
+// T026; research R2 to R4, R9, R10): the detection on a Solid shapes picture (flat colours, FR-002b), the detection
+// on a Photograph (corners of the edge map, research R3), the selection by strength with the minimum distance
+// (FR-006, FR-007), the layout test with the nail kinds (FR-004, FR-005), and the Otsu threshold of the 8-bit
+// luminance histogram. The picture type comes only from params (picture_type), never from the raster. Everything is
+// integer arithmetic on the pixel grid, so the same picture gives the same points on every platform; the only
+// floating-point step is the conversion of a pixel to millimetres and micrometres at the output of the detection.
+// Internal header, never installed.
 #ifndef LOOMORA_PLACEMENT_SINGULAR_HPP
 #define LOOMORA_PLACEMENT_SINGULAR_HPP
 
@@ -48,12 +48,18 @@ constexpr std::int64_t kCurvatureFloorDeg = 15;
 constexpr std::int64_t kCurvatureCos2Num = 933;
 constexpr std::int64_t kCurvatureCos2Den = 1000;
 
+// Floor of a Photograph corner (research R3, T025): a candidate needs a response R = 25 det - trace^2 above this value,
+// R being computed on the Sobel gradients of the blurred picture (gx and gy in -1020 to 1020, sums over 5x5 windows).
+// The scale is that of a corner whose two edges step by about 13 grey levels (R about 1e9); a corner of a 160-level
+// step gives R about 2e13, a flat or a noisy area gives R below the floor. Fixed as a named constant, not per picture.
+constexpr std::int64_t kPhotoCornerFloor = 1000000000;
+
 // Where a singular point comes from (the source of the candidate). Fill nails of FR-007a are not singular points.
 enum SingularSource {
     kSourceNone = 0,
     kOutlineCorner = 1,    // Solid shapes: sharp corner of the outline
     kOutlineExtremum = 2,  // Solid shapes: curvature extremum of a smooth part of the outline
-    kEdgeCorner = 3        // Photograph: corner of the edge map (research R3, not wired yet)
+    kEdgeCorner = 3        // Photograph: corner of the edge map (research R3)
 };
 
 // A candidate singular point: integer micrometres in the frame convention, the strength (larger is stronger) and
@@ -108,12 +114,26 @@ std::vector<std::uint8_t> binarize(const std::vector<std::uint8_t> &luma, std::u
 // traced: a shape that meets it gives open chains. A uniform picture gives no outline.
 std::vector<Outline> trace_solid_outlines(const Raster &raster);
 
+// The outlines of the shape of a raster at a black-and-white threshold (research R10): 255 where luma >= threshold is
+// one class, the other class is the shape or the background as trace_solid_outlines decides (the class covering the
+// picture border is the background). The fill outline of a Photograph uses it with edge.black_white_threshold, or the
+// Otsu value when the member is absent. A raster that is not valid gives no outline.
+std::vector<Outline> trace_threshold_outlines(const Raster &raster, std::uint32_t threshold);
+
 // The candidate singular points of the outlines of a Solid shapes picture (research R2): the sharp corners (arm
 // kCornerArm, the strength -dot, the corners of one run of a turn kept once, the strongest), then the curvature
 // extrema of the closed loops and the open chains (sampled every kCurveStep steps, turn over kCurveArm samples, local
 // maxima above the floor), those within kCornerArm pixels of a corner dropped. The points are in micrometres.
 std::vector<SingularPoint> solid_singular_candidates(const std::vector<Outline> &outlines,
                                                      const RasterFrame &frame);
+
+// The candidate singular points of a Photograph (research R3, FR-002): the pixels set in `edges` (the edge map of the
+// chosen detector, edge_map of edges.hpp, which is the only source of candidates) whose response R = 25 det - trace^2
+// is above kPhotoCornerFloor and the largest of its 5x5 window; an equal response keeps the first pixel in raster
+// order. det and trace come from the 5x5 sums of the products of the Sobel gradients of the blurred picture. The
+// strength is R, and the points are the pixel centres, in micrometres. `edges` holds width times height values.
+std::vector<SingularPoint> photograph_singular_candidates(const Raster &raster, const std::vector<std::uint8_t> &edges,
+                                                          const RasterFrame &frame);
 
 // The outline of a closed loop in millimetres, for the fill of FR-007a (place_on_contour of outline.hpp).
 std::vector<Point> outline_polygon(const Outline &outline, const RasterFrame &frame);

@@ -10,6 +10,7 @@
 
 #include "loomora.h"
 #include "loomora_placement.h"
+#include "placement/edges.hpp"
 
 namespace loomora {
 namespace placement {
@@ -357,12 +358,12 @@ std::vector<std::uint8_t> binarize(const std::vector<std::uint8_t> &luma, std::u
     return out;
 }
 
-std::vector<Outline> trace_solid_outlines(const Raster &raster) {
+std::vector<Outline> trace_threshold_outlines(const Raster &raster, std::uint32_t threshold) {
     if (!is_valid_raster(raster))
         return std::vector<Outline>();
     const std::uint32_t width = raster.width;
     const std::uint32_t height = raster.height;
-    const std::vector<std::uint8_t> high = binarize(raster.luma, otsu_threshold(raster.luma));
+    const std::vector<std::uint8_t> high = binarize(raster.luma, threshold);
     // The background is the class that covers the picture border (ties: the bright class).
     std::uint64_t border_high = 0;
     std::uint64_t border_low = 0;
@@ -381,6 +382,12 @@ std::vector<Outline> trace_solid_outlines(const Raster &raster) {
     for (std::size_t i = 0; i < high.size(); ++i)
         shape[i] = ((high[i] != 0) != background_high) ? 1 : 0;
     return trace_shape(shape, width, height);
+}
+
+std::vector<Outline> trace_solid_outlines(const Raster &raster) {
+    if (!is_valid_raster(raster))
+        return std::vector<Outline>();
+    return trace_threshold_outlines(raster, otsu_threshold(raster.luma));
 }
 
 std::vector<SingularPoint> solid_singular_candidates(const std::vector<Outline> &outlines,
@@ -412,6 +419,93 @@ std::vector<SingularPoint> solid_singular_candidates(const std::vector<Outline> 
         const Point p = corner_mm(frame, extrema[i].at);
         SingularPoint s = {round_to_um(p.x), round_to_um(p.y), extrema[i].strength, extrema[i].source};
         out.push_back(s);
+    }
+    return out;
+}
+
+namespace {
+
+// The centre of a pixel of the frame, in millimetres (frame convention, as corner_mm).
+Point pixel_centre_mm(const RasterFrame &frame, std::uint32_t x, std::uint32_t y) {
+    Point p;
+    p.x = frame.centre_x_mm - frame.width_mm / 2.0 +
+          (static_cast<double>(x) + 0.5) * (frame.width_mm / static_cast<double>(frame.columns));
+    p.y = frame.centre_y_mm + frame.height_mm / 2.0 -
+          (static_cast<double>(y) + 0.5) * (frame.height_mm / static_cast<double>(frame.rows));
+    return p;
+}
+
+} // namespace
+
+std::vector<SingularPoint> photograph_singular_candidates(const Raster &raster, const std::vector<std::uint8_t> &edges,
+                                                          const RasterFrame &frame) {
+    std::vector<SingularPoint> out;
+    if (!is_valid_raster(raster) || edges.size() != static_cast<std::size_t>(raster.width) * raster.height)
+        return out;
+    const std::uint32_t width = raster.width;
+    const std::uint32_t height = raster.height;
+    const std::size_t count = edges.size();
+    // The Sobel gradients of the blurred picture (research R3, step 2).
+    const Gradients gradients = sobel_gradients(gaussian_blur(raster.luma, width, height), width, height);
+
+    // The response R = 25 det - trace^2 on the edge pixels, 0 elsewhere (research R3, steps 1, 3 and 4). The 5x5 window
+    // is clipped at the border of the picture. Each gradient is at most 1020 in absolute value, so the sums fit easily.
+    std::vector<std::int64_t> response(count, 0);
+    for (std::uint32_t y = 0; y < height; ++y) {
+        const std::uint32_t y0 = y >= 2 ? y - 2 : 0;
+        const std::uint32_t y1 = std::min(height - 1, y + 2);
+        for (std::uint32_t x = 0; x < width; ++x) {
+            const std::size_t i = static_cast<std::size_t>(y) * width + x;
+            if (edges[i] == 0)
+                continue;
+            const std::uint32_t x0 = x >= 2 ? x - 2 : 0;
+            const std::uint32_t x1 = std::min(width - 1, x + 2);
+            std::int64_t sxx = 0;
+            std::int64_t syy = 0;
+            std::int64_t sxy = 0;
+            for (std::uint32_t v = y0; v <= y1; ++v) {
+                for (std::uint32_t u = x0; u <= x1; ++u) {
+                    const std::size_t k = static_cast<std::size_t>(v) * width + u;
+                    const std::int64_t gx = gradients.gx[k];
+                    const std::int64_t gy = gradients.gy[k];
+                    sxx += gx * gx;
+                    syy += gy * gy;
+                    sxy += gx * gy;
+                }
+            }
+            const std::int64_t det = sxx * syy - sxy * sxy;
+            const std::int64_t trace = sxx + syy;
+            response[i] = 25 * det - trace * trace;
+        }
+    }
+
+    // Non-maximum suppression over 5x5 windows and the floor (research R3, step 5): a pixel is a candidate when its
+    // response is above kPhotoCornerFloor and no other response of its window is larger; an equal response keeps the
+    // first pixel in raster order, so a tie gives one point.
+    for (std::uint32_t y = 0; y < height; ++y) {
+        const std::uint32_t y0 = y >= 2 ? y - 2 : 0;
+        const std::uint32_t y1 = std::min(height - 1, y + 2);
+        for (std::uint32_t x = 0; x < width; ++x) {
+            const std::size_t i = static_cast<std::size_t>(y) * width + x;
+            const std::int64_t r = response[i];
+            if (r <= kPhotoCornerFloor)
+                continue;
+            const std::uint32_t x0 = x >= 2 ? x - 2 : 0;
+            const std::uint32_t x1 = std::min(width - 1, x + 2);
+            bool largest = true;
+            for (std::uint32_t v = y0; v <= y1 && largest; ++v) {
+                for (std::uint32_t u = x0; u <= x1 && largest; ++u) {
+                    const std::size_t k = static_cast<std::size_t>(v) * width + u;
+                    if (k != i && (response[k] > r || (response[k] == r && k < i)))
+                        largest = false;
+                }
+            }
+            if (!largest)
+                continue;
+            const Point p = pixel_centre_mm(frame, x, y);
+            SingularPoint s = {round_to_um(p.x), round_to_um(p.y), r, kEdgeCorner};
+            out.push_back(s);
+        }
     }
     return out;
 }
