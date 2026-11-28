@@ -2,7 +2,7 @@
   "name": "nails-density-5000",
   "description": "Regression (spec 005): the density placement with the interior target and 5,000 nails completes and reports 5000 nails created in the layout (its Number of nails is set to 5000 on the Nail layouts page; the Compute nails page has no number of its own). It failed with LOOMORA_ERR_INTERNAL before the whole-set read of NailSet.FromPlacement.",
   "assumptions": [
-    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed), as in disabled-features: frame Square 50, layout Circle 200, image Portrait",
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed), as in disabled-features: frame Square 50 (500 mm square), layout Circle 200, image Portrait. NOT WRITTEN YET: the composition Test is not in this fixture. The Portrait picture is 8 x 8 px and a composition crops at least 16 px of its picture (core/src/jobs/jobs.cpp, check_crop_in_picture), so none can be complete on it; the composition steps fail until the owner decides how basic gets a larger picture",
     "the picture is the Portrait image of the composition Test (computenails.composition-combo, set and read back as in disabled-features); the picture steps 29 to 30 of disabled-features open the project and are not repeated here",
     "the density method and the density percent are not set: the page defaults are used, since the report gives no other value. Add their steps here if the failure needs them",
     "the interior target is set after the density placement is chosen: nails.interior-check is enabled only for the density and mesh placements (ComputeNailsPage.xaml.cs)",
@@ -64,7 +64,7 @@
     },
     {
       "expect": "computenails.composition-summary",
-      "contains": "50 mm, layout Circle 200"
+      "contains": "Rectangle 500 mm, layout Circle 200"
     },
     {
       "set": "nails.placement-density-radio",

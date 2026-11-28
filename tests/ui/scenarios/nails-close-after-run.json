@@ -1,8 +1,8 @@
 {
   "name": "nails-close-after-run",
-  "description": "T071 of spec 005 (tasks.md), the close part of the spec 005 Assumptions, after a completed run: on the Compute nails page, a picture-free outline job of 100,000 nails is started with Generate nails and completes (the text beside Generate nails reports 100000 nails created; the Number of nails of the layout is set to 100000 on the Nail layouts page first, because the Compute nails page has no number of its own). The application is then closed: it exits within the timeout, the project file is not written (same bytes as the fixture), it keeps its one layout after a restart, and it stays valid. The close during a run is not proven here: the outline run lasts about 68 ms, so the close cannot be made while it runs (see spec 005 tasks.md T071).",
+  "description": "T071 of spec 005 (tasks.md), the close part of the spec 005 Assumptions, after a completed run: on the Compute nails page, an outline job of 100,000 nails (the outline reads no picture) is started with Generate nails and completes (the text beside Generate nails reports 100000 nails created; the Number of nails of the layout is set to 100000 on the Nail layouts page first, because the Compute nails page has no number of its own). The application is then closed: it exits within the timeout, the project file is not written (same bytes as the fixture), it keeps its one layout after a restart, and it stays valid. The close during a run is not proven here: the outline run lasts about 68 ms, so the close cannot be made while it runs (see spec 005 tasks.md T071).",
   "assumptions": [
-    "the fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed; the same one as nails-outline-200): title Circle outline, one frame Circle 200 with no exclusion zone, one layout Circle 5 mm (minimum distance 5 mm, nail diameter 2 mm), no picture, no result",
+    "the fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures, not committed; the same one as nails-outline-200): title Circle outline, one frame Circle 200 with no exclusion zone, one layout Circle 5 mm (minimum distance 5 mm, nail diameter 2 mm), one picture Portrait (32 x 32 px) and the composition Test on them (complete), no result",
     "the close follows a completed run: the outline run lasts about 68 ms, so the close during the run is not proven and no progress text is read (spec 005 tasks.md T071)",
     "the project is dirty after the parameters are set (each change is saved in the project as it is made), so the close shows the unsaved-changes prompt; the armed answer Discard ends the process without a save. A Save here would be a different scenario",
     "close passes only when the process exits within its timeout (20 s): a run that holds the window open fails it",
@@ -64,7 +64,7 @@
     },
     {
       "expect": "computenails.composition-summary",
-      "contains": "200 mm, layout Circle 5 mm"
+      "contains": "Circle 400 mm, layout Circle 5 mm"
     },
     {
       "set": "nails.placement-outline-radio",
