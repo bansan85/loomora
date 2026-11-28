@@ -185,12 +185,6 @@ def _present_for(field, value, member):
             {"if": other, "then": {"properties": {member: {"not": {}}}}}]
 
 
-# The interior target needs a placement that uses it: density or mesh (ADR 0028 point 1).
-_INTERIOR_PLACEMENT = {
-    "if": {"properties": {"targets": {"properties": {"interior": {"const": True}}, "additionalProperties": {}}},
-           "required": ["targets"]},
-    "then": {"properties": {"placement": {"enum": ["density", "mesh"]}}}}
-
 # The picture is required by the placements that use one; outline takes it optionally (ADR 0033, point 2).
 _IMAGE_PLACEMENT = {
     "if": {"properties": {"placement": {"enum": ["edge", "density", "mesh"]}}, "required": ["placement"]},
@@ -228,22 +222,21 @@ JOBS_SCHEMA = {
                                "type": {"enum": ["solid_shapes", "photograph"]},
                                "mode": {"enum": ["gray", "color"]}}}}}},
         "compute_nails": {
-            "type": "object", "required": ["frame", "layout", "placement", "targets", "computed_name", "count", "seed"],
+            "type": "object", "required": ["frame", "layout", "placement", "computed_name", "count", "seed"],
             "properties": {
                 "frame": {"type": "integer", "minimum": 0, "maximum": U32},
                 "layout": {"type": "integer", "minimum": 0, "maximum": U32},
                 "image": {"type": "integer", "minimum": 0, "maximum": U32},
                 "placement": {"enum": ["outline", "edge", "density", "mesh"]},
-                "targets": {"type": "object", "required": ["outer", "exclusions", "interior"],
-                            "properties": {"outer": {"type": "boolean"}, "exclusions": {"type": "boolean"},
-                                           "interior": {"type": "boolean"}}},
                 "computed_name": _name(),
                 "count": {"type": "integer", "minimum": 5, "maximum": 100000},
                 "seed": {"type": "string", "pattern": "^[0-9a-f]{16}$"},
+                # black_white_threshold is optional: an older file of the singular-point placement may omit it (spec 008)
                 "edge": {"type": "object", "required": ["detector", "low_threshold", "high_threshold"],
                          "properties": {"detector": {"enum": ["canny", "sobel"]},
                                         "low_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
-                                        "high_threshold": {"type": "integer", "minimum": 0, "maximum": 255}}},
+                                        "high_threshold": {"type": "integer", "minimum": 0, "maximum": 255},
+                                        "black_white_threshold": {"type": "integer", "minimum": 0, "maximum": 255}}},
                 "density": {"type": "object", "required": ["method", "percent"],
                             "properties": {"method": {"enum": ["blue_noise", "voronoi_halftoning",
                                                                "poisson_disk_sampling"]},
@@ -251,7 +244,7 @@ JOBS_SCHEMA = {
                 "mesh": {"type": "object", "required": ["method", "grid_spacing_mm"],
                          "properties": {"method": {"enum": ["adaptive_grid", "delaunay_triangulation"]},
                                         "grid_spacing_mm": {"type": "number", "minimum": 1, "maximum": 100}}}},
-            "allOf": ([_INTERIOR_PLACEMENT, _IMAGE_PLACEMENT] + _present_for("placement", "edge", "edge")
+            "allOf": ([_IMAGE_PLACEMENT] + _present_for("placement", "edge", "edge")
                       + _present_for("placement", "density", "density")
                       + _present_for("placement", "mesh", "mesh"))},
         "compute_path": {
@@ -1258,21 +1251,16 @@ def _metaheuristic(variant, iterations):
     return _od(("variant", variant), ("iterations", iterations))
 
 
-def _targets(outer, exclusions, interior):
-    return _od(("outer", outer), ("exclusions", exclusions), ("interior", interior))
-
-
 NAIL_SEED = "a3f19c07e5b2d468"   # the seed of the typical nails: 16 lowercase hex digits (ADR 0033)
 
 
-def _nails(placement, targets, name, obj=None, frame=1, layout=1, image=1, count=200, seed=NAIL_SEED):
+def _nails(placement, name, obj=None, frame=1, layout=1, image=1, count=200, seed=NAIL_SEED):
     """compute_nails (ADR 0033): `count` and `seed` are required in every object; `image` is left out when it is None
     (allowed for outline only). `obj` is the object named like the placement (edge, density or mesh), None for outline."""
     pairs = [("frame", frame), ("layout", layout)]
     if image is not None:
         pairs.append(("image", image))
-    pairs += [("placement", placement), ("targets", targets), ("computed_name", name), ("count", count),
-              ("seed", seed)]
+    pairs += [("placement", placement), ("computed_name", name), ("count", count), ("seed", seed)]
     if obj is not None:
         pairs.append(obj)
     return _od(*pairs)
@@ -1307,8 +1295,9 @@ def _typical(case, placement="edge", obj=None):
                         algorithm="least_squares", least_squares=_least_squares(0.1, False),
                         resolution="high_quality", frame=1, layout=1, image=1, spools=[1, 2], **extra))
     if obj is None:
-        obj = ("edge", _od(("detector", "canny"), ("low_threshold", 40), ("high_threshold", 120)))
-    nails = _nails(placement, _targets(True, False, False), name, obj)
+        obj = ("edge", _od(("detector", "canny"), ("low_threshold", 40), ("high_threshold", 120),
+                           ("black_white_threshold", 100)))
+    nails = _nails(placement, name, obj)
     return _jobs(_layouts(), _images(), nails, path)
 
 
@@ -1330,8 +1319,7 @@ def jobs_doc(case):
                                                     grayscale=False, invert=False, invert_mode="auto",
                                                     type="solid_shapes", mode="gray")))))
         # the smallest mesh spacing (1 mm) and count (5): the smallest values the object takes (ADR 0033)
-        nails = _nails("mesh", _targets(False, False, True), u"x", ("mesh", _od(("method", "adaptive_grid"),
-                                                                            ("grid_spacing_mm", 1))),
+        nails = _nails("mesh", u"x", ("mesh", _od(("method", "adaptive_grid"), ("grid_spacing_mm", 1))),
                        frame=0, layout=0, image=0, count=5, seed="0000000000000000")
         path = _path(**dict(PATH_TYPICAL, algorithm="greedy", fill_pattern="none", max_length_m=EPS,
                             error_threshold_pct=0, start_nail=0, line_count=1, transparency=EPS,
@@ -1344,8 +1332,7 @@ def jobs_doc(case):
         big = _adj(brightness=100, contrast=100, gamma=3, blur=10, threshold=255, grayscale=True, invert=True,
                    invert_mode="manual", type="photograph", mode="color")
         images = _od((str(U32), _od(("adjustments", big))))
-        # interior is true: the placement is mesh (ADR 0028 point 1)
-        nails = _nails("mesh", _targets(False, False, True), longest(256),
+        nails = _nails("mesh", longest(256),
                        ("mesh", _od(("method", "delaunay_triangulation"), ("grid_spacing_mm", 100))),
                        frame=U32, layout=U32, image=U32, count=100000, seed="ffffffffffffffff")
         path = _path(**dict(PATH_TYPICAL, mode="vector", algorithm="metaheuristic", fill_pattern="eulerian_path",
@@ -1358,40 +1345,41 @@ def jobs_doc(case):
     if case == "triangulation":
         # nothing chosen for the frame, the layout, the image and the spools: the page takes the first ones
         path = _path(**dict(PATH_TYPICAL, fill_pattern="triangulation", algorithm="greedy", resolution="standard"))
-        nails = _nails("density", _targets(False, True, False), u"Computed nails",
+        nails = _nails("density", u"Computed nails",
                        ("density", _od(("method", "voronoi_halftoning"), ("percent", 0))), count=300,
                        seed="0123456789abcdef")
         return _jobs(_layouts(), _images(), nails, path)
     if case == "hatching-min":
         path = _path_other(fill_pattern="hatching", hatching=_hatching(0, 1), algorithm="least_squares",
                            least_squares=_least_squares(0, True))
-        nails = _nails("edge", _targets(True, False, False), u"Computed nails",
-                       ("edge", _od(("detector", "sobel"), ("low_threshold", 0), ("high_threshold", 0))), count=100,
-                       seed="fedcba9876543210")
+        nails = _nails("edge", u"Computed nails",
+                       ("edge", _od(("detector", "sobel"), ("low_threshold", 0), ("high_threshold", 0),
+                                    ("black_white_threshold", 0))), count=100, seed="fedcba9876543210")
         return _jobs(_layouts(), _images(), nails, path)
     if case == "hatching-max":
         path = _path_other(fill_pattern="hatching", hatching=_hatching(180, 100), algorithm="metaheuristic",
                            metaheuristic=_metaheuristic("genetic_algorithm", 1))
         # an outline without picture: the only placement that takes none (ADR 0033, point 2)
-        nails = _nails("outline", _targets(True, False, False), u"Computed nails", image=None)
+        nails = _nails("outline", u"Computed nails", image=None)
         return _jobs(_layouts(), _images(), nails, path)
     if case == "polygon-squares":
         path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("squares", 1),
                            algorithm="least_squares", least_squares=_least_squares(1000, False))
-        nails = _nails("outline", _targets(True, True, False), u"Computed nails", count=1000)
+        nails = _nails("outline", u"Computed nails", count=1000)
         return _jobs(_layouts(), _images(), nails, path)
     if case == "polygon-diamonds":
         path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("diamonds", 100),
                            algorithm="metaheuristic", metaheuristic=_metaheuristic("genetic_algorithm", 10000))
-        nails = _nails("density", _targets(False, True, False), u"Computed nails",
+        nails = _nails("density", u"Computed nails",
                        ("density", _od(("method", "poisson_disk_sampling"), ("percent", 100))), count=2000,
                        seed="0f0f0f0f0f0f0f0f")
         return _jobs(_layouts(), _images(), nails, path)
     if case == "polygon-honeycomb":
         path = _path_other(fill_pattern="polygonal_patterns", polygonal_patterns=_polygonal("honeycomb", 10),
                            algorithm="greedy")
-        nails = _nails("edge", _targets(True, True, False), u"Computed nails",
-                       ("edge", _od(("detector", "canny"), ("low_threshold", 255), ("high_threshold", 255))))
+        nails = _nails("edge", u"Computed nails",
+                       ("edge", _od(("detector", "canny"), ("low_threshold", 255), ("high_threshold", 255),
+                                    ("black_white_threshold", 255))))
         return _jobs(_layouts(), _images(), nails, path)
     raise MatrixError("no jobs case %s" % case)
 

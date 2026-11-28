@@ -87,20 +87,23 @@ internal sealed record CompositionParams(
 }
 
 // The members of compute_nails: the ids of the support, the nail layout and the image, the placement and the
-// parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6), the target
-// zones, the name of the computed nails (ADR 0028, point 1), the number of nails requested and the seed (ADR 0033).
+// parameters of that placement (the other two parameter objects are not stored, ADR 0025 decision 6), the black and
+// white threshold of the singular-point placement (spec 008, edge.black_white_threshold), the name of the computed nails
+// (ADR 0028, point 1), the number of nails requested and the seed (ADR 0033). The zones are not stored: each placement
+// uses the zones of its type (spec 008, FR-012, FR-013).
 // Frame, Layout and Image are not read from Default (the page takes the first item when nothing is stored). Image is
 // null when the project has no picture: only the outline placement is saved then (ADR 0033, point 2), and the member
-// is absent from the file. Seed is null while no seed is held: the page draws it once (JobsEntry.NewSeed).
+// is absent from the file. BlackWhiteThreshold is null when the file holds none: the page then computes the automatic
+// threshold of the picture. Seed is null while no seed is held: the page draws it once (JobsEntry.NewSeed).
 internal sealed record ComputeNailsParams(
     uint Frame, uint Layout, uint? Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
-    string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm,
-    bool Outer, bool Exclusions, bool Interior, string ComputedName, int Count, string? Seed)
+    int? BlackWhiteThreshold, string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm,
+    string ComputedName, int Count, string? Seed)
 {
     // The values of a project that holds no compute_nails object (the defaults of the page, ADR 0028, point 1).
     public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
-        0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, "blue_noise", 50, "adaptive_grid", 10,
-        true, false, false, "Computed nails", 200, null);
+        0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, null, "blue_noise", 50, "adaptive_grid", 10,
+        "Computed nails", 200, null);
 }
 
 internal static class JobsEntry
@@ -245,16 +248,15 @@ internal static class JobsEntry
         JsonObject edge = nails["edge"] as JsonObject ?? new JsonObject();
         JsonObject density = nails["density"] as JsonObject ?? new JsonObject();
         JsonObject mesh = nails["mesh"] as JsonObject ?? new JsonObject();
-        JsonObject targets = nails["targets"] as JsonObject ?? new JsonObject();
+        // A file that still holds the former `targets` member opens: the member is ignored and not written back (FillNails).
         ComputeNailsParams defaults = ComputeNailsParams.Default;
         return new ComputeNailsParams(frame, layout, Id(nails, "image"), placement,
             Token(edge, "detector") ?? "canny", (int?)Number(edge, "low_threshold") ?? 50,
-            (int?)Number(edge, "high_threshold") ?? 150, Token(density, "method") ?? "blue_noise",
-            Number(density, "percent") ?? 50, Token(mesh, "method") ?? "adaptive_grid",
-            Number(mesh, "grid_spacing_mm") ?? 10,
-            Flag(targets, "outer") ?? defaults.Outer, Flag(targets, "exclusions") ?? defaults.Exclusions,
-            Flag(targets, "interior") ?? defaults.Interior, Token(nails, "computed_name") ?? defaults.ComputedName,
-            (int?)Number(nails, "count") ?? defaults.Count, Token(nails, "seed"));
+            (int?)Number(edge, "high_threshold") ?? 150, (int?)Number(edge, "black_white_threshold"),
+            Token(density, "method") ?? "blue_noise", Number(density, "percent") ?? 50,
+            Token(mesh, "method") ?? "adaptive_grid", Number(mesh, "grid_spacing_mm") ?? 10,
+            Token(nails, "computed_name") ?? defaults.ComputedName, (int?)Number(nails, "count") ?? defaults.Count,
+            Token(nails, "seed"));
     }
 
     // Saves compute_nails (FillNails): the one parameter object the placement needs is kept and the others are removed,
@@ -299,12 +301,8 @@ internal static class JobsEntry
         nails["layout"] = parameters.Layout;
         SetOrRemove(nails, "image", parameters.Image.HasValue ? JsonValue.Create(parameters.Image.Value) : null);
         nails["placement"] = parameters.Placement;
-        nails["targets"] = new JsonObject
-        {
-            ["outer"] = parameters.Outer,
-            ["exclusions"] = parameters.Exclusions,
-            ["interior"] = parameters.Interior,
-        };
+        // The zones are not stored (spec 008, FR-013): the former `targets` member is removed, never written.
+        nails.Remove("targets");
         nails["computed_name"] = parameters.ComputedName;
         nails["count"] = parameters.Count;
         nails["seed"] = Token(nails, "seed") ?? parameters.Seed ?? NewSeed();
@@ -314,12 +312,17 @@ internal static class JobsEntry
         switch (parameters.Placement)
         {
             case PlacementEdge:
-                nails["edge"] = new JsonObject
                 {
-                    ["detector"] = parameters.Detector,
-                    ["low_threshold"] = parameters.LowThreshold,
-                    ["high_threshold"] = parameters.HighThreshold,
-                };
+                    var edge = new JsonObject
+                    {
+                        ["detector"] = parameters.Detector,
+                        ["low_threshold"] = parameters.LowThreshold,
+                        ["high_threshold"] = parameters.HighThreshold,
+                    };
+                    if (parameters.BlackWhiteThreshold is int blackWhite)
+                        edge["black_white_threshold"] = blackWhite;
+                    nails["edge"] = edge;
+                }
                 break;
             case PlacementDensity:
                 nails["density"] = new JsonObject

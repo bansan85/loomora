@@ -1295,22 +1295,6 @@
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
-    "jobs.compute_nails.targets": {
-      "class": "blocked",
-      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
-    },
-    "jobs.compute_nails.targets.outer": {
-      "class": "blocked",
-      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
-    },
-    "jobs.compute_nails.targets.exclusions": {
-      "class": "blocked",
-      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
-    },
-    "jobs.compute_nails.targets.interior": {
-      "class": "blocked",
-      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
-    },
     "jobs.compute_nails.computed_name": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
@@ -1336,6 +1320,10 @@
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
     "jobs.compute_nails.edge.high_threshold": {
+      "class": "blocked",
+      "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
+    },
+    "jobs.compute_nails.edge.black_white_threshold": {
       "class": "blocked",
       "detail": "compute.json: no scenario types it yet (its members and closed token lists are frozen by ADR 0025, 0026 and 0028)"
     },
