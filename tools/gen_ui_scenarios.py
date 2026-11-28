@@ -19,7 +19,8 @@ Usage:
                          EXIF orientation 6, generated here: see picture_jpeg), and workshop/ (long-result.loomora,
                          see long_result_bytes), and large/ and usual/ (the performance projects of
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
-                         (circle-outline.loomora, see circle_outline_bytes), and with --path-fixture, the
+                         (circle-outline.loomora, see circle_outline_bytes; refgen/basic.loomora gets the
+                         composition Test, see add_basic_composition), and with --path-fixture, the
                          path-reference.loomora of spec 006, with the composition Test (the outputs of the host
                          program loomora_path_fixture, which also writes path-reference-small.loomora: not used by a
                          scenario)
@@ -58,6 +59,7 @@ Exit status: 0 on success, 1 on a failed check, 2 on a usage error.
 """
 import argparse
 import io
+import hashlib
 import json
 import math
 import os
@@ -122,6 +124,12 @@ CIRCLE_PICTURE = "Portrait"            # one grey picture, 32 x 32 px: a composi
 CIRCLE_PICTURE_PX = 32
 CIRCLE_COMPOSITION = "Test"            # complete: its support, its layout and the picture above
 CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the project does not hold: incomplete (ADR 0035)
+
+# The composition of refgen/basic.loomora (scenarios nails-density-5000, nails-refused-values, nails-reopen and
+# nails-report-texts). loomora_refgen writes no composition, so add_basic_composition adds compute.json with it: complete,
+# on the support 1 (Square 50), the layout 1 (Circle 200) and the picture 1 (Portrait) of the project.
+BASIC_COMPOSITION = "Test"
+REFGEN_BASIC = "refgen/basic.loomora"
 
 # The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
 # --path-fixture (built by hand, not in CMake: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
@@ -940,18 +948,95 @@ def check_workshop(data):
 
 
 # ---- the outline project (nails-outline-200) -----------------------------------------------------
-def circle_composition(name, image):
-    """A composition of compute.json (contracts/compute-json.md) on the support CIRCLE_FRAME and its layout 1, at the
-    centre of the support, the picture `image` as it is (no rotation, no crop, the whole picture)."""
-    return OrderedDict([("name", name), ("frame", 1), ("layout", 1),
+def composition(name, frame, layout, image, fit):
+    """A composition of compute.json (contracts/compute-json.md) on the support `frame` and its layout `layout`, with
+    the fit `fit`, at the centre of the support, the picture `image` as it is (no rotation, no crop, the whole picture)."""
+    return OrderedDict([("name", name), ("frame", frame), ("layout", layout),
                         ("offset", OrderedDict([("x", 0.0), ("y", 0.0)])), ("image", image),
                         ("geometry", OrderedDict([("rotation", 0.0), ("flip_horizontal", False), ("flip_vertical", False),
                                                   ("zoom", 100.0), ("pan", OrderedDict([("x", 0.0), ("y", 0.0)])),
                                                   ("crop", OrderedDict([("left", 0.0), ("top", 0.0), ("width", 1.0),
                                                                         ("height", 1.0)])),
-                                                  ("fit", "circular"), ("centring", "subject")])),
+                                                  ("fit", fit), ("centring", "subject")])),
                         ("adjustments", OrderedDict([("brightness", 0), ("contrast", 0), ("gamma", 1.0), ("blur", 0),
                                                      ("grayscale", True), ("invert", False), ("invert_mode", "auto")]))])
+
+
+def circle_composition(name, image):
+    """A composition on the support CIRCLE_FRAME and its layout 1 (see composition), fit circular."""
+    return composition(name, 1, 1, image, "circular")
+
+
+def add_basic_composition(data):
+    """refgen/basic.loomora as loomora_refgen writes it, with compute.json added: the composition BASIC_COMPOSITION on the
+    support 1, the layout 1 and the picture 1 of the project, fit rectangular, the whole picture. loomora_refgen writes
+    no composition (its host program is not changed for it), so the entry is added to the archive here, and the manifest
+    lists it with its size and SHA-256, as the entries of gen_field_matrix.assemble do. Returns the new bytes."""
+    import gen_field_matrix as gfm
+    src = zipfile.ZipFile(io.BytesIO(data))
+    files = OrderedDict((info.filename, src.read(info.filename)) for info in src.infolist())
+    if "compute.json" in files:
+        raise Fail("%s already holds a compute.json" % REFGEN_BASIC)
+    jobs = OrderedDict([("version", 1), ("next_composition_id", 2),
+                        ("compositions", OrderedDict([("1", composition(BASIC_COMPOSITION, 1, 1, 1, "rectangular"))]))])
+    compute = gfm.canon(jobs)
+    man = json.loads(files["manifest.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
+    man["entries"]["compute.json"] = OrderedDict([("size", len(compute)), ("sha256", gfm.sha256(compute))])
+    files["manifest.json"] = gfm.canon(man)
+    files["compute.json"] = compute
+    buf = io.BytesIO()
+    gfm.write_loomora(buf, OrderedDict((name, gfm.spec_bytes(content)) for name, content in files.items()))
+    return buf.getvalue()
+
+
+def check_basic_composition(data):
+    """refgen/basic.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest's entries (size
+    and SHA-256 of each), and the composition BASIC_COMPOSITION of compute.json with its complete geometry. It is complete
+    when its support, its layout and its picture are in the project (frames/1, frames/1/layouts/1, images/1)."""
+    label = REFGEN_BASIC
+    basic = REFGEN["basic"]
+    frame_name, layout_name, image_name = basic["frames"][0][0], basic["layouts"][0], basic["images"][0]
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        if z.testzip() is not None:
+            raise Fail("%s: an entry fails its CRC-32" % label)
+        names = set(z.namelist())
+
+        def j(name):
+            return json.loads(z.read(name).decode("utf-8"))
+        man = j("manifest.json")
+        if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
+            raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
+        for name, entry in man["entries"].items():
+            content = z.read(name)
+            if entry["size"] != len(content) or entry["sha256"] != hashlib.sha256(content).hexdigest():
+                raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
+        for part in ("frames/1/frame.json", "frames/1/layouts/1/layout.json", "images/1/image.json"):
+            if part not in names:
+                raise Fail("%s: %s is missing, so the composition would be incomplete" % (label, part))
+        if j("frames/1/frame.json")["name"] != frame_name or j("frames/1/layouts/1/layout.json")["name"] != layout_name:
+            raise Fail("%s: the support or the layout is not %r and %r" % (label, frame_name, layout_name))
+        picture = j("images/1/image.json")
+        if picture["name"] != image_name or picture["width_px"] != REFGEN_SIZE or picture["height_px"] != REFGEN_SIZE:
+            raise Fail("%s: the picture is %r of %r x %r px, expected %r of %d x %d px" % (
+                label, picture["name"], picture["width_px"], picture["height_px"], image_name, REFGEN_SIZE, REFGEN_SIZE))
+        jobs = j("compute.json")
+        if jobs.get("version") != 1 or jobs.get("next_composition_id") != 2:
+            raise Fail("%s: compute.json has the version %r and next_composition_id %r" % (label, jobs.get("version"),
+                                                                                       jobs.get("next_composition_id")))
+        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
+        if found != {"1": (BASIC_COMPOSITION, 1, 1, 1)}:
+            raise Fail("%s: the compositions are %r" % (label, found))
+        want = {"name": BASIC_COMPOSITION, "frame": 1, "layout": 1, "image": 1, "offset": {"x": 0, "y": 0},
+                "geometry": {"rotation": 0, "flip_horizontal": False, "flip_vertical": False, "zoom": 100,
+                             "pan": {"x": 0, "y": 0}, "crop": {"left": 0, "top": 0, "width": 1, "height": 1},
+                             "fit": "rectangular", "centring": "subject"},
+                "adjustments": {"brightness": 0, "contrast": 0, "gamma": 1, "blur": 0, "grayscale": True,
+                                "invert": False, "invert_mode": "auto"}}
+        if jobs["compositions"]["1"] != want:
+            raise Fail("%s: the composition %s is not the default one: %r" % (label, BASIC_COMPOSITION, jobs["compositions"]["1"]))
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
 
 
 def circle_outline_bytes():
@@ -1310,6 +1395,15 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         if rc != 0:
             raise Fail("%s exited with status %d" % (refgen_exe, rc))
         print("wrote %d refgen references into %s" % (check_refgen_dir(refdir), refdir))
+        basic_path = os.path.join(refdir, "basic.loomora")
+        with open(basic_path, "rb") as f:
+            data = add_basic_composition(f.read())
+        with open(basic_path, "wb") as f:
+            f.write(data)
+        with open(basic_path, "rb") as f:
+            check_basic_composition(f.read())     # read back from the file
+        print("added the composition %s to %s (complete: support, layout and picture of the project)"
+              % (BASIC_COMPOSITION, REFGEN_BASIC))
     else:
         print("no --refgen: the refgen/ fixtures of open-valid are not written")
     if path_exe:
