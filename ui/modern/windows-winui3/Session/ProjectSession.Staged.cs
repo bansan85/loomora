@@ -28,7 +28,33 @@ internal sealed partial class ProjectSession
         stagedEntries.Clear();
         stagedImageThumbnails.Clear();
         stagedImageSources.Clear();
+        foreach (NailSet set in stagedNails.Values)
+            set.Dispose();
+        stagedNails.Clear();
         handleGeneration++;
+    }
+
+    // The nails of the layouts that the editor holds and the reader does not show yet: a layout added or changed in this
+    // session. They are the current nails until the next save or until the handles are replaced (ResetStaged). Any page
+    // reads them here, so a layout set on one page is drawn the same on another.
+    private readonly Dictionary<uint, NailSet> stagedNails = new Dictionary<uint, NailSet>();
+
+    // A copy of the staged nails of a layout, or null when the session does not hold any for it (read from the reader then).
+    internal NailSet? StagedNails(uint layout) =>
+        stagedNails.TryGetValue(layout, out NailSet? set) ? set.Clone() : null;
+
+    // Keeps a copy of the nails of a layout as the editor now holds them; a previous copy of the same layout is released.
+    internal void StageNails(uint layout, NailSet nails)
+    {
+        DropStagedNails(layout);
+        stagedNails[layout] = nails.Clone();
+    }
+
+    // Forgets the staged nails of a layout the editor removed.
+    internal void DropStagedNails(uint layout)
+    {
+        if (stagedNails.Remove(layout, out NailSet? old))
+            old.Dispose();
     }
 
     // Keeps the thumbnail of an image that the editor holds and the reader does not show yet, until the next save.
