@@ -6,19 +6,12 @@
 - **Rationale**: the type is already stored and validated; spec Assumptions.
 - **Alternatives**: a user choice of the mode (rejected: the spec says the person chooses nothing new).
 
-## R2 - Solid shapes: corners of the outlines
+## R2 - Solid shapes: corners and curvature extrema of the outlines
 
-- **Decision**:
-  1. Build the ink mask by a threshold at the Otsu value of the 8-bit luminance histogram (integer histogram, deterministic).
-  2. Trace the outer and inner boundaries of the mask.
-  3. For each boundary point *i*, take the arms `a = p[i] - p[i-k]` and `b = p[i+k] - p[i]` with k = 4 pixels (raster resolution). The point is a corner when the turn angle between a and b is more than 30 degrees. Integer test: the turn is at most 30 degrees when `dot >= 0 and 4*dot^2 >= 3*|a|^2*|b|^2`; a corner is the negation.
-  4. Strength = `|cross(a, b)|` (integer). Corners are local maxima of the strength over a window of k pixels.
-  5. A corner is a concave corner (junction, or inner corner of a T) or a convex corner (free end, tip, corner of a square). Both are kept.
-- **Rationale**: a filled square has one corner per vertex; a star has one corner per tip; a T has its junction as two concave corners and its ends as convex corners. The test uses only integers, so the output is the same on every platform.
-- **Alternatives**:
-  - Skeleton endpoints and junctions: rejected. The medial axis of a filled square has a junction at its centre, which would put an interior nail and break User Story 1.
-  - Curvature with floating point: rejected. Breaks the determinism rule (fp_mode).
-- **Known limit**: round-ended stroke tips have no sharp corner and are not detected. Spec FR-002 names "free ends of thin strokes"; this plan realises them as outline corners. To confirm with the owner.
+- **Decision**: the ink mask is a threshold at the Otsu value of the 8-bit luminance histogram (integer histogram); the background is the class covering the picture border and the shape is the other class (FR-002b); the picture border is not traced. Sharp corners: turn above 30 degrees over arms of 4 pixels, `a = p[i] - p[i-k]`, `b = p[i+k] - p[i]`; the turn is at most 30 degrees when `dot >= 0 and 4*dot^2 >= 3*|a|^2*|b|^2`, and a corner is the negation. Strength of a corner = `-dot` (integer): it grows with the turn, so a tip of a five-point star (turn 144 degrees) ranks above an inner corner (turn 72 degrees); `|cross|` is not used, since it peaks at a 90-degree turn. Curvature extrema: trace the outer and inner outlines of the ink mask, resample them at a fixed arc step, compute an integer turning measure at each sample over arms of m samples, and keep local maxima above a named floor (in singular.hpp). The extremum strength is the same turn measure. An extremum within k pixels of a sharp corner is dropped, so each corner keeps its one nail.
+- **Rationale**: a cloud has no sharp corner; extrema give its bumps; rounded tips are extrema, so the earlier known limit disappears. The test uses only integers, so the output is the same on every platform.
+- **Alternatives**: sharp corners only (rejected: fails the cloud); float curvature (rejected: determinism).
+- **Smoothing scale and floor**: defaults, checked on the cloud and cat fixtures.
 
 ## R3 - Photograph: corners of the edge map
 
@@ -34,7 +27,7 @@
 
 ## R4 - Selection and minimum distance
 
-- **Decision**: sort the candidates by strength, largest first, ties by position (y, then x). Walk the list and keep a candidate when its squared distance to every kept nail is at least the square of the layout minimum distance (integer micrometres). Stop at the requested count.
+- **Decision**: sort the candidates by strength, largest first, ties by position (y, then x). Walk the list and keep a candidate when its squared distance to every kept nail is at least the square of the layout minimum distance (integer micrometres). Stop at the requested count. The selection runs first on the singular points; the outline fill (R9) runs after it, on the remaining count.
 - **Rationale**: greedy strongest-first gives FR-006 and FR-007 directly; the result depends only on the picture, the layout and the count (FR-008).
 - **Alternatives**: random sampling of candidates (rejected: needs the seed).
 
@@ -61,3 +54,15 @@
 - **Decision**: a new reason `no_singular` ("no singular point found") in the report (`placement.cpp`, next to `no_edge`). The enum value is appended at the end.
 - **Rationale**: the existing `no_edge` names the old method. The report is text, so the addition does not change the ABI.
 - **Alternatives**: reuse `no_edge` with a new text (rejected: confusing across versions).
+
+## R9 - Outline fill of the remaining nails
+
+- **Decision**: the remaining nails (requested count minus the singular-point nails) are distributed over the outline of the shape, on its part inside the layout (owner decision 1A: the R2 outlines for Solid shapes, the R10 outline for a Photograph), between the chosen singular points, by equal arc length, with `allocate_by_length` and `place_on_contour` (outline.hpp). The minimum distance applies; the report counts the fill nails apart (FR-007a).
+- **Rationale**: the owner's answer A (2026-11-28): the string must draw the whole outline, including a cloud with no sharp corner. The two helpers already implement the outline placement rule of spec 005.
+- **Alternatives**: stop at the singular points (rejected by owner answer A); density weighted fill (rejected: needs a new method).
+
+## R10 - Black-and-white threshold for the Photograph fill
+
+- **Decision**: for a Photograph, the adjusted luminance raster is converted to black and white at `edge.black_white_threshold` (integer 0 to 255): pixels at or above the threshold form one class, the others the other class. The background is the class covering the picture border (FR-002b), the shape is the other class, and the fill outline is the boundary between them, traced with the R2 rules (outer and inner outlines; the picture border is not traced). The default is the Otsu value of the 8-bit luminance histogram, computed by the core and exposed through an additive function of `core/include/loomora_placement.h` (its name is set in T017d). The UI does not compute it; the person may change it.
+- **Rationale**: owner decision 3B: the threshold only gives the fill outline, so the singular points of a Photograph stay the edge corners (R3) and the detector choice is unchanged. One Otsu implementation in the core keeps the default the same on every UI. An additive function does not change `LOOMORA_ABI_VERSION`.
+- **Alternatives**: the UI computes the Otsu default (rejected: one implementation per UI, parity); reuse the Canny thresholds for the fill (rejected: the owner set a separate integer threshold).
