@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Loomora.WinUI.Session;
 
@@ -18,8 +19,9 @@ internal sealed record PlacementRequest(string ParamsJson, double WidthMm, doubl
                                         IReadOnlyList<double[]> Exclusions, PlacementPicture? Picture = null);
 
 // The picture of a run: the adjusted picture as 8-bit luminance, row 0 at the top, Width * Height bytes, each side at most
-// 4096 (loomora_placement_input.gray).
-internal sealed record PlacementPicture(byte[] Luminance, int Width, int Height);
+// 4096 (loomora_placement_input.gray). Type is the picture type saved with the picture (images.<id>.adjustments.type), null
+// when it cannot be read: the run then gives no picture_type member.
+internal sealed record PlacementPicture(byte[] Luminance, int Width, int Height, string? Type = null);
 
 // The report of a run (data-model.md, section 4): the nails requested, the nails placed and the first cause of a
 // shortfall (`none` when every nail was placed).
@@ -202,8 +204,20 @@ internal static unsafe class PlacementRunBackend
             counts[i] = (nuint)(request.Exclusions[i].Length / 2);
             zones.AddRange(Points(request.Exclusions[i]));
         }
-        return new Marshalled(Encoding.UTF8.GetBytes(request.ParamsJson + "\0"), Points(request.Outline), zones.ToArray(),
+        return new Marshalled(Encoding.UTF8.GetBytes(ParamsOf(request) + "\0"), Points(request.Outline), zones.ToArray(),
                               counts, request.WidthMm, request.HeightMm, request.Picture);
+    }
+
+    // The parameters text of a run: the request's text, with the member picture_type added when the run reads a picture
+    // whose type is known. It is a run-time value only: the compute_nails block stored in the project never holds it. An
+    // outline-only run, or a picture with no known type, gets the text as it is.
+    private static string ParamsOf(PlacementRequest request)
+    {
+        if (request.Picture?.Type is not string type)
+            return request.ParamsJson;
+        JsonObject json = JsonNode.Parse(request.ParamsJson) as JsonObject ?? new JsonObject();
+        json["picture_type"] = type;
+        return json.ToJsonString();
     }
 
     // The managed arrays behind a native input; the caller pins them for the call only.
