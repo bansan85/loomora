@@ -38,7 +38,8 @@ struct EdgeStrength {
 struct MeshHooks {
     // True when the node at (x_um, y_um) may take a nail: at least d_min away from every nail of the run.
     std::function<bool(const PointUm &)> accepts;
-    // Keeps a node as a nail, in generation order. The kind of every nail is kKindInterior.
+    // Keeps a node as a nail, in generation order. The kind of each nail is its contour kind (boundary, exclusion
+    // boundary or interior, layout_kind).
     std::function<void(const PlacedNail &)> add;
     // Counts one candidate node. False stops the grid at once (cancel).
     std::function<bool()> attempt;
@@ -85,7 +86,7 @@ std::int64_t grown_spacing_um(std::int64_t spacing_um);
 struct MeshPlacement {
     bool cancelled;                 // attempt() asked to stop; no node is returned
     std::int64_t spacing_um;        // the effective spacing, in micrometres
-    std::vector<PlacedNail> nails;  // the nodes kept, in generation order, all of kind interior
+    std::vector<PlacedNail> nails;  // the nodes kept, in generation order, each of its contour kind
     // The nodes of the final pass dropped for being closer than the minimum distance to a node kept before (the
     // Delaunay mode also counts its own drops at the spacing). Zero means no node was lost to the distance.
     std::uint64_t dropped_min_distance;
