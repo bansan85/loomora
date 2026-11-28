@@ -13,7 +13,7 @@
 | Iteration | Sub-agent | Tasks | Model | Branch and worktree |
 |---|---|---|---|---|
 | 1 Preparation | S1 | T001–T003 | Haiku | `008-singular-point-nails`; `../loomora-008-core`, `../loomora-008-ui`, `../loomora-docs-008` |
-| 2 Implementation | A core | T004–T011, T012–T032, T033–T042, T044 (40) | Sonnet | `008-core`, `../loomora-008-core` |
+| 2 Implementation | A core | T004–T011, T012–T032, T033–T042, T044, T017a, T017b (42) | Sonnet | `008-core`, `../loomora-008-core` |
 | 2 Implementation | B UI and tools | T043 (generators), T045–T048, T051 (6) | Sonnet | `008-ui`, `../loomora-008-ui` |
 | 2 Implementation | C docs submodule | T049, T050 (2) | Haiku | docs branch `008-singular-point-nails`, `../loomora-docs-008` |
 | Gate G1 | owner | approval of the three branches | — | — |
@@ -53,15 +53,16 @@ Each prompt states these inline (CLAUDE.md), since the sub-agents do not share t
 
 ### Sub-agent A - core (worktree `../loomora-008-core`, branch `008-core`, Sonnet)
 
-One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in six tasks, `params.cpp` in two). Splitting them would force merges before the owner's approval.
+One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seven tasks, `params.cpp` in two). Splitting them would force merges before the owner's approval.
 
 **Commit 1 - tests first** (`test:` prefix; write the tests, do not run them):
 
 - [ ] T004 Write the test of the zones per placement (outline: outer and exclusions; edge, density, mesh: all three) in core/tests/placement/test_params.cpp
 - [ ] T005 Write the tests of the selection (strongest first, ties by y then x, squared minimum distance, stop at the count) in core/tests/placement/test_singular.cpp
 - [ ] T006 Write the tests of the layout filter and the nail kinds (boundary within half a pixel of the outer contour, exclusion_boundary, interior; points inside an exclusion dropped) in core/tests/placement/test_singular.cpp
-- [ ] T012 [US1] Write the fixture tests for the black square, the five-point star and the T shape, built in code, in core/tests/placement/test_singular.cpp
+- [ ] T012 [US1] Write the fixture tests for the black square, the five-point star, the T shape, the black cloud and the black cat, built in code, in core/tests/placement/test_singular.cpp
 - [ ] T013 [US1] Write the test of the Otsu threshold on a known histogram in core/tests/placement/test_singular.cpp
+- [ ] T017a [US1] Write the fill test: 40 nails requested on the black cloud, the nails beyond the singular points are spread along the whole outline with equal arc spacing and the minimum distance is kept, in core/tests/placement/test_singular.cpp
 - [ ] T020 [US2] Write the tests of the bright rectangle on a dark background, the flat background, the detailed area against the flat area, and the disc, in core/tests/placement/test_singular.cpp
 - [ ] T021 [US2] Write the test that grey and colour pictures give the same candidates from the adjusted luminance, in core/tests/placement/test_singular.cpp
 - [ ] T027 [US3] Write the test of a layout with an exclusion zone holding singular points: no nail in the zone, in core/tests/placement/test_singular.cpp
@@ -84,10 +85,11 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in six 
 - [ ] T011 Add core/src/placement/singular.cpp to the placement sources and core/tests/placement/test_singular.cpp to the test target in core/CMakeLists.txt
 - [ ] T014 [US1] Implement the Otsu threshold on the 8-bit luminance histogram (integer) in core/src/placement/singular.cpp
 - [ ] T015 [US1] Trace the outer and inner boundaries of the ink mask in core/src/placement/singular.cpp
-- [ ] T016 [US1] Implement the corner test (arms of k = 4 pixels, integer 30-degree test, strength `|cross|`) and the local maxima in core/src/placement/singular.cpp
-- [ ] T017 [US1] Implement the Solid shapes detection returning the outline corners as candidates in core/src/placement/singular.cpp
+- [ ] T016 [US1] Implement the sharp corner test (arms of k = 4 pixels, integer 30-degree test, strength `|cross|`) and the curvature extrema (resampled outline, integer turning measure, local maxima above a named floor) in core/src/placement/singular.cpp
+- [ ] T017 [US1] Implement the Solid shapes detection returning sharp corners and curvature extrema as candidates in core/src/placement/singular.cpp
 - [ ] T018 [US1] Route the edge method to place_singular in core/src/placement/placement.cpp (`method_of`, near line 340)
 - [ ] T019 [US1] Report `no_singular` when there is no candidate in core/src/placement/placement.cpp
+- [ ] T017b [US1] Implement the outline fill of FR-007a with `place_on_contour` and `allocate_by_length` in core/src/placement/singular.cpp and core/src/placement/placement.cpp, and report the two counts
 - [ ] T022 [US2] Compute the structure tensor over 5x5 windows of the Sobel gradients of the blurred picture (`gaussian_blur`, `sobel_gradients` of core/src/placement/edges.hpp) in core/src/placement/singular.cpp
 - [ ] T023 [US2] Compute the response `R = 25*det - trace^2` in 64-bit integers in core/src/placement/singular.cpp
 - [ ] T024 [US2] Keep only the pixels set in `edge_map()` of the chosen detector (Sobel ignores the thresholds) in core/src/placement/singular.cpp
@@ -166,6 +168,6 @@ The owner approves the merge into master, the pointer sync on master, and the de
 
 ## Notes
 
-- Lot counts: iteration 1 = 3 tasks; iteration 2 = 40 (A) + 6 (B) + 2 (C) = 48; iteration 3 = 2 + the T043 remainder; iteration 4 = 1 (T055). Claude's T052 is written at each gate.
+- Lot counts: iteration 1 = 3 tasks; iteration 2 = 42 (A) + 6 (B) + 2 (C) = 50; iteration 3 = 2 + the T043 remainder; iteration 4 = 1 (T055). Claude's T052 is written at each gate.
 - T055 is the only new task; it is the master merge the constitution requires.
 - The tests of A are written first and not run: their failure before the code is not observed.
