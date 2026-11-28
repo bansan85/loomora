@@ -469,7 +469,6 @@ public sealed partial class LayoutsPage : Page
             ["frame"] = frame.Id,
             ["layout"] = 0,
             ["placement"] = JobsEntry.PlacementOutline,
-            ["targets"] = new System.Text.Json.Nodes.JsonObject { ["outer"] = true, ["exclusions"] = false, ["interior"] = false },
             ["computed_name"] = Guid.NewGuid().ToString("N"),
             ["count"] = count,
             ["seed"] = JobsEntry.NewSeed(),
