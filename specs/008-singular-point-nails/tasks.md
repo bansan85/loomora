@@ -135,9 +135,11 @@ Paths below are relative to the docs repository root.
 ## Iteration 3 - Regeneration and checks (after iteration 2 merged; T053/T054 only when ordered)
 
 - [X] T-I1 Merge the iteration 2 branches into master at the end of the iteration (no gate)
-- [ ] T043 (remainder) If `tools/gen_field_matrix.py` needs the built core, build it under `~/loomora-build/` and regenerate core/tests/format/field_matrix.json; otherwise regenerate it with the generator alone
-- [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` when the owner orders it (quickstart.md §3)
-- [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement)
+- [X] T-I2 (added in iteration 3) Remove `targets` from the placement run JSON of LayoutsPage.xaml.cs; move the threshold P/Invoke to Native.cs (branch 008-ui-clean, e6d69f8 and f001a9b)
+- [X] T-I3 (added in iteration 3) Add the `jobs-edge-no-threshold` matrix variant (edge object without threshold, Otsu default) and regenerate the field matrix (branch 008-regen, c6b8c18 and 768151e)
+- [X] T043 (remainder) If `tools/gen_field_matrix.py` needs the built core, build it under `~/loomora-build/` and regenerate core/tests/format/field_matrix.json; otherwise regenerate it with the generator alone
+- [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` when the owner orders it (quickstart.md §3) **REFUSED**: not ordered by the owner (tests are run only on an explicit order).
+- [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement) **REFUSED**: not ordered by the owner (run only on an explicit order).
 
 **Checkpoint**: the feature branch holds the whole change, and the checks the owner ordered have run.
 
