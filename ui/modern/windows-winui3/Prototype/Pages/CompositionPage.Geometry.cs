@@ -47,7 +47,6 @@ public sealed partial class CompositionPage
         Enable(MirrorCheck, picture, ChooseImageFirst);
         Enable(MirrorVerticalCheck, picture, ChooseImageFirst);
         Enable(ZoomSlider, picture, ChooseImageFirst);
-        Enable(FitBox, picture, ChooseImageFirst);
         Enable(CentringBox, picture, ChooseImageFirst);
         Enable(BrightnessSlider, picture, ChooseImageFirst);
         Enable(ContrastSlider, picture, ChooseImageFirst);
@@ -75,7 +74,6 @@ public sealed partial class CompositionPage
             ZoomSlider.Value = geometry.ZoomPercent;
             MirrorCheck.IsChecked = geometry.FlipHorizontal;
             MirrorVerticalCheck.IsChecked = geometry.FlipVertical;
-            SelectTag(FitBox, geometry.Fit);
             SelectTag(CentringBox, geometry.Centring);
         });
     }
@@ -111,13 +109,6 @@ public sealed partial class CompositionPage
 
     private void ZoomSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) =>
         ChangeGeometry(geometry => geometry with { ZoomPercent = Math.Clamp(e.NewValue, 50, 200) });
-
-    private void FitBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || ChosenTag(FitBox) is not string fit)
-            return;
-        ChangeGeometry(geometry => geometry with { Fit = fit });
-    }
 
     private void CentringBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

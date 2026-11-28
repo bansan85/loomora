@@ -217,7 +217,7 @@ public sealed partial class JobStage : UserControl
     // The setter loads them into the controls without raising events; a value that is not finite is ignored.
     public CompositionGeometry? Geometry
     {
-        get => GeometryOf(Squared(_edit));
+        get => GeometryOf(_edit);
         set
         {
             if (value == null || !AllFinite(value))
@@ -230,7 +230,8 @@ public sealed partial class JobStage : UserControl
             double shownHeight = Picture.Height * zoom / 100;
             double panX = g.PanX * shownWidth;
             double panY = g.PanY * shownHeight;
-            SetEdit(Squared(_edit with
+            // The composition is rectangular: the stored fit is not read, the picture is always rectangular (see Apply).
+            SetEdit(_edit with
             {
                 Rotation = WrapAngle(g.Rotation),
                 FlipHorizontal = g.FlipHorizontal,
@@ -242,9 +243,9 @@ public sealed partial class JobStage : UserControl
                 FrameTop = (g.CropY - 0.5) * shownHeight + panY,
                 FrameWidth = g.CropWidth * shownWidth,
                 FrameHeight = g.CropHeight * shownHeight,
-                Fit = g.Fit == "circular" ? "Circular" : "Rectangular",
+                Fit = "Rectangular",
                 Centring = CentringText(g.Centring),
-            }));
+            });
         }
     }
 
@@ -351,9 +352,9 @@ public sealed partial class JobStage : UserControl
 
     private void Apply(ImageEdit next)
     {
-        // On the Composition tab a circular fit is saved as its bounding square.
+        // The Composition tab has no fit control: its picture is always rectangular.
         if (_layoutMode)
-            next = Squared(next);
+            next = next with { Fit = "Rectangular" };
         bool processed = NeedsPreview(next);
         ImageEdit before = _edit;
         _edit = next;
@@ -405,7 +406,7 @@ public sealed partial class JobStage : UserControl
             0.5 + (edit.FrameTop - edit.PanY) / shownHeight,
             edit.FrameWidth / shownWidth,
             edit.FrameHeight / shownHeight,
-            edit.Fit == "Circular" ? "circular" : "rectangular",
+            "rectangular",
             CentringKey(edit.Centring));
     }
 
@@ -437,21 +438,6 @@ public sealed partial class JobStage : UserControl
 
     private static bool AllFinite(StageAdjustments a) =>
         double.IsFinite(a.Brightness) && double.IsFinite(a.Contrast) && double.IsFinite(a.Gamma) && double.IsFinite(a.Blur);
-
-    // A circular fit is saved as its bounding square: the side is the shorter side of the frame, centred on the frame.
-    private static ImageEdit Squared(ImageEdit edit)
-    {
-        if (edit.Fit != "Circular")
-            return edit;
-        double side = Math.Min(edit.FrameWidth, edit.FrameHeight);
-        return edit with
-        {
-            FrameLeft = edit.FrameLeft + (edit.FrameWidth - side) / 2,
-            FrameTop = edit.FrameTop + (edit.FrameHeight - side) / 2,
-            FrameWidth = side,
-            FrameHeight = side,
-        };
-    }
 
     private static bool AllFinite(CompositionGeometry g) =>
         double.IsFinite(g.Rotation) && double.IsFinite(g.ZoomPercent) && double.IsFinite(g.PanX) && double.IsFinite(g.PanY)

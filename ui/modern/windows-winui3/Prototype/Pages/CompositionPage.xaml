@@ -112,13 +112,6 @@
                     <Slider x:Name="ZoomSlider" Header="Zoom (%)" IsEnabled="False" ValueChanged="ZoomSlider_ValueChanged"
                             AutomationProperties.Name="Zoom"
                             AutomationProperties.AutomationId="composition.zoom-slider" />
-                    <ComboBox x:Name="FitBox" Header="Fit" HorizontalAlignment="Stretch" IsEnabled="False"
-                              SelectionChanged="FitBox_SelectionChanged"
-                              AutomationProperties.Name="Fit"
-                              AutomationProperties.AutomationId="composition.fit-combo">
-                        <ComboBoxItem Content="Rectangular" Tag="rectangular" />
-                        <ComboBoxItem Content="Circular" Tag="circular" />
-                    </ComboBox>
                     <ComboBox x:Name="CentringBox" Header="Centring" HorizontalAlignment="Stretch" IsEnabled="False"
                               SelectionChanged="CentringBox_SelectionChanged"
                               AutomationProperties.Name="Centring"
