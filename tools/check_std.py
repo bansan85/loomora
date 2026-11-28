@@ -63,7 +63,7 @@ ZLIB_DIR = common.ROOT / "third_party" / "zlib"
 RAPIDJSON_DIR = common.ROOT / "third_party" / "rapidjson" / "include"
 TRIANGLE_DIR = common.ROOT / "third_party" / "triangle"
 # The submodule is the whole upstream tree: only the sources built by cmake/loomora_zlib.cmake count.
-ZLIB_SOURCES = ("adler32.c", "crc32.c", "deflate.c", "inflate.c", "inffast.c", "inftrees.c", "trees.c", "zutil.c")
+ZLIB_SOURCES = ("adler32.c", "compress.c", "crc32.c", "deflate.c", "inflate.c", "inffast.c", "inftrees.c", "trees.c", "zutil.c")
 # Include paths of the backend sources: "loomora.h", "format/...", "internal/..."; vendored
 # directories are SYSTEM so the strict flags never apply to them.
 INCLUDES = ["-I" + str(common.CORE / "include"), "-I" + str(common.CORE / "src"),
