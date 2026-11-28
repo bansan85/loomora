@@ -112,11 +112,6 @@ internal sealed class LayoutStore
 
     private readonly ProjectSession session;
 
-    // The nails of the layouts this session changed or added: the reader still shows the saved file, so these are
-    // the current state until a save replaces the reader (the generation changes then).
-    private readonly Dictionary<uint, NailSet> staged = new Dictionary<uint, NailSet>();
-    private int stagedGeneration = -1;
-
     internal LayoutStore(ProjectSession session)
     {
         this.session = session;
@@ -254,8 +249,8 @@ internal sealed class LayoutStore
     // changed comes from the staged copy; any other from the reader, in ranges, on a worker thread.
     internal async Task<NailSet?> OpenNailsAsync(uint layout)
     {
-        CheckGeneration();
-        if (staged.TryGetValue(layout, out NailSet? known))
+        NailSet? known = session.StagedNailsOf(layout);
+        if (known != null)
             return known.Clone();
         nint reader = session.ReaderHandle;
         if (reader == 0)
@@ -276,7 +271,6 @@ internal sealed class LayoutStore
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return ensured;
-        CheckGeneration();
         // The nails against the zone and the maximum of the layout, by the backend, before anything is staged. The maximum is
         // the number a computation places and what the table may grow to: lowering it below the nails a layout already holds
         // is allowed (the next computation replaces them), adding nails beyond it is not.
@@ -457,32 +451,9 @@ internal sealed class LayoutStore
 
     // ---- internals ----
 
-    private void CheckGeneration()
-    {
-        if (stagedGeneration == session.HandleGeneration)
-            return;
-        DropAllStaged();
-        stagedGeneration = session.HandleGeneration;
-    }
+    private void Stage(uint layout, NailSet nails) => session.StageNails(layout, nails);
 
-    private void Stage(uint layout, NailSet nails)
-    {
-        DropStaged(layout);
-        staged[layout] = nails.Clone();
-    }
-
-    private void DropStaged(uint layout)
-    {
-        if (staged.Remove(layout, out NailSet? old))
-            old.Dispose();
-    }
-
-    private void DropAllStaged()
-    {
-        foreach (NailSet set in staged.Values)
-            set.Dispose();
-        staged.Clear();
-    }
+    private void DropStaged(uint layout) => session.DropNails(layout);
 
     // The labels that changed, in one editor call (a label never has dependents).
     private async Task<SessionResult?> SetLabelsAsync(uint layout, List<(uint Id, string Label)> changes)
