@@ -1,7 +1,7 @@
 // The Compute nails page (spec 004, T086, spec 007 iteration 6), bound to the project. Its input is a composition
 // (FR-022): the support, the nail layout, the image and the offset of the nails come from it. The composition chosen and
-// the parameters of the chosen placement are saved in compute.json (compute_nails, ADR 0025, 0026, 0028 and 0033: the target
-// zones, the computed name, the number of nails and the seed too) through Session/JobsEntry.cs, so that they survive a save
+// the parameters of the chosen placement are saved in compute.json (compute_nails, ADR 0025, 0026, 0028 and 0033: the computed
+// name, the number of nails, the black and white threshold and the seed too) through Session/JobsEntry.cs, so that they survive a save
 // and a restart. "Generate nails" is enabled by the backend's check of the run's input (loomora_placement_validate,
 // Session/PlacementCheck.cs): the page holds no rule. A light project is read-only (Session/ReadOnly.cs). "Generate nails"
 // runs the placement (Session/PlacementRun.cs) on a worker thread and writes the layout it computed (contracts/ui-generate-nails.md,
@@ -10,6 +10,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
@@ -43,8 +44,14 @@ public sealed partial class ComputeNailsPage : Page
     // The nail count: a logarithmic scale from 5 to 100000 nails. The slider runs from 0 to 1000 on that scale.
     private const int DefaultNailCount = 200;
 
+    // The picture type of a photograph (images.<id>.adjustments.type): the black and white threshold is shown for it only.
+    private const string PhotographType = "photograph";
+
+    // The black and white threshold used when the core gives none for the picture (no picture to read): the middle of the
+    // range. It is not kept, so the next computation gives the automatic value.
+    private const int FallbackThreshold = 128;
+
     private const string NoProjectReason = "There is no project. Create or open a project first.";
-    private const string MeshTargetsReason = "The mesh is an inner structure: Outer edge and Inner edges are off, and Interior is on.";
     private const string SobelReason = "Low and high thresholds apply to Canny only; Sobel keeps their values.";
     private const string StopText = "Stop";
     private const string GenerateText = "Generate nails";
@@ -63,6 +70,10 @@ public sealed partial class ComputeNailsPage : Page
 
     // The seed of compute_nails: the one stored, else drawn once, when the page first needs it (research R12).
     private string? _seed;
+
+    // The black and white threshold of the singular-point placement (edge.black_white_threshold): the value the project
+    // holds or the person set; null while neither exists, then the automatic threshold of the picture is computed (ThresholdOfAsync).
+    private int? _blackWhite;
 
     // The control the last refusal of the check named (marked until the next answer), and the number of the last check:
     // an answer that arrives after a newer check is dropped.
@@ -127,7 +138,7 @@ public sealed partial class ComputeNailsPage : Page
     private IEnumerable<Control> EditingControls() => new Control[]
     {
         CompositionBox, PlacementRadios, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
-        DensityMethodBox, DensityBox, MeshBox, GridSpacingBox, OuterCheck, InnerCheck, InteriorCheck,
+        DensityMethodBox, DensityBox, MeshBox, GridSpacingBox, ThresholdBox,
     };
 
     private void ProjectState_Changed(object? sender, EventArgs e)
@@ -299,9 +310,9 @@ public sealed partial class ComputeNailsPage : Page
         DensityBox.Value = stored.DensityPercent;
         MeshBox.SelectedIndex = Math.Max(0, Array.IndexOf(MeshMethods, stored.MeshMethod));
         GridSpacingBox.Value = stored.GridSpacingMm;
-        OuterCheck.IsChecked = stored.Outer;
-        InnerCheck.IsChecked = stored.Exclusions;
-        InteriorCheck.IsChecked = stored.Interior;
+        // A file without the threshold leaves the box empty until the automatic one is computed (ApplyState).
+        _blackWhite = stored.BlackWhiteThreshold;
+        ThresholdBox.Value = stored.BlackWhiteThreshold is int held ? held : double.NaN;
     }
 
     // The editing controls: disabled with the reason as help text while there is no project or the project is light
@@ -328,22 +339,10 @@ public sealed partial class ComputeNailsPage : Page
                 ReadOnly.Apply(control, Session, help);
             }
         }
-        InteriorCheck.IsEnabled = InteriorCheck.IsEnabled && (PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex);
-
         // The thresholds belong to Canny: with Sobel they are disabled, and keep their values.
         bool canny = EdgeDetectorBox.SelectedIndex == CannyIndex;
         LowThresholdBox.IsEnabled = LowThresholdBox.IsEnabled && canny;
         HighThresholdBox.IsEnabled = HighThresholdBox.IsEnabled && canny;
-
-        // The mesh has its own target zones: the two contour targets are disabled, with the reason as their help text.
-        bool mesh = PlacementRadios.SelectedIndex == MeshIndex;
-        OuterCheck.IsEnabled = OuterCheck.IsEnabled && !mesh;
-        InnerCheck.IsEnabled = InnerCheck.IsEnabled && !mesh;
-        if (mesh && blocked == null && ReadOnly.Reason(Session) == null)
-        {
-            AutomationProperties.SetHelpText(OuterCheck, MeshTargetsReason);
-            AutomationProperties.SetHelpText(InnerCheck, MeshTargetsReason);
-        }
 
         // With Sobel the thresholds are disabled: the reason is said beside them (SobelReasonText) and is their help text too.
         bool sobel = PlacementRadios.SelectedIndex == EdgesIndex && !canny;
@@ -353,6 +352,13 @@ public sealed partial class ComputeNailsPage : Page
             AutomationProperties.SetHelpText(LowThresholdBox, SobelReason);
             AutomationProperties.SetHelpText(HighThresholdBox, SobelReason);
         }
+
+        // The black and white threshold is shown for a photograph only (spec 008, FR-011). The singular-point placement saves
+        // it for every picture, so the automatic one is computed when none is held yet.
+        bool edges = PlacementRadios.SelectedIndex == EdgesIndex;
+        ThresholdBox.Visibility = VisibilityOf(edges && IsPhotograph());
+        if (edges && _blackWhite == null && Chosen is CompositionParams chosen && MissingOf(chosen) == null)
+            _ = ThresholdOfAsync(chosen);
 
         // The pictures of the saved project: while the project is clean, the editor's pictures are the saved ones.
         if (!Session.IsDirty)
@@ -431,9 +437,16 @@ public sealed partial class ComputeNailsPage : Page
         ParameterChanged();
     }
 
-    // The target zones are saved as they are ticked.
-    private void Target_Click(object sender, RoutedEventArgs e)
+    // The black and white threshold is saved as it is typed or stepped. A value the page set itself (the stored or the
+    // automatic one) is not a change.
+    private void ThresholdBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
+        if (_loading || double.IsNaN(args.NewValue))
+            return;
+        int value = ToBackendInt(args.NewValue);
+        if (value == _blackWhite)
+            return;
+        _blackWhite = value;
         ParameterChanged();
     }
 
@@ -455,31 +468,20 @@ public sealed partial class ComputeNailsPage : Page
         _ = UpdatePreviewAsync();
     }
 
-    // Shows the parameters of the chosen placement only. The interior is a target only for the placements that fill the
-    // support.
+    // Shows the parameters of the chosen placement only. The zones are not chosen: each placement uses the zones of its
+    // type (spec 008, FR-012).
     private void UpdatePlacement()
     {
         int placement = PlacementRadios.SelectedIndex;
         EdgesPanel.Visibility = VisibilityOf(placement == EdgesIndex);
         DensityPanel.Visibility = VisibilityOf(placement == DensityIndex);
         MeshPanel.Visibility = VisibilityOf(placement == MeshIndex);
-        // The interior is kept unchecked while its control is disabled, so that the stored value is the one used (ADR 0028).
-        bool interior = placement == DensityIndex || placement == MeshIndex;
-        InteriorCheck.IsEnabled = Session.HasProject && !Session.IsReadOnly && interior;
-        if (!interior)
-            InteriorCheck.IsChecked = false;
-
-        // The mesh is an inner structure: it needs Interior checked and both contour targets off (data-model.md, section 1).
-        // The values are set here so that the check and the save see the targets the placement uses.
-        bool mesh = placement == MeshIndex;
-        if (mesh)
-        {
-            OuterCheck.IsChecked = false;
-            InnerCheck.IsChecked = false;
-            InteriorCheck.IsChecked = true;
-        }
-        MeshTargetsText.Visibility = VisibilityOf(mesh);
     }
+
+    // True when the chosen composition's picture is a photograph (its saved type).
+    private bool IsPhotograph() =>
+        Session.HasProject && Chosen is CompositionParams composition &&
+        JobsEntry.ImageType(Session, composition.Image) == PhotographType;
 
     private static Visibility VisibilityOf(bool shown)
     {
@@ -506,26 +508,83 @@ public sealed partial class ComputeNailsPage : Page
     // allows (its "Number of nails", set on the Nail layouts page) is the count. A layout that has no maximum asks for as
     // many nails as it holds, or the default of 200 when it holds fewer than the least a run can place. The support, the
     // layout and the image are those of the composition (FR-022).
-    private ComputeNailsParams CurrentParameters(CompositionParams composition, LayoutInfo layout)
+    private async Task<ComputeNailsParams> CurrentParametersAsync(CompositionParams composition, LayoutInfo layout)
     {
         string layoutName = layout.Name.Length > 0 ? layout.Name : "Computed nails";
         int max = new LayoutStore(Session).ParamsOf(layout.Id).MaxNails;
         int count = max > 0 ? max : layout.NailCount >= 5 && layout.NailCount <= 100000 ? (int)layout.NailCount : DefaultNailCount;
-        // The interior is a target only for the placements that fill the support; it is stored false otherwise.
-        bool densityOrMesh = PlacementRadios.SelectedIndex == DensityIndex || PlacementRadios.SelectedIndex == MeshIndex;
+        // The threshold is saved with the singular-point placement, whatever the picture (the value of the others is kept).
+        int? threshold = PlacementRadios.SelectedIndex == EdgesIndex ? await ThresholdOfAsync(composition) : _blackWhite;
         return new ComputeNailsParams(
             composition.Frame, composition.Layout, composition.Image,
             Placements[Math.Clamp(PlacementRadios.SelectedIndex, 0, Placements.Length - 1)],
             Detectors[Math.Clamp(EdgeDetectorBox.SelectedIndex, 0, Detectors.Length - 1)],
             double.IsNaN(LowThresholdBox.Value) ? 50 : ToBackendInt(LowThresholdBox.Value),
             double.IsNaN(HighThresholdBox.Value) ? 150 : ToBackendInt(HighThresholdBox.Value),
+            threshold,
             DensityMethods[Math.Clamp(DensityMethodBox.SelectedIndex, 0, DensityMethods.Length - 1)],
             double.IsNaN(DensityBox.Value) ? 50 : DensityBox.Value,
             MeshMethods[Math.Clamp(MeshBox.SelectedIndex, 0, MeshMethods.Length - 1)],
             double.IsNaN(GridSpacingBox.Value) ? 10 : GridSpacingBox.Value,
-            OuterCheck.IsChecked == true, InnerCheck.IsChecked == true, InteriorCheck.IsChecked == true && densityOrMesh,
             layoutName, count, _seed ??= JobsEntry.NewSeed());
     }
+
+    // The black and white threshold the placement saves (edge.black_white_threshold): the value the person set or the project
+    // holds, else the automatic threshold of the chosen picture, which is then kept and shown in the box. When the picture
+    // gives none, FallbackThreshold is used and not kept.
+    private async Task<int> ThresholdOfAsync(CompositionParams composition)
+    {
+        if (_blackWhite is int held)
+            return held;
+        int generation = _generation;
+        int? automatic = await AutomaticThresholdAsync(composition);
+        // The person may have set a value while the picture was read: that value is the one kept.
+        if (_blackWhite is int meanwhile)
+            return meanwhile;
+        if (automatic is not int value)
+            return FallbackThreshold;
+        // A project opened or saved meanwhile (Refresh) has its own value: this one is not kept for it.
+        if (generation != _generation)
+            return value;
+        _blackWhite = value;
+        ThresholdBox.Value = value;
+        return value;
+    }
+
+    // The automatic threshold of a picture: the Otsu value of its adjusted luminance, computed by the core
+    // (loomora_placement_default_threshold). The picture is the one of the run (ImageEditPipeline.LuminanceAsync: a transparent
+    // pixel is white), given as RGBA with full opacity. Null when the picture cannot be read.
+    private static async Task<int?> AutomaticThresholdAsync(CompositionParams composition)
+    {
+        PlacementPicture? picture = await ImageEditPipeline.LuminanceAsync(Session, composition);
+        if (picture is null)
+            return null;
+        int width = picture.Width;
+        int height = picture.Height;
+        byte[] rgba = new byte[width * height * 4];
+        for (int i = 0; i < width * height; i++)
+        {
+            byte grey = picture.Luminance[i];
+            rgba[4 * i] = grey;
+            rgba[4 * i + 1] = grey;
+            rgba[4 * i + 2] = grey;
+            rgba[4 * i + 3] = 255;
+        }
+        uint value = await Task.Run(() => DefaultThresholdOf(rgba, width, height));
+        return (int)Math.Min(value, 255u);
+    }
+
+    private static unsafe uint DefaultThresholdOf(byte[] rgba, int width, int height)
+    {
+        fixed (byte* pixels = rgba)
+            return PlacementDefaultThreshold(pixels, width, height);
+    }
+
+    // loomora_placement_default_threshold (loomora_placement.h, spec 008): the automatic black and white threshold of a picture
+    // as RGBA, row 0 at the top, from 0 to 255. Declared here because the page is the only caller; Native.cs holds the others.
+    [LibraryImport("loomora", EntryPoint = "loomora_placement_default_threshold")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    private static unsafe partial uint PlacementDefaultThreshold(byte* rgba, int width, int height);
 
     private async void Save()
     {
@@ -544,7 +603,7 @@ public sealed partial class ComputeNailsPage : Page
 
         // The composition's image is always there (MissingOf): the picture is the one of the composition. Whether the placement
         // needs one is the backend's rule: a save it refuses names the field, and nothing is stored.
-        ComputeNailsParams parameters = CurrentParameters(composition, layout);
+        ComputeNailsParams parameters = await CurrentParametersAsync(composition, layout);
 
         (SessionResult result, string? refused) = await StoreAsync(parameters, id);
         if (result.Succeeded || result.Cancelled)
@@ -659,7 +718,7 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, readOnly, string.Empty);
             return;
         }
-        ComputeNailsParams parameters = CurrentParameters(composition, layout);
+        ComputeNailsParams parameters = await CurrentParametersAsync(composition, layout);
         LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
         SessionResult ensured = await Session.EnsureEditorAsync();
         if (ticket != _checkTicket || _run != null)
@@ -772,13 +831,11 @@ public sealed partial class ComputeNailsPage : Page
         "edge.detector" => EdgeDetectorBox,
         "edge.low_threshold" => LowThresholdBox,
         "edge.high_threshold" => HighThresholdBox,
+        "edge.black_white_threshold" => ThresholdBox,
         "density.method" => DensityMethodBox,
         "density.percent" => DensityBox,
         "mesh.method" => MeshBox,
         "mesh.grid_spacing_mm" => GridSpacingBox,
-        "targets.outer" => OuterCheck,
-        "targets.exclusions" => InnerCheck,
-        "targets.interior" => InteriorCheck,
         _ => null,
     };
 
@@ -813,14 +870,14 @@ public sealed partial class ComputeNailsPage : Page
         try
         {
             // A picture added to the job and not saved yet: the project is saved before the run reads it.
-            ComputeNailsParams pending = CurrentParameters(composition, layout);
+            ComputeNailsParams pending = await CurrentParametersAsync(composition, layout);
             if (!await SavePendingPictureAsync(pending))
                 return;
             // The parameters are written to the project before each run (decision D9). The composition has its picture, so the
             // placement input always carries one (the backend refuses the placements that read it when it cannot read it).
             if (!await SaveParametersAsync())
                 return;
-            ComputeNailsParams parameters = CurrentParameters(composition, layout);
+            ComputeNailsParams parameters = await CurrentParametersAsync(composition, layout);
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
             string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), composition.Offset);
             PlacementPicture? picture = await PictureOfAsync(composition, parameters);
