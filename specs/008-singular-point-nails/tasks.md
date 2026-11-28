@@ -41,9 +41,9 @@ Each prompt states these inline (CLAUDE.md), since the sub-agents do not share t
 
 **Purpose**: the branch, the spec committed on it, the submodule and the worktrees.
 
-- [ ] T001 Create branch `008-singular-point-nails` from master in `c:\r\loomora`; add `specs/008-singular-point-nails/` and `.specify/feature.json` (if tracked); commit `docs: add singular-point nails spec`; no commit on master
-- [ ] T002 Check out the docs submodule with `git -c protocol.file.allow=always submodule update --init docs/implementation`
-- [ ] T003 Create the branch `008-singular-point-nails` in the docs repository (`../loomora-docs`) and its worktree `../loomora-docs-008`; create the worktrees `../loomora-008-core` (branch `008-core`) and `../loomora-008-ui` (branch `008-ui`), both from `008-singular-point-nails`
+- [X] T001 Create branch `008-singular-point-nails` from master in `c:\r\loomora`; add `specs/008-singular-point-nails/` and `.specify/feature.json` (if tracked); commit `docs: add singular-point nails spec`; no commit on master
+- [X] T002 Check out the docs submodule with `git -c protocol.file.allow=always submodule update --init docs/implementation`
+- [X] T003 Create the branch `008-singular-point-nails` in the docs repository (`../loomora-docs`) and its worktree `../loomora-docs-008`; create the worktrees `../loomora-008-core` (branch `008-core`) and `../loomora-008-ui` (branch `008-ui`), both from `008-singular-point-nails`
 
 **Checkpoint**: the three worktrees and the branches exist; the spec is committed on `008-singular-point-nails`.
 
