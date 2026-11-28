@@ -10,7 +10,7 @@ Follows the spec's "Interface direction" (colour tokens, type scale, wide and na
 | 2 | Nail layout | ComboBox, layouts of the chosen support | `composition.layout-combo` | a support is chosen |
 | 3 | Position | NumberBox x (mm), NumberBox y (mm), step 0.1 | `composition.x-box`, `composition.y-box` | a layout is chosen |
 | 4 | Image | ComboBox of images | `composition.image-combo` | a layout is chosen |
-| 4 | Image (geometry) | rotation slider and buttons, mirror, zoom slider 50 to 200, fit, centring | `composition.rotation-slider`, `composition.zoom-slider`, `composition.fit-combo`, `composition.centring-combo` | an image is chosen |
+| 4 | Image (geometry) | picture x and y (mm), rotation slider and buttons, mirror, zoom slider 5 to 200, fit, centring | `composition.rotation-slider`, `composition.zoom-slider`, `composition.fit-combo`, `composition.centring-combo` | an image is chosen |
 | 5 | Adjustments | brightness, contrast, gamma, blur, threshold, grayscale, invert | `composition.adjust-*` | an image is chosen |
 | 6 | Save | name box, Save button | `composition.name-box`, `composition.save-button` | complete (FR-018) |
 
@@ -54,6 +54,7 @@ Buttons name the action (no "Submit", no "OK" for a deletion).
 
 - Rail, step 4 (geometry): `composition.rotate-left-button`, `composition.rotate-right-button` (quarter turns), `composition.mirror-check`.
 - Step 5 (adjustments): `composition.adjust-brightness-slider`, `composition.adjust-contrast-slider`, `composition.adjust-gamma-slider`, `composition.adjust-blur-slider`, `composition.adjust-threshold-slider`, `composition.adjust-grayscale-check`, `composition.adjust-invert-check`.
+- Step 4 (picture position): `composition.image-x-box`, `composition.image-y-box`, in mm from the centre of the crop frame.
 - Stage empty state text: `composition.empty-text`.
 - Tab order: the rail comes first (steps 1 to 6 in order), then the stage (validated 2026-11-27).
 - Composition list and actions: `composition.list`, `composition.status-text`, `composition.rename-button`, `composition.delete-button`; geometry: `composition.mirror-vertical-check`.

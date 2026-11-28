@@ -23,7 +23,7 @@ public sealed partial class CompositionPage
     private void SetRanges()
     {
         SetRange(RotationSlider, 0, 360, 1);
-        SetRange(ZoomSlider, 50, 200, 1);
+        SetRange(ZoomSlider, 5, 200, 1);
         SetRange(BrightnessSlider, -100, 100, 1);
         SetRange(ContrastSlider, -100, 100, 1);
         SetRange(GammaSlider, 0.1, 3, 0.1);
@@ -47,6 +47,8 @@ public sealed partial class CompositionPage
         Enable(MirrorCheck, picture, ChooseImageFirst);
         Enable(MirrorVerticalCheck, picture, ChooseImageFirst);
         Enable(ZoomSlider, picture, ChooseImageFirst);
+        Enable(ImageXBox, picture, ChooseImageFirst);
+        Enable(ImageYBox, picture, ChooseImageFirst);
         Enable(CentringBox, picture, ChooseImageFirst);
         Enable(BrightnessSlider, picture, ChooseImageFirst);
         Enable(ContrastSlider, picture, ChooseImageFirst);
@@ -75,6 +77,9 @@ public sealed partial class CompositionPage
             MirrorCheck.IsChecked = geometry.FlipHorizontal;
             MirrorVerticalCheck.IsChecked = geometry.FlipVertical;
             SelectTag(CentringBox, geometry.Centring);
+            (double offsetX, double offsetY) = Stage.PictureOffsetMm;
+            ImageXBox.Value = offsetX;
+            ImageYBox.Value = offsetY;
         });
     }
 
@@ -90,6 +95,19 @@ public sealed partial class CompositionPage
 
     // The stage moved the picture or the crop frame, or the stage's own controls changed: the rail follows.
     private void Stage_GeometryChanged(object? sender, EventArgs e) => ShowGeometry();
+
+    // A typed position of the picture (mm, from the centre of its crop frame): the stage moves the picture and redraws it.
+    private void ImageX_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => MovePicture(true, args.NewValue);
+
+    private void ImageY_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => MovePicture(false, args.NewValue);
+
+    private void MovePicture(bool horizontal, double value)
+    {
+        if (_loading || !double.IsFinite(value))
+            return;
+        (double x, double y) = Stage.PictureOffsetMm;
+        Stage.PictureOffsetMm = horizontal ? (value, y) : (x, value);
+    }
 
     private void RotateLeft_Click(object sender, RoutedEventArgs e) =>
         ChangeGeometry(geometry => geometry with { Rotation = Wrap(geometry.Rotation - 90) });
