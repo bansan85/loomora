@@ -214,21 +214,22 @@ TEST_CASE("zone_allocation: the shares, the caps and the placed counts of the ve
         REQUIRE(one["placed_lower_than_requested"].GetBool() ==
                 (placed_total < static_cast<std::int64_t>(count)));
 
-        // A case with no zone selected: the outline placement with no target checked gives reason
-        // no_zone.
+        // A case with no zone selected. The zones of the outline placement are fixed by its type (FR-012: the
+        // outer contour and the exclusions), so no zone is selected only when none of them has a length: an
+        // empty outline and no exclusion give reason no_zone.
         if (one.HasMember("no_zone") && one["no_zone"].GetBool()) {
             Params params = Params();
             params.placement = kOutline;
             params.count = count;
             params.min_distance_mm = 1.0;
             params.nail_diameter_mm = 2.0;
-            params.targets.outer = false;
-            params.targets.exclusions = false;
+            params.targets.outer = true;
+            params.targets.exclusions = true;
             params.targets.interior = false;
             Geometry geometry = Geometry();
             geometry.width_mm = 20.0;
             geometry.height_mm = 20.0;
-            geometry.outline = square_mm(0.0, 0.0, 4.0);
+            geometry.outline.clear();
             const Result none = run_method(params, geometry, place_outline, NULL, NULL);
             REQUIRE_FALSE(none.cancelled);
             REQUIRE(none.report.reason == kNoZone);

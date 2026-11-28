@@ -129,8 +129,9 @@ TEST_CASE("params: a valid placement is read into its fields", "[placement][para
     CHECK(p.has_image);
     CHECK(p.image == 3);
     CHECK(p.placement == kDensity);
+    // The zones are those of the placement (FR-012), whatever the targets member says: density takes all three.
     CHECK(p.targets.outer);
-    CHECK_FALSE(p.targets.exclusions);
+    CHECK(p.targets.exclusions);
     CHECK(p.targets.interior);
     CHECK(p.computed_name == "Computed nails");
     CHECK(p.density_percent == Approx(50.0));
@@ -329,62 +330,96 @@ TEST_CASE("params: computed_name is 1 to 256 bytes of UTF-8 and required", "[pla
     refused(text_of(m), "computed_name");
 }
 
-TEST_CASE("params: targets holds three booleans and is required", "[placement][params]") {
-    Members m = valid("outline");
-    m.erase("targets");
-    refused(text_of(m), "targets");
-    m["targets"] = "{\"outer\":true,\"exclusions\":false}";
-    refused(text_of(m), "targets.interior");
-    m["targets"] = "{\"outer\":1,\"exclusions\":false,\"interior\":false}";
-    refused(text_of(m), "targets.outer");
+TEST_CASE("params: the zones follow the placement (FR-012)", "[placement][params]") {
+    namespace pl = loomora::placement;
+    // outline: outer and exclusions; edge, density and mesh: outer, exclusions and interior.
+    pl::Targets z = pl::zones_of(pl::kOutline);
+    CHECK(z.outer);
+    CHECK(z.exclusions);
+    CHECK_FALSE(z.interior);
+    z = pl::zones_of(pl::kEdge);
+    CHECK(z.outer);
+    CHECK(z.exclusions);
+    CHECK(z.interior);
+    z = pl::zones_of(pl::kDensity);
+    CHECK(z.outer);
+    CHECK(z.exclusions);
+    CHECK(z.interior);
+    z = pl::zones_of(pl::kMesh);
+    CHECK(z.outer);
+    CHECK(z.exclusions);
+    CHECK(z.interior);
 }
 
-TEST_CASE("params: targets.interior is true only for density and mesh", "[placement][params]") {
+TEST_CASE("params: a targets member is ignored, whatever its value, and never refused", "[placement][params]") {
+    // A file that still holds targets opens: the member is not read, and the zones are those of the placement.
+    Members density = valid("density");
+    density["targets"] = targets(false, false, false);
+    const Params a = accepted(text_of(density));
+    CHECK(a.targets.outer);
+    CHECK(a.targets.exclusions);
+    CHECK(a.targets.interior);
+    density["targets"] = "1";
+    accepted(text_of(density));
+    density["targets"] = "[true]";
+    accepted(text_of(density));
+    density["targets"] = "{\"outer\":true}";
+    accepted(text_of(density));
+
     Members outline = valid("outline");
-    outline["targets"] = targets(true, false, true);
-    refused(text_of(outline), "targets.interior");
-    Members edge_m = valid("edge");
-    edge_m["targets"] = targets(true, false, true);
-    refused(text_of(edge_m), "targets.interior");
-    accepted(text_of(valid("density")));
-    accepted(text_of(valid("mesh")));
+    outline["targets"] = targets(false, false, true);
+    const Params b = accepted(text_of(outline));
+    CHECK(b.targets.outer);
+    CHECK(b.targets.exclusions);
+    CHECK_FALSE(b.targets.interior);
+
+    // A file without targets opens too.
+    Members none = valid("mesh");
+    none.erase("targets");
+    const Params c = accepted(text_of(none));
+    CHECK(c.targets.interior);
 }
 
-TEST_CASE("params: outline needs an outer or an exclusion zone", "[placement][params]") {
-    Members m = valid("outline");
-    m["targets"] = targets(false, false, false);
-    refused(text_of(m), "targets");
-    m["targets"] = targets(false, true, false);
-    accepted(text_of(m));
+namespace {
+
+// An edge object with the Canny thresholds and the black-and-white threshold given as JSON text.
+std::string edge_with_threshold(const std::string &value) {
+    return "{\"detector\":\"canny\",\"low_threshold\":50,\"high_threshold\":150,\"black_white_threshold\":" + value +
+           "}";
 }
 
-TEST_CASE("params: edge needs an outer or an exclusion zone", "[placement][params]") {
+} // namespace
+
+TEST_CASE("params: edge.black_white_threshold is read when present, and absent means the Otsu default",
+          "[placement][params]") {
     Members m = valid("edge");
-    m["targets"] = targets(false, false, false);
-    refused(text_of(m), "targets");
-    m["targets"] = targets(false, true, false);
-    accepted(text_of(m));
+    m["edge"] = edge_with_threshold("200");
+    const Params p = accepted(text_of(m));
+    CHECK(p.has_black_white_threshold);
+    CHECK(p.black_white_threshold == 200u);
+
+    m["edge"] = edge_with_threshold("0");
+    const Params low = accepted(text_of(m));
+    CHECK(low.has_black_white_threshold);
+    CHECK(low.black_white_threshold == 0u);
+
+    m["edge"] = edge_with_threshold("255");
+    const Params high = accepted(text_of(m));
+    CHECK(high.has_black_white_threshold);
+    CHECK(high.black_white_threshold == 255u);
+
+    // An older file has no member: the automatic threshold of the picture is used (computed by the core).
+    m["edge"] = edge("canny", "50", "150");
+    const Params absent = accepted(text_of(m));
+    CHECK_FALSE(absent.has_black_white_threshold);
 }
 
-TEST_CASE("params: density needs at least one zone, the interior included", "[placement][params]") {
-    Members m = valid("density");
-    m["targets"] = targets(false, false, false);
-    refused(text_of(m), "targets");
-    m["targets"] = targets(false, false, true);
-    accepted(text_of(m));
-    m["targets"] = targets(false, true, false);
-    accepted(text_of(m));
-}
-
-TEST_CASE("params: mesh is an inner structure: interior only", "[placement][params]") {
-    Members m = valid("mesh");
-    m["targets"] = targets(true, false, true);
-    refused(text_of(m), "targets.outer");
-    m["targets"] = targets(false, true, true);
-    refused(text_of(m), "targets.exclusions");
-    m["targets"] = targets(false, false, false);
-    refused(text_of(m), "targets.interior");
-    accepted(text_of(valid("mesh")));
+TEST_CASE("params: edge.black_white_threshold outside 0 to 255 is refused", "[placement][params]") {
+    Members m = valid("edge");
+    m["edge"] = edge_with_threshold("256");
+    refused(text_of(m), "edge.black_white_threshold");
+    m["edge"] = edge_with_threshold("-1");
+    refused(text_of(m), "edge.black_white_threshold");
 }
 
 TEST_CASE("params: density method and percent from 0 to 100 are required with density", "[placement][params]") {
