@@ -562,14 +562,36 @@ def step_sanitizer(ctx):
                            '#include "%s"' % (ROOT / "ui" / "legacy" / "linux-xlib" / "main.cpp").as_posix(),
                            harness.read_text(encoding="utf-8")), encoding="utf-8")
     ui_dir = ROOT / "ui" / "legacy" / "linux-xlib"
-    sources = [p for p in sorted(ui_dir.glob("*.cpp")) if p.name != "main.cpp"] + sorted((ROOT / "core" / "src").glob("*.cpp"))
+    sources = [p for p in sorted(ui_dir.glob("*.cpp")) if p.name != "main.cpp"]
+    # The backend is the static library of CMake built with the address sanitizer (LOOMORA_SANITIZE, the flags of
+    # core/CMakeLists.txt), with its vendored libraries (zlib, Triangle, Clipper2): the include paths, defines and
+    # sources are those of the product, not a copy of them here.
+    bdir = d / "backend"
+    rc, _ = run_logged(log, ["cmake", "-S", ROOT, "-B", bdir, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
+                             "-DLOOMORA_SANITIZE=address", "-DLOOMORA_BUILD_TESTS=OFF", "-DLOOMORA_BUILD_CLI=OFF"])
+    if rc == 0:
+        rc, _ = run_logged(log, ["cmake", "--build", bdir, "--target", "loomora", "-j", ctx.jobs])
+    if rc != 0:
+        return ctx.fail("sanitizer xlib harness", "backend build failed", log)
+    libs = sorted(str(p) for p in bdir.rglob("*.a"))
+    # Xft and fontconfig with the defines of the Xft UI of CMake (ui/legacy/linux-xlib/CMakeLists.txt)
+    try:
+        pc = subprocess.run(["pkg-config", "--cflags", "--libs", "xft", "fontconfig"], stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, universal_newlines=True)
+    except OSError:
+        pc = None
+    if pc is None or pc.returncode != 0:
+        return ctx.fail("sanitizer xlib harness", "pkg-config finds no xft and fontconfig (libxft-dev libfontconfig-dev)", log)
+    defines = ["-DLOOMORA_XLIB_HAVE_XFT=1"]
+    if (ROOT / "core" / "src" / "c_api_project_export.cpp").is_file():
+        defines.append("-DLOOMORA_HAVE_PROJECT_EXPORT")
     exe = d / "harness"
-    inputs = [copy] + sources + sorted(ui_dir.glob("*.hpp")) + sorted(ui_dir.glob("main.cpp"))
+    inputs = [copy] + sources + sorted(ui_dir.glob("*.hpp")) + [ui_dir / "main.cpp"] + [Path(p) for p in libs]
     if not exe.exists() or exe.stat().st_mtime < max(p.stat().st_mtime for p in inputs):
         rc, _ = run_logged(log, ["g++", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
-                                 "-fno-omit-frame-pointer", "-std=c++11", "-Dmain=loomora_ui_main",
-                                 "-I", ROOT / "core" / "include", "-I", ui_dir, copy] + sources +
-                            ["-o", exe, "-lX11", "-ldl"])
+                                 "-fno-omit-frame-pointer", "-std=c++11", "-Dmain=loomora_ui_main"] + defines +
+                            ["-I", ROOT / "core" / "include", "-I", ui_dir, copy] + sources + pc.stdout.split() +
+                            ["-Wl,--start-group"] + libs + ["-Wl,--end-group", "-o", exe, "-lX11", "-ldl"])
         if rc != 0:
             return ctx.fail("sanitizer xlib harness", "compile failed", log)
     supp = d / "lsan.supp"  # fontconfig keeps a few allocations for the life of the process

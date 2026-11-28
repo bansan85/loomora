@@ -7,7 +7,7 @@ Usage: python tools/check_std.py [--build-dir DIR] [--keep] [-v] [--jobs N]
 pool; the results are reported in source order. Default: the CPU count. --jobs 1 runs them one by one.
 
 For every GCC and Clang found on the host (g++, clang++, clang++-NN), it:
-  1. compiles every core/src/**/*.cpp (the format code included) with -std=c++11 -pedantic-errors -Wall -Wextra -Werror;
+  1. compiles every core/src/**/*.cpp (the format code included) and the Clipper2 port with -std=c++11 -pedantic-errors -Wall -Wextra -Werror;
   2. compiles core/include/loomora.h (and loomora_project.h, which it includes) as C89 (-std=c89 -pedantic-errors) and as C++98;
   3. builds a shared library with -fvisibility=hidden plus the export list of core/loomora.map
      (core/loomora.exp on macOS; hidden visibility alone does not hide the std templates) and
@@ -47,8 +47,14 @@ from pathlib import Path
 
 import common
 
-# Every backend source, at any depth: src/*.cpp, src/format/**.cpp (the .loomora format).
-SOURCES = sorted(str(p) for p in (common.CORE / "src").rglob("*.cpp"))
+# The Clipper2 C++11 port (third_party/clipper2, the three library sources of cmake/loomora_clipper2.cmake)
+# and nanoflann (headers only) are used by the backend (core/src/path/): they are vendored, so SYSTEM includes.
+CLIPPER2_INC = common.ROOT / "third_party" / "clipper2" / "CPP" / "Clipper2Lib" / "include"
+CLIPPER2_SRC = common.ROOT / "third_party" / "clipper2" / "CPP" / "Clipper2Lib" / "src"
+CLIPPER2_SOURCES = [str(CLIPPER2_SRC / n) for n in ("clipper.engine.cpp", "clipper.offset.cpp", "clipper.rectclip.cpp")]
+NANOFLANN_DIR = common.ROOT / "third_party" / "nanoflann" / "include"
+# Every backend source, at any depth: src/*.cpp, src/format/**.cpp (the .loomora format), and the Clipper2 port.
+SOURCES = sorted(str(p) for p in (common.CORE / "src").rglob("*.cpp")) + CLIPPER2_SOURCES
 HEADER = common.CORE / "include" / "loomora.h"
 # loomora.h includes the other loomora*.h headers: the public C API is the functions of all of them.
 HEADERS = sorted((common.CORE / "include").glob("loomora*.h"))
@@ -57,11 +63,12 @@ ZLIB_DIR = common.ROOT / "third_party" / "zlib"
 RAPIDJSON_DIR = common.ROOT / "third_party" / "rapidjson" / "include"
 TRIANGLE_DIR = common.ROOT / "third_party" / "triangle"
 # The submodule is the whole upstream tree: only the sources built by cmake/loomora_zlib.cmake count.
-ZLIB_SOURCES = ("adler32.c", "crc32.c", "deflate.c", "inflate.c", "inffast.c", "inftrees.c", "trees.c", "zutil.c")
+ZLIB_SOURCES = ("adler32.c", "compress.c", "crc32.c", "deflate.c", "inflate.c", "inffast.c", "inftrees.c", "trees.c", "zutil.c")
 # Include paths of the backend sources: "loomora.h", "format/...", "internal/..."; vendored
 # directories are SYSTEM so the strict flags never apply to them.
 INCLUDES = ["-I" + str(common.CORE / "include"), "-I" + str(common.CORE / "src"),
-            "-isystem", str(RAPIDJSON_DIR), "-isystem", str(ZLIB_DIR), "-isystem", str(TRIANGLE_DIR)]
+            "-isystem", str(RAPIDJSON_DIR), "-isystem", str(ZLIB_DIR), "-isystem", str(TRIANGLE_DIR),
+            "-isystem", str(CLIPPER2_INC), "-isystem", str(NANOFLANN_DIR)]
 BOUNDARY = common.CORE / "tests" / "boundary_check.cpp"
 STRICT = ["-std=c++11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
 # Compile flags of the shared library's objects (the export list is applied when it is linked).
