@@ -14,6 +14,8 @@ internal sealed partial class ProjectSession
     private readonly Dictionary<string, byte[]?> stagedEntries = new Dictionary<string, byte[]?>();
     // The thumbnails (PNG) of the images added or changed in this session: the reader cannot show them before the save.
     private readonly Dictionary<uint, byte[]> stagedImageThumbnails = new Dictionary<uint, byte[]>();
+    // The source files of the images added in this session: the reader cannot decode them before the save.
+    private readonly Dictionary<uint, byte[]> stagedImageSources = new Dictionary<uint, byte[]>();
     private int handleGeneration;
     // The official archive entry of the compute parameters (ADR 0029).
     private const string ComputeEntryName = "compute.json";
@@ -25,23 +27,35 @@ internal sealed partial class ProjectSession
     {
         stagedEntries.Clear();
         stagedImageThumbnails.Clear();
+        stagedImageSources.Clear();
         handleGeneration++;
     }
 
     // Keeps the thumbnail of an image that the editor holds and the reader does not show yet, until the next save.
     public void StageImageThumbnail(uint id, byte[] png) => stagedImageThumbnails[id] = png;
 
+    // Keeps the source file (the bytes as imported) of an image that the editor holds and the reader does not show
+    // yet, until the next save. The editor cannot give these bytes back, so the page that imports the image stages them.
+    public void StageImageSource(uint id, byte[] source) => stagedImageSources[id] = source;
+
     // The thumbnail (PNG) of an image of the project: the one staged in this session, else the entry of the saved
     // file; null when there is none to read.
-    public byte[]? ImageThumbnail(uint id)
+    public byte[]? ImageThumbnail(uint id) => ImageEntry(id, "thumbnail");
+
+    // The source file of an image of the project: the one staged in this session, else the entry of the saved file;
+    // null when there is none to read (an image added in this session and not staged, or not saved yet).
+    public byte[]? ImageSource(uint id) => ImageEntry(id, "source");
+
+    private byte[]? ImageEntry(uint id, string member)
     {
-        if (stagedImageThumbnails.TryGetValue(id, out byte[]? staged))
-            return staged;
+        Dictionary<uint, byte[]> staged = member == "source" ? stagedImageSources : stagedImageThumbnails;
+        if (staged.TryGetValue(id, out byte[]? bytes))
+            return bytes;
         nint handle = reader;
         if (handle == 0)
             return null;
         lock (BlockSources.ReaderLock)
-            return reader == handle ? ExtensionBackend.ReadImageThumbnail(handle, id) : null;
+            return reader == handle ? ExtensionBackend.ReadImageEntry(handle, id, member) : null;
     }
 
     // The thumbnail of the first image of the project (the one that stands for the project in the recent list).
@@ -102,8 +116,9 @@ internal sealed record JobsCheck(bool Succeeded, byte[]? Normalised, string Mess
 
 internal static unsafe class ExtensionBackend
 {
-    // The thumbnail entry of an image of the saved file (the "thumbnail" member of its item), read as bytes.
-    internal static byte[]? ReadImageThumbnail(nint reader, uint id)
+    // The archive entry named by a member of an image of the saved file ("thumbnail" or "source": an object whose
+    // "entry" names the entry), read as bytes. Null when the image or the entry is missing.
+    internal static byte[]? ReadImageEntry(nint reader, uint id, string member)
     {
         long needed = Native.ProjectItemJson(reader, Native.KindImage, id, null, 0);
         if (needed <= 0)
@@ -118,9 +133,9 @@ internal static unsafe class ExtensionBackend
         {
             using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(json);
             if (document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
-                && document.RootElement.TryGetProperty("thumbnail", out System.Text.Json.JsonElement thumbnail)
-                && thumbnail.ValueKind == System.Text.Json.JsonValueKind.Object
-                && thumbnail.TryGetProperty("entry", out System.Text.Json.JsonElement entry)
+                && document.RootElement.TryGetProperty(member, out System.Text.Json.JsonElement part)
+                && part.ValueKind == System.Text.Json.JsonValueKind.Object
+                && part.TryGetProperty("entry", out System.Text.Json.JsonElement entry)
                 && entry.ValueKind == System.Text.Json.JsonValueKind.String
                 && entry.GetString() is string name)
                 return ReadEntry(reader, name);
