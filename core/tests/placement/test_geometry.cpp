@@ -3,15 +3,35 @@
 // away from zero.
 #include <catch2/catch.hpp>
 
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "placement/geometry.hpp"
+#include "placement/placement.hpp"
 
 using loomora::placement::Point;
 using loomora::placement::closed_arc_length;
 using loomora::placement::point_in_polygon;
 using loomora::placement::round_to_um;
+
+TEST_CASE("the outline of the support is clipped to the zone of the layout", "[placement][geometry]") {
+    loomora::placement::Geometry g;
+    g.width_mm = 200.0;
+    g.height_mm = 200.0;
+    g.centre_x_mm = 0.0;
+    g.centre_y_mm = 0.0;
+    g.outline = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
+    loomora::placement::Params p;
+    p.zone = {{-50.0, -50.0}, {50.0, -50.0}, {50.0, 50.0}, {-50.0, 50.0}};
+    const loomora::placement::Geometry moved = loomora::placement::geometry_at_offset(g, p);
+    REQUIRE(moved.outline.size() == 4);
+    for (std::size_t i = 0; i < moved.outline.size(); ++i) {
+        CHECK(std::fabs(moved.outline[i].x) <= 50.0 + 1e-6);
+        CHECK(std::fabs(moved.outline[i].y) <= 50.0 + 1e-6);
+    }
+}
 
 TEST_CASE("arc length of a closed polyline includes the closing segment", "[placement][geometry]") {
     // A 2 mm square: the last side goes from the last vertex back to the first one.

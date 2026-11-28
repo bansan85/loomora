@@ -265,7 +265,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | TextBlock `NotSavedText`, shows "Saved in the project: the composition, the placement and its parameters, the target zones." | `nails.not-saved-text` | Text | What is saved |
 | Button `GenerateButton` | `nails.generate-nails-button` | Button | Generate nails (enabled when `loomora_placement_validate` returns 0; disabled otherwise, with its message in `nails.generate-reason-text`) |
 | TextBlock `RunResultText` | `nails.run-result-text` | Text | The outcome of the last Generate nails (the report, the stop text, the refusal), beside the button |
-| PlacementPreview `Preview` | `nails.preview` | Image | Preview of the image, the support and the nails |
+| JobStage `Preview` (read-only, the Composition stage) | `nails.preview` | Image | Preview of the image, the support and the nails: the composition as the Composition tab shows it |
 | TextBlock `GenerateReasonText` | `nails.generate-reason-text` | Text | Why Generate nails is disabled (the message of the check, beside the button) |
 | TextBlock `MeshTargetsText` | `nails.mesh-targets-text` | Text | Why the target zones are fixed for the mesh (shown for the mesh only; Outer edge and Inner edges are disabled then) |
 | ProgressBar `RunProgress` | `nails.run-progress-bar` | ProgressBar | Nails placed (shown while Generate nails runs; the same button then reads Stop) |

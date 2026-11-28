@@ -14,7 +14,7 @@
 | `image` | id | The picture. Must exist. |
 | `geometry.rotation` | degrees | Finite; normalised to [0, 360) when saved. |
 | `geometry.flip_horizontal`, `geometry.flip_vertical` | bool | Mirror. |
-| `geometry.zoom` | percent | 50 to 200 (the range of the editor). |
+| `geometry.zoom` | percent | 5 to 200. |
 | `geometry.pan` | `{x, y}` as fractions of the picture | Finite. Independent of the stage size. |
 | `geometry.crop` | `{left, top, width, height}` as fractions of the picture after rotation | `width` and `height` at least 16 px of the source picture (FR-013, minimum size); the origin and the frame may lie outside the picture (left and top from -10 to 10, width and height from 0 (excluded) to 10); the uncovered part is transparent in the target and gives no nail. |
 | `geometry.fit` | `"rectangular"` or `"circular"` | Closed list (D3). |

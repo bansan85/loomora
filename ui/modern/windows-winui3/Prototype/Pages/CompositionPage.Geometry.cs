@@ -23,7 +23,7 @@ public sealed partial class CompositionPage
     private void SetRanges()
     {
         SetRange(RotationSlider, 0, 360, 1);
-        SetRange(ZoomSlider, 50, 200, 1);
+        SetRange(ZoomSlider, 5, 200, 1);
         SetRange(BrightnessSlider, -100, 100, 1);
         SetRange(ContrastSlider, -100, 100, 1);
         SetRange(GammaSlider, 0.1, 3, 0.1);
@@ -47,6 +47,8 @@ public sealed partial class CompositionPage
         Enable(MirrorCheck, picture, ChooseImageFirst);
         Enable(MirrorVerticalCheck, picture, ChooseImageFirst);
         Enable(ZoomSlider, picture, ChooseImageFirst);
+        Enable(ImageXBox, picture, ChooseImageFirst);
+        Enable(ImageYBox, picture, ChooseImageFirst);
         Enable(CentringBox, picture, ChooseImageFirst);
         Enable(BrightnessSlider, picture, ChooseImageFirst);
         Enable(ContrastSlider, picture, ChooseImageFirst);
@@ -75,6 +77,9 @@ public sealed partial class CompositionPage
             MirrorCheck.IsChecked = geometry.FlipHorizontal;
             MirrorVerticalCheck.IsChecked = geometry.FlipVertical;
             SelectTag(CentringBox, geometry.Centring);
+            (double offsetX, double offsetY) = Stage.PictureOffsetMm;
+            ImageXBox.Value = offsetX;
+            ImageYBox.Value = offsetY;
         });
     }
 
@@ -90,6 +95,19 @@ public sealed partial class CompositionPage
 
     // The stage moved the picture or the crop frame, or the stage's own controls changed: the rail follows.
     private void Stage_GeometryChanged(object? sender, EventArgs e) => ShowGeometry();
+
+    // A typed position of the picture (mm, from the centre of its crop frame): the stage moves the picture and redraws it.
+    private void ImageX_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => MovePicture(true, args.NewValue);
+
+    private void ImageY_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => MovePicture(false, args.NewValue);
+
+    private void MovePicture(bool horizontal, double value)
+    {
+        if (_loading || !double.IsFinite(value))
+            return;
+        (double x, double y) = Stage.PictureOffsetMm;
+        Stage.PictureOffsetMm = horizontal ? (value, y) : (x, value);
+    }
 
     private void RotateLeft_Click(object sender, RoutedEventArgs e) =>
         ChangeGeometry(geometry => geometry with { Rotation = Wrap(geometry.Rotation - 90) });
@@ -216,7 +234,7 @@ public sealed partial class CompositionPage
         ShowAdjustments();
     }
 
-    private static StageAdjustments ToStageAdjustments(CompositionAdjustments stored) => new StageAdjustments(
+    internal static StageAdjustments ToStageAdjustments(CompositionAdjustments stored) => new StageAdjustments(
         stored.Brightness, stored.Contrast, stored.Gamma, stored.Blur, stored.Threshold, stored.Grayscale, stored.Invert);
 
     // ---- the conversions between the stage's fractions and the stored ones (T039) ----
@@ -236,7 +254,7 @@ public sealed partial class CompositionPage
 
     // The stage's geometry as the composition stores it: the crop and the pan as fractions of the picture after the rotation.
     // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail); the other members as they are.
-    private static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas)
+    internal static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas)
     {
         (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height);
         double left = 0.5 + (stage.CropX - 0.5) * kx;
@@ -250,7 +268,7 @@ public sealed partial class CompositionPage
     }
 
     // The inverse of ToStored: the stored geometry as the stage's fractions, to load a reopened composition.
-    private static CompositionGeometry ToStage(Loomora.WinUI.Session.CompositionGeometry stored, (int Width, int Height) canvas)
+    internal static CompositionGeometry ToStage(Loomora.WinUI.Session.CompositionGeometry stored, (int Width, int Height) canvas)
     {
         (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height);
         return new CompositionGeometry(
@@ -267,8 +285,7 @@ public sealed partial class CompositionPage
     {
         try
         {
-            DecodedPicture picture = await ImageEditPipeline.LoadSourceAsync(new ImageEditInput(null, Session, image));
-            return await ImageOperations.CanvasSizeAsync(picture.Image, 0, rotation);
+            return await CompositionStage.CanvasOfAsync(Session, image, rotation);
         }
         catch (PictureException error)
         {

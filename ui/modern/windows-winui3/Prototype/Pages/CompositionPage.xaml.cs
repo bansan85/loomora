@@ -255,18 +255,18 @@ public sealed partial class CompositionPage : Page
         // The editor is opened here, on the UI thread, so that the position check never waits for it (CheckPosition).
         // A light project cannot open it: the nails are still shown, only the check is then refused.
         await Session.EnsureEditorAsync();
-        List<LayoutNailMm>? nails = await ReadNailsAsync(layout.Id);
+        List<LayoutNailMm>? nails = await CompositionStage.ReadNailsAsync(Session, layout.Id);
         if (ticket != _shapesTicket)
             return;
         if (nails == null)
         {
             // The support is still shown: only its nails are missing.
-            Stage.SetLayoutShapes(OutlineOf(frame), Array.Empty<LayoutNailMm>());
+            Stage.SetLayoutShapes(CompositionStage.OutlineOf(frame), Array.Empty<LayoutNailMm>());
             _status = "The nails of this layout cannot be read.";
             ApplyState();
             return;
         }
-        Stage.SetLayoutShapes(OutlineOf(frame), nails);
+        Stage.SetLayoutShapes(CompositionStage.OutlineOf(frame), nails);
         _shown = (layout.Id, layout.NailCount);
         if (centre)
             MoveToCentre();
@@ -283,7 +283,7 @@ public sealed partial class CompositionPage : Page
         _offset = (0, 0);
         ShowOffset();
         var none = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
-        Stage.SetLayoutShapes(FrameChosen is FrameInfo frame ? OutlineOf(frame) : none, Array.Empty<LayoutNailMm>());
+        Stage.SetLayoutShapes(FrameChosen is FrameInfo frame ? CompositionStage.OutlineOf(frame) : none, Array.Empty<LayoutNailMm>());
     }
 
     // Loads the picture of the choice on the stage, with the default geometry of a new picture. With a composition to reopen,
@@ -308,42 +308,6 @@ public sealed partial class CompositionPage : Page
         Stage.Geometry = ToStage(stored.Geometry, canvas.Value);
         ShowGeometry();
         ApplyState();
-    }
-
-    // The nails of a layout, read off the UI thread (LayoutStore), as the stage draws them: X to the right and Y as the layout
-    // editor draws it (downwards). Null when they cannot be read.
-    private static async Task<List<LayoutNailMm>?> ReadNailsAsync(uint layout)
-    {
-        using NailSet? set = await new LayoutStore(Session).OpenNailsAsync(layout);
-        return set == null ? null : NailList(set);
-    }
-
-    private static unsafe List<LayoutNailMm> NailList(NailSet set)
-    {
-        int count = set.Count;
-        var list = new List<LayoutNailMm>(count);
-        Native.LoomoraNail* items = set.Pointer;
-        for (int i = 0; i < count; i++)
-            list.Add(new LayoutNailMm((int)items[i].Id, items[i].X, items[i].Y, items[i].Diameter));
-        return list;
-    }
-
-    // The outline of the support in mm (its polyline), or its rectangle when the frame holds no outline.
-    private static SupportOutlineMm OutlineOf(FrameInfo frame)
-    {
-        var points = new List<(double X, double Y)>();
-        for (int i = 0; i + 1 < frame.Outline.Length; i += 2)
-            points.Add((frame.Outline[i], frame.Outline[i + 1]));
-        if (points.Count == 0 && frame.WidthMm > 0 && frame.HeightMm > 0)
-        {
-            double halfWidth = frame.WidthMm / 2;
-            double halfHeight = frame.HeightMm / 2;
-            points.Add((-halfWidth, -halfHeight));
-            points.Add((halfWidth, -halfHeight));
-            points.Add((halfWidth, halfHeight));
-            points.Add((-halfWidth, halfHeight));
-        }
-        return new SupportOutlineMm(points);
     }
 
     // ---- the choices (user) ----
