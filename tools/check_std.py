@@ -64,6 +64,8 @@ INCLUDES = ["-I" + str(common.CORE / "include"), "-I" + str(common.CORE / "src")
             "-isystem", str(RAPIDJSON_DIR), "-isystem", str(ZLIB_DIR), "-isystem", str(TRIANGLE_DIR)]
 BOUNDARY = common.CORE / "tests" / "boundary_check.cpp"
 STRICT = ["-std=c++11", "-pedantic-errors", "-Wall", "-Wextra", "-Werror"]
+# Compile flags of the shared library's objects (the export list is applied when it is linked).
+LIBRARY_FLAGS = ["-fPIC", "-fvisibility=hidden", "-fvisibility-inlines-hidden", "-DLOOMORA_BUILD_SHARED_LIB"]
 EXE = ".exe" if os.name == "nt" else ""
 
 # Symbols that some linkers add to a shared object; none of them is C++ or loomora's.
@@ -273,6 +275,22 @@ def compile_triangle(family, cxx, cc, work, res):
     return [str(obj)]
 
 
+def compile_library_objects(cxx, objdir, jobs):
+    """Step 3: compiles every source of SOURCES to its own object in objdir, up to jobs at a time, with the
+    flags of the shared library. Returns (objects, None), or (None, (rc, out)) for the first source, in source
+    order, that does not compile: its output names the file, as the one-command build did."""
+    objdir.mkdir(parents=True, exist_ok=True)
+    targets = [objdir / ("%03d_%s.o" % (index, Path(src).stem)) for index, src in enumerate(SOURCES)]
+    cmds = [[cxx] + STRICT + LIBRARY_FLAGS + INCLUDES + ["-c", "-o", obj, src]
+            for src, obj in zip(SOURCES, targets)]
+    objects = []
+    for obj, (rc, out) in zip(targets, run_commands(cmds, jobs)):
+        if rc != 0:
+            return None, (rc, out)
+        objects.append(str(obj))
+    return objects, None
+
+
 def check_compiler(family, cxx, cc, work, res, verbose, jobs):
     tag = family
     print("\n%s: %s (%s)" % (family, version_of(cxx), cxx))
@@ -366,12 +384,15 @@ def check_compiler(family, cxx, cc, work, res, verbose, jobs):
         if not sys.platform.startswith("darwin"):
             variants.append(("static C++ runtime", exports + ["-static-libstdc++", "-static-libgcc"],
                              "libloomora_static_rt" + suffix))
+        # The sources are compiled once, in parallel, and both variants link the same objects: only the
+        # link (the export list, the C++ runtime) differs between them.
+        lib_objects, compile_failure = compile_library_objects(cxx, work / "library_objects", jobs)
         for label, extra, name in variants:
             lib = work / name
-            cmd = ([cxx] + STRICT + ["-fPIC", "-fvisibility=hidden", "-fvisibility-inlines-hidden",
-                                       "-DLOOMORA_BUILD_SHARED_LIB", "-shared", "-o", lib] + INCLUDES + extra
-                   + SOURCES + zlib_objects)
-            rc, out = sh(cmd)
+            if compile_failure is not None:
+                rc, out = compile_failure
+            else:
+                rc, out = sh([cxx, "-shared", "-o", lib] + extra + lib_objects + zlib_objects)
             if rc != 0:
                 if extra and ("cannot find" in out or "relocation" in out):
                     res.skip(tag, "shared library with %s could not be linked here "
