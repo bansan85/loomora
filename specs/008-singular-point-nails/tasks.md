@@ -16,10 +16,10 @@
 | 2 Implementation | A core | T004–T011, T012–T032, T033–T042, T044, T013a, T013b, T017a–T017d, T038b (47) | Sonnet | `008-core`, `../loomora-008-core` |
 | 2 Implementation | B UI and tools | T043 (generators), T045–T048, T045a, T045b, T051 (8) | Sonnet | `008-ui`, `../loomora-008-ui` |
 | 2 Implementation | C docs submodule | T049, T050 (2) | Haiku | docs branch `008-singular-point-nails`, `../loomora-docs-008` |
-| 3 Regeneration and checks | I | merges into `008-singular-point-nails`, T043 regeneration, T053 and T054 if ordered | Haiku | `008-singular-point-nails` |
+| 3 Regeneration and checks | I | merges into master, T043 regeneration, T053 and T054 if ordered | Haiku | `008-singular-point-nails` |
 | End of each iteration | M | T055 | Haiku | `master` |
 
-Claude writes T052 (report) at the end of each iteration. Model choice: memory rule (Haiku, unless coding is the priority and the context is over 250k tokens, then Sonnet); confirmed at each launch.
+Claude reports to the owner at the end of each iteration. Model choice: memory rule (Haiku, unless coding is the priority and the context is over 250k tokens, then Sonnet); confirmed at each launch.
 
 ## Rules common to every sub-agent prompt
 
@@ -41,7 +41,7 @@ Each prompt states these inline (CLAUDE.md), since the sub-agents do not share t
 
 - [X] T001 Create branch `008-singular-point-nails` from master in `c:\r\loomora`; add `specs/008-singular-point-nails/` and `.specify/feature.json` (if tracked); commit `docs: add singular-point nails spec`; no commit on master
 - [X] T002 Check out the docs submodule with `git -c protocol.file.allow=always submodule update --init docs/implementation`
-- [X] T003 Create the branch `008-singular-point-nails` in the docs repository (the docs submodule clone) and its worktree `../loomora-docs-008`; create the worktrees `../loomora-008-core` (branch `008-core`) and `../loomora-008-ui` (branch `008-ui`), both from `008-singular-point-nails` (partly done: docs branch only; the three worktrees are refused in iteration 1 and created by each sub-agent at its launch; the docs branch of iteration 2 is created by sub-agent C in its own clone)
+- [X] T003 Create the docs branch `008-singular-point-nails` in the docs submodule clone of the iteration 1 worktree (done; removed with that worktree at the end of iteration 1). The worktrees of iteration 2 are created by each sub-agent at its launch.
 
 **Checkpoint**: the three worktrees and the branches exist; the spec is committed on `008-singular-point-nails`.
 
@@ -61,7 +61,7 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 - [ ] T012 [US1] Write the fixture tests for the black square, the five-point star, the T shape, the black cloud, the black cat and a uniform picture (0 nails, reason no_singular), built in code, in core/tests/placement/test_singular.cpp
 - [ ] T013 [US1] Write the test of the Otsu threshold on a known histogram in core/tests/placement/test_singular.cpp
 - [ ] T017a [US1] Write the fill test: 40 nails requested on the black cloud, the nails beyond the singular points are spread along the whole outline with equal arc spacing and the minimum distance is kept; and the Photograph fill: a grey picture with a bright cloud, black-and-white threshold 128, the nails beyond the edge corners spread along the shape outline inside the layout, in core/tests/placement/test_singular.cpp
-- [ ] T020 [US2] Write the tests of the bright rectangle on a dark background, the flat background, the detailed area against the flat area, the disc, and the Photograph SC-003 check (nails on edge corners within 2% of the larger side), in core/tests/placement/test_singular.cpp
+- [ ] T020 [US2] Write the tests of the bright rectangle on a dark background, the flat background, the detailed area against the flat area, the disc (its nails are spread along the disc outline, FR-007a), and the Photograph SC-003 check (nails on edge corners within 2% of the larger side), in core/tests/placement/test_singular.cpp
 - [ ] T021 [US2] Write the test that grey and colour pictures give the same candidates from the adjusted luminance, in core/tests/placement/test_singular.cpp
 - [ ] T013a [US2] Write the test of the black-and-white conversion at a threshold and of the Otsu default, in core/tests/placement/test_singular.cpp
 - [ ] T027 [US3] Write the test of a layout with an exclusion zone holding singular points: no nail in the zone, in core/tests/placement/test_singular.cpp
@@ -80,7 +80,7 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 
 - [ ] T007 Add `kNoSingular` at the end of the `Reason` enum in core/src/placement/placement.hpp and its name `no_singular` in the reason names of core/src/placement/placement.cpp (near line 426)
 - [ ] T008 Create core/src/placement/singular.hpp: the candidate struct (x_um, y_um, strength, source), the detection declarations for both picture types, the selection declaration; C++11, integer only, header comment as in core/src/placement/edges.hpp
-- [ ] T009 Implement the selection and the layout filter with the nail kinds in core/src/placement/singular.cpp
+- [ ] T009 Implement the selection and the layout filter with the nail kinds in core/src/placement/singular.cpp, so that the singular points are located in the layout as for the other picture-based placements (FR-003)
 - [ ] T010 Implement the zones per placement in core/src/placement/params.hpp and core/src/placement/params.cpp: one function gives outer, exclusions, interior for a placement; `Params.targets` is filled from it
 - [ ] T011 Add core/src/placement/singular.cpp to the placement sources and core/tests/placement/test_singular.cpp to the test target in core/CMakeLists.txt
 - [ ] T014 [US1] Implement the Otsu threshold on the 8-bit luminance histogram (integer) in core/src/placement/singular.cpp
@@ -128,7 +128,7 @@ Paths below are relative to the docs repository root.
 - [ ] T049 Write `adr/0036-singular-point-nails-zones.md` (0036 is the next free number after 0035; check the folder first) superseding ADR 0028, point 1 (the `targets` member), and recording the `edge.black_white_threshold` member
 - [ ] T050 Remove `targets` from `specs/002-loomora-file-format/contracts/schemas/compute.schema.json` and add `edge.black_white_threshold` (integer 0 to 255) to it
 
-**Checkpoint of iteration 2**: branches `008-core`, `008-ui` and the docs branch are ready. Claude reports them to the owner (T052).
+**Checkpoint of iteration 2**: branches `008-core`, `008-ui` and the docs branch are ready.
 
 ---
 
@@ -158,6 +158,6 @@ Paths below are relative to the docs repository root.
 
 ## Notes
 
-- Lot counts: iteration 1 = 3 tasks; iteration 2 = 47 (A) + 8 (B) + 2 (C) = 57; iteration 3 = 2 + the T043 remainder; end of each iteration = 1 (T055). Claude's T052 is written at the end of each iteration.
+- Lot counts: iteration 1 = 3 tasks; iteration 2 = 47 (A) + 8 (B) + 2 (C) = 57; iteration 3 = T053, T054 and the T043 remainder; end of each iteration = 1 (T055).
 - New task IDs since the first version: T013a, T013b, T017a to T017d, T038b, T045a, T045b; T055 is the master merge the constitution requires.
 - The tests of A are written first and not run: their failure before the code is not observed.

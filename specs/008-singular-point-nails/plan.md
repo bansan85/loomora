@@ -37,7 +37,7 @@ The placement "Along the singular points of the image" (renamed from "Along the 
 - **III. Fallbacks per case**: PASS. No fallback: the behaviour is the same on every platform.
 - **IV. Tests first**: PLAN. The tests listed in `quickstart.md` (`core/tests/placement/test_singular.cpp` first) are written before the code. They are not run until the owner orders it.
 - **V. Sober evidence**: PASS. No image is stored. The results of the run go in the verdict notes.
-- **VI. Git flow**: PLAN. Branch `008-singular-point-nails` is created when implementation starts; merge only after the owner validates it.
+- **VI. Git flow**: PLAN. Branch `008-singular-point-nails` is created when implementation starts; merge at the end of each iteration, owner instruction 2026-11-28 (no gate).
 - **VII. Commits**: PLAN. English, Conventional Commits, titles of 50 characters at most.
 - **VIII. Implementation documentation**: PLAN. An ADR in `docs/implementation/adr/` (submodule, to be checked out) supersedes ADR 0028, point 1 (the `targets` member) and records the `edge.black_white_threshold` member. The JSON schema `docs/implementation/specs/002-loomora-file-format/contracts/schemas/compute.schema.json` loses `targets` and gains `edge.black_white_threshold` in the same submodule change.
 - **IX. Builds**: PASS. Core built as today (WSL under `$HOME` for Linux, MinGW-w64 for Windows Legacy, Visual Studio for the WinUI 3 page).
