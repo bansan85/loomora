@@ -62,7 +62,7 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 - [ ] T006 Write the tests of the layout filter and the nail kinds (boundary within half a pixel of the outer contour, exclusion_boundary, interior; points inside an exclusion dropped) in core/tests/placement/test_singular.cpp
 - [ ] T012 [US1] Write the fixture tests for the black square, the five-point star, the T shape, the black cloud and the black cat, built in code, in core/tests/placement/test_singular.cpp
 - [ ] T013 [US1] Write the test of the Otsu threshold on a known histogram in core/tests/placement/test_singular.cpp
-- [ ] T017a [US1] Write the fill test: 40 nails requested on the black cloud, the nails beyond the singular points are spread along the whole outline with equal arc spacing and the minimum distance is kept, in core/tests/placement/test_singular.cpp
+- [ ] T017a [US1] Write the fill test: 40 nails requested on the black cloud, the nails beyond the singular points are spread along the whole outline with equal arc spacing and the minimum distance is kept; and the Photograph fill: a grey picture with a bright cloud, black-and-white threshold 128, the nails beyond the edge corners spread along the shape outline inside the layout, in core/tests/placement/test_singular.cpp
 - [ ] T020 [US2] Write the tests of the bright rectangle on a dark background, the flat background, the detailed area against the flat area, and the disc, in core/tests/placement/test_singular.cpp
 - [ ] T021 [US2] Write the test that grey and colour pictures give the same candidates from the adjusted luminance, in core/tests/placement/test_singular.cpp
 - [ ] T013a [US2] Write the test of the black-and-white conversion at a threshold and of the Otsu default, in core/tests/placement/test_singular.cpp
@@ -72,7 +72,7 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 - [ ] T030 [US3] Write the test that two runs with the same inputs give identical nails (SC-005), in core/tests/placement/test_singular.cpp
 - [ ] T033 [US4] Write the test that a job with a `targets` member opens, the member is ignored and not written back, in core/tests/jobs/test_jobs.cpp
 - [ ] T034 [US4] Write the test that `complete_compute_nails` adds no `targets` member, in core/tests/jobs/test_jobs.cpp
-- [ ] T013b [US4] Write the test that `edge.black_white_threshold` is read (0 to 255, required for the singular-point placement, ignored for Solid shapes) and written back, in core/tests/jobs/test_jobs.cpp and core/tests/placement/test_params.cpp
+- [ ] T013b [US4] Write the test that `edge.black_white_threshold` is read (0 to 255; absent in an older file means the Otsu default; ignored for Solid shapes) and written back, in core/tests/jobs/test_jobs.cpp and core/tests/placement/test_params.cpp
 - [ ] T035 [US4] Write the test that the mesh keeps the nodes on the outer and exclusion contours, in core/tests/placement/test_mesh.cpp
 - [ ] T036 [US4] Write the mesh run test on a layout: contour nodes present, spacing rule kept, in core/tests/placement/test_mesh_run.cpp
 - [ ] T037 [US4] Replace the SC-007 equal-mass test (near line 356) by a test that the edge method uses no outline mass, in core/tests/placement/test_edges.cpp
@@ -102,7 +102,7 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 - [ ] T031 [US3] Apply the layout filter of T009 in `place_singular` in core/src/placement/placement.cpp, counting `outside_zone`
 - [ ] T032 [US3] Check the tie-break by (y, x) and fix it if the runs differ, in core/src/placement/singular.cpp
 - [ ] T038 [US4] Remove the reading of `targets` and its refusals (lines 194 to 208) in core/src/placement/params.cpp; the zones come from T010
-- [ ] T038b [US4] Read and validate `edge.black_white_threshold` (integer 0 to 255, required for the singular-point placement, ignored for Solid shapes), in core/src/placement/params.cpp and core/src/jobs/jobs.cpp
+- [ ] T038b [US4] Read and validate `edge.black_white_threshold` (integer 0 to 255; absent means the Otsu default; a value outside 0 to 255 is refused; ignored for Solid shapes), in core/src/placement/params.cpp and core/src/jobs/jobs.cpp
 - [ ] T039 [US4] Remove `check_targets` (lines 207 to 217) and its call (lines 621 to 622) in core/src/jobs/jobs.cpp
 - [ ] T040 [US4] Remove the default `targets` in `complete_compute_nails` (lines 733 to 742) in core/src/jobs/jobs.cpp
 - [ ] T041 [US4] Keep the contour nodes in the mesh accept rule in core/src/placement/mesh.cpp and in `place_mesh` in core/src/placement/placement.cpp (near line 196)
@@ -114,7 +114,7 @@ One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in seve
 
 ### Sub-agent B - UI and tools (worktree `../loomora-008-ui`, branch `008-ui`, Sonnet)
 
-- [ ] T043 Remove the `targets` member from tools/gen_field_matrix.py, tools/gen_placement_vectors.py, tools/gen_ui_scenarios.py and tools/check_loomora.py. Do not regenerate core/tests/format/field_matrix.json here: the regeneration is done in iteration 3, after the merge, if the generator needs the built core
+- [ ] T043 Remove the `targets` member from tools/gen_field_matrix.py, tools/gen_placement_vectors.py, tools/gen_ui_scenarios.py and tools/check_loomora.py, and add `edge.black_white_threshold` (integer 0 to 255) to the compute_nails samples of the singular-point placement in the same four files. Do not regenerate core/tests/format/field_matrix.json here: the regeneration is done in iteration 3, after the merge, if the generator needs the built core
 - [ ] T045 [US4] Remove the `OuterCheck`, `InnerCheck` and `InteriorCheck` controls and their handlers in ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml and ComputeNailsPage.xaml.cs; the mesh label reads "In a structured mesh"
 - [ ] T045a [US4] Add the threshold number box (0 to 255, default from the core Otsu function, editable), shown for Photograph pictures only, in ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml and ComputeNailsPage.xaml.cs
 - [ ] T045b [US4] Rename the placement label to "Along the singular points of the image" in the same XAML and in tests/ui/automation-ids.md (the automation id nails.placement-edges-radio does not change)
