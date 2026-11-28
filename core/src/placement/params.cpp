@@ -107,12 +107,6 @@ std::uint32_t id_in(const Value &v, const std::string &path) {
     return static_cast<std::uint32_t>(integer_in(v, path, 0, kMaxId));
 }
 
-bool boolean_in(const Value &v, const std::string &path) {
-    if (!v.IsBool())
-        refuse("params.type", path, "must be true or false");
-    return v.GetBool();
-}
-
 // A string that is one of the NULL-ended list `allowed`; returns its index in that list.
 std::size_t token_in(const Value &v, const std::string &path, const char *const *allowed) {
     if (!v.IsString())
@@ -162,6 +156,14 @@ std::uint64_t seed_in(const Value &v, const std::string &path) {
 
 } // namespace
 
+Targets zones_of(Placement placement) {
+    Targets zones;
+    zones.outer = true;
+    zones.exclusions = true;
+    zones.interior = placement != kOutline; // the outline placement stays on the contours (FR-012)
+    return zones;
+}
+
 Params parse_params(const char *json, std::size_t len) {
     if (json == nullptr)
         throw FormatError(LOOMORA_ERR_INVALID, "params_json is NULL");
@@ -189,24 +191,16 @@ Params parse_params(const char *json, std::size_t len) {
     static const char *const kPlacements[] = {"outline", "edge", "density", "mesh", nullptr};
     p.placement = static_cast<Placement>(token_in(required(doc, "", "placement"), "placement", kPlacements));
 
-    const Value &targets_obj = required(doc, "", "targets");
-    object_at(targets_obj, "targets");
-    p.targets.outer = boolean_in(required(targets_obj, "targets", "outer"), "targets.outer");
-    p.targets.exclusions = boolean_in(required(targets_obj, "targets", "exclusions"), "targets.exclusions");
-    p.targets.interior = boolean_in(required(targets_obj, "targets", "interior"), "targets.interior");
-    // The interior is a zone of density and mesh only (schema; FR-012).
-    if (p.targets.interior && p.placement != kDensity && p.placement != kMesh)
-        refuse("params.value", "targets.interior", "must be false unless the placement is density or mesh");
-    if (p.placement == kMesh) {
-        // The mesh is an inner structure: the interior only (data-model.md section 1).
-        if (!p.targets.interior)
-            refuse("params.value", "targets.interior", "must be true for the mesh");
-        if (p.targets.outer)
-            refuse("params.value", "targets.outer", "must be false for the mesh");
-        if (p.targets.exclusions)
-            refuse("params.value", "targets.exclusions", "must be false for the mesh");
-    } else if (!p.targets.outer && !p.targets.exclusions && !p.targets.interior) {
-        refuse("params.value", "targets", "at least one target zone must be selected");
+    // The zones follow the placement (FR-012). A targets member of the file is neither read nor refused (FR-013).
+    p.targets = zones_of(p.placement);
+
+    // The picture type (spec 008, FR-002): solid_shapes or photograph. It is checked for every placement when present,
+    // and required for edge, the placement of the singular points (the picture of edge is required as well).
+    static const char *const kPictureTypes[] = {"solid_shapes", "photograph", nullptr};
+    if (const Value *picture_type = optional(doc, "picture_type")) {
+        p.picture_type = static_cast<PictureType>(token_in(*picture_type, "picture_type", kPictureTypes));
+    } else if (p.placement == kEdge) {
+        refuse("params.missing", "picture_type", "is required for edge");
     }
 
     if (p.placement == kEdge) {
@@ -221,6 +215,12 @@ Params parse_params(const char *json, std::size_t len) {
         // Both detectors: Sobel does not use the pair, but the pair stays valid (data-model.md section 1).
         if (p.high_threshold < p.low_threshold)
             refuse("params.value", "edge.high_threshold", "must be at least low_threshold");
+        // The black-and-white threshold (spec 008, FR-010): absent in an older file, then the Otsu default is used.
+        if (const Value *bw = optional(edge_obj, "black_white_threshold")) {
+            p.has_black_white_threshold = true;
+            p.black_white_threshold = static_cast<std::uint32_t>(
+                integer_in(*bw, "edge.black_white_threshold", 0, 255));
+        }
     } else if (p.placement == kDensity) {
         const Value &density_obj = required(doc, "", "density");
         object_at(density_obj, "density");

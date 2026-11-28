@@ -36,10 +36,6 @@ const std::int64_t kMaxSamples = 1000000;
 // The outline weight reads the pixels within Euclidean distance 2 px: dx * dx + dy * dy <= 4.
 const std::int64_t kWeightRadiusSq = 4;
 
-// The shares of the edge placement are masses. When the largest one exceeds 2^46, all of them are shifted right
-// by the same amount, so that n (at most 100,000) times a share stays below 2^63. Only the ratio matters.
-const std::int64_t kMaxShare = static_cast<std::int64_t>(1) << 46;
-
 // A contour in micrometres: the vertices (the millimetre coordinates times 1000) and the length of each segment,
 // segment i joining vertex i to vertex (i + 1) % size. Built once per contour.
 struct PathUm {
@@ -189,14 +185,6 @@ std::int64_t sample_length(std::int64_t length_um, std::int64_t step_um, std::si
 // The mass of a sample in units of micrometres times (51 + 2 w).
 std::int64_t rho_units(std::uint32_t weight) {
     return kRhoBase + kRhoPerWeight * static_cast<std::int64_t>(weight);
-}
-
-// The total mass of a contour in the same units: the sum of its samples' lengths times their rho units.
-std::int64_t mass_of(std::int64_t length_um, std::int64_t step_um, const std::vector<std::uint32_t> &weights) {
-    std::int64_t mass = 0;
-    for (std::size_t j = 0; j < weights.size(); ++j)
-        mass += sample_length(length_um, step_um, j) * rho_units(weights[j]);
-    return mass;
 }
 
 } // namespace
@@ -424,93 +412,6 @@ std::vector<PointUm> place_on_quantiles(const std::vector<Point> &contour, std::
         nails.push_back(nail);
     }
     return nails;
-}
-
-Reason place_edge(Context &ctx) {
-    const Params &params = ctx.params();
-    const Geometry &geometry = ctx.geometry();
-    // The contours, and the frame the picture is mapped on (the bounding box of the outline), move with the offset.
-    const Geometry support = geometry_at_offset(geometry, params);
-
-    std::vector<const std::vector<Point> *> contours;
-    std::vector<std::uint32_t> kinds;
-    selected_contours(params, support, contours, kinds);
-    std::vector<std::int64_t> lengths(contours.size(), 0);
-    bool any = false;
-    for (std::size_t i = 0; i < contours.size(); ++i) {
-        lengths[i] = length_um_of(*contours[i]);
-        if (lengths[i] > 0)
-            any = true;
-    }
-    if (!any)
-        return kNoZone;
-    if (!is_valid_raster(geometry.raster))
-        return kNoEdge; // no picture, so no edge
-
-    // The minimum distance and the diameter in micrometres; the minimum is at least 1, as in the distance grid.
-    std::int64_t d_min_um = round_to_um(params.min_distance_mm);
-    if (d_min_um < 1)
-        d_min_um = 1;
-    const std::int64_t diameter_um = round_to_um(params.nail_diameter_mm);
-
-    // The edge map of the detector: the sample weights of every contour read it.
-    const std::uint32_t width = geometry.raster.width;
-    const std::uint32_t height = geometry.raster.height;
-    const std::vector<std::uint8_t> edges =
-        edge_map(geometry.raster, params.detector, params.low_threshold, params.high_threshold);
-
-    std::vector<std::int64_t> steps(contours.size(), 1);
-    std::vector<std::vector<std::uint32_t> > weights(contours.size());
-    std::vector<std::int64_t> masses(contours.size(), 0);
-    bool edge_found = false;
-    for (std::size_t i = 0; i < contours.size(); ++i) {
-        if (lengths[i] <= 0)
-            continue;
-        steps[i] = sample_step_um(lengths[i], d_min_um, diameter_um);
-        weights[i] = sample_weights(*contours[i], support.outline, steps[i], edges, width, height);
-        masses[i] = mass_of(lengths[i], steps[i], weights[i]);
-        for (std::size_t j = 0; j < weights[i].size(); ++j) {
-            if (weights[i][j] > 0)
-                edge_found = true;
-        }
-    }
-    // No strong edge in the chosen zones: the edge placement places no nail (research R6, data-model.md section 4).
-    if (!edge_found)
-        return kNoEdge;
-
-    // The shares are the masses, shifted together when the largest is above kMaxShare (see there).
-    std::int64_t largest = 0;
-    for (std::size_t i = 0; i < masses.size(); ++i) {
-        if (masses[i] > largest)
-            largest = masses[i];
-    }
-    int shift = 0;
-    while ((largest >> shift) > kMaxShare)
-        ++shift;
-    std::vector<std::int64_t> shares(contours.size(), 0);
-    for (std::size_t i = 0; i < shares.size(); ++i)
-        shares[i] = masses[i] >> shift;
-    const std::vector<std::uint32_t> allocation = allocate_by_length(params.count, shares);
-
-    for (std::size_t i = 0; i < contours.size(); ++i) {
-        // Each contour holds at most floor(L / d_min) nails; the count above that is dropped (research R5).
-        std::uint32_t wanted = allocation[i];
-        const std::int64_t cap = lengths[i] / d_min_um;
-        if (static_cast<std::int64_t>(wanted) > cap)
-            wanted = static_cast<std::uint32_t>(cap);
-        if (wanted == 0)
-            continue;
-
-        const std::vector<PointUm> positions = place_on_quantiles(*contours[i], wanted, steps[i], weights[i]);
-        for (std::size_t k = 0; k < positions.size(); ++k) {
-            if (!ctx.attempt())
-                return kNone; // cancelled: the run leaves no result, so no reason is kept
-            if (ctx.accepts(positions[k].x, positions[k].y))
-                ctx.add_nail(kinds[i], positions[k].x, positions[k].y);
-        }
-    }
-
-    return ctx.nails().size() < params.count ? kMinDistance : kNone;
 }
 
 } // namespace placement

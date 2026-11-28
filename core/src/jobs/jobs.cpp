@@ -166,16 +166,23 @@ void closed_members(const Value &obj, const std::string &path, const char *const
 }
 
 // The thresholds are both required, from 0 to 255, and high_threshold is at least low_threshold for both detectors
-// (ADR 0025, point 6; ADR 0033, point 4).
+// (ADR 0025, point 6; ADR 0033, point 4). black_white_threshold (spec 008, FR-010) is optional, from 0 to 255: an older
+// file lacks it, and then the Otsu default is used.
 void check_edge(const Value &v, const std::string &path) {
-    static const char *const names[] = {"detector", "low_threshold", "high_threshold", nullptr};
+    static const char *const required_names[] = {"detector", "low_threshold", "high_threshold", nullptr};
+    static const char *const names[] = {"detector", "low_threshold", "high_threshold", "black_white_threshold",
+                                        nullptr};
     object_at(v, path);
-    closed_members(v, path, names);
+    for (const char *const *n = required_names; *n != nullptr; ++n)
+        required(v, *n, path);
+    unknown_members(v, path, names);
     token_in(*find(v, "detector"), join(path, "detector"), kDetectors);
     const std::int64_t low = integer_in(*find(v, "low_threshold"), join(path, "low_threshold"), 0, 255);
     const std::int64_t high = integer_in(*find(v, "high_threshold"), join(path, "high_threshold"), 0, 255);
     if (high < low)
         refuse("jobs.value", join(path, "high_threshold"), "must be at least low_threshold");
+    if (const Value *bw = find(v, "black_white_threshold"))
+        integer_in(*bw, join(path, "black_white_threshold"), 0, 255);
 }
 
 void check_density(const Value &v, const std::string &path) {
@@ -203,18 +210,6 @@ void text_in(const Value &v, const std::string &path, std::size_t max) {
 }
 
 std::string str_of(const Value &v) { return std::string(v.GetString(), v.GetStringLength()); }
-
-// targets: a closed object of three required booleans. interior may be true only for the placements density and
-// mesh (ADR 0028, point 1).
-void check_targets(const Value &v, const std::string &path, const std::string &placement) {
-    static const char *const names[] = {"outer", "exclusions", "interior", nullptr};
-    object_at(v, path);
-    closed_members(v, path, names);
-    for (const char *const *n = names; *n != nullptr; ++n)
-        boolean_at(*find(v, *n), join(path, *n));
-    if (find(v, "interior")->GetBool() && placement != "density" && placement != "mesh")
-        refuse("jobs.value", join(path, "interior"), "must be false unless the placement is density or mesh");
-}
 
 // hatching: a closed object (ADR 0028, point 2).
 void check_hatching(const Value &v, const std::string &path) {
@@ -579,7 +574,7 @@ void check_compositions(const Value &list, const ItemIds &items, std::set<std::u
 }
 
 // Checks compute_nails: the ids, the count and the seed, the placement, the picture and the object the placement needs,
-// the targets and the computed name (ADR 0025, 0026, 0028 and 0033). The members an old file lacks are supplied by
+// the computed name (ADR 0025, 0026, 0028 and 0033). The members an old file lacks are supplied by
 // complete_compute_nails, except count and seed, which are never supplied (ADR 0033, point 6). The composition
 // (ADR 0035) is an id here; validate prunes it when no composition has that id.
 void check_compute_nails(const Value &n, const std::string &path) {
@@ -618,8 +613,6 @@ void check_compute_nails(const Value &n, const std::string &path) {
         else
             check_mesh(*o, join(path, names[i]));
     }
-    if (const Value *targets = find(n, "targets"))
-        check_targets(*targets, join(path, "targets"), placement);
     if (const Value *name = find(n, "computed_name"))
         text_in(*name, join(path, "computed_name"), 256);
     if (const Value *composition = find(n, "composition"))
@@ -730,16 +723,10 @@ void put_object(Value &obj, const char *name, Value &o, Allocator &a) {
     obj.AddMember(key, o, a);
 }
 
-// The members of compute_nails the page gives when the file lacks them: the targets (outer edge checked, the other two
-// not) and the name of the computed nails.
+// The members of compute_nails the page gives when the file lacks them: the name of the computed nails. A targets
+// member of an older file is dropped here: the zones follow the placement and nothing stores them (spec 008, FR-013).
 void complete_compute_nails(Value &n, Allocator &a) {
-    if (find(n, "targets") == nullptr) {
-        Value t(rapidjson::kObjectType);
-        put_bool(t, "outer", true, a);
-        put_bool(t, "exclusions", false, a);
-        put_bool(t, "interior", false, a);
-        put_object(n, "targets", t, a);
-    }
+    erase_member(n, "targets");
     if (find(n, "computed_name") == nullptr)
         put_string(n, "computed_name", "Computed nails", a);
 }

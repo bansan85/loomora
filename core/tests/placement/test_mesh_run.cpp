@@ -3,6 +3,7 @@
 // refusals of the grid and of the refinement. Tagged [mesh-run].
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -222,4 +223,32 @@ TEST_CASE("the composition offset shifts the mesh nails by minus the offset", "[
             CHECK(moved.nails[i].y_um == zero.nails[i].y_um + 5000);
         }
     }
+}
+
+TEST_CASE("the mesh placement on a layout keeps the contour nodes and the spacing rule", "[mesh-run][placement]") {
+    // A 100 mm frame, the support a 100 mm square (outline at +-50 mm), a 10 mm grid and no exclusion: the lattice has
+    // nodes on the outer contour, which are kept as boundary nails, and no two nails are closer than the grid.
+    Geometry geometry = flat_geometry(100.0, 50.0, 128);
+    Params p = mesh_params(placement::kAdaptiveGrid);
+    p.targets.outer = true;
+    p.targets.exclusions = true;
+    p.targets.interior = true;
+    const placement::Result result = placement::place(p, geometry, NULL, NULL);
+    REQUIRE_FALSE(result.cancelled);
+    REQUIRE_FALSE(result.nails.empty());
+    std::size_t on_contour = 0;
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        const double x = static_cast<double>(result.nails[i].x_um) / 1000.0;
+        const double y = static_cast<double>(result.nails[i].y_um) / 1000.0;
+        INFO("nail " << i << " at " << x << ", " << y);
+        if (std::fabs(std::fabs(x) - 50.0) < 1e-3 || std::fabs(std::fabs(y) - 50.0) < 1e-3) {
+            REQUIRE(result.nails[i].kind == loomora::placement::kKindBoundary);
+            ++on_contour;
+        } else {
+            REQUIRE(result.nails[i].kind == loomora::placement::kKindInterior);
+        }
+    }
+    CHECK(on_contour > 0u);
+    // Lattice neighbours are 10 mm apart; the rounding of the micrometres is allowed for.
+    CHECK(min_distance_holds(result.nails, 9990));
 }
