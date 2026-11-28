@@ -560,12 +560,18 @@ public sealed partial class CompositionPage : Page
         CompositionList.IsEnabled = Session.HasProject;
         Stage.IsEnabled = editable && layout != null;
 
-        string shown = _status.Length > 0 ? _status : Guidance();
-        StatusText.Text = shown;
-        StatusText.Visibility = shown.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ShowStatusLine();
         bool noLayout = layout == null;
         EmptyText.Text = noLayout ? Guidance() : string.Empty;
         EmptyText.Visibility = noLayout ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // The state line beside Save: the outcome of the last action, else the next step.
+    private void ShowStatusLine()
+    {
+        string shown = _status.Length > 0 ? _status : Guidance();
+        StatusText.Text = shown;
+        StatusText.Visibility = shown.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // The next step the state asks for, in the wording of contracts/ui-composition.md (FR-042).
