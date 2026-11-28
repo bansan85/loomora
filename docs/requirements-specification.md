@@ -242,7 +242,7 @@ Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used 
 
 ### 3.4 Automatic nail generation **[P1]**
 Computation of the ideal nail locations, on the contour **and inside** the image, using three methods:
-1. **Edge detection** (Canny / Sobel): nails distributed along strong structural edges (eyes, silhouette).
+1. **Singular points** (*Along the singular points of the image*): one nail on each singular point of the picture, wherever it lies in the layout (outer contour, exclusion contours or inside). For a solid shape, the singular points are the corners and the curvature extrema of its outline; for a photograph, they are the corners and crossings of the edges found by Canny or Sobel. When there are fewer singular points than nails, the remaining nails are spread along the outline of the shape by equal arc length.
 2. **Ink density** (blue noise, Voronoi halftoning, Poisson disk sampling): the darker or the richer in detail an area is, the higher the nail density.
 3. **Adaptive grid / Delaunay triangulation**: structured internal mesh.
 
