@@ -1,0 +1,171 @@
+# Tasks: Nails at the singular points of the picture
+
+**Input**: plan.md, spec.md, research.md, data-model.md, contracts/compute-json.md, quickstart.md
+
+**Execution**: sequential iterations. Every task is run by a sub-agent; Claude launches them, checks their reports and reports to the owner. Sub-agents of one iteration run in parallel. Merges, submodule pointer moves and branch or worktree deletions wait for the owner's approval (CLAUDE.md). No test runs and no `verify.py` run unless the owner orders it.
+
+**Tests**: included, written in the first commit of sub-agent A, before the code (constitution IV).
+
+**Stories**: US1 Solid shapes (P1), US2 Photograph (P2), US3 nails inside the layout (P2), US4 zones follow the placement (P2). They label the tasks; they are no longer the unit of delivery.
+
+## Summary
+
+| Iteration | Sub-agent | Tasks | Model | Branch and worktree |
+|---|---|---|---|---|
+| 1 Preparation | S1 | T001–T003 | Haiku | `008-singular-point-nails`; `../loomora-008-core`, `../loomora-008-ui`, `../loomora-docs-008` |
+| 2 Implementation | A core | T004–T011, T012–T032, T033–T042, T044 (40) | Sonnet | `008-core`, `../loomora-008-core` |
+| 2 Implementation | B UI and tools | T043 (generators), T045–T048, T051 (6) | Sonnet | `008-ui`, `../loomora-008-ui` |
+| 2 Implementation | C docs submodule | T049, T050 (2) | Haiku | docs branch `008-singular-point-nails`, `../loomora-docs-008` |
+| Gate G1 | owner | approval of the three branches | — | — |
+| 3 Integration | I | merges into `008-singular-point-nails`, T043 regeneration, T053 and T054 if ordered | Haiku | `008-singular-point-nails` |
+| Gate G2 | owner | final validation | — | — |
+| 4 Master | M | T055 | Haiku | `master` |
+
+Claude writes T052 (report) at each gate. Model choice: memory rule (Haiku, unless coding is the priority and the context is over 250k tokens, then Sonnet); confirmed at each launch.
+
+## Rules common to every sub-agent prompt
+
+Each prompt states these inline (CLAUDE.md), since the sub-agents do not share this context:
+
+- Every file, comment and commit is in English. Commit titles: Conventional Commits, imperative, at most 50 characters.
+- Work only in your worktree and on your branch. Never commit on master, never merge, never push.
+- Build directories under `$HOME` (`~/loomora-build/<target>`), never in `/tmp`, never in the Windows tree.
+- Compile only. Do not run tests or `tools/verify.py` unless the owner ordered it.
+- Touch only the files of your task list; report any other file that seems necessary.
+- Read `specs/008-singular-point-nails/spec.md`, `plan.md`, `research.md`, `data-model.md` and `contracts/compute-json.md` first.
+- Final report of 25 lines at most: branch, commits, files changed, what compiles, what is not verified.
+
+---
+
+## Iteration 1 - Preparation (sub-agent S1)
+
+**Purpose**: the branch, the spec committed on it, the submodule and the worktrees.
+
+- [ ] T001 Create branch `008-singular-point-nails` from master in `c:\r\loomora`; add `specs/008-singular-point-nails/` and `.specify/feature.json` (if tracked); commit `docs: add singular-point nails spec`; no commit on master
+- [ ] T002 Check out the docs submodule with `git -c protocol.file.allow=always submodule update --init docs/implementation`
+- [ ] T003 Create the branch `008-singular-point-nails` in the docs repository (`../loomora-docs`) and its worktree `../loomora-docs-008`; create the worktrees `../loomora-008-core` (branch `008-core`) and `../loomora-008-ui` (branch `008-ui`), both from `008-singular-point-nails`
+
+**Checkpoint**: the three worktrees and the branches exist; the spec is committed on `008-singular-point-nails`.
+
+---
+
+## Iteration 2 - Implementation (three sub-agents in parallel: A, B, C)
+
+### Sub-agent A - core (worktree `../loomora-008-core`, branch `008-core`, Sonnet)
+
+One sub-agent on purpose: its tasks edit the same files (`placement.cpp` in six tasks, `params.cpp` in two). Splitting them would force merges before the owner's approval.
+
+**Commit 1 - tests first** (`test:` prefix; write the tests, do not run them):
+
+- [ ] T004 Write the test of the zones per placement (outline: outer and exclusions; edge, density, mesh: all three) in core/tests/placement/test_params.cpp
+- [ ] T005 Write the tests of the selection (strongest first, ties by y then x, squared minimum distance, stop at the count) in core/tests/placement/test_singular.cpp
+- [ ] T006 Write the tests of the layout filter and the nail kinds (boundary within half a pixel of the outer contour, exclusion_boundary, interior; points inside an exclusion dropped) in core/tests/placement/test_singular.cpp
+- [ ] T012 [US1] Write the fixture tests for the black square, the five-point star and the T shape, built in code, in core/tests/placement/test_singular.cpp
+- [ ] T013 [US1] Write the test of the Otsu threshold on a known histogram in core/tests/placement/test_singular.cpp
+- [ ] T020 [US2] Write the tests of the bright rectangle on a dark background, the flat background, the detailed area against the flat area, and the disc, in core/tests/placement/test_singular.cpp
+- [ ] T021 [US2] Write the test that grey and colour pictures give the same candidates from the adjusted luminance, in core/tests/placement/test_singular.cpp
+- [ ] T027 [US3] Write the test of a layout with an exclusion zone holding singular points: no nail in the zone, in core/tests/placement/test_singular.cpp
+- [ ] T028 [US3] Write the test that singular points outside the layout are not moved and give `outside_zone`, in core/tests/placement/test_singular.cpp
+- [ ] T029 [US3] Write the test that a nail on an exclusion contour is kept with kind `exclusion_boundary`, in core/tests/placement/test_singular.cpp
+- [ ] T030 [US3] Write the test that two runs with the same inputs give identical nails (SC-005), in core/tests/placement/test_singular.cpp
+- [ ] T033 [US4] Write the test that a job with a `targets` member opens, the member is ignored and not written back, in core/tests/jobs/test_jobs.cpp
+- [ ] T034 [US4] Write the test that `complete_compute_nails` adds no `targets` member, in core/tests/jobs/test_jobs.cpp
+- [ ] T035 [US4] Write the test that the mesh keeps the nodes on the outer and exclusion contours, in core/tests/placement/test_mesh.cpp
+- [ ] T036 [US4] Write the mesh run test on a layout: contour nodes present, spacing rule kept, in core/tests/placement/test_mesh_run.cpp
+- [ ] T037 [US4] Replace the SC-007 equal-mass test (near line 356) by a test that the edge method uses no outline mass, in core/tests/placement/test_edges.cpp
+- [ ] T044 [US4] Update the vectors read by core/tests/placement/test_vectors_005_sections.cpp to the new zones
+
+**Commit 2 - code** (`feat:` prefix):
+
+- [ ] T007 Add `kNoSingular` at the end of the `Reason` enum in core/src/placement/placement.hpp and its name `no_singular` in the reason names of core/src/placement/placement.cpp (near line 426)
+- [ ] T008 Create core/src/placement/singular.hpp: the candidate struct (x_um, y_um, strength, source), the detection declarations for both picture types, the selection declaration; C++11, integer only, header comment as in core/src/placement/edges.hpp
+- [ ] T009 Implement the selection and the layout filter with the nail kinds in core/src/placement/singular.cpp
+- [ ] T010 Implement the zones per placement in core/src/placement/params.hpp and core/src/placement/params.cpp: one function gives outer, exclusions, interior for a placement; `Params.targets` is filled from it
+- [ ] T011 Add core/src/placement/singular.cpp to the placement sources and core/tests/placement/test_singular.cpp to the test target in core/CMakeLists.txt
+- [ ] T014 [US1] Implement the Otsu threshold on the 8-bit luminance histogram (integer) in core/src/placement/singular.cpp
+- [ ] T015 [US1] Trace the outer and inner boundaries of the ink mask in core/src/placement/singular.cpp
+- [ ] T016 [US1] Implement the corner test (arms of k = 4 pixels, integer 30-degree test, strength `|cross|`) and the local maxima in core/src/placement/singular.cpp
+- [ ] T017 [US1] Implement the Solid shapes detection returning the outline corners as candidates in core/src/placement/singular.cpp
+- [ ] T018 [US1] Route the edge method to place_singular in core/src/placement/placement.cpp (`method_of`, near line 340)
+- [ ] T019 [US1] Report `no_singular` when there is no candidate in core/src/placement/placement.cpp
+- [ ] T022 [US2] Compute the structure tensor over 5x5 windows of the Sobel gradients of the blurred picture (`gaussian_blur`, `sobel_gradients` of core/src/placement/edges.hpp) in core/src/placement/singular.cpp
+- [ ] T023 [US2] Compute the response `R = 25*det - trace^2` in 64-bit integers in core/src/placement/singular.cpp
+- [ ] T024 [US2] Keep only the pixels set in `edge_map()` of the chosen detector (Sobel ignores the thresholds) in core/src/placement/singular.cpp
+- [ ] T025 [US2] Apply 5x5 non-maximum suppression and the floor on R; the floor is a named constant documented in core/src/placement/singular.hpp; its value is fixed on the reference pictures (the tests assert properties, not an exact value), in core/src/placement/singular.cpp
+- [ ] T026 [US2] Implement the Photograph detection and dispatch on the picture type in `place_singular` in core/src/placement/placement.cpp
+- [ ] T031 [US3] Apply the layout filter of T009 in `place_singular` in core/src/placement/placement.cpp, counting `outside_zone`
+- [ ] T032 [US3] Check the tie-break by (y, x) and fix it if the runs differ, in core/src/placement/singular.cpp
+- [ ] T038 [US4] Remove the reading of `targets` and its refusals (lines 194 to 208) in core/src/placement/params.cpp; the zones come from T010
+- [ ] T039 [US4] Remove `check_targets` (lines 207 to 217) and its call (lines 621 to 622) in core/src/jobs/jobs.cpp
+- [ ] T040 [US4] Remove the default `targets` in `complete_compute_nails` (lines 733 to 742) in core/src/jobs/jobs.cpp
+- [ ] T041 [US4] Keep the contour nodes in the mesh accept rule in core/src/placement/mesh.cpp and in `place_mesh` in core/src/placement/placement.cpp (near line 196)
+- [ ] T042 [US4] Remove `place_edge` (equal mass along the outline) from core/src/placement/outline.cpp and its declaration in core/src/placement/outline.hpp; `place_outline` unchanged
+
+**Checkpoint**: the core compiles (build only, in `~/loomora-build/`); the tests are written and not run.
+
+**Known caveat**: the tests are not seen failing before the code, since they are not run. The order is kept by the two commits.
+
+### Sub-agent B - UI and tools (worktree `../loomora-008-ui`, branch `008-ui`, Sonnet)
+
+- [ ] T043 Remove the `targets` member from tools/gen_field_matrix.py, tools/gen_placement_vectors.py, tools/gen_ui_scenarios.py and tools/check_loomora.py. Do not regenerate core/tests/format/field_matrix.json here: the regeneration is done in iteration 3, after the merge, if the generator needs the built core
+- [ ] T045 [US4] Remove the `OuterCheck`, `InnerCheck` and `InteriorCheck` controls and their handlers in ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml and ComputeNailsPage.xaml.cs; the mesh label reads "In a structured mesh"
+- [ ] T046 [US4] Remove the default `targets` in ui/modern/windows-winui3/Session/JobsEntry.cs
+- [ ] T047 [US4] Update tests/ui/automation-ids.md: remove the three check box rows and the `MeshTargetsText` row; the `NotSavedText` text and the mesh label change
+- [ ] T048 [US4] Update tests/ui/scenarios/nails-density-5000.json, nails-outline-200.json, nails-refused-values.json, nails-reopen.json, nails-report-texts.json, disabled-features.json and tests/ui/matrix-values.json: remove the zone check boxes
+- [ ] T051 Update the edge detection wording of docs/requirements-specification.md §3.4, item 1
+
+### Sub-agent C - docs submodule (worktree `../loomora-docs-008`, docs branch `008-singular-point-nails`, Haiku)
+
+Paths below are relative to the docs repository root.
+
+- [ ] T049 Write `adr/0036-singular-point-nails-zones.md` (0036 is the next free number after 0035; check the folder first) superseding ADR 0028, point 1 (the `targets` member)
+- [ ] T050 Remove `targets` from `specs/002-loomora-file-format/contracts/schemas/compute.schema.json`
+
+**Checkpoint of iteration 2**: branches `008-core`, `008-ui` and the docs branch are ready. Claude reports them to the owner (T052), then gate G1.
+
+---
+
+## Gate G1 - owner validation of the three branches
+
+The owner approves, in one answer: the merge of `008-core` and `008-ui` into `008-singular-point-nails`, the merge of the docs branch into the docs repository's branch, and the submodule pointer move on `008-singular-point-nails`. Nothing is merged before this answer.
+
+---
+
+## Iteration 3 - Integration (sub-agent I, after G1)
+
+- [ ] T-I1 Merge `008-core` and `008-ui` into `008-singular-point-nails` with `--no-ff`; merge the docs branch into the docs branch `008-singular-point-nails` (no master yet); move the submodule pointer on `008-singular-point-nails`
+- [ ] T043 (remainder) If `tools/gen_field_matrix.py` needs the built core, build it under `~/loomora-build/` and regenerate core/tests/format/field_matrix.json; otherwise regenerate it with the generator alone
+- [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` when the owner orders it (quickstart.md §3)
+- [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file
+
+**Checkpoint**: the feature branch holds the whole change, and the checks the owner ordered have run.
+
+---
+
+## Gate G2 - owner final validation
+
+The owner approves the merge into master, the pointer sync on master, and the deletion of the worktrees and branches. Nothing is merged to master before this answer.
+
+---
+
+## Iteration 4 - Master (sub-agent M, after G2)
+
+- [ ] T055 (new) Merge `008-singular-point-nails` into master in `c:\r\loomora` with `--no-ff`; merge the docs branch into the docs repository's master with `--no-ff`; sync the submodule pointer on master; remove the worktrees `../loomora-008-core`, `../loomora-008-ui`, `../loomora-docs-008` and the branches `008-core`, `008-ui` and the docs branch
+
+**Checkpoint**: master holds the feature; the owner has the final report (T052).
+
+---
+
+## Dependencies & Execution Order
+
+- Iterations run one after another: 1, then 2, then gate G1, then 3, then gate G2, then 4.
+- Inside iteration 2, sub-agents A, B and C run in parallel: they touch disjoint files and separate branches.
+- A is one sub-agent: its tasks share `placement.cpp` and `params.cpp` (see its header).
+- Iteration 3 needs A and B merged (for T043 regeneration) and the docs branch merged.
+- Iteration 4 needs iteration 3 validated.
+
+## Notes
+
+- Lot counts: iteration 1 = 3 tasks; iteration 2 = 40 (A) + 6 (B) + 2 (C) = 48; iteration 3 = 2 + the T043 remainder; iteration 4 = 1 (T055). Claude's T052 is written at each gate.
+- T055 is the only new task; it is the master merge the constitution requires.
+- The tests of A are written first and not run: their failure before the code is not observed.
