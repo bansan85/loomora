@@ -107,12 +107,14 @@ public sealed partial class CompositionPage
             FlipVertical = MirrorVerticalCheck.IsChecked == true,
         });
 
-    // The size of the picture: the stage scales the picture around the crop frame, which keeps its place (JobStage.SetZoom).
+    // The size of the picture: the stage scales the picture around the crop frame, which keeps its place, and keeps the frame inside
+    // the picture (JobStage.SetZoom). The slider then shows the size the stage kept, which can be above the one dragged to.
     private void ZoomSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_loading)
             return;
         Stage.SetZoom(e.NewValue);
+        ShowGeometry();
         ApplyState();
     }
 
