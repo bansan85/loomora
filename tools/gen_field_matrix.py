@@ -1381,6 +1381,10 @@ def jobs_doc(case):
                        ("edge", _od(("detector", "canny"), ("low_threshold", 255), ("high_threshold", 255),
                                     ("black_white_threshold", 255))))
         return _jobs(_layouts(), _images(), nails, path)
+    if case == "edge-no-threshold":
+        # an older file of the edge placement: black_white_threshold left out (spec 008, Otsu default)
+        return _typical("typical", "edge", ("edge", _od(("detector", "canny"), ("low_threshold", 40),
+                                                         ("high_threshold", 120))))
     raise MatrixError("no jobs case %s" % case)
 
 
@@ -1553,6 +1557,7 @@ VARIANTS = [
     ("jobs-polygon-squares", dict(jobs="polygon-squares")),
     ("jobs-polygon-diamonds", dict(jobs="polygon-diamonds")),
     ("jobs-polygon-honeycomb", dict(jobs="polygon-honeycomb")),
+    ("jobs-edge-no-threshold", dict(jobs="edge-no-threshold")),
     ("matrix-density", dict(jobs="typical-density")),
     ("matrix-mesh", dict(jobs="typical-mesh")),
 ]
@@ -1579,6 +1584,7 @@ VARIANT_TEXT = {
     "jobs-polygon-diamonds": "compute.json: polygonal patterns, diamonds of 100 mm, metaheuristic (genetic algorithm, "
                              "10000 iterations), density placement",
     "jobs-polygon-honeycomb": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
+    "jobs-edge-no-threshold": "compute.json: edge placement with black_white_threshold left out (an older file, Otsu default)",
     "matrix-density": "compute.json of the matrix with the density placement and its density object instead of edge (ADR "
                       "0025 decision 6): the project the density field is rewritten in",
     "matrix-mesh": "compute.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 "
