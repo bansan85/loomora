@@ -22,6 +22,11 @@
 
 namespace {
 
+// Side in pixels of the Portrait of every reference that has one (basic, escape40, multi, multi-light and the
+// multi-xN of --scale): a composition crops at least 16 px of its picture (core/src/jobs/jobs.cpp), so the 8 x 8 px
+// of the core tests cannot take one. REFGEN_SIZE in tools/gen_ui_scenarios.py must hold the same value.
+const std::uint32_t kPortraitSide = 64;
+
 int write_project(loomora_editor *e, int32_t rc, const std::string &path) {
     if (rc != 0) {
         std::fprintf(stderr, "loomora_refgen: building %s failed (%d)\n", path.c_str(), static_cast<int>(rc));
@@ -80,17 +85,17 @@ int main(int argc, char **argv) {
     const std::string dir = argv[first];
     if (scale != 0) {
         loomora_editor *e = nullptr;
-        const int32_t rc = multi_project::build_multi(&e, nullptr, scale);
+        const int32_t rc = multi_project::build_multi(&e, nullptr, scale, kPortraitSide);
         return write_project(e, rc, dir + "/multi-x" + basic_project::num(scale) + ".loomora");
     }
     for (int which = 0; which < 4; ++which) {
         loomora_editor *e = nullptr;
         const char *name = which == 0 ? "basic" : which == 1 ? "empty" : which == 2 ? "escape40" : "multi";
         multi_project::Ids ids;
-        const int32_t rc = which == 0 ? basic_project::build_basic(&e)
+        const int32_t rc = which == 0 ? basic_project::build_basic(&e, kPortraitSide)
                            : which == 1 ? basic_project::create(&e, "")
-                           : which == 2 ? basic_project::build_escape(&e)
-                                        : multi_project::build_multi(&e, &ids);
+                           : which == 2 ? basic_project::build_escape(&e, kPortraitSide)
+                                        : multi_project::build_multi(&e, &ids, 1, kPortraitSide);
         if (write_project(e, rc, dir + "/" + name + ".loomora") != 0)
             return 1;
         if (which == 3 && (export_light(dir + "/multi.loomora", dir + "/multi-light.loomora", 0) != 0 ||
