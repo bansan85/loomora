@@ -499,9 +499,18 @@ public sealed partial class LayoutsPage : Page
         ShapeSpec? spec = zoneJson == null ? null : SupportStore.ShapeFromParamsJson(zoneJson, out polyline);
         if (spec == null && CurrentFrame() is FrameInfo frame && !frame.Is3D)
         {
+            // The default zone of a nail layout is a circle inside its support, whatever the shape of the support.
             SupportItem? support = SupportStore.Read(Session).FirstOrDefault(item => item.Id == frame.Id);
-            spec = support?.Spec;
-            polyline = support?.Polyline;
+            double side = support?.Spec is { } outline ? Math.Min(outline.WidthMm, outline.HeightMm) : 0;
+            if (side > 0)
+            {
+                spec = new ShapeSpec("Circle", side, side, new ShapeDetails());
+            }
+            else
+            {
+                spec = support?.Spec;
+                polyline = support?.Polyline;
+            }
         }
         _zonePolyline = polyline;
         if (spec != null)

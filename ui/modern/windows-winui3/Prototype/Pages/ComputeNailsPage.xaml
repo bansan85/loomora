@@ -29,10 +29,11 @@
             <TextBlock x:Name="CompositionSummaryText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
                        AutomationProperties.AutomationId="computenails.composition-summary" />
 
-            <!-- The picture, the support and the nails of the nail layout of the composition. -->
-            <proto:PlacementPreview x:Name="Preview" HorizontalAlignment="Left"
-                                    AutomationProperties.Name="Preview of the image, the support and the nails"
-                                    AutomationProperties.AutomationId="nails.preview" />
+            <!-- The composition as the Composition tab shows it, read-only: the picture as edited, the support and the nails at the
+                 composition's offset. -->
+            <proto:JobStage x:Name="Preview" Width="560" Height="560" HorizontalAlignment="Left"
+                            StageId="nails.preview"
+                            AutomationProperties.Name="Preview of the image, the support and the nails" />
 
             <RadioButtons x:Name="PlacementRadios" Header="Placement" SelectedIndex="0"
                           AutomationProperties.Name="Placement"

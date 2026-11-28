@@ -96,17 +96,10 @@
                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Rulers" />
             <Canvas x:Name="RulerLabels" Visibility="Collapsed" IsHitTestVisible="False" />
 
-            <!-- The composition layer (LayoutMode only, collapsed otherwise): the support outline (solid), and the nails and
-                 the layout outline (dashed) moved by the layout offset. -->
+            <!-- The composition layer (LayoutMode only, collapsed otherwise): the support outline (solid), and the nails
+                 moved by the layout offset. The layout is shown by its nails only. -->
             <Path x:Name="SupportPath" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2"
                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support outline" />
-            <Path x:Name="LayoutOutlinePath" Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1.5"
-                  StrokeDashArray="4 3" Visibility="Collapsed" IsHitTestVisible="False"
-                  AutomationProperties.Name="Layout outline">
-                <Path.RenderTransform>
-                    <TranslateTransform x:Name="LayoutOutlineMove" />
-                </Path.RenderTransform>
-            </Path>
             <Path x:Name="NailsPath" Fill="{ThemeResource SystemFillColorCriticalBrush}"
                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nails">
                 <Path.RenderTransform>

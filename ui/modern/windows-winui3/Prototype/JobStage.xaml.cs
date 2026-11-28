@@ -58,8 +58,6 @@ public sealed partial class JobStage : UserControl
     private bool _layoutMode;
     private SupportOutlineMm? _outline;
     private IReadOnlyList<LayoutNailMm> _nails = Array.Empty<LayoutNailMm>();
-    // The box of the nails in mm (their centres grown by their radii): the layout outline the stage draws and grabs.
-    private (double Left, double Top, double Right, double Bottom)? _layoutBounds;
     // The message of the last refused move, so that a refusal repeated on each move is reported once.
     private string? _refusal;
     private double _mmScale = SupportSidePx / DefaultSupportMm;
@@ -152,6 +150,39 @@ public sealed partial class JobStage : UserControl
 
     // True on the Composition tab: the stage draws the layout (its support outline, nails and outline at the offset) and
     // accepts its drag. False is the Compute path: the stage is unchanged and raises none of the layout events.
+    // The automation id of the stage on the Composition tab; the Compute nails preview gives its own.
+    public string StageId { get; set; } = "composition.stage";
+
+    // A read-only stage shows the composition as the Composition tab does, without the handles, the caption, or any edit: it takes
+    // no pointer and no key (the Compute nails preview).
+    public bool ReadOnly
+    {
+        get => _readOnly;
+        set
+        {
+            _readOnly = value;
+            Stage.IsHitTestVisible = !value;
+            StageFocus.IsEnabled = !value;
+            Render();
+        }
+    }
+
+    private bool _readOnly;
+
+    // The message of the last failure to show the picture: a read-only stage has no caption of its own, so it shows this.
+    private string _message = string.Empty;
+
+    // Removes the picture from the stage: a composition with no picture shows the support and the nails only.
+    public void ClearPicture()
+    {
+        _picture = null;
+        _canvas = null;
+        _input = null;
+        PreviewImage.Source = null;
+        TargetImage.Source = null;
+        Render();
+    }
+
     public bool LayoutMode
     {
         get => _layoutMode;
@@ -173,7 +204,7 @@ public sealed partial class JobStage : UserControl
             RailColumn.Width = value ? new GridLength(0) : new GridLength(320);
             if (value)
             {
-                AutomationProperties.SetAutomationId(StageFocus, "composition.stage");
+                AutomationProperties.SetAutomationId(StageFocus, StageId);
                 ShowReadout(LayoutText());
             }
             Render();
@@ -208,7 +239,6 @@ public sealed partial class JobStage : UserControl
     {
         _outline = outline;
         _nails = nails;
-        _layoutBounds = BoundsOfNails(nails);
         _mmScale = SupportSidePx / SupportSideMm(outline);
         RenderLayout();
     }
@@ -229,7 +259,7 @@ public sealed partial class JobStage : UserControl
             // A stored geometry replaces the whole picture of a new composition (see _wholePending).
             _wholePending = false;
             CompositionGeometry g = value;
-            double zoom = Math.Clamp(g.ZoomPercent, 50, 200);
+            double zoom = Math.Clamp(g.ZoomPercent, MinZoomPercent, MaxZoomPercent);
             double shownWidth = Picture.Width * zoom / 100;
             double shownHeight = Picture.Height * zoom / 100;
             double panX = g.PanX * shownWidth;
@@ -291,6 +321,7 @@ public sealed partial class JobStage : UserControl
     // is one. Without an input, the stage shows the settings and only applies them.
     internal void Start(SupportRow? support, ImageEdit start, ImageEditInput? input)
     {
+        _message = string.Empty;
         _support = support;
         _input = input;
         _edit = StartEdit(start);
@@ -571,7 +602,9 @@ public sealed partial class JobStage : UserControl
 
     private void ShowMessage(string message)
     {
+        _message = message;
         StageCaption.Text = message;
+        StageCaption.Visibility = Visibility.Visible;
     }
 
     // Places the picture and the frame on the stage. The picture moves under the fixed frame. The rotation and the
@@ -594,6 +627,7 @@ public sealed partial class JobStage : UserControl
         TargetImage.Visibility = Visibility.Collapsed;
         // On the Composition tab the crop shows by the dim outside it and the composition picture; the blue outline is the picture.
         CropFrame.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
+        StageCaption.Visibility = _readOnly && _message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
         double left;
         double top;
@@ -619,7 +653,7 @@ public sealed partial class JobStage : UserControl
             width = _edit.FrameWidth;
             height = _edit.FrameHeight;
             CropFrame.CornerRadius = new CornerRadius(_layoutMode && _edit.Fit == "Circular" ? width / 2 : 0);
-            StageCaption.Text = "Drag a handle of the blue outline to scale the picture. Drag the picture to move it under the frame.";
+            StageCaption.Text = _readOnly ? _message : "Drag a handle of the blue outline to scale the picture. Drag the picture to move it under the frame.";
         }
 
         CropFrame.Width = width;
@@ -651,7 +685,7 @@ public sealed partial class JobStage : UserControl
     // the picture's displayed size is not known (no picture measured for its rotation).
     private (double Left, double Top, double Right, double Bottom)? OutlineBounds()
     {
-        if (!_layoutMode || DisplayedSizeOf(_edit) is null)
+        if (!_layoutMode || _readOnly || DisplayedSizeOf(_edit) is null)
             return null;
         (double left, double top, double right, double bottom) = PictureBounds(_edit);
         return (CentreX + left, CentreY + top, CentreX + right, CentreY + bottom);
@@ -699,7 +733,6 @@ public sealed partial class JobStage : UserControl
         RulerTicksPath.Visibility = visibility;
         RulerLabels.Visibility = visibility;
         SupportPath.Visibility = visibility;
-        LayoutOutlinePath.Visibility = visibility;
         NailsPath.Visibility = visibility;
         ReadoutText.Visibility = visibility;
         // The caption and the readout keep clear of the rulers on the Composition tab.
@@ -710,7 +743,6 @@ public sealed partial class JobStage : UserControl
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
         BoardPath.Data = OutlineGeometry(filled: true);
         SupportPath.Data = OutlineGeometry();
-        LayoutOutlinePath.Data = LayoutBoundsGeometry();
         NailsPath.Data = NailsGeometry();
         DimPath.Data = StageGraphics.DimOutside(Stage.ActualWidth, Stage.ActualHeight,
             new Rect(CentreX + _edit.FrameLeft, CentreY + _edit.FrameTop, _edit.FrameWidth, _edit.FrameHeight),
@@ -793,8 +825,6 @@ public sealed partial class JobStage : UserControl
     {
         double x = _offset.X * _mmScale;
         double y = _offset.Y * _mmScale;
-        LayoutOutlineMove.X = x;
-        LayoutOutlineMove.Y = y;
         NailsMove.X = x;
         NailsMove.Y = y;
         ShowReadout(LayoutText());
@@ -877,75 +907,7 @@ public sealed partial class JobStage : UserControl
         return found;
     }
 
-    // True when a point (mm) is on the layout outline, within the grab distance.
-    private bool NearLayoutOutline(double x, double y)
-    {
-        if (LayoutCorners() is not { } corners)
-            return false;
-        double reach = GrabPx / _mmScale;
-        for (int i = 0; i < corners.Length; i++)
-        {
-            (double ax, double ay) = corners[i];
-            (double bx, double by) = corners[(i + 1) % corners.Length];
-            if (DistanceToSegment(x, y, ax, ay, bx, by) <= reach)
-                return true;
-        }
-        return false;
-    }
-
-    // The corners of the layout outline in mm, moved by the offset; null when the layout has no nail.
-    private (double X, double Y)[]? LayoutCorners()
-    {
-        if (_layoutBounds is not { } b)
-            return null;
-        return new[]
-        {
-            (b.Left + _offset.X, b.Top + _offset.Y), (b.Right + _offset.X, b.Top + _offset.Y),
-            (b.Right + _offset.X, b.Bottom + _offset.Y), (b.Left + _offset.X, b.Bottom + _offset.Y),
-        };
-    }
-
-    // The box of the nails in mm from the centre of the support (their centres grown by their radii); null with no nail.
-    private static (double Left, double Top, double Right, double Bottom)? BoundsOfNails(IReadOnlyList<LayoutNailMm> nails)
-    {
-        if (nails.Count == 0)
-            return null;
-        double left = double.MaxValue;
-        double top = double.MaxValue;
-        double right = double.MinValue;
-        double bottom = double.MinValue;
-        foreach (LayoutNailMm nail in nails)
-        {
-            double radius = nail.DiameterMm / 2;
-            left = Math.Min(left, nail.X - radius);
-            right = Math.Max(right, nail.X + radius);
-            top = Math.Min(top, nail.Y - radius);
-            bottom = Math.Max(bottom, nail.Y + radius);
-        }
-        return (left, top, right, bottom);
-    }
-
-    // The layout outline (dashed): the box of its nails in the stage's pixels; null when the layout has no nail.
-    private Geometry? LayoutBoundsGeometry()
-    {
-        if (_layoutBounds is not { } b)
-            return null;
-        return new RectangleGeometry { Rect = new Rect(ToStage(b.Left, b.Top), ToStage(b.Right, b.Bottom)) };
-    }
-
-    // The distance from a point to a segment, in the units of the input.
-    private static double DistanceToSegment(double px, double py, double ax, double ay, double bx, double by)
-    {
-        double dx = bx - ax;
-        double dy = by - ay;
-        double lengthSquared = dx * dx + dy * dy;
-        double t = lengthSquared == 0 ? 0 : Math.Clamp(((px - ax) * dx + (py - ay) * dy) / lengthSquared, 0, 1);
-        double ex = ax + t * dx - px;
-        double ey = ay + t * dy - py;
-        return Math.Sqrt(ex * ex + ey * ey);
-    }
-
-    // On the Composition tab a press starts a drag: on a nail or on the layout outline, the layout; else on a handle of the picture
+    // On the Composition tab a press starts a drag: on a nail, the layout; else on a handle of the picture
     // outline, the scale; elsewhere, the picture. The Compute path has no pointer edit.
     private void Stage_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -953,7 +915,7 @@ public sealed partial class JobStage : UserControl
             return;
         Point p = e.GetCurrentPoint(Stage).Position;
         (double x, double y) = ToMm(p);
-        if (NailAt(x, y) >= 0 || NearLayoutOutline(x, y))
+        if (NailAt(x, y) >= 0)
         {
             _drag = StageDrag.Layout;
             _dragPointer = (x, y);
@@ -1078,7 +1040,7 @@ public sealed partial class JobStage : UserControl
     private InputSystemCursorShape HoverCursor(Point p)
     {
         (double x, double y) = ToMm(p);
-        if (NailAt(x, y) >= 0 || NearLayoutOutline(x, y))
+        if (NailAt(x, y) >= 0)
             return InputSystemCursorShape.SizeAll;
         HandlesAt(p, out bool left, out bool right, out bool top, out bool bottom);
         if ((left && top) || (right && bottom))
@@ -1356,9 +1318,29 @@ public sealed partial class JobStage : UserControl
         };
     }
 
-    // The picture at `percent` (50 to 200) around the stage point (ax, ay). Every change of the Size goes through here.
+    // The picture at `percent` (5 to 200) around the stage point (ax, ay). Every change of the Size goes through here.
     private ImageEdit ZoomWithin(ImageEdit edit, double percent, double ax, double ay) =>
-        ZoomAround(edit, Math.Clamp(percent, 50, 200), ax, ay);
+        ZoomAround(edit, Math.Clamp(percent, MinZoomPercent, MaxZoomPercent), ax, ay);
+
+    // The zoom range of the composition picture, in percent (the backend's range of a composition's zoom).
+    private const double MinZoomPercent = 5;
+    private const double MaxZoomPercent = 200;
+
+    // The picture's position in mm: its pan from the centre of its crop frame, over the scale of the support (LayoutMode). Setting
+    // it moves the picture under the frame, as a drag does.
+    public (double X, double Y) PictureOffsetMm
+    {
+        get => ((_edit.PanX - FrameCentreX) / _mmScale, (_edit.PanY - FrameCentreY) / _mmScale);
+        set => Apply(_edit with
+        {
+            PanX = value.X * _mmScale + FrameCentreX,
+            PanY = value.Y * _mmScale + FrameCentreY,
+        });
+    }
+
+    private double FrameCentreX => _edit.FrameLeft + _edit.FrameWidth / 2;
+
+    private double FrameCentreY => _edit.FrameTop + _edit.FrameHeight / 2;
 
     private void Fit_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {

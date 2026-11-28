@@ -1,11 +1,14 @@
 #include "placement/placement.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "clipper2/clipper.h"
 #include "loomora.h"
 #include "nails_io/nails_io.hpp"
 #include "placement/density.hpp"
@@ -196,7 +199,8 @@ Reason place_mesh(Context &ctx) {
     if (min_um < 1)
         min_um = 1;
     const std::function<bool()> attempt = [&ctx]() { return ctx.attempt(); };
-    const MeshPlacement mesh = mesh_placement(params, ctx.geometry(), ctx.spacing_um(), min_um, attempt);
+    const std::int64_t requested_um = ctx.spacing_um();
+    const MeshPlacement mesh = mesh_placement(params, ctx.geometry(), requested_um, min_um, attempt);
     if (mesh.cancelled)
         return kNone; // cancelled: no reason is kept
     ctx.set_spacing_um(mesh.spacing_um);
@@ -204,11 +208,56 @@ Reason place_mesh(Context &ctx) {
         ctx.add_nail(static_cast<std::uint32_t>(kKindInterior), mesh.nails[i].x_um, mesh.nails[i].y_um);
     if (ctx.nails().size() >= static_cast<std::size_t>(params.count))
         return kNone;
+    // The count is a cap (FR-008): a grid whose spacing grew to fit it is complete; the report gives the effective spacing.
+    if (mesh.spacing_um > requested_um)
+        return kNone;
     // Nodes lost to the minimum distance give min_distance; otherwise the grid has no further node (no_room).
     return mesh.dropped_min_distance > 0 ? kMinDistance : kNoRoom;
 }
 
 // A polygon moved by minus the composition offset (research D7). With a zero offset the coordinates are unchanged.
+// The outline of the support clipped to the zone of the layout (Clipper2 intersection, in micrometres): the nails are placed
+// inside the zone from the start, so the nails a method counts are the nails it keeps. A zone that cuts the outline into
+// several parts keeps the largest one; an empty result when they do not meet.
+std::vector<Point> clipped_to_zone(const std::vector<Point> &outline,
+                                   const std::vector<std::pair<double, double> > &zone) {
+    Clipper2Lib::Path64 subject;
+    for (std::size_t i = 0; i < outline.size(); ++i)
+        subject.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(std::llround(outline[i].x * 1000.0)),
+                                               static_cast<std::int64_t>(std::llround(outline[i].y * 1000.0))));
+    Clipper2Lib::Path64 clip;
+    for (std::size_t i = 0; i < zone.size(); ++i)
+        clip.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(std::llround(zone[i].first * 1000.0)),
+                                            static_cast<std::int64_t>(std::llround(zone[i].second * 1000.0))));
+    const Clipper2Lib::Paths64 parts =
+        Clipper2Lib::Intersect(Clipper2Lib::Paths64{subject}, Clipper2Lib::Paths64{clip}, Clipper2Lib::FillRule::NonZero);
+    std::vector<Point> best;
+    double best_area = 0.0;
+    for (std::size_t k = 0; k < parts.size(); ++k) {
+        const Clipper2Lib::Path64 &part = parts[k];
+        std::vector<Point> polygon;
+        polygon.reserve(part.size());
+        for (std::size_t i = 0; i < part.size(); ++i) {
+            Point p;
+            p.x = static_cast<double>(part[i].x) / 1000.0;
+            p.y = static_cast<double>(part[i].y) / 1000.0;
+            polygon.push_back(p);
+        }
+        double twice_area = 0.0;
+        for (std::size_t i = 0; i < polygon.size(); ++i) {
+            const Point &a = polygon[i];
+            const Point &b = polygon[(i + 1) % polygon.size()];
+            twice_area += a.x * b.y - b.x * a.y;
+        }
+        const double area = std::fabs(twice_area);
+        if (area > best_area) {
+            best_area = area;
+            best.swap(polygon);
+        }
+    }
+    return best;
+}
+
 std::vector<Point> moved_polygon(const std::vector<Point> &polygon, const Params &params) {
     std::vector<Point> moved;
     moved.reserve(polygon.size());
@@ -229,6 +278,9 @@ Geometry geometry_at_offset(const Geometry &geometry, const Params &params) {
     moved.centre_x_mm = 0.0 - params.offset_x_mm;
     moved.centre_y_mm = 0.0 - params.offset_y_mm;
     moved.outline = moved_polygon(geometry.outline, params);
+    // The nails stay in the zone of the layout, as the layout's zone is kept in the nails' own coordinates.
+    if (params.zone.size() >= 3)
+        moved.outline = clipped_to_zone(moved.outline, params.zone);
     for (std::size_t i = 0; i < geometry.exclusions.size(); ++i)
         moved.exclusions.push_back(moved_polygon(geometry.exclusions[i], params));
     return moved;
