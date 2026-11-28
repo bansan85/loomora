@@ -58,6 +58,10 @@ public sealed partial class JobStage : UserControl
     private bool _layoutMode;
     private SupportOutlineMm? _outline;
     private IReadOnlyList<LayoutNailMm> _nails = Array.Empty<LayoutNailMm>();
+    // The box of the nails in mm (their centres grown by their radii): the layout outline the stage draws and grabs.
+    private (double Left, double Top, double Right, double Bottom)? _layoutBounds;
+    // The message of the last refused move, so that a refusal repeated on each move is reported once.
+    private string? _refusal;
     private double _mmScale = SupportSidePx / DefaultSupportMm;
     private (double X, double Y) _offset;
 
@@ -204,6 +208,7 @@ public sealed partial class JobStage : UserControl
     {
         _outline = outline;
         _nails = nails;
+        _layoutBounds = BoundsOfNails(nails);
         _mmScale = SupportSidePx / SupportSideMm(outline);
         RenderLayout();
     }
@@ -585,7 +590,8 @@ public sealed partial class JobStage : UserControl
         PictureMove.Y = _edit.PanY;
         Canvas.SetLeft(Picture, cx - Picture.Width / 2);
         Canvas.SetTop(Picture, cy - Picture.Height / 2);
-        TargetImage.Visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
+        // The source picture moves and scales under the frame; the composition target is not drawn over it (no duplicate).
+        TargetImage.Visibility = Visibility.Collapsed;
         // On the Composition tab the crop shows by the dim outside it and the composition picture; the blue outline is the picture.
         CropFrame.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
 
@@ -704,7 +710,7 @@ public sealed partial class JobStage : UserControl
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
         BoardPath.Data = OutlineGeometry(filled: true);
         SupportPath.Data = OutlineGeometry();
-        LayoutOutlinePath.Data = OutlineGeometry();
+        LayoutOutlinePath.Data = LayoutBoundsGeometry();
         NailsPath.Data = NailsGeometry();
         DimPath.Data = StageGraphics.DimOutside(Stage.ActualWidth, Stage.ActualHeight,
             new Rect(CentreX + _edit.FrameLeft, CentreY + _edit.FrameTop, _edit.FrameWidth, _edit.FrameHeight),
@@ -874,18 +880,57 @@ public sealed partial class JobStage : UserControl
     // True when a point (mm) is on the layout outline, within the grab distance.
     private bool NearLayoutOutline(double x, double y)
     {
-        if (_outline == null || _outline.Points.Count < 3)
+        if (LayoutCorners() is not { } corners)
             return false;
-        IReadOnlyList<(double X, double Y)> points = _outline.Points;
         double reach = GrabPx / _mmScale;
-        for (int i = 0; i < points.Count; i++)
+        for (int i = 0; i < corners.Length; i++)
         {
-            (double ax, double ay) = points[i];
-            (double bx, double by) = points[(i + 1) % points.Count];
-            if (DistanceToSegment(x, y, ax + _offset.X, ay + _offset.Y, bx + _offset.X, by + _offset.Y) <= reach)
+            (double ax, double ay) = corners[i];
+            (double bx, double by) = corners[(i + 1) % corners.Length];
+            if (DistanceToSegment(x, y, ax, ay, bx, by) <= reach)
                 return true;
         }
         return false;
+    }
+
+    // The corners of the layout outline in mm, moved by the offset; null when the layout has no nail.
+    private (double X, double Y)[]? LayoutCorners()
+    {
+        if (_layoutBounds is not { } b)
+            return null;
+        return new[]
+        {
+            (b.Left + _offset.X, b.Top + _offset.Y), (b.Right + _offset.X, b.Top + _offset.Y),
+            (b.Right + _offset.X, b.Bottom + _offset.Y), (b.Left + _offset.X, b.Bottom + _offset.Y),
+        };
+    }
+
+    // The box of the nails in mm from the centre of the support (their centres grown by their radii); null with no nail.
+    private static (double Left, double Top, double Right, double Bottom)? BoundsOfNails(IReadOnlyList<LayoutNailMm> nails)
+    {
+        if (nails.Count == 0)
+            return null;
+        double left = double.MaxValue;
+        double top = double.MaxValue;
+        double right = double.MinValue;
+        double bottom = double.MinValue;
+        foreach (LayoutNailMm nail in nails)
+        {
+            double radius = nail.DiameterMm / 2;
+            left = Math.Min(left, nail.X - radius);
+            right = Math.Max(right, nail.X + radius);
+            top = Math.Min(top, nail.Y - radius);
+            bottom = Math.Max(bottom, nail.Y + radius);
+        }
+        return (left, top, right, bottom);
+    }
+
+    // The layout outline (dashed): the box of its nails in the stage's pixels; null when the layout has no nail.
+    private Geometry? LayoutBoundsGeometry()
+    {
+        if (_layoutBounds is not { } b)
+            return null;
+        return new RectangleGeometry { Rect = new Rect(ToStage(b.Left, b.Top), ToStage(b.Right, b.Bottom)) };
     }
 
     // The distance from a point to a segment, in the units of the input.
@@ -1002,17 +1047,31 @@ public sealed partial class JobStage : UserControl
 
     // The handles of the picture outline the pointer is on, within the grip distance (only along the outline's own span). None
     // while the outline is not shown.
+    // Only the eight handles (the corners and the middle of each edge) count: a point along an edge between them is not a handle.
     private void HandlesAt(Point p, out bool left, out bool right, out bool top, out bool bottom)
     {
         left = right = top = bottom = false;
         if (OutlineBounds() is not { } outline)
             return;
-        bool withinX = p.X >= outline.Left - HandleGripPx && p.X <= outline.Right + HandleGripPx;
-        bool withinY = p.Y >= outline.Top - HandleGripPx && p.Y <= outline.Bottom + HandleGripPx;
-        left = withinY && Math.Abs(p.X - outline.Left) <= HandleGripPx;
-        right = withinY && Math.Abs(p.X - outline.Right) <= HandleGripPx;
-        top = withinX && Math.Abs(p.Y - outline.Top) <= HandleGripPx;
-        bottom = withinX && Math.Abs(p.Y - outline.Bottom) <= HandleGripPx;
+        double middleX = (outline.Left + outline.Right) / 2;
+        double middleY = (outline.Top + outline.Bottom) / 2;
+        bool Near(double x, double y) => Math.Abs(p.X - x) <= HandleGripPx && Math.Abs(p.Y - y) <= HandleGripPx;
+        left = Near(outline.Left, outline.Top) || Near(outline.Left, middleY) || Near(outline.Left, outline.Bottom);
+        right = Near(outline.Right, outline.Top) || Near(outline.Right, middleY) || Near(outline.Right, outline.Bottom);
+        top = Near(outline.Left, outline.Top) || Near(middleX, outline.Top) || Near(outline.Right, outline.Top);
+        bottom = Near(outline.Left, outline.Bottom) || Near(middleX, outline.Bottom) || Near(outline.Right, outline.Bottom);
+    }
+
+    // True when the pointer is on an edge of the picture outline, within the grab distance. Checked after the handles: an edge
+    // that is not a handle moves the picture.
+    private bool OnPictureEdge(Point p)
+    {
+        if (OutlineBounds() is not { } outline)
+            return false;
+        bool withinX = p.X >= outline.Left - GrabPx && p.X <= outline.Right + GrabPx;
+        bool withinY = p.Y >= outline.Top - GrabPx && p.Y <= outline.Bottom + GrabPx;
+        return withinX && withinY && (Math.Abs(p.X - outline.Left) <= GrabPx || Math.Abs(p.X - outline.Right) <= GrabPx
+                                      || Math.Abs(p.Y - outline.Top) <= GrabPx || Math.Abs(p.Y - outline.Bottom) <= GrabPx);
     }
 
     // The cursor over the stage: a move over the layout, a resize over a handle of the picture outline, else the arrow.
@@ -1030,6 +1089,8 @@ public sealed partial class JobStage : UserControl
             return InputSystemCursorShape.SizeWestEast;
         if (top || bottom)
             return InputSystemCursorShape.SizeNorthSouth;
+        if (OnPictureEdge(p))
+            return InputSystemCursorShape.SizeAll;
         return InputSystemCursorShape.Arrow;
     }
 
@@ -1124,10 +1185,17 @@ public sealed partial class JobStage : UserControl
             CompositionFitAnswer answer = FitCheck(candidate.X, candidate.Y);
             if (!answer.Fits)
             {
-                MoveRefused?.Invoke(this, string.IsNullOrEmpty(answer.Message) ? "Move refused." : answer.Message);
+                // The pointer can stay outside for many moves: the same refusal is raised once, not on each move.
+                string message = string.IsNullOrEmpty(answer.Message) ? "Move refused." : answer.Message;
+                if (message != _refusal)
+                {
+                    _refusal = message;
+                    MoveRefused?.Invoke(this, message);
+                }
                 return false;
             }
         }
+        _refusal = null;
         _offset = candidate;
         _lastValid = candidate;
         ApplyLayoutOffset();
@@ -1288,38 +1356,9 @@ public sealed partial class JobStage : UserControl
         };
     }
 
-    // The picture at `percent` (50 to 200) around the stage point (ax, ay), never smaller than the zoom that keeps the crop frame
-    // inside it (MinZoomAround). Every change of the Size goes through here.
+    // The picture at `percent` (50 to 200) around the stage point (ax, ay). Every change of the Size goes through here.
     private ImageEdit ZoomWithin(ImageEdit edit, double percent, double ax, double ay) =>
-        ZoomAround(edit, Math.Clamp(Math.Max(percent, MinZoomAround(edit, ax, ay)), 50, 200), ax, ay);
-
-    // The smallest zoom, in percent, that keeps the crop frame inside the picture when the picture scales around (ax, ay), the frame
-    // not moving. Each frame edge gives a ratio (ScaleNeeded); the largest one is the limit. Zero while the picture's displayed size
-    // is not known: no limit.
-    private double MinZoomAround(ImageEdit edit, double ax, double ay)
-    {
-        if (DisplayedSizeOf(edit) is not { } shown)
-            return 0;
-        double halfWidth = shown.Width * edit.Zoom / 200;
-        double halfHeight = shown.Height * edit.Zoom / 200;
-        double left = edit.PanX - halfWidth;
-        double right = edit.PanX + halfWidth;
-        double top = edit.PanY - halfHeight;
-        double bottom = edit.PanY + halfHeight;
-        double frameRight = edit.FrameLeft + edit.FrameWidth;
-        double frameBottom = edit.FrameTop + edit.FrameHeight;
-        double ratio = Math.Max(
-            Math.Max(ScaleNeeded(ax - left, ax - edit.FrameLeft), ScaleNeeded(right - ax, frameRight - ax)),
-            Math.Max(ScaleNeeded(ay - top, ay - edit.FrameTop), ScaleNeeded(bottom - ay, frameBottom - ay)));
-        return edit.Zoom * ratio;
-    }
-
-    // The ratio a scale around a pivot needs to bring one frame edge inside the picture edge on its side of the pivot. Both
-    // distances are measured from the pivot: the picture edge moves by the ratio times its distance, so the ratio is the frame
-    // edge's distance over the picture edge's. Zero when the frame edge is already inside, or when the pivot is not inside the
-    // picture on that side (no scale brings the edge in).
-    private static double ScaleNeeded(double pictureSide, double frameSide) =>
-        pictureSide > 0 && frameSide > 0 ? frameSide / pictureSide : 0;
+        ZoomAround(edit, Math.Clamp(percent, 50, 200), ax, ay);
 
     private void Fit_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
