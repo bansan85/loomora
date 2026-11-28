@@ -997,7 +997,7 @@ public sealed partial class JobStage : UserControl
         double px = pointer.X - CentreX - anchorX;
         double py = pointer.Y - CentreY - anchorY;
         double scale = (px * dx + py * dy) / (dx * dx + dy * dy);
-        Apply(ZoomAround(start, start.Zoom * scale, anchorX, anchorY));
+        Apply(ZoomWithin(start, start.Zoom * scale, anchorX, anchorY));
     }
 
     // The handles of the picture outline the pointer is on, within the grip distance (only along the outline's own span). None
@@ -1257,18 +1257,22 @@ public sealed partial class JobStage : UserControl
         });
     }
 
-    // The zoom slider of the rail: on the Composition tab the picture scales around the crop frame (ZoomAroundFrame).
+    // The zoom slider of the rail: on the Composition tab it sets the zoom as SetZoom does, the clamp included.
     private void Zoom_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        Change(edit => _layoutMode ? ZoomAroundFrame(edit, e.NewValue) : edit with { Zoom = e.NewValue });
+        if (_layoutMode)
+            SetZoom(e.NewValue);
+        else
+            Change(edit => edit with { Zoom = e.NewValue });
     }
 
-    // Sets the zoom of the composition (the page's Size slider; LayoutMode only): the picture scales around the crop frame.
+    // Sets the zoom of the composition (the page's Size slider, the wheel and the + and - keys; LayoutMode only): the picture scales
+    // around the centre of the crop frame, and the Size never goes below the zoom that keeps the frame inside the picture.
     public void SetZoom(double percent)
     {
         if (!_layoutMode)
             return;
-        Change(edit => ZoomAroundFrame(edit, Math.Clamp(percent, 50, 200)));
+        Change(edit => ZoomWithin(edit, percent, edit.FrameLeft + edit.FrameWidth / 2, edit.FrameTop + edit.FrameHeight / 2));
     }
 
     // The zoom on the Composition tab: the picture scales around a point of the stage (px from its centre), which keeps its place.
@@ -1284,9 +1288,38 @@ public sealed partial class JobStage : UserControl
         };
     }
 
-    // The zoom around the centre of the crop frame: the frame keeps its place, and the composition keeps the same picture point.
-    private static ImageEdit ZoomAroundFrame(ImageEdit edit, double percent) =>
-        ZoomAround(edit, percent, edit.FrameLeft + edit.FrameWidth / 2, edit.FrameTop + edit.FrameHeight / 2);
+    // The picture at `percent` (50 to 200) around the stage point (ax, ay), never smaller than the zoom that keeps the crop frame
+    // inside it (MinZoomAround). Every change of the Size goes through here.
+    private ImageEdit ZoomWithin(ImageEdit edit, double percent, double ax, double ay) =>
+        ZoomAround(edit, Math.Clamp(Math.Max(percent, MinZoomAround(edit, ax, ay)), 50, 200), ax, ay);
+
+    // The smallest zoom, in percent, that keeps the crop frame inside the picture when the picture scales around (ax, ay), the frame
+    // not moving. Each frame edge gives a ratio (ScaleNeeded); the largest one is the limit. Zero while the picture's displayed size
+    // is not known: no limit.
+    private double MinZoomAround(ImageEdit edit, double ax, double ay)
+    {
+        if (DisplayedSizeOf(edit) is not { } shown)
+            return 0;
+        double halfWidth = shown.Width * edit.Zoom / 200;
+        double halfHeight = shown.Height * edit.Zoom / 200;
+        double left = edit.PanX - halfWidth;
+        double right = edit.PanX + halfWidth;
+        double top = edit.PanY - halfHeight;
+        double bottom = edit.PanY + halfHeight;
+        double frameRight = edit.FrameLeft + edit.FrameWidth;
+        double frameBottom = edit.FrameTop + edit.FrameHeight;
+        double ratio = Math.Max(
+            Math.Max(ScaleNeeded(ax - left, ax - edit.FrameLeft), ScaleNeeded(right - ax, frameRight - ax)),
+            Math.Max(ScaleNeeded(ay - top, ay - edit.FrameTop), ScaleNeeded(bottom - ay, frameBottom - ay)));
+        return edit.Zoom * ratio;
+    }
+
+    // The ratio a scale around a pivot needs to bring one frame edge inside the picture edge on its side of the pivot. Both
+    // distances are measured from the pivot: the picture edge moves by the ratio times its distance, so the ratio is the frame
+    // edge's distance over the picture edge's. Zero when the frame edge is already inside, or when the pivot is not inside the
+    // picture on that side (no scale brings the edge in).
+    private static double ScaleNeeded(double pictureSide, double frameSide) =>
+        pictureSide > 0 && frameSide > 0 ? frameSide / pictureSide : 0;
 
     private void Fit_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
