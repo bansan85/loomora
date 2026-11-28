@@ -47,7 +47,6 @@ public sealed partial class CompositionPage
         Enable(MirrorCheck, picture, ChooseImageFirst);
         Enable(MirrorVerticalCheck, picture, ChooseImageFirst);
         Enable(ZoomSlider, picture, ChooseImageFirst);
-        Enable(FitBox, picture, ChooseImageFirst);
         Enable(CentringBox, picture, ChooseImageFirst);
         Enable(BrightnessSlider, picture, ChooseImageFirst);
         Enable(ContrastSlider, picture, ChooseImageFirst);
@@ -75,7 +74,6 @@ public sealed partial class CompositionPage
             ZoomSlider.Value = geometry.ZoomPercent;
             MirrorCheck.IsChecked = geometry.FlipHorizontal;
             MirrorVerticalCheck.IsChecked = geometry.FlipVertical;
-            SelectTag(FitBox, geometry.Fit);
             SelectTag(CentringBox, geometry.Centring);
         });
     }
@@ -109,14 +107,15 @@ public sealed partial class CompositionPage
             FlipVertical = MirrorVerticalCheck.IsChecked == true,
         });
 
-    private void ZoomSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e) =>
-        ChangeGeometry(geometry => geometry with { ZoomPercent = Math.Clamp(e.NewValue, 50, 200) });
-
-    private void FitBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // The size of the picture: the stage scales the picture around the crop frame, which keeps its place, and keeps the frame inside
+    // the picture (JobStage.SetZoom). The slider then shows the size the stage kept, which can be above the one dragged to.
+    private void ZoomSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
-        if (_loading || ChosenTag(FitBox) is not string fit)
+        if (_loading)
             return;
-        ChangeGeometry(geometry => geometry with { Fit = fit });
+        Stage.SetZoom(e.NewValue);
+        ShowGeometry();
+        ApplyState();
     }
 
     private void CentringBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
