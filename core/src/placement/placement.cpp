@@ -283,16 +283,15 @@ Reason place_singular(Context &ctx) {
     }
     const std::uint32_t singular_count = static_cast<std::uint32_t>(chosen.size());
 
-    // The outline fill (FR-007a): the missing nails are shared between the closed outlines by length, and each share
-    // is spread along its outline by equal arc length.
+    // The outline fill (FR-007a): the missing nails are shared between the closed loops of the fill (an open chain on
+    // the picture border is closed along the border), and each share is spread along its loop by equal arc length.
     std::uint32_t outline_count = 0;
     if (params.count > singular_count) {
+        const std::vector<Outline> fills = closed_fill_outlines(outlines, frame.columns, frame.rows);
         std::vector<std::vector<Point> > contours;
         std::vector<std::int64_t> lengths;
-        for (std::size_t i = 0; i < outlines.size(); ++i) {
-            if (!outlines[i].closed)
-                continue;
-            std::vector<Point> polygon = outline_polygon(outlines[i], frame);
+        for (std::size_t i = 0; i < fills.size(); ++i) {
+            std::vector<Point> polygon = outline_polygon(fills[i], frame);
             if (polygon.size() < 3)
                 continue;
             lengths.push_back(round_to_um(closed_arc_length(polygon)));

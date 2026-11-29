@@ -12,6 +12,10 @@
 
 ## Clarifications
 
+### Session 2026-11-29
+
+- Q: Is a shape cut by the picture border filled? → A: Yes; the picture border is the continuation of the shape, so the outline is closed along the border (owner decision, 2026-11-29).
+
 ### Session 2026-11-28
 
 - Q: Should the "Outer edge", "Inner edges (exclusion zones)" and "Interior" options stay on the Compute nails page? → A: No. They are removed. Each placement uses fixed zones, deduced from its type (FR-012).
