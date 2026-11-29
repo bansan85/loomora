@@ -711,7 +711,7 @@ Call call_with_limits(const Fixture &f, const std::string &extra) {
 
 } // namespace
 
-TEST_CASE("placement run: the zone of the layout drops the nails outside it and says outside_zone",
+TEST_CASE("placement run: the zone of the layout keeps the outline nails inside it",
           "[placement][c_api]") {
     Fixture f;
     // A zone that holds the whole 200 mm square: nothing is dropped.
@@ -723,20 +723,20 @@ TEST_CASE("placement run: the zone of the layout drops the nails outside it and 
     expect_report(o.handle, 100);
     loomora_placement_free(o.handle);
 
-    // A zone that holds the left and right sides over 100 mm of height: the nails outside it are dropped.
+    // A zone that holds the left and right sides over 100 mm of height: the outline is clipped to the zone before the
+    // placement, so the 100 nails lie inside it and none is dropped (the placements keep to the zone of the layout).
     o = run_call(f.editor,
                  call_with_limits(f, "\"shape\":{\"shape\":\"rectangle\",\"width_mm\":200,\"height_mm\":100}"),
                  NULL);
     REQUIRE(o.rc == 0);
     const std::vector<loomora_nail> nails = nails_of(o.handle);
-    CHECK(nails.size() > 0u);
-    CHECK(nails.size() < 100u);
+    CHECK(nails.size() == 100u);
     for (size_t k = 0; k < nails.size(); ++k)
         CHECK(std::fabs(nails[k].y) <= 50.011);
     rapidjson::Document doc;
     doc.Parse(report_text(o.handle).c_str());
     REQUIRE_FALSE(doc.HasParseError());
-    CHECK(std::string(doc["reason"].GetString()) == "outside_zone");
+    CHECK(std::string(doc["reason"].GetString()) == "none");
     CHECK(doc["placed"].GetUint() == nails.size());
     loomora_placement_free(o.handle);
 }
