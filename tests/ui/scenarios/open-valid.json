@@ -47,7 +47,7 @@
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
     {"expect": "project.errors-none-text", "value": "None"},
     {"go": "shell.nav-images"},
-    {"expect_list": "images.image-list", "rows": [["Portrait", "64 × 64 px"]]},
+    {"expect_list": "images.image-list", "rows": [["Portrait", "Photograph, 64 × 64 px"]]},
     {"go": "shell.nav-supports"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
     {"go": "shell.nav-layouts"},
