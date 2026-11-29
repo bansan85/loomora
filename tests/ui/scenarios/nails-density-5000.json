@@ -6,6 +6,7 @@
     "the picture is the Portrait image of the composition Test (computenails.composition-combo, set and read back as in disabled-features); the picture steps 29 to 30 of disabled-features open the project and are not repeated here",
     "the density method and the density percent are not set: the page defaults are used, since the report gives no other value. Add their steps here if the failure needs them",
     "the result text beside Generate nails (nails.run-result-text) is collapsed while a run runs and shows the outcome when it ends (ShowRunText). ScenarioRunner's expect polls the text for at most 2 s after it finds the control, so the 60 s wait is six wait steps of 10 s (the wait step is clamped to 10 s) before the expect",
+    "a run that places nails replaces the nails of the layout Circle 200, which the result of the basic fixture was computed from: the dependents dialog (Session/DependentsDialog.cs) asks first, and the run text shows only once the dialog is answered, so the scenario confirms it with dependents.confirm-button (timeout 60 s, the run ends first)",
     "the message is ProjectSession.CodeText(-4): 'The operation failed (error -4).' The run gives no other reason for an internal error. nails.run-result-text has no accessible name of its own, so its text is the name the runner reads",
     "the project is not saved and the capture file is not checked here: the scenario only reproduces the failure and reads the message"
   ],
@@ -94,6 +95,10 @@
     },
     {
       "wait": 10000
+    },
+    {
+      "invoke": "dependents.confirm-button",
+      "timeout_ms": 60000
     },
     {
       "expect": "nails.run-result-text",
