@@ -5,6 +5,7 @@ Usage: python tools/check_std.py [--build-dir DIR] [--keep] [-v] [--jobs N]
 
 --jobs N runs the independent compiles of a step (one per source file) N at a time, in a thread
 pool; the results are reported in source order. Default: the CPU count. --jobs 1 runs them one by one.
+The compilers' temporary files go to a tmp folder of the build directory (TMPDIR), not to /tmp.
 
 For every GCC and Clang found on the host (g++, clang++, clang++-NN), it:
   1. compiles every core/src/**/*.cpp (the format code included) and the Clipper2 port with -std=c++11 -pedantic-errors -Wall -Wextra -Werror;
@@ -282,20 +283,24 @@ def compile_triangle(family, cxx, cc, work, res):
     return [str(obj)]
 
 
-def compile_library_objects(cxx, objdir, jobs):
-    """Step 3: compiles every source of SOURCES to its own object in objdir, up to jobs at a time, with the
-    flags of the shared library. Returns (objects, None), or (None, (rc, out)) for the first source, in source
-    order, that does not compile: its output names the file, as the one-command build did."""
+def compile_objects(cxx, objdir, sources, flags, jobs):
+    """Compiles each of sources to its own object in objdir, with flags, up to jobs at a time. Returns
+    (objects, None), or (None, (rc, out)) for the first source, in source order, that does not compile: its
+    output names the file, as the one-command build did."""
     objdir.mkdir(parents=True, exist_ok=True)
-    targets = [objdir / ("%03d_%s.o" % (index, Path(src).stem)) for index, src in enumerate(SOURCES)]
-    cmds = [[cxx] + STRICT + LIBRARY_FLAGS + INCLUDES + ["-c", "-o", obj, src]
-            for src, obj in zip(SOURCES, targets)]
+    targets = [objdir / ("%03d_%s.o" % (index, Path(src).stem)) for index, src in enumerate(sources)]
+    cmds = [[cxx] + flags + ["-c", "-o", obj, src] for src, obj in zip(sources, targets)]
     objects = []
     for obj, (rc, out) in zip(targets, run_commands(cmds, jobs)):
         if rc != 0:
             return None, (rc, out)
         objects.append(str(obj))
     return objects, None
+
+
+def compile_library_objects(cxx, objdir, jobs):
+    """Step 3: the sources of SOURCES with the flags of the shared library (see compile_objects)."""
+    return compile_objects(cxx, objdir, SOURCES, STRICT + LIBRARY_FLAGS + INCLUDES, jobs)
 
 
 def check_compiler(family, cxx, cc, work, res, verbose, jobs):
@@ -423,7 +428,14 @@ def check_compiler(family, cxx, cc, work, res, verbose, jobs):
 
     # --- 4. no exception escapes the C boundary ---------------------------------------------
     exe = work / ("boundary_check" + EXE)
-    rc, out = sh([cxx] + STRICT + INCLUDES + ["-o", exe, BOUNDARY] + SOURCES + zlib_objects + triangle_objects)
+    # The test and the sources are compiled one by one, up to jobs at a time, then linked: one driver call
+    # over all of them would compile them one after another.
+    objects, failure = compile_objects(cxx, work / "boundary_objects", [str(BOUNDARY)] + SOURCES,
+                                       STRICT + INCLUDES, jobs)
+    if failure is not None:
+        rc, out = failure
+    else:
+        rc, out = sh([cxx] + STRICT + ["-o", exe] + objects + zlib_objects + triangle_objects)
     if rc != 0:
         res.fail(tag, "boundary_check does not build", out)
     else:
@@ -468,6 +480,11 @@ def main():
             print("note: %s not found on PATH, skipped" % ("g++" if fam == "gcc" else "clang++"))
 
     base = Path(args.build_dir) if args.build_dir else Path(tempfile.mkdtemp(prefix="loomora_std_"))
+    # gcc and clang write their temporary files (the .s of each compile) to TMPDIR: keep them in the build
+    # directory, and set it before any child process starts (they inherit the environment).
+    tmp = base / "tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    os.environ["TMPDIR"] = str(tmp.resolve())
     res = Result()
     print("\nui: the C API is the only way into the backend")
     check_ui_uses_c_api_only(res)
