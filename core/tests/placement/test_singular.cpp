@@ -788,6 +788,21 @@ TEST_CASE("singular: two runs with the same inputs give identical nails (SC-005)
     }
 }
 
+TEST_CASE("singular: a disc cut by the picture border is filled along the border too (FR-007a, FR-002b)",
+          "[placement][singular]") {
+    // The disc is centred on the top edge: its outline is an open chain ending on the border. The fill closes it along
+    // the border, so the 40 nails spread over the loop include nails on the top edge.
+    const Shape shape = disc(0.0, kFrameMm / 2.0, 8.0);
+    const Raster raster = raster_of(shape, kSolidSide, 0, 255);
+    const Result result = run(singular_params(40, placement::kSolidShapes, 0.5), geometry_of(raster, kLayoutMm));
+    REQUIRE(result.nails.size() == 40u);
+    const double half_pixel = kFrameMm / kSolidSide / 2.0;
+    bool on_top_edge = false;
+    for (std::size_t i = 0; i < result.nails.size(); ++i)
+        on_top_edge = on_top_edge || std::fabs(to_mm(result.nails[i].y_um) - kFrameMm / 2.0) <= half_pixel;
+    CHECK(on_top_edge);
+}
+
 TEST_CASE("singular: the threshold of a Solid shape is ignored (FR-011)", "[placement][singular]") {
     const Raster raster = raster_of(star(), kSolidSide, 0, 255);
     Params with_threshold = singular_params(5, placement::kSolidShapes);
