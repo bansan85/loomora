@@ -48,6 +48,12 @@ bool inside_square(const PointUm &p, std::int64_t half_um) {
     return p.x >= -half_um && p.x <= half_um && p.y >= -half_um && p.y <= half_um;
 }
 
+// True when the point lies strictly inside the square, so a node on its contour is not inside: the nodes of an exclusion
+// contour are kept on that contour (spec 008, FR-012; delaunay_refine.cpp).
+bool strictly_inside_square(const PointUm &p, std::int64_t half_um) {
+    return p.x > -half_um && p.x < half_um && p.y > -half_um && p.y < half_um;
+}
+
 } // namespace
 
 TEST_CASE("the refinement keeps the nails inside the outline at the spacing", "[delaunay][placement]") {
@@ -83,7 +89,7 @@ TEST_CASE("the refinement keeps the nails out of an exclusion zone", "[delaunay]
     const DelaunayResult r = placement::delaunay_refine(in, prng);
     REQUIRE(r.nails.size() > 20u);
     for (std::size_t i = 0; i < r.nails.size(); ++i)
-        REQUIRE_FALSE(inside_square(r.nails[i], 20000));
+        REQUIRE_FALSE(strictly_inside_square(r.nails[i], 20000));
 }
 
 TEST_CASE("the same seed gives the same nails", "[delaunay][placement]") {
