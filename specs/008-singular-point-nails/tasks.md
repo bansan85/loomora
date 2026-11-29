@@ -161,10 +161,24 @@ Owner decision (2026-11-29): a shape cut by the picture border is filled; the pi
 
 Run once every iteration is finished, as the owner ordered. Nothing here is run before that.
 
-- [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` (quickstart.md §3)
-- [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement)
+- [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` (quickstart.md §3). **Not passed.** Run 1 (master 16e8940): WinUI build failed, ctest 10 cases, UI 19 failing. Run 2 (da148e6): ctest 1 case, UI 9 failing. Run 3 (1c18287): ctest 4/4 passed; UI 23 passed, 1 skipped, 8 scenarios failing: roundtrip-matrix (layout list empty, step 251), compute-path and disabled-features (fixture `tests/ui/fixtures/path-reference.loomora` never committed), dependents (no dialog, steps 124 to 126), nails-density-5000 (steps 24 and 25), nails-refused-values (step 51), nails-report-texts (step 19 on), open-invalid (`num.not_finite` message instead of `schema.`). Not confirmed as pre-existing: a run at caa076b (the commit before spec 008) would settle it.
+- [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement). **Not run.** No harness times a single run on a reference picture (`core/tests/bench_placement.cpp` times the seven methods on a synthetic picture). The WinUI check (§5) is by hand on the page.
 
-**Checkpoint**: T053 and T054 are ticked with their results, or the failing output is reported.
+**Checkpoint**: T053 and T054 are not passed; the failures and their state are recorded above.
+
+---
+
+## Iteration 6 - Fixes after the first final check (sub-agents F and F2: `008-fix-validation`, `008-fix-validation-2`)
+
+- [X] T-F1 Rename the private constant of ImageEditPipeline.cs to `ComputeEntry`: the WinUI build error CS1061 (a7f93c4)
+- [X] T-F2 Restore the top-first tie-break (larger `y_um` first, then smaller `x_um`) in core/src/placement/singular.cpp, and the test expectation (c3e4268, 253e2eb)
+- [X] T-F3 Spread the outline fill between the nails, in core/src/placement/placement.cpp (c46b8b1); compiled, not run
+- [X] T-F4 Update the test expectations to the spec: outline kept in the layout zone (6b6b4bc), contour nodes accepted (b7d2afe), `no_singular` for a uniform picture (64cae5c), interior nails outside an exclusion accepted (4299057), no `targets` member (5e87dad)
+- [X] T-F5 Accept the exclusion contour nodes in the refinement test (c6c6bc4)
+- [X] T-F6 Add the picture type to the basic fixture of the UI scenarios (d12c4ab, tools/gen_ui_scenarios.py)
+- [X] T055 (iteration 6) Merge `008-fix-validation` (da148e6) and `008-fix-validation-2` (1c18287) into master with `--no-ff`; remove their worktrees and branches
+
+**Checkpoint**: the fixes are in master; the failures listed under T053 remain open.
 
 ---
 
