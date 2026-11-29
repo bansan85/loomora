@@ -138,6 +138,12 @@ std::vector<SingularPoint> photograph_singular_candidates(const Raster &raster, 
 // The outline of a closed loop in millimetres, for the fill of FR-007a (place_on_contour of outline.hpp).
 std::vector<Point> outline_polygon(const Outline &outline, const RasterFrame &frame);
 
+// The loops of the outline fill (FR-007a, FR-002b): a closed outline as it is, and an open chain whose two ends lie on
+// the picture border closed along the border (the shorter walk, the clockwise one on a tie). The chains that do not
+// end on the border are left out. The singular points keep the traced outlines.
+std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, std::uint32_t width,
+                                          std::uint32_t height);
+
 // The selection (research R4, FR-006, FR-007): the candidates sorted by strength, largest first, ties by reading order
 // (the top row first, then the left column, as in the picture),
 // and each kept when its squared distance to every kept point is at least the squared minimum distance, until count
