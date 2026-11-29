@@ -55,7 +55,7 @@
     {"go": "shell.nav-compute-nails"},
     {"set": "computenails.composition-combo", "value": "Test"},
     {"expect": "computenails.composition-combo", "value": "Test"},
-    {"expect": "computenails.composition-summary", "contains": "50 mm, layout Circle 200"},
+    {"expect": "computenails.composition-summary", "contains": "Rectangle 500 mm, layout Circle 200"},
     {"set": "nails.placement-density-radio", "value": true},
     {"expect": "nails.placement-density-radio", "value": true},
     {"set": "nails.density-method-combo", "value": "Poisson disk sampling"},
@@ -147,7 +147,7 @@
 
     {"go": "shell.nav-compute-nails"},
     {"expect": "computenails.composition-combo", "value": "Test"},
-    {"expect": "computenails.composition-summary", "contains": "50 mm, layout Circle 200"},
+    {"expect": "computenails.composition-summary", "contains": "Rectangle 500 mm, layout Circle 200"},
     {"expect": "nails.placement-edges-radio", "value": true},
     {"expect": "nails.edge-detector-combo", "value": "Sobel"},
     {"expect": "nails.low-threshold-number", "value": 40},
