@@ -2,7 +2,7 @@
 //   <dir>/path-reference.loomora        250 nails (the reference layout, SC-001 and SC-003), composition "Test"
 //   <dir>/path-reference-small.loomora  24 nails (the small variant)
 // Both are built by reference_project.hpp through the public C API and checked by tools/check_loomora.py.
-// Not registered in CMake: built by hand against the loomora static library (see the report of T045).
+// Registered in core/tests/CMakeLists.txt (host builds only); tools/run_ui_tests.py runs it for the compute-path scenario.
 //
 // Usage: loomora_path_fixture <output-directory>
 // Exit status: 0 both files written, 1 a file could not be built or saved, 2 usage error.

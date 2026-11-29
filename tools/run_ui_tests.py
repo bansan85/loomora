@@ -38,7 +38,8 @@ field (a FAIL line with LOSSY-DOUBLE-ERROR). Without the
 test-double executable the scenario is a SKIP line with the reason, never a pass. The list of fields is the one
 place to extend when a field is added to the matrix scenarios.
 When a scenario lists a fixture (`files`) that the fixtures folder lacks, python tools/gen_ui_scenarios.py
---fixtures <folder> --refgen <loomora_refgen of the build> writes them first (not committed).
+--fixtures <folder> --refgen <loomora_refgen of the build> --path-fixture <loomora_path_fixture of the build> writes
+them first (not committed).
 The work directory is emptied first (each run starts from nothing), and so is the private
 application data folder the program keeps next to it (<log-dir>/<name>/work-appdata).
 A scenario that could not be run properly adds a line of its own: a FAIL line when the program
@@ -120,10 +121,15 @@ def fixtures_of(path):
             if isinstance(item, (str, dict))]
 
 
+def find_host_program(name):
+    """The host program `name` (loomora_refgen, loomora_path_fixture) of a build of this repository, or None."""
+    found = glob.glob(os.path.join(REPOSITORY, "build", "**", name + ".exe"), recursive=True)
+    return sorted(found, key=os.path.getmtime)[-1] if found else None
+
+
 def find_refgen():
     """The host program loomora_refgen of a build of this repository, or None."""
-    found = glob.glob(os.path.join(REPOSITORY, "build", "**", "loomora_refgen.exe"), recursive=True)
-    return sorted(found, key=os.path.getmtime)[-1] if found else None
+    return find_host_program("loomora_refgen")
 
 
 def ensure_fixtures(scenarios, fixtures):
@@ -139,6 +145,9 @@ def ensure_fixtures(scenarios, fixtures):
     refgen = find_refgen()
     if refgen:
         command += ["--refgen", refgen]
+    path_fixture = find_host_program("loomora_path_fixture")
+    if path_fixture:
+        command += ["--path-fixture", path_fixture]
     done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if done.returncode != 0:
         return "gen_ui_scenarios.py --fixtures failed (status %d): %s" % (
