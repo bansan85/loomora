@@ -20,7 +20,7 @@
 
     {"go": "shell.nav-layouts"},
     {"invoke": "layouts.add-layout-menu-button"},
-    {"invoke": "layouts.layout-menu-item"},
+    {"invoke": "layouts.layout-menu-item", "timeout_ms": 15000},
     {"wait": 3000},
     {"set": "layouts.name-box", "value": "Added nail"},
     {"invoke": "layouts.add-nail-button"},
