@@ -6,7 +6,7 @@
 // call only with the steady clock. The picture is 1,000 by 1,000 pixels of 8-bit luminance, on a 300 mm square
 // support; the placement asks for 200 nails, a minimum distance of 2 mm, the singular-point method (edge):
 //   solid_shapes: white background (255) with a black five-point star in the middle;
-//   photograph:   grey background (128) with a disc of radius 350 pixels in the middle, its value going from
+//   photograph:   dark background (40) with a disc of radius 350 pixels in the middle, its value going from
 //                 220 at the left edge of the picture to 240 at the right edge (a gradient inside the disc);
 //                 black_white_threshold is 128.
 // Each picture is run 5 times: one line per run, then the median of the 5 times per picture.
@@ -84,11 +84,12 @@ Gray make_solid_shapes() {
     return gray;
 }
 
-// The Photograph picture: a grey background of 128 with a bright disc in the middle, graded from 220 to 240.
+// The Photograph picture: a dark background of 40 with a bright disc in the middle, graded from 220 to 240.
+// The black and white threshold (128) separates the two, so the fill outline exists (the disc boundary).
 Gray make_photograph() {
     const double radius = 350.0;
     const double centre = kSide / 2.0;
-    Gray gray(static_cast<std::size_t>(kSide) * kSide, 128);
+    Gray gray(static_cast<std::size_t>(kSide) * kSide, 40);
     for (std::uint32_t y = 0; y < kSide; ++y) {
         for (std::uint32_t x = 0; x < kSide; ++x) {
             const double dx = x + 0.5 - centre;
