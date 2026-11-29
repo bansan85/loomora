@@ -136,7 +136,7 @@ BASIC_PICTURE_TYPE = "photograph"
 BASIC_PICTURE_TEXT = "Photograph"
 
 # The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
-# --path-fixture (built by hand, not in CMake: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
+# --path-fixture (built by CMake on the host: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
 # that a scenario that lists it passes --check.
 PATH_FIXTURES = ("path-reference.loomora",)
 
@@ -1237,6 +1237,8 @@ def expected_code(meta):
     contract does not name the sub-code (corpus.json `contract_code` is false), as tools/check_cli_validate.py reads it."""
     if meta.get("contract_code"):
         return meta["code"]
+    if meta["code"] == "schema.number":  # the library reports a non-finite number as num.not_finite (check_cli_validate.py)
+        return "num.not_finite"
     return (meta.get("family") or meta["code"].split(".")[0]) + "."
 
 
