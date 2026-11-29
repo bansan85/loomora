@@ -236,9 +236,8 @@ TEST_CASE("outline placement: the layout, its nails and the parameters survive a
     REQUIRE(nails["frame"].GetUint() == frame);
     REQUIRE(nails["layout"].GetUint() == layout);
     REQUIRE(std::string(nails["placement"].GetString()) == "outline");
-    REQUIRE(nails["targets"]["outer"].GetBool());
-    REQUIRE_FALSE(nails["targets"]["exclusions"].GetBool());
-    REQUIRE_FALSE(nails["targets"]["interior"].GetBool());
+    // The target zones are not stored (ADR 0036, FR-013): the zones come from the placement, so there is no targets member.
+    REQUIRE_FALSE(nails.HasMember("targets"));
     REQUIRE(nails["count"].GetUint() == kCount);
     REQUIRE(std::string(nails["seed"].GetString()) == kSeed);
     REQUIRE(std::string(nails["computed_name"].GetString()) == kLayoutName);

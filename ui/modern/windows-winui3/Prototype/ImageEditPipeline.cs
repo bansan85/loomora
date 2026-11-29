@@ -40,7 +40,7 @@ internal static class ImageEditPipeline
     // The longest side of the picture of a placement run (loomora_placement_input.gray: at most 4096 pixels a side).
     private const int PlacementMaxSide = 4096;
 
-    private const string JobsEntry = "compute.json";
+    private const string ComputeEntry = "compute.json";
     private const string EmptyJobs = "{\"version\":1}";
     private const string Unchanged = "The project is unchanged.";
 
@@ -287,7 +287,7 @@ internal static class ImageEditPipeline
     // an empty one.
     private static string JobsText(ProjectSession session)
     {
-        byte[]? bytes = session.ReadEntry(JobsEntry);
+        byte[]? bytes = session.ReadEntry(ComputeEntry);
         return bytes == null ? EmptyJobs : Encoding.UTF8.GetString(bytes);
     }
 
