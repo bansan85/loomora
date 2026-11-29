@@ -66,6 +66,7 @@
     {"expect": "nails.high-threshold-number", "value": 120},
     {"invoke": "nails.generate-nails-button", "timeout_ms": 10000},
     {"wait": 3000},
+    {"invoke": "dependents.confirm-button", "timeout_ms": 60000},
     {"expect": "nails.run-result-text", "contains": "nails created", "timeout_ms": 60000}
   ]
 }
