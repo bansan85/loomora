@@ -521,6 +521,88 @@ std::vector<Point> outline_polygon(const Outline &outline, const RasterFrame &fr
     return polygon;
 }
 
+namespace {
+
+// The perimeter position of a corner on the picture border: 0 at the top-left corner, width at the top-right corner,
+// width + height at the bottom-right corner, 2 * width + height at the bottom-left corner, clockwise as seen on the
+// picture (y downwards).
+std::int64_t border_position(const PixelPoint &p, std::int64_t width, std::int64_t height) {
+    if (p.y == 0)
+        return p.x;
+    if (p.x == width)
+        return width + p.y;
+    if (p.y == height)
+        return 2 * width + height - p.x;
+    return 2 * width + 2 * height - p.y;
+}
+
+// The corner of the picture border at a perimeter position, from 0 to 2 * (width + height) - 1.
+PixelPoint border_corner(std::int64_t position, std::int64_t width, std::int64_t height) {
+    PixelPoint p;
+    if (position <= width) {
+        p.x = static_cast<std::int32_t>(position);
+        p.y = 0;
+    } else if (position <= width + height) {
+        p.x = static_cast<std::int32_t>(width);
+        p.y = static_cast<std::int32_t>(position - width);
+    } else if (position <= 2 * width + height) {
+        p.x = static_cast<std::int32_t>(2 * width + height - position);
+        p.y = static_cast<std::int32_t>(height);
+    } else {
+        p.x = 0;
+        p.y = static_cast<std::int32_t>(2 * width + 2 * height - position);
+    }
+    return p;
+}
+
+bool on_border(const PixelPoint &p, std::int64_t width, std::int64_t height) {
+    return p.x == 0 || p.x == width || p.y == 0 || p.y == height;
+}
+
+// The closed loop of an open chain: the chain, then the walk along the picture border from its last corner back to
+// its first corner. The walk is the shorter of the two (by its length in pixels); when both are equal, the clockwise
+// one. The corners strictly inside the walk are added; the first corner closes the loop.
+Outline close_on_border(const Outline &chain, std::int64_t width, std::int64_t height) {
+    const std::int64_t perimeter = 2 * (width + height);
+    const std::int64_t last = border_position(chain.points.back(), width, height);
+    const std::int64_t first = border_position(chain.points.front(), width, height);
+    const std::int64_t clockwise = (first - last + perimeter) % perimeter;
+    const std::int64_t counter = perimeter - clockwise;
+    const bool use_clockwise = clockwise <= counter;
+    const std::int64_t length = use_clockwise ? clockwise : counter;
+    const std::int64_t direction = use_clockwise ? 1 : -1;
+    Outline loop;
+    loop.points = chain.points;
+    loop.closed = true;
+    for (std::int64_t k = 1; k < length; ++k)
+        loop.points.push_back(border_corner((last + direction * k + perimeter) % perimeter, width, height));
+    return loop;
+}
+
+} // namespace
+
+// The loops of the outline fill (FR-007a, FR-002b): a closed outline is kept as it is, and an open chain whose two ends
+// lie on the picture border is closed along the border (close_on_border). The chains that do not end on the border are
+// left out. The singular points keep the outlines as they are: the border corners never become singular points.
+std::vector<Outline> closed_fill_outlines(const std::vector<Outline> &outlines, std::uint32_t width,
+                                          std::uint32_t height) {
+    const std::int64_t w = static_cast<std::int64_t>(width);
+    const std::int64_t h = static_cast<std::int64_t>(height);
+    std::vector<Outline> loops;
+    for (std::size_t i = 0; i < outlines.size(); ++i) {
+        const Outline &outline = outlines[i];
+        if (outline.closed) {
+            loops.push_back(outline);
+            continue;
+        }
+        if (outline.points.size() < 2 || !on_border(outline.points.front(), w, h) ||
+            !on_border(outline.points.back(), w, h))
+            continue;
+        loops.push_back(close_on_border(outline, w, h));
+    }
+    return loops;
+}
+
 std::vector<SingularPoint> select_singular(std::vector<SingularPoint> candidates, std::int64_t min_distance_um,
                                            std::uint32_t count) {
     std::sort(candidates.begin(), candidates.end(), ranks_before);
