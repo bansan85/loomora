@@ -260,7 +260,7 @@
     {"go": "shell.nav-project"},
     {"pick": "corpus/invalid-schema.number.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
-    {"expect": "project.errors-list", "contains": "schema.", "timeout_ms": 10000},
+    {"expect": "project.errors-list", "contains": "num.not_finite", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Reference"},
     {"expect_file": "corpus/invalid-schema.number.loomora", "check": "same-bytes"},
     {"invoke": "project.close-report-button"},
