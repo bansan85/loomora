@@ -16,7 +16,9 @@
 | 2 Implementation | A core | T004–T011, T012–T032, T033–T042, T044, T013a, T013b, T017a–T017d, T038b (47) | Sonnet | `008-core`, `../loomora-008-core` |
 | 2 Implementation | B UI and tools | T043 (generators), T045–T048, T045a, T045b, T051 (8) | Sonnet | `008-ui`, `../loomora-008-ui` |
 | 2 Implementation | C docs submodule | T049, T050 (2) | Haiku | docs branch `008-singular-point-nails`, `../loomora-docs-008` |
-| 3 Regeneration and checks | I | merges into master, T043 regeneration, T053 and T054 if ordered | Haiku | `008-singular-point-nails` |
+| 3 Regeneration and checks | I | merges into master, T043 regeneration | Haiku | `008-singular-point-nails` |
+| 4 Open chains along the border | O | T-I4, T-I4a to T-I4c (4) | Haiku | `008-open-chain`, `../loomora-008-open-chain` |
+| 5 Final checks (after all iterations) | none (Claude runs them) | T053, T054 | Claude | `c:\r\loomora` |
 | End of each iteration | M | T055 | Haiku | `master` |
 
 Claude reports to the owner at the end of each iteration. Model choice: memory rule (Haiku, unless coding is the priority and the context is over 250k tokens, then Sonnet); confirmed at each launch.
@@ -132,16 +134,37 @@ Paths below are relative to the docs repository root.
 
 ---
 
-## Iteration 3 - Regeneration and checks (after iteration 2 merged; T053/T054 only when ordered)
+## Iteration 3 - Regeneration and checks (after iteration 2 merged)
 
 - [X] T-I1 Merge the iteration 2 branches into master at the end of the iteration (no gate)
 - [X] T-I2 (added in iteration 3) Remove `targets` from the placement run JSON of LayoutsPage.xaml.cs; move the threshold P/Invoke to Native.cs (branch 008-ui-clean, e6d69f8 and f001a9b)
 - [X] T-I3 (added in iteration 3) Add the `jobs-edge-no-threshold` matrix variant (edge object without threshold, Otsu default) and regenerate the field matrix (branch 008-regen, c6b8c18 and 768151e)
 - [X] T043 (remainder) If `tools/gen_field_matrix.py` needs the built core, build it under `~/loomora-build/` and regenerate core/tests/format/field_matrix.json; otherwise regenerate it with the generator alone
-- [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` when the owner orders it (quickstart.md §3) **REFUSED**: not ordered by the owner (tests are run only on an explicit order).
-- [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement) **REFUSED**: not ordered by the owner (run only on an explicit order).
+**Checkpoint**: the iteration 3 merges are in master and the field matrix is regenerated.
 
-**Checkpoint**: the feature branch holds the whole change, and the checks the owner ordered have run.
+---
+
+## Iteration 4 - Open chains closed along the picture border (sub-agent O, branch `008-open-chain`)
+
+Owner decision (2026-11-29): a shape cut by the picture border is filled; the picture border continues the shape. Open outline chains are closed along the border before the fill. Fill only: no new singular points.
+
+- [X] T-I4 Close the open outline chains whose two ends lie on the picture border, along the shorter border walk (clockwise on a tie), in core/src/placement/singular.cpp (commit 14eb49c)
+- [X] T-I4a Fill the closed chains with the FR-007a fill: `closed_fill_outlines` declared in core/src/placement/singular.hpp and used by `place_singular` in core/src/placement/placement.cpp, which no longer keeps only the closed outlines (commit 473972f)
+- [X] T-I4b Write the test of a disc cut by the picture border (40 nails, at least one on the border) in core/tests/placement/test_singular.cpp (commit e6d699e); compiled, not run
+- [X] T-I4c Clarify in specs/008-singular-point-nails/spec.md that a shape cut by the picture border is filled (commit 974774e)
+
+**Checkpoint**: `loomora` and `loomora_tests` compile (rc=0). No test run: the owner ordered the checks for the last iteration (iteration 5).
+
+---
+
+## Iteration 5 - Final checks (after all iterations; owner's order, 2026-11-29)
+
+Run once every iteration is finished, as the owner ordered. Nothing here is run before that.
+
+- [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` (quickstart.md §3)
+- [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement)
+
+**Checkpoint**: T053 and T054 are ticked with their results, or the failing output is reported.
 
 ---
 
@@ -153,13 +176,13 @@ Paths below are relative to the docs repository root.
 
 ## Dependencies & Execution Order
 
-- Iterations run one after another: 1, then 2, then 3.
+- Iterations run one after another: 1, then 2, then 3, then 4, then 5 (final checks).
 - Inside iteration 2, sub-agents A, B and C run in parallel: they touch disjoint files and separate branches.
 - A is one sub-agent: its tasks share `placement.cpp` and `params.cpp` (see its header).
 - Iteration 3 needs A and B merged (for T043 regeneration) and the docs branch merged.
 
 ## Notes
 
-- Lot counts: iteration 1 = 3 tasks; iteration 2 = 47 (A) + 8 (B) + 2 (C) = 57; iteration 3 = T053, T054 and the T043 remainder; end of each iteration = 1 (T055).
+- Lot counts: iteration 1 = 3 tasks; iteration 2 = 47 (A) + 8 (B) + 2 (C) = 57; iteration 3 = T-I1 to T-I3 and the T043 remainder (5); iteration 4 = 4 (T-I4, T-I4a to T-I4c); iteration 5 = T053, T054 (2); end of each iteration = 1 (T055).
 - New task IDs since the first version: T013a, T013b, T017a to T017d, T038b, T045a, T045b; T055 is the master merge the constitution requires.
 - The tests of A are written first and not run: their failure before the code is not observed.
