@@ -498,9 +498,11 @@ public sealed partial class LayoutsPage : Page
         ShapeSpec? spec = zoneJson == null ? null : SupportStore.ShapeFromParamsJson(zoneJson, out polyline);
         if (spec == null && CurrentFrame() is FrameInfo frame && !frame.Is3D)
         {
-            // The default zone of a nail layout is a circle inside its support, whatever the shape of the support.
+            // The default zone of a new nail layout is a circle inside its support, whatever the shape of the support. A layout
+            // of the project that stores no zone keeps the shape of its support: its nails may lie anywhere on the support,
+            // and a circle would refuse them when the layout is saved (nails.outside_zone).
             SupportItem? support = SupportStore.Read(Session).FirstOrDefault(item => item.Id == frame.Id);
-            double side = support?.Spec is { } outline ? Math.Min(outline.WidthMm, outline.HeightMm) : 0;
+            double side = _editing == null && support?.Spec is { } outline ? Math.Min(outline.WidthMm, outline.HeightMm) : 0;
             if (side > 0)
             {
                 spec = new ShapeSpec("Circle", side, side, new ShapeDetails());
@@ -544,10 +546,15 @@ public sealed partial class LayoutsPage : Page
         await _loading;
         if (_nails == null || Session.IsReadOnly)
             return;
-        FrameInfo? frame = CurrentFrame();
-        bool onOutline = frame != null && frame.Outline.Length >= 2;
+        // The new nail starts on the outline of the zone of the layout (its first point, the zone being what the layout
+        // saves and what the placements keep to), else of its support: a nail outside the zone is refused at the save, and
+        // a corner of the support is outside a round zone.
+        double[]? outline = SupportStore.Resolve(NailShapePanel.Spec, _zonePolyline, out _);
+        if (outline == null || outline.Length < 2)
+            outline = CurrentFrame() is { } frame && frame.Outline.Length >= 2 ? frame.Outline : null;
+        bool onOutline = outline != null;
         double diameter = double.IsNaN(NailDiameterBox.Value) ? LayoutStore.DefaultNailDiameterMm : NailDiameterBox.Value;
-        _nails.Add(_nails.NextId(), onOutline ? frame!.Outline[0] : 0, onOutline ? frame!.Outline[1] : 0, diameter,
+        _nails.Add(_nails.NextId(), onOutline ? outline![0] : 0, onOutline ? outline![1] : 0, diameter,
                    onOutline ? 1u : 3u); // 1 boundary, 3 interior (loomora_nail.kind)
         RebuildTable();
     }
