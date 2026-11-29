@@ -284,6 +284,16 @@ if(NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WEB AND NOT CMAKE_CROSSCOMP
                                                     CXX_EXTENSIONS OFF)
 endif()
 # --- end of loomora_use_demo ------------------------------------------------------------------------
+# --- loomora_path_fixture: writes path-reference.loomora (spec 006, T045), the fixture of the UI scenario
+# compute-path, which tools/gen_ui_scenarios.py --path-fixture runs. Host only ---------------------------
+if(NOT LOOMORA_TARGET_WIN2000 AND NOT LOOMORA_TARGET_WEB AND NOT CMAKE_CROSSCOMPILING)
+  add_executable(loomora_path_fixture path/fixtures/loomora_path_fixture.cpp)
+  target_link_libraries(loomora_path_fixture PRIVATE loomora)
+  loomora_test_fp(loomora_path_fixture)
+  set_target_properties(loomora_path_fixture PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
+                                                        CXX_EXTENSIONS OFF)
+endif()
+# --- end of loomora_path_fixture --------------------------------------------------------------------
 # --- reader corpus (spec 002, T035) ---------------------------------------------------------
 # format/test_project_reader.cpp opens the files of tools/gen_invalid_corpus.py (independent of
 # the C++ code). The corpus is generated into the build directory at build time and its path is
