@@ -355,19 +355,20 @@ TEST_CASE("singular: the strongest candidates are kept first", "[placement][sing
     CHECK(kept[2].strength == 1);
 }
 
-TEST_CASE("singular: ties are broken by y, then by x", "[placement][singular]") {
+TEST_CASE("singular: ties go to the top (larger y) first, then by x", "[placement][singular]") {
+    // The layout y grows upwards: the top of the picture has the larger y_um.
     const std::vector<SingularPoint> candidates = {candidate(5000, 2000, 7), candidate(0, 2000, 7),
                                                    candidate(9000, 1000, 7), candidate(0, 9000, 7)};
     const std::vector<SingularPoint> kept = placement::select_singular(candidates, 1, 4);
     REQUIRE(kept.size() == 4u);
-    CHECK(kept[0].x_um == 9000);
-    CHECK(kept[0].y_um == 1000);
+    CHECK(kept[0].x_um == 0);
+    CHECK(kept[0].y_um == 9000);
     CHECK(kept[1].x_um == 0);
     CHECK(kept[1].y_um == 2000);
     CHECK(kept[2].x_um == 5000);
     CHECK(kept[2].y_um == 2000);
-    CHECK(kept[3].x_um == 0);
-    CHECK(kept[3].y_um == 9000);
+    CHECK(kept[3].x_um == 9000);
+    CHECK(kept[3].y_um == 1000);
 }
 
 TEST_CASE("singular: the minimum distance is squared, at least is kept and less is dropped", "[placement][singular]") {
