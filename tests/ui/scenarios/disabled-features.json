@@ -18,7 +18,7 @@
     "Support 3D: the 3D choice supports.3d-planned-radio is in the support editor, reached by selecting the 2D row Square 50; selecting the 3D row shows the reason in shell.notice-bar (SupportsPage.xaml.cs, SupportList_SelectionChanged). supports.import-mesh-button is not checked: it sits in Shape3DPanel, which SupportsPage.xaml.cs keeps collapsed (line 200) and a 3D row opens no editor, so the runner cannot reach it; the page owner must decide how the mesh action of a 3D support is shown",
     "Persistence: the title is changed so that Save writes the file; restart, then Open on the same file (a restart does not reopen the last project); the values read back are the ones saved in the project; expect_file validate checks the saved file. The bytes of compute.json are compared by roundtrip-matrix (T096), not here; the Settings not-stored check of Voice and Language belongs to settings.json (T091)",
     "this scenario cannot pass until the Phase 8 pages are bound: T085 (Network), T086 (Compute nails), T087 (Compute path), T088 (Nail positioning, with the group shown disabled), T089 (Transfer), T090 (Settings list); the Settings Voice and Language controls are bound by T093; the Workshop Voice mode radio and the Supports 3D choice are still to be checked against their binding tasks",
-    "the unsaved prompt that the open of path-reference shows (step 138: Session/ProjectCommands.cs OpenFileAsync asks it before the picker) is answered with Discard: the project is dirty at that point (project.save-button is enabled, Session/ProjectCommands.cs SaveDisabledReason), and the scenario does not save it; the answer is armed before the open, as file-activation.json does, so the picker armed at step 137 is reached"
+    "no unsaved prompt is armed before the open of path-reference: the project is not dirty at that point (nothing the scenario does after the restart edits it), so Session/ProjectCommands.cs OpenFileAsync opens the file without asking; an answer step failed with no dialog"
   ],
   "files": [
     "refgen/multi.loomora",
@@ -169,7 +169,6 @@
     {"expect_file": "refgen/basic.loomora", "check": "validate"},
     {"go": "shell.nav-project"},
     {"pick": "path-reference.loomora"},
-    {"answer": "Discard"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"go": "shell.nav-compute"},
     {"expect_enabled": "compute.start-computation-button"}
