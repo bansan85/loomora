@@ -38,8 +38,9 @@ using loomora::placement::gaussian_horizontal_sums;
 using loomora::placement::kEdge;
 using loomora::placement::kKindBoundary;
 using loomora::placement::kKindExclusionBoundary;
+using loomora::placement::kKindInterior;
 using loomora::placement::kMinDistance;
-using loomora::placement::kNoEdge;
+using loomora::placement::kNoSingular;
 using loomora::placement::kNone;
 using loomora::placement::kSobel;
 using loomora::placement::kSolidShapes;
@@ -322,14 +323,14 @@ TEST_CASE("the outline weight and the quantile positions give the reference valu
     }
 }
 
-TEST_CASE("a picture without edge gives reason no_edge and no nail", "[placement][edges]") {
+TEST_CASE("a picture without edge gives reason no_singular and no nail", "[placement][edges]") {
     const std::uint32_t side = 16;
     const Raster raster = raster_of(side, side, std::vector<std::uint8_t>(side * side, 77));
     const Geometry geometry = frame_of(8.0, std::vector<std::vector<Point> >(), raster);
     REQUIRE(method_of(kEdge) != NULL);
     const Result result = place(edge_params(40, 2.0, 1.0, false), geometry, NULL, NULL);
     REQUIRE_FALSE(result.cancelled);
-    REQUIRE(result.report.reason == kNoEdge);
+    REQUIRE(result.report.reason == kNoSingular);
     REQUIRE(result.report.placed == 0);
     REQUIRE(result.nails.empty());
 }
