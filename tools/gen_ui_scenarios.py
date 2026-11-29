@@ -130,6 +130,10 @@ CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the proj
 # on the support 1 (Square 50), the layout 1 (Circle 200) and the picture 1 (Portrait) of the project.
 BASIC_COMPOSITION = "Test"
 REFGEN_BASIC = "refgen/basic.loomora"
+# The picture type of the Portrait, saved with the composition (images.1.adjustments.type, as the application saves it at
+# import): a photograph, which the Images page shows before the size (ImagesPage.Summary, TypeText).
+BASIC_PICTURE_TYPE = "photograph"
+BASIC_PICTURE_TEXT = "Photograph"
 
 # The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
 # --path-fixture (built by hand, not in CMake: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
@@ -977,8 +981,12 @@ def add_basic_composition(data):
     files = OrderedDict((info.filename, src.read(info.filename)) for info in src.infolist())
     if "compute.json" in files:
         raise Fail("%s already holds a compute.json" % REFGEN_BASIC)
+    # The picture type the application saves at import (images.1.adjustments.type, ImagesPage.SetAdjustments): the singular-
+    # point placement requires it (spec 008, FR-002; params.cpp).
     jobs = OrderedDict([("version", 1), ("next_composition_id", 2),
-                        ("compositions", OrderedDict([("1", composition(BASIC_COMPOSITION, 1, 1, 1, "rectangular"))]))])
+                        ("compositions", OrderedDict([("1", composition(BASIC_COMPOSITION, 1, 1, 1, "rectangular"))])),
+                        ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
+                            [("type", BASIC_PICTURE_TYPE)]))]))]))])
     compute = gfm.canon(jobs)
     man = json.loads(files["manifest.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
     man["entries"]["compute.json"] = OrderedDict([("size", len(compute)), ("sha256", gfm.sha256(compute))])
@@ -1190,7 +1198,10 @@ def gen_open_valid(cases):
     for name in names:
         path = "refgen/%s.loomora" % name
         files.append(path)
-        steps += expected_pages(path, REFGEN[name])
+        exp = REFGEN[name]
+        if name == "basic":  # the composed file (add_basic_composition) holds the picture type of its Portrait
+            exp = dict(exp, image_details=[BASIC_PICTURE_TEXT + ", " + d for d in exp["image_details"]])
+        steps += expected_pages(path, exp)
         count += 1
     for c in cases:
         if c.kind not in ("valid", "warning"):
