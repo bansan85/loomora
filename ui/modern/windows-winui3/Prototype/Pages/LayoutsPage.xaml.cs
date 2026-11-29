@@ -546,10 +546,15 @@ public sealed partial class LayoutsPage : Page
         await _loading;
         if (_nails == null || Session.IsReadOnly)
             return;
-        FrameInfo? frame = CurrentFrame();
-        bool onOutline = frame != null && frame.Outline.Length >= 2;
+        // The new nail starts on the outline of the zone of the layout (its first point, the zone being what the layout
+        // saves and what the placements keep to), else of its support: a nail outside the zone is refused at the save, and
+        // a corner of the support is outside a round zone.
+        double[]? outline = SupportStore.Resolve(NailShapePanel.Spec, _zonePolyline, out _);
+        if (outline == null || outline.Length < 2)
+            outline = CurrentFrame() is { } frame && frame.Outline.Length >= 2 ? frame.Outline : null;
+        bool onOutline = outline != null;
         double diameter = double.IsNaN(NailDiameterBox.Value) ? LayoutStore.DefaultNailDiameterMm : NailDiameterBox.Value;
-        _nails.Add(_nails.NextId(), onOutline ? frame!.Outline[0] : 0, onOutline ? frame!.Outline[1] : 0, diameter,
+        _nails.Add(_nails.NextId(), onOutline ? outline![0] : 0, onOutline ? outline![1] : 0, diameter,
                    onOutline ? 1u : 3u); // 1 boundary, 3 interior (loomora_nail.kind)
         RebuildTable();
     }
