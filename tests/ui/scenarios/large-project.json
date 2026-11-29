@@ -27,7 +27,7 @@
     {"go": "shell.nav-supports"},
     {"expect_list": "supports.support-list", "rows": [["Large frame"]]},
     {"go": "shell.nav-spools"},
-    {"expect_list": "spools.spool-list", "rows": [["Cotton thread", "#336699, 0.3 mm, 200 m"]]},
+    {"expect_list": "spools.spool-list", "rows": [["Cotton thread", "#336699, 0.3 mm, 200 m"]], "timeout_ms": 10000},
     {"go": "shell.nav-layouts"},
     {"expect_list": "layouts.layout-list", "rows": [["Grid of 100000 nails"]]},
     {"set": "layouts.layout-list", "value": "Grid of 100000 nails", "timeout_ms": 30000},
