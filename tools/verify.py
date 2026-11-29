@@ -446,7 +446,8 @@ def step_std(ctx):
     if IS_WINDOWS and shutil.which("g++") is None:
         return ctx.skip("std", "no g++ on this host (clang with the MSVC STL cannot do strict C++11); run quick in WSL")
     log = ctx.log("std")
-    rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "check_std.py", "--build-dir", ctx.build_dir / "check_std"])
+    rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "check_std.py", "--build-dir", ctx.build_dir / "check_std",
+                             "--jobs", str(ctx.jobs)])
     ctx.ok("std") if rc == 0 else ctx.fail("std", "check_std status %d" % rc, log)
 
 
