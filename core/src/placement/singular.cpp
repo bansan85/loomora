@@ -275,14 +275,14 @@ void collect_extrema(const Outline &outline, std::vector<Candidate> &extrema) {
     }
 }
 
-// The order of the selection: the strongest first, then among equal strengths the smaller y_um first, then the smaller
-// x_um (spec 008, FR-007: ties by position; research R4). The layout y grows upwards, so the smaller y_um is the lower
-// part of the picture.
+// The order of the selection: the strongest first, then the reading order of the picture (top row first, then
+// left column first), the raster order that the non-maximum suppression also uses for its ties (research R3, R4).
+// The layout y grows upwards, so the top row has the larger y_um.
 bool ranks_before(const SingularPoint &a, const SingularPoint &b) {
     if (a.strength != b.strength)
         return a.strength > b.strength;
     if (a.y_um != b.y_um)
-        return a.y_um < b.y_um;
+        return a.y_um > b.y_um;
     return a.x_um < b.x_um;
 }
 
