@@ -432,8 +432,6 @@ void check_crop(const Value &c, const std::string &path) {
 // The crop against its picture: width and height at least 16 px of the source picture. Only checked when the picture exists
 // (a composition that names no picture is kept, not checked). The crop may extend beyond the picture.
 void check_crop_in_picture(const Value &c, const std::string &path, const PictureSize &size) {
-    const double left = find(c, "left")->GetDouble();
-    const double top = find(c, "top")->GetDouble();
     const double width = find(c, "width")->GetDouble();
     const double height = find(c, "height")->GetDouble();
     if (width * static_cast<double>(size.width) < kMinCropPx - kEpsilon)
