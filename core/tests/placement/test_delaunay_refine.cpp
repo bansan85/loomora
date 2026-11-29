@@ -42,8 +42,10 @@ DelaunayInput square_input(double half_mm, double spacing_um) {
     return in;
 }
 
+// True when the point lies inside the square or on its contour: the nodes of the outline are kept on the contour (spec 008,
+// FR-012; delaunay_refine.cpp), at the rounding of one micrometre.
 bool inside_square(const PointUm &p, std::int64_t half_um) {
-    return p.x > -half_um && p.x < half_um && p.y > -half_um && p.y < half_um;
+    return p.x >= -half_um && p.x <= half_um && p.y >= -half_um && p.y <= half_um;
 }
 
 } // namespace
