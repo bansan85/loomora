@@ -421,10 +421,14 @@ TEST_CASE("no nail lies inside an exclusion zone for the edge placement (SC-002)
         INFO("nail " << i);
         if (nail.kind == kBoundary) {
             REQUIRE_FALSE(point_in_polygon(x, y, exclusions[0]));
-        } else {
-            REQUIRE(nail.kind == kExclusion);
+        } else if (nail.kind == kExclusion) {
+            // A nail on the contour of the zone (kKindExclusionBoundary, spec 008, T029): not strictly inside it.
             REQUIRE(boundary_distance(x, y, exclusions[0]) <= 0.0011);
             ++on_exclusion;
+        } else {
+            // An interior nail (kKindInterior, allowed by FR-012 for this placement): outside the zone.
+            REQUIRE(nail.kind == kKindInterior);
+            REQUIRE_FALSE(point_in_polygon(x, y, exclusions[0]));
         }
     }
     REQUIRE(on_exclusion > 0);
