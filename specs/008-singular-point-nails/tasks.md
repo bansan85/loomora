@@ -161,10 +161,25 @@ Owner decision (2026-11-29): a shape cut by the picture border is filled; the pi
 
 Run once every iteration is finished, as the owner ordered. Nothing here is run before that.
 
-- [ ] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` (quickstart.md §3). **Not passed.** Run 1 (master 16e8940): WinUI build failed, ctest 10 cases, UI 19 failing. Run 2 (da148e6): ctest 1 case, UI 9 failing. Run 3 (1c18287): ctest 4/4 passed; UI 23 passed, 1 skipped, 8 scenarios failing: roundtrip-matrix (layout list empty, step 251), compute-path and disabled-features (fixture `tests/ui/fixtures/path-reference.loomora` never committed), dependents (no dialog, steps 124 to 126), nails-density-5000 (steps 24 and 25), nails-refused-values (step 51), nails-report-texts (step 19 on), open-invalid (`num.not_finite` message instead of `schema.`). Not confirmed as pre-existing: a run at caa076b (the commit before spec 008) would settle it.
-- [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement). **Not run.** No harness times a single run on a reference picture (`core/tests/bench_placement.cpp` times the seven methods on a synthetic picture). The WinUI check (§5) is by hand on the page.
+- [X] T053 Run `python tools/verify.py --changed` in `c:\r\loomora` (quickstart.md §3). **Passed** on master `d69a53c` (run 9, 2026-11-30): build core and WinUI OK, ctest 4/4, 18 UI scenarios passed (32 checks, 0 failed), `std` passed in WSL (218.8 s, `tools/verify.py std`). Earlier runs (16e8940, da148e6, 1c18287, 0f46df8, the reruns before d69a53c) are recorded in the iteration 5 and 7 notes.
+- [ ] T054 Time one Solid shapes run and one Photograph run on a reference picture and write the results and the UI check in the verdict notes (quickstart.md §4 and §5); no evidence file (verdict note; no requirement). **Timing done** on master `d69a53c`, Release (clang), 1000 by 1000 px, 200 nails, minimum distance 2 mm, edge method (singular points), 5 runs each: Solid shapes median 9.80 ms, Photograph median 31.08 ms (benchmark `core/tests/bench_single_run.cpp`, target `loomora_bench_single_run`). **Open:** the WinUI check (§5) is by hand on the page, by the owner.
 
-**Checkpoint**: T053 and T054 are not passed; the failures and their state are recorded above.
+**Checkpoint**: T053 passed on master; T054 timing recorded, its WinUI check left to the owner.
+
+---
+
+## Iteration 7 - Fixes and records after the final checks (2026-11-29 and 2026-11-30)
+
+- [X] T-G1 Compile the strict C++11 check in parallel (`tools/check_std.py`, `tools/verify.py` step `std` passes `--jobs`; gcc temporary files under the build directory; guard `tools/test_check_std.py`): 7b61336 (043daba, 030df21). Measured 166 s with up to 8 concurrent `cc1plus`
+- [X] T-G2 Drop the unused crop locals `left` and `top` in `core/src/jobs/jobs.cpp` (warnings as errors): 0afdf32 (f73c71c)
+- [X] T-G3 Give slow UI steps a wait: compute-path workshop cards (9fb93b1), layouts-add-nail menu item (595992e), spool lists in dependents, large-project and open-valid (d69a53c)
+- [X] T-G4 Add a nail inside the zone of the layout (`ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml.cs`, 9283a38) and the `layouts-add-nail` scenario (aeea6fd): fb329a6
+- [X] T-G5 Fix the eight UI scenarios that failed in the first full run, including the failures that predate spec 008 (branch `008-fix-ui`: 8a9a5b7, 0c36c28, 89a4374, e9d561f, 0eebc0f, 50b819c, 909b162, f6c890d, ea787d6): fb329a6; the picture type in the basic fixture (d12c4ab) and the open-valid expectation: 1c18287
+- [X] T-G6 Fix the two first validation batches (fix-validation: a7f93c4 to 5e87dad, the tie-break restored in c3e4268; fix-validation-2: c6c6bc4 and d12c4ab): da148e6, 1c18287
+- [X] T-G7 Add the single-run timing benchmark (3a7890b, 9b4a538): 0f46df8
+- [X] T055 (iteration 7) Merge each branch into master with `--no-ff`; remove the worktrees and branches (`008-fix-ui`, `008-timing`, `tools-std-parallel`, `fix-crop-unused`, `fix-workshop-wait`, `fix-layout-menu-wait`, `fix-spool-list-wait`)
+
+**Checkpoint**: master holds every fix; the only validation left is the owner's WinUI check (T054 §5).
 
 ---
 
