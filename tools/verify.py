@@ -448,7 +448,12 @@ def step_std(ctx):
     log = ctx.log("std")
     rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "check_std.py", "--build-dir", ctx.build_dir / "check_std",
                              "--jobs", str(ctx.jobs)])
-    ctx.ok("std") if rc == 0 else ctx.fail("std", "check_std status %d" % rc, log)
+    what = "check_std"
+    if rc == 0:
+        # the guard of the parallel compiles: a sequential check_std would still pass check_std itself
+        what = "test_check_std"
+        rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "test_check_std.py"])
+    ctx.ok("std") if rc == 0 else ctx.fail("std", "%s status %d" % (what, rc), log)
 
 
 def step_ui_logic(ctx):
@@ -1082,6 +1087,7 @@ CHANGE_MAP = (
     ("tools/loomora_pyfmt.py", ("format-files",)),
     ("tools/check_readonly.py", ("readonly",)),
     ("tools/check_std.py", ("std",)),
+    ("tools/test_check_std.py", ("std",)),
     ("tools/check_ui_logic.py", ("ui-logic",)),
     ("tools/check_ui_double.py", ("ui-double",)),
     ("tools/validate_records.py", ("records",)),
