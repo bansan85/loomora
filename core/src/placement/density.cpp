@@ -633,6 +633,56 @@ DensityResult poisson_disk(const DensityField &field, const FrameBox &frame, std
     return result;
 }
 
+DensityResult poisson_dart_throwing(const DensityField &field, const FrameBox &frame, std::int64_t d_min_um,
+                                    std::uint32_t count, PoissonRadius radius, Prng &prng,
+                                    const DensityHooks &hooks) {
+    DensityResult result = {0, DensityEnd::kCount};
+    if (count == 0)
+        return result;
+    const std::vector<double> cum = cumulative_of(field);
+    if (!usable_input(field, frame, cum)) {
+        result.end = DensityEnd::kNoRoom;
+        return result;
+    }
+    const std::int64_t d = d_min_um < 1 ? 1 : d_min_um;
+    const bool variable = radius == PoissonRadius::kVariable;
+    const Lattice lattice(field, frame);
+    double rho_max = 0.0;
+    for (std::size_t i = 0; i < field.rho.size(); ++i)
+        rho_max = std::max(rho_max, density_for_radius(field.rho[i]));
+
+    // Same index and reach as poisson_disk: the cell side is 2 d_min, conflicts read every radius up to 4 d_min.
+    NailIndex index(2 * d);
+    const std::int64_t reach =
+        static_cast<std::int64_t>(kMaxRadiusRatio * static_cast<double>(d)) + 1;
+
+    // Each iteration is one dart drawn from the density, over the whole frame (research R7). A dart is kept when it
+    // is in the frame, in a cell of rho > 0, hooks.accepts takes it and no nail of this run is closer than the larger
+    // of the two radii. The darts are not chained from one nail: the nails spread in proportion to rho, where a
+    // chain grown from the first nail would stay one cluster around it when the count is smaller than the saturation.
+    std::uint32_t failures = 0;
+    while (result.placed < count) {
+        if (!hooks.attempt()) {
+            result.end = DensityEnd::kCancelled;
+            return result;
+        }
+        const CellPoint c = draw_cell_point(field.width, cum, prng);
+        const PointUm q = lattice.point_at(c.column, c.row);
+        std::int64_t r = 0;
+        if (lattice.inside_frame(q) && poisson_radius(field, lattice, q, rho_max, d, variable, r) &&
+            hooks.accepts(q) && !index.conflicts(q, r, reach)) {
+            hooks.add(q);
+            index.insert(q, r);
+            ++result.placed;
+            failures = 0;
+        } else if (++failures >= kMaxFailures) {
+            result.end = DensityEnd::kNoRoom;
+            return result;
+        }
+    }
+    return result;
+}
+
 DensityResult voronoi_halftoning(const DensityField &field, const FrameBox &frame,
                                  std::uint32_t count, Prng &prng, const DensityHooks &hooks) {
     DensityResult result = {0, DensityEnd::kCount};
