@@ -2,7 +2,7 @@
    Included at the end of loomora.h, after loomora_path.h; do not include it first (it relies on
    LOOMORA_API, the LOOMORA_ERR_* codes and the loomora_editor type defined there). Valid as C89 and
    C++98. LOOMORA_ABI_VERSION is unchanged: the function is additive.
-   Contract: specs/007-job-composition/contracts/c-api.md, section 1. */
+   Contract: docs/implementation/specs/007-job-composition/contracts/c-api.md, section 1. */
 #ifndef LOOMORA_COMPOSITION_H
 #define LOOMORA_COMPOSITION_H
 
