@@ -77,8 +77,10 @@ endif()
 # loomora_clipper2 (cmake/loomora_clipper2.cmake, its root in LOOMORA_CLIPPER2_DIR); nanoflann
 # (third_party/nanoflann, v1.9.0) is header-only and a SYSTEM include.
 include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/loomora_clipper2.cmake")
+# The repository root is the parent of this folder, whatever the parent project: PROJECT_SOURCE_DIR is the
+# folder of the Gradle project of the Android Modern UI, which is its own CMake project (not the root).
 if(NOT LOOMORA_NANOFLANN_DIR)
-  set(LOOMORA_NANOFLANN_DIR "${PROJECT_SOURCE_DIR}/third_party/nanoflann/include")
+  set(LOOMORA_NANOFLANN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/nanoflann/include")
 endif()
 
 # Triangle 1.6 (Jonathan Richard Shewchuk; spec 005, research R15, decision D6): the Delaunay refinement of
@@ -86,11 +88,12 @@ endif()
 # the fork bansan85/triangle at commit 21a41f8: Triangle 1.6 with one change, the 64-bit pointer fix of that
 # commit. They are compiled by the C static library loomora_triangle, which sets its own C standard: the C++11
 # target property of libloomora never applies to it.
-if(NOT EXISTS "${PROJECT_SOURCE_DIR}/third_party/triangle/triangle.c")
+# Same root as the nanoflann default above (the repository root, not PROJECT_SOURCE_DIR).
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/triangle/triangle.c")
   message(FATAL_ERROR "third_party/triangle is missing: run git submodule update --init third_party/triangle")
 endif()
-add_library(loomora_triangle STATIC "${PROJECT_SOURCE_DIR}/third_party/triangle/triangle.c")
-target_include_directories(loomora_triangle SYSTEM PUBLIC "${PROJECT_SOURCE_DIR}/third_party/triangle")
+add_library(loomora_triangle STATIC "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/triangle/triangle.c")
+target_include_directories(loomora_triangle SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/triangle")
 # TRILIBRARY: triangulate() is the entry point, no main(). ANSI_DECLARATORS: prototypes. NO_TIMER: no
 # <sys/time.h>. SINGLE stays undefined: REAL is double (research R4). EXTERNAL_TEST: triunsuitable() is
 # defined by the wrapper (delaunay_refine.cpp, C linkage), the size criterion of research R8.

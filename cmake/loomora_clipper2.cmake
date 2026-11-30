@@ -1,9 +1,10 @@
 # Clipper2 C++11 port (spec 006, FR-022): the static target loomora_clipper2, built from the three
 # library sources of the port (clipper.engine.cpp, clipper.offset.cpp, clipper.rectclip.cpp). The
 # backend (core/src/path/) links it PRIVATE, from core/CMakeLists.txt.
-# The root of the port is LOOMORA_CLIPPER2_DIR. Its default is the submodule third_party/clipper2,
-# which is not pinned yet (the pin waits for gate G4, the owner's publication of the fork): until
-# then a local clone is passed on the command line, for example
+# The root of the port is LOOMORA_CLIPPER2_DIR. Its default is the submodule third_party/clipper2 of
+# this repository, at its pinned commit. The default is computed from this file's location, not from
+# CMAKE_SOURCE_DIR: the Gradle project of the Android Modern UI is not the repository root and includes core/.
+# A local clone of the fork can still be passed on the command line, for example
 #   -DLOOMORA_CLIPPER2_DIR=C:/r/Clipper2-c11
 # The port is a C++11 library: CXX_STANDARD 11 is a target property, never a global flag. The
 # include directory is SYSTEM, so the warnings of the port never reach the backend's own warnings.
@@ -11,7 +12,8 @@
 # POSITION_INDEPENDENT_CODE: loomora_shared (a shared library) links this static target, as it
 # links loomora_zlib.
 
-set(LOOMORA_CLIPPER2_DIR "${CMAKE_SOURCE_DIR}/third_party/clipper2" CACHE PATH
+get_filename_component(LOOMORA_CLIPPER2_DEFAULT_DIR "${CMAKE_CURRENT_LIST_DIR}/../third_party/clipper2" ABSOLUTE)
+set(LOOMORA_CLIPPER2_DIR "${LOOMORA_CLIPPER2_DEFAULT_DIR}" CACHE PATH
     "Root of the Clipper2 C++11 port (the owner's fork: CPP/Clipper2Lib)")
 
 set(LOOMORA_CLIPPER2_SRC_DIR "${LOOMORA_CLIPPER2_DIR}/CPP/Clipper2Lib/src")
