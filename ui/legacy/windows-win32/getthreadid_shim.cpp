@@ -151,13 +151,15 @@ extern CondWakeFn const loomoraImpCondWakeAll __asm__(LOOMORA_IMP("WakeAllCondit
 CondWakeFn const loomoraImpCondWakeAll = &loomoraCondWakeAll;
 }
 
-// ---- names of later systems used by the posix thread model and the C runtime (i686 only) -------------
+// ---- names of later systems used by the posix thread model and the C runtime (i686, posix model) -----
 //
-// The Windows 2000 build uses the posix thread model of GCC (libwinpthread.a): it is the only model in
-// which std::mutex and std::thread compile, and nanoflann (the k-d tree of spec 006) needs them. The
-// model's library imports names that Windows 2000 does not have, and msvcrt.dll of Windows 2000 does not
-// export the 64-bit conversions. The same technique as above: the import-address-table entries are
-// defined inside the executable, and each function calls the real one when the system has it.
+// Only the posix thread model of GCC (libwinpthread.a) needs these names, and only the test programs of
+// the Windows 2000 build use that model (mingw-w64-win2000-i686-posix-tests.cmake, LOOMORA_MINGW_POSIX_THREADS).
+// The shipped executables use the win32 model, which imports none of them (checked by tools/check_imports.py;
+// fallbacks.json, win2000-posix-names-shim). The model's library imports names that Windows 2000 does not
+// have, and msvcrt.dll of Windows 2000 does not export the 64-bit conversions. The same technique as above:
+// the import-address-table entries are defined inside the executable, and each function calls the real one
+// when the system has it.
 //   - GetTickCount64 (Vista): the milliseconds from QueryPerformanceCounter, which Windows 2000 has,
 //     or GetTickCount when that is missing too.
 //   - AddVectoredExceptionHandler and RemoveVectoredExceptionHandler (Windows XP): Windows 2000 has no
@@ -168,7 +170,7 @@ CondWakeFn const loomoraImpCondWakeAll = &loomoraCondWakeAll;
 //     msvcrt.dll of a later version exports them as _strtoi64 and _strtoui64, which Windows 2000 lacks): the
 //     conversion, written here: optional white space and sign, base 0 (octal, decimal or hexadecimal from the prefix)
 //     or 2 to 36, overflow reported with ERANGE and the limit value.
-#ifndef _WIN64
+#if !defined(_WIN64) && defined(LOOMORA_MINGW_POSIX_THREADS)
 namespace {
 
 typedef ULONGLONG(WINAPI *GetTickCount64Fn)(void);
@@ -313,4 +315,4 @@ extern RemoveVectoredFn const loomoraImpRemoveVectored
     __asm__(LOOMORA_IMP("RemoveVectoredExceptionHandler", 4));
 RemoveVectoredFn const loomoraImpRemoveVectored = &loomoraRemoveVectoredExceptionHandler;
 }
-#endif // !_WIN64
+#endif // !_WIN64 && LOOMORA_MINGW_POSIX_THREADS
