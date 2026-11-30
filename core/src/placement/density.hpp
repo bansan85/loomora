@@ -109,6 +109,16 @@ DensityResult poisson_disk(const DensityField &field, const FrameBox &frame, std
                            std::uint32_t count, PoissonRadius radius, Prng &prng,
                            const DensityHooks &hooks);
 
+// Poisson disk for the density placement (research R7): dart throwing over the whole frame. Each iteration draws one
+// candidate from the cumulative distribution of rho, and it is kept under the same rule as poisson_disk (in the
+// frame, rho > 0, hooks.accepts, at least the larger of the two radii from every nail of the run). Stops as
+// blue_noise: count nails, 50 consecutive failed iterations (kNoRoom), or attempt() returns false. Unlike
+// poisson_disk, the nails are not grown from one seed, so a run that stops below the saturation still spreads over
+// the frame in proportion to rho. poisson_disk keeps the saturating growth of the Delaunay mesh (T062).
+DensityResult poisson_dart_throwing(const DensityField &field, const FrameBox &frame, std::int64_t d_min_um,
+                                    std::uint32_t count, PoissonRadius radius, Prng &prng,
+                                    const DensityHooks &hooks);
+
 // Weighted Voronoi halftoning (research R7). count sites are drawn from the cumulative distribution of
 // rho, moved by 10 Lloyd iterations on the working grid (weights rho; a move onto a cell of rho 0 is
 // refused), then checked in index order with hooks.accepts (the d_min test): a conflicting site is
