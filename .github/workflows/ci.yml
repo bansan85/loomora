@@ -241,9 +241,10 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend needs zlib and RapidJSON; Catch2 and the docs repository are not used here.
-      - name: Fetch the zlib and RapidJSON submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson
+      # The backend needs zlib, RapidJSON and the Clipper2 port (spec 006); Catch2 and the docs
+      # repository are not used here.
+      - name: Fetch the zlib, RapidJSON and Clipper2 submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
       - name: Install Clang, its sanitizer and libFuzzer runtime, CMake and Ninja
         run: |
           sudo apt-get update
