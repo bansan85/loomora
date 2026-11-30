@@ -33,8 +33,8 @@
 # runtime versions first (tools/ci/apple-setup.sh; toolchain.txt in the logs artifact), which the procedures
 # macos.md and ios.md need. The build does not need the docs repository: it is not fetched, so
 # tools/build.py prints a warning and writes no deliverable record, as in windows.yml. Only the zlib,
-# RapidJSON and Clipper2 submodules are fetched, by their own step, because the backend links and
-# includes them.
+# RapidJSON, nanoflann, Clipper2 and Triangle submodules are fetched, by their own step, because the
+# backend links and includes them.
 #
 # The jobs ARE part of the `gate`: each one is a claim of T126, a failure is a real failure. Only the INFO
 # steps and the diagnostics never fail a job.
@@ -115,11 +115,11 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
-      # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
-      # docs repository.
-      - name: Fetch the zlib, RapidJSON and Clipper2 submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
+      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and nanoflann, and
+      # links the Clipper2 port (spec 006) and Triangle (spec 005): all five are git submodules, fetched
+      # alone (shallow), without the docs repository.
+      - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: "INFO toolchain versions and Python environment"
         run: bash tools/ci/apple-setup.sh "$RUNNER_TEMP/apple-logs"
       - name: "BUILD Modern macOS (tools/build.py macos modern)"
@@ -181,11 +181,11 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
-      # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
-      # docs repository.
-      - name: Fetch the zlib, RapidJSON and Clipper2 submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
+      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and nanoflann, and
+      # links the Clipper2 port (spec 006) and Triangle (spec 005): all five are git submodules, fetched
+      # alone (shallow), without the docs repository.
+      - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: "INFO toolchain versions and Python environment"
         run: bash tools/ci/apple-setup.sh "$RUNNER_TEMP/apple-logs"
       - name: "BUILD Modern iOS for the simulator (tools/build.py ios modern --ios-sdk iphonesimulator)"
@@ -249,11 +249,11 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
-      # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
-      # docs repository.
-      - name: Fetch the zlib, RapidJSON and Clipper2 submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
+      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and nanoflann, and
+      # links the Clipper2 port (spec 006) and Triangle (spec 005): all five are git submodules, fetched
+      # alone (shallow), without the docs repository.
+      - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: "INFO toolchain versions and Python environment"
         run: bash tools/ci/apple-setup.sh "$RUNNER_TEMP/apple-logs"
       - name: "BUILD Modern iOS for devices, deployment target 14.4 (tools/build.py ios modern --ios-sdk iphoneos)"
@@ -298,11 +298,11 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
-      # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
-      # docs repository.
-      - name: Fetch the zlib, RapidJSON and Clipper2 submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
+      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and nanoflann, and
+      # links the Clipper2 port (spec 006) and Triangle (spec 005): all five are git submodules, fetched
+      # alone (shallow), without the docs repository.
+      - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: "INFO toolchain versions and Python environment"
         run: bash tools/ci/apple-setup.sh "$RUNNER_TEMP/apple-logs"
       - name: "BUILD Legacy macOS, x86_64, -mmacosx-version-min=10.7 (tools/build.py macos legacy)"
@@ -358,11 +358,11 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
-      # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
-      # docs repository.
-      - name: Fetch the zlib, RapidJSON and Clipper2 submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
+      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and nanoflann, and
+      # links the Clipper2 port (spec 006) and Triangle (spec 005): all five are git submodules, fetched
+      # alone (shallow), without the docs repository.
+      - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: "INFO toolchain versions and Python environment"
         run: bash tools/ci/apple-setup.sh "$RUNNER_TEMP/apple-logs"
       - name: "BUILD Legacy iOS, device SDK (tools/build.py ios legacy --ios-sdk iphoneos)"

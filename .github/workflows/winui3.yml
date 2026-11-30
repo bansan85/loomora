@@ -101,11 +101,11 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
-      # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
-      # docs repository.
-      - name: Fetch the zlib, RapidJSON and Clipper2 submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
+      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and nanoflann, and
+      # links the Clipper2 port (spec 006) and Triangle (spec 005): all five are git submodules, fetched
+      # alone (shallow), without the docs repository.
+      - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: Install the .NET SDK pinned by global.json
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:

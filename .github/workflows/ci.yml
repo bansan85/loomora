@@ -128,9 +128,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # `recursive` fetches third_party/catch2 (ctest runs the Catch2 tests only when it is
-          # there), third_party/zlib and third_party/rapidjson (the backend does not configure
-          # without them) and docs/implementation (../loomora-docs, resolved by git against the URL
-          # of this repository, so it is the sibling repository on GitHub).
+          # there), third_party/zlib, rapidjson, nanoflann, clipper2 and triangle (the backend does
+          # not configure without them) and docs/implementation (../loomora-docs, resolved by git
+          # against the URL of this repository, so it is the sibling repository on GitHub).
           submodules: recursive
           persist-credentials: false
       - name: Install the build packages
@@ -250,10 +250,10 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend needs zlib, RapidJSON and the Clipper2 port (spec 006); Catch2 and the docs
-      # repository are not used here.
-      - name: Fetch the zlib, RapidJSON and Clipper2 submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
+      # The backend needs zlib, RapidJSON, nanoflann, the Clipper2 port (spec 006) and Triangle (spec
+      # 005); Catch2 and the docs repository are not used here.
+      - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: Install Clang, its sanitizer and libFuzzer runtime, CMake and Ninja
         run: |
           sudo apt-get update
