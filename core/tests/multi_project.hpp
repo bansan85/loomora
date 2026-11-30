@@ -182,7 +182,7 @@ inline int32_t add_result_json(loomora_editor *e, const char *name, std::uint32_
     std::string sp;
     for (std::size_t i = 0; i < spools.size(); ++i)
         sp += std::string(i ? "," : "") + "{\"spool\":" + num(spools[i]) + ",\"length_mm\":" +
-              num(length_base + 10 * i) + "}";
+              num(length_base + 10ul * static_cast<unsigned long>(i)) + "}";
     const std::string json = std::string("{\"name\":\"") + name + "\",\"created_at\":\"" +
                              basic_project::kResultCreatedAt + "\",\"frame\":" + num(frame) +
                              ",\"layout\":" + num(layout) + ",\"images\":[" + images_json + "],\"spools\":[" + sp + "]}";
