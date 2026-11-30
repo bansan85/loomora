@@ -83,6 +83,53 @@ if(NOT LOOMORA_NANOFLANN_DIR)
   set(LOOMORA_NANOFLANN_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/nanoflann/include")
 endif()
 
+# nanoflann with the gnustl (libstdc++ 4.9) of the NDK r15c: two configure-time tests, run only for the Android
+# Legacy toolchain (LOOMORA_TARGET_ANDROID, set by cmake/toolchains/android-ndk-r15c.cmake), each turning on one
+# fallback of fallbacks.json when it fails. The Android Modern UI (NDK r30, libc++, its own CMake project) and every
+# other platform never run them, and nanoflann (a submodule) is never edited.
+# - LOOMORA_NANOFLANN_ANDROID_LOG2_SHIM: nanoflann.hpp names std::log2, which this gnustl declares only with
+#   _GLIBCXX_USE_C99_MATH_TR1 (not for armeabi, armeabi-v7a and x86): cmake/loomora_nanoflann_android_math.h is
+#   force-included.
+# - LOOMORA_NANOFLANN_ANDROID_NO_THREADS: nanoflann.hpp declares a std::future in the concurrent tree build, and this
+#   gnustl defines std::future only when ATOMIC_INT_LOCK_FREE > 1 (not for armeabi, ARMv5TE): NANOFLANN_NO_THREADS,
+#   the switch of nanoflann itself, removes the concurrent build (a tree asked for more than one thread throws). The
+#   backend builds its trees with one thread (n_thread_build is 1, the default of KDTreeSingleIndexAdaptorParams,
+#   core/src/path/admissibility.cpp), which never reaches that branch, so the behaviour is the same.
+set(LOOMORA_NANOFLANN_ANDROID_LOG2_SHIM OFF)
+set(LOOMORA_NANOFLANN_ANDROID_NO_THREADS OFF)
+if(LOOMORA_TARGET_ANDROID)
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_REQUIRED_FLAGS "-std=c++11")
+  check_cxx_source_compiles("
+#include <cmath>
+int main() { return static_cast<int>(std::log2(8.0)); }
+" LOOMORA_NANOFLANN_STD_LOG2)
+  check_cxx_source_compiles("
+#include <future>
+int main() { std::future<int> f; return f.valid() ? 1 : 0; }
+" LOOMORA_NANOFLANN_STD_FUTURE)
+  unset(CMAKE_REQUIRED_FLAGS)
+  if(NOT LOOMORA_NANOFLANN_STD_LOG2)
+    set(LOOMORA_NANOFLANN_ANDROID_LOG2_SHIM ON)
+  endif()
+  if(NOT LOOMORA_NANOFLANN_STD_FUTURE)
+    set(LOOMORA_NANOFLANN_ANDROID_NO_THREADS ON)
+  endif()
+endif()
+# Applies the two fallbacks above to a target that includes nanoflann. SHELL: keeps the pair -include <file>
+# together (CMake removes a duplicated -include option otherwise).
+get_filename_component(LOOMORA_NANOFLANN_ANDROID_MATH_HEADER
+                       "${CMAKE_CURRENT_SOURCE_DIR}/../cmake/loomora_nanoflann_android_math.h" ABSOLUTE)
+function(loomora_nanoflann_fallbacks target)
+  if(LOOMORA_NANOFLANN_ANDROID_LOG2_SHIM)
+    target_compile_options(${target} PRIVATE
+                           "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${LOOMORA_NANOFLANN_ANDROID_MATH_HEADER}>")
+  endif()
+  if(LOOMORA_NANOFLANN_ANDROID_NO_THREADS)
+    target_compile_definitions(${target} PRIVATE NANOFLANN_NO_THREADS)
+  endif()
+endfunction()
+
 # Triangle 1.6 (Jonathan Richard Shewchuk; spec 005, research R15, decision D6): the Delaunay refinement of
 # the placement (core/src/placement/delaunay_refine.cpp). The sources are the submodule third_party/triangle,
 # the fork bansan85/triangle at commit 21a41f8: Triangle 1.6 with one change, the 64-bit pointer fix of that
@@ -132,6 +179,7 @@ target_include_directories(loomora PUBLIC include)
 target_include_directories(loomora PRIVATE src)
 target_include_directories(loomora SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
 target_include_directories(loomora SYSTEM PRIVATE "${LOOMORA_NANOFLANN_DIR}")
+loomora_nanoflann_fallbacks(loomora)
 target_link_libraries(loomora PRIVATE loomora_zlib loomora_triangle)
 target_link_libraries(loomora PRIVATE loomora_clipper2)
 set_target_properties(loomora PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
@@ -149,6 +197,7 @@ if(LOOMORA_BUILD_SHARED)
   target_include_directories(loomora_shared PRIVATE src)
   target_include_directories(loomora_shared SYSTEM PRIVATE "${LOOMORA_RAPIDJSON_DIR}")
   target_include_directories(loomora_shared SYSTEM PRIVATE "${LOOMORA_NANOFLANN_DIR}")
+  loomora_nanoflann_fallbacks(loomora_shared)
   target_link_libraries(loomora_shared PRIVATE loomora_zlib loomora_triangle)
   target_link_libraries(loomora_shared PRIVATE loomora_clipper2)
   target_compile_definitions(loomora_shared PRIVATE LOOMORA_BUILD_SHARED_LIB)
