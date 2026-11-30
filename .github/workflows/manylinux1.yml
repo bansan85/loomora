@@ -184,7 +184,7 @@ jobs:
         run: |
           docker volume create "$VOLUME"
           start=$SECONDS
-          docker run --rm -v "$PWD:/src" -v "$VOLUME:/root/loomora-build" -w /src "$IMAGE" \
+          docker run --rm -e PIP_ROOT_USER_ACTION=ignore -e PIP_DISABLE_PIP_VERSION_CHECK=1 -v "$PWD:/src" -v "$VOLUME:/root/loomora-build" -w /src "$IMAGE" \
             "$IMAGE_PYTHON" tools/build.py linux legacy --arch x86_64 2>&1 | tee "$RUNNER_TEMP/manylinux1-logs/build-ui.log"
           echo "UI build duration: $((SECONDS - start)) s"
       - name: Install python3-jsonschema (tools/check_probe.py)
@@ -201,7 +201,7 @@ jobs:
       # the xlib-driver, closed. The script does not stop on an error, so the output is checked.
       - name: Window run on a private Xvfb
         run: |
-          docker run --rm -v "$PWD:/src" -v "$VOLUME:/root/loomora-build" -w /src "$IMAGE" \
+          docker run --rm -e PIP_ROOT_USER_ACTION=ignore -e PIP_DISABLE_PIP_VERSION_CHECK=1 -v "$PWD:/src" -v "$VOLUME:/root/loomora-build" -w /src "$IMAGE" \
             bash /src/tools/trials/linux-manylinux1-x86_64/window-run.sh 2>&1 | tee "$RUNNER_TEMP/manylinux1-logs/window-run.log"
           test "$(grep -c 'ui exit status: 0' "$RUNNER_TEMP/manylinux1-logs/window-run.log")" -eq 2
           test "$(grep -c 'typing changed the window): 2$' "$RUNNER_TEMP/manylinux1-logs/window-run.log")" -eq 2
