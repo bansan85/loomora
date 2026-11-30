@@ -121,8 +121,7 @@ TEST_CASE("the interior nails stay out of an exclusion zone", "[density-run][pla
 
 TEST_CASE("at density 100 % the black half gets the nails and the white half none", "[density-run][placement]") {
     // The independent test of SC-006: left half black, right half white (rho 0 there, so no nail is drawn).
-    // A grey light half is not used: with the best-candidate rule of research R7 its nail count does not follow
-    // the darkness, which is recorded in the verdict notes, not asserted here.
+    // A grey light half is checked by the blue noise darkness test at the end of this file.
     Geometry g = flat_geometry(0);
     for (std::uint32_t row = 0; row < 64; ++row)
         for (std::uint32_t column = 32; column < 64; ++column)
@@ -285,4 +284,109 @@ TEST_CASE("the composition offset shifts the density nails by minus the offset",
             CHECK(moved.nails[i].x_um <= -10000); // the dark half of the moved frame ends at x = -10 mm
         }
     }
+}
+
+namespace {
+
+// A 100 mm square support over a 64 by 64 picture whose left half is black and whose right half is white.
+Geometry two_halves_geometry() {
+    Geometry g = flat_geometry(255);
+    for (std::uint32_t row = 0; row < 64; ++row)
+        for (std::uint32_t column = 0; column < 32; ++column)
+            g.raster.luma[row * 64 + column] = 0;
+    return g;
+}
+
+// Share of the nails on the left (black) half of the frame.
+double left_share(const std::vector<PlacedNail> &nails) {
+    std::size_t left = 0;
+    for (std::size_t i = 0; i < nails.size(); ++i)
+        if (nails[i].x_um < 0)
+            ++left;
+    return nails.empty() ? 0.0 : static_cast<double>(left) / static_cast<double>(nails.size());
+}
+
+} // namespace
+
+TEST_CASE("the Poisson disk nails of a density run follow the darkness, not one cluster", "[density-run][placement]") {
+    // Density 50 %: rho is 1 on the black half and 0.5 on the white one, so the black half should take 2 / 3 of the
+    // nails. Before the dart throwing the nails grew from one seed and stayed on one side (about 0.2 on the black half
+    // with 300 nails).
+    Params p = density_params();
+    p.targets.outer = false;
+    p.density_method = placement::kPoissonDiskSampling;
+    p.density_percent = 50.0;
+    p.count = 150;
+    p.min_distance_mm = 3.0;
+    const placement::Result r = placement::place(p, two_halves_geometry(), NULL, NULL);
+    REQUIRE(r.nails.size() == 150u);
+    REQUIRE(min_distance_holds(r.nails, 3000));
+    CHECK(left_share(r.nails) > 0.55);
+    CHECK(left_share(r.nails) < 0.8);
+}
+
+TEST_CASE("at density 0 % the Poisson disk nails ignore the picture", "[density-run][placement]") {
+    Params p = density_params();
+    p.targets.outer = false;
+    p.density_method = placement::kPoissonDiskSampling;
+    p.density_percent = 0.0;
+    p.count = 150;
+    p.min_distance_mm = 3.0;
+    const placement::Result r = placement::place(p, two_halves_geometry(), NULL, NULL);
+    REQUIRE(r.nails.size() == 150u);
+    CHECK(left_share(r.nails) > 0.4);
+    CHECK(left_share(r.nails) < 0.6);
+}
+
+TEST_CASE("the Poisson disk nails of a density run cover the four quarters of the frame",
+          "[density-run][placement]") {
+    // A flat grey picture: the nails spread over the whole support, not over one cluster around their first nail.
+    Params p = density_params();
+    p.targets.outer = false;
+    p.density_method = placement::kPoissonDiskSampling;
+    p.density_percent = 100.0;
+    p.count = 60;
+    p.min_distance_mm = 4.0;
+    const placement::Result r = placement::place(p, flat_geometry(128), NULL, NULL);
+    REQUIRE(r.nails.size() == 60u);
+    std::size_t quarter[4] = {0, 0, 0, 0};
+    for (std::size_t i = 0; i < r.nails.size(); ++i)
+        ++quarter[(r.nails[i].x_um < 0 ? 0 : 1) + (r.nails[i].y_um < 0 ? 0 : 2)];
+    for (std::size_t q = 0; q < 4; ++q) {
+        INFO("quarter " << q);
+        CHECK(quarter[q] >= 5u);
+    }
+}
+
+TEST_CASE("at density 100 % no density method puts a nail on the white half", "[density-run][placement]") {
+    const placement::DensityMethod methods[] = {placement::kBlueNoise, placement::kVoronoiHalftoning,
+                                                placement::kPoissonDiskSampling};
+    for (std::size_t m = 0; m < 3; ++m) {
+        INFO("density method " << m);
+        Params p = density_params();
+        p.targets.outer = false;
+        p.density_method = methods[m];
+        p.density_percent = 100.0;
+        p.count = 150;
+        p.min_distance_mm = 4.0;
+        const placement::Result r = placement::place(p, two_halves_geometry(), NULL, NULL);
+        REQUIRE(r.nails.size() > 60u);
+        CHECK(left_share(r.nails) == Approx(1.0));
+    }
+}
+
+TEST_CASE("the blue noise nails of a density run follow the darkness, not the gaps", "[density-run][placement]") {
+    // Density 50 %: the black half should take 1 / (1 + 0.5) = 2 / 3 of the nails. The best-candidate rule by distance
+    // alone gave about 0.43 on the heart (with rho proposals), against 0.56 expected from the darkness.
+    Params p = density_params();
+    p.targets.outer = false;
+    p.density_method = placement::kBlueNoise;
+    p.density_percent = 50.0;
+    p.count = 150;
+    p.min_distance_mm = 3.0;
+    const placement::Result r = placement::place(p, two_halves_geometry(), NULL, NULL);
+    REQUIRE(r.nails.size() == 150u);
+    REQUIRE(min_distance_holds(r.nails, 3000));
+    CHECK(left_share(r.nails) > 0.55);
+    CHECK(left_share(r.nails) < 0.8);
 }

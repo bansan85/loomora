@@ -173,10 +173,10 @@ using loomora::placement::blue_noise;
 using loomora::placement::poisson_disk;
 using loomora::placement::voronoi_halftoning;
 
-enum class Method { kBlue, kPoissonVariable, kPoissonConstant, kVoronoi };
+enum class Method { kBlue, kPoissonVariable, kPoissonConstant, kDartVariable, kDartConstant, kVoronoi };
 
-const Method kAllMethods[] = {Method::kBlue, Method::kPoissonVariable, Method::kPoissonConstant,
-                              Method::kVoronoi};
+const Method kAllMethods[] = {Method::kBlue,          Method::kPoissonVariable, Method::kPoissonConstant,
+                              Method::kDartVariable,  Method::kDartConstant,    Method::kVoronoi};
 
 // The frame of the tests: 10 by 5 mm, centred on the origin.
 const FrameBox kFrame = {10.0, 5.0};
@@ -239,6 +239,12 @@ Run run(Method method, const DensityField &field, const FrameBox &frame, std::in
         break;
     case Method::kPoissonConstant:
         out.result = poisson_disk(field, frame, d_um, count, PoissonRadius::kConstant, prng, hooks);
+        break;
+    case Method::kDartVariable:
+        out.result = poisson_dart_throwing(field, frame, d_um, count, PoissonRadius::kVariable, prng, hooks);
+        break;
+    case Method::kDartConstant:
+        out.result = poisson_dart_throwing(field, frame, d_um, count, PoissonRadius::kConstant, prng, hooks);
         break;
     case Method::kVoronoi:
         out.result = voronoi_halftoning(field, frame, count, prng, hooks);
@@ -360,7 +366,8 @@ TEST_CASE("50 failed iterations end a rejection method with no_room", "[placemen
     // A frame of 1 by 1 mm holds only a few nails at 0.6 mm: the rejection methods run out of room.
     const FrameBox small = {1.0, 1.0};
     const DensityField field = flat_field(1, 1, 1.0);
-    const Method rejection[] = {Method::kBlue, Method::kPoissonVariable, Method::kPoissonConstant};
+    const Method rejection[] = {Method::kBlue, Method::kPoissonVariable, Method::kPoissonConstant,
+                                Method::kDartVariable, Method::kDartConstant};
     for (Method method : rejection) {
         const Run run_result = run(method, field, small, 600, 100, 4);
         REQUIRE(run_result.result.end == DensityEnd::kNoRoom);
