@@ -5,7 +5,7 @@
 #include "nails_io/nails_export.hpp"
 
 #include <clocale>
-#include <cstdio>
+#include <stdio.h>
 #include <limits>
 
 #include "format/report.hpp"
@@ -34,7 +34,7 @@ void normalise_point(std::string &text) {
 // A finite number of at most 400 characters (a double of 309 digits before the point, a sign and 3 decimals fit).
 std::string fixed_text(double value, int decimals) {
     char buf[400];
-    std::snprintf(buf, sizeof buf, "%.*f", decimals, value);
+    ::snprintf(buf, sizeof buf, "%.*f", decimals, value);
     std::string text(buf);
     normalise_point(text);
     return text;
@@ -42,7 +42,7 @@ std::string fixed_text(double value, int decimals) {
 
 std::string general_text(double value, int digits) {
     char buf[64];
-    std::snprintf(buf, sizeof buf, "%.*g", digits, value);
+    ::snprintf(buf, sizeof buf, "%.*g", digits, value);
     std::string text(buf);
     normalise_point(text);
     return text;
