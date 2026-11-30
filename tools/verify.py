@@ -45,7 +45,7 @@ CHECK            one check by its name, whatever its mode: also the checks that 
                  step needs the executable and it is missing) and ui-test-<scenario> for every
                  scenario of tests/ui/scenarios/ that no mode runs. Linux / WSL: the build is core + the Linux UIs the
                  top-level CMake offers, default variant only. Windows host: the clang + Ninja build of core and the
-                 Win32 UI (as CMakePresets.json).
+                 Win32 UI (as CMakePresets.json host-clang), or the MSVC build with --windows-compiler msvc.
 
 --only NAME,...  limit the checks of the mode; a NAME is a check name, a kind (build, ctest, vectors, std,
                  ui-logic, records, diff, screenshots, sanitizer, variants, wsl, corpus, validator, format,
@@ -110,6 +110,10 @@ import common
 
 ROOT = common.ROOT
 IS_WINDOWS = sys.platform == "win32"
+# Windows host build: clang with Ninja (the default, as the host-clang preset of CMakePresets.json) or MSVC
+# through the Visual Studio generator (--windows-compiler msvc: the host-msvc preset, the Windows CI host job).
+WINDOWS_COMPILERS = ("clang", "msvc")
+MSVC_GENERATOR = "Visual Studio 18 2026"
 UIS = ("legacy", "modern")
 KINDS = ("build", "ctest", "vectors", "std", "ui-logic", "records", "diff", "screenshots", "sanitizer", "variants", "wsl", "cli", "corpus", "validator", "ui-project",
          "format", "format-files", "readonly", "field-matrix", "ui-double", "ui-test")
@@ -142,6 +146,7 @@ class Ctx(object):
         self.ids = None       # a check name (verify.py CHECK) or the checks of --changed: the ids to run, in any mode
         self.only = set(args.only.split(",")) if args.only else None
         self.variants = args.variants
+        self.windows_compiler = args.windows_compiler
         self.jobs = args.jobs
         self.distro = args.wsl_distro or os.environ.get("LOOMORA_WSL_DISTRO") or "Ubuntu-24.04"
         self.build_dir = Path(args.build_dir) if args.build_dir else (
@@ -347,13 +352,21 @@ def ui_options():
             if not n.endswith(("_TESTS", "_SHARED"))]
 
 
+def msvc_host(ctx):
+    """True on a Windows host built with MSVC (--windows-compiler msvc)."""
+    return IS_WINDOWS and ctx.windows_compiler == "msvc"
+
+
 def configure_and_build(ctx, name, bdir, uis, extra=()):
     """cmake configure + build into bdir; returns (ok, log). A UI option that cannot be
     configured (development files missing) fails the check, naming the option."""
     log = ctx.log("build-" + name)
-    base = ["cmake", "-S", ROOT, "-B", bdir, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]
-    if IS_WINDOWS:  # the host-clang preset of CMakePresets.json
-        base += ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
+    if msvc_host(ctx):  # MSVC, x64 (the host-msvc preset of CMakePresets.json)
+        base = ["cmake", "-S", ROOT, "-B", bdir, "-G", MSVC_GENERATOR, "-A", "x64"]
+    else:
+        base = ["cmake", "-S", ROOT, "-B", bdir, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release"]
+        if IS_WINDOWS:  # the host-clang preset of CMakePresets.json
+            base += ["-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++"]
     opts = [] if IS_WINDOWS else ui_options()  # the Win32 UI needs no option; Linux ones are off on Windows
 
     def flags(on):
@@ -368,7 +381,8 @@ def configure_and_build(ctx, name, bdir, uis, extra=()):
     if rc != 0:
         ctx.fail("build " + name, "configure failed", log)
         return False, log
-    rc, _ = run_logged(log, ["cmake", "--build", bdir, "-j", ctx.jobs])
+    config = ["--config", "Release"] if msvc_host(ctx) else []  # the multi-config generator of MSVC
+    rc, _ = run_logged(log, ["cmake", "--build", bdir] + config + ["-j", ctx.jobs])
     if rc != 0:
         ctx.fail("build " + name, "build failed", log)
         return False, log
@@ -388,7 +402,8 @@ def wanted_uis(ctx):
 
 
 def step_build(ctx):
-    if shutil.which("ninja") is None or shutil.which("cmake") is None:
+    needed = ["cmake"] if msvc_host(ctx) else ["cmake", "ninja"]
+    if any(shutil.which(tool) is None for tool in needed):
         return ctx.fail("build", "cmake and ninja are needed (Debian/Ubuntu: sudo apt install cmake ninja-build)")
     bdir = ctx.build_dir / "default"
     good, log = configure_and_build(ctx, "default", bdir, wanted_uis(ctx))
@@ -409,7 +424,8 @@ def step_build(ctx):
 
 def step_ctest(ctx):
     log = ctx.log("ctest")
-    rc, _ = run_logged(log, ["ctest", "--output-on-failure", "-j", ctx.jobs], cwd=ctx.build_dir / "default")
+    config = ["-C", "Release"] if msvc_host(ctx) else []
+    rc, _ = run_logged(log, ["ctest", "--output-on-failure", "-j", ctx.jobs] + config, cwd=ctx.build_dir / "default")
     text = log_text(log)
     total = re.search(r"tests passed.*? out of (\d+)", text)
     failed = re.search(r"(\d+) tests failed", text)
@@ -446,8 +462,10 @@ def step_std(ctx):
     if IS_WINDOWS and shutil.which("g++") is None:
         return ctx.skip("std", "no g++ on this host (clang with the MSVC STL cannot do strict C++11); run quick in WSL")
     log = ctx.log("std")
+    # gcc only: the CI runs this check on Linux, where clang is not built (tools/check_std.py run by hand also
+    # checks clang)
     rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "check_std.py", "--build-dir", ctx.build_dir / "check_std",
-                             "--jobs", str(ctx.jobs)])
+                             "--jobs", str(ctx.jobs), "--compilers", "gcc"])
     what = "check_std"
     if rc == 0:
         # the guard of the parallel compiles: a sequential check_std would still pass check_std itself
@@ -1230,7 +1248,12 @@ def main(argv=None):
     ap.add_argument("--build-dir", help="default $HOME/loomora-build/verify-<hash of the repository path>")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2, help="build and vectors parallelism")
     ap.add_argument("--wsl-distro", help="Windows host: the WSL distribution of full (default Ubuntu-24.04)")
+    ap.add_argument("--windows-compiler", choices=WINDOWS_COMPILERS, default="clang",
+                    help="Windows host build: clang with Ninja (default) or msvc (Visual Studio 2026, x64; the CI host job)")
     args = ap.parse_args(argv)
+    if args.windows_compiler == "msvc" and not IS_WINDOWS:
+        print("verify: --windows-compiler msvc is a Windows host option", file=sys.stderr)
+        return 2
 
     ctx = Ctx(args)
     catalog = make_plan(ctx)
