@@ -2197,10 +2197,13 @@ def apple_probe_line(text):
     return found
 
 
-def apple_hang_diagnostics(label):
+def apple_hang_diagnostics(label, relay=False):
     """What a UI that did not exit by itself is doing, for the log: its state, the main thread's call
-    graph (`sample`, one second) and its last unified-log lines. Called before the process is killed;
-    a macOS host only; every tool has its own time limit and a failing tool only shortens the text."""
+    graph (`sample`, one second) and its last unified-log lines. With relay (the iOS simulator: the
+    app's stdout and stderr go through `simctl launch --console`), also the standard descriptors of the
+    app and the state of the simctl processes, to tell a blocked console relay from a blocked app.
+    Called before the process is killed; a macOS host only; every tool has its own time limit and a
+    failing tool only shortens the text."""
     def tool(cmd, limit):
         try:
             res = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -2221,6 +2224,19 @@ def apple_hang_diagnostics(label):
         at = next((i for i, row in enumerate(report) if row.startswith("Call graph:")), 0)
         out.append("--- sample %s (call graph)" % pid)
         out.extend(report[at:at + 60])
+        if relay:
+            out.append("--- descriptors 0-2 of %s" % pid)
+            out.append(tool(["lsof", "-a", "-p", pid, "-d", "0-2"], 30).rstrip())
+    if relay:
+        for pid in tool(["pgrep", "-f", "simctl launch"], 10).split()[:2]:
+            if not pid.isdigit():
+                continue
+            out.append("--- ps %s (simctl launch)" % pid)
+            out.append(tool(["ps", "-o", "pid,ppid,state,etime,time,command", "-p", pid], 10).rstrip())
+            report = tool(["sample", pid, "1"], 60).splitlines()
+            at = next((i for i, row in enumerate(report) if row.startswith("Call graph:")), 0)
+            out.append("--- sample %s (call graph)" % pid)
+            out.extend(report[at:at + 40])
     logged = tool(["log", "show", "--last", "3m", "--style", "compact", "--predicate",
                    'process == "%s"' % APPLE_PROCESS], 90).splitlines()
     out.append("--- unified log of %s, last %d of %d lines" % (APPLE_PROCESS, min(40, len(logged)), len(logged)))
@@ -2262,22 +2278,13 @@ class MacOSModernLauncher(Launcher):
         res = subprocess.run(["pgrep", "-x", APPLE_PROCESS], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         return len(res.stdout.split())
 
-    @staticmethod
-    def _environment():
-        """The environment of the UI: this process's, without what the Python that runs this tool adds
-        for itself (virtual environment, interpreter variables), which a Cocoa application has no use for."""
-        drop = ("__PYVENV_LAUNCHER__", "VIRTUAL_ENV", "PYTHONHOME", "PYTHONPATH", "PYTHONEXECUTABLE")
-        return {k: v for k, v in os.environ.items() if k not in drop}
-
     def run(self, text, timeout):
         start = time.time()
-        # `-ApplePersistenceIgnoreState YES` is the standard Cocoa argument of a test launch: no window
-        # of an earlier run is restored (the probe arguments do not change). stdin is the one of this
-        # process, as when the app is started by hand from a shell.
-        cmd = [str(self.exe), "--probe", "--probe-input", text, "-ApplePersistenceIgnoreState", "YES"]
+        # Popen, not run(): on a timeout the process must still be alive for apple_hang_diagnostics.
+        cmd = [str(self.exe), "--probe", "--probe-input", text]
         try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                    env=self._environment())
+            proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE)
         except OSError as e:
             return RunResult(None, "", "", time.time() - start, "cannot start %s: %s" % (self.exe, e))
         try:
@@ -2381,7 +2388,7 @@ class IOSSimulatorLauncher(Launcher):
             code, out, err = self._simctl(*cmd, timeout=timeout)
         except subprocess.TimeoutExpired as exc:
             if not self.hangs:  # the first hang only: the next ones are the same
-                self.hangs.append(apple_hang_diagnostics("iOS simulator, input %s" % _clip(text, 40)))
+                self.hangs.append(apple_hang_diagnostics("iOS simulator, input %s" % _clip(text, 40), relay=True))
                 print(self.hangs[-1], file=sys.stderr, flush=True)
             self._simctl("terminate", self.udid, self.bundle_id)
             return RunResult(None, "", "", time.time() - start,
