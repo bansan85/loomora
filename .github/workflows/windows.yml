@@ -98,10 +98,14 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend links zlib and includes RapidJSON (the .loomora format, ADR 0018): both are git
-      # submodules, fetched alone (shallow), without the docs repository.
-      - name: Fetch the zlib and RapidJSON submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson
+      # The backend compiles and links zlib, the Clipper2 port and Triangle, and includes RapidJSON and
+      # nanoflann (the .loomora format of ADR 0018, the placement and path modules of specs 005 and 006).
+      # They are git submodules, fetched alone (shallow), without the docs repository. CMake stops
+      # without them (cmake/loomora_clipper2.cmake, core/CMakeLists.txt).
+      - name: Fetch the backend submodules
+        run: |
+          git submodule update --init --depth 1 third_party/zlib third_party/rapidjson \
+            third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: Install MinGW-w64 (posix thread model), CMake and Ninja
         run: |
           sudo apt-get update
