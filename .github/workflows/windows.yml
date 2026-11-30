@@ -80,12 +80,13 @@ jobs:
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
   # `python tools/build.py windows legacy` on Linux: both executables (i686 for Windows 2000 to 11,
-  # x86_64 for XP x64 to 11) with the posix thread model and the msvcrt runtime, then the import
-  # allowlist check (build.py exits with an error when an import is not on the allowlist of its
-  # floor). The posix model is required: the path computation (core/src/path, nanoflann) uses
-  # std::condition_variable, which the win32 model of MinGW-w64 does not have (spec 006, decision A).
-  # Building never needs the docs repository, so it is not fetched (build.py then prints a warning
-  # and writes no deliverable record, which is the intended behaviour).
+  # x86_64 for XP x64 to 11) with the win32 thread model and the msvcrt runtime (ADR 0012; owner
+  # decision of 2026-11-30: win32 for both architectures, posix rejected), then the import allowlist
+  # check (build.py exits with an error when an import is not on the allowlist of its floor). The path
+  # computation (core/src/path, nanoflann) includes <future>, which the win32 model compiles only at
+  # _WIN32_WINNT 0x0600: that translation unit raises the level itself (LOOMORA_WIN32_THREADS_VISTA_HEADERS,
+  # fallbacks.json win32-threads-vista-winnt). Building never needs the docs repository, so it is not
+  # fetched (build.py then prints a warning and writes no deliverable record, which is the intended behaviour).
   cross-build:
     name: cross build (MinGW-w64 on ubuntu-24.04)
     needs: changes
@@ -106,24 +107,24 @@ jobs:
         run: |
           git submodule update --init --depth 1 third_party/zlib third_party/rapidjson \
             third_party/nanoflann third_party/clipper2 third_party/triangle
-      - name: Install MinGW-w64 (posix thread model), CMake and Ninja
+      - name: Install MinGW-w64 (win32 thread model), CMake and Ninja
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends cmake ninja-build python3 \
-            g++-mingw-w64-i686-posix g++-mingw-w64-x86-64-posix
-          # Select the -posix variants for the unsuffixed names too: the x86_64 toolchain file calls
-          # them, and tools/build.py records the thread model of the unsuffixed g++. The i686 toolchain
-          # file calls the -posix names itself (LOOMORA_MINGW_THREADS=posix, its default).
+            g++-mingw-w64-i686-win32 g++-mingw-w64-x86-64-win32
+          # Select the -win32 variants for the unsuffixed names: the toolchain files call them
+          # (LOOMORA_MINGW_THREADS=win32, their default), and tools/build.py records the thread model of
+          # the unsuffixed g++. docs/building/README.md and ADR 0012 say the same.
           for triplet in i686-w64-mingw32 x86_64-w64-mingw32; do
             for tool in gcc g++; do
-              sudo update-alternatives --set "$triplet-$tool" "/usr/bin/$triplet-$tool-posix"
+              sudo update-alternatives --set "$triplet-$tool" "/usr/bin/$triplet-$tool-win32"
             done
           done
       - name: Check the toolchains
         run: |
           for triplet in i686-w64-mingw32 x86_64-w64-mingw32; do
             "$triplet-g++" -v 2>&1 | grep -E '^(Thread model|gcc version)'
-            "$triplet-g++" -v 2>&1 | grep -q '^Thread model: posix$'
+            "$triplet-g++" -v 2>&1 | grep -q '^Thread model: win32$'
           done
       - name: Build both executables and check their imports
         env:

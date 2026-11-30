@@ -6,16 +6,15 @@
 # The compiler is looked up as <prefix>gcc / <prefix>g++ / <prefix>windres in PATH.
 #   LOOMORA_MINGW_PREFIX  tool prefix (default "i686-w64-mingw32-"); set it with -D or in the
 #                         environment of the same name, for example with a full path
-#                         ("/opt/mingw32/bin/i686-w64-mingw32-") or a variant prefix such as
-#                         "i686-w64-mingw32-posix-".
+#                         ("/opt/mingw32/bin/i686-w64-mingw32-").
 #
 # What the toolchain must provide (checked by spike S1, research R6):
 #   - the msvcrt.dll C runtime flavour (NOT UCRT: Windows 2000 has no UCRT);
-#   - the posix thread model by default (LOOMORA_MINGW_THREADS, below): std::mutex and std::thread
-#     come with it, and nanoflann (spec 006) needs them. libwinpthread imports a few names of later
-#     systems, which the shim of ui/legacy/windows-win32/getthreadid_shim.cpp satisfies (spec 006,
-#     decision A, 2026-11-26). The win32 model does not provide std::condition_variable, so it
-#     cannot compile the path module.
+#   - the win32 thread model (LOOMORA_MINGW_THREADS, below), the one of the shipped executables (owner
+#     decision 2026-11-30, ADR 0012). The win32 model declares no condition variable below Vista
+#     (bits/gthr-default.h), so the translation unit that includes nanoflann raises _WIN32_WINNT for its
+#     own headers (LOOMORA_WIN32_THREADS_VISTA_HEADERS, fallbacks.json win32-threads-vista-winnt); the
+#     condition variables themselves are the ones of the shim of ui/legacy/windows-win32/getthreadid_shim.cpp.
 #
 # Windows 2000 is NT 5.0: _WIN32_WINNT=0x0500 limits the Windows headers to the APIs of 2000, and
 # -static (with the GCC runtime libraries) leaves no runtime DLL to deploy next to the program.
@@ -39,16 +38,25 @@ set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_VERSION 5.0)
 set(CMAKE_SYSTEM_PROCESSOR i686)
 
-#   LOOMORA_MINGW_THREADS   thread model of the compilers: "posix" (default, the packages
-#                           i686-w64-mingw32-g++-posix and -gcc-posix) or "win32" (no suffix).
+#   LOOMORA_MINGW_THREADS   thread model of the compilers: "win32" (default, the unsuffixed names
+#                           i686-w64-mingw32-g++ and -gcc, which update-alternatives selects on Ubuntu
+#                           from the g++-mingw-w64-i686-win32 package) or "posix" (the -posix names, for
+#                           the test programs only: mingw-w64-win2000-i686-posix-tests.cmake).
+#   The model is also a compile definition of the C++ sources: LOOMORA_MINGW_WIN32_THREADS or
+#   LOOMORA_MINGW_POSIX_THREADS (read by internal/config.hpp and ui/legacy/windows-win32/getthreadid_shim.cpp).
 if(NOT DEFINED LOOMORA_MINGW_THREADS)
-  set(LOOMORA_MINGW_THREADS "posix")
+  set(LOOMORA_MINGW_THREADS "win32")
 endif()
-if(LOOMORA_MINGW_THREADS STREQUAL "posix")
-  set(LOOMORA_MINGW_THREAD_SUFFIX "-posix")
-else()
+if(LOOMORA_MINGW_THREADS STREQUAL "win32")
   set(LOOMORA_MINGW_THREAD_SUFFIX "")
+  set(LOOMORA_MINGW_THREAD_FLAG "-DLOOMORA_MINGW_WIN32_THREADS=1")
+elseif(LOOMORA_MINGW_THREADS STREQUAL "posix")
+  set(LOOMORA_MINGW_THREAD_SUFFIX "-posix")
+  set(LOOMORA_MINGW_THREAD_FLAG "-DLOOMORA_MINGW_POSIX_THREADS=1")
+else()
+  message(FATAL_ERROR "LOOMORA_MINGW_THREADS is \"${LOOMORA_MINGW_THREADS}\": expected \"win32\" or \"posix\"")
 endif()
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES LOOMORA_MINGW_THREADS)
 
 set(CMAKE_C_COMPILER "${LOOMORA_MINGW_PREFIX}gcc${LOOMORA_MINGW_THREAD_SUFFIX}")
 set(CMAKE_CXX_COMPILER "${LOOMORA_MINGW_PREFIX}g++${LOOMORA_MINGW_THREAD_SUFFIX}")
@@ -59,7 +67,7 @@ set(LOOMORA_WINNT 0x0500)
 set(LOOMORA_WINNT_DEFINES "-D_WIN32_WINNT=${LOOMORA_WINNT} -DWINVER=${LOOMORA_WINNT}")
 set(CMAKE_C_FLAGS_INIT "${LOOMORA_WINNT_DEFINES} -static-libgcc")
 set(CMAKE_CXX_FLAGS_INIT
-    "${LOOMORA_WINNT_DEFINES} -DLOOMORA_AVOID_IOSTREAM=1 -static-libgcc -static-libstdc++")
+    "${LOOMORA_WINNT_DEFINES} ${LOOMORA_MINGW_THREAD_FLAG} -DLOOMORA_AVOID_IOSTREAM=1 -static-libgcc -static-libstdc++")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-static -static-libgcc -static-libstdc++")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "-static-libgcc -static-libstdc++")
 

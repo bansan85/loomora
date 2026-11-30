@@ -3,18 +3,20 @@
 #   cmake -S . -B build/windows-x86-tests -G Ninja \
 #         -DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/mingw-w64-win2000-i686-posix-tests.cmake
 #
-# The win32 thread model of mingw-w64-win2000-i686.cmake has no std::condition_variable, so
-# core/tests/format/test_threads.cpp does not compile with it. This file takes everything of
-# mingw-w64-win2000-i686.cmake and switches the compilers to the -posix variants of the same GCC
-# (Debian/Ubuntu naming, the one of the WSL cross build: i686-w64-mingw32-g++-posix). The posix model
-# links winpthreads statically: the -static flag of CMAKE_EXE_LINKER_FLAGS_INIT leaves no DLL to
-# deploy, as the win32 model.
+# Not a shipped configuration: the shipped executables use the win32 model (owner decision 2026-11-30,
+# ADR 0012, mingw-w64-win2000-i686.cmake). The test programs still need the posix model:
+# core/tests/format/test_threads.cpp uses <mutex> and std::thread at the Windows 2000 level
+# (_WIN32_WINNT 0x0500), and the win32 model declares the condition variables that <mutex> needs only
+# from Vista on (LOOMORA_WIN32_THREADS_VISTA_HEADERS is applied to core/src/path/admissibility.cpp only).
+# The posix model (libwinpthread, linked statically: no DLL to deploy) has them at any level; the names
+# it imports from later systems are satisfied by the shim (ui/legacy/windows-win32/getthreadid_shim.cpp,
+# LOOMORA_MINGW_POSIX_THREADS). The Windows 2000 run of loomora_tests recorded in
+# validation/results/006-path-computation used this file.
 #
-# CMake takes one compiler per build directory, not per target: a directory configured with this
-# file is posix all over, libloomora included. The shipped binaries are never built from it; they
-# keep the win32 model of mingw-w64-win2000-i686.cmake (the build directory of the product).
+# This file is mingw-w64-win2000-i686.cmake with LOOMORA_MINGW_THREADS=posix: the compilers are the
+# -posix variants of the same GCC (i686-w64-mingw32-g++-posix). CMake takes one compiler per build
+# directory, not per target: a directory configured with this file is posix all over, libloomora
+# included. Remove it when the test programs build with the win32 model.
 
+set(LOOMORA_MINGW_THREADS "posix")
 include("${CMAKE_CURRENT_LIST_DIR}/mingw-w64-win2000-i686.cmake")
-
-set(CMAKE_C_COMPILER "${LOOMORA_MINGW_PREFIX}gcc-posix")
-set(CMAKE_CXX_COMPILER "${LOOMORA_MINGW_PREFIX}g++-posix")

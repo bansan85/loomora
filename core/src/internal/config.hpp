@@ -78,4 +78,22 @@
 #define LOOMORA_FMT_NO_LARGE_FILES 0
 #endif
 
+/* ---- Thread support of the MinGW-w64 win32 model (fallbacks.json id: win32-threads-vista-winnt) ----
+   The win32 thread model of GCC (LOOMORA_MINGW_WIN32_THREADS, set by the MinGW-w64 toolchain files)
+   declares the condition variables of libstdc++ (bits/gthr-default.h) only from _WIN32_WINNT 0x0600.
+   <mutex> needs them for std::condition_variable, and <future>, which nanoflann.hpp includes, needs
+   <mutex>: a translation unit that includes nanoflann does not compile with the Windows 2000 and XP x64
+   floors (_WIN32_WINNT 0x0500 and 0x0502). On when the win32 model is used with such a floor: the
+   translation unit that includes nanoflann (core/src/path/admissibility.cpp) raises _WIN32_WINNT and
+   WINVER to 0x0600 before its first standard header. Its condition variables are the ones of the shim of
+   ui/legacy/windows-win32/getthreadid_shim.cpp (ADR 0002). Off everywhere else, and always off for the
+   posix model (which has them at any level). */
+#ifndef LOOMORA_WIN32_THREADS_VISTA_HEADERS
+#if defined(LOOMORA_MINGW_WIN32_THREADS) && defined(_WIN32_WINNT) && _WIN32_WINNT < 0x0600
+#define LOOMORA_WIN32_THREADS_VISTA_HEADERS 1
+#else
+#define LOOMORA_WIN32_THREADS_VISTA_HEADERS 0
+#endif
+#endif
+
 #endif
