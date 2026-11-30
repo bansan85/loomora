@@ -14,6 +14,7 @@
 		7C41A5E20000000020A00005 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C41A5E20000000020A00019 /* Foundation.framework */; };
 		7C41A5E20000000020A00006 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C41A5E20000000020A0001A /* UIKit.framework */; };
 		7C41A5E20000000020A00007 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7C41A5E20000000020A0001B /* CoreGraphics.framework */; };
+		7C41A5E20000000020A00008 /* LaunchScreen.xib in Resources */ = {isa = PBXBuildFile; fileRef = 7C41A5E20000000020A0001D /* LaunchScreen.xib */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -29,6 +30,7 @@
 		7C41A5E20000000020A0001A /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		7C41A5E20000000020A0001B /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		7C41A5E20000000020A0001C /* Loomora.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Loomora.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7C41A5E20000000020A0001D /* LaunchScreen.xib */ = {isa = PBXFileReference; lastKnownFileType = file.xib; path = LaunchScreen.xib; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -56,6 +58,7 @@
 				7C41A5E20000000020A00017 /* Probe.h */,
 				7C41A5E20000000020A00014 /* Probe.m */,
 				7C41A5E20000000020A00018 /* Info.plist */,
+				7C41A5E20000000020A0001D /* LaunchScreen.xib */,
 				7C41A5E20000000020A00033 /* Frameworks */,
 				7C41A5E20000000020A00032 /* Products */,
 			);
@@ -129,6 +132,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7C41A5E20000000020A00008 /* LaunchScreen.xib in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
