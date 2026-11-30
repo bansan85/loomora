@@ -243,6 +243,13 @@ def log_text(log):
 
 # ---- private X display -------------------------------------------------------------------------
 
+# Seconds Xvfb may take to report its display number. xkbcomp compiles the keymap first: seconds on a
+# fast host, but on a ubuntu-24.04-arm runner it exceeded the former 20 s limit: the parent gave up,
+# closed the pipe, and Xvfb died with "Cannot write display number to fd". A server that dies
+# reports an end of file at once, so a long limit costs nothing when Xvfb fails.
+XVFB_START_TIMEOUT = 180
+
+
 class Xvfb(object):
     """A private Xvfb on a free display number (-displayfd): never WSLg's :0."""
 
@@ -257,7 +264,7 @@ class Xvfb(object):
             pass_fds=(w,), stdout=logf, stderr=logf)
         os.close(w)
         atexit.register(self.stop)
-        ready = select.select([r], [], [], 20)[0]
+        ready = select.select([r], [], [], XVFB_START_TIMEOUT)[0]
         number = os.read(r, 32).strip() if ready else b""
         os.close(r)
         if not number.isdigit():
@@ -1308,6 +1315,8 @@ def main(argv=None):
             if has_full:
                 print("verify full: %s" % e)
                 return 2
+            # not silent: the checks that open a window then fail with "cannot open the display"
+            print("verify: no private X display: %s" % e, file=sys.stderr)
     ctx.started = time.time()
     try:
         for c in plan:
