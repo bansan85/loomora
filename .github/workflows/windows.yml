@@ -249,11 +249,12 @@ jobs:
         run: ctest --preset host-msvc
       - name: Verify (quick, MSVC, without the strict C++11 check and without the ctest run above)
         run: |
-          python tools/verify.py quick --windows-compiler msvc --only build,vectors,format-files,readonly,cli,ui-project,corpus,ui-logic,records,diff \
+          # --only names the Win32 vectors (run-vectors-legacy): the kind `vectors` would also select the Modern
+          # UI run, which needs the WinUI build and the Windows App Runtime of winui3.yml (not in this job, by design).
+          python tools/verify.py quick --windows-compiler msvc --only build,run-vectors-legacy,format-files,readonly,cli,ui-project,corpus,ui-logic,records,diff \
             --build-dir "$RUNNER_TEMP/loomora-build" --jobs 4 2>&1 | tee "$RUNNER_TEMP/verify.log"
-          # A skipped check is a check that did not run: in CI it is an error. The Modern UI run
-          # is skipped here by design (it needs the WinUI build of winui3.yml).
-          if grep '^SKIP' "$RUNNER_TEMP/verify.log" | grep -v 'windows modern'; then
+          # A skipped check is a check that did not run: in CI it is an error.
+          if grep '^SKIP' "$RUNNER_TEMP/verify.log"; then
             echo "::error::a verify.py check was skipped"
             exit 1
           fi
