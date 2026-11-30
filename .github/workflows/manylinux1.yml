@@ -44,6 +44,11 @@ defaults:
     shell: bash
 
 env:
+  # actions/checkout runs `git init`, which prints a hint about the default branch name of Git 3.0 when
+  # init.defaultBranch is not set. The checked-out branch is chosen by the action, so the name is irrelevant.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
   # The name `run_vectors.py --docker` is given, and the Docker volume that is the build folder of
   # the container ($HOME/loomora-build of its root user), as in L.11.
   IMAGE: loomora-manylinux1
