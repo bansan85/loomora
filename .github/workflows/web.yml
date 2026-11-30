@@ -212,6 +212,11 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: windows-2025
     timeout-minutes: 20
+    # `actions: read` lets `gh run download` list and fetch the artifacts of this run; a job-level
+    # block replaces the workflow-level one, so `contents: read` (checkout) is repeated.
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Check out (no submodule)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -221,11 +226,16 @@ jobs:
       # run_vectors.py (tools/check_probe.py) reads the spec 001 schema from the docs submodule.
       - name: Fetch the docs submodule (schema of tools/check_probe.py)
         run: git submodule update --init --depth 1 docs/implementation
+      # The GitHub CLI of the image (a Go program, no node process) instead of actions/download-artifact:
+      # every release of that action (v4 to v8) bundles @actions/artifact, whose unzip code calls the
+      # deprecated `new Buffer()` and prints "[DEP0005] DeprecationWarning" (actions/download-artifact#484,
+      # no fix upstream). With one --name, gh extracts the files straight into --dir, like the action.
       - name: Download the Modern page
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: web-modern-dist
-          path: ${{ runner.temp }}/web-modern-dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: gh run download "$RUN_ID" --name web-modern-dist --dir "$RUNNER_TEMP/web-modern-dist"
       - name: Install the python packages of the tools
         run: python -m pip install -r tools/requirements.txt
       - name: Vectors in headless Chrome
