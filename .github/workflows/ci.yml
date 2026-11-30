@@ -42,6 +42,10 @@ defaults:
     shell: bash
 
 env:
+  # The Linux jobs build with gcc only (the CI never compiles with clang on Linux; clang is kept for the
+  # Apple builds and for the libFuzzer target of the fuzz job, which sets its own compiler).
+  CC: gcc
+  CXX: g++
   # The packages of docs/building/README.md for a Linux build host (backend, Xlib and gtkmm 3 UIs),
   # python3-jsonschema for tools/check_probe.py, xvfb for the private X display of verify.py.
   LINUX_PACKAGES: >-
