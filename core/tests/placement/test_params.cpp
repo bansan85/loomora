@@ -516,8 +516,9 @@ TEST_CASE("params: the layout's maximum and zone are optional", "[placement][par
     p = accepted(text_of(m));
     CHECK(p.max_nails == 200);
     REQUIRE(p.zone.size() >= 4);
+    // The zone is in the frame of the nails, y up: the top-left corner of the rectangle is at (-50, +25).
     CHECK(p.zone[0].first == Approx(-50.0));
-    CHECK(p.zone[0].second == Approx(-25.0));
+    CHECK(p.zone[0].second == Approx(25.0));
 }
 
 TEST_CASE("params: count above the layout's maximum, and a bad maximum or zone, are refused", "[placement][params]") {
