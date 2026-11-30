@@ -179,6 +179,8 @@ Run once every iteration is finished, as the owner ordered. Nothing here is run 
 - [X] T-G7 Add the single-run timing benchmark (3a7890b, 9b4a538): 0f46df8
 - [X] T055 (iteration 7) Merge each branch into master with `--no-ff`; remove the worktrees and branches (`008-fix-ui`, `008-timing`, `tools-std-parallel`, `fix-crop-unused`, `fix-workshop-wait`, `fix-layout-menu-wait`, `fix-spool-list-wait`)
 
+- [X] T-G8 Baseline on the commit before spec 008 (`caa076b`, detached worktree, scenarios of the first full run): 7 of 8 fail there too (compute-path, dependents, disabled-features, nails-density-5000, nails-report-texts, open-invalid, roundtrip-matrix); nails-refused-values passes. So these failures predate spec 008. compute-path and disabled-features ran without the untracked fixture `tests/ui/fixtures/path-reference.loomora`, so their baseline failures are not separable from it. Fixed on master anyway (T-G3, T-G5).
+
 **Checkpoint**: master holds every fix; the only validation left is the owner's WinUI check (T054 §5).
 
 ---
