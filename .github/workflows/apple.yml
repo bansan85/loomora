@@ -115,6 +115,9 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
+      # run_vectors.py (tools/check_probe.py) reads the spec 001 schema from the docs submodule.
+      - name: Fetch the docs submodule (schema of tools/check_probe.py)
+        run: git submodule update --init --depth 1 docs/implementation
       # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
       # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
       # docs repository.
@@ -181,6 +184,9 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
+      # run_vectors.py (tools/check_probe.py) reads the spec 001 schema from the docs submodule.
+      - name: Fetch the docs submodule (schema of tools/check_probe.py)
+        run: git submodule update --init --depth 1 docs/implementation
       # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
       # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
       # docs repository.
@@ -298,6 +304,9 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
+      # run_vectors.py (tools/check_probe.py) reads the spec 001 schema from the docs submodule.
+      - name: Fetch the docs submodule (schema of tools/check_probe.py)
+        run: git submodule update --init --depth 1 docs/implementation
       # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
       # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
       # docs repository.
