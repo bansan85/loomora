@@ -14,6 +14,7 @@
 #include "format/io/sink.hpp"
 #include "format/io/source.hpp"
 #include "format/report.hpp"
+#include "internal/decimal.hpp"
 #include "loomora.h"
 
 namespace loomora {
@@ -103,17 +104,18 @@ std::string record_path(const std::string &dir, const std::string &project_id, s
     std::string path = dir;
     if (path[path.size() - 1] != '/' && path[path.size() - 1] != '\\')
         path += kSeparator;
-    path += "progress-" + project_id + "-" + std::to_string(result_id) + ".json";
+    path += "progress-" + project_id + "-" + loomora::internal::decimal(result_id) + ".json";
     return path;
 }
 
 std::string to_json(const std::string &project_id, std::uint32_t result_id, const Progress &state) {
     std::string out = "{\"version\":1,\"project_id\":\"" + project_id + "\",\"result_id\":" +
-                      std::to_string(result_id) + ",\"step\":" + std::to_string(state.step) + ",\"bookmarks\":[";
+                      loomora::internal::decimal(result_id) + ",\"step\":" +
+                      loomora::internal::decimal(state.step) + ",\"bookmarks\":[";
     for (std::size_t i = 0; i < state.bookmarks.size(); ++i) {
         if (i != 0)
             out += ',';
-        out += std::to_string(state.bookmarks[i]);
+        out += loomora::internal::decimal(state.bookmarks[i]);
     }
     out += "],\"updated_at\":\"" + state.updated_at + "\"}\n";
     return out;
@@ -153,7 +155,7 @@ Description describe(const Sequence &seq, std::uint64_t step, int convention) {
         } else {
             const Point from = position(seq, seq.steps[static_cast<std::size_t>(step - 2)].nail);
             const int hour = passing_hour(arrival_hour(from, at), cur.ccw);
-            d.line = std::string("pass ") + dial_name(hour) + " (" + std::to_string(hour) + " o'clock)";
+            d.line = std::string("pass ") + dial_name(hour) + " (" + loomora::internal::decimal(hour) + " o'clock)";
         }
         break;
     case kTechnicalCw:
