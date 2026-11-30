@@ -50,6 +50,7 @@ target_link_libraries(loomora_fuzzlib PUBLIC loomora_zlib)
 target_link_libraries(loomora_fuzzlib PRIVATE loomora_clipper2)  # the path module (spec 006), as in core/CMakeLists.txt
 target_link_libraries(loomora_fuzzlib PRIVATE loomora_triangle)  # the Delaunay refinement (spec 005), as in core/CMakeLists.txt
 target_include_directories(loomora_fuzzlib SYSTEM PRIVATE "${LOOMORA_NANOFLANN_DIR}")
+loomora_nanoflann_fallbacks(loomora_fuzzlib)  # as in core/CMakeLists.txt (off but on the Android Legacy toolchain)
 set_target_properties(loomora_fuzzlib PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
                                                  CXX_VISIBILITY_PRESET hidden)
 if(FUZZ_SAN_FLAGS)
