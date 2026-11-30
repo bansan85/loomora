@@ -152,6 +152,7 @@
 		7C41A5E20000000020A00038 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
 				ARCHS = "armv7 armv7s arm64";
 				"ARCHS[sdk=iphoneos*]" = "armv7 armv7s arm64";
 				"ARCHS[sdk=iphonesimulator*]" = "i386 x86_64";
@@ -182,6 +183,7 @@
 		7C41A5E20000000020A00039 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
 				ARCHS = "armv7 armv7s arm64";
 				"ARCHS[sdk=iphoneos*]" = "armv7 armv7s arm64";
 				"ARCHS[sdk=iphonesimulator*]" = "i386 x86_64";
