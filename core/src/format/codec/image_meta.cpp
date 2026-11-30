@@ -249,7 +249,7 @@ Bytes strip_webp(const std::uint8_t *data, std::size_t len) {
         }
         pos = next;
     }
-    if (out.size() - 8 > 0xFFFFFFFFull)
+    if (exceeds_u32(out.size() - 8))
         bad("WebP is too large");
     write_u32(&out[4], static_cast<std::uint32_t>(out.size() - 8));
     return out;
