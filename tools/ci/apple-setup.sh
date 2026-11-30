@@ -60,7 +60,7 @@ venv="${RUNNER_TEMP:-/tmp}/loomora-venv"
 python3 -m venv "$venv"
 "$venv/bin/python" -m pip install --disable-pip-version-check --quiet jsonschema
 show "python in the environment" "$venv/bin/python" --version
-show "jsonschema" "$venv/bin/python" -c 'import jsonschema; print(jsonschema.__version__)'
+show "jsonschema" "$venv/bin/python" -c 'from importlib.metadata import version; print(version("jsonschema"))'
 if [ -n "${GITHUB_PATH:-}" ]; then
   echo "$venv/bin" >> "$GITHUB_PATH"
 fi
