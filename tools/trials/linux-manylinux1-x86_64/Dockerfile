@@ -27,8 +27,5 @@ RUN yum --disablerepo='*' --enablerepo=base,updates,extras,libselinux --exclude=
         xorg-x11-fonts-Type1 dejavu-lgc-fonts bitstream-vera-fonts \
     && yum clean all
 RUN chmod 755 /usr/local/bin/Xvfb
-# pip of the image is 24.0: PIP_ROOT_USER_ACTION (22.1+) silences the warning about running as root, which is the
-# only user of this image, and PIP_DISABLE_PIP_VERSION_CHECK the notice of a newer pip (an older pip ignores both).
-ENV PIP_ROOT_USER_ACTION=ignore PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN /opt/python/cp38-cp38/bin/python3 -m pip install "cmake<3.23" \
     && ln -s /opt/python/cp38-cp38/bin/cmake /usr/local/bin/cmake && ln -s /opt/python/cp38-cp38/bin/ctest /usr/local/bin/ctest
