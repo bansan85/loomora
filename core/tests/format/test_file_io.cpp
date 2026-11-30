@@ -18,6 +18,9 @@
 #endif
 #include <windows.h>
 #include <winioctl.h>
+#ifdef _MSC_VER
+#include <share.h>
+#endif
 #else
 #include <dirent.h>
 #include <fcntl.h>
@@ -192,7 +195,11 @@ bool make_sparse_file(const std::string &path, std::uint64_t size, const char *m
 
 // Whole-file helpers on the C library: UTF-8 paths on POSIX, wide paths on Windows.
 FILE *open_c(const std::string &path, const char *mode) {
-#ifdef _WIN32
+#ifdef _MSC_VER
+    // _wfopen is flagged as unsafe (C4996) and _wfopen_s opens with exclusive sharing, which fails while
+    // the code under test holds a handle: _wfsopen with _SH_DENYNO shares like _wfopen.
+    return _wfsopen(wide(path).c_str(), wide(mode).c_str(), _SH_DENYNO);
+#elif defined(_WIN32)
     return _wfopen(wide(path).c_str(), wide(mode).c_str());
 #else
     return std::fopen(path.c_str(), mode);
