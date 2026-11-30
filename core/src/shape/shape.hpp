@@ -96,7 +96,13 @@ FrameParams parse_frame(const rapidjson::Value &root);
 std::vector<Point> resolve(const Spec &spec, const std::string &prefix = std::string());
 
 // The zone a layout allows its nails in: parse_spec of `object` then resolve, the field names starting with `prefix`.
+// The points stay y downwards, as the shape outlines are.
 std::vector<Point> resolve_zone(const rapidjson::Value &object, const std::string &prefix);
+
+// The same zone in the frame of the placement and of the nails (spec 002 FR-015: origin at the centre of the bounding
+// box, x to the right, y UP): resolve_zone with the y of every point negated. The layouts and the nails are checked
+// against this one, never against resolve_zone.
+std::vector<Point> resolve_zone_frame(const rapidjson::Value &object, const std::string &prefix);
 
 // The outline and the exclusions of a frame resolved, each exclusion moved to its position, and checked: every
 // point of an exclusion inside the outline or within the tolerance of the format (0.01 mm).

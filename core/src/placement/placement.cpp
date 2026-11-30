@@ -391,6 +391,9 @@ Reason place_singular(Context &ctx) {
     const Geometry &geometry = ctx.geometry();
     if (!is_valid_raster(geometry.raster))
         return kNoSingular;
+    // The outline (clipped to the zone of the layout), the exclusions and the frame at the composition offset, as the
+    // other placements take them (research D7, geometry_at_offset); the picture is the one of the geometry given.
+    const Geometry support = geometry_at_offset(geometry, params);
     const bool photograph = params.picture_type == kPhotograph;
     const std::uint32_t fill_threshold =
         params.has_black_white_threshold ? params.black_white_threshold : otsu_threshold(geometry.raster.luma);
@@ -400,10 +403,10 @@ Reason place_singular(Context &ctx) {
     RasterFrame frame = RasterFrame();
     frame.columns = geometry.raster.width;
     frame.rows = geometry.raster.height;
-    frame.centre_x_mm = geometry.centre_x_mm;
-    frame.centre_y_mm = geometry.centre_y_mm;
-    frame.width_mm = geometry.width_mm;
-    frame.height_mm = geometry.height_mm;
+    frame.centre_x_mm = support.centre_x_mm;
+    frame.centre_y_mm = support.centre_y_mm;
+    frame.width_mm = support.width_mm;
+    frame.height_mm = support.height_mm;
     const double pixel_mm = std::max(geometry.width_mm / geometry.raster.width,
                                      geometry.height_mm / geometry.raster.height);
     const double half_pixel_mm = pixel_mm / 2.0;
@@ -427,7 +430,7 @@ Reason place_singular(Context &ctx) {
     for (std::size_t i = 0; i < candidates.size(); ++i) {
         if (!ctx.attempt())
             return kNone; // cancelled: no reason is kept
-        if (layout_kind(geometry, half_pixel_mm, candidates[i].x_um, candidates[i].y_um) == 0)
+        if (layout_kind(support, half_pixel_mm, candidates[i].x_um, candidates[i].y_um) == 0)
             dropped_outside = true;
         else
             inside.push_back(candidates[i]);
@@ -437,7 +440,7 @@ Reason place_singular(Context &ctx) {
     for (std::size_t i = 0; i < chosen.size(); ++i) {
         if (!ctx.attempt())
             return kNone;
-        const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, chosen[i].x_um, chosen[i].y_um);
+        const std::uint32_t kind = layout_kind(support, half_pixel_mm, chosen[i].x_um, chosen[i].y_um);
         ctx.add_nail(kind, chosen[i].x_um, chosen[i].y_um);
     }
     const std::uint32_t singular_count = static_cast<std::uint32_t>(chosen.size());
@@ -464,14 +467,14 @@ Reason place_singular(Context &ctx) {
             if (shares[i] == 0)
                 continue;
             bool cancelled = false;
-            const std::vector<PointUm> positions = fill_positions(ctx, geometry, half_pixel_mm, contours[i], shares[i],
+            const std::vector<PointUm> positions = fill_positions(ctx, support, half_pixel_mm, contours[i], shares[i],
                                                                   min_um, dropped_outside, cancelled);
             if (cancelled)
                 return kNone;
             for (std::size_t k = 0; k < positions.size(); ++k) {
                 if (!ctx.attempt())
                     return kNone;
-                const std::uint32_t kind = layout_kind(geometry, half_pixel_mm, positions[k].x, positions[k].y);
+                const std::uint32_t kind = layout_kind(support, half_pixel_mm, positions[k].x, positions[k].y);
                 if (kind == 0) {
                     dropped_outside = true;
                     continue;

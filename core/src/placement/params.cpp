@@ -266,7 +266,7 @@ Params parse_params(const char *json, std::size_t len) {
     }
     if (const Value *zone = optional(doc, "shape")) {
         object_at(*zone, "shape");
-        const std::vector<shape::Point> outline = shape::resolve_zone(*zone, "shape");
+        const std::vector<shape::Point> outline = shape::resolve_zone_frame(*zone, "shape");
         for (std::size_t i = 0; i < outline.size(); ++i)
             p.zone.push_back(std::make_pair(outline[i].x, outline[i].y));
     }
