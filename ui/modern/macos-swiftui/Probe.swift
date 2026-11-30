@@ -64,6 +64,10 @@ struct ProbeOptions {
 
 enum Probe {
     private static let exitDelaySeconds = 2.0
+    // Probe mode: the line is written anyway when no window appeared after this long (as the Android UI
+    // does after 10 s), with "displayed": false, so that a UI that draws nothing fails instead of
+    // waiting forever.
+    private static let giveUpSeconds = 10.0
     private static let launch = DispatchTime.now()
     private static var displayedAt: DispatchTime?
     private static var finishScheduled = false
@@ -91,6 +95,19 @@ enum Probe {
         }
     }
 
+    // Probe mode: starts the give-up countdown at launch; it does nothing when a window appeared by then
+    // (the normal 2-second countdown of windowAppeared is running).
+    static func armGiveUp(_ state: AppState) {
+        if !options.enabled {
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + giveUpSeconds) {
+            if displayedAt == nil {
+                finish(state, gaveUp: true)
+            }
+        }
+    }
+
     // Project probe mode: the line of `loomora validate --quiet` goes to stdout; returns the exit status.
     static func runProject(_ mode: ProjectProbeMode, path: String) -> Int32 {
         let result = Native.projectProbe(mode: mode, path: path)
@@ -109,8 +126,10 @@ enum Probe {
         return UInt32(clamping: (shown.uptimeNanoseconds - launch.uptimeNanoseconds) / 1_000_000)
     }
 
-    // After 2 seconds: the probe line goes to stdout and the application terminates (status 0).
-    private static func finish(_ state: AppState) {
+    // After 2 seconds: the probe line goes to stdout and the application terminates (status 0). When
+    // no window ever appeared (gaveUp): the same line, with what the application knows of its windows
+    // on stderr, and status 1.
+    private static func finish(_ state: AppState, gaveUp: Bool = false) {
         let line = Native.probeRecord(platformId: SystemInfo.platformId,
                                       input: state.input,
                                       displayedText: state.greetingText,
@@ -124,6 +143,14 @@ enum Probe {
             exit(1)
         }
         FileHandle.standardOutput.write(Data((record + "\n").utf8))
+        if gaveUp {
+            let windows = NSApplication.shared.windows
+            let visible = windows.filter { $0.isVisible }.count
+            writeError("loomora: no window appeared within \(Int(giveUpSeconds)) s of the launch; "
+                       + "\(windows.count) window(s), \(visible) visible, active: "
+                       + "\(NSApplication.shared.isActive), arguments: \(CommandLine.arguments)")
+            exit(1)
+        }
         NSApplication.shared.terminate(nil)
     }
 }
