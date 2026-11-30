@@ -114,8 +114,7 @@ jobs:
       - name: Fetch the docs submodule (schema of tools/check_probe.py)
         run: git submodule update --init --depth 1 docs/implementation
       # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
-      # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
-      # docs repository.
+      # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow) by the next step.
       - name: Fetch the zlib, RapidJSON and Clipper2 submodules
         run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
       - name: Install the node of the host
