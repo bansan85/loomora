@@ -42,6 +42,11 @@ defaults:
     shell: bash
 
 env:
+  # actions/checkout runs `git init`, which prints a hint about the default branch name of Git 3.0 when
+  # init.defaultBranch is not set. The checked-out branch is chosen by the action, so the name is irrelevant.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
   # The Linux jobs build with gcc only (the CI never compiles with clang on Linux; clang is kept for the
   # Apple builds and for the libFuzzer target of the fuzz job, which sets its own compiler).
   CC: gcc
