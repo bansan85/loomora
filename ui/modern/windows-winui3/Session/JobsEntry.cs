@@ -9,7 +9,7 @@
 // compositions, and the composition member of compute_nails and compute_path, which copies the frame, layout
 // and image of the composition).
 // Source: docs/implementation/adr/0025-compute-parameters-extension-entry.md, 0026-compute-parameters-amendment.md and
-// 0028-compute-parameters-stored.md, tasks.md T065, T086, T087; specs/007-job-composition/data-model.md and
+// 0028-compute-parameters-stored.md, tasks.md T065, T086, T087; docs/implementation/specs/007-job-composition/data-model.md and
 // contracts/compute-json.md.
 using System;
 using System.Collections.Generic;
