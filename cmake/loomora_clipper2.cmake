@@ -28,9 +28,25 @@ if(NOT EXISTS "${LOOMORA_CLIPPER2_INC_DIR}/clipper2/clipper.h")
                       "Set LOOMORA_CLIPPER2_DIR to the root of the Clipper2 C++11 fork (the folder that holds CPP/Clipper2Lib).")
 endif()
 
+# The port uses std::max_align_t, which the libstdc++ of GCC 4.8 (the manylinux1 image) does not declare:
+# the shim cmake/loomora_clipper2_compat.h is force-included, for GCC older than 4.9 only. Every other
+# compiler (GCC 4.9 and later, Clang, Apple, MSVC) builds the port unchanged.
+set(LOOMORA_CLIPPER2_MAX_ALIGN_SHIM OFF)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 4.9)
+  set(LOOMORA_CLIPPER2_MAX_ALIGN_SHIM ON)
+endif()
+
 list(TRANSFORM LOOMORA_CLIPPER2_SOURCES PREPEND "${LOOMORA_CLIPPER2_SRC_DIR}/")
 add_library(loomora_clipper2 STATIC ${LOOMORA_CLIPPER2_SOURCES})
 target_include_directories(loomora_clipper2 SYSTEM PUBLIC "${LOOMORA_CLIPPER2_INC_DIR}")
 set_target_properties(loomora_clipper2 PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
                                                   CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON
                                                   POSITION_INDEPENDENT_CODE ON)
+# PUBLIC, not PRIVATE: the backend includes the port's headers too (core/src/path/admissibility.cpp and
+# core/src/placement/placement.cpp include clipper2/clipper.h, which includes clipper.engine.h), so loomora,
+# loomora_shared and loomora_fuzzlib, which link this target PRIVATE, must get the same -include to compile.
+if(LOOMORA_CLIPPER2_MAX_ALIGN_SHIM)
+  target_compile_options(loomora_clipper2 PUBLIC
+                         "$<$<COMPILE_LANGUAGE:CXX>:-include>"
+                         "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_LIST_DIR}/loomora_clipper2_compat.h>")
+endif()
