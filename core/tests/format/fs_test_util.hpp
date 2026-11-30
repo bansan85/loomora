@@ -14,6 +14,9 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
+#ifdef _MSC_VER
+#include <share.h>
+#endif
 #else
 #include <dirent.h>
 #include <sys/stat.h>
@@ -66,11 +69,13 @@ inline std::vector<std::string> list_dir(const std::string &dir) {
 }
 #endif
 
-// fopen under every compiler; the MSVC runtime flags fopen as unsafe (C4996), so it gets fopen_s.
+// fopen under every compiler. The MSVC runtime flags fopen as unsafe (C4996) and fopen_s opens the
+// file with exclusive sharing, which fails while the code under test holds a handle on it (a save
+// that reads the old file, a reader opened before a replace). _fsopen with _SH_DENYNO is neither
+// deprecated nor exclusive: it shares the file the way fopen does.
 inline FILE *open_file(const std::string &path, const char *mode) {
 #ifdef _MSC_VER
-    FILE *f = nullptr;
-    return fopen_s(&f, path.c_str(), mode) == 0 ? f : nullptr;
+    return _fsopen(path.c_str(), mode, _SH_DENYNO);
 #else
     return std::fopen(path.c_str(), mode);
 #endif
