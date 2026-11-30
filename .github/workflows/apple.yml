@@ -31,10 +31,9 @@
 #
 # Every job prints the runner image, macOS, Xcode (all those installed), clang, Swift, SDK and simulator
 # runtime versions first (tools/ci/apple-setup.sh; toolchain.txt in the logs artifact), which the procedures
-# macos.md and ios.md need. The build does not need the docs repository: it is not fetched, so
-# tools/build.py prints a warning and writes no deliverable record, as in windows.yml. Only the zlib,
-# RapidJSON, nanoflann, Clipper2 and Triangle submodules are fetched, by their own step, because the
-# backend links and includes them.
+# macos.md and ios.md need. Every job fetches the docs repository (the deliverable record of
+# tools/build.py, and the schema read by tools/check_probe.py) and, by their own step, the zlib, RapidJSON,
+# nanoflann, Clipper2 and Triangle submodules, because the backend links and includes them.
 #
 # The jobs ARE part of the `gate`: each one is a claim of T126, a failure is a real failure. Only the INFO
 # steps and the diagnostics never fail a job.
@@ -60,6 +59,13 @@ concurrency:
 defaults:
   run:
     shell: bash
+
+env:
+  # actions/checkout runs `git init`, which prints a hint about the default branch name of Git 3.0 when
+  # init.defaultBranch is not set. The checked-out branch is chosen by the action, so the name is irrelevant.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
 
 jobs:
   # Decides whether the Apple jobs run. Pull requests from this repository are already built by the
@@ -255,9 +261,13 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
+      # tools/build.py writes the deliverable record into the docs submodule: without it the build prints
+      # a WARNING and writes no record.
+      - name: Fetch the docs submodule (deliverable record of tools/build.py)
+        run: git submodule update --init --depth 1 docs/implementation
       # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and nanoflann, and
       # links the Clipper2 port (spec 006) and Triangle (spec 005): all five are git submodules, fetched
-      # alone (shallow), without the docs repository.
+      # alone (shallow) by the next step.
       - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
         run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: "INFO toolchain versions and Python environment"
@@ -367,9 +377,13 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
+      # tools/build.py writes the deliverable record into the docs submodule: without it the build prints
+      # a WARNING and writes no record.
+      - name: Fetch the docs submodule (deliverable record of tools/build.py)
+        run: git submodule update --init --depth 1 docs/implementation
       # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and nanoflann, and
       # links the Clipper2 port (spec 006) and Triangle (spec 005): all five are git submodules, fetched
-      # alone (shallow), without the docs repository.
+      # alone (shallow) by the next step.
       - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
         run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
       - name: "INFO toolchain versions and Python environment"
