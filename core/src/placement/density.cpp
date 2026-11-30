@@ -514,19 +514,24 @@ DensityResult blue_noise(const DensityField &field, const FrameBox &frame, std::
         }
         bool have = false;
         PointUm best = PointUm{0, 0};
-        std::int64_t best_d2 = 0;
+        double best_score = 0.0;
         for (int k = 0; k < kBlueCandidates; ++k) {
             const CellPoint c = draw_cell_point(field.width, cum, prng);
             const PointUm q = lattice.point_at(c.column, c.row);
-            if (!hooks.accepts(q))
+            // The cell of the point as poisson_disk reads it: a point that rounds onto a cell of rho 0 is refused.
+            const double rho = field.rho[lattice.cell_index(q)];
+            if (!(rho > 0.0) || !hooks.accepts(q))
                 continue;
             std::int64_t d2 = kNoDistance;
             if (!index.nearest_d2(q, d2))
                 d2 = kNoDistance;
-            if (!have || d2 > best_d2) {
+            // Score: the squared distance to the nearest nail, times rho (research R7). The nails then follow
+            // 1 / sqrt(rho) in spacing, so they follow the darkness; the distance alone flattens them towards the gaps.
+            const double score = static_cast<double>(d2) * rho;
+            if (!have || score > best_score) {
                 have = true;
                 best = q;
-                best_d2 = d2;
+                best_score = score;
             }
         }
         if (have) {
