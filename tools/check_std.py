@@ -7,7 +7,7 @@ Usage: python tools/check_std.py [--build-dir DIR] [--keep] [-v] [--jobs N]
 pool; the results are reported in source order. Default: the CPU count. --jobs 1 runs them one by one.
 The compilers' temporary files go to a tmp folder of the build directory (TMPDIR), not to /tmp.
 
-For every GCC and Clang found on the host (g++, clang++, clang++-NN), it:
+For every GCC and Clang found on the host (g++, clang++, clang++-NN; --compilers gcc or clang limits it), it:
   1. compiles every core/src/**/*.cpp (the format code included) and the Clipper2 port with -std=c++11 -pedantic-errors -Wall -Wextra -Werror;
   2. compiles core/include/loomora.h (and loomora_project.h, which it includes) as C89 (-std=c89 -pedantic-errors) and as C++98;
   3. builds a shared library with -fvisibility=hidden plus the export list of core/loomora.map
@@ -141,12 +141,14 @@ def version_of(exe):
     return out.splitlines()[0].strip() if rc == 0 and out else "unknown version"
 
 
-def find_compilers():
-    """Return [(family, cxx, cc)] for the GCC and Clang drivers found on PATH."""
+def find_compilers(families=("gcc", "clang")):
+    """Return [(family, cxx, cc)] for the GCC and Clang drivers found on PATH, of the families asked for."""
     found = []
-    gxx = shutil.which("g++")
+    gxx = shutil.which("g++") if "gcc" in families else None
     if gxx:
         found.append(("gcc", gxx, shutil.which("gcc")))
+    if "clang" not in families:
+        return found
     # clang++ or the highest clang++-NN (Debian/Ubuntu install only the versioned names).
     clang = shutil.which("clang++")
     cc = shutil.which("clang")
@@ -468,14 +470,19 @@ def main():
     ap.add_argument("-v", "--verbose", action="store_true")
     ap.add_argument("--jobs", type=positive_int, default=os.cpu_count() or 4,
                     help="independent compiles run at a time (default: %(default)s; 1 = sequential)")
+    ap.add_argument("--compilers", default="gcc,clang",
+                    help="comma-separated families to check: gcc, clang (default: both found on PATH)")
     args = ap.parse_args()
+    families = [f.strip() for f in args.compilers.split(",") if f.strip()]
+    if not families or any(f not in ("gcc", "clang") for f in families):
+        ap.error("--compilers takes gcc and/or clang")
 
-    compilers = find_compilers()
+    compilers = find_compilers(families)
     if not compilers:
-        print("check_std: neither GCC (g++) nor Clang (clang++) found on PATH: cannot check",
+        print("check_std: no compiler of --compilers (%s) found on PATH: cannot check" % args.compilers,
               file=sys.stderr)
         return 1
-    for fam in ("gcc", "clang"):
+    for fam in families:
         if not any(c[0] == fam for c in compilers):
             print("note: %s not found on PATH, skipped" % ("g++" if fam == "gcc" else "clang++"))
 

@@ -101,7 +101,7 @@ Where each one runs: Windows Legacy cross-built in WSL with MinGW-w64; Windows M
 
 ## Continuous integration
 
-Seven GitHub Actions workflows (the badges above) build and test on hosted runners what they can run: Linux, Windows (MinGW-w64 cross build and clang), WinUI 3, Web, Android and manylinux1. What no hosted runner can run (Windows 2000 and Firefox 10 virtual machines, Apple systems, old Linux distributions in Docker) is a local run. See [Continuous integration](docs/building/README.md#continuous-integration) and [Local runs (not CI)](docs/building/README.md#local-runs-not-ci) in the build guide.
+Seven GitHub Actions workflows (the badges above) build and test on hosted runners what they can run: Linux, Windows (MinGW-w64 cross build and MSVC host build), WinUI 3, Web, Android and manylinux1. What no hosted runner can run (Windows 2000 and Firefox 10 virtual machines, Apple systems, old Linux distributions in Docker) is a local run. See [Continuous integration](docs/building/README.md#continuous-integration) and [Local runs (not CI)](docs/building/README.md#local-runs-not-ci) in the build guide.
 
 ## Contributing and branch workflow
 

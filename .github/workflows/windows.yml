@@ -4,7 +4,7 @@
 # What runs here: the MinGW-w64 cross build of the Windows Legacy UI on an Ubuntu runner (the
 # toolchain of the product, the import allowlist check of tools/check_imports.py), the 15 reference
 # vectors through the x64 and x86 executables on Windows runners (x86 under WOW64; the ARM runner
-# runs both under its emulation), and the clang + Ninja host build with ctest on a Windows runner.
+# runs both under its emulation), and the MSVC host build with ctest on a Windows runner.
 #
 # What does NOT run here, and is not CI: the Windows 2000, XP, Vista, 7, 8.1 and 10 ladders. They
 # are local runs in VirtualBox virtual machines (guest-control launcher of tools/run_vectors.py),
@@ -215,16 +215,19 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # `python tools/verify.py quick` on a Windows image: the clang + Ninja host build of the backend
-  # and of the Win32 UI (CMakePresets.json host-clang), ctest (selftest and Catch2), the vectors
-  # through the executable it built, the .loomora format checks of T099 (format-files, readonly,
+  # The MSVC host build (no clang on Windows in CI): the host-msvc preset of CMakePresets.json builds the
+  # backend, then ctest of that preset runs the selftest and the Catch2 tests. Then
+  # `python tools/verify.py quick --windows-compiler msvc` builds the Win32 UI with MSVC too, runs the
+  # vectors through the executable it built, the .loomora format checks of T099 (format-files, readonly,
   # cli validate on loomora-cli.exe, ui project, corpus+validator: see verify.py --list), check_ui_logic,
-  # validate_records and the self-tests. The strict C++11 check (`std`) is left out: it needs GCC and runs on the Linux jobs of ci.yml.
+  # validate_records and the self-tests. The strict C++11 check (`std`) is left out: it needs GCC and runs
+  # on the Linux jobs of ci.yml. The Visual Studio 2026 image is the one of winui3.yml (the MSVC generator).
   host-build:
-    name: host build (clang, windows-2025)
+    name: host build (MSVC, windows-2025-vs2026)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: windows-2025
+    # the MSVC generator of verify.py and the host-msvc preset need the Visual Studio 2026 image (as winui3.yml)
+    runs-on: windows-2025-vs2026
     timeout-minutes: 40
     steps:
       - name: Check out with the Catch2 and docs submodules
@@ -236,12 +239,17 @@ jobs:
         run: python -m pip install --disable-pip-version-check jsonschema
       - name: Tool versions
         run: |
-          clang --version
+          "C:/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath -property installationVersion
           cmake --version
-          ninja --version
-      - name: Verify (quick, without the strict C++11 check)
+      - name: Build the host-msvc preset (MSVC, x64)
         run: |
-          python tools/verify.py quick --only build,ctest,vectors,format-files,readonly,cli,ui-project,corpus,ui-logic,records,diff \
+          cmake --preset host-msvc
+          cmake --build --preset host-msvc
+      - name: ctest of the host-msvc preset (selftest and Catch2)
+        run: ctest --preset host-msvc
+      - name: Verify (quick, MSVC, without the strict C++11 check and without the ctest run above)
+        run: |
+          python tools/verify.py quick --windows-compiler msvc --only build,vectors,format-files,readonly,cli,ui-project,corpus,ui-logic,records,diff \
             --build-dir "$RUNNER_TEMP/loomora-build" --jobs 4 2>&1 | tee "$RUNNER_TEMP/verify.log"
           # A skipped check is a check that did not run: in CI it is an error. The Modern UI run
           # is skipped here by design (it needs the WinUI build of winui3.yml).
