@@ -2197,6 +2197,37 @@ def apple_probe_line(text):
     return found
 
 
+def apple_hang_diagnostics(label):
+    """What a UI that did not exit by itself is doing, for the log: its state, the main thread's call
+    graph (`sample`, one second) and its last unified-log lines. Called before the process is killed;
+    a macOS host only; every tool has its own time limit and a failing tool only shortens the text."""
+    def tool(cmd, limit):
+        try:
+            res = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, timeout=limit)
+            return res.stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.SubprocessError) as e:
+            return "(%s: %s)\n" % (cmd[0], e)
+
+    out = ["=== hang diagnostics: %s" % label]
+    pids = tool(["pgrep", "-x", APPLE_PROCESS], 10).split()
+    out.append("processes named %s: %s" % (APPLE_PROCESS, " ".join(pids) or "none"))
+    for pid in pids[:2]:
+        if not pid.isdigit():
+            continue
+        out.append("--- ps %s" % pid)
+        out.append(tool(["ps", "-o", "pid,ppid,state,etime,time,command", "-p", pid], 10).rstrip())
+        report = tool(["sample", pid, "1"], 60).splitlines()
+        at = next((i for i, row in enumerate(report) if row.startswith("Call graph:")), 0)
+        out.append("--- sample %s (call graph)" % pid)
+        out.extend(report[at:at + 60])
+    logged = tool(["log", "show", "--last", "3m", "--style", "compact", "--predicate",
+                   'process == "%s"' % APPLE_PROCESS], 90).splitlines()
+    out.append("--- unified log of %s, last %d of %d lines" % (APPLE_PROCESS, min(40, len(logged)), len(logged)))
+    out.extend(row[:300] for row in logged[-40:])
+    return "\n".join(out)
+
+
 class MacOSModernLauncher(Launcher):
     """The macOS UI (Modern: SwiftUI, out/macos-modern/Loomora.app of `python tools/build.py macos
     modern`; Legacy: AppKit, out/macos-legacy/Loomora.app, an x86_64 binary that needs Rosetta 2 on
@@ -2213,6 +2244,7 @@ class MacOSModernLauncher(Launcher):
 
     def __init__(self, args):
         Launcher.__init__(self, args)
+        self.diagnostics = []  # the hang report of the first timeout (apple_hang_diagnostics)
         self.exe = Path(args.exe) if args.exe else (
             common.ROOT / "out" / ("macos-" + self.variant) / "Loomora.app" / "Contents" / "MacOS" / APPLE_PROCESS)
 
@@ -2230,24 +2262,47 @@ class MacOSModernLauncher(Launcher):
         res = subprocess.run(["pgrep", "-x", APPLE_PROCESS], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         return len(res.stdout.split())
 
+    @staticmethod
+    def _environment():
+        """The environment of the UI: this process's, without what the Python that runs this tool adds
+        for itself (virtual environment, interpreter variables), which a Cocoa application has no use for."""
+        drop = ("__PYVENV_LAUNCHER__", "VIRTUAL_ENV", "PYTHONHOME", "PYTHONPATH", "PYTHONEXECUTABLE")
+        return {k: v for k, v in os.environ.items() if k not in drop}
+
     def run(self, text, timeout):
         start = time.time()
+        # `-ApplePersistenceIgnoreState YES` is the standard Cocoa argument of a test launch: no window
+        # of an earlier run is restored (the probe arguments do not change). stdin is the one of this
+        # process, as when the app is started by hand from a shell.
+        cmd = [str(self.exe), "--probe", "--probe-input", text, "-ApplePersistenceIgnoreState", "YES"]
         try:
-            res = subprocess.run([str(self.exe), "--probe", "--probe-input", text],
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE, timeout=timeout)
-        except subprocess.TimeoutExpired as exc:
-            subprocess.run(["pkill", "-x", APPLE_PROCESS], stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL)
-            return RunResult(None, "", "", time.time() - start,
-                             "timeout after %s s (the UI should exit by itself after 2 s); %s"
-                             % (timeout, _partial_output(exc)))
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    env=self._environment())
         except OSError as e:
             return RunResult(None, "", "", time.time() - start, "cannot start %s: %s" % (self.exe, e))
-        result = RunResult(res.returncode, res.stdout.decode("utf-8", "replace"),
-                           res.stderr.decode("utf-8", "replace"), time.time() - start)
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            if not self.diagnostics:  # the first hang only: the next ones are the same
+                self.diagnostics.append(apple_hang_diagnostics("macOS UI, input %s" % _clip(text, 40)))
+                print(self.diagnostics[-1], file=sys.stderr, flush=True)
+            proc.kill()
+            subprocess.run(["pkill", "-x", APPLE_PROCESS], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+            try:
+                out, err = proc.communicate(timeout=10)
+            except subprocess.TimeoutExpired:
+                out, err = b"", b""
+            return RunResult(None, "", "", time.time() - start,
+                             "timeout after %s s (the UI should exit by itself after 2 s); %s"
+                             % (timeout, _partial_output(subprocess.TimeoutExpired(cmd, timeout, out, err))))
+        result = RunResult(proc.returncode, out.decode("utf-8", "replace"), err.decode("utf-8", "replace"),
+                           time.time() - start)
         result.leftover = self._alive()
         return result
+
+    def extra_evidence(self):
+        return {"hang.txt": "\n".join(self.diagnostics)} if self.diagnostics else {}
 
 
 class MacOSLegacyLauncher(MacOSModernLauncher):
@@ -2280,6 +2335,7 @@ class IOSSimulatorLauncher(Launcher):
         self.udid = getattr(args, "udid", None) or os.environ.get("LOOMORA_SIM_UDID")
         self.bundle_id = None
         self.console = []
+        self.hangs = []  # the hang report of the first timeout (apple_hang_diagnostics)
 
     def _simctl(self, *cmd, **kwargs):
         timeout = kwargs.pop("timeout", 120)
@@ -2324,6 +2380,9 @@ class IOSSimulatorLauncher(Launcher):
         try:
             code, out, err = self._simctl(*cmd, timeout=timeout)
         except subprocess.TimeoutExpired as exc:
+            if not self.hangs:  # the first hang only: the next ones are the same
+                self.hangs.append(apple_hang_diagnostics("iOS simulator, input %s" % _clip(text, 40)))
+                print(self.hangs[-1], file=sys.stderr, flush=True)
             self._simctl("terminate", self.udid, self.bundle_id)
             return RunResult(None, "", "", time.time() - start,
                              "simctl launch timed out after %s s (the UI should exit by itself after 2 s); %s"
