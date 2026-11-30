@@ -8,6 +8,19 @@
 // admissible(j, !r_j, i, !r_i) of research D6). A nanoflann radius query around the midpoint of the tangent
 // prefilters the nails that can block it, and the exact test is then run on them. The widened tangent is tested
 // against the allowed region (outline minus exclusions) with the Clipper2 difference (research D16, D17).
+//
+// The level of _WIN32_WINNT is raised before the first standard header (<memory> already reads the win32
+// thread model): see LOOMORA_WIN32_THREADS_VISTA_HEADERS in internal/config.hpp. It is 0 everywhere but
+// the MinGW-w64 win32 builds of the Windows 2000 and XP x64 floors.
+#include "internal/config.hpp"
+
+#if LOOMORA_WIN32_THREADS_VISTA_HEADERS
+#undef _WIN32_WINNT
+#undef WINVER
+#define _WIN32_WINNT 0x0600
+#define WINVER 0x0600
+#endif
+
 #include "path/admissibility.hpp"
 
 #include <algorithm>
