@@ -4,7 +4,6 @@
 // (jobs::validate, ADR 0029) and its normalised document is kept for the job.
 #include "path/check.hpp"
 
-#include <cmath>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -27,8 +26,6 @@ namespace path {
 namespace {
 
 namespace json = format::json;
-
-const double kAspectTolerance = 0.01; // research D11: the raster and the frame box differ by 1 % at most
 
 // Copies text into msg (cap bytes, NUL-terminated); a longer text is cut.
 void copy_message(char *msg, std::size_t cap, const std::string &text) {
@@ -175,8 +172,8 @@ bool inside_support(const format::Polygon &outline, double x, double y, double r
 
 } // namespace
 
-std::int32_t check_project(const format::ProjectReader &project, const Request &rq, std::uint32_t target_w,
-                           std::uint32_t target_h, Checked *out, char *msg, std::size_t cap) {
+std::int32_t check_project(const format::ProjectReader &project, const Request &rq, Checked *out, char *msg,
+                           std::size_t cap) {
     try {
         // The composition, when the request names one (research D8): compute.json is read first,
         // since the composition gives the frame, the layout and the image. Otherwise the ids are
@@ -204,20 +201,13 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         if (layout == nullptr || layout->layout.frame != out->frame)
             return refuse(msg, cap, "layout", "no such layout of the frame");
 
-        // The image: it has a target, and the picture's aspect ratio is within 1 % of the frame box (research D11).
+        // The image: it has a target. Its proportions are not checked: the job takes the part that fits the frame box
+        // (frame_window), so a picture of any shape is accepted, and what lies outside the box is ignored.
         const format::ImageRecord *image = project.image(out->image);
         if (image == nullptr)
             return refuse(msg, cap, "image", "no such image in the project");
         if (!image->image.has_target)
             return refuse(msg, cap, "image", "the image has no target");
-        const bool stored = target_w == 0 && target_h == 0;
-        const double picture_w =
-            stored ? static_cast<double>(image->image.width_px) : static_cast<double>(target_w);
-        const double picture_h =
-            stored ? static_cast<double>(image->image.height_px) : static_cast<double>(target_h);
-        const double frame_ratio = frame->frame.width_mm / frame->frame.height_mm;
-        if (std::fabs(picture_w / picture_h - frame_ratio) > kAspectTolerance * frame_ratio)
-            return refuse(msg, cap, "image", "the aspect ratio differs from the frame box by more than 1 %");
 
         // The spool.
         const format::SpoolRecord *spool = project.spool(rq.spool);
