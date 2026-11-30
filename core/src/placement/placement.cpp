@@ -378,6 +378,37 @@ std::vector<PointUm> fill_positions(Context &ctx, const Geometry &geometry, doub
     return positions;
 }
 
+// The parts of a closed polygon inside the zone of the layout (Clipper2 intersection in micrometres), each part as a
+// polygon in millimetres; none when they do not meet. The nails of the outline fill are spread on these parts, so the
+// outline outside the zone takes no nail and the zone's own boundary takes the nails where the outline leaves it.
+std::vector<std::vector<Point> > zone_parts(const std::vector<Point> &polygon,
+                                            const std::vector<std::pair<double, double> > &zone) {
+    Clipper2Lib::Path64 subject;
+    for (std::size_t i = 0; i < polygon.size(); ++i)
+        subject.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(::llround(polygon[i].x * 1000.0)),
+                                               static_cast<std::int64_t>(::llround(polygon[i].y * 1000.0))));
+    Clipper2Lib::Path64 clip;
+    for (std::size_t i = 0; i < zone.size(); ++i)
+        clip.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(::llround(zone[i].first * 1000.0)),
+                                            static_cast<std::int64_t>(::llround(zone[i].second * 1000.0))));
+    const Clipper2Lib::Paths64 parts =
+        Clipper2Lib::Intersect(Clipper2Lib::Paths64{subject}, Clipper2Lib::Paths64{clip}, Clipper2Lib::FillRule::NonZero);
+    std::vector<std::vector<Point> > out;
+    for (std::size_t k = 0; k < parts.size(); ++k) {
+        std::vector<Point> part;
+        part.reserve(parts[k].size());
+        for (std::size_t i = 0; i < parts[k].size(); ++i) {
+            Point p;
+            p.x = static_cast<double>(parts[k][i].x) / 1000.0;
+            p.y = static_cast<double>(parts[k][i].y) / 1000.0;
+            part.push_back(p);
+        }
+        if (part.size() >= 3)
+            out.push_back(part);
+    }
+    return out;
+}
+
 // The singular points of the picture (spec 008, US1 and US2; research R2 to R4, R9, R10), chosen by the picture type
 // of params (picture_type, FR-002): a Solid shapes picture gives the sharp corners and the curvature extrema of its
 // outline (research R2); a Photograph gives the corners of its edge map (research R3), and its fill outline is the
@@ -453,11 +484,19 @@ Reason place_singular(Context &ctx) {
     std::vector<std::vector<Point> > contours;
     std::vector<std::int64_t> lengths;
     for (std::size_t i = 0; i < fills.size(); ++i) {
-        std::vector<Point> polygon = outline_polygon(fills[i], frame);
+        const std::vector<Point> polygon = outline_polygon(fills[i], frame);
         if (polygon.size() < 3)
             continue;
-        lengths.push_back(round_to_um(closed_arc_length(polygon)));
-        contours.push_back(polygon);
+        // The fill follows the outline inside the zone of the layout: the outline outside it takes no nail (FR-007a).
+        std::vector<std::vector<Point> > parts;
+        if (params.zone.size() >= 3)
+            parts = zone_parts(polygon, params.zone);
+        else
+            parts.push_back(polygon);
+        for (std::size_t k = 0; k < parts.size(); ++k) {
+            lengths.push_back(round_to_um(closed_arc_length(parts[k])));
+            contours.push_back(parts[k]);
+        }
     }
     for (int pass = 0; pass < kFillPasses && ctx.nails().size() < params.count; ++pass) {
         const std::uint32_t missing = params.count - static_cast<std::uint32_t>(ctx.nails().size());

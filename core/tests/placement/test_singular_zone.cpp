@@ -126,6 +126,14 @@ Params params_of(std::uint32_t count) {
     return placement::parse_params(text.c_str(), text.size());
 }
 
+// The same parameters with the zone given by `shape` (the JSON of a shape, as the layout's "shape" member).
+Params params_with_zone(std::uint32_t count, const std::string &shape) {
+    std::string text = params_json(count);
+    const std::string heart = "\"shape\":{\"shape\":\"heart\",\"width_mm\":16,\"height_mm\":14}";
+    text.replace(text.find(heart), heart.size(), "\"shape\":" + shape);
+    return placement::parse_params(text.c_str(), text.size());
+}
+
 double to_mm(std::int64_t um) { return static_cast<double>(um) / 1000.0; }
 
 } // namespace
@@ -184,4 +192,49 @@ TEST_CASE("singular zone: the nails follow the heart picture all around its outl
     }
     INFO("largest distance from the outline to its nearest nail: " << worst_gap << " mm");
     CHECK(worst_gap <= 1.5);
+}
+
+TEST_CASE("singular zone: a circle zone that cuts the picture keeps the nails inside it and along the outline inside it",
+          "[placement][singular][zone]") {
+    // A heart of 16 by 14 mm and a circle of 12 mm across: the lobes and the tip lie outside the circle.
+    const std::vector<Point> picture = heart_yup(16, 14);
+    const Params circle = params_with_zone(40, "{\"shape\":\"circle\",\"width_mm\":12,\"height_mm\":12}");
+    REQUIRE(circle.zone.size() >= 3);
+    const Geometry geometry = geometry_of(raster_of(picture));
+    const Result result = placement::place(circle, geometry, NULL, NULL);
+    REQUIRE_FALSE(result.cancelled);
+    REQUIRE(result.nails.size() >= 30);
+
+    // Every nail lies inside the circle (6 mm radius, a hundredth of a millimetre of tolerance).
+    double worst_radius = 0.0;
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        const double r = std::sqrt(to_mm(result.nails[i].x_um) * to_mm(result.nails[i].x_um) +
+                                   to_mm(result.nails[i].y_um) * to_mm(result.nails[i].y_um));
+        if (r > worst_radius)
+            worst_radius = r;
+    }
+    INFO("largest distance of a nail from the centre: " << worst_radius << " mm");
+    CHECK(worst_radius <= 6.01);
+
+    // The outline of the heart inside the circle, sampled, has a nail near it: the nails are spread along it.
+    double worst_gap = 0.0;
+    std::size_t sampled = 0;
+    for (std::size_t i = 0; i < picture.size(); i += 4) {
+        if (std::sqrt(picture[i].x * picture[i].x + picture[i].y * picture[i].y) > 5.9)
+            continue;
+        ++sampled;
+        double nearest = 1.0e30;
+        for (std::size_t k = 0; k < result.nails.size(); ++k) {
+            const double dx = to_mm(result.nails[k].x_um) - picture[i].x;
+            const double dy = to_mm(result.nails[k].y_um) - picture[i].y;
+            const double d = std::sqrt(dx * dx + dy * dy);
+            if (d < nearest)
+                nearest = d;
+        }
+        if (nearest > worst_gap)
+            worst_gap = nearest;
+    }
+    REQUIRE(sampled > 0);
+    INFO("largest distance from the outline inside the circle to its nearest nail: " << worst_gap << " mm");
+    CHECK(worst_gap <= 2.0);
 }
