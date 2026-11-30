@@ -7,10 +7,10 @@
 # a visible commit).
 # (a parent project that is not the repository root, such as the Gradle build of the Android Modern UI,
 # sets LOOMORA_ZLIB_DIR before including this file)
-# LOOMORA_USE_SYSTEM_ZLIB (OFF by default): the macOS and iOS modern builds link the zlib of the SDK
-# instead and never read third_party/zlib. Only those builds set it, so every other build keeps the
+# LOOMORA_USE_SYSTEM_ZLIB (OFF by default): the macOS and iOS modern builds and the macOS legacy build
+# link the zlib of the SDK instead and never read third_party/zlib. Only those builds set it, so every other build keeps the
 # compressed bytes of the pinned source.
-option(LOOMORA_USE_SYSTEM_ZLIB "Link the zlib of the SDK instead of third_party/zlib (macOS modern only)" OFF)
+option(LOOMORA_USE_SYSTEM_ZLIB "Link the zlib of the SDK instead of third_party/zlib (Apple builds only)" OFF)
 if(LOOMORA_USE_SYSTEM_ZLIB)
   find_package(ZLIB REQUIRED)
   add_library(loomora_zlib INTERFACE)
