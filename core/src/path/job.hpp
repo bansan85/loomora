@@ -58,8 +58,9 @@ class Job {
 public:
     // Creates a job from the request (`len` bytes of JSON, research D8) and the RGBA8 target (target_w by target_h
     // pixels, straight alpha, rows from the top). Checks the request against the project (existence and kind of the
-    // frame, layout, image and spool, at least 2 nails, the start nail, the image target) and the target (aspect ratio
-    // within 1 % of the frame box, research D11), applies the image adjustments of compute.json (research D2), and
+    // frame, layout, image and spool, at least 2 nails, the start nail, the image target), takes the part of the target
+    // that has the frame box's proportions (frame_window, no stretch: any proportions are accepted), applies the image
+    // adjustments of compute.json (research D2), and
     // chooses the highest resolution level whose canvas fits available_bytes (research D9). Returns 0 and *out, or a
     // LOOMORA_ERR_* code with "<field>: <message>" written to msg (cap bytes, NUL-terminated).
     static std::int32_t create(const format::ProjectReader &project, const char *json, std::size_t len,

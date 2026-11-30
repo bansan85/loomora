@@ -36,12 +36,12 @@ struct Checked {
     double offset_y_mm = 0.0;
 };
 
-// Checks the request against the project, in the order of the request table. target_w and target_h are the pixel
-// size of the picture the job uses (the target raster); both 0 takes the size stored for the image (loomora_path_validate).
-// Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM with "<field>: <reason>" in msg (cap bytes, NUL-terminated).
-// A FormatError raised while reading the project is returned with its own code and message.
-std::int32_t check_project(const format::ProjectReader &project, const Request &rq, std::uint32_t target_w,
-                           std::uint32_t target_h, Checked *out, char *msg, std::size_t cap);
+// Checks the request against the project, in the order of the request table. The picture's size is not checked: any
+// proportions are accepted, and the job takes the part that fits the frame box (frame_window). Returns 0 and fills
+// *out, or LOOMORA_ERR_INVALID_ITEM with "<field>: <reason>" in msg (cap bytes, NUL-terminated). A FormatError raised
+// while reading the project is returned with its own code and message.
+std::int32_t check_project(const format::ProjectReader &project, const Request &rq, Checked *out, char *msg,
+                           std::size_t cap);
 
 } // namespace path
 } // namespace loomora

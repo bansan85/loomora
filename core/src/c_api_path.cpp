@@ -214,7 +214,7 @@ int32_t no_progress(void *user, uint64_t done, uint64_t total) {
 }
 
 // The frame and the layout of the job of `rq`: the request's, or the composition's (research D8). A
-// composition is read by check_project with the stored picture size. Returns 0 or the refusal code.
+// composition is read by check_project. Returns 0 or the refusal code.
 int32_t picture_ids_of(const loomora::format::ProjectReader &reader,
                        const loomora::path::Request &rq, std::uint32_t *frame_id,
                        std::uint32_t *layout_id) {
@@ -225,7 +225,7 @@ int32_t picture_ids_of(const loomora::format::ProjectReader &reader,
     loomora::path::Checked checked;
     char msg[512];
     msg[0] = '\0';
-    const int32_t rc = loomora::path::check_project(reader, rq, 0, 0, &checked, msg, sizeof msg);
+    const int32_t rc = loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
     if (rc != 0)
         return rc;
     *frame_id = checked.frame;
@@ -297,14 +297,14 @@ int32_t loomora_path_validate(const loomora_project *p, const char *request_json
     if (p == nullptr || p->reader == nullptr || request_json == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
-        // The same checks as Job::create (check.hpp), with the picture size stored for the image. Then the memory: the
-        // estimate of the lowest level (2, low_memory) must fit available_bytes (contract, Estimate and validation).
+        // The same checks as Job::create (check.hpp). Then the memory: the estimate of the lowest level (2, low_memory)
+        // must fit available_bytes (contract, Estimate and validation).
         loomora::path::Request rq = loomora::path::Request();
         const int32_t parsed = loomora::path::parse_request(request_json, std::strlen(request_json), &rq, msg, cap);
         if (parsed != 0)
             return parsed;
         loomora::path::Checked checked;
-        const int32_t checked_rc = loomora::path::check_project(*p->reader, rq, 0, 0, &checked, msg, cap);
+        const int32_t checked_rc = loomora::path::check_project(*p->reader, rq, &checked, msg, cap);
         if (checked_rc != 0)
             return checked_rc;
         const int64_t need = canvas_bytes_of(*p->reader, rq, checked.frame, checked.layout, 2);
@@ -344,8 +344,7 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         // The picture of the job as the checks give it (check.hpp): the request's ids, or the
         // composition's with its offset (research D8). The preview uses the same nails as the job.
         loomora::path::Checked checked;
-        const int32_t checked_rc =
-            loomora::path::check_project(reader, rq, target_w, target_h, &checked, msg, sizeof msg);
+        const int32_t checked_rc = loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
         if (checked_rc != 0)
             return checked_rc;
         const loomora::format::FrameRecord *frame = reader.frame(checked.frame);

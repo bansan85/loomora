@@ -277,7 +277,8 @@ TEST_CASE("an image without target is refused with the field image", "[path]") {
     loomora_project_close(p);
 }
 
-TEST_CASE("an image whose aspect differs from the frame box by more than 1 % is refused with the field image",
+TEST_CASE("an image whose aspect differs from the frame box is accepted: the job takes the part of the frame's "
+          "proportions",
           "[path]") {
     fstest::ScratchDir dir("path-validate-aspect");
     Variant v;
@@ -287,19 +288,20 @@ TEST_CASE("an image whose aspect differs from the frame box by more than 1 % is 
     loomora_project *p = nullptr;
     REQUIRE(open_project(v, dir.file("aspect.loomora"), &b, &p) == 0);
     REQUIRE(p != nullptr);
-    check_refused(p, valid_request(b), "image");
+    int32_t rc = -1;
+    validate(p, valid_request(b), &rc);
+    CHECK(rc == 0);
     loomora_project_close(p);
 
-    // Within 1 % (0.5 % here): the same rule accepts the image.
-    Variant almost;
-    almost.image_w = 200;
-    almost.image_h = 199;
-    Built bn;
+    // A portrait picture (0.5 against the square frame box) is accepted too.
+    Variant portrait;
+    portrait.image_w = 200;
+    portrait.image_h = 400;
+    Built bp;
     loomora_project *q = nullptr;
-    REQUIRE(open_project(almost, dir.file("aspect-near.loomora"), &bn, &q) == 0);
+    REQUIRE(open_project(portrait, dir.file("aspect-portrait.loomora"), &bp, &q) == 0);
     REQUIRE(q != nullptr);
-    int32_t rc = -1;
-    validate(q, valid_request(bn), &rc);
+    validate(q, valid_request(bp), &rc);
     CHECK(rc == 0);
     loomora_project_close(q);
 }
