@@ -76,6 +76,51 @@ TEST_CASE("path canvas: box resampling of a 2 by 2 raster to 1 by 1", "[path]") 
     REQUIRE(target[0] == 100);
 }
 
+TEST_CASE("path canvas: the window of a picture has the frame's proportions, centred on the picture", "[path]") {
+    // A square frame on a portrait picture of 480 by 719 pixels: the largest square, centred vertically
+    // (y = (719 - 480) / 2 = 119).
+    lp::PictureWindow win = lp::frame_window(480, 719, 200000, 200000);
+    CHECK(win.x == 0u);
+    CHECK(win.y == 119u);
+    CHECK(win.w == 480u);
+    CHECK(win.h == 480u);
+
+    // The crop of a free composition on that picture, 306 by 458 pixels: the square of 306 pixels, centred vertically.
+    win = lp::frame_window(306, 458, 200000, 200000);
+    CHECK(win.x == 0u);
+    CHECK(win.y == 76u);
+    CHECK(win.w == 306u);
+    CHECK(win.h == 306u);
+
+    // A square frame on a landscape picture of 600 by 300 pixels: the largest square, centred horizontally.
+    win = lp::frame_window(600, 300, 200000, 200000);
+    CHECK(win.x == 150u);
+    CHECK(win.y == 0u);
+    CHECK(win.w == 300u);
+    CHECK(win.h == 300u);
+
+    // A picture of the frame's proportions (3 by 2) is kept whole.
+    win = lp::frame_window(300, 200, 3000, 2000);
+    CHECK(win.x == 0u);
+    CHECK(win.y == 0u);
+    CHECK(win.w == 300u);
+    CHECK(win.h == 200u);
+
+    // A 2 by 1 frame on a square picture of 100 pixels: 100 by 50, centred vertically.
+    win = lp::frame_window(100, 100, 400000, 200000);
+    CHECK(win.x == 0u);
+    CHECK(win.y == 25u);
+    CHECK(win.w == 100u);
+    CHECK(win.h == 50u);
+
+    // A picture far thinner than the frame keeps at least one pixel a side.
+    win = lp::frame_window(1, 1000, 200000, 200000);
+    CHECK(win.x == 0u);
+    CHECK(win.y == 499u);
+    CHECK(win.w == 1u);
+    CHECK(win.h == 1u);
+}
+
 TEST_CASE("path canvas: luma uses the grayscale weights of the image operations", "[path]") {
     // Grey pixels keep their value (the weights sum to 10000). Pure colours: 2126 * 255 + 5000 = 547130, so 54;
     // 7152 * 255 + 5000 = 1828760, so 182; 722 * 255 + 5000 = 189110, so 18.
