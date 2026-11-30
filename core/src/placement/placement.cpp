@@ -170,8 +170,8 @@ Reason place_density(Context &ctx) {
             result = voronoi_halftoning(field, frame, contour.interior_share, prng, hooks);
             break;
         case kPoissonDiskSampling:
-            result = poisson_disk(field, frame, d_min_um, contour.interior_share, PoissonRadius::kVariable,
-                                  prng, hooks);
+            result = poisson_dart_throwing(field, frame, d_min_um, contour.interior_share,
+                                           PoissonRadius::kVariable, prng, hooks);
             break;
         }
         if (result.end == DensityEnd::kCancelled)
