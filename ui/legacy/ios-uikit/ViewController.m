@@ -43,7 +43,9 @@ static NSString *GreetingForInput(NSString *input) {
 @implementation ViewController
 
 - (void)loadView {
-    UIView *root = [[UIView alloc] initWithFrame:[[UIScreen mainScreen] applicationFrame]];
+    // Only a placeholder frame: the window resizes the view of its root view controller to its own bounds,
+    // and the autoresizing mask keeps it so. -[UIScreen applicationFrame] is deprecated since iOS 9.
+    UIView *root = [[UIView alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
     root.backgroundColor = [UIColor whiteColor];
     root.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.view = root;
