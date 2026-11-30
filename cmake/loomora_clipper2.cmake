@@ -38,6 +38,26 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_L
   set(LOOMORA_CLIPPER2_MAX_ALIGN_SHIM ON)
 endif()
 
+# The port calls std::round, std::nearbyint, std::ilogb and std::llabs, which the gnustl (libstdc++ 4.9) of the
+# NDK r15c does not export into namespace std (it only exists in the global namespace there): the shim
+# cmake/loomora_clipper2_android_math.h is force-included, only for the Android Legacy toolchain
+# (LOOMORA_TARGET_ANDROID, set by cmake/toolchains/android-ndk-r15c.cmake) and only when this compile test
+# fails. The Android Modern UI (NDK r30, libc++, its own CMake project) and every other platform never run it.
+set(LOOMORA_CLIPPER2_ANDROID_MATH_SHIM OFF)
+if(LOOMORA_TARGET_ANDROID)
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_REQUIRED_FLAGS "-std=c++11")
+  check_cxx_source_compiles("
+#include <cmath>
+#include <cstdlib>
+int main() { return static_cast<int>(std::round(1.5) + std::nearbyint(1.5)) + std::ilogb(8.0) + static_cast<int>(std::llabs(-2LL)); }
+" LOOMORA_CLIPPER2_STD_C99_MATH)
+  unset(CMAKE_REQUIRED_FLAGS)
+  if(NOT LOOMORA_CLIPPER2_STD_C99_MATH)
+    set(LOOMORA_CLIPPER2_ANDROID_MATH_SHIM ON)
+  endif()
+endif()
+
 list(TRANSFORM LOOMORA_CLIPPER2_SOURCES PREPEND "${LOOMORA_CLIPPER2_SRC_DIR}/")
 add_library(loomora_clipper2 STATIC ${LOOMORA_CLIPPER2_SOURCES})
 target_include_directories(loomora_clipper2 SYSTEM PUBLIC "${LOOMORA_CLIPPER2_INC_DIR}")
@@ -51,4 +71,9 @@ if(LOOMORA_CLIPPER2_MAX_ALIGN_SHIM)
   target_compile_options(loomora_clipper2 PUBLIC
                          "$<$<COMPILE_LANGUAGE:CXX>:-include>"
                          "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_LIST_DIR}/loomora_clipper2_compat.h>")
+endif()
+# SHELL: keeps the pair -include <file> together (CMake removes a duplicated -include option otherwise).
+if(LOOMORA_CLIPPER2_ANDROID_MATH_SHIM)
+  target_compile_options(loomora_clipper2 PUBLIC
+                         "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include ${CMAKE_CURRENT_LIST_DIR}/loomora_clipper2_android_math.h>")
 endif()
