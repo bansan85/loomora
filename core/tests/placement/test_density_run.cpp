@@ -121,8 +121,7 @@ TEST_CASE("the interior nails stay out of an exclusion zone", "[density-run][pla
 
 TEST_CASE("at density 100 % the black half gets the nails and the white half none", "[density-run][placement]") {
     // The independent test of SC-006: left half black, right half white (rho 0 there, so no nail is drawn).
-    // A grey light half is not used: with the best-candidate rule of research R7 its nail count does not follow
-    // the darkness, which is recorded in the verdict notes, not asserted here.
+    // A grey light half is checked by the blue noise darkness test at the end of this file.
     Geometry g = flat_geometry(0);
     for (std::uint32_t row = 0; row < 64; ++row)
         for (std::uint32_t column = 32; column < 64; ++column)
@@ -374,4 +373,20 @@ TEST_CASE("at density 100 % no density method puts a nail on the white half", "[
         REQUIRE(r.nails.size() > 60u);
         CHECK(left_share(r.nails) == Approx(1.0));
     }
+}
+
+TEST_CASE("the blue noise nails of a density run follow the darkness, not the gaps", "[density-run][placement]") {
+    // Density 50 %: the black half should take 1 / (1 + 0.5) = 2 / 3 of the nails. The best-candidate rule by distance
+    // alone gave about 0.43 on the heart (with rho proposals), against 0.56 expected from the darkness.
+    Params p = density_params();
+    p.targets.outer = false;
+    p.density_method = placement::kBlueNoise;
+    p.density_percent = 50.0;
+    p.count = 150;
+    p.min_distance_mm = 3.0;
+    const placement::Result r = placement::place(p, two_halves_geometry(), NULL, NULL);
+    REQUIRE(r.nails.size() == 150u);
+    REQUIRE(min_distance_holds(r.nails, 3000));
+    CHECK(left_share(r.nails) > 0.55);
+    CHECK(left_share(r.nails) < 0.8);
 }
