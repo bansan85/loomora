@@ -85,6 +85,10 @@ inline std::size_t read_varint_u32(const unsigned char *p, std::size_t len, std:
     return 0;
 }
 
+// True when `v` does not fit in 32 bits. Takes a 64-bit value on purpose: a std::size_t compared with
+// 0xFFFFFFFF directly makes GCC warn (-Wtype-limits) on the 32-bit targets, where the test is always false.
+inline bool exceeds_u32(std::uint64_t v) { return v > 0xFFFFFFFFull; }
+
 }  // namespace format
 }  // namespace loomora
 

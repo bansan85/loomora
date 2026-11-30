@@ -114,7 +114,7 @@ void SequenceWriter::finish() {
 }
 
 void encode_sequence(Sink &sink, const std::vector<SequenceStep> &steps, bool levels) {
-    if (steps.size() > 0xFFFFFFFFull)
+    if (exceeds_u32(steps.size()))
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, "more than 2^32 - 1 records");
     SequenceWriter w(sink, levels, static_cast<std::uint32_t>(steps.size()));
     for (std::size_t i = 0; i < steps.size(); ++i)
