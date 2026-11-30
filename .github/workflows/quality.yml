@@ -55,6 +55,13 @@ defaults:
   run:
     shell: bash
 
+env:
+  # actions/checkout runs `git init`, which prints a hint about the default branch name of Git 3.0 when
+  # init.defaultBranch is not set. The checked-out branch is chosen by the action, so the name is irrelevant.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 jobs:
   # Finds the baseline of the comparison of the verdicts. Pull requests from this repository are
   # already checked by the `push` event of their branch, so only pull requests from forks run here.
