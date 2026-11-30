@@ -83,8 +83,8 @@ jobs:
   # x86_64 for XP x64 to 11) with the -win32 thread model and the msvcrt runtime, then the import
   # allowlist check (build.py exits with an error when an import is not on the allowlist of its
   # floor). Building never needs the docs repository, so it is not fetched (build.py then prints a
-  # warning and writes no deliverable record, which is the intended behaviour); only zlib and
-  # RapidJSON are, because the backend links and includes them.
+  # warning and writes no deliverable record, which is the intended behaviour); only zlib,
+  # RapidJSON and Clipper2 are, because the backend links and includes them.
   cross-build:
     name: cross build (MinGW-w64 on ubuntu-24.04)
     needs: changes
@@ -97,10 +97,11 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
-      # The backend links zlib and includes RapidJSON (the .loomora format, ADR 0018): both are git
-      # submodules, fetched alone (shallow), without the docs repository.
-      - name: Fetch the zlib and RapidJSON submodules
-        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson
+      # The backend links zlib, includes RapidJSON (the .loomora format, ADR 0018) and links the
+      # Clipper2 port (spec 006): all three are git submodules, fetched alone (shallow), without the
+      # docs repository.
+      - name: Fetch the zlib, RapidJSON and Clipper2 submodules
+        run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/clipper2
       - name: Install MinGW-w64 (win32 thread model), CMake and Ninja
         run: |
           sudo apt-get update
