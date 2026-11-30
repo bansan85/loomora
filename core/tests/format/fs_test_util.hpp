@@ -66,8 +66,18 @@ inline std::vector<std::string> list_dir(const std::string &dir) {
 }
 #endif
 
+// fopen under every compiler; the MSVC runtime flags fopen as unsafe (C4996), so it gets fopen_s.
+inline FILE *open_file(const std::string &path, const char *mode) {
+#ifdef _MSC_VER
+    FILE *f = nullptr;
+    return fopen_s(&f, path.c_str(), mode) == 0 ? f : nullptr;
+#else
+    return std::fopen(path.c_str(), mode);
+#endif
+}
+
 inline bool write_file(const std::string &path, const Bytes &bytes) {
-    FILE *f = std::fopen(path.c_str(), "wb");
+    FILE *f = open_file(path, "wb");
     if (f == nullptr)
         return false;
     const bool ok = bytes.empty() || std::fwrite(&bytes[0], 1, bytes.size(), f) == bytes.size();
@@ -75,7 +85,7 @@ inline bool write_file(const std::string &path, const Bytes &bytes) {
 }
 
 inline bool read_file(const std::string &path, Bytes &out) {
-    FILE *f = std::fopen(path.c_str(), "rb");
+    FILE *f = open_file(path, "rb");
     if (f == nullptr)
         return false;
     out.clear();
