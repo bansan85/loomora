@@ -17,6 +17,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <set>
@@ -229,14 +231,9 @@ class Matrix {
     Matrix() {
         const std::string path = FMT_FIELD_MATRIX;
         REQUIRE_FALSE(path.empty());
-        FILE *f = std::fopen(path.c_str(), "rb"); // NOLINT
-        REQUIRE(f != nullptr);
-        std::string text;
-        char buf[8192];
-        std::size_t n;
-        while ((n = std::fread(buf, 1, sizeof buf, f)) > 0)
-            text.append(buf, n);
-        std::fclose(f);
+        std::ifstream in(path.c_str(), std::ios::in | std::ios::binary);
+        REQUIRE(in.is_open());
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         root_.Parse(text.c_str());
         REQUIRE_FALSE(root_.HasParseError());
     }

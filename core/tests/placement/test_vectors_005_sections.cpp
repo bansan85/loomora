@@ -310,12 +310,13 @@ TEST_CASE("density_allocation: the shares, the caps and the placed counts of the
         std::int64_t placed_total = 0;
         for (std::size_t i = 0; i < contour_count; ++i) {
             INFO("contour " << i);
-            REQUIRE(static_cast<std::int64_t>(placement.contours[i].share) == int_of(before[i]));
-            REQUIRE(static_cast<std::int64_t>(placement.contours[i].placed) == int_of(after[i]));
+            const rapidjson::SizeType zone_index = static_cast<rapidjson::SizeType>(i);
+            REQUIRE(static_cast<std::int64_t>(placement.contours[i].share) == int_of(before[zone_index]));
+            REQUIRE(static_cast<std::int64_t>(placement.contours[i].placed) == int_of(after[zone_index]));
             placed_total += static_cast<std::int64_t>(placement.contours[i].placed);
         }
         // The interior zone takes its share as it is: no cap and no nail placed here.
-        const std::size_t interior = contour_count;
+        const rapidjson::SizeType interior = static_cast<rapidjson::SizeType>(contour_count);
         REQUIRE(static_cast<std::int64_t>(placement.interior_share) == int_of(before[interior]));
         REQUIRE(static_cast<std::int64_t>(placement.interior_share) == int_of(after[interior]));
         placed_total += static_cast<std::int64_t>(placement.interior_share);

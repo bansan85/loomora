@@ -249,7 +249,7 @@ std::vector<Rec> expected_sequence(const loomora_project *p, const Fixture &fx, 
     for (size_t i = 0; i < steps.size(); ++i) {
         const loomora_step &s = steps[i];
         Rec r;
-        r.step = i + 1;
+        r.step = static_cast<unsigned long>(i + 1);
         r.nail = s.nail;
         r.label = stored_label(p, fx.layout, s.nail);
         r.spool = spools.at(s.spool_index);
