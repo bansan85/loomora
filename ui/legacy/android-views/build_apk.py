@@ -82,6 +82,24 @@ def tool(directory, name):
     fail("%s not found in %s" % (name, directory))
 
 
+def apksigner_command(bt):
+    """The command that starts apksigner: the apksigner script of build-tools, except with a JDK that
+    knows the option, where it starts the same apksigner.jar with `--enable-native-access=ALL-UNNAMED`.
+    Without it, with JDK 24 and later,
+    the JVM prints "WARNING: A restricted method in java.lang.System has been called" (conscrypt, which
+    is bundled in apksigner.jar, loads its native library). The option cannot go through the script's
+    `-J` passthrough (the Windows .bat splits it at the `=`), and the JVM launcher rejects it before
+    JDK 16, so it is probed once on the java that the script would start."""
+    option = "--enable-native-access=ALL-UNNAMED"
+    java = java_tool("java")
+    jar = next((j for j in (bt / "apksigner.jar", bt / "lib" / "apksigner.jar") if j.is_file()), None)
+    probe = subprocess.run([java, option, "-version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if jar is None or probe.returncode != 0:
+        return [tool(bt, "apksigner")]
+    # The same heap and stack sizes as the script.
+    return [java, option, "-Xmx1024M", "-Xss1m", "-jar", jar]
+
+
 def run(cmd, **kwargs):
     res = subprocess.run([str(c) for c in cmd], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          universal_newlines=True, **kwargs)
@@ -161,13 +179,13 @@ def main(argv=None):
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
         out.unlink()
-    run([tool(bt, "apksigner"), "sign", "--ks", keystore, "--ks-pass", "pass:android",
+    apksigner = apksigner_command(bt)
+    run(apksigner + ["sign", "--ks", keystore, "--ks-pass", "pass:android",
          "--key-pass", "pass:android", "--ks-key-alias", "loomora-debug",
          "--min-sdk-version", str(MIN_SDK),
          "--v1-signing-enabled", "true", "--v2-signing-enabled", "false",
          "--v3-signing-enabled", "false", "--out", out, aligned])
-    print(run([tool(bt, "apksigner"), "verify", "--verbose", "--min-sdk-version", str(MIN_SDK),
-               out]).strip())
+    print(run(apksigner + ["verify", "--verbose", "--min-sdk-version", str(MIN_SDK), out]).strip())
     print("apk: %s (%d bytes)" % (out, out.stat().st_size))
     return 0
 
