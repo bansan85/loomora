@@ -2281,7 +2281,11 @@ class MacOSModernLauncher(Launcher):
     def run(self, text, timeout):
         start = time.time()
         # Popen, not run(): on a timeout the process must still be alive for apple_hang_diagnostics.
-        cmd = [str(self.exe), "--probe", "--probe-input", text]
+        # The order matters: since macOS 15 AppKit reads the arguments as `-key value` pairs, and a
+        # bare flag before a pair (`--probe --probe-input <text>`) leaves the text unpaired: the
+        # SwiftUI app then never opens its window (Apple Developer Forums thread 767032). The pair
+        # first, the bare flag last, is read as it should be. The UI reads its arguments by name.
+        cmd = [str(self.exe), "--probe-input", text, "--probe"]
         try:
             proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE)
