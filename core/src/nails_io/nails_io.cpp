@@ -1,7 +1,7 @@
 #include "nails_io/nails_io.hpp"
 
 #include <cmath>
-#include <cstdio>
+#include <stdio.h>
 #include <cstring>
 #include <limits>
 #include <map>
@@ -269,13 +269,13 @@ bool valid_utf8(const char *b, const char *e) {
 
 std::string show(double value) {
     char buf[40];
-    std::snprintf(buf, sizeof buf, "%.6g", value);
+    ::snprintf(buf, sizeof buf, "%.6g", value);
     return buf;
 }
 
 std::string show(std::uint64_t value) {
     char buf[32];
-    std::snprintf(buf, sizeof buf, "%llu", static_cast<unsigned long long>(value));
+    ::snprintf(buf, sizeof buf, "%llu", static_cast<unsigned long long>(value));
     return buf;
 }
 

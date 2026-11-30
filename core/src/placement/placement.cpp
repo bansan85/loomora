@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <math.h>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -10,6 +11,7 @@
 #include <vector>
 
 #include "clipper2/clipper.h"
+#include "internal/decimal.hpp"
 #include "loomora.h"
 #include "nails_io/nails_io.hpp"
 #include "placement/density.hpp"
@@ -34,7 +36,7 @@ void append_zone(std::string &json, bool &first, bool selected, const char *name
     json += "\"";
     json += name;
     json += "\":";
-    json += std::to_string(count);
+    json += loomora::internal::decimal(count);
 }
 
 // Millimetres of a value in micrometres, in decimal: 10000 gives "10.0" and 10125 gives "10.125".
@@ -45,7 +47,7 @@ std::string format_mm(std::int64_t um) {
         text += "-";
         um = -um;
     }
-    text += std::to_string(um / 1000);
+    text += loomora::internal::decimal(um / 1000);
     text += ".";
     const std::int64_t frac = um % 1000;
     std::string digits;
@@ -505,12 +507,12 @@ std::vector<Point> clipped_to_zone(const std::vector<Point> &outline,
                                    const std::vector<std::pair<double, double> > &zone) {
     Clipper2Lib::Path64 subject;
     for (std::size_t i = 0; i < outline.size(); ++i)
-        subject.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(std::llround(outline[i].x * 1000.0)),
-                                               static_cast<std::int64_t>(std::llround(outline[i].y * 1000.0))));
+        subject.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(::llround(outline[i].x * 1000.0)),
+                                               static_cast<std::int64_t>(::llround(outline[i].y * 1000.0))));
     Clipper2Lib::Path64 clip;
     for (std::size_t i = 0; i < zone.size(); ++i)
-        clip.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(std::llround(zone[i].first * 1000.0)),
-                                            static_cast<std::int64_t>(std::llround(zone[i].second * 1000.0))));
+        clip.push_back(Clipper2Lib::Point64(static_cast<std::int64_t>(::llround(zone[i].first * 1000.0)),
+                                            static_cast<std::int64_t>(::llround(zone[i].second * 1000.0))));
     const Clipper2Lib::Paths64 parts =
         Clipper2Lib::Intersect(Clipper2Lib::Paths64{subject}, Clipper2Lib::Paths64{clip}, Clipper2Lib::FillRule::NonZero);
     std::vector<Point> best;
@@ -725,10 +727,10 @@ const char *reason_name(Reason reason) {
 }
 
 std::string report_json(const Report &report) {
-    std::string json = "{\"requested\":" + std::to_string(report.requested) +
-                       ",\"placed\":" + std::to_string(report.placed) +
-                       ",\"placed_singular\":" + std::to_string(report.placed_singular) +
-                       ",\"placed_outline\":" + std::to_string(report.placed_outline) + ",\"reason\":\"" +
+    std::string json = "{\"requested\":" + loomora::internal::decimal(report.requested) +
+                       ",\"placed\":" + loomora::internal::decimal(report.placed) +
+                       ",\"placed_singular\":" + loomora::internal::decimal(report.placed_singular) +
+                       ",\"placed_outline\":" + loomora::internal::decimal(report.placed_outline) + ",\"reason\":\"" +
                        reason_name(report.reason) + "\"";
     if (report.has_spacing)
         json += ",\"effective_spacing_mm\":" + format_mm(report.spacing_um);
