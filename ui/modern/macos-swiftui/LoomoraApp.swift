@@ -89,7 +89,9 @@ struct LoomoraApp: App {
             // --validate-project / --roundtrip-project: no window, the line goes to stdout.
             exit(Probe.runProject(mode, path: path))
         }
-        _state = StateObject(wrappedValue: AppState(initialInput: options.input ?? "Coucou"))
+        let initial = AppState(initialInput: options.input ?? "Coucou")
+        _state = StateObject(wrappedValue: initial)
+        Probe.armGiveUp(initial)
     }
 
     var body: some Scene {
