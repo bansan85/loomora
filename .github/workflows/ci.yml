@@ -143,8 +143,11 @@ jobs:
       - name: Verify (quick)
         run: |
           python3 tools/verify.py all --build-dir "$RUNNER_TEMP/loomora-build" --jobs 4 2>&1 | tee "$RUNNER_TEMP/verify.log"
-          # A skipped check is a check that did not run: in CI it is an error.
-          if grep -q '^SKIP' "$RUNNER_TEMP/verify.log"; then
+          # A skipped check is a check that did not run: in CI it is an error. The exception is the
+          # Windows-only checks (`windows modern` in their SKIP line: the WinUI 3 UI and its test
+          # double), which cannot run on a Linux host by design: windows.yml runs them on the Windows
+          # host. Same rule as windows.yml; any other SKIP line fails the job.
+          if grep '^SKIP' "$RUNNER_TEMP/verify.log" | grep -v 'windows modern'; then
             echo "::error::a verify.py check was skipped"
             exit 1
           fi
@@ -203,7 +206,9 @@ jobs:
       - name: Verify (quick, with the variants)
         run: |
           python3 tools/verify.py all --variants --build-dir "$RUNNER_TEMP/loomora-build" --jobs 4 2>&1 | tee "$RUNNER_TEMP/verify.log"
-          if grep -q '^SKIP' "$RUNNER_TEMP/verify.log"; then
+          # Same rule as the Linux step: the Windows-only checks (`windows modern`) are skipped on a
+          # Linux host by design (windows.yml runs them); any other SKIP line fails the job.
+          if grep '^SKIP' "$RUNNER_TEMP/verify.log" | grep -v 'windows modern'; then
             echo "::error::a verify.py check was skipped"
             exit 1
           fi
