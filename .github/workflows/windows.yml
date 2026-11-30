@@ -38,6 +38,13 @@ defaults:
   run:
     shell: bash
 
+env:
+  # actions/checkout runs `git init`, which prints a hint about the default branch name of Git 3.0 when
+  # init.defaultBranch is not set. The checked-out branch is chosen by the action, so the name is irrelevant.
+  GIT_CONFIG_COUNT: "1"
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 jobs:
   # Decides which jobs run. Pull requests from this repository are already built by the `push`
   # event of their branch, so only pull requests from forks run here.
@@ -94,12 +101,6 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      # actions/checkout runs `git init`, which prints a hint about the default branch name of Git 3.0 when
-      # init.defaultBranch is not set. The checked-out branch is chosen by the action, so the name is irrelevant.
-      GIT_CONFIG_COUNT: "1"
-      GIT_CONFIG_KEY_0: init.defaultBranch
-      GIT_CONFIG_VALUE_0: main
     steps:
       - name: Check out (no submodule)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
