@@ -85,8 +85,9 @@ jobs:
   # check (build.py exits with an error when an import is not on the allowlist of its floor). The path
   # computation (core/src/path, nanoflann) includes <future>, which the win32 model compiles only at
   # _WIN32_WINNT 0x0600: that translation unit raises the level itself (LOOMORA_WIN32_THREADS_VISTA_HEADERS,
-  # fallbacks.json win32-threads-vista-winnt). Building never needs the docs repository, so it is not
-  # fetched (build.py then prints a warning and writes no deliverable record, which is the intended behaviour).
+  # fallbacks.json win32-threads-vista-winnt). Building never needs the docs repository, but build.py
+  # writes the deliverable records into it, so it is fetched alone and shallow (no record is written
+  # without it, and build.py warns).
   cross-build:
     name: cross build (MinGW-w64 on ubuntu-24.04)
     needs: changes
@@ -105,6 +106,9 @@ jobs:
         with:
           submodules: false
           persist-credentials: false
+      # tools/build.py writes the deliverable records into the docs submodule, fetched alone and shallow.
+      - name: Fetch the docs submodule (deliverable records of tools/build.py)
+        run: git submodule update --init --depth 1 docs/implementation
       # The backend compiles and links zlib, the Clipper2 port and Triangle, and includes RapidJSON and
       # nanoflann (the .loomora format of ADR 0018, the placement and path modules of specs 005 and 006).
       # They are git submodules, fetched alone (shallow), without the docs repository. CMake stops

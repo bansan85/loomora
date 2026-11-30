@@ -106,6 +106,9 @@ jobs:
       # alone (shallow), without the docs repository.
       - name: Fetch the zlib, RapidJSON, nanoflann, Clipper2 and Triangle submodules
         run: git submodule update --init --depth 1 third_party/zlib third_party/rapidjson third_party/nanoflann third_party/clipper2 third_party/triangle
+      # tools/build.py writes the deliverable records into the docs submodule, fetched alone and shallow.
+      - name: Fetch the docs submodule (deliverable records of tools/build.py)
+        run: git submodule update --init --depth 1 docs/implementation
       - name: Install the .NET SDK pinned by global.json
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
