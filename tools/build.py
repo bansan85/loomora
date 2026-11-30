@@ -1983,9 +1983,10 @@ def build_macos_legacy_app(work, lib):
         shutil.rmtree(str(app))
     (app / "Contents" / "MacOS").mkdir(parents=True)
     exe = app / "Contents" / "MacOS" / "Loomora"
-    # clang (not clang++) drives the link: libc++ is named by hand, it is the system dylib
+    # clang (not clang++) drives the link: libc++ is named by hand, it is the system dylib; libz is
+    # the zlib of the SDK (the library was built with system_zlib: libloomora.a does not hold zlib)
     common.run(["xcrun", "clang"] + target + objects +
-               ["-L", lib.parent, "-lloomora", "-lc++", "-framework", "Cocoa", "-o", exe])
+               ["-L", lib.parent, "-lloomora", "-lz", "-lc++", "-framework", "Cocoa", "-o", exe])
     shutil.copyfile(str(MACOS_LEGACY_DIR / "Info.plist"), str(app / "Contents" / "Info.plist"))
     common.run(["plutil", "-lint", app / "Contents" / "Info.plist"])
     return app
@@ -1996,10 +1997,11 @@ def run_macos_legacy(args):
     build_root = Path(os.environ.get("LOOMORA_BUILD_DIR") or (common.ROOT / "build"))
     work = build_root / "macos-legacy"
     lib, (compiler, _path) = build_apple_library(work / "lib", MACOS_LEGACY_ARCHS, "macosx",
-                                                 MACOS_LEGACY_DEPLOYMENT_TARGET)
+                                                 MACOS_LEGACY_DEPLOYMENT_TARGET, system_zlib=True)
     app = build_macos_legacy_app(work, lib)
     exe = app / "Contents" / "MacOS" / "Loomora"
-    libs = check_apple_app(exe, MACOS_LEGACY_ARCHS, MACOS_LEGACY_DEPLOYMENT_TARGET, (LIBCXX_DYLIB,))
+    libs = check_apple_app(exe, MACOS_LEGACY_ARCHS, MACOS_LEGACY_DEPLOYMENT_TARGET,
+                          (LIBCXX_DYLIB, "/usr/lib/libz.1.dylib"))
     out_dir = common.ROOT / "out" / "macos-legacy"
     archive = apple_publish(app, out_dir, "loomora-macos-legacy-%s.zip" % "-".join(MACOS_LEGACY_ARCHS))
     facts = apple_tool_facts("macosx")
@@ -2014,8 +2016,8 @@ def run_macos_legacy(args):
         "(-std=c++11 checked in compile_commands.json, -mmacosx-version-min=%s), then Xcode Clang "
         "compiles ui/legacy/macos-appkit/*.m (-fno-objc-arc, -Wpartial-availability "
         "-Werror=partial-availability, deprecation warnings left as warnings) and links with "
-        "-lloomora -lc++ -framework Cocoa; slice x86_64 and minimum OS %s checked with lipo and otool; "
-        "the app links only system libraries (%s), libc++ DYNAMICALLY (spike S11: Xcode 26 has no "
+        "-lloomora -lz -lc++ -framework Cocoa; slice x86_64 and minimum OS %s checked with lipo and otool; "
+        "the app links only system libraries (%s), libz (the SDK zlib, as the Modern UI) and libc++ DYNAMICALLY (spike S11: Xcode 26 has no "
         "static libc++, a real 10.7 may lack %s); SDK %s; artifact sha256 %s. COMPILED, NOT RUN on 10.7 "
         "(not_tested): no 10.7 machine, the macos-26 runner is Apple silicon; the 10.7 SDK build "
         "and the i386 slice wait for a real old Mac (spike S2, T067); copied to out/macos-legacy/."
