@@ -197,6 +197,7 @@
 					"@executable_path/Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(LOOMORA_LIB_DIR)/$(PLATFORM_NAME)";
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
 					"-lloomora",
@@ -226,6 +227,7 @@
 					"@executable_path/Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(LOOMORA_LIB_DIR)/$(PLATFORM_NAME)";
+				LM_SKIP_METADATA_EXTRACTION = YES;
 				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
 					"-lloomora",
