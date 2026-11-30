@@ -22,7 +22,7 @@ namespace {
 
 // Overwrites one byte of the file in place (a writable handle on the same file, not a replace).
 bool flip_byte_in_place(const std::string &path, std::uint64_t offset) {
-    FILE *f = std::fopen(path.c_str(), "r+b");
+    FILE *f = fstest::open_file(path, "r+b");
     if (f == nullptr)
         return false;
     bool ok = std::fseek(f, static_cast<long>(offset), SEEK_SET) == 0;

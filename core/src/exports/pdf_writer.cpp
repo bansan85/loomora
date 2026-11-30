@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "../../include/loomora.h"
+#include "format/endian.hpp"
 #include "format/report.hpp"
 #include "zlib.h"
 
@@ -38,7 +39,7 @@ class Deflater {
 };
 
 std::string flate_compress(const std::string &in) {
-    if (static_cast<std::uint64_t>(in.size()) > 0xFFFFFFFFu)
+    if (format::exceeds_u32(in.size()))
         throw FormatError(LOOMORA_ERR_TOO_LARGE_FOR_PLATFORM, "a content stream is over 4 GiB");
     Deflater deflater;
     if (!deflater.ok())
