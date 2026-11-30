@@ -21,6 +21,7 @@
 #include "format/model/layout.hpp"
 #include "format/project_editor.hpp"
 #include "format/report.hpp"
+#include "internal/decimal.hpp"
 
 namespace {
 
@@ -83,7 +84,7 @@ int32_t loomora_composition_fit_check(const loomora_editor *e, uint32_t frame, u
             return 0;
         copy_text(field, field_cap, "offset");
         copy_text(message, message_cap,
-                  "offset: nail " + std::to_string(nails.id[first]) + " would leave the support");
+                  "offset: nail " + loomora::internal::decimal(nails.id[first]) + " would leave the support");
         return LOOMORA_ERR_INVALID_ITEM;
     } catch (const std::bad_alloc &) {
         return LOOMORA_ERR_INTERNAL;

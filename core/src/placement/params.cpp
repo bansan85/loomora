@@ -7,6 +7,7 @@
 #include "format/json/json_in.hpp"
 #include "format/json/json_out.hpp"
 #include "format/report.hpp"
+#include "internal/decimal.hpp"
 #include "placement/limits.hpp"
 #include "shape/shape.hpp"
 
@@ -260,7 +261,8 @@ Params parse_params(const char *json, std::size_t len) {
         p.max_nails = static_cast<std::uint32_t>(integer_in(*max_nails, "max_nails", 1, 100000));
         if (p.count > p.max_nails)
             refuse("params.value", "count",
-                   "must be at most " + std::to_string(p.max_nails) + ", the number of nails the layout allows");
+                   "must be at most " + loomora::internal::decimal(p.max_nails) +
+                       ", the number of nails the layout allows");
     }
     if (const Value *zone = optional(doc, "shape")) {
         object_at(*zone, "shape");
