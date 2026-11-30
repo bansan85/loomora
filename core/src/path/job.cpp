@@ -159,11 +159,12 @@ Polygon polygon_um(const format::model::Shape &shape) {
     return out;
 }
 
-// The target after the adjustments of compute.json (image_ops, research D2), as luma with the rows turned upside
-// down, box-resampled to nx by ny pixels, then converted to the Q16 darkness with the page contrast.
+// The target after the adjustments of compute.json (image_ops, research D2), cut to the window of the frame's
+// proportions (frame_window, so that the picture is not stretched), as luma with the rows turned upside down,
+// box-resampled to nx by ny pixels, then converted to the Q16 darkness with the page contrast.
 std::vector<std::int64_t> darkness_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
-                                             const Adjustments &adj, std::uint32_t nx, std::uint32_t ny,
-                                             Support support, std::int32_t contrast) {
+                                             const PictureWindow &win, const Adjustments &adj, std::uint32_t nx,
+                                             std::uint32_t ny, Support support, std::int32_t contrast) {
     const std::size_t bytes = static_cast<std::size_t>(tw) * th * 4;
     std::vector<std::uint8_t> adjusted(bytes);
     std::vector<std::uint8_t> scratch(adj.blur >= kMinBlur ? bytes : 0);
@@ -174,15 +175,15 @@ std::vector<std::int64_t> darkness_of_target(const std::uint8_t *rgba, std::uint
     if (rc < 0 || static_cast<std::size_t>(rc) != bytes)
         throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, "images: the adjustments cannot be applied to the target");
 
-    std::vector<std::uint8_t> luma(static_cast<std::size_t>(tw) * th);
-    for (std::uint32_t y = 0; y < th; ++y) {
-        const std::size_t row = static_cast<std::size_t>(th - 1 - y) * tw;
-        for (std::uint32_t x = 0; x < tw; ++x) {
-            const std::uint8_t *p = &adjusted[(static_cast<std::size_t>(y) * tw + x) * 4];
+    std::vector<std::uint8_t> luma(static_cast<std::size_t>(win.w) * win.h);
+    for (std::uint32_t y = 0; y < win.h; ++y) {
+        const std::size_t row = static_cast<std::size_t>(win.h - 1 - y) * win.w;
+        for (std::uint32_t x = 0; x < win.w; ++x) {
+            const std::uint8_t *p = &adjusted[(static_cast<std::size_t>(win.y + y) * tw + win.x + x) * 4];
             luma[row + x] = luma_of(p[0], p[1], p[2]);
         }
     }
-    const std::vector<std::uint8_t> small = box_resample(luma, tw, th, nx, ny);
+    const std::vector<std::uint8_t> small = box_resample(luma, win.w, win.h, nx, ny);
     std::vector<std::int64_t> residual(small.size());
     for (std::size_t i = 0; i < small.size(); ++i)
         residual[i] = contrast_q16(darkness_q16(small[i], support), contrast);
@@ -292,7 +293,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         if (target == nullptr || tw == 0 || th == 0)
             return refuse(msg, cap, "target", "no picture");
         Checked checked;
-        const std::int32_t checked_rc = check_project(project, rq, tw, th, &checked, msg, cap);
+        const std::int32_t checked_rc = check_project(project, rq, &checked, msg, cap);
         if (checked_rc != 0)
             return checked_rc;
         // The ids of the job: the request's, or the composition's (research D8).
@@ -357,7 +358,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         canvas.mask.resize(inside.size());
         for (std::size_t p = 0; p < inside.size(); ++p)
             canvas.mask[p] = inside[p] ? 1 : 0;
-        canvas.residual = darkness_of_target(target, tw, th, adjustments, size.nx, size.ny,
+        const PictureWindow window = frame_window(tw, th, width_um, height_um);
+        canvas.residual = darkness_of_target(target, tw, th, window, adjustments, size.nx, size.ny,
                                              support_of(frame->frame.background),
                                              static_cast<std::int32_t>(std::floor(rq.contrast + 0.5)));
 

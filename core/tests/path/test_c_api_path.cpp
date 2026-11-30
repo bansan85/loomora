@@ -755,6 +755,34 @@ TEST_CASE("composition request: the adjustments of the composition are applied t
     loomora_project_close(project);
 }
 
+TEST_CASE("composition target: a free crop of any proportions is accepted and the job runs", "[path][composition]") {
+    fstest::ScratchDir dir("path-composition-proportions");
+    loomora_editor *editor = nullptr;
+    path_reference::Ids ids;
+    REQUIRE(new_editor(&editor, &ids) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0.0, 0.0, 0)})) == 0);
+    loomora_project *project = nullptr;
+    REQUIRE(save_and_open(editor, dir.file("proportions.loomora"), &project));
+    loomora_editor_close(editor);
+
+    // The crop of a free composition on a portrait picture: 306 by 458 pixels, on the square support. Neither the
+    // validation nor the job refuses it: the part that fits the support is taken (frame_window).
+    const std::vector<std::uint8_t> portrait = gradient_rgba(306, 458);
+    const std::string request = composition_request(ids, "", 1, 10);
+    std::string message;
+    CHECK(validate_of(project, request, &message) == 0);
+    loomora_path_job *job = nullptr;
+    REQUIRE(loomora_path_job_create(project, request.c_str(), &portrait[0], 306, 458, kAvailableBytes, &job) == 0);
+    REQUIRE(job != nullptr);
+    run_to_end(job);
+    const loomora_path_progress p = progress_of(job);
+    CHECK(p.phase == 2u);
+    CHECK(p.lines == 10u);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
 TEST_CASE("composition offset: an offset that moves a nail out of the support is refused", "[path][composition]") {
     fstest::ScratchDir dir("path-composition-offset");
     loomora_editor *editor = nullptr;
