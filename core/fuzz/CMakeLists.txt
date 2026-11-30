@@ -6,8 +6,11 @@
 #                         compiler has libFuzzer. Run: loomora_fuzz_project -timeout=5 corpus seeds
 #   loomora_fuzz_loop     a mutation loop over corpus files for hosts without libFuzzer (g++, MSVC-less
 #                         hosts); same entry point. Run: loomora_fuzz_loop --seconds 300 seeds
+#   loomora_fuzz_afl      AFL++ entry (fuzz_afl.cpp): the input is a file (or stdin), no libFuzzer. Built
+#                         with the AFL++ wrapper (CXX=afl-g++-fast) it instruments the backend too.
+#                         Run: afl-fuzz -i seeds -o out -- loomora_fuzz_afl @@
 #
-# Both link loomora_fuzzlib, a copy of the backend built with AddressSanitizer and
+# The three link loomora_fuzzlib, a copy of the backend built with AddressSanitizer and
 # UndefinedBehaviorSanitizer when the compiler has them (FUZZ_SANITIZERS, default ON), so a
 # memory error inside the library is reported, not only one in the driver. Seed corpus: the target
 # loomora_fuzz_seeds writes the files of tools/gen_invalid_corpus.py (the T065 corpus: every valid
@@ -68,6 +71,15 @@ target_link_libraries(loomora_fuzz_path_request PRIVATE loomora_fuzzlib)
 set_target_properties(loomora_fuzz_path_request PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 if(FUZZ_SAN_FLAGS)
   target_compile_options(loomora_fuzz_path_request PRIVATE ${FUZZ_SAN_FLAGS})
+endif()
+
+# The AFL++ target (fuzz_afl.cpp): the input comes as a file or on stdin, so it needs no libFuzzer. Any
+# compiler builds it; the instrumentation comes from the AFL++ wrapper (CXX=afl-g++-fast) when it is used.
+add_executable(loomora_fuzz_afl fuzz_afl.cpp fuzz_project.cpp)
+target_link_libraries(loomora_fuzz_afl PRIVATE loomora_fuzzlib)
+set_target_properties(loomora_fuzz_afl PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+if(FUZZ_SAN_FLAGS)
+  target_compile_options(loomora_fuzz_afl PRIVATE ${FUZZ_SAN_FLAGS})
 endif()
 
 # The libFuzzer target, when the compiler has libFuzzer.
