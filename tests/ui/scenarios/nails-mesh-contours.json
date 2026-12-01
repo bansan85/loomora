@@ -1,0 +1,26 @@
+{
+  "name": "nails-mesh-contours",
+  "description": "ADR 0036 (optional member of compute_nails.mesh), the option 'Take the contours into account' of the panel In a structured mesh: a CheckBox (nails.mesh-contours-check) that is checked by default, when the mesh placement is chosen with a solid shape picture. Unchecking it and checking it again change only the checkbox (the parameters are saved with the composition, on Generate nails and on the next save); the mesh combo and the grid spacing keep their values. The default is checked because an absent mesh.contours member means yes on a solid shape picture (owner decision): a project whose mesh has no contours member is recomputed with the contours.",
+  "assumptions": [
+    "fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Circle outline, one picture Portrait, the composition Test complete. Open point: the picture must be of the solid shapes type for the checkbox to be enabled; the mesh placement of a photograph is greyed out by the page (another change), so the step that chooses the mesh radio fails on a photograph fixture",
+    "the checkbox is a CheckBox named 'Take the contours into account' in MeshPanel (ComputeNailsPage.xaml), automation id nails.mesh-contours-check; its value is the Boolean IsChecked of the control"
+  ],
+  "files": ["nails/circle-outline.loomora"],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "nails/circle-outline.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
+    {"go": "shell.nav-compute-nails"},
+    {"set": "nails.placement-mesh-radio", "value": true},
+    {"expect": "nails.placement-mesh-radio", "value": true},
+    {"expect": "nails.mesh-contours-check", "value": true},
+    {"set": "nails.mesh-contours-check", "value": false},
+    {"expect": "nails.mesh-contours-check", "value": false},
+    {"set": "nails.mesh-contours-check", "value": true},
+    {"expect": "nails.mesh-contours-check", "value": true},
+    {"set": "nails.mesh-combo", "value": "Delaunay triangulation"},
+    {"expect": "nails.mesh-combo", "value": "Delaunay triangulation"},
+    {"expect": "nails.mesh-contours-check", "value": true}
+  ]
+}

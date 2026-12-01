@@ -1726,3 +1726,18 @@ TEST_CASE("compositions: a job on an incomplete composition is kept with a warni
     CHECK(path.mentions("jobs.composition_incomplete"));
     CHECK(path.json == path_text);
 }
+
+TEST_CASE("jobs_validate: mesh.contours is an optional boolean of the mesh object (ADR 0036)", "[jobs][contours]") {
+    Doc d;
+    const std::string mesh = kMesh;
+    // Absent is accepted (an older file, read as yes on a solid shape by the placement); true and false are accepted.
+    d.accept(d.placed("mesh", mesh));
+    d.accept(d.placed("mesh", replaced(mesh, "}", ",\"contours\":true}")));
+    d.accept(d.placed("mesh", replaced(mesh, "}", ",\"contours\":false}")));
+    // Any other value is refused with its path.
+    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":1}")), "compute_nails.mesh.contours");
+    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":\"yes\"}")), "compute_nails.mesh.contours");
+    d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":null}")), "compute_nails.mesh.contours");
+    // The member belongs to the mesh object only: a density object with it is an unknown member (ADR 0025).
+    d.refuse(d.placed("density", replaced(kDensity, "}", ",\"contours\":true}")), "compute_nails.density.contours");
+}
