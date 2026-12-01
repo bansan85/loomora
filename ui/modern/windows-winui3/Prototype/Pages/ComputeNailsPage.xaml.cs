@@ -23,7 +23,9 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class ComputeNailsPage : Page
 {
-    // Indexes of the placement radio buttons, in their order in the XAML.
+    // Indexes of the placements (PlacementIndex), in the order of the radio buttons of the two groups in the XAML: the groups
+    // hold outline and edge (On the contours), then density and mesh (Inside).
+    private const int OutlineIndex = 0;
     private const int EdgesIndex = 1;
     private const int DensityIndex = 2;
     private const int MeshIndex = 3;
@@ -40,11 +42,18 @@ public sealed partial class ComputeNailsPage : Page
     private static readonly string[] DensityMethods = { "blue_noise", "voronoi_halftoning", "poisson_disk_sampling" };
     private static readonly string[] MeshMethods = { "adaptive_grid", "delaunay_triangulation" };
 
-    // The nail count: a logarithmic scale from 5 to 100000 nails. The slider runs from 0 to 1000 on that scale.
+    // The nail count of a run when its layout gives none (CurrentParametersAsync). A count is from 5 to 100000 nails (ADR 0033).
     private const int DefaultNailCount = 200;
 
-    // The picture type of a photograph (images.<id>.adjustments.type): the black and white threshold is shown for it only.
+    // The picture types (images.<id>.adjustments.type): the black and white threshold is shown for a photograph only, and
+    // edge and mesh take solid shapes, density takes a photograph (GreyReason).
     private const string PhotographType = "photograph";
+    private const string SolidShapesType = "solid_shapes";
+
+    // The reasons a placement is greyed (its help text, GreyReason).
+    private const string SolidOnlyReason = "Available for solid shapes only.";
+    private const string PhotographOnlyReason = "Available for photographs only.";
+    private const string NoPictureReason = "Needs a composition with a picture.";
 
     // The black and white threshold used when the core gives none for the picture (no picture to read): the middle of the
     // range. It is not kept, so the next computation gives the automatic value.
@@ -56,8 +65,6 @@ public sealed partial class ComputeNailsPage : Page
     private const string GenerateText = "Generate nails";
 
     private static ProjectSession Session => ProjectState.Session;
-
-    // True while the slider and the field of the nail count set each other.
 
     // True while the page sets its controls from the project, so that their events save nothing. It starts true: the
     // events raised while the XAML is parsed are not changes.
@@ -126,9 +133,12 @@ public sealed partial class ComputeNailsPage : Page
 
         foreach (Control control in EditingControls())
             _helps[control] = AutomationProperties.GetHelpText(control);
+        foreach (RadioButton radio in PlacementRadioButtons())
+            _helps[radio] = AutomationProperties.GetHelpText(radio);
 
         // Attached after InitializeComponent: the initial selection must not run the handler before the panels exist.
-        PlacementRadios.SelectionChanged += PlacementRadios_SelectionChanged;
+        PlacementRadios.SelectionChanged += PlacementGroup_SelectionChanged;
+        InsideRadios.SelectionChanged += PlacementGroup_SelectionChanged;
         UpdatePlacement();
 
         ApplyState();
@@ -136,9 +146,12 @@ public sealed partial class ComputeNailsPage : Page
 
     private IEnumerable<Control> EditingControls() => new Control[]
     {
-        CompositionBox, PlacementRadios, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
+        CompositionBox, PlacementRadios, InsideRadios, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
         DensityMethodBox, DensityBox, MeshBox, GridSpacingBox, ThresholdBox,
     };
+
+    // The placement radio buttons, in the order of their indexes (OutlineIndex to MeshIndex).
+    private RadioButton[] PlacementRadioButtons() => new[] { OutlineRadio, EdgesRadio, DensityRadio, MeshRadio };
 
     private void ProjectState_Changed(object? sender, EventArgs e)
     {
@@ -301,7 +314,7 @@ public sealed partial class ComputeNailsPage : Page
     // Shows the saved placement and the parameters of the placement.
     private void ShowParameters(ComputeNailsParams stored)
     {
-        PlacementRadios.SelectedIndex = Math.Max(0, Array.IndexOf(Placements, stored.Placement));
+        PlacementIndex = Math.Max(0, Array.IndexOf(Placements, stored.Placement));
         EdgeDetectorBox.SelectedIndex = Math.Max(0, Array.IndexOf(Detectors, stored.Detector));
         LowThresholdBox.Value = stored.LowThreshold;
         HighThresholdBox.Value = stored.HighThreshold;
@@ -338,13 +351,28 @@ public sealed partial class ComputeNailsPage : Page
                 ReadOnly.Apply(control, Session, help);
             }
         }
+
+        // The placements the picture of the chosen composition allows (GreyReason). A placement that does not apply is greyed,
+        // with its reason as help text. A selected one that does not apply becomes outline: the change is saved as any other
+        // (PlacementGroup_SelectionChanged), so the page holds no other rule for it.
+        string? pictureType = PictureTypeOf();
+        bool editable = blocked == null && !running && ReadOnly.Reason(Session) == null;
+        RadioButton[] radios = PlacementRadioButtons();
+        for (int i = 0; i < radios.Length; i++)
+        {
+            string? reason = GreyReason(i, pictureType);
+            radios[i].IsEnabled = editable && reason == null;
+            AutomationProperties.SetHelpText(radios[i], reason ?? _helps[radios[i]]);
+        }
+        if (GreyReason(PlacementIndex, pictureType) != null)
+            PlacementIndex = OutlineIndex;
         // The thresholds belong to Canny: with Sobel they are disabled, and keep their values.
         bool canny = EdgeDetectorBox.SelectedIndex == CannyIndex;
         LowThresholdBox.IsEnabled = LowThresholdBox.IsEnabled && canny;
         HighThresholdBox.IsEnabled = HighThresholdBox.IsEnabled && canny;
 
         // With Sobel the thresholds are disabled: the reason is said beside them (SobelReasonText) and is their help text too.
-        bool sobel = PlacementRadios.SelectedIndex == EdgesIndex && !canny;
+        bool sobel = PlacementIndex == EdgesIndex && !canny;
         SobelReasonText.Visibility = VisibilityOf(sobel);
         if (sobel && blocked == null && ReadOnly.Reason(Session) == null)
         {
@@ -354,7 +382,7 @@ public sealed partial class ComputeNailsPage : Page
 
         // The black and white threshold is shown for a photograph only (spec 008, FR-011). The singular-point placement saves
         // it for every picture, so the automatic one is computed when none is held yet.
-        bool edges = PlacementRadios.SelectedIndex == EdgesIndex;
+        bool edges = PlacementIndex == EdgesIndex;
         ThresholdBox.Visibility = VisibilityOf(edges && IsPhotograph());
         if (edges && _blackWhite == null && Chosen is CompositionParams chosen && MissingOf(chosen) == null)
             _ = ThresholdOfAsync(chosen);
@@ -449,8 +477,14 @@ public sealed partial class ComputeNailsPage : Page
         ParameterChanged();
     }
 
-    private void PlacementRadios_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // A choice in one of the two groups clears the other: the placement is one selection across both. The group cleared
+    // raises this event with no selection, and that one is not a choice.
+    private void PlacementGroup_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        var chosen = (RadioButtons)sender;
+        if (chosen.SelectedIndex < 0)
+            return;
+        (chosen == PlacementRadios ? InsideRadios : PlacementRadios).SelectedIndex = -1;
         UpdatePlacement();
         ParameterChanged();
     }
@@ -469,12 +503,58 @@ public sealed partial class ComputeNailsPage : Page
 
     // Shows the parameters of the chosen placement only. The zones are not chosen: each placement uses the zones of its
     // type (spec 008, FR-012).
+    // The placement chosen, as its index (OutlineIndex to MeshIndex). Setting it selects the radio button of its group; the
+    // other group is cleared by PlacementGroup_SelectionChanged. Outline when no radio button is selected.
+    private int PlacementIndex
+    {
+        get => PlacementRadios.SelectedIndex >= 0 ? PlacementRadios.SelectedIndex
+             : InsideRadios.SelectedIndex >= 0 ? DensityIndex + InsideRadios.SelectedIndex : OutlineIndex;
+        set
+        {
+            if (value < DensityIndex)
+                PlacementRadios.SelectedIndex = value;
+            else
+                InsideRadios.SelectedIndex = value - DensityIndex;
+        }
+    }
+
     private void UpdatePlacement()
     {
-        int placement = PlacementRadios.SelectedIndex;
+        int placement = PlacementIndex;
         EdgesPanel.Visibility = VisibilityOf(placement == EdgesIndex);
         DensityPanel.Visibility = VisibilityOf(placement == DensityIndex);
         MeshPanel.Visibility = VisibilityOf(placement == MeshIndex);
+    }
+
+    // The picture type of the chosen composition's picture (its saved type), or null when there is no picture to read: no
+    // project, no composition, or a composition that lacks its support, its layout or its picture (MissingOf).
+    private string? PictureTypeOf()
+    {
+        if (!Session.HasProject || Chosen is not CompositionParams composition || MissingOf(composition) != null)
+            return null;
+        return JobsEntry.ImageType(Session, composition.Image);
+    }
+
+    // The reason a placement is greyed for a picture of the given type (null: the picture type is not known, that is no
+    // picture), or null when the placement applies. The rule is in this one place: outline applies to any picture and to
+    // none; edge and mesh need solid shapes; density needs a photograph; without a picture only outline applies.
+    // Core does not refuse the other combinations yet (a file may hold one): the page is the only place that greys them.
+    private static string? GreyReason(int placement, string? pictureType)
+    {
+        switch (placement)
+        {
+            case EdgesIndex:
+            case MeshIndex:
+                if (pictureType == SolidShapesType)
+                    return null;
+                return pictureType == null ? NoPictureReason : SolidOnlyReason;
+            case DensityIndex:
+                if (pictureType == PhotographType)
+                    return null;
+                return pictureType == null ? NoPictureReason : PhotographOnlyReason;
+            default:
+                return null;
+        }
     }
 
     // True when the chosen composition's picture is a photograph (its saved type).
@@ -513,10 +593,10 @@ public sealed partial class ComputeNailsPage : Page
         int max = new LayoutStore(Session).ParamsOf(layout.Id).MaxNails;
         int count = max > 0 ? max : layout.NailCount >= 5 && layout.NailCount <= 100000 ? (int)layout.NailCount : DefaultNailCount;
         // The threshold is saved with the singular-point placement, whatever the picture (the value of the others is kept).
-        int? threshold = PlacementRadios.SelectedIndex == EdgesIndex ? await ThresholdOfAsync(composition) : _blackWhite;
+        int? threshold = PlacementIndex == EdgesIndex ? await ThresholdOfAsync(composition) : _blackWhite;
         return new ComputeNailsParams(
             composition.Frame, composition.Layout, composition.Image,
-            Placements[Math.Clamp(PlacementRadios.SelectedIndex, 0, Placements.Length - 1)],
+            Placements[Math.Clamp(PlacementIndex, 0, Placements.Length - 1)],
             Detectors[Math.Clamp(EdgeDetectorBox.SelectedIndex, 0, Detectors.Length - 1)],
             double.IsNaN(LowThresholdBox.Value) ? 50 : ToBackendInt(LowThresholdBox.Value),
             double.IsNaN(HighThresholdBox.Value) ? 150 : ToBackendInt(HighThresholdBox.Value),
@@ -820,7 +900,7 @@ public sealed partial class ComputeNailsPage : Page
         "frame" or "layout" or "image" or "composition" or "composition_offset_mm" => CompositionBox,
         "min_distance_mm" or "nail_diameter_mm" or "max_nails" or "shape" or "count" or "computed_name" => CompositionBox,
         string zone when zone.StartsWith("shape.", StringComparison.Ordinal) => CompositionBox,
-        "placement" => PlacementRadios,
+        "placement" => PlacementIndex >= DensityIndex ? InsideRadios : PlacementRadios,
         "edge.detector" => EdgeDetectorBox,
         "edge.low_threshold" => LowThresholdBox,
         "edge.high_threshold" => HighThresholdBox,
