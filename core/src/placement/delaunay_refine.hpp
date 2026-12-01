@@ -60,6 +60,9 @@ struct DelaunayInput {
 struct DelaunayResult {
     std::vector<PointUm> nails;
     std::uint32_t dropped_min_distance;
+    // The sides of the solid shape (contour mode, ADR 0036) that lie in the layout and that were not kept as constraints
+    // (they touch a kept side or come within 1 micrometre of it). Zero without the contour mode.
+    std::uint64_t dropped_constraint_sides;
 };
 
 // The checks of the input (C1 to C3, C5 and C6; there is no angle rule, check C4 of tasks.md was dropped on

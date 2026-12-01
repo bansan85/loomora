@@ -90,6 +90,9 @@ struct MeshPlacement {
     // The nodes of the final pass dropped for being closer than the minimum distance to a node kept before (the
     // Delaunay mode also counts its own drops at the spacing). Zero means no node was lost to the distance.
     std::uint64_t dropped_min_distance;
+    // The sides of the solid shape that the Delaunay mode could not keep as constraints, touching a side or closer than 1
+    // micrometre to one (ADR 0036, the contour mode); zero for the adaptive grid and without contours.
+    std::uint64_t dropped_constraint_sides;
 };
 
 // The mesh placement of a run. spacing_um is the requested spacing and min_distance_um the minimum distance, both
