@@ -12,10 +12,10 @@ extern "C" {
 
 /* Containment of a layout on its support, shifted by the composition offset (offset in millimetres,
    origin at the centre of the support, the layout nails stored relative to that centre).
-   Returns 0 when every nail of the layout, shifted by (offset_x_mm, offset_y_mm), lies inside the
-   outline of the frame (its centre and its radius, with the tolerance of the nails-within-frame rule).
+   Returns 0 when every nail of the layout, shifted by (offset_x_mm, offset_y_mm), has its centre inside
+   the outline of the frame, or at most the tolerance of the nails-within-frame rule beyond it.
    On a refusal, field and message receive a NUL-terminated text truncated to the caps:
-   - LOOMORA_ERR_INVALID_ITEM and field "offset", message "offset: nail <id> would leave the support",
+   - LOOMORA_ERR_INVALID_ITEM and field "offset", message "offset: nail <id> would leave the support.",
      when a nail would leave the support;
    - LOOMORA_ERR_INVALID_ITEM with field "frame" or "layout", when frame or layout does not exist or
      does not belong to frame.

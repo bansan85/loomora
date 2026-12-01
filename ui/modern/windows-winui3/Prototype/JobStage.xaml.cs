@@ -113,8 +113,12 @@ public sealed partial class JobStage : UserControl
     // The drawn handles of the picture outline: a square of twice this half side (8 px).
     private const double GripHalfPx = 4;
 
-    // The zoom of one wheel notch or one + or - key, in percent (the slider's step).
+    // The zoom of one wheel notch or one + or - key, in percent (the slider's step), on the Compute path.
     private const double ZoomStepPercent = 5;
+
+    // The size of one wheel notch or one + or - key on the Composition tab: a ratio, so that the step is the same at any size
+    // (logarithmic, as the Size slider). 1.05 is about 5 % at 100 %.
+    private const double SizeRatioPerStep = 1.05;
 
     // An arrow key moves the picture or the crop frame by 1 stage px, or by 10 px with Shift.
     private const double PictureNudgePx = 1;
@@ -138,14 +142,6 @@ public sealed partial class JobStage : UserControl
         // Maximum first: the minimum of 50 is above a slider's default maximum of 10.
         ZoomSlider.Maximum = 200;
         ZoomSlider.Minimum = 50;
-        SetBoardColour(null);
-    }
-
-    // The colour of the board on the Composition tab: the support's colour as "#RRGGBB", or null for the neutral board. The
-    // page gives it with the support; it has no effect outside LayoutMode.
-    public void SetBoardColour(string? hex)
-    {
-        BoardPath.Fill = StageGraphics.BoardBrush(hex);
     }
 
     // True on the Composition tab: the stage draws the layout (its support outline, nails and outline at the offset) and
@@ -726,8 +722,6 @@ public sealed partial class JobStage : UserControl
     private void RenderLayout()
     {
         Visibility visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
-        BoardPath.Visibility = visibility;
-        DimPath.Visibility = visibility;
         GripsPath.Visibility = visibility;
         RulerTop.Visibility = visibility;
         RulerLeft.Visibility = visibility;
@@ -742,12 +736,8 @@ public sealed partial class JobStage : UserControl
             return;
         Canvas.SetLeft(ReadoutText, RulerLeftPx + 8);
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
-        BoardPath.Data = OutlineGeometry(filled: true);
         SupportPath.Data = OutlineGeometry();
         NailsPath.Data = NailsGeometry();
-        DimPath.Data = StageGraphics.DimOutside(Stage.ActualWidth, Stage.ActualHeight,
-            new Rect(CentreX + _edit.FrameLeft, CentreY + _edit.FrameTop, _edit.FrameWidth, _edit.FrameHeight),
-            _edit.Fit == "Circular");
         GripsPath.Data = OutlineGripsGeometry();
         RenderRulers();
         ApplyLayoutOffset();
@@ -861,12 +851,12 @@ public sealed partial class JobStage : UserControl
     }
 
     // The support outline as a closed polyline, or null when it has fewer than three points.
-    private Geometry? OutlineGeometry(bool filled = false)
+    private Geometry? OutlineGeometry()
     {
         if (_outline == null || _outline.Points.Count < 3)
             return null;
         IReadOnlyList<(double X, double Y)> points = _outline.Points;
-        var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = filled };
+        var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = false };
         for (int i = 1; i < points.Count; i++)
             figure.Segments.Add(new LineSegment { Point = ToStage(points[i].X, points[i].Y) });
         return new PathGeometry { Figures = new PathFigureCollection { figure } };
@@ -1067,7 +1057,7 @@ public sealed partial class JobStage : UserControl
         Stage.StageCursor = InputSystemCursor.Create(shape);
     }
 
-    // A wheel notch zooms the picture (LayoutMode, not during a drag): the zoom changes by ZoomStepPercent, as additive steps.
+    // A wheel notch zooms the picture (LayoutMode, not during a drag): one step in the direction of the wheel.
     private void Stage_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
         if (!_layoutMode || _drag != StageDrag.None)
@@ -1075,20 +1065,21 @@ public sealed partial class JobStage : UserControl
         int delta = e.GetCurrentPoint(Stage).Properties.MouseWheelDelta;
         if (delta == 0)
             return;
-        StepZoom(Math.Sign(delta) * ZoomStepPercent);
+        StepZoom(Math.Sign(delta));
         e.Handled = true;
     }
 
-    // Changes the zoom by a step. On the Composition tab SetZoom applies it (the rail's slider is hidden there and is not kept in
-    // step with the edit). The Compute path's slider keeps the value within its range and its change event applies it.
-    private void StepZoom(double step)
+    // Changes the zoom by one step in a direction (+1 larger, -1 smaller). On the Composition tab the step is a ratio
+    // (SizeRatioPerStep) and SetZoom applies it (the rail's slider is hidden there and is not kept in step with the edit). The
+    // Compute path's slider keeps the value within its range and its change event applies it, in additive steps.
+    private void StepZoom(int direction)
     {
         if (_layoutMode)
         {
-            SetZoom(_edit.Zoom + step);
+            SetZoom(_edit.Zoom * Math.Pow(SizeRatioPerStep, direction));
             return;
         }
-        ZoomSlider.Value = Math.Clamp(_edit.Zoom + step, ZoomSlider.Minimum, ZoomSlider.Maximum);
+        ZoomSlider.Value = Math.Clamp(_edit.Zoom + direction * ZoomStepPercent, ZoomSlider.Minimum, ZoomSlider.Maximum);
     }
 
     private void Stage_PointerReleased(object sender, PointerRoutedEventArgs e)
@@ -1184,7 +1175,7 @@ public sealed partial class JobStage : UserControl
         {
             e.Handled = true;
             if (_drag == StageDrag.None)
-                StepZoom(e.Key is VirtualKey.Add or OemPlusKey ? ZoomStepPercent : -ZoomStepPercent);
+                StepZoom(e.Key is VirtualKey.Add or OemPlusKey ? 1 : -1);
             return;
         }
         (double dx, double dy) = e.Key switch
@@ -1320,13 +1311,14 @@ public sealed partial class JobStage : UserControl
         };
     }
 
-    // The picture at `percent` (5 to 200) around the stage point (ax, ay). Every change of the Size goes through here.
+    // The picture at `percent` (5 to 2000) around the stage point (ax, ay). Every change of the Size goes through here.
     private ImageEdit ZoomWithin(ImageEdit edit, double percent, double ax, double ay) =>
         ZoomAround(edit, Math.Clamp(percent, MinZoomPercent, MaxZoomPercent), ax, ay);
 
-    // The zoom range of the composition picture, in percent (the backend's range of a composition's zoom).
+    // The zoom range of the composition picture, in percent (the backend's range of a composition's zoom). 2000 is the
+    // inverse of 5, so that 100 is at the middle of the Size slider on its logarithmic scale.
     private const double MinZoomPercent = 5;
-    private const double MaxZoomPercent = 200;
+    private const double MaxZoomPercent = 2000;
 
     // The picture's position in mm: its pan from the centre of its crop frame, over the scale of the support (LayoutMode). Setting
     // it moves the picture under the frame, as a drag does.

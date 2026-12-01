@@ -20,10 +20,10 @@ public sealed partial class CompositionPage
     private string _invertMode = "auto";
 
     // The ranges of the sliders (data-model.md): the maximum is set first, so that a minimum above the default maximum is valid.
+    // The Size slider sets its own range, on a logarithmic scale (SizeSlider).
     private void SetRanges()
     {
         SetRange(RotationSlider, 0, 360, 1);
-        SetRange(ZoomSlider, 5, 200, 1);
         SetRange(BrightnessSlider, -100, 100, 1);
         SetRange(ContrastSlider, -100, 100, 1);
         SetRange(GammaSlider, 0.1, 3, 0.1);
@@ -73,7 +73,7 @@ public sealed partial class CompositionPage
         Quietly(() =>
         {
             RotationSlider.Value = geometry.Rotation;
-            ZoomSlider.Value = geometry.ZoomPercent;
+            ZoomSlider.Value = SizeScale.ToSlider(geometry.ZoomPercent);
             MirrorCheck.IsChecked = geometry.FlipHorizontal;
             MirrorVerticalCheck.IsChecked = geometry.FlipVertical;
             SelectTag(CentringBox, geometry.Centring);
@@ -126,11 +126,12 @@ public sealed partial class CompositionPage
         });
 
     // The size of the picture: the stage scales the picture around the crop frame, which keeps its place (JobStage.SetZoom).
+    // The slider holds the log10 of the size (SizeScale).
     private void ZoomSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_loading)
             return;
-        Stage.SetZoom(e.NewValue);
+        Stage.SetZoom(SizeScale.ToPercent(e.NewValue));
         ShowGeometry();
         ApplyState();
     }
