@@ -105,11 +105,14 @@ internal static class ImageEditPipeline
                      | (geometry.FlipVertical ? ImageOperations.FlipVertical : 0u);
         uint mask = geometry.Fit == "circular" ? ImageOperations.MaskCircle : 0u;
         (int width, int height) = await ImageOperations.CanvasSizeAsync(picture, flags, geometry.Rotation);
+        // The frame is taken as it is saved: it may reach beyond the picture (data-model.md, geometry.crop), and the backend
+        // gives transparent pixels there. It is not clamped to the picture, which would stretch the picture over the frame
+        // when the picture is zoomed out. The size is at least one pixel: a 0 would select the whole canvas.
         Loomora.WinUI.Session.CompositionCrop crop = geometry.Crop;
-        int x = Math.Clamp(ToInt(crop.Left * width), 0, width - 1);
-        int y = Math.Clamp(ToInt(crop.Top * height), 0, height - 1);
-        int w = Math.Clamp(ToInt(crop.Width * width), 1, width - x);
-        int h = Math.Clamp(ToInt(crop.Height * height), 1, height - y);
+        int x = ToInt(crop.Left * width);
+        int y = ToInt(crop.Top * height);
+        int w = Math.Max(1, ToInt(crop.Width * width));
+        int h = Math.Max(1, ToInt(crop.Height * height));
         RgbaImage geometryTarget = await ImageOperations.CropRotateAsync(picture, flags | mask, geometry.Rotation, x, y, w, h);
         uint adjust = (adjustments.Grayscale ? ImageOperations.Grayscale : 0u)
                       | (adjustments.Threshold != null ? ImageOperations.Threshold : 0u)
