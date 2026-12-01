@@ -18,6 +18,7 @@
 #include "placement/geometry.hpp"
 #include "placement/mesh.hpp"
 #include "placement/outline.hpp"
+#include "placement/params.hpp"
 #include "placement/placement.hpp"
 #include "placement/sizing.hpp"
 
@@ -343,4 +344,87 @@ TEST_CASE("the mesh keeps the nodes on the outer and the exclusion contours, wit
     }
     CHECK(on_outer > 0u);
     CHECK(on_exclusion > 0u);
+}
+
+// Contours of the mesh (ADR 0036): a solid shape, dark, of 40 mm (+-20 mm) on a light 100 mm picture of 100 by 100
+// pixels (1 mm pixels), the layout being the 100 mm square of frame(). The shape's outline lies on pixel corners, so it
+// is exactly at +-20 mm.
+Geometry solid_square() {
+    Geometry g = frame(100.0, 100.0, 0.0);
+    g.raster.width = 100;
+    g.raster.height = 100;
+    g.raster.luma.assign(10000, 255);
+    for (std::uint32_t r = 30; r < 70; ++r)
+        for (std::uint32_t c = 30; c < 70; ++c)
+            g.raster.luma[static_cast<std::size_t>(r) * 100u + c] = 0;
+    return g;
+}
+
+// Parameters of a mesh of a solid shape picture, with the mesh.contours flag given.
+loomora::placement::Params solid_mesh_params(loomora::placement::MeshMethod method, bool contours) {
+    loomora::placement::Params p = loomora::placement::Params();
+    p.placement = loomora::placement::kMesh;
+    p.mesh_method = method;
+    p.has_picture_type = true;
+    p.picture_type = loomora::placement::kSolidShapes;
+    p.has_contours = true;
+    p.contours = contours;
+    p.count = 100000;
+    p.seed = 1;
+    p.min_distance_mm = 1.0;
+    p.grid_spacing_mm = 10.0;
+    return p;
+}
+
+// The largest of |x| and |y| of a nail, in micrometres.
+std::int64_t reach_um(const PlacedNail &nail) {
+    const std::int64_t ax = nail.x_um < 0 ? -nail.x_um : nail.x_um;
+    const std::int64_t ay = nail.y_um < 0 ? -nail.y_um : nail.y_um;
+    return ax > ay ? ax : ay;
+}
+
+TEST_CASE("the mesh of a solid shape takes its contours: nails in the shape, on its outline (adaptive grid)",
+          "[placement][mesh][contours]") {
+    const loomora::placement::MeshPlacement mesh = loomora::placement::mesh_placement(
+        solid_mesh_params(loomora::placement::kAdaptiveGrid, true), solid_square(), 10000, 1000, []() { return true; });
+    REQUIRE_FALSE(mesh.cancelled);
+    CHECK(!mesh.nails.empty());
+    std::size_t on_contour = 0;
+    for (std::size_t i = 0; i < mesh.nails.size(); ++i) {
+        INFO("nail " << i << " at " << mesh.nails[i].x_um << ", " << mesh.nails[i].y_um);
+        // In the shape: inside the outline of +-20 mm, at the rounding of one micrometre on it.
+        CHECK(reach_um(mesh.nails[i]) <= 20001);
+        if (reach_um(mesh.nails[i]) >= 19999)
+            ++on_contour;
+    }
+    // The outline of 160 mm is sampled every 10 mm: the contour nodes are there.
+    CHECK(on_contour >= 4u);
+}
+
+TEST_CASE("the mesh of a solid shape takes its contours: nails in the shape, on its outline (Delaunay)",
+          "[placement][mesh][contours]") {
+    const loomora::placement::MeshPlacement mesh = loomora::placement::mesh_placement(
+        solid_mesh_params(loomora::placement::kDelaunayTriangulation, true), solid_square(), 10000, 1000,
+        []() { return true; });
+    REQUIRE_FALSE(mesh.cancelled);
+    CHECK(!mesh.nails.empty());
+    std::size_t on_contour = 0;
+    for (std::size_t i = 0; i < mesh.nails.size(); ++i) {
+        INFO("nail " << i << " at " << mesh.nails[i].x_um << ", " << mesh.nails[i].y_um);
+        CHECK(reach_um(mesh.nails[i]) <= 20001);
+        if (reach_um(mesh.nails[i]) >= 19999)
+            ++on_contour;
+    }
+    CHECK(on_contour >= 4u);
+}
+
+TEST_CASE("without the contours the mesh covers the layout, the shape or not (adaptive grid)",
+          "[placement][mesh][contours]") {
+    const loomora::placement::MeshPlacement mesh = loomora::placement::mesh_placement(
+        solid_mesh_params(loomora::placement::kAdaptiveGrid, false), solid_square(), 10000, 1000, []() { return true; });
+    std::size_t outside_shape = 0;
+    for (std::size_t i = 0; i < mesh.nails.size(); ++i)
+        if (reach_um(mesh.nails[i]) > 25000)
+            ++outside_shape;
+    CHECK(outside_shape > 0u);
 }

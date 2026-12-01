@@ -184,3 +184,102 @@ TEST_CASE("fewer than three distinct vertices are refused", "[delaunay][placemen
     REQUIRE_FALSE(placement::delaunay_check(in, &field, &reason));
     REQUIRE(field == "outline");
 }
+
+// Contour mode (ADR 0036): the nails of a solid shape. The shape is given by its closed loops in micrometres and by a
+// membership test (shape_inside), which mesh.cpp builds from the picture; the layout is the square of square_input.
+namespace {
+
+// A square of half side half_um micrometres, centred on the origin, in micrometres.
+std::vector<PointUm> square_um(std::int64_t half_um) {
+    std::vector<PointUm> p;
+    p.push_back(PointUm{-half_um, -half_um});
+    p.push_back(PointUm{half_um, -half_um});
+    p.push_back(PointUm{half_um, half_um});
+    p.push_back(PointUm{-half_um, half_um});
+    return p;
+}
+
+// True when the point lies on the contour of the square, at the rounding of one micrometre.
+bool on_square_contour(const PointUm &p, std::int64_t half_um) {
+    const std::int64_t ax = p.x < 0 ? -p.x : p.x;
+    const std::int64_t ay = p.y < 0 ? -p.y : p.y;
+    const std::int64_t m = ax > ay ? ax : ay;
+    return m >= half_um - 1 && m <= half_um + 1;
+}
+
+} // namespace
+
+TEST_CASE("contour mode: the nails lie in the solid shape, on its contours or inside, and out of its hole",
+          "[delaunay][placement][contours]") {
+    // Layout: 100 mm square, spacing 5 mm. Shape: 40 mm square with a 10 mm square hole at its centre.
+    DelaunayInput in = square_input(50.0, 5000.0);
+    in.contour_domain = true;
+    in.shape_loops.push_back(square_um(20000));
+    in.shape_loops.push_back(square_um(5000));
+    in.shape_inside = [](const PointUm &p) { return inside_square(p, 20000) && !strictly_inside_square(p, 5000); };
+    placement::Prng prng(7u);
+    const DelaunayResult result = placement::delaunay_refine(in, prng);
+    CHECK(!result.nails.empty());
+    std::size_t on_outer = 0;
+    std::size_t on_hole = 0;
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        const PointUm &p = result.nails[i];
+        INFO("nail " << i << " at " << p.x << ", " << p.y);
+        CHECK(inside_square(p, 20000));
+        CHECK_FALSE(strictly_inside_square(p, 5000));
+        if (on_square_contour(p, 20000))
+            ++on_outer;
+        if (on_square_contour(p, 5000))
+            ++on_hole;
+    }
+    // The triangulation follows the outline: nails are on the outer contour and on the hole contour.
+    CHECK(on_outer >= 4u);
+    CHECK(on_hole >= 2u);
+}
+
+TEST_CASE("contour mode: the nails stay out of an exclusion zone that lies in the shape",
+          "[delaunay][placement][contours]") {
+    DelaunayInput in = square_input(50.0, 5000.0);
+    in.contour_domain = true;
+    in.exclusions.push_back(square(10.0));
+    in.shape_loops.push_back(square_um(20000));
+    in.shape_inside = [](const PointUm &p) { return inside_square(p, 20000); };
+    placement::Prng prng(11u);
+    const DelaunayResult result = placement::delaunay_refine(in, prng);
+    CHECK(!result.nails.empty());
+    std::size_t on_exclusion = 0;
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        const PointUm &p = result.nails[i];
+        INFO("nail " << i << " at " << p.x << ", " << p.y);
+        CHECK(inside_square(p, 20000));
+        CHECK_FALSE(strictly_inside_square(p, 10000));
+        if (on_square_contour(p, 10000))
+            ++on_exclusion;
+    }
+    // The contour of the exclusion zone lies in the shape, so its nodes are kept on it (as in the layout).
+    CHECK(on_exclusion >= 4u);
+}
+
+TEST_CASE("contour mode: the nails stay in the layout when the shape is larger than it",
+          "[delaunay][placement][contours]") {
+    DelaunayInput in = square_input(50.0, 5000.0);
+    in.contour_domain = true;
+    in.shape_loops.push_back(square_um(60000));
+    in.shape_inside = [](const PointUm &p) { return inside_square(p, 60000); };
+    placement::Prng prng(13u);
+    const DelaunayResult result = placement::delaunay_refine(in, prng);
+    CHECK(!result.nails.empty());
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        INFO("nail " << i << " at " << result.nails[i].x << ", " << result.nails[i].y);
+        CHECK(inside_square(result.nails[i], 50000));
+    }
+}
+
+TEST_CASE("contour mode: a shape with no contour gives no nails", "[delaunay][placement][contours]") {
+    DelaunayInput in = square_input(50.0, 5000.0);
+    in.contour_domain = true;
+    in.shape_inside = [](const PointUm &) { return false; };
+    placement::Prng prng(17u);
+    const DelaunayResult result = placement::delaunay_refine(in, prng);
+    CHECK(result.nails.empty());
+}
