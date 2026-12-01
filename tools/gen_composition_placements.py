@@ -366,15 +366,29 @@ class Session:
         tw, th = self.picture_size
         picture = Image.frombytes("L", (tw, th), self.gray)
 
+        # The picture on the support: its square (magenta). Outside it is the uncovered part of the frame, which gives
+        # no nail (spec 007, data-model geometry.crop); a nail there is drawn orange.
+        cx, cy = self.picture_centre_mm
+        half_w, half_h = self.picture_extent_mm[0] / 2, self.picture_extent_mm[1] / 2
+        picture_px = [to_px((cx - half_w, cy + half_h)), to_px((cx + half_w, cy - half_h))]
+
+        def uncovered(n):
+            return abs(n.x - cx) > half_w + 0.01 or abs(n.y - cy) > half_h + 0.01
+
         nails = picture.resize(size, Image.Resampling.BILINEAR).convert("RGB")
         draw = ImageDraw.Draw(nails)
         draw.polygon(outline_px, outline=(0, 0, 255))
         draw.polygon(zone_px, outline=(0, 150, 0))
-        # A nail is 1.2 mm (4.8 px here): drawn a little larger, with a white rim, so that it shows on the black shape,
-        # on the white of the picture and on a reduced view.
+        draw.rectangle(picture_px, outline=(255, 0, 255), width=2)
+        # A nail is a 4 px dot (1.2 mm at this scale); a nail outside the picture is orange.
+        outside = 0
         for n in result.nails:
             x, y = to_px((n.x, n.y))
-            draw.ellipse([x - 3, y - 3, x + 3, y + 3], fill=(255, 0, 0), outline=(255, 255, 255))
+            is_outside = uncovered(n)
+            outside += is_outside
+            colour = (255, 140, 0) if is_outside else (255, 0, 0)
+            draw.ellipse([x - 2, y - 2, x + 2, y + 2], fill=colour)
+        draw.text((6, 6), "magenta: the picture; orange: %d nails outside it" % outside, fill=(0, 0, 0))
         nails.save(os.path.join(render_dir, name + "-nails.png"))
 
         # The shape is the region that is not the colour of the picture corner (spec 008 FR-002b); its contour is
@@ -389,6 +403,7 @@ class Session:
         draw = ImageDraw.Draw(contours)
         draw.polygon(outline_px, outline=(0, 0, 255))
         draw.polygon(zone_px, outline=(0, 150, 0))
+        draw.rectangle(picture_px, outline=(255, 0, 255), width=2)
         contours.save(os.path.join(render_dir, name + "-contours.png"))
 
 
