@@ -829,7 +829,7 @@ public sealed partial class LayoutsPage : Page
         GeometryGroup dots = new GeometryGroup();
         if (_nails != null)
             foreach ((double x, double y) in _nails.Sample(PreviewDots))
-                dots.Children.Add(new EllipseGeometry { Center = new Point(centre + x * scale, centre + y * scale), RadiusX = 1.5, RadiusY = 1.5 });
+                dots.Children.Add(new EllipseGeometry { Center = new Point(centre + x * scale, centre - y * scale), RadiusX = 1.5, RadiusY = 1.5 });
         PreviewNails.Data = dots;
 
         long count = _nails?.Count ?? _editing?.NailCount ?? 0;
@@ -875,7 +875,7 @@ public sealed partial class LayoutsPage : Page
         if (frame.Outline.Length >= 6)
         {
             for (int i = 0; i + 1 < frame.Outline.Length; i += 2)
-                points.Add(new Point(centre + frame.Outline[i] * scale, centre + frame.Outline[i + 1] * scale));
+                points.Add(new Point(centre + frame.Outline[i] * scale, centre - frame.Outline[i + 1] * scale));
             return points;
         }
         double w = frame.WidthMm / 2 * scale;
