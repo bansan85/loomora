@@ -116,7 +116,7 @@
                     <CheckBox x:Name="MirrorVerticalCheck" Content="Mirror vertical" IsEnabled="False" Click="Mirror_Click"
                               AutomationProperties.Name="Mirror vertical"
                               AutomationProperties.AutomationId="composition.mirror-vertical-check" />
-                    <Slider x:Name="ZoomSlider" Header="Size" IsEnabled="False" ValueChanged="ZoomSlider_ValueChanged"
+                    <local:SizeSlider x:Name="ZoomSlider" Header="Size" IsEnabled="False" ValueChanged="ZoomSlider_ValueChanged"
                             AutomationProperties.Name="Size"
                             AutomationProperties.AutomationId="composition.zoom-slider" />
                     <ComboBox x:Name="CentringBox" Header="Centring" HorizontalAlignment="Stretch" IsEnabled="False"
