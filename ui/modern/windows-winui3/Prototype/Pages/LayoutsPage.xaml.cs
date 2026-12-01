@@ -55,6 +55,11 @@ public sealed partial class LayoutsPage : Page
     private double[]? _zonePolyline;
     private bool _syncingMax;
 
+    // The Number of nails slider: a logarithmic scale from 5 to 100,000 nails. Its handle holds log10 of the number, so an equal
+    // move of the handle is an equal ratio; the number it gives is a whole number, which the field beside it shows.
+    private const int MinSliderNails = 5;
+    private const int MaxSliderNails = 100000;
+
     // A new layout starts with its nails evenly along the contour of its zone (or of its support), as many as its
     // number of nails. They follow the support, the zone and the number until the first edit of the table (_autoNails).
     private const int DefaultNailCount = 200;
@@ -72,8 +77,12 @@ public sealed partial class LayoutsPage : Page
         InitializeComponent();
         Notice.WireAll(this);
 
-        NailCountSlider.Maximum = 500;
-        NailCountSlider.Minimum = 0;
+        // The range moves the handle (it is clamped into it): the guard keeps that move from changing the field.
+        _syncingMax = true;
+        NailCountSlider.Maximum = NailCountToSlider(MaxSliderNails);
+        NailCountSlider.Minimum = NailCountToSlider(MinSliderNails);
+        _syncingMax = false;
+        NailCountSlider.ThumbToolTipValueConverter = new NailCountTooltipConverter();
         NailShapePanel.SpecChanged += Zone_SpecChanged;
 
         // The page is cached by its frame: it listens to the project state only while it is shown.
@@ -408,33 +417,56 @@ public sealed partial class LayoutsPage : Page
         EditorPanel.Visibility = Visibility.Visible;
     }
 
-    // The number of nails the layout allows (0: no maximum), on both controls.
+    // The number of nails the layout allows (0: no maximum), on both controls. A number outside the slider's range (or none)
+    // leaves the handle at the nearest end of it.
     private void ShowMax(int max)
     {
         _syncingMax = true;
         NailCountBox.Value = max;
-        NailCountSlider.Value = Math.Clamp(max, NailCountSlider.Minimum, NailCountSlider.Maximum);
+        NailCountSlider.Value = NailCountToSlider(Math.Clamp(max, MinSliderNails, MaxSliderNails));
         _syncingMax = false;
     }
 
+    // The logarithm of a number of nails: the value of the handle.
+    private static double NailCountToSlider(double count) => Math.Log10(count);
+
+    // The whole number of nails a handle position gives, within the range of the slider.
+    private static int SliderToNailCount(double value) =>
+        double.IsNaN(value) ? MinSliderNails : (int)Math.Round(Math.Clamp(Math.Pow(10, value), MinSliderNails, MaxSliderNails));
+
+    // The handle gives a whole number of nails: the field shows it, and the handle moves to the logarithm of that number.
     private void NailCountSlider_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
     {
         if (_syncingMax)
             return;
+        int count = SliderToNailCount(e.NewValue);
         _syncingMax = true;
-        NailCountBox.Value = e.NewValue;
+        NailCountBox.Value = count;
+        NailCountSlider.Value = NailCountToSlider(count);
         _syncingMax = false;
         _ = FillAlongContourAsync();
     }
 
+    // The handle follows the field, within the range of the slider: no number (0, no maximum) leaves it at the minimum.
     private void NailCountBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         if (_syncingMax)
             return;
+        double typed = double.IsNaN(sender.Value) ? MinSliderNails : sender.Value;
         _syncingMax = true;
-        NailCountSlider.Value = Math.Clamp(double.IsNaN(sender.Value) ? 0 : sender.Value, NailCountSlider.Minimum, NailCountSlider.Maximum);
+        NailCountSlider.Value = NailCountToSlider(Math.Clamp(typed, MinSliderNails, MaxSliderNails));
         _syncingMax = false;
         _ = FillAlongContourAsync();
+    }
+
+    // The thumb tooltip of the Number of nails slider: the whole number of nails the handle gives.
+    private sealed class NailCountTooltipConverter : Microsoft.UI.Xaml.Data.IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, string language) =>
+            SliderToNailCount((double)value).ToString(CultureInfo.InvariantCulture);
+
+        public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+            throw new NotSupportedException();
     }
 
     // The nails of a new layout, evenly along the contour of its zone, else of its support (the outline placement of the

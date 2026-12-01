@@ -158,16 +158,17 @@
                         <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True"
                                                 AutomationProperties.AutomationId="layouts.nail-shape-panel" AutomationProperties.Name="Nail shape" />
 
-                        <!-- The number of nails the layout allows: the slider goes from 0 to 500 (0 is no maximum); the field beside it takes any number up to 100,000. -->
+                        <!-- The number of nails the layout allows: the slider goes from 5 to 100,000 nails on a logarithmic scale (its handle
+                             holds log10 of the number, LayoutsPage.xaml.cs); the field beside it gives the exact number, and 0 is no maximum. -->
                         <Grid ColumnSpacing="16" MaxWidth="480" HorizontalAlignment="Left">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Slider x:Name="NailCountSlider" Header="Number of nails" StepFrequency="10"
+                            <Slider x:Name="NailCountSlider" Header="Number of nails" StepFrequency="0.001" SmallChange="0.01" LargeChange="0.1"
                                     ValueChanged="NailCountSlider_ValueChanged"
                                     AutomationProperties.Name="Number of nails (slider)"
-                                    AutomationProperties.HelpText="From 0 to 500 nails. The field beside it gives any other number."
+                                    AutomationProperties.HelpText="From 5 to 100,000 nails, on a logarithmic scale. The field beside it gives the exact number."
                                     AutomationProperties.AutomationId="layouts.nail-count-slider" />
                             <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="0" Minimum="0" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="150" ValueChanged="NailCountBox_ValueChanged"
