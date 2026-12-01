@@ -159,15 +159,11 @@ void resolve_composition(const Request &rq, Checked *out) {
     out->offset_y_mm = y.GetDouble();
 }
 
-// True when the nail of centre (x, y) and radius `radius` lies inside the support (research D6,
-// contract section 1): the centre is inside the outline, and no edge of the outline comes within
-// `radius` of the centre. The tolerance is the one of the format's nails-within-frame rule.
-bool inside_support(const format::Polygon &outline, double x, double y, double radius,
-                    double tolerance) {
-    if (!outline.contains(x, y) && !outline.near_boundary(x, y, tolerance))
-        return false;
-    const double reach = radius - tolerance;
-    return !(reach > 0.0 && outline.near_boundary(x, y, reach));
+// True when the centre (x, y) of a nail lies inside the support, or at most `tolerance` beyond its
+// edge: the centre test of the nails-within-frame rule of the format (composition/fit.hpp). The disc
+// of the nail may cross the edge.
+bool inside_support(const format::Polygon &outline, double x, double y, double tolerance) {
+    return outline.contains(x, y) || outline.near_boundary(x, y, tolerance);
 }
 
 } // namespace
@@ -219,19 +215,17 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         if (out->nails.size() < 2)
             return refuse(msg, cap, "layout", "at least 2 nails are needed");
         // The composition (research D1, D6): the nails are stored relative to the support centre,
-        // and the offset moves them to their place on the support. Each one, with its disc, must
-        // lie inside the support (FR-011).
+        // and the offset moves them to their place on the support. The centre of each one must lie
+        // inside the support (FR-011), as the format requires of a layout on its frame.
         if (rq.has_composition) {
             const format::Polygon outline(frame->frame.outline.polyline);
             const double tolerance = format::limits().nail_in_frame_tolerance_mm;
             for (std::size_t i = 0; i < out->nails.size(); ++i) {
                 out->nails.x[i] += out->offset_x_mm;
                 out->nails.y[i] += out->offset_y_mm;
-                const bool inside = inside_support(outline, out->nails.x[i], out->nails.y[i],
-                                                   out->nails.diameter[i] / 2.0, tolerance);
-                if (!inside) {
+                if (!inside_support(outline, out->nails.x[i], out->nails.y[i], tolerance)) {
                     const std::string reason =
-                        "nail " + json::dec(out->nails.id[i]) + " would leave the support";
+                        "nail " + json::dec(out->nails.id[i]) + " would leave the support.";
                     return refuse(msg, cap, "offset", reason.c_str());
                 }
             }
