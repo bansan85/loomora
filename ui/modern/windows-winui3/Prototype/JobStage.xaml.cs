@@ -113,8 +113,12 @@ public sealed partial class JobStage : UserControl
     // The drawn handles of the picture outline: a square of twice this half side (8 px).
     private const double GripHalfPx = 4;
 
-    // The zoom of one wheel notch or one + or - key, in percent (the slider's step).
+    // The zoom of one wheel notch or one + or - key, in percent (the slider's step), on the Compute path.
     private const double ZoomStepPercent = 5;
+
+    // The size of one wheel notch or one + or - key on the Composition tab: a ratio, so that the step is the same at any size
+    // (logarithmic, as the Size slider). 1.05 is about 5 % at 100 %.
+    private const double SizeRatioPerStep = 1.05;
 
     // An arrow key moves the picture or the crop frame by 1 stage px, or by 10 px with Shift.
     private const double PictureNudgePx = 1;
@@ -1057,7 +1061,7 @@ public sealed partial class JobStage : UserControl
         Stage.StageCursor = InputSystemCursor.Create(shape);
     }
 
-    // A wheel notch zooms the picture (LayoutMode, not during a drag): the zoom changes by ZoomStepPercent, as additive steps.
+    // A wheel notch zooms the picture (LayoutMode, not during a drag): one step in the direction of the wheel.
     private void Stage_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
         if (!_layoutMode || _drag != StageDrag.None)
@@ -1065,20 +1069,21 @@ public sealed partial class JobStage : UserControl
         int delta = e.GetCurrentPoint(Stage).Properties.MouseWheelDelta;
         if (delta == 0)
             return;
-        StepZoom(Math.Sign(delta) * ZoomStepPercent);
+        StepZoom(Math.Sign(delta));
         e.Handled = true;
     }
 
-    // Changes the zoom by a step. On the Composition tab SetZoom applies it (the rail's slider is hidden there and is not kept in
-    // step with the edit). The Compute path's slider keeps the value within its range and its change event applies it.
-    private void StepZoom(double step)
+    // Changes the zoom by one step in a direction (+1 larger, -1 smaller). On the Composition tab the step is a ratio
+    // (SizeRatioPerStep) and SetZoom applies it (the rail's slider is hidden there and is not kept in step with the edit). The
+    // Compute path's slider keeps the value within its range and its change event applies it, in additive steps.
+    private void StepZoom(int direction)
     {
         if (_layoutMode)
         {
-            SetZoom(_edit.Zoom + step);
+            SetZoom(_edit.Zoom * Math.Pow(SizeRatioPerStep, direction));
             return;
         }
-        ZoomSlider.Value = Math.Clamp(_edit.Zoom + step, ZoomSlider.Minimum, ZoomSlider.Maximum);
+        ZoomSlider.Value = Math.Clamp(_edit.Zoom + direction * ZoomStepPercent, ZoomSlider.Minimum, ZoomSlider.Maximum);
     }
 
     private void Stage_PointerReleased(object sender, PointerRoutedEventArgs e)
@@ -1174,7 +1179,7 @@ public sealed partial class JobStage : UserControl
         {
             e.Handled = true;
             if (_drag == StageDrag.None)
-                StepZoom(e.Key is VirtualKey.Add or OemPlusKey ? ZoomStepPercent : -ZoomStepPercent);
+                StepZoom(e.Key is VirtualKey.Add or OemPlusKey ? 1 : -1);
             return;
         }
         (double dx, double dy) = e.Key switch
