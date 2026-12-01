@@ -1,0 +1,29 @@
+{
+  "name": "nails-placement-groups",
+  "description": "Placements grouped by zone and greyed by the picture type (Compute nails page). The two headings are shown: On the contours (Evenly along the outline, Along the singular points of the image) and Inside (Denser where the image is darker, In a structured mesh). On the composition Test, whose picture is a photograph, Evenly along the outline and Denser where the image is darker are enabled; Along the singular points of the image and In a structured mesh are disabled, with their reason as help text.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): the composition Test on the support Square 50, the layout Circle 200 and the picture Portrait, a photograph (BASIC_PICTURE_TYPE)",
+    "the headings are TextBlocks nails.placement-contours-heading ('On the contours') and nails.placement-inside-heading ('Inside'); the radios are in two RadioButtons groups: nails.placement-group (outline, edge) and nails.placement-inside-group (density, mesh)",
+    "the reason of a greyed placement is its help text (expect_disabled reads it): 'Available for solid shapes only.' for edge and mesh, the picture types of the placements (ComputeNailsPage.xaml.cs, Applies)",
+    "a solid-shapes picture is not in the fixtures: the enabled state of edge and mesh on a solid shape is not covered here (open point of the change: no fixture holds a solid shape with its type saved)"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-compute-nails"},
+    {"set": "computenails.composition-combo", "value": "Test"},
+    {"expect": "computenails.composition-combo", "value": "Test"},
+    {"expect": "nails.placement-contours-heading", "value": "On the contours"},
+    {"expect": "nails.placement-inside-heading", "value": "Inside"},
+    {"expect_enabled": "nails.placement-outline-radio"},
+    {"expect_enabled": "nails.placement-density-radio"},
+    {"expect_disabled": "nails.placement-edges-radio", "reason": "Available for solid shapes only."},
+    {"expect_disabled": "nails.placement-mesh-radio", "reason": "Available for solid shapes only."}
+  ]
+}
