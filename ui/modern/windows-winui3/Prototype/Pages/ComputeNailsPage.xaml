@@ -145,7 +145,7 @@
             </StackPanel>
 
             <StackPanel x:Name="DensityPanel" Spacing="20" Visibility="Collapsed">
-                <ComboBox x:Name="DensityMethodBox" Header="Density method" SelectedIndex="0" MinWidth="240"
+                <ComboBox x:Name="DensityMethodBox" Header="Density method" SelectedIndex="1" MinWidth="240"
                           HorizontalAlignment="Left" SelectionChanged="Parameter_Changed"
                           AutomationProperties.Name="Density method"
                           AutomationProperties.HelpText="The method that spreads the nails according to the darkness of the image."
