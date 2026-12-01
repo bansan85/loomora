@@ -35,85 +35,45 @@
                             StageId="nails.preview"
                             AutomationProperties.Name="Preview of the image, the support and the nails" />
 
-            <!-- The placements are in two groups by zone. The headings are TextBlocks between the groups, not items of them: a
-                 RadioButtons counts each of its items, so the two groups keep one selection together (ComputeNailsPage.xaml.cs,
-                 PlacementIndex). -->
+            <!-- The four placements in one list, one selection (ComputeNailsPage.xaml.cs, PlacementIndex). Each icon is drawn
+                 by PlacementIcons.Fill: the square support is its frame, the same black shape is inside it, and the nails are
+                 at the place of their placement. -->
             <TextBlock Text="Placement" Style="{StaticResource BodyStrongTextBlockStyle}"
                        AutomationProperties.AutomationId="nails.placement-heading" />
-            <TextBlock Text="On the contours" Style="{StaticResource BodyStrongTextBlockStyle}"
-                       AutomationProperties.AutomationId="nails.placement-contours-heading" />
             <RadioButtons x:Name="PlacementRadios" SelectedIndex="0"
                           AutomationProperties.Name="Placement"
-                          AutomationProperties.HelpText="Chooses where the nails are placed, on the contours of the image."
+                          AutomationProperties.HelpText="Chooses where the nails are placed."
                           AutomationProperties.AutomationId="nails.placement-group">
-                <RadioButton x:Name="OutlineRadio" AutomationProperties.Name="Evenly along the outline"
-                             AutomationProperties.HelpText="Nails are spaced equally along the outline of the shape of the nail layout."
+                <RadioButton x:Name="OutlineRadio" AutomationProperties.Name="Nails evenly spaced around the outline"
+                             AutomationProperties.HelpText="Nails are spaced equally along the outline of the support."
                              AutomationProperties.AutomationId="nails.placement-outline-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border Width="36" Height="36" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
-                            <Canvas Width="36" Height="36">
-                                <Path x:Name="PlacementIcon0" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
-                            </Canvas>
-                        </Border>
-                        <TextBlock Text="Evenly along the outline" VerticalAlignment="Center" />
+                        <Canvas x:Name="PlacementIcon0" Width="36" Height="36" Background="White" />
+                        <TextBlock Text="Nails evenly spaced around the outline" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton x:Name="EdgesRadio" AutomationProperties.Name="Along the singular points of the image"
-                             AutomationProperties.HelpText="Nails are placed on the singular points of the image: the corners and the rounded tips of its shapes, wherever they lie in the layout."
+                <RadioButton x:Name="EdgesRadio" AutomationProperties.Name="Along the contour of the shape"
+                             AutomationProperties.HelpText="Nails lie on the contour of the shape: first on its corners and rounded tips, the rest spread evenly along the contour."
                              AutomationProperties.AutomationId="nails.placement-edges-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border Width="36" Height="36" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
-                            <Canvas Width="36" Height="36">
-                                <Path x:Name="PlacementIcon1" StrokeThickness="0">
-                                    <Path.Fill>
-                                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                                            <GradientStop Color="{ThemeResource SystemBaseLowColor}" Offset="0" />
-                                            <GradientStop Color="{ThemeResource SystemAccentColor}" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Path.Fill>
-                                </Path>
-                            </Canvas>
-                        </Border>
-                        <TextBlock Text="Along the singular points of the image" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <Canvas x:Name="PlacementIcon1" Width="36" Height="36" Background="White" />
+                        <TextBlock Text="Along the contour of the shape" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </RadioButton>
-            </RadioButtons>
-
-            <TextBlock Text="Inside" Style="{StaticResource BodyStrongTextBlockStyle}"
-                       AutomationProperties.AutomationId="nails.placement-inside-heading" />
-            <RadioButtons x:Name="InsideRadios"
-                          AutomationProperties.Name="Placement inside the image"
-                          AutomationProperties.HelpText="Chooses where the nails are placed, inside the image."
-                          AutomationProperties.AutomationId="nails.placement-inside-group">
-                <RadioButton x:Name="DensityRadio" AutomationProperties.Name="Denser where the image is darker"
-                             AutomationProperties.HelpText="Nails are denser where the image is darker or has more detail."
+                <RadioButton x:Name="DensityRadio" AutomationProperties.Name="Nails denser where the picture is dark"
+                             AutomationProperties.HelpText="Nails are denser where the picture is darker or has more detail."
                              AutomationProperties.AutomationId="nails.placement-density-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border Width="36" Height="36" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
-                            <Canvas Width="36" Height="36">
-                                <Path x:Name="PlacementIcon2" StrokeThickness="0">
-                                    <Path.Fill>
-                                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                                            <GradientStop Color="{ThemeResource SystemBaseLowColor}" Offset="0" />
-                                            <GradientStop Color="{ThemeResource SystemAccentColor}" Offset="1" />
-                                        </LinearGradientBrush>
-                                    </Path.Fill>
-                                </Path>
-                            </Canvas>
-                        </Border>
-                        <TextBlock Text="Denser where the image is darker" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <Canvas x:Name="PlacementIcon2" Width="36" Height="36" Background="White" />
+                        <TextBlock Text="Nails denser where the picture is dark" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton x:Name="MeshRadio" AutomationProperties.Name="In a structured mesh"
-                             AutomationProperties.HelpText="Nails form a structured mesh inside the support."
+                <RadioButton x:Name="MeshRadio" AutomationProperties.Name="Nails on a regular grid across the shape"
+                             AutomationProperties.HelpText="Nails form a regular grid inside the support."
                              AutomationProperties.AutomationId="nails.placement-mesh-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border Width="36" Height="36" CornerRadius="4" Background="{ThemeResource LayerFillColorDefaultBrush}">
-                            <Canvas Width="36" Height="36">
-                                <Path x:Name="PlacementIcon3" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
-                            </Canvas>
-                        </Border>
-                        <TextBlock Text="In a structured mesh" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <Canvas x:Name="PlacementIcon3" Width="36" Height="36" Background="White" />
+                        <TextBlock Text="Nails on a regular grid across the shape" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </RadioButton>
             </RadioButtons>

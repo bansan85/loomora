@@ -245,14 +245,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | ComboBox `CompositionBox` | `computenails.composition-combo` | ComboBox | Composition |
 | TextBlock `CompositionSummaryText` | `computenails.composition-summary` | Text | the text itself: the name, the support size, the layout and the rotation of the chosen composition (collapsed without one) |
 | TextBlock "Placement" | `nails.placement-heading` | Text | Placement |
-| TextBlock "On the contours" | `nails.placement-contours-heading` | Text | On the contours (the group of outline and edge) |
-| RadioButtons `PlacementRadios` | `nails.placement-group` | Group | Placement |
-| RadioButton "Evenly along the outline" | `nails.placement-outline-radio` | RadioButton | Evenly along the outline (always enabled; disabled radios keep their id and give the reason as help text) |
-| RadioButton "Along the singular points of the image" | `nails.placement-edges-radio` | RadioButton | Along the singular points of the image (enabled for solid shapes only) |
-| TextBlock "Inside" | `nails.placement-inside-heading` | Text | Inside (the group of density and mesh) |
-| RadioButtons `InsideRadios` | `nails.placement-inside-group` | Group | Placement inside the image |
-| RadioButton "Denser where the image is darker" | `nails.placement-density-radio` | RadioButton | Denser where the image is darker (enabled for photographs only) |
-| RadioButton "In a structured mesh" | `nails.placement-mesh-radio` | RadioButton | In a structured mesh (enabled for solid shapes only) |
+| RadioButtons `PlacementRadios` | `nails.placement-group` | Group | Placement (the four placements, one list, one selection) |
+| RadioButton "Nails evenly spaced around the outline" | `nails.placement-outline-radio` | RadioButton | Nails evenly spaced around the outline (always enabled; disabled radios keep their id and give the reason as help text) |
+| RadioButton "Along the contour of the shape" | `nails.placement-edges-radio` | RadioButton | Along the contour of the shape (enabled for solid shapes only) |
+| RadioButton "Nails denser where the picture is dark" | `nails.placement-density-radio` | RadioButton | Nails denser where the picture is dark (enabled for photographs only) |
+| RadioButton "Nails on a regular grid across the shape" | `nails.placement-mesh-radio` | RadioButton | Nails on a regular grid across the shape (enabled for solid shapes only) |
 | ComboBox `EdgeDetectorBox` | `nails.edge-detector-combo` | ComboBox | Edge detector |
 | NumberBox `LowThresholdBox` | `nails.low-threshold-number` | Spinner/Edit | Low threshold |
 | NumberBox `HighThresholdBox` | `nails.high-threshold-number` | Spinner/Edit | High threshold |

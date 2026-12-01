@@ -23,8 +23,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 
 public sealed partial class ComputeNailsPage : Page
 {
-    // Indexes of the placements (PlacementIndex), in the order of the radio buttons of the two groups in the XAML: the groups
-    // hold outline and edge (On the contours), then density and mesh (Inside).
+    // Indexes of the placements (PlacementIndex), in the order of the radio buttons of the one list in the XAML.
     private const int OutlineIndex = 0;
     private const int EdgesIndex = 1;
     private const int DensityIndex = 2;
@@ -126,10 +125,10 @@ public sealed partial class ComputeNailsPage : Page
         };
         Unloaded += (sender, e) => ProjectState.Changed -= ProjectState_Changed;
 
-        PlacementIcon0.Data = PlacementIcons.Draw(0);
-        PlacementIcon1.Data = PlacementIcons.Draw(1);
-        PlacementIcon2.Data = PlacementIcons.Draw(2);
-        PlacementIcon3.Data = PlacementIcons.Draw(3);
+        PlacementIcons.Fill(PlacementIcon0, OutlineIndex);
+        PlacementIcons.Fill(PlacementIcon1, EdgesIndex);
+        PlacementIcons.Fill(PlacementIcon2, DensityIndex);
+        PlacementIcons.Fill(PlacementIcon3, MeshIndex);
 
         foreach (Control control in EditingControls())
             _helps[control] = AutomationProperties.GetHelpText(control);
@@ -137,8 +136,7 @@ public sealed partial class ComputeNailsPage : Page
             _helps[radio] = AutomationProperties.GetHelpText(radio);
 
         // Attached after InitializeComponent: the initial selection must not run the handler before the panels exist.
-        PlacementRadios.SelectionChanged += PlacementGroup_SelectionChanged;
-        InsideRadios.SelectionChanged += PlacementGroup_SelectionChanged;
+        PlacementRadios.SelectionChanged += Placement_SelectionChanged;
         UpdatePlacement();
 
         ApplyState();
@@ -146,7 +144,7 @@ public sealed partial class ComputeNailsPage : Page
 
     private IEnumerable<Control> EditingControls() => new Control[]
     {
-        CompositionBox, PlacementRadios, InsideRadios, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
+        CompositionBox, PlacementRadios, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
         DensityMethodBox, DensityBox, MeshBox, GridSpacingBox, MeshContoursCheck, ThresholdBox,
     };
 
@@ -355,7 +353,7 @@ public sealed partial class ComputeNailsPage : Page
 
         // The placements the picture of the chosen composition allows (GreyReason). A placement that does not apply is greyed,
         // with its reason as help text. A selected one that does not apply becomes outline: the change is saved as any other
-        // (PlacementGroup_SelectionChanged), so the page holds no other rule for it.
+        // (Placement_SelectionChanged), so the page holds no other rule for it.
         string? pictureType = PictureTypeOf();
         bool editable = blocked == null && !running && ReadOnly.Reason(Session) == null;
         RadioButton[] radios = PlacementRadioButtons();
@@ -483,14 +481,9 @@ public sealed partial class ComputeNailsPage : Page
         ParameterChanged();
     }
 
-    // A choice in one of the two groups clears the other: the placement is one selection across both. The group cleared
-    // raises this event with no selection, and that one is not a choice.
-    private void PlacementGroup_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // A choice of placement: its parameters are shown, then the parameters are saved.
+    private void Placement_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var chosen = (RadioButtons)sender;
-        if (chosen.SelectedIndex < 0)
-            return;
-        (chosen == PlacementRadios ? InsideRadios : PlacementRadios).SelectedIndex = -1;
         UpdatePlacement();
         ParameterChanged();
     }
@@ -509,19 +502,11 @@ public sealed partial class ComputeNailsPage : Page
 
     // Shows the parameters of the chosen placement only. The zones are not chosen: each placement uses the zones of its
     // type (spec 008, FR-012).
-    // The placement chosen, as its index (OutlineIndex to MeshIndex). Setting it selects the radio button of its group; the
-    // other group is cleared by PlacementGroup_SelectionChanged. Outline when no radio button is selected.
+    // The placement chosen, as its index (OutlineIndex to MeshIndex). Outline when no radio button is selected.
     private int PlacementIndex
     {
-        get => PlacementRadios.SelectedIndex >= 0 ? PlacementRadios.SelectedIndex
-             : InsideRadios.SelectedIndex >= 0 ? DensityIndex + InsideRadios.SelectedIndex : OutlineIndex;
-        set
-        {
-            if (value < DensityIndex)
-                PlacementRadios.SelectedIndex = value;
-            else
-                InsideRadios.SelectedIndex = value - DensityIndex;
-        }
+        get => PlacementRadios.SelectedIndex >= 0 ? PlacementRadios.SelectedIndex : OutlineIndex;
+        set => PlacementRadios.SelectedIndex = value;
     }
 
     private void UpdatePlacement()
@@ -828,7 +813,7 @@ public sealed partial class ComputeNailsPage : Page
         ShowCheck(answer.Passed, answer.Message, answer.Field);
     }
 
-    // The geometry of a run. Evenly along the outline follows the contour of the shape of the nail layout (its zone), so the
+    // The geometry of a run. Nails evenly spaced around the outline follow the contour of the shape of the nail layout (its zone), so the
     // nails are on it; the placements that read the picture keep the outline of the support, which the picture is mapped to,
     // and the backend drops the nails that fall outside the zone. The backend moves the outline and the exclusions by minus the
     // composition offset (D7), so the zone, which belongs to the layout and moves with it, is given at its place on the support:
@@ -907,7 +892,7 @@ public sealed partial class ComputeNailsPage : Page
         "frame" or "layout" or "image" or "composition" or "composition_offset_mm" => CompositionBox,
         "min_distance_mm" or "nail_diameter_mm" or "max_nails" or "shape" or "count" or "computed_name" => CompositionBox,
         string zone when zone.StartsWith("shape.", StringComparison.Ordinal) => CompositionBox,
-        "placement" => PlacementIndex >= DensityIndex ? InsideRadios : PlacementRadios,
+        "placement" => PlacementRadios,
         "edge.detector" => EdgeDetectorBox,
         "edge.low_threshold" => LowThresholdBox,
         "edge.high_threshold" => HighThresholdBox,
