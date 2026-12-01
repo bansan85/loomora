@@ -25,13 +25,24 @@ internal sealed record PlacementPicture(byte[] Luminance, int Width, int Height,
 
 // The report of a run (data-model.md, section 4): the nails requested, the nails placed and the first cause of a
 // shortfall (`none` when every nail was placed).
-internal sealed record PlacementReport(long Requested, long Placed, string Reason)
+internal sealed record PlacementReport(long Requested, long Placed, string Reason, long DroppedConstraintSides = 0)
 {
-    // The text of FR-015 (contracts/ui-generate-nails.md): every nail placed, or how many were and why not.
-    public string Text(string name) => Placed == Requested
-        ? Placed.ToString(CultureInfo.InvariantCulture) + " nails created in \"" + name + "\"."
-        : Placed.ToString(CultureInfo.InvariantCulture) + " of " + Requested.ToString(CultureInfo.InvariantCulture) +
-          " nails created: " + ReasonText(Reason) + ".";
+    // The text of FR-015 (contracts/ui-generate-nails.md): every nail placed, or how many were and why not. The contour mode
+    // (ADR 0036) adds how many sides of the shape the triangulation could not keep, when there are some.
+    public string Text(string name)
+    {
+        string text = Placed == Requested
+            ? Placed.ToString(CultureInfo.InvariantCulture) + " nails created in \"" + name + "\"."
+            : Placed.ToString(CultureInfo.InvariantCulture) + " of " + Requested.ToString(CultureInfo.InvariantCulture) +
+              " nails created: " + ReasonText(Reason) + ".";
+        return DroppedConstraintSides > 0 ? text + " " + ConstraintText(DroppedConstraintSides) : text;
+    }
+
+    // The sentence of the sides left out of the triangulation: they touch another side, or lie within 0.001 mm of it.
+    internal static string ConstraintText(long count) => count == 1
+        ? "1 side of the shape was left out of the triangulation: it touches another side or lies within 0.001 mm of it."
+        : count.ToString(CultureInfo.InvariantCulture) + " sides of the shape were left out of the triangulation: each touches " +
+          "another side or lies within 0.001 mm of it.";
 
     // The reason texts of contracts/ui-generate-nails.md.
     internal static string ReasonText(string reason) => reason switch
@@ -282,7 +293,10 @@ internal static unsafe class PlacementRunBackend
                 !root.TryGetProperty("placed", out JsonElement placed) || !placed.TryGetInt64(out long made) ||
                 !root.TryGetProperty("reason", out JsonElement reason) || reason.ValueKind != JsonValueKind.String)
                 return null;
-            return new PlacementReport(asked, made, reason.GetString() ?? "none");
+            // dropped_constraint_sides is written by the contour mode of a mesh only (ADR 0036); absent means none.
+            long dropped = root.TryGetProperty("dropped_constraint_sides", out JsonElement sides) &&
+                           sides.TryGetInt64(out long count) ? count : 0;
+            return new PlacementReport(asked, made, reason.GetString() ?? "none", dropped);
         }
         catch (JsonException)
         {
