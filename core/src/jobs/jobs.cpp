@@ -450,7 +450,7 @@ void check_geometry(const Value &g, const std::string &path) {
     finite_at(*find(g, "rotation"), join(path, "rotation"));
     boolean_at(*find(g, "flip_horizontal"), join(path, "flip_horizontal"));
     boolean_at(*find(g, "flip_vertical"), join(path, "flip_vertical"));
-    number_in(*find(g, "zoom"), join(path, "zoom"), 5, 200);
+    number_in(*find(g, "zoom"), join(path, "zoom"), 5, 2000);
     check_xy(*find(g, "pan"), join(path, "pan"));
     check_crop(*find(g, "crop"), join(path, "crop"));
     token_in(*find(g, "fit"), join(path, "fit"), kFits);

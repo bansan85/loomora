@@ -138,14 +138,6 @@ public sealed partial class JobStage : UserControl
         // Maximum first: the minimum of 50 is above a slider's default maximum of 10.
         ZoomSlider.Maximum = 200;
         ZoomSlider.Minimum = 50;
-        SetBoardColour(null);
-    }
-
-    // The colour of the board on the Composition tab: the support's colour as "#RRGGBB", or null for the neutral board. The
-    // page gives it with the support; it has no effect outside LayoutMode.
-    public void SetBoardColour(string? hex)
-    {
-        BoardPath.Fill = StageGraphics.BoardBrush(hex);
     }
 
     // True on the Composition tab: the stage draws the layout (its support outline, nails and outline at the offset) and
@@ -726,7 +718,6 @@ public sealed partial class JobStage : UserControl
     private void RenderLayout()
     {
         Visibility visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
-        BoardPath.Visibility = visibility;
         DimPath.Visibility = visibility;
         GripsPath.Visibility = visibility;
         RulerTop.Visibility = visibility;
@@ -742,7 +733,6 @@ public sealed partial class JobStage : UserControl
             return;
         Canvas.SetLeft(ReadoutText, RulerLeftPx + 8);
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
-        BoardPath.Data = OutlineGeometry(filled: true);
         SupportPath.Data = OutlineGeometry();
         NailsPath.Data = NailsGeometry();
         DimPath.Data = StageGraphics.DimOutside(Stage.ActualWidth, Stage.ActualHeight,
@@ -861,12 +851,12 @@ public sealed partial class JobStage : UserControl
     }
 
     // The support outline as a closed polyline, or null when it has fewer than three points.
-    private Geometry? OutlineGeometry(bool filled = false)
+    private Geometry? OutlineGeometry()
     {
         if (_outline == null || _outline.Points.Count < 3)
             return null;
         IReadOnlyList<(double X, double Y)> points = _outline.Points;
-        var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = filled };
+        var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = false };
         for (int i = 1; i < points.Count; i++)
             figure.Segments.Add(new LineSegment { Point = ToStage(points[i].X, points[i].Y) });
         return new PathGeometry { Figures = new PathFigureCollection { figure } };
@@ -1320,13 +1310,14 @@ public sealed partial class JobStage : UserControl
         };
     }
 
-    // The picture at `percent` (5 to 200) around the stage point (ax, ay). Every change of the Size goes through here.
+    // The picture at `percent` (5 to 2000) around the stage point (ax, ay). Every change of the Size goes through here.
     private ImageEdit ZoomWithin(ImageEdit edit, double percent, double ax, double ay) =>
         ZoomAround(edit, Math.Clamp(percent, MinZoomPercent, MaxZoomPercent), ax, ay);
 
-    // The zoom range of the composition picture, in percent (the backend's range of a composition's zoom).
+    // The zoom range of the composition picture, in percent (the backend's range of a composition's zoom). 2000 is the
+    // inverse of 5, so that 100 is at the middle of the Size slider on its logarithmic scale.
     private const double MinZoomPercent = 5;
-    private const double MaxZoomPercent = 200;
+    private const double MaxZoomPercent = 2000;
 
     // The picture's position in mm: its pan from the centre of its crop frame, over the scale of the support (LayoutMode). Setting
     // it moves the picture under the frame, as a drag does.
