@@ -68,7 +68,7 @@ public sealed partial class CompositionPage : Page
         NavigationCacheMode = NavigationCacheMode.Required;
         SetRanges();
         StartAdjustments(null);
-        ZoomSlider.Value = 100;
+        ZoomSlider.Value = SizeToSlider(100);
         Stage.LayoutMode = true;
         Stage.FitCheck = CheckPosition;
         Stage.StoredOf = ToStored;

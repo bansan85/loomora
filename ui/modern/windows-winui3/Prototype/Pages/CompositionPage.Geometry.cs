@@ -3,11 +3,13 @@
 // kept here and saved with the composition. The stored geometry is the picture after its rotation (data-model.md): the
 // conversion between the two is in ScaleOf, ToStored and ToStage, and nowhere else.
 using System;
+using System.Globalization;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -19,11 +21,23 @@ public sealed partial class CompositionPage
     // The invert mode saved with the composition as it was read (the page does not change it; the stage has no such value).
     private string _invertMode = "auto";
 
+    // The size of the picture, in percent: from 5 % to 2000 % (the inverse of 5, so that 100 % is at the middle of the slider).
+    // The Size slider moves on a logarithmic scale: its value is the log10 of the size, so each step is the same ratio.
+    private const double MinSizePercent = 5;
+    private const double MaxSizePercent = 2000;
+    private const double SizeStepLog10 = 0.01; // about 2.3 % of the size per step
+
+    private static double SizeToSlider(double percent) => Math.Log10(percent);
+
+    private static double SliderToSize(double value) => Math.Pow(10, value);
+
     // The ranges of the sliders (data-model.md): the maximum is set first, so that a minimum above the default maximum is valid.
     private void SetRanges()
     {
         SetRange(RotationSlider, 0, 360, 1);
-        SetRange(ZoomSlider, 5, 200, 1);
+        SetRange(ZoomSlider, SizeToSlider(MinSizePercent), SizeToSlider(MaxSizePercent), SizeStepLog10);
+        // The tooltip of the thumb shows the size in percent, not its logarithm.
+        ZoomSlider.ThumbToolTipValueConverter = new SizePercentConverter();
         SetRange(BrightnessSlider, -100, 100, 1);
         SetRange(ContrastSlider, -100, 100, 1);
         SetRange(GammaSlider, 0.1, 3, 0.1);
@@ -73,7 +87,7 @@ public sealed partial class CompositionPage
         Quietly(() =>
         {
             RotationSlider.Value = geometry.Rotation;
-            ZoomSlider.Value = geometry.ZoomPercent;
+            ZoomSlider.Value = SizeToSlider(geometry.ZoomPercent);
             MirrorCheck.IsChecked = geometry.FlipHorizontal;
             MirrorVerticalCheck.IsChecked = geometry.FlipVertical;
             SelectTag(CentringBox, geometry.Centring);
@@ -126,13 +140,24 @@ public sealed partial class CompositionPage
         });
 
     // The size of the picture: the stage scales the picture around the crop frame, which keeps its place (JobStage.SetZoom).
+    // The slider holds the log10 of the size (SizeToSlider).
     private void ZoomSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_loading)
             return;
-        Stage.SetZoom(e.NewValue);
+        Stage.SetZoom(SliderToSize(e.NewValue));
         ShowGeometry();
         ApplyState();
+    }
+
+    // The thumb tooltip of the Size slider: the size in percent, from the logarithm the slider holds.
+    private sealed class SizePercentConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, string language) =>
+            SliderToSize((double)value).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        public object ConvertBack(object value, Type targetType, object parameter, string language) =>
+            throw new NotSupportedException();
     }
 
     private void CentringBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
