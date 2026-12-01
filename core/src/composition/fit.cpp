@@ -7,22 +7,12 @@ namespace composition {
 
 namespace {
 
-// Whether a nail of the given radius, centred at (x, y), protrudes from the outline by at most
-// `tolerance`. The outline is a Polygon of the format validator: contains() is the even-odd test,
-// near_boundary() the distance from the centre to the closest edge.
-bool nail_fits(const format::Polygon &outline, double x, double y, double radius,
-               double tolerance) {
-    if (outline.contains(x, y)) {
-        // Inside: the disc crosses the edge by radius - distance, so the centre must be at least
-        // radius - tolerance from the edge. A non-positive reach needs no test (the distance is
-        // never negative).
-        const double reach = radius - tolerance;
-        return !(reach > 0.0 && outline.near_boundary(x, y, reach));
-    }
-    // Outside: the disc crosses the edge by radius + distance, so the centre must be at most
-    // tolerance - radius from the edge. A negative bound refuses every outside centre.
-    const double reach = tolerance - radius;
-    return reach >= 0.0 && outline.near_boundary(x, y, reach);
+// Whether the nail centred at (x, y) fits: the centre is inside the outline, or at most `tolerance`
+// beyond its edge. This is the centre test of the nails-within-frame rule of the format; the disc of
+// the nail may cross the edge. The outline is a Polygon of the format validator: contains() is the
+// even-odd test, near_boundary() the distance from the centre to the closest edge.
+bool nail_fits(const format::Polygon &outline, double x, double y, double tolerance) {
+    return outline.contains(x, y) || outline.near_boundary(x, y, tolerance);
 }
 
 } // namespace
@@ -34,8 +24,7 @@ std::size_t first_nail_outside(const std::vector<format::model::Point> &outline,
     for (std::size_t i = 0; i < nails.size(); ++i) {
         const double x = nails.x[i] + offset_x_mm;
         const double y = nails.y[i] + offset_y_mm;
-        const double radius = nails.diameter[i] / 2.0;
-        if (!nail_fits(polygon, x, y, radius, tolerance_mm))
+        if (!nail_fits(polygon, x, y, tolerance_mm))
             return i;
     }
     return nails.size();
