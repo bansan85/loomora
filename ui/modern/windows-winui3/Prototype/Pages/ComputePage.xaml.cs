@@ -51,6 +51,13 @@ public sealed partial class ComputePage : Page
     private static readonly string[] PolygonShapes = { "squares", "diamonds", "honeycomb" };
     private static readonly string[] Variants = { JobsEntry.GeneticVariant, "simulated_annealing" };
 
+    // The picture type of an image (images.<id>.adjustments.type) that is a solid-shapes picture.
+    private const string SolidShapesType = "solid_shapes";
+
+    // The vector mode of spec 006 (FR-018) is planned: no job is in it yet. Set to true when the engine delivers it; until then
+    // a solid-shapes picture is computed as a photograph, as this version has always done, and the job says so.
+    private const bool VectorDelivered = false;
+
     private static ProjectSession Session => ProjectState.Session;
 
     // Regularisation lambda: its spin step is the SmallChange of the field (0.01), redone in decimal (see SpinStep).
@@ -139,7 +146,7 @@ public sealed partial class ComputePage : Page
     // The controls whose value is the person's choice: disabled while there is no project or the project is light.
     private IEnumerable<Control> EditingControls() => new Control[]
     {
-        ResultNameBox, CompositionBox, SpoolPicker, PictureTypeRadios, FillPatternRadios, HatchAngleBox,
+        ResultNameBox, CompositionBox, SpoolPicker, FillPatternRadios, HatchAngleBox,
         HatchStepBox, PolygonShapeBox, CellSizeBox, AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox, TransparencyBox, StringDiameterBox,
         ContrastBox, ResolutionBox, EngineBox,
@@ -150,7 +157,6 @@ public sealed partial class ComputePage : Page
     // shown as saved and kept as saved (UndeliveredChoices), and Start stays disabled while it is shown.
     private void DisablePlanned()
     {
-        Planned(SolidShapesRadio, "Vector patterns: planned");
         Planned(AlgorithmBox.Items[1] as Control, "Least squares: planned");
         Planned(AlgorithmBox.Items[2] as Control, "Metaheuristic: planned");
         Planned(EngineBox.Items[2] as Control, "GPU: planned");
@@ -182,6 +188,13 @@ public sealed partial class ComputePage : Page
 
     // The composition the job uses (FR-028); null when none is chosen.
     private CompositionParams? SelectedComposition => CompositionBox.SelectedItem as CompositionParams;
+
+    // The picture type of the job is the type of the composition's picture (images.<id>.adjustments.type, JobsEntry.ImageType).
+    // The page has no control for it. A solid-shapes picture is the vector mode once that mode is delivered (VectorDelivered).
+    private bool SolidPicture => SelectedComposition is CompositionParams composition
+        && JobsEntry.ImageType(Session, composition.Image) == SolidShapesType;
+
+    private bool VectorMode => VectorDelivered && SolidPicture;
 
     // The support and the nail layout of a composition, as the lists of the project give them (null when not in them).
     private FrameInfo? FrameOf(CompositionParams composition) => _frames.FirstOrDefault(frame => frame.Id == composition.Frame);
@@ -265,13 +278,12 @@ public sealed partial class ComputePage : Page
         _ = UpdateSummaryAsync();
     }
 
-    // Shows the parameters the project holds (the defaults for a member it does not hold). With none saved, the picture
-    // type follows the type saved for the image.
+    // Shows the parameters the project holds (the defaults for a member it does not hold). The picture type is not one of
+    // them: it is the one of the composition's picture (VectorMode).
     private void ShowParameters(ComputePathParams p, bool stored)
     {
         // The saved values are shown as they are, the ones this version does not deliver included (FR-018): they are not
         // remapped, and the next save writes them back unchanged.
-        PictureTypeRadios.SelectedIndex = p.Mode == JobsEntry.ModeVector ? 0 : 1;
         FillPatternRadios.SelectedIndex = Math.Max(0, Array.IndexOf(FillPatterns, p.FillPattern));
         AlgorithmBox.SelectedIndex = Math.Max(0, Array.IndexOf(Algorithms, p.Algorithm));
         HatchAngleBox.Value = p.Hatching.AngleDeg;
@@ -321,6 +333,7 @@ public sealed partial class ComputePage : Page
         bool editable = blocked == null && EditingReason() == null;
         WeavingRadios.IsEnabled = editable;
         UpdateWeaving();
+        ShowPicturePanels();
 
         var lines = new List<string>();
         if (blocked != null)
@@ -344,19 +357,15 @@ public sealed partial class ComputePage : Page
 
     // The handlers below also run while the page is parsed, before the named fields are set: they wait for it.
     // The composition of the job (FR-027, FR-028): its picture, support and nail layout are the job's. The start nail is the
-    // first nail of its layout (FR-004). A picture type saved for its picture is shown, as the image choice showed it: a
-    // solid-shapes picture selects the photograph, the type this version delivers (vector patterns are planned, FR-018).
+    // first nail of its layout (FR-004). The picture type of the job is the one of this picture (VectorMode): nothing is set here.
     private async void CompositionBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_loading || CompositionBox == null || PictureTypeRadios == null)
+        if (_loading || CompositionBox == null)
             return;
-        CompositionParams? composition = SelectedComposition;
         _loading = true;
         try
         {
-            SetFirstNail(composition?.Layout);
-            if (composition != null && JobsEntry.ImageType(Session, composition.Image) != null)
-                PictureTypeRadios.SelectedIndex = 1;
+            SetFirstNail(SelectedComposition?.Layout);
         }
         finally
         {
@@ -487,28 +496,29 @@ public sealed partial class ComputePage : Page
 
     // ---- the parameters ----
 
-    private void PictureType_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        UpdatePictureType();
-    }
-
     private void FillPattern_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateFillPattern();
         _ = Save();
     }
 
-    // Solid shapes show the fill patterns; photographs show the algorithms.
+    // The picture type of the job follows the composition's picture: the panels and the parameters follow it.
     private void UpdatePictureType()
     {
-        if (PictureTypeRadios == null || FillPanel == null || PhotoPanel == null || AlgorithmParamsPanel == null)
+        ShowPicturePanels();
+        UpdateJob();
+        _ = Save();
+    }
+
+    // Solid shapes show the fill patterns; photographs show the algorithms.
+    private void ShowPicturePanels()
+    {
+        if (FillPanel == null || PhotoPanel == null || AlgorithmParamsPanel == null)
             return;
-        bool solid = PictureTypeRadios.SelectedIndex == 0;
+        bool solid = VectorMode;
         FillPanel.Visibility = Show(solid);
         PhotoPanel.Visibility = Show(!solid);
         AlgorithmParamsPanel.Visibility = Show(!solid);
-        UpdateJob();
-        _ = Save();
     }
 
     // Each fill pattern shows its own parameters: hatching the angle and step, polygonal patterns the shape and
@@ -678,7 +688,7 @@ public sealed partial class ComputePage : Page
         !double.IsNaN(value) && value >= min && value <= max && Math.Abs(value - Math.Round(value)) < 1e-9;
 
     // The fill pattern saved: the one chosen for solid shapes, "none" for a photograph.
-    private string FillPatternChosen() => PictureTypeRadios.SelectedIndex == 0
+    private string FillPatternChosen() => VectorMode
         ? FillPatterns[Math.Clamp(FillPatternRadios.SelectedIndex, 0, FillPatterns.Length - 1)]
         : JobsEntry.NoFillPattern;
 
@@ -688,7 +698,7 @@ public sealed partial class ComputePage : Page
     // Problem(); the request as a whole is checked by loomora_path_validate (CurrentRefusal).
     private ComputePathParams PageParameters()
     {
-        bool vector = PictureTypeRadios.SelectedIndex == 0;
+        bool vector = VectorMode;
         // The spools chosen (none is an empty list).
         uint[] spools = SpoolPicker.SelectedItems.OfType<SpoolItem>().Select(spool => spool.Id).ToArray();
         string? resultName = ResultNameBox.Text.Length == 0 ? null : ResultNameBox.Text;
@@ -999,7 +1009,7 @@ public sealed partial class ComputePage : Page
     // under the button), and the state of Save computation.
     private void UpdateJob()
     {
-        if (CompositionBox == null || SpoolPicker == null || PictureTypeRadios == null || SourceText == null
+        if (CompositionBox == null || SpoolPicker == null || SourceText == null
             || NailsText == null || StartButton == null || SaveResultButton == null || ReadyText == null
             || ResultNameBox == null)
             return;
@@ -1024,7 +1034,7 @@ public sealed partial class ComputePage : Page
         SaveResultButton.IsEnabled = saveReason == null;
         AutomationProperties.SetHelpText(SaveResultButton, saveReason ?? "Saves the computation as a result of the project.");
 
-        string type = PictureTypeRadios.SelectedIndex == 0 ? "solid shapes" : "photograph";
+        string type = VectorMode ? "solid shapes" : SolidPicture ? "solid shapes, computed as a photograph" : "photograph";
         JobText.Text = reason == null
             ? "Job: " + (composition?.Name ?? string.Empty) + " (" + type + ") on " + (support?.Name ?? string.Empty)
               + " with " + (layout?.Name ?? string.Empty) + ", and " + string.Join(", ", spools) + "."
@@ -1053,13 +1063,13 @@ public sealed partial class ComputePage : Page
         return _refusal;
     }
 
-    // The values the page shows that this version does not deliver (FR-018): a vector picture, a least squares or
-    // metaheuristic algorithm, the GPU engine, interleaved weaving and the comparison. They come from the saved project
-    // only (the controls for them are disabled), so the list is empty for a choice the person made on the page.
+    // The values the page shows that this version does not deliver (FR-018): a vector picture (a solid-shapes composition), a
+    // least squares or metaheuristic algorithm, the GPU engine, interleaved weaving and the comparison. They come from the
+    // composition's picture and the saved project only (the controls for them are disabled).
     private List<string> UndeliveredChoices()
     {
         var names = new List<string>();
-        if (PictureTypeRadios.SelectedIndex == 0)
+        if (VectorMode)
             names.Add("picture type vector");
         if (AlgorithmBox.SelectedIndex == 1)
             names.Add("algorithm least squares");
