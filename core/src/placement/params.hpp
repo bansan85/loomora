@@ -40,7 +40,8 @@ struct Params {
     Targets targets;
     std::string computed_name; // 1 to 256 bytes of UTF-8
 
-    PictureType picture_type;                    // edge only, required: solid_shapes or photograph (spec 008, FR-002)
+    bool has_picture_type;                       // true when picture_type is in params_json
+    PictureType picture_type;                    // edge required, mesh required with contours: solid_shapes or photograph (spec 008, FR-002)
     Detector detector;                           // edge only
     std::uint32_t low_threshold;                 // edge only, 0 to 255
     std::uint32_t high_threshold;                // edge only, 0 to 255, at least low_threshold
@@ -52,6 +53,8 @@ struct Params {
 
     MeshMethod mesh_method;                      // mesh only
     double grid_spacing_mm;                      // mesh only, 1 to 100
+    bool has_contours;                           // mesh only: true when mesh.contours is in params_json (ADR 0036)
+    bool contours;                               // mesh only, meaningful when has_contours: the contours of the shape
 
     std::uint32_t count;                         // 5 to 100000 (ADR 0033)
     std::uint64_t seed;                          // the 16 hexadecimal digits of compute_nails.seed
@@ -66,6 +69,10 @@ struct Params {
 // The zones of a placement (FR-012): outline takes the outer and exclusion contours; edge, density and mesh
 // take the outer, exclusion and interior zones. Params.targets is filled from it.
 Targets zones_of(Placement placement);
+
+// True when the mesh takes the contours of the solid shape (ADR 0036): for a solid shape picture, unless mesh.contours is
+// given false; never for a photograph, or when the picture type is not in params_json. Only the mesh placement reads it.
+bool contours_on(const Params &params);
 
 // Parses and checks the params_json text of `len` bytes. At most limits.hpp kMaxParamsBytes bytes.
 // Throws format::FormatError with LOOMORA_ERR_INVALID_ITEM for the first member refused, and

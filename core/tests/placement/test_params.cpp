@@ -640,3 +640,59 @@ TEST_CASE("params: a zero composition offset gives the nails of no offset, and a
     }
     loomora_editor_close(editor);
 }
+
+namespace {
+
+// A mesh object with the optional member contours, given as JSON text (true, false, or any other value to refuse).
+std::string mesh_contours(const std::string &method, const std::string &spacing, const std::string &contours) {
+    return "{\"method\":\"" + method + "\",\"grid_spacing_mm\":" + spacing + ",\"contours\":" + contours + "}";
+}
+
+} // namespace
+
+// mesh.contours (ADR 0036, owner decision): an optional boolean of the mesh object. Absent on a solid shape picture means
+// yes; absent on a photograph, or with no picture type, means no and is never refused. yes on a photograph is refused.
+TEST_CASE("params: mesh.contours is an optional boolean, absent on a solid shape means yes",
+          "[placement][params][contours]") {
+    Members m = valid("mesh");
+    m["picture_type"] = "\"solid_shapes\"";
+    m["mesh"] = mesh("adaptive_grid", "10");
+    const Params absent = accepted(text_of(m));
+    CHECK_FALSE(absent.has_contours);
+    CHECK(loomora::placement::contours_on(absent));
+    m["mesh"] = mesh_contours("adaptive_grid", "10", "false");
+    const Params no = accepted(text_of(m));
+    CHECK(no.has_contours);
+    CHECK_FALSE(loomora::placement::contours_on(no));
+    m["mesh"] = mesh_contours("delaunay_triangulation", "10", "true");
+    const Params yes = accepted(text_of(m));
+    CHECK(yes.has_contours);
+    CHECK(loomora::placement::contours_on(yes));
+    m["mesh"] = mesh_contours("adaptive_grid", "10", "\"yes\"");
+    refused(text_of(m), "mesh.contours");
+    m["mesh"] = mesh_contours("adaptive_grid", "10", "1");
+    refused(text_of(m), "mesh.contours");
+    m["mesh"] = mesh_contours("adaptive_grid", "10", "null");
+    refused(text_of(m), "mesh.contours");
+}
+
+TEST_CASE("params: mesh.contours on a photograph is off when absent or false, and refused when true",
+          "[placement][params][contours]") {
+    Members m = valid("mesh");
+    m["picture_type"] = "\"photograph\"";
+    m["mesh"] = mesh("adaptive_grid", "10");
+    CHECK_FALSE(loomora::placement::contours_on(accepted(text_of(m))));
+    m["mesh"] = mesh_contours("adaptive_grid", "10", "false");
+    CHECK_FALSE(loomora::placement::contours_on(accepted(text_of(m))));
+    m["mesh"] = mesh_contours("delaunay_triangulation", "10", "true");
+    refused(text_of(m), "mesh.contours");
+}
+
+TEST_CASE("params: mesh.contours true needs the picture type; absent without it is off",
+          "[placement][params][contours]") {
+    Members m = valid("mesh"); // no picture_type: an older file
+    m["mesh"] = mesh("adaptive_grid", "10");
+    CHECK_FALSE(loomora::placement::contours_on(accepted(text_of(m))));
+    m["mesh"] = mesh_contours("adaptive_grid", "10", "true");
+    refused(text_of(m), "picture_type");
+}

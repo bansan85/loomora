@@ -361,9 +361,9 @@ std::vector<std::uint8_t> binarize(const std::vector<std::uint8_t> &luma, std::u
     return out;
 }
 
-std::vector<Outline> trace_threshold_outlines(const Raster &raster, std::uint32_t threshold) {
+std::vector<std::uint8_t> shape_mask(const Raster &raster, std::uint32_t threshold) {
     if (!is_valid_raster(raster))
-        return std::vector<Outline>();
+        return std::vector<std::uint8_t>();
     const std::uint32_t width = raster.width;
     const std::uint32_t height = raster.height;
     const std::vector<std::uint8_t> high = binarize(raster.luma, threshold);
@@ -384,7 +384,19 @@ std::vector<Outline> trace_threshold_outlines(const Raster &raster, std::uint32_
     std::vector<std::uint8_t> shape(high.size(), 0);
     for (std::size_t i = 0; i < high.size(); ++i)
         shape[i] = ((high[i] != 0) != background_high) ? 1 : 0;
-    return trace_shape(shape, width, height);
+    return shape;
+}
+
+std::vector<Outline> trace_threshold_outlines(const Raster &raster, std::uint32_t threshold) {
+    if (!is_valid_raster(raster))
+        return std::vector<Outline>();
+    return trace_shape(shape_mask(raster, threshold), raster.width, raster.height);
+}
+
+std::vector<std::uint8_t> solid_shape_mask(const Raster &raster) {
+    if (!is_valid_raster(raster))
+        return std::vector<std::uint8_t>();
+    return shape_mask(raster, otsu_threshold(raster.luma));
 }
 
 std::vector<Outline> trace_solid_outlines(const Raster &raster) {

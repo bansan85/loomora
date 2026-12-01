@@ -120,6 +120,14 @@ std::vector<Outline> trace_solid_outlines(const Raster &raster);
 // Otsu value when the member is absent. A raster that is not valid gives no outline.
 std::vector<Outline> trace_threshold_outlines(const Raster &raster, std::uint32_t threshold);
 
+// The shape mask of a raster at a black-and-white threshold (ADR 0036): 1 for a pixel of the shape, 0 for a pixel of the
+// background, row-major, with the classes of trace_threshold_outlines (the background is the class covering the picture
+// border). Empty for a raster that is not valid. The outlines are the sides between the two classes.
+std::vector<std::uint8_t> shape_mask(const Raster &raster, std::uint32_t threshold);
+
+// The shape mask of a Solid shapes picture, at its Otsu threshold, as trace_solid_outlines traces it (ADR 0036).
+std::vector<std::uint8_t> solid_shape_mask(const Raster &raster);
+
 // The candidate singular points of the outlines of a Solid shapes picture (research R2): the sharp corners (arm
 // kCornerArm, the strength -dot, the corners of one run of a turn kept once, the strongest), then the curvature
 // extrema of the closed loops and the open chains (sampled every kCurveStep steps, turn over kCurveArm samples, local

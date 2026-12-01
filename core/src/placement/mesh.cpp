@@ -1,7 +1,9 @@
 #include "placement/mesh.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -33,6 +35,132 @@ double contour_tolerance_mm(const Geometry &g) {
         return 0.0;
     const double pixel_mm = std::max(g.width_mm / g.raster.width, g.height_mm / g.raster.height);
     return pixel_mm / 2.0;
+}
+
+// The solid shape of the contour mode (ADR 0036), at the frame of the support: the closed outlines of the shape in
+// micrometres (the fill outlines of the picture, closed along its border, as place_singular takes them) and the shape mask
+// of the picture (1 for a pixel of the shape), with its columns and rows. Empty when the picture is not valid.
+struct ShapeDomain {
+    std::vector<std::vector<PointUm> > loops;
+    std::vector<std::uint8_t> mask;
+    std::uint32_t columns;
+    std::uint32_t rows;
+};
+
+// The solid shape of the picture at the frame of the support (the geometry at the composition offset).
+ShapeDomain solid_shape(const Geometry &geometry, const Geometry &support) {
+    ShapeDomain shape;
+    shape.columns = 0;
+    shape.rows = 0;
+    shape.mask = solid_shape_mask(geometry.raster);
+    if (shape.mask.empty())
+        return shape;
+    shape.columns = geometry.raster.width;
+    shape.rows = geometry.raster.height;
+    RasterFrame frame = RasterFrame();
+    frame.columns = geometry.raster.width;
+    frame.rows = geometry.raster.height;
+    frame.centre_x_mm = support.centre_x_mm;
+    frame.centre_y_mm = support.centre_y_mm;
+    frame.width_mm = support.width_mm;
+    frame.height_mm = support.height_mm;
+    const std::vector<Outline> fills =
+        closed_fill_outlines(trace_solid_outlines(geometry.raster), geometry.raster.width, geometry.raster.height);
+    for (std::size_t i = 0; i < fills.size(); ++i) {
+        const std::vector<Point> polygon = outline_polygon(fills[i], frame);
+        std::vector<PointUm> loop;
+        for (std::size_t k = 0; k < polygon.size(); ++k) {
+            const PointUm q = PointUm{round_to_um(polygon[k].x), round_to_um(polygon[k].y)};
+            if (loop.empty() || loop.back().x != q.x || loop.back().y != q.y)
+                loop.push_back(q);
+        }
+        while (loop.size() > 1 && loop.front().x == loop.back().x && loop.front().y == loop.back().y)
+            loop.pop_back();
+        if (loop.size() >= 2)
+            shape.loops.push_back(loop);
+    }
+    return shape;
+}
+
+// True when the point lies in the shape (ADR 0036): its pixel at the frame of the support is a shape pixel. The outline of
+// the shape lies on the pixel corners, so a point off the outline has the membership of its pixel.
+bool in_shape(const ShapeDomain &shape, const Geometry &support, const PointUm &p) {
+    if (shape.columns == 0 || shape.rows == 0 || !(support.width_mm > 0.0) || !(support.height_mm > 0.0))
+        return false;
+    const double left = support.centre_x_mm - support.width_mm / 2.0;
+    const double top = support.centre_y_mm + support.height_mm / 2.0;
+    const double column = (static_cast<double>(p.x) / 1000.0 - left) * static_cast<double>(shape.columns) / support.width_mm;
+    const double row = (top - static_cast<double>(p.y) / 1000.0) * static_cast<double>(shape.rows) / support.height_mm;
+    if (!(column >= 0.0 && row >= 0.0 && column < static_cast<double>(shape.columns) &&
+          row < static_cast<double>(shape.rows)))
+        return false;
+    return shape.mask[static_cast<std::size_t>(row) * shape.columns + static_cast<std::size_t>(column)] != 0;
+}
+
+// True when a pixel of the shape has its centre in the layout (layout_kind, at the frame of the support): the contour mode
+// needs a shape in the layout (ADR 0036). Pixel centres decide, so a shape thinner than a pixel is not seen.
+bool shape_in_layout(const ShapeDomain &shape, const Geometry &support) {
+    if (shape.columns == 0 || shape.rows == 0 || !(support.width_mm > 0.0) || !(support.height_mm > 0.0))
+        return false;
+    const double left = support.centre_x_mm - support.width_mm / 2.0;
+    const double top = support.centre_y_mm + support.height_mm / 2.0;
+    const double pixel_width = support.width_mm / static_cast<double>(shape.columns);
+    const double pixel_height = support.height_mm / static_cast<double>(shape.rows);
+    for (std::uint32_t r = 0; r < shape.rows; ++r) {
+        for (std::uint32_t c = 0; c < shape.columns; ++c) {
+            if (shape.mask[static_cast<std::size_t>(r) * shape.columns + c] == 0)
+                continue;
+            PointUm p;
+            p.x = round_to_um(left + (static_cast<double>(c) + 0.5) * pixel_width);
+            p.y = round_to_um(top - (static_cast<double>(r) + 0.5) * pixel_height);
+            if (layout_kind(support, 0.0, p.x, p.y) != 0)
+                return true;
+        }
+    }
+    return false;
+}
+
+// The refusal of the contour mode without a shape in the layout (ADR 0036, owner decision). The check and the run both call
+// it, so they refuse the same pictures. Throws std::invalid_argument, "mesh.contours: ...".
+void check_shape_in_layout(const ShapeDomain &shape, const Geometry &support) {
+    if (!shape_in_layout(shape, support))
+        throw std::invalid_argument("mesh.contours: no solid shape of the picture lies in the layout");
+}
+
+// The nearest micrometre of a position given in micrometres, ties away from zero.
+std::int64_t round_um_of(double um) {
+    return um < 0.0 ? -static_cast<std::int64_t>(-um + 0.5) : static_cast<std::int64_t>(um + 0.5);
+}
+
+// The nodes of a loop of the shape for the adaptive grid (ADR 0036): the loop is walked from its first vertex, and a node is
+// placed every spacing_um of its length, so the nodes lie on the outline of the shape. Positions in micrometres.
+std::vector<PointUm> loop_samples(const std::vector<PointUm> &loop, std::int64_t spacing_um) {
+    std::vector<PointUm> samples;
+    const std::size_t n = loop.size();
+    if (n < 2 || spacing_um < 1)
+        return samples;
+    const double step = static_cast<double>(spacing_um);
+    double next = 0.0;   // arc length of the next node
+    double walked = 0.0; // arc length at the start of the current side
+    for (std::size_t i = 0; i < n; ++i) {
+        const PointUm &a = loop[i];
+        const PointUm &b = loop[(i + 1) % n];
+        const double dx = static_cast<double>(b.x - a.x);
+        const double dy = static_cast<double>(b.y - a.y);
+        const double length = std::sqrt(dx * dx + dy * dy);
+        if (length <= 0.0)
+            continue;
+        while (next < walked + length) {
+            const double f = (next - walked) / length;
+            PointUm p;
+            p.x = round_um_of(static_cast<double>(a.x) + f * dx);
+            p.y = round_um_of(static_cast<double>(a.y) + f * dy);
+            samples.push_back(p);
+            next += step;
+        }
+        walked += length;
+    }
+    return samples;
 }
 
 // The candidate nodes of one run. The lattice of the nodes has half the spacing: the fine column p counts the
@@ -215,9 +343,16 @@ DelaunayInput delaunay_input_of(const Geometry &geometry, std::int64_t spacing_u
 // order.
 std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityField &field, const FrameBox &frame,
                                        std::int64_t spacing_um, std::int64_t min_distance_um, std::uint64_t seed,
-                                       std::uint64_t &dropped) {
+                                       std::uint64_t &dropped, const ShapeDomain *shape,
+                                       std::uint64_t &constraint_dropped) {
     DelaunayInput input = delaunay_input_of(geometry, spacing_um);
     input.density = &field;
+    // The contour mode (ADR 0036): the nails lie in the solid shape, and its outline is a constraint of the triangulation.
+    if (shape != NULL) {
+        input.contour_domain = true;
+        input.shape_loops = shape->loops;
+        input.shape_inside = [shape, &geometry](const PointUm &p) { return in_shape(*shape, geometry, p); };
+    }
     // The argument is a position in micrometres (a double, from the triangle centroid); the field is read at the
     // micrometre that holds it.
     input.target_squared_um2 = [&field, &frame, spacing_um](double x_um, double y_um) -> double {
@@ -229,6 +364,7 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
     const DelaunayResult refined = delaunay_refine(input, prng);
 
     dropped = refined.dropped_min_distance;
+    constraint_dropped = refined.dropped_constraint_sides;
     const double half_pixel_mm = contour_tolerance_mm(geometry);
     DistanceGrid grid(min_distance_um);
     std::vector<PlacedNail> nails;
@@ -255,6 +391,10 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
 } // namespace
 
 void check_mesh_input(const Params &params, const Geometry &geometry, std::int64_t spacing_um) {
+    if (contours_on(params)) {
+        const Geometry support = geometry_at_offset(geometry, params);
+        check_shape_in_layout(solid_shape(geometry, support), support);
+    }
     if (params.mesh_method == kAdaptiveGrid) {
         check_grid_cap(geometry, spacing_um);
         return;
@@ -271,6 +411,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     out.cancelled = false;
     out.spacing_um = spacing_um;
     out.dropped_min_distance = 0;
+    out.dropped_constraint_sides = 0;
 
     // The outline, the exclusions and the frame of the grid at the composition offset (research D7); the picture
     // is the one of the geometry given.
@@ -285,20 +426,68 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
         edges.values = edge_map(geometry.raster, kSobel, 0, 0);
     const FrameBox frame = {support.width_mm, support.height_mm, support.centre_x_mm, support.centre_y_mm};
     const DensityField field = adaptive ? DensityField() : density_field(geometry.raster, 100.0);
+    // The contour mode (ADR 0036): the solid shape at the frame of the support; without it the mesh takes the layout only.
+    const bool contours = contours_on(params);
+    const ShapeDomain shape = contours ? solid_shape(geometry, support) : ShapeDomain();
+    if (contours)
+        check_shape_in_layout(shape, support);
 
     for (;;) {
         out.nails.clear();
         if (adaptive) {
             MeshHooks hooks;
-            hooks.accepts = [](const PointUm &) { return true; };
-            hooks.add = [&out](const PlacedNail &nail) { out.nails.push_back(nail); };
             hooks.attempt = attempt;
+            // The contour mode: the nodes of the loops of the shape come first (loop_samples, the layout and the minimum
+            // distance decide), then the grid nodes in the shape, on the same minimum distance. Without it, the grid alone.
+            DistanceGrid kept(min_distance_um);
+            std::uint64_t refused = 0; // nodes closer than the minimum distance to a node kept before (contour mode)
+            if (contours) {
+                const double half_pixel_mm = contour_tolerance_mm(support);
+                for (std::size_t k = 0; k < shape.loops.size(); ++k) {
+                    const std::vector<PointUm> samples = loop_samples(shape.loops[k], out.spacing_um);
+                    for (std::size_t i = 0; i < samples.size(); ++i) {
+                        if (!attempt()) {
+                            out.cancelled = true;
+                            return out;
+                        }
+                        const std::uint32_t kind = layout_kind(support, half_pixel_mm, samples[i].x, samples[i].y);
+                        if (kind == 0)
+                            continue;
+                        if (!kept.accepts(samples[i].x, samples[i].y)) {
+                            ++refused;
+                            continue;
+                        }
+                        kept.insert(samples[i].x, samples[i].y, static_cast<std::uint32_t>(out.nails.size()));
+                        PlacedNail nail;
+                        nail.kind = kind;
+                        nail.x_um = samples[i].x;
+                        nail.y_um = samples[i].y;
+                        out.nails.push_back(nail);
+                    }
+                }
+                hooks.accepts = [&shape, &support, &kept, &refused](const PointUm &p) -> bool {
+                    if (!in_shape(shape, support, p))
+                        return false;
+                    if (!kept.accepts(p.x, p.y)) {
+                        ++refused;
+                        return false;
+                    }
+                    return true;
+                };
+                hooks.add = [&out, &kept](const PlacedNail &nail) {
+                    kept.insert(nail.x_um, nail.y_um, static_cast<std::uint32_t>(out.nails.size()));
+                    out.nails.push_back(nail);
+                };
+            } else {
+                hooks.accepts = [](const PointUm &) { return true; };
+                hooks.add = [&out](const PlacedNail &nail) { out.nails.push_back(nail); };
+            }
             const MeshRun run = adaptive_grid(support, edges, out.spacing_um, min_distance_um, hooks);
             if (run.cancelled) {
                 out.cancelled = true;
                 return out;
             }
-            out.dropped_min_distance = run.dropped_min_distance;
+            out.dropped_min_distance = run.dropped_min_distance + refused;
         } else {
             if (!attempt()) {
                 out.cancelled = true;
@@ -306,7 +495,8 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
             }
             out.dropped_min_distance = 0;
             out.nails = delaunay_nodes(support, field, frame, out.spacing_um, min_distance_um, params.seed,
-                                       out.dropped_min_distance);
+                                       out.dropped_min_distance, contours ? &shape : NULL,
+                                       out.dropped_constraint_sides);
         }
         // The count cap: the spacing grows in 2 % steps until the nodes fit the requested count (Q5).
         if (out.nails.size() <= static_cast<std::size_t>(params.count))
