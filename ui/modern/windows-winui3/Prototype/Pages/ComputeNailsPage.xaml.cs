@@ -116,7 +116,7 @@ public sealed partial class ComputeNailsPage : Page
         Preview.ReadOnly = true;
         // The picture is shown once its composition target is built, which needs the stored geometry's conversion (as the
         // Composition page gives it): without it the preview never shows the picture.
-        Preview.StoredOf = CompositionPage.ToStored;
+        Preview.StoredOf = (geometry, canvas) => CompositionPage.ToStored(geometry, canvas, Preview.PictureBox);
         Notice.WireAll(this);
         Loaded += (sender, e) =>
         {

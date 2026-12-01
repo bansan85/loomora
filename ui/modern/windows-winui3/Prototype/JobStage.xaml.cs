@@ -61,6 +61,8 @@ public sealed partial class JobStage : UserControl
     // The message of the last refused move, so that a refusal repeated on each move is reported once.
     private string? _refusal;
     private double _mmScale = SupportSidePx / DefaultSupportMm;
+    // The extent of the support in mm (width, height), read with the layout's outline (SetLayoutShapes).
+    private (double Width, double Height) _supportMm = (DefaultSupportMm, DefaultSupportMm);
     private (double X, double Y) _offset;
 
     // The drag in progress, and what it needs to end or to be cancelled: the pointer and the offset at the press (in mm),
@@ -236,6 +238,7 @@ public sealed partial class JobStage : UserControl
         _outline = outline;
         _nails = nails;
         _mmScale = SupportSidePx / SupportSideMm(outline);
+        _supportMm = SupportExtentMm(outline);
         RenderLayout();
     }
 
@@ -256,8 +259,9 @@ public sealed partial class JobStage : UserControl
             _wholePending = false;
             CompositionGeometry g = value;
             double zoom = Math.Clamp(g.ZoomPercent, MinZoomPercent, MaxZoomPercent);
-            double shownWidth = Picture.Width * zoom / 100;
-            double shownHeight = Picture.Height * zoom / 100;
+            (double boxWidth, double boxHeight) = PictureBox;
+            double shownWidth = boxWidth * zoom / 100;
+            double shownHeight = boxHeight * zoom / 100;
             double panX = g.PanX * shownWidth;
             double panY = g.PanY * shownHeight;
             // The composition is rectangular: the stored fit is not read, the picture is always rectangular (see Apply).
@@ -333,7 +337,7 @@ public sealed partial class JobStage : UserControl
     private ImageEdit StartEdit(ImageEdit start)
     {
         _wholePending = _layoutMode;
-        return _layoutMode ? WholePicture(start, (Picture.Width, Picture.Height)) : start;
+        return _layoutMode ? WholePicture(start, PictureBox) : start;
     }
 
     // The whole picture as the crop: the frame is the displayed picture (shown: its size after the fit in the box, centred on the
@@ -425,8 +429,9 @@ public sealed partial class JobStage : UserControl
     private CompositionGeometry GeometryOf(ImageEdit edit)
     {
         double zoom = edit.Zoom / 100;
-        double shownWidth = Picture.Width * zoom;
-        double shownHeight = Picture.Height * zoom;
+        (double boxWidth, double boxHeight) = PictureBox;
+        double shownWidth = boxWidth * zoom;
+        double shownHeight = boxHeight * zoom;
         return new CompositionGeometry(
             ((edit.Rotation % 360) + 360) % 360,
             edit.FlipHorizontal,
@@ -531,7 +536,7 @@ public sealed partial class JobStage : UserControl
             if (!_layoutMode || !_wholePending || !ReferenceEquals(picture, _picture))
                 return;
             _wholePending = false;
-            Apply(WholePicture(_edit, FittedSize(width, height)));
+            Apply(WholePicture(_edit, FittedSize(width, height, PictureBox)));
         }
         catch (PictureException e)
         {
@@ -610,6 +615,8 @@ public sealed partial class JobStage : UserControl
     {
         double cx = Stage.ActualWidth / 2;
         double cy = Stage.ActualHeight / 2;
+        // The box of the picture (PictureBox): its size is the one the geometry is measured in.
+        (Picture.Width, Picture.Height) = PictureBox;
 
         double zoom = _edit.Zoom / 100.0;
         PictureScale.ScaleX = zoom;
@@ -700,8 +707,15 @@ public sealed partial class JobStage : UserControl
     // The side of the support in mm: the longer side of the extent of its outline, or the default when it has none.
     private static double SupportSideMm(SupportOutlineMm outline)
     {
+        (double width, double height) = SupportExtentMm(outline);
+        return Math.Max(width, height);
+    }
+
+    // The extent of the support in mm (width and height of its outline's box), or the default square when it has none.
+    private static (double Width, double Height) SupportExtentMm(SupportOutlineMm outline)
+    {
         if (outline.Points.Count == 0)
-            return DefaultSupportMm;
+            return (DefaultSupportMm, DefaultSupportMm);
         double minX = double.MaxValue;
         double maxX = double.MinValue;
         double minY = double.MaxValue;
@@ -713,8 +727,9 @@ public sealed partial class JobStage : UserControl
             minY = Math.Min(minY, y);
             maxY = Math.Max(maxY, y);
         }
-        double side = Math.Max(maxX - minX, maxY - minY);
-        return side > 0 ? side : DefaultSupportMm;
+        double width = maxX - minX;
+        double height = maxY - minY;
+        return width > 0 && height > 0 ? (width, height) : (DefaultSupportMm, DefaultSupportMm);
     }
 
     // Draws the composition layer. Nothing is drawn outside LayoutMode. The geometry is built at the stage's size; the
@@ -1211,12 +1226,19 @@ public sealed partial class JobStage : UserControl
 
     // The rectangle the picture takes in the box once fitted (Stretch Uniform, centred on the box: no offset from its centre), for a
     // picture of width x height pixels. CompositionPage's ScaleOf takes the same fit for the conversion of the stored fractions.
-    private static (double Width, double Height) FittedSize(int width, int height)
+    private static (double Width, double Height) FittedSize(int width, int height, (double Width, double Height) box)
     {
-        double fitWidth = Math.Min(ImageEditPipeline.BoxWidth, ImageEditPipeline.BoxHeight * width / (double)height);
-        double fitHeight = Math.Min(ImageEditPipeline.BoxHeight, ImageEditPipeline.BoxWidth * height / (double)width);
+        double fitWidth = Math.Min(box.Width, box.Height * width / (double)height);
+        double fitHeight = Math.Min(box.Height, box.Width * height / (double)width);
         return (fitWidth, fitHeight);
     }
+
+    // The box the picture is fitted in, in stage px. In layout mode it is the support, at the stage's scale: the crop frame is a
+    // fraction of the picture, so at zoom 100 % the picture covers the support, and the placement takes its raster over the support
+    // (the same length in mm for the nails and for the picture). Outside layout mode it is the fixed box of ImageEditPipeline.
+    internal (double Width, double Height) PictureBox => _layoutMode
+        ? (_supportMm.Width * _mmScale, _supportMm.Height * _mmScale)
+        : (ImageEditPipeline.BoxWidth, ImageEditPipeline.BoxHeight);
 
     // The displayed size of the picture under the rotation of an edit, from the canvas measured for this picture and this rotation.
     // Null while that canvas is not known: no picture decoded yet, or a rotation not previewed yet.
@@ -1226,7 +1248,7 @@ public sealed partial class JobStage : UserControl
         if (_canvas is not { } canvas || picture == null || !ReferenceEquals(canvas.Source, picture.Image)
             || canvas.Rotation != GeometryOf(edit).Rotation || canvas.Width <= 0 || canvas.Height <= 0)
             return null;
-        return FittedSize(canvas.Width, canvas.Height);
+        return FittedSize(canvas.Width, canvas.Height, PictureBox);
     }
 
     // The picture's bounds in the stage's coordinates from its centre, for an edit: the displayed picture (DisplayedSizeOf) scaled by

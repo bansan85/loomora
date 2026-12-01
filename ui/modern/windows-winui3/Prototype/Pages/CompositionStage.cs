@@ -47,7 +47,7 @@ internal static class CompositionStage
         }
         if (!current() || canvas == null)
             return;
-        stage.Geometry = CompositionPage.ToStage(stored.Geometry, canvas.Value);
+        stage.Geometry = CompositionPage.ToStage(stored.Geometry, canvas.Value, stage.PictureBox);
     }
 
     // The canvas of a picture after its rotation: the size the geometry of a composition is stored against. Throws
