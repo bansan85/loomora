@@ -1,0 +1,685 @@
+{
+  "cases": [
+    {
+      "csv": "outline-n50-s1.csv",
+      "name": "outline-n50-s1",
+      "params": {
+        "count": 50,
+        "placement": "outline",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "placed": 50,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "outer": 50
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "outline-n50-s2.csv",
+      "name": "outline-n50-s2",
+      "params": {
+        "count": 50,
+        "placement": "outline",
+        "seed": "00000000c0ffee42"
+      },
+      "report": {
+        "placed": 50,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "outer": 50
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "outline-nmax-s1.csv",
+      "name": "outline-nmax-s1",
+      "params": {
+        "count": 100000,
+        "placement": "outline",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "placed": 94,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "outer": 94
+        },
+        "placed_singular": 0,
+        "reason": "min_distance",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "outline-nmax-s2.csv",
+      "name": "outline-nmax-s2",
+      "params": {
+        "count": 100000,
+        "placement": "outline",
+        "seed": "00000000c0ffee42"
+      },
+      "report": {
+        "placed": 94,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "outer": 94
+        },
+        "placed_singular": 0,
+        "reason": "min_distance",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "edge-canny-50-150-n50-s1.csv",
+      "name": "edge-canny-50-150-n50-s1",
+      "params": {
+        "count": 50,
+        "edge": {
+          "detector": "canny",
+          "high_threshold": 150,
+          "low_threshold": 50
+        },
+        "placement": "edge",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "placed": 50,
+        "placed_outline": 48,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 18,
+          "outer": 32
+        },
+        "placed_singular": 2,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "edge-canny-100-200-n50-s1.csv",
+      "name": "edge-canny-100-200-n50-s1",
+      "params": {
+        "count": 50,
+        "edge": {
+          "detector": "canny",
+          "high_threshold": 200,
+          "low_threshold": 100
+        },
+        "placement": "edge",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "placed": 50,
+        "placed_outline": 48,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 18,
+          "outer": 32
+        },
+        "placed_singular": 2,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "edge-sobel-50-150-n50-s1.csv",
+      "name": "edge-sobel-50-150-n50-s1",
+      "params": {
+        "count": 50,
+        "edge": {
+          "detector": "sobel",
+          "high_threshold": 150,
+          "low_threshold": 50
+        },
+        "placement": "edge",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "placed": 50,
+        "placed_outline": 48,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 18,
+          "outer": 32
+        },
+        "placed_singular": 2,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "edge-canny-50-150-nmax-s1.csv",
+      "name": "edge-canny-50-150-nmax-s1",
+      "params": {
+        "count": 100000,
+        "edge": {
+          "detector": "canny",
+          "high_threshold": 150,
+          "low_threshold": 50
+        },
+        "placement": "edge",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "placed": 87,
+        "placed_outline": 85,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 20,
+          "outer": 67
+        },
+        "placed_singular": 2,
+        "reason": "outside_zone",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "edge-canny-100-200-nmax-s1.csv",
+      "name": "edge-canny-100-200-nmax-s1",
+      "params": {
+        "count": 100000,
+        "edge": {
+          "detector": "canny",
+          "high_threshold": 200,
+          "low_threshold": 100
+        },
+        "placement": "edge",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "placed": 87,
+        "placed_outline": 85,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 20,
+          "outer": 67
+        },
+        "placed_singular": 2,
+        "reason": "outside_zone",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "edge-sobel-50-150-nmax-s1.csv",
+      "name": "edge-sobel-50-150-nmax-s1",
+      "params": {
+        "count": 100000,
+        "edge": {
+          "detector": "sobel",
+          "high_threshold": 150,
+          "low_threshold": 50
+        },
+        "placement": "edge",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "placed": 87,
+        "placed_outline": 85,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 20,
+          "outer": 67
+        },
+        "placed_singular": 2,
+        "reason": "outside_zone",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-grid-5mm-contours-n50-s1.csv",
+      "name": "mesh-grid-5mm-contours-n50-s1",
+      "params": {
+        "count": 50,
+        "mesh": {
+          "contours": true,
+          "grid_spacing_mm": 5,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "dropped_constraint_sides": 0,
+        "effective_spacing_mm": 21.723,
+        "placed": 48,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 48,
+          "outer": 0
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "mesh-grid-5mm-nocontours-n50-s1.csv",
+      "name": "mesh-grid-5mm-nocontours-n50-s1",
+      "params": {
+        "count": 50,
+        "mesh": {
+          "contours": false,
+          "grid_spacing_mm": 5,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "effective_spacing_mm": 20.879,
+        "placed": 45,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 45,
+          "outer": 0
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "mesh-grid-10mm-contours-n50-s1.csv",
+      "name": "mesh-grid-10mm-contours-n50-s1",
+      "params": {
+        "count": 50,
+        "mesh": {
+          "contours": true,
+          "grid_spacing_mm": 10,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "dropped_constraint_sides": 0,
+        "effective_spacing_mm": 21.672,
+        "placed": 50,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 50,
+          "outer": 0
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "mesh-grid-10mm-nocontours-n50-s1.csv",
+      "name": "mesh-grid-10mm-nocontours-n50-s1",
+      "params": {
+        "count": 50,
+        "mesh": {
+          "contours": false,
+          "grid_spacing_mm": 10,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "effective_spacing_mm": 20.83,
+        "placed": 47,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 47,
+          "outer": 0
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "mesh-delaunay-5mm-contours-n50-s1.csv",
+      "name": "mesh-delaunay-5mm-contours-n50-s1",
+      "params": {
+        "count": 50,
+        "mesh": {
+          "contours": true,
+          "grid_spacing_mm": 5,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "dropped_constraint_sides": 0,
+        "effective_spacing_mm": 16.787,
+        "placed": 50,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 30,
+          "outer": 20
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "mesh-delaunay-5mm-nocontours-n50-s1.csv",
+      "name": "mesh-delaunay-5mm-nocontours-n50-s1",
+      "params": {
+        "count": 50,
+        "mesh": {
+          "contours": false,
+          "grid_spacing_mm": 5,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "effective_spacing_mm": 16.787,
+        "placed": 50,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 23,
+          "outer": 27
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "mesh-delaunay-10mm-contours-n50-s1.csv",
+      "name": "mesh-delaunay-10mm-contours-n50-s1",
+      "params": {
+        "count": 50,
+        "mesh": {
+          "contours": true,
+          "grid_spacing_mm": 10,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "dropped_constraint_sides": 0,
+        "effective_spacing_mm": 17.084,
+        "placed": 48,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 28,
+          "outer": 20
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "mesh-delaunay-10mm-nocontours-n50-s1.csv",
+      "name": "mesh-delaunay-10mm-nocontours-n50-s1",
+      "params": {
+        "count": 50,
+        "mesh": {
+          "contours": false,
+          "grid_spacing_mm": 10,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "effective_spacing_mm": 16.749,
+        "placed": 50,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 23,
+          "outer": 27
+        },
+        "placed_singular": 0,
+        "reason": "none",
+        "requested": 50
+      }
+    },
+    {
+      "csv": "mesh-grid-5mm-contours-nmax-s1.csv",
+      "name": "mesh-grid-5mm-contours-nmax-s1",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "contours": true,
+          "grid_spacing_mm": 5,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "dropped_constraint_sides": 0,
+        "effective_spacing_mm": 5.0,
+        "placed": 676,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 673,
+          "outer": 3
+        },
+        "placed_singular": 0,
+        "reason": "min_distance",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-grid-5mm-nocontours-nmax-s1.csv",
+      "name": "mesh-grid-5mm-nocontours-nmax-s1",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "contours": false,
+          "grid_spacing_mm": 5,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "effective_spacing_mm": 5.0,
+        "placed": 701,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 697,
+          "outer": 4
+        },
+        "placed_singular": 0,
+        "reason": "min_distance",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-grid-10mm-contours-nmax-s1.csv",
+      "name": "mesh-grid-10mm-contours-nmax-s1",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "contours": true,
+          "grid_spacing_mm": 10,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "dropped_constraint_sides": 0,
+        "effective_spacing_mm": 10.0,
+        "placed": 204,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 204,
+          "outer": 0
+        },
+        "placed_singular": 0,
+        "reason": "min_distance",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-grid-10mm-nocontours-nmax-s1.csv",
+      "name": "mesh-grid-10mm-nocontours-nmax-s1",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "contours": false,
+          "grid_spacing_mm": 10,
+          "method": "adaptive_grid"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "effective_spacing_mm": 10.0,
+        "placed": 228,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 228,
+          "outer": 0
+        },
+        "placed_singular": 0,
+        "reason": "no_room",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-delaunay-5mm-contours-nmax-s1.csv",
+      "name": "mesh-delaunay-5mm-contours-nmax-s1",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "contours": true,
+          "grid_spacing_mm": 5,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "dropped_constraint_sides": 0,
+        "effective_spacing_mm": 5.0,
+        "placed": 459,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 414,
+          "outer": 45
+        },
+        "placed_singular": 0,
+        "reason": "min_distance",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-delaunay-5mm-nocontours-nmax-s1.csv",
+      "name": "mesh-delaunay-5mm-nocontours-nmax-s1",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "contours": false,
+          "grid_spacing_mm": 5,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "effective_spacing_mm": 5.0,
+        "placed": 467,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 403,
+          "outer": 64
+        },
+        "placed_singular": 0,
+        "reason": "min_distance",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-delaunay-10mm-contours-nmax-s1.csv",
+      "name": "mesh-delaunay-10mm-contours-nmax-s1",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "contours": true,
+          "grid_spacing_mm": 10,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "dropped_constraint_sides": 0,
+        "effective_spacing_mm": 10.0,
+        "placed": 127,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 100,
+          "outer": 27
+        },
+        "placed_singular": 0,
+        "reason": "min_distance",
+        "requested": 100000
+      }
+    },
+    {
+      "csv": "mesh-delaunay-10mm-nocontours-nmax-s1.csv",
+      "name": "mesh-delaunay-10mm-nocontours-nmax-s1",
+      "params": {
+        "count": 100000,
+        "mesh": {
+          "contours": false,
+          "grid_spacing_mm": 10,
+          "method": "delaunay_triangulation"
+        },
+        "placement": "mesh",
+        "seed": "0000000000000001"
+      },
+      "report": {
+        "effective_spacing_mm": 10.0,
+        "placed": 129,
+        "placed_outline": 0,
+        "placed_per_zone": {
+          "exclusions": 0,
+          "interior": 91,
+          "outer": 38
+        },
+        "placed_singular": 0,
+        "reason": "min_distance",
+        "requested": 100000
+      }
+    }
+  ],
+  "composition": 1,
+  "not_generated": {
+    "density": "greyed for solid shapes: ComputeNailsPage.GreyReason (photograph only)"
+  },
+  "project": "heart.loomora"
+}
