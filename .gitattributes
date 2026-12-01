@@ -1,2 +1,4 @@
 # Shell scripts run inside WSL: keep LF whatever core.autocrlf says on the Windows host.
 *.sh text eol=lf
+# Expected nail tables of the composition tests: stored byte for byte (the product writes CRLF).
+tests/placement/composition/*.csv -text
