@@ -109,14 +109,15 @@ public sealed partial class NailPicture : UserControl
             ? new Point(Side / 2 + (p.X - current.X) * Zoom, Side / 2 + (p.Y - current.Y) * Zoom)
             : p;
 
-        // The outline the backend resolves (mm from the centre of the support, so +width/2 and +height/2 bring it to the
-        // corner the nails are measured from), the nails and the thread are drawn at a constant size on screen, whatever the zoom.
+        // The outline the backend resolves (mm from the centre of the support, y up: +width/2 and height/2 - y bring it to
+        // the top left corner the nails are measured from, y down), the nails and the thread are drawn at a constant size on
+        // screen, whatever the zoom.
         double[]? outline = Support.Outline.Length >= 6 ? Support.Outline : null;
         PointCollection outlinePoints = new PointCollection();
         if (outline != null)
         {
             for (int i = 0; i + 1 < outline.Length; i += 2)
-                outlinePoints.Add(Screen(Base(outline[i] + width / 2, outline[i + 1] + height / 2)));
+                outlinePoints.Add(Screen(Base(outline[i] + width / 2, height / 2 - outline[i + 1])));
         }
         OutlineShape.Points = outlinePoints;
 

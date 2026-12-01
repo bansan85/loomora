@@ -695,10 +695,11 @@ public sealed partial class JobStage : UserControl
 
     private double CentreY => Stage.ActualHeight / 2;
 
-    // A point in mm from the centre of the support, in the stage's pixels, and back.
-    private Point ToStage(double x, double y) => new Point(CentreX + x * _mmScale, CentreY + y * _mmScale);
+    // A point in mm from the centre of the support, in the stage's pixels, and back. The mm are y up, as the nails and the
+    // outlines of the project (the pixels are y down).
+    private Point ToStage(double x, double y) => new Point(CentreX + x * _mmScale, CentreY - y * _mmScale);
 
-    private (double X, double Y) ToMm(Point p) => ((p.X - CentreX) / _mmScale, (p.Y - CentreY) / _mmScale);
+    private (double X, double Y) ToMm(Point p) => ((p.X - CentreX) / _mmScale, (CentreY - p.Y) / _mmScale);
 
     // The side of the support in mm: the longer side of the extent of its outline, or the default when it has none.
     private static double SupportSideMm(SupportOutlineMm outline)
@@ -824,7 +825,7 @@ public sealed partial class JobStage : UserControl
     private void ApplyLayoutOffset()
     {
         double x = _offset.X * _mmScale;
-        double y = _offset.Y * _mmScale;
+        double y = -_offset.Y * _mmScale; // y up in mm, down in pixels
         NailsMove.X = x;
         NailsMove.Y = y;
         ShowReadout(LayoutText());
@@ -1211,7 +1212,8 @@ public sealed partial class JobStage : UserControl
             return;
         double step = shift ? 1.0 : 0.1;
         // The offset is kept to 0.001 mm, so that repeated steps do not drift.
-        (double X, double Y) candidate = (Math.Round(_offset.X + dx * step, 3), Math.Round(_offset.Y + dy * step, 3));
+        // The arrow Up (dy -1) raises the layout: y is up in mm.
+        (double X, double Y) candidate = (Math.Round(_offset.X + dx * step, 3), Math.Round(_offset.Y - dy * step, 3));
         if (TryMove(candidate))
             LayoutOffsetCommitted?.Invoke(this, _offset);
     }
