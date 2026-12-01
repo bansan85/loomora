@@ -102,7 +102,7 @@ internal sealed record ComputeNailsParams(
 {
     // The values of a project that holds no compute_nails object (the defaults of the page, ADR 0028, point 1).
     public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
-        0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, null, "blue_noise", 50, "adaptive_grid", 10,
+        0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, null, "voronoi_halftoning", 50, "adaptive_grid", 10,
         "Computed nails", 200, null);
 }
 
@@ -253,7 +253,7 @@ internal static class JobsEntry
         return new ComputeNailsParams(frame, layout, Id(nails, "image"), placement,
             Token(edge, "detector") ?? "canny", (int?)Number(edge, "low_threshold") ?? 50,
             (int?)Number(edge, "high_threshold") ?? 150, (int?)Number(edge, "black_white_threshold"),
-            Token(density, "method") ?? "blue_noise", Number(density, "percent") ?? 50,
+            Token(density, "method") ?? defaults.DensityMethod, Number(density, "percent") ?? 50,
             Token(mesh, "method") ?? "adaptive_grid", Number(mesh, "grid_spacing_mm") ?? 10,
             Token(nails, "computed_name") ?? defaults.ComputedName, (int?)Number(nails, "count") ?? defaults.Count,
             Token(nails, "seed"));
