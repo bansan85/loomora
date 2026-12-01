@@ -55,6 +55,13 @@
 
 - Any build done in WSL goes in a subfolder of `$HOME` (for example `~/loomora-build/<target>`), never in `/tmp` and never inside the Windows tree.
 
+## Development method: TDD
+
+- The project is developed **test-driven (TDD)**. For every change, the tests come first: write the test(s) that describe the expected behaviour, then write the code that makes them pass, then refactor.
+- Writing the tests does not mean running them. The tests are run (`verify.py`, `ctest`, `run_vectors.py`, selftests, ...) only when the project owner asks for it; do not run them on your own initiative, not even to see them fail. The report says which tests were written and that they have not been run.
+- This rule overrides the default runs described in "Verification and cost" below for the tests.
+- It applies to every change, whoever makes it: a sub-agent's prompt states it inline (tests first, no test run).
+
 ## Verification and cost
 
 - `python tools/verify.py quick` (the default) is a global sanity check of a few seconds to about a minute, not the functional proof: the build (core and the host UI, incremental), `format-files`, `run-vectors-legacy`, `ui-project`, `ui-logic` and `field-matrix` (the fast generator checks), one line per check, logs under the build directory. For a change, `python tools/verify.py --changed` runs the checks that match the changed files, and `python tools/verify.py <check>` runs one check by name. An agent runs it instead of improvising its own checks; the probe line, the vectors, ctest and `validate_records` are the functional proof when `--changed` or a check name selects them. `python tools/verify.py all` (the complete battery) is run only when the owner asks for it.
