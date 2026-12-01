@@ -42,7 +42,7 @@ public sealed partial class ComputeNailsPage : Page
     private static readonly string[] DensityMethods = { "blue_noise", "voronoi_halftoning", "poisson_disk_sampling" };
     private static readonly string[] MeshMethods = { "adaptive_grid", "delaunay_triangulation" };
 
-    // The nail count: a logarithmic scale from 5 to 100000 nails. The slider runs from 0 to 1000 on that scale.
+    // The nail count of a run when its layout gives none (CurrentParametersAsync). A count is from 5 to 100000 nails (ADR 0033).
     private const int DefaultNailCount = 200;
 
     // The picture types (images.<id>.adjustments.type): the black and white threshold is shown for a photograph only, and
@@ -65,8 +65,6 @@ public sealed partial class ComputeNailsPage : Page
     private const string GenerateText = "Generate nails";
 
     private static ProjectSession Session => ProjectState.Session;
-
-    // True while the slider and the field of the nail count set each other.
 
     // True while the page sets its controls from the project, so that their events save nothing. It starts true: the
     // events raised while the XAML is parsed are not changes.
