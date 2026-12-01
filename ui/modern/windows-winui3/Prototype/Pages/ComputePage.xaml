@@ -464,17 +464,17 @@
                                 <RadioButton x:Name="InterleavedRadio" AutomationProperties.Name="Interleaved"
                                     AutomationProperties.AutomationId="compute.interleaved-radio">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <!-- Interleaved: eight strokes at random places, each blue or red at random. -->
+                                        <!-- Interleaved: the strokes of Sequential, drawn one blue then one red, so that each colour overlaps the other in turn. -->
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                             <Canvas Width="40" Height="40">
-                                                <Path Data="M3,12 L14,4" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M18,3 L26,11" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M28,10 L36,5" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M4,26 L13,17" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M17,22 L26,31" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M30,24 L37,33" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M6,36 L14,30" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M22,38 L30,35" Stroke="#D62B2B" StrokeThickness="2.5" />
+                                                <Path Data="M2,6 L38,6" Stroke="#1F6FD6" StrokeThickness="2.5" />
+                                                <Path Data="M7,2 L7,38" Stroke="#D62B2B" StrokeThickness="2.5" />
+                                                <Path Data="M2,14 L38,14" Stroke="#1F6FD6" StrokeThickness="2.5" />
+                                                <Path Data="M16,2 L16,38" Stroke="#D62B2B" StrokeThickness="2.5" />
+                                                <Path Data="M2,23 L38,23" Stroke="#1F6FD6" StrokeThickness="2.5" />
+                                                <Path Data="M26,2 L26,38" Stroke="#D62B2B" StrokeThickness="2.5" />
+                                                <Path Data="M2,31 L38,31" Stroke="#1F6FD6" StrokeThickness="2.5" />
+                                                <Path Data="M34,2 L34,38" Stroke="#D62B2B" StrokeThickness="2.5" />
                                             </Canvas>
                                         </Border>
                                         <StackPanel VerticalAlignment="Center" Spacing="2">
