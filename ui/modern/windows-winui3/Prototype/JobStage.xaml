@@ -5,20 +5,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- The dim outside the crop on the Composition tab: the spec's colour tokens (45 % of #141311 in light, 50 % of black in dark). -->
-    <UserControl.Resources>
-        <ResourceDictionary>
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="StageDimBrush" Color="#141311" Opacity="0.45" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="StageDimBrush" Color="#000000" Opacity="0.5" />
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
-        </ResourceDictionary>
-    </UserControl.Resources>
-
     <!-- The stage of a job, hosted by ImageEditorWindow in the job mode. The frame is the support's shape, centred on the
          stage. The preview is the picture processed by the backend (rotation, mirror, crop, adjustments); the icon stands
          for the picture until it is shown. -->
@@ -38,14 +24,11 @@
                 PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
                 PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost"
                 PointerWheelChanged="Stage_PointerWheelChanged">
-            <!-- The board (LayoutMode only): the support's shape filled with its colour, or the neutral board. Under the picture. -->
-            <Path x:Name="BoardPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Board" />
-
             <!-- The source picture: the whole picture with the edit (rotation, mirror, adjustments), at the same place in both
                  modes. In the Compute path it is the crop preview. On the Composition tab it shows over the whole stage, under
                  the composition picture, and the dim darkens it outside the crop. -->
+            <!-- No background: the picture's box (300 x 225, scaled with the zoom) would show as a faint rectangle around the image. -->
             <Border x:Name="Picture" Width="300" Height="225"
-                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                     RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False"
                     AutomationProperties.Name="Picture preview">
                 <Border.RenderTransform>
@@ -67,10 +50,6 @@
                  pan are already in it. Collapsed in the Compute path, where the picture above is shown. -->
             <Image x:Name="TargetImage" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"
                    AutomationProperties.Name="Composition picture" />
-
-            <!-- The dim outside the crop (LayoutMode only), over the picture and under the crop frame and the rulers. -->
-            <Path x:Name="DimPath" Fill="{ThemeResource StageDimBrush}" Visibility="Collapsed" IsHitTestVisible="False"
-                  AutomationProperties.Name="Dim outside the crop" />
 
             <Border x:Name="CropFrame" Width="300" Height="200"
                     BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"

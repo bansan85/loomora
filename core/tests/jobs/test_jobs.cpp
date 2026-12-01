@@ -1537,11 +1537,11 @@ TEST_CASE("compositions: a number that is not finite refuses the whole document"
 
 // ---- compositions, geometry and adjustments (spec 007, T035; data-model.md, ADR 0025) --------------------------
 
-TEST_CASE("compositions: zoom is from 5 to 200 percent", "[jobs][composition]") {
+TEST_CASE("compositions: zoom is from 5 to 2000 percent", "[jobs][composition]") {
     CompDoc d;
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
-    const char *const good[] = {"5", "200", "120.5"};
-    const char *const bad[] = {"4.9", "200.1", "0", "-10", "1000"};
+    const char *const good[] = {"5", "2000", "120.5", "1000"};
+    const char *const bad[] = {"4.9", "2000.1", "0", "-10", "5000"};
     for (std::size_t i = 0; i < sizeof good / sizeof good[0]; ++i) {
         INFO("zoom " << good[i]);
         d.accept(replaced(base, "\"zoom\":120", std::string("\"zoom\":") + good[i]));

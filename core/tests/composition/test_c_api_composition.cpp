@@ -92,6 +92,25 @@ Outcome check(const loomora_editor *e, uint32_t frame, uint32_t layout, double x
 
 } // namespace
 
+// A layout of the size of its support (a 200 mm square, the second frame of the fixture): four nails on the circle of
+// radius 100 mm, which touches the four edges, with a diameter of 1.2 mm. Their centres lie on the edges and their discs
+// cross them, as the nails of the frame of the picture do. Ids 1 to 4; id 1 is at (100, 0) mm.
+int32_t add_same_size_layout(loomora_editor *e, uint32_t frame, uint32_t *layout) {
+    const uint32_t ids[4] = {1, 2, 3, 4};
+    const double xs[4] = {100.0, 0.0, -100.0, 0.0};
+    const double ys[4] = {0.0, 100.0, 0.0, -100.0};
+    loomora_nail nails[4];
+    for (size_t i = 0; i < 4; ++i) {
+        nails[i] = loomora_nail();
+        nails[i].id = ids[i];
+        nails[i].kind = 1;
+        nails[i].x = xs[i];
+        nails[i].y = ys[i];
+        nails[i].diameter = 1.2;
+    }
+    return loomora_editor_add_layout(e, frame, "{\"name\":\"Same size\"}", nails, 4, layout);
+}
+
 TEST_CASE("nails inside the support are accepted", "[composition]") {
     Fixture f;
     CHECK(check(f.editor, f.frame, f.circle, 0.0, 0.0).rc == 0);
@@ -105,13 +124,36 @@ TEST_CASE("one nail outside the support is refused with field offset", "[composi
     const Outcome o = check(f.editor, f.frame, f.probe, 20.0, 0.0);
     REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
     CHECK(o.field == "offset");
-    CHECK(o.message == "offset: nail 7 would leave the support");
+    CHECK(o.message == "offset: nail 7 would leave the support.");
 }
 
 TEST_CASE("a nail exactly on the border is accepted", "[composition]") {
     Fixture f;
     // Nail 7 has its centre at 249 mm and its radius of 1 mm: its edge touches the 250 mm border.
     CHECK(check(f.editor, f.frame, f.probe, 9.0, 0.0).rc == 0);
+}
+
+TEST_CASE("a layout of the size of its support is accepted at offset zero", "[composition]") {
+    Fixture f;
+    uint32_t same = 0;
+    REQUIRE(add_same_size_layout(f.editor, f.other_frame, &same) == 0);
+    // The nails touch the edges with their discs: the centres are on the edges, which the format accepts on its frame.
+    CHECK(check(f.editor, f.other_frame, same, 0.0, 0.0).rc == 0);
+    // Moved by 0.5 mm to the right, nail 1 (centre at 100.5 mm) lies 0.5 mm beyond the edge: refused.
+    const Outcome o = check(f.editor, f.other_frame, same, 0.5, 0.0);
+    REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(o.field == "offset");
+    CHECK(o.message == "offset: nail 1 would leave the support.");
+}
+
+TEST_CASE("a nail whose centre is within the tolerance beyond the border is accepted", "[composition]") {
+    Fixture f;
+    // Nail 7 moved by 10.005 mm lies 0.005 mm beyond the 250 mm edge, inside the 0.01 mm tolerance of the format.
+    CHECK(check(f.editor, f.frame, f.probe, 10.005, 0.0).rc == 0);
+    // Moved by 10.02 mm it lies 0.02 mm beyond: refused.
+    const Outcome o = check(f.editor, f.frame, f.probe, 10.02, 0.0);
+    REQUIRE(o.rc == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(o.message == "offset: nail 7 would leave the support.");
 }
 
 TEST_CASE("a non-finite offset is refused with LOOMORA_ERR_INVALID", "[composition]") {
@@ -144,7 +186,7 @@ TEST_CASE("a NULL editor is refused with LOOMORA_ERR_INVALID", "[composition]") 
 TEST_CASE("truncated buffers are NUL-terminated and cut to the caps", "[composition]") {
     Fixture f;
     const std::string full_field = "offset";
-    const std::string full_message = "offset: nail 7 would leave the support";
+    const std::string full_message = "offset: nail 7 would leave the support.";
 
     // Field cap 3 (two characters and the NUL), message cap 10 (nine characters and the NUL).
     char field[3];

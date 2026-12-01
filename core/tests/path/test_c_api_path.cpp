@@ -807,6 +807,27 @@ TEST_CASE("composition offset: an offset that moves a nail out of the support is
     loomora_project_close(project);
 }
 
+TEST_CASE("composition offset: a nail whose centre lies on the edge of the support is accepted", "[path][composition]") {
+    fstest::ScratchDir dir("path-composition-edge");
+    loomora_editor *editor = nullptr;
+    path_reference::Ids ids;
+    REQUIRE(new_editor(&editor, &ids) == 0);
+    // Composition 1 moves the layout by 10 mm: the nail at 0 degrees, 240 mm from the centre, has its centre on the
+    // 250 mm edge and its disc crosses it. A layout of the size of its support is placed like that at offset zero.
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 10.0, 0.0, 0)})) == 0);
+    loomora_project *project = nullptr;
+    REQUIRE(save_and_open(editor, dir.file("edge.loomora"), &project));
+    loomora_editor_close(editor);
+
+    std::string message;
+    CHECK(validate_of(project, composition_request(ids, "", 1, 10), &message) == 0);
+    loomora_path_job *job = nullptr;
+    CHECK(create_job_of(project, composition_request(ids, "", 1, 10), &job) == 0);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
 TEST_CASE("result_json: the composition snapshot is unchanged after a later composition edit", "[path][composition]") {
     fstest::ScratchDir dir("path-composition-snapshot");
     loomora_editor *editor = nullptr;
