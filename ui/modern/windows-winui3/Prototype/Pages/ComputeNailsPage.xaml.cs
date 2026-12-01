@@ -137,7 +137,7 @@ public sealed partial class ComputeNailsPage : Page
     private IEnumerable<Control> EditingControls() => new Control[]
     {
         CompositionBox, PlacementRadios, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
-        DensityMethodBox, DensityBox, MeshBox, GridSpacingBox, ThresholdBox,
+        DensityMethodBox, DensityBox, MeshBox, GridSpacingBox, MeshContoursCheck, ThresholdBox,
     };
 
     private void ProjectState_Changed(object? sender, EventArgs e)
@@ -309,6 +309,7 @@ public sealed partial class ComputeNailsPage : Page
         DensityBox.Value = stored.DensityPercent;
         MeshBox.SelectedIndex = Math.Max(0, Array.IndexOf(MeshMethods, stored.MeshMethod));
         GridSpacingBox.Value = stored.GridSpacingMm;
+        MeshContoursCheck.IsChecked = stored.Contours;
         // A file without the threshold leaves the box empty until the automatic one is computed (ApplyState).
         _blackWhite = stored.BlackWhiteThreshold;
         ThresholdBox.Value = stored.BlackWhiteThreshold is int held ? held : double.NaN;
@@ -431,6 +432,11 @@ public sealed partial class ComputeNailsPage : Page
         ParameterChanged();
     }
 
+    private void Contours_Changed(object sender, RoutedEventArgs e)
+    {
+        ParameterChanged();
+    }
+
     private void Number_Changed(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         ParameterChanged();
@@ -525,6 +531,7 @@ public sealed partial class ComputeNailsPage : Page
             double.IsNaN(DensityBox.Value) ? 50 : DensityBox.Value,
             MeshMethods[Math.Clamp(MeshBox.SelectedIndex, 0, MeshMethods.Length - 1)],
             double.IsNaN(GridSpacingBox.Value) ? 10 : GridSpacingBox.Value,
+            MeshContoursCheck.IsChecked != false,
             layoutName, count, _seed ??= JobsEntry.NewSeed());
     }
 
@@ -829,6 +836,7 @@ public sealed partial class ComputeNailsPage : Page
         "density.percent" => DensityBox,
         "mesh.method" => MeshBox,
         "mesh.grid_spacing_mm" => GridSpacingBox,
+        "mesh.contours" => MeshContoursCheck,
         _ => null,
     };
 
