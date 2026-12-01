@@ -1,80 +1,127 @@
-// Miniatures of the four placements of the nails, in a 36 × 36 square. Each dot is a nail.
+// Miniatures of the four placements of the nails, in a 36 × 36 square. The square is the support (the frame of the icon), the
+// black circle is the shape of the picture and is the same in the four, and the dots are the nails at the place of their
+// placement (y down).
 using System;
 using System.Collections.Generic;
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype;
 
 internal static class PlacementIcons
 {
-    // The drawing of placement index (the order of the radio buttons of the placement).
-    public static Geometry Draw(int placement)
+    // The support: a square that is the frame of the icon, one pixel inside its edges.
+    private const double Left = 1;
+    private const double Top = 1;
+    private const double Side = 34;
+
+    // The shape of the picture: a black circle at the centre of the support.
+    private static readonly Point Centre = new Point(18, 18);
+    private const double ShapeRadius = 11;
+
+    private const double NailRadius = 1.6;
+
+    // Draws the icon of a placement index (the order of the radio buttons) in the canvas of its icon: the support, the
+    // shape and the nails. The nails take the accent colour of the theme; the support and the shape keep theirs.
+    public static void Fill(Canvas icon, int placement)
+    {
+        icon.Children.Clear();
+        icon.Children.Add(new Path
+        {
+            Data = new RectangleGeometry { Rect = new Rect(Left, Top, Side, Side) },
+            Stroke = new SolidColorBrush(Colors.Gray),
+            StrokeThickness = 1,
+        });
+        icon.Children.Add(new Path
+        {
+            Data = new EllipseGeometry { Center = Centre, RadiusX = ShapeRadius, RadiusY = ShapeRadius },
+            Fill = new SolidColorBrush(Colors.Black),
+        });
+        icon.Children.Add(new Path
+        {
+            Data = Nails(placement),
+            Fill = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"],
+        });
+    }
+
+    private static Geometry Nails(int placement)
     {
         List<Point> nails = placement switch
         {
-            0 => Outline(),
-            1 => Edges(),
-            2 => Darkness(),
+            0 => OnFrame(),
+            1 => OnShape(),
+            2 => Density(),
             _ => Mesh(),
         };
         GeometryGroup group = new GeometryGroup();
         foreach (Point nail in nails)
-            group.Children.Add(new EllipseGeometry { Center = nail, RadiusX = 1.6, RadiusY = 1.6 });
+            group.Children.Add(new EllipseGeometry { Center = nail, RadiusX = NailRadius, RadiusY = NailRadius });
         return group;
     }
 
-    // Evenly along the outline: twelve nails at the same distance on a circle.
-    private static List<Point> Outline()
+    // Evenly along the outline of the support: sixteen nails at the same distance along the frame, corners included.
+    private static List<Point> OnFrame()
     {
-        List<Point> nails = new List<Point>();
+        var nails = new List<Point>();
+        double step = 4 * Side / 16;
+        for (int i = 0; i < 16; i++)
+            nails.Add(OnSquare(i * step));
+        return nails;
+    }
+
+    // The point at a distance t along the frame, from its top left corner, clockwise.
+    private static Point OnSquare(double t)
+    {
+        if (t < Side)
+            return new Point(Left + t, Top);
+        if (t < 2 * Side)
+            return new Point(Left + Side, Top + (t - Side));
+        if (t < 3 * Side)
+            return new Point(Left + Side - (t - 2 * Side), Top + Side);
+        return new Point(Left, Top + Side - (t - 3 * Side));
+    }
+
+    // Along the contour of the shape: twelve nails at the same angle on its circle.
+    private static List<Point> OnShape()
+    {
+        var nails = new List<Point>();
         for (int i = 0; i < 12; i++)
-        {
-            double t = 2 * Math.PI * i / 12;
-            nails.Add(OnCircle(13, t));
-        }
+            nails.Add(OnCircle(ShapeRadius, 2 * Math.PI * i / 12));
         return nails;
     }
 
-    // Along the strong edges: twelve nails on the circle, denser towards the top. Angles in degrees, y up as the layouts
-    // (the nails' own frame): 90 is the top.
-    private static readonly double[] EdgeAngles = { 225, 260, 295, 330, 0, 15, 45, 75, 105, 135, 165, 180 };
-
-    private static List<Point> Edges()
+    // Denser where the picture is darker: seven nails inside the black shape, three on the white support.
+    private static List<Point> Density()
     {
-        List<Point> nails = new List<Point>();
-        foreach (double degrees in EdgeAngles)
-            nails.Add(OnCircle(13, degrees * Math.PI / 180));
+        var nails = new List<Point> { Centre };
+        for (int i = 0; i < 6; i++)
+            nails.Add(OnCircle(5.5, 2 * Math.PI * i / 6));
+        nails.Add(new Point(6, 6));
+        nails.Add(new Point(30, 6));
+        nails.Add(new Point(18, 31));
         return nails;
     }
 
-    // Denser where the picture is darker: the edge nails, and inside them a second ring with the same density.
-    private static readonly double[] InnerAngles = { 30, 60, 90, 120, 150, 210, 270, 330 };
-
-    private static List<Point> Darkness()
-    {
-        List<Point> nails = Edges();
-        foreach (double degrees in InnerAngles)
-            nails.Add(OnCircle(6.5, degrees * Math.PI / 180));
-        return nails;
-    }
-
-    // Structured inner mesh: a regular grid of nails inside the shape.
+    // In a regular grid across the support: four rows of four nodes, the nodes of the frame included.
     private static List<Point> Mesh()
     {
-        List<Point> nails = new List<Point>();
+        var nails = new List<Point>();
         for (int i = 0; i < 4; i++)
         {
             for (int j = 0; j < 4; j++)
-                nails.Add(new Point(6 + 8 * i, 6 + 8 * j));
+                nails.Add(new Point(Left + i * Side / 3, Top + j * Side / 3));
         }
         return nails;
     }
 
-    // The point at an angle of the circle around the centre of the square, with y up (the frame of the nails): the screen
-    // y is taken downwards.
+    // The point at an angle of the circle around the centre, with y up (the frame of the nails): the screen y is taken
+    // downwards.
     private static Point OnCircle(double radius, double angle)
     {
-        return new Point(18 + radius * Math.Cos(angle), 18 - radius * Math.Sin(angle));
+        return new Point(Centre.X + radius * Math.Cos(angle), Centre.Y - radius * Math.Sin(angle));
     }
 }
