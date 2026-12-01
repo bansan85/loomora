@@ -35,11 +35,18 @@
                             StageId="nails.preview"
                             AutomationProperties.Name="Preview of the image, the support and the nails" />
 
-            <RadioButtons x:Name="PlacementRadios" Header="Placement" SelectedIndex="0"
+            <!-- The placements are in two groups by zone. The headings are TextBlocks between the groups, not items of them: a
+                 RadioButtons counts each of its items, so the two groups keep one selection together (ComputeNailsPage.xaml.cs,
+                 PlacementIndex). -->
+            <TextBlock Text="Placement" Style="{StaticResource BodyStrongTextBlockStyle}"
+                       AutomationProperties.AutomationId="nails.placement-heading" />
+            <TextBlock Text="On the contours" Style="{StaticResource BodyStrongTextBlockStyle}"
+                       AutomationProperties.AutomationId="nails.placement-contours-heading" />
+            <RadioButtons x:Name="PlacementRadios" SelectedIndex="0"
                           AutomationProperties.Name="Placement"
-                          AutomationProperties.HelpText="Chooses where the nails are placed."
+                          AutomationProperties.HelpText="Chooses where the nails are placed, on the contours of the image."
                           AutomationProperties.AutomationId="nails.placement-group">
-                <RadioButton AutomationProperties.Name="Evenly along the outline"
+                <RadioButton x:Name="OutlineRadio" AutomationProperties.Name="Evenly along the outline"
                              AutomationProperties.HelpText="Nails are spaced equally along the outline of the shape of the nail layout."
                              AutomationProperties.AutomationId="nails.placement-outline-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
@@ -51,7 +58,7 @@
                         <TextBlock Text="Evenly along the outline" VerticalAlignment="Center" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton AutomationProperties.Name="Along the singular points of the image"
+                <RadioButton x:Name="EdgesRadio" AutomationProperties.Name="Along the singular points of the image"
                              AutomationProperties.HelpText="Nails are placed on the singular points of the image: the corners and the rounded tips of its shapes, wherever they lie in the layout."
                              AutomationProperties.AutomationId="nails.placement-edges-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
@@ -70,7 +77,15 @@
                         <TextBlock Text="Along the singular points of the image" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton AutomationProperties.Name="Denser where the image is darker"
+            </RadioButtons>
+
+            <TextBlock Text="Inside" Style="{StaticResource BodyStrongTextBlockStyle}"
+                       AutomationProperties.AutomationId="nails.placement-inside-heading" />
+            <RadioButtons x:Name="InsideRadios"
+                          AutomationProperties.Name="Placement inside the image"
+                          AutomationProperties.HelpText="Chooses where the nails are placed, inside the image."
+                          AutomationProperties.AutomationId="nails.placement-inside-group">
+                <RadioButton x:Name="DensityRadio" AutomationProperties.Name="Denser where the image is darker"
                              AutomationProperties.HelpText="Nails are denser where the image is darker or has more detail."
                              AutomationProperties.AutomationId="nails.placement-density-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
@@ -89,7 +104,7 @@
                         <TextBlock Text="Denser where the image is darker" VerticalAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </RadioButton>
-                <RadioButton AutomationProperties.Name="In a structured mesh"
+                <RadioButton x:Name="MeshRadio" AutomationProperties.Name="In a structured mesh"
                              AutomationProperties.HelpText="Nails form a structured mesh inside the support."
                              AutomationProperties.AutomationId="nails.placement-mesh-radio">
                     <StackPanel Orientation="Horizontal" Spacing="12">
