@@ -59,7 +59,8 @@ CHECK            one check by its name, whatever its mode: also the checks that 
                  control ids of the page, see page_scenario), prints which paths it mapped and to which checks and which
                  paths it did not map, then runs only those checks. A path with no check runs nothing and says so: it is
                  never a pass. Exit status 3 when no check ran because nothing is mapped.
---base REF       the base of --changed (default: the merge base of HEAD and feat/winui3-functional-ui).
+--base REF       the base of --changed (default: the local branch the checked-out branch was cut from, master included,
+                 or HEAD when there is none: see base_branch).
 --variants       also build / run the non-default variants (Linux: GTK 3.10 floor, GTK 4, i686
                  Xlib, Xlib core-font run), in any mode. Only on request or when the files
                  of that variant change.
@@ -130,7 +131,6 @@ MODES = ("quick", "all", "full", "ui-full")
 MODE_TIERS = {"quick": ("quick",), "all": ("quick", "all"), "full": ("quick", "all", "full"), "ui-full": ("long",)}
 TIER_WHERE = {"quick": "quick, all, full", "all": "all, full", "full": "full", "long": "ui-full",
               "variant": "--variants", "manual": "by name or --changed"}
-CHANGED_BASE = "feat/winui3-functional-ui"  # --changed compares with the merge base of HEAD and this branch
 # Check(id, label, tier, names, desc, fn, uses_build): the id is the name of `verify.py <id>`, the label starts the line
 # the check prints, `names` are the names --only accepts (the id included), `uses_build` tells that the check runs a
 # binary of the default build.
@@ -1165,13 +1165,37 @@ def map_path(path):
     return ids, note
 
 
+def git(*a):
+    """(exit status, stdout, stderr) of git run in the repository of this script."""
+    r = subprocess.run(["git", "-c", "core.quotepath=off"] + list(a), cwd=str(ROOT), stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, universal_newlines=True, encoding="utf-8", errors="replace")
+    return r.returncode, r.stdout.strip(), r.stderr.strip()
+
+
+def base_branch():
+    """The local branch the checked-out branch was cut from: the other local branch (master included) with the fewest
+    commits of HEAD outside their merge base; a tie goes to master. A branch that contains HEAD, HEAD's own branch
+    included, is not a base. "HEAD" when there is none (master, or a fresh branch): --changed then compares the working
+    tree with HEAD. The branches are shared by all the worktrees, so this works in a linked worktree too."""
+    rc, head, _ = git("rev-parse", "HEAD")
+    rc, names, _ = git("for-each-ref", "--format=%(refname:short)", "refs/heads/")
+    best = None
+    for name in names.splitlines():
+        rc, mb, _ = git("merge-base", "HEAD", name)
+        if rc != 0 or mb == head:
+            continue
+        rc, count, _ = git("rev-list", "--count", mb + "..HEAD")
+        if rc != 0:
+            continue
+        key = (int(count), name != "master", name)
+        if best is None or key < best[0]:
+            best = (key, name)
+    return best[1] if best else "HEAD"
+
+
 def changed_paths(base):
     """(merge base, [paths]) of `git diff --name-only` of the working tree against the merge base of HEAD and `base`;
     None, message when git cannot tell."""
-    def git(*a):
-        r = subprocess.run(["git", "-c", "core.quotepath=off"] + list(a), cwd=str(ROOT), stdout=subprocess.PIPE,
-                           stderr=subprocess.PIPE, universal_newlines=True, encoding="utf-8", errors="replace")
-        return r.returncode, r.stdout.strip(), r.stderr.strip()
     rc, mb, err = git("merge-base", "HEAD", base)
     if rc != 0:
         return None, "cannot find the merge base of HEAD and %s: %s" % (base, err or "unknown ref")
@@ -1183,11 +1207,12 @@ def changed_paths(base):
 
 def plan_changed(ctx, catalog, base):
     """Print the mapping of the changed paths; sets ctx.ids. Returns an exit status, or None to go on."""
-    mb, paths = changed_paths(base or CHANGED_BASE)
+    base = base or base_branch()
+    mb, paths = changed_paths(base)
     if mb is None:
         print("verify --changed: " + paths, file=sys.stderr)
         return 2
-    print("changed: %d path(s) against %s (merge base of HEAD and %s)" % (len(paths), mb[:10], base or CHANGED_BASE))
+    print("changed: %d path(s) against %s (merge base of HEAD and %s)" % (len(paths), mb[:10], base))
     available = set(c.id for c in catalog)
     ids, unmapped = [], []
     for path in paths:
@@ -1249,7 +1274,7 @@ def main(argv=None):
                     help="quick (default), all, full, ui-full, or the name of one check (see --list)")
     ap.add_argument("--only", help="comma-separated checks, kinds, UIs or variants to limit to")
     ap.add_argument("--changed", action="store_true", help="run the checks that cover the paths changed against the base")
-    ap.add_argument("--base", help="the base of --changed (default: merge base of HEAD and %s)" % CHANGED_BASE)
+    ap.add_argument("--base", help="the base of --changed (default: the branch the checked-out branch was cut from, see base_branch)")
     ap.add_argument("--variants", action="store_true", help="also build the non-default variants")
     ap.add_argument("--list", action="store_true", help="list the checks and exit")
     ap.add_argument("--build-dir", help="default $HOME/loomora-build/verify-<hash of the repository path>")

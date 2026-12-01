@@ -17,3 +17,4 @@ core/tests/vectors.inc
 .claude/skills/speckit-*
 obj/
 bin/
+.vs/

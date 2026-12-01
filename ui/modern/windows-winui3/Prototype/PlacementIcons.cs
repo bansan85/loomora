@@ -36,8 +36,8 @@ internal static class PlacementIcons
         return nails;
     }
 
-    // Along the strong edges: twelve nails on the circle, denser towards the bottom (the picture gets a gradient
-    // from top to bottom in the list). Angles in degrees, screen coordinates: 90 is the bottom.
+    // Along the strong edges: twelve nails on the circle, denser towards the top. Angles in degrees, y up as the layouts
+    // (the nails' own frame): 90 is the top.
     private static readonly double[] EdgeAngles = { 225, 260, 295, 330, 0, 15, 45, 75, 105, 135, 165, 180 };
 
     private static List<Point> Edges()
@@ -71,8 +71,10 @@ internal static class PlacementIcons
         return nails;
     }
 
+    // The point at an angle of the circle around the centre of the square, with y up (the frame of the nails): the screen
+    // y is taken downwards.
     private static Point OnCircle(double radius, double angle)
     {
-        return new Point(18 + radius * Math.Cos(angle), 18 + radius * Math.Sin(angle));
+        return new Point(18 + radius * Math.Cos(angle), 18 - radius * Math.Sin(angle));
     }
 }
