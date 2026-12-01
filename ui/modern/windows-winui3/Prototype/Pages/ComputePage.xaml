@@ -212,47 +212,6 @@
                 </StackPanel>
 
                 <StackPanel x:Name="ParamsPanel" Spacing="20" Grid.Column="1" Grid.Row="0">
-                    <!-- Solid or photograph: suggested from the image when it is imported, and the person can change it. -->
-                    <RadioButtons x:Name="PictureTypeRadios" Header="Picture type" SelectedIndex="1"
-                                  SelectionChanged="PictureType_SelectionChanged"
-                                  AutomationProperties.Name="Picture type"
-                                  AutomationProperties.HelpText="Suggested from the image when it is imported. You can change it."
-                                  AutomationProperties.AutomationId="compute.picture-type-group">
-                        <RadioButton x:Name="SolidShapesRadio" AutomationProperties.Name="Solid shapes"
-                            AutomationProperties.AutomationId="compute.solid-shapes-radio">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                    <Path Fill="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="0"
-                                          Data="M20,3 L24.1,14.3 L36.2,14.8 L26.7,22.2 L30,33.8 L20,27 L10,33.8 L13.3,22.2 L3.8,14.8 L15.9,14.3 Z" />
-                                </Border>
-                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock Text="Solid shapes" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Text="Flat black and white, or a few flat colours: clipart, logos."
-                                               Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton AutomationProperties.Name="Photograph"
-                            AutomationProperties.AutomationId="compute.photograph-radio">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <Border Width="40" Height="40" CornerRadius="4">
-                                    <Border.Background>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#F4F4F0" Offset="0" />
-                                            <GradientStop Color="#8A8A8A" Offset="0.5" />
-                                            <GradientStop Color="#1E1E1E" Offset="1" />
-                                        </RadialGradientBrush>
-                                    </Border.Background>
-                                </Border>
-                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock Text="Photograph" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock Text="Many shades of grey or colour: a portrait, a landscape."
-                                               Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-                    </RadioButtons>
-
                     <!-- Solid shapes: the fill pattern. The patterns exclude each other, so one choice. -->
                     <Expander x:Name="FillPanel" Header="Fill pattern" IsExpanded="True" HorizontalAlignment="Stretch"
                               AutomationProperties.Name="Fill pattern"
@@ -505,17 +464,17 @@
                                 <RadioButton x:Name="InterleavedRadio" AutomationProperties.Name="Interleaved"
                                     AutomationProperties.AutomationId="compute.interleaved-radio">
                                     <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <!-- Interleaved: eight strokes at random places, each blue or red at random. -->
+                                        <!-- Interleaved: the strokes of Sequential, drawn one blue then one red, so that each colour overlaps the other in turn. -->
                                         <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                                             <Canvas Width="40" Height="40">
-                                                <Path Data="M3,12 L14,4" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M18,3 L26,11" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M28,10 L36,5" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M4,26 L13,17" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M17,22 L26,31" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M30,24 L37,33" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M6,36 L14,30" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M22,38 L30,35" Stroke="#D62B2B" StrokeThickness="2.5" />
+                                                <Path Data="M2,6 L38,6" Stroke="#1F6FD6" StrokeThickness="2.5" />
+                                                <Path Data="M7,2 L7,38" Stroke="#D62B2B" StrokeThickness="2.5" />
+                                                <Path Data="M2,14 L38,14" Stroke="#1F6FD6" StrokeThickness="2.5" />
+                                                <Path Data="M16,2 L16,38" Stroke="#D62B2B" StrokeThickness="2.5" />
+                                                <Path Data="M2,23 L38,23" Stroke="#1F6FD6" StrokeThickness="2.5" />
+                                                <Path Data="M26,2 L26,38" Stroke="#D62B2B" StrokeThickness="2.5" />
+                                                <Path Data="M2,31 L38,31" Stroke="#1F6FD6" StrokeThickness="2.5" />
+                                                <Path Data="M34,2 L34,38" Stroke="#D62B2B" StrokeThickness="2.5" />
                                             </Canvas>
                                         </Border>
                                         <StackPanel VerticalAlignment="Center" Spacing="2">
