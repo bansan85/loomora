@@ -97,12 +97,12 @@ internal sealed record CompositionParams(
 // threshold of the picture. Seed is null while no seed is held: the page draws it once (JobsEntry.NewSeed).
 internal sealed record ComputeNailsParams(
     uint Frame, uint Layout, uint? Image, string Placement, string Detector, int LowThreshold, int HighThreshold,
-    int? BlackWhiteThreshold, string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm,
+    int? BlackWhiteThreshold, string DensityMethod, double DensityPercent, string MeshMethod, double GridSpacingMm, bool Contours,
     string ComputedName, int Count, string? Seed)
 {
     // The values of a project that holds no compute_nails object (the defaults of the page, ADR 0028, point 1).
     public static ComputeNailsParams Default { get; } = new ComputeNailsParams(
-        0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, null, "voronoi_halftoning", 50, "adaptive_grid", 10,
+        0, 0, null, JobsEntry.PlacementOutline, "canny", 50, 150, null, "voronoi_halftoning", 50, "adaptive_grid", 10, true,
         "Computed nails", 200, null);
 }
 
@@ -255,6 +255,7 @@ internal static class JobsEntry
             (int?)Number(edge, "high_threshold") ?? 150, (int?)Number(edge, "black_white_threshold"),
             Token(density, "method") ?? defaults.DensityMethod, Number(density, "percent") ?? 50,
             Token(mesh, "method") ?? "adaptive_grid", Number(mesh, "grid_spacing_mm") ?? 10,
+            Flag(mesh, "contours") ?? defaults.Contours,
             Token(nails, "computed_name") ?? defaults.ComputedName, (int?)Number(nails, "count") ?? defaults.Count,
             Token(nails, "seed"));
     }
@@ -336,6 +337,7 @@ internal static class JobsEntry
                 {
                     ["method"] = parameters.MeshMethod,
                     ["grid_spacing_mm"] = parameters.GridSpacingMm,
+                    ["contours"] = parameters.Contours,
                 };
                 break;
         }

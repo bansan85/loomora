@@ -210,6 +210,7 @@ Reason place_mesh(Context &ctx) {
     if (mesh.cancelled)
         return kNone; // cancelled: no reason is kept
     ctx.set_spacing_um(mesh.spacing_um);
+    ctx.set_dropped_constraint_sides(mesh.dropped_constraint_sides);
     for (std::size_t i = 0; i < mesh.nails.size(); ++i)
         ctx.add_nail(mesh.nails[i].kind, mesh.nails[i].x_um, mesh.nails[i].y_um);
     if (ctx.nails().size() >= static_cast<std::size_t>(params.count))
@@ -648,7 +649,8 @@ bool Progress::call() {
 Context::Context(const Params &params, const Geometry &geometry, Progress &progress)
     : params_(params), geometry_(geometry), progress_(progress),
       grid_(round_to_um(params.min_distance_mm)), nails_(),
-      spacing_um_(round_to_um(params.grid_spacing_mm)), placed_singular_(0), placed_outline_(0) {}
+      spacing_um_(round_to_um(params.grid_spacing_mm)), placed_singular_(0), placed_outline_(0),
+      dropped_constraint_sides_(0) {}
 
 void Context::add_nail(std::uint32_t kind, std::int64_t x_um, std::int64_t y_um) {
     const PlacedNail nail = {kind, x_um, y_um};
@@ -711,6 +713,9 @@ Result run_method(const Params &params, const Geometry &geometry, MethodFn metho
     report.placed_interior = 0;
     report.placed_singular = ctx.placed_singular();
     report.placed_outline = ctx.placed_outline();
+    // The contour mode of a mesh writes the count of the shape sides it could not keep (ADR 0036).
+    report.has_constraint_sides = params.placement == kMesh && contours_on(params);
+    report.dropped_constraint_sides = ctx.dropped_constraint_sides();
     for (std::size_t i = 0; i < result.nails.size(); ++i) {
         const std::uint32_t kind = result.nails[i].kind;
         if (kind == kKindBoundary)
@@ -776,6 +781,8 @@ std::string report_json(const Report &report) {
                        reason_name(report.reason) + "\"";
     if (report.has_spacing)
         json += ",\"effective_spacing_mm\":" + format_mm(report.spacing_um);
+    if (report.has_constraint_sides)
+        json += ",\"dropped_constraint_sides\":" + loomora::internal::decimal(report.dropped_constraint_sides);
     json += ",\"placed_per_zone\":{";
     bool first = true;
     append_zone(json, first, report.zones.outer, "outer", report.placed_outer);

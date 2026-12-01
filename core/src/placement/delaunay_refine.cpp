@@ -432,6 +432,101 @@ std::int64_t floor_div(std::int64_t x, std::int64_t d) {
     return q;
 }
 
+// Contour mode (ADR 0036): the sides of the solid shape's loops that the triangulation constrains. A side is kept when both
+// its ends lie in the layout and it keeps its distance (keeps_distance) from every layout side and from every side kept
+// before, except the sides next to it on the same loop. A side of a loop has ring = the number of layout rings + the loop
+// number, so the consecutive sides of one loop are adjacent as the sides of a ring are. A side that fails is no constraint:
+// the triangulation may cross it, and its nails are still kept in the shape (shape_inside).
+const std::int64_t kContourCellUm = 1000; // side of the cells that index the kept sides
+
+typedef std::pair<std::int64_t, std::int64_t> CellKey;
+
+// True when a point lies in the layout: inside the outline and outside the exclusion zones.
+bool in_layout(const PointUm &p, const Rings &built) {
+    return inside_ring(p, built.rings_um[0]) && !inside_zones(p, built.rings_um);
+}
+
+// True when two sides keep their distance: no crossing or touching, and each end at least kMinFeatureDistanceUm from the
+// other side (the checks C2 and C3 for the constraint sides).
+bool keeps_distance(const Edge &e, const Edge &f) {
+    if (closed_cross(e.a, e.b, f.a, f.b))
+        return false;
+    return distance_to_edge(static_cast<double>(e.a.x), static_cast<double>(e.a.y), f) >= kMinFeatureDistanceUm &&
+           distance_to_edge(static_cast<double>(e.b.x), static_cast<double>(e.b.y), f) >= kMinFeatureDistanceUm &&
+           distance_to_edge(static_cast<double>(f.a.x), static_cast<double>(f.a.y), e) >= kMinFeatureDistanceUm &&
+           distance_to_edge(static_cast<double>(f.b.x), static_cast<double>(f.b.y), e) >= kMinFeatureDistanceUm;
+}
+
+// The cells of the box of a side, enlarged by 1 micrometre: the cells where a side that keeps its distance from it can lie.
+std::vector<CellKey> cell_keys(const Edge &e) {
+    std::vector<CellKey> keys;
+    const std::int64_t x0 = floor_div(std::min(e.a.x, e.b.x) - 1, kContourCellUm);
+    const std::int64_t x1 = floor_div(std::max(e.a.x, e.b.x) + 1, kContourCellUm);
+    const std::int64_t y0 = floor_div(std::min(e.a.y, e.b.y) - 1, kContourCellUm);
+    const std::int64_t y1 = floor_div(std::max(e.a.y, e.b.y) + 1, kContourCellUm);
+    for (std::int64_t x = x0; x <= x1; ++x)
+        for (std::int64_t y = y0; y <= y1; ++y)
+            keys.push_back(CellKey(x, y));
+    return keys;
+}
+
+// The constraint sides of the solid shape, in the order of the loops and of their sides (see above).
+std::vector<Edge> contour_sides(const DelaunayInput &in, const Rings &built, std::uint64_t &dropped) {
+    std::vector<Edge> kept;
+    std::map<CellKey, std::vector<std::size_t> > cells;
+    for (std::size_t j = 0; j < in.shape_loops.size(); ++j) {
+        const std::vector<PointUm> &loop = in.shape_loops[j];
+        const std::size_t n = loop.size();
+        if (n < 2)
+            continue;
+        const std::size_t ring = built.rings.size() + j;
+        for (std::size_t i = 0; i < n; ++i) {
+            const Edge side = Edge{loop[i], loop[(i + 1) % n], ring, i, n};
+            if (side.a.x == side.b.x && side.a.y == side.b.y)
+                continue;
+            if (!in_layout(side.a, built) || !in_layout(side.b, built))
+                continue; // a side that leaves the layout is clipped by it: it is not counted as dropped
+            bool clear = true;
+            for (std::size_t g = 0; g < built.edges.size() && clear; ++g)
+                clear = keeps_distance(side, built.edges[g]);
+            const std::vector<CellKey> keys = cell_keys(side);
+            for (std::size_t k = 0; k < keys.size() && clear; ++k) {
+                const std::map<CellKey, std::vector<std::size_t> >::const_iterator it = cells.find(keys[k]);
+                if (it == cells.end())
+                    continue;
+                for (std::size_t m = 0; m < it->second.size() && clear; ++m) {
+                    const Edge &f = kept[it->second[m]];
+                    clear = adjacent(side, f) || keeps_distance(side, f);
+                }
+            }
+            if (!clear) {
+                ++dropped;
+                continue;
+            }
+            const std::size_t index = kept.size();
+            kept.push_back(side);
+            for (std::size_t k = 0; k < keys.size(); ++k)
+                cells[keys[k]].push_back(index);
+        }
+    }
+    return kept;
+}
+
+// True when a point of the triangulation lies on a constraint side of the solid shape, at the distance of one micrometre
+// (the contour nodes of the shape). The sides of the shape have a ring number from first_shape on.
+bool on_shape_side(const PointUm &p, const EdgeGrid &grid, const std::vector<Edge> &edges, std::size_t first_shape,
+                   std::vector<std::size_t> &near) {
+    grid.near(p, near);
+    for (std::size_t k = 0; k < near.size(); ++k) {
+        const Edge &e = edges[near[k]];
+        if (e.ring < first_shape)
+            continue;
+        if (distance_to_edge(static_cast<double>(p.x), static_cast<double>(p.y), e) < kMinFeatureDistanceUm)
+            return true;
+    }
+    return false;
+}
+
 // Releases the arrays that Triangle allocated in out (trifree is Triangle's free).
 void free_output(triangulateio *out) {
     trifree(out->pointlist);
@@ -515,6 +610,15 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     // the same integers.
     Rings built;
     build_rings(in, built);
+    // Contour mode (ADR 0036): the constraint sides of the solid shape follow the layout sides in the edges.
+    if (in.contour_domain && !in.shape_inside)
+        throw std::invalid_argument("shape_inside: the contour mode needs the membership of the shape");
+    std::vector<Edge> shape_sides;
+    std::uint64_t dropped_sides = 0;
+    if (in.contour_domain) {
+        shape_sides = contour_sides(in, built, dropped_sides);
+        built.edges.insert(built.edges.end(), shape_sides.begin(), shape_sides.end());
+    }
     const std::vector<std::vector<PointUm> > &rings = built.rings;
     const std::vector<std::vector<Point> > &rings_um = built.rings_um;
     const std::vector<Edge> &edges = built.edges;
@@ -535,6 +639,8 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     DensityHooks hooks;
     hooks.accepts = [&](const PointUm &p) -> bool {
         if (!inside_ring(p, rings_um[0]) || inside_zones(p, rings_um))
+            return false;
+        if (in.contour_domain && !in.shape_inside(p))
             return false;
         grid.near(p, near);
         for (std::size_t k = 0; k < near.size(); ++k)
@@ -580,6 +686,29 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
         }
         base += n;
     }
+    // The constraint sides of the solid shape (contour mode): each end is an input point (marker 1), shared by the
+    // consecutive sides of a loop, and each side is a segment.
+    std::map<CellKey, int> shape_point;
+    for (std::size_t k = 0; k < shape_sides.size(); ++k) {
+        const PointUm ends_um[2] = {shape_sides[k].a, shape_sides[k].b};
+        int ends[2];
+        for (int e = 0; e < 2; ++e) {
+            const CellKey key(ends_um[e].x, ends_um[e].y);
+            const std::map<CellKey, int>::const_iterator it = shape_point.find(key);
+            if (it != shape_point.end()) {
+                ends[e] = it->second;
+                continue;
+            }
+            ends[e] = static_cast<int>(markers.size());
+            shape_point[key] = ends[e];
+            points.push_back(static_cast<double>(ends_um[e].x));
+            points.push_back(static_cast<double>(ends_um[e].y));
+            markers.push_back(1);
+        }
+        segments.push_back(ends[0]);
+        segments.push_back(ends[1]);
+        segment_markers.push_back(1);
+    }
     for (std::size_t i = 0; i < initial.size(); ++i) {
         points.push_back(static_cast<double>(initial[i].x));
         points.push_back(static_cast<double>(initial[i].y));
@@ -616,10 +745,18 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     // (marker 1, on the outline or an exclusion contour) is kept as it is (research R7): the rounding moves it by
     // less than 1 um, and the input checks keep the contours 1 um apart, so it stays on its own contour.
     std::vector<PointUm> candidates;
+    std::vector<std::size_t> near_sides;
     for (int i = 0; i < output.numberofpoints; ++i) {
         const PointUm p = PointUm{round_um(output.pointlist[2 * i]), round_um(output.pointlist[2 * i + 1])};
         const bool contour = output.pointmarkerlist != NULL && output.pointmarkerlist[i] != 0;
-        if (contour || (inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um)))
+        bool keep;
+        if (!in.contour_domain)
+            keep = contour || (inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um));
+        else if (contour) // a contour point is kept on the contour of the shape, or in the shape (ADR 0036)
+            keep = in.shape_inside(p) || on_shape_side(p, grid, edges, rings.size(), near_sides);
+        else
+            keep = inside_ring(p, rings_um[0]) && !inside_zones(p, rings_um) && in.shape_inside(p);
+        if (keep)
             candidates.push_back(p);
     }
     free_output(&output);
@@ -628,6 +765,7 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     // spatial hash has cells of side s: a neighbour of a point lies in the 3 by 3 cells around it.
     DelaunayResult result;
     result.dropped_min_distance = 0;
+    result.dropped_constraint_sides = dropped_sides;
     std::map<std::pair<std::int64_t, std::int64_t>, std::vector<std::size_t> > hash;
     for (std::size_t c = 0; c < candidates.size(); ++c) {
         const PointUm &p = candidates[c];

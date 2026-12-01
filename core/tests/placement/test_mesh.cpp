@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <cstdint>
 #include <set>
 #include <stdexcept>
@@ -18,6 +19,7 @@
 #include "placement/geometry.hpp"
 #include "placement/mesh.hpp"
 #include "placement/outline.hpp"
+#include "placement/params.hpp"
 #include "placement/placement.hpp"
 #include "placement/sizing.hpp"
 
@@ -343,4 +345,187 @@ TEST_CASE("the mesh keeps the nodes on the outer and the exclusion contours, wit
     }
     CHECK(on_outer > 0u);
     CHECK(on_exclusion > 0u);
+}
+
+// Contours of the mesh (ADR 0036): a solid shape, dark, of 40 mm (+-20 mm) on a light 100 mm picture of 100 by 100
+// pixels (1 mm pixels), the layout being the 100 mm square of frame(). The shape's outline lies on pixel corners, so it
+// is exactly at +-20 mm.
+Geometry solid_square() {
+    Geometry g = frame(100.0, 100.0, 0.0);
+    g.raster.width = 100;
+    g.raster.height = 100;
+    g.raster.luma.assign(10000, 255);
+    for (std::uint32_t r = 30; r < 70; ++r)
+        for (std::uint32_t c = 30; c < 70; ++c)
+            g.raster.luma[static_cast<std::size_t>(r) * 100u + c] = 0;
+    return g;
+}
+
+// Parameters of a mesh of a solid shape picture, with the mesh.contours flag given.
+loomora::placement::Params solid_mesh_params(loomora::placement::MeshMethod method, bool contours) {
+    loomora::placement::Params p = loomora::placement::Params();
+    p.placement = loomora::placement::kMesh;
+    p.mesh_method = method;
+    p.has_picture_type = true;
+    p.picture_type = loomora::placement::kSolidShapes;
+    p.has_contours = true;
+    p.contours = contours;
+    p.count = 100000;
+    p.seed = 1;
+    p.min_distance_mm = 1.0;
+    p.grid_spacing_mm = 10.0;
+    return p;
+}
+
+// The largest of |x| and |y| of a nail, in micrometres.
+std::int64_t reach_um(const PlacedNail &nail) {
+    const std::int64_t ax = nail.x_um < 0 ? -nail.x_um : nail.x_um;
+    const std::int64_t ay = nail.y_um < 0 ? -nail.y_um : nail.y_um;
+    return ax > ay ? ax : ay;
+}
+
+TEST_CASE("the mesh of a solid shape takes its contours: nails in the shape, on its outline (adaptive grid)",
+          "[placement][mesh][contours]") {
+    const loomora::placement::MeshPlacement mesh = loomora::placement::mesh_placement(
+        solid_mesh_params(loomora::placement::kAdaptiveGrid, true), solid_square(), 10000, 1000, []() { return true; });
+    REQUIRE_FALSE(mesh.cancelled);
+    CHECK(!mesh.nails.empty());
+    std::size_t on_contour = 0;
+    for (std::size_t i = 0; i < mesh.nails.size(); ++i) {
+        INFO("nail " << i << " at " << mesh.nails[i].x_um << ", " << mesh.nails[i].y_um);
+        // In the shape: inside the outline of +-20 mm, at the rounding of one micrometre on it.
+        CHECK(reach_um(mesh.nails[i]) <= 20001);
+        if (reach_um(mesh.nails[i]) >= 19999)
+            ++on_contour;
+    }
+    // The outline of 160 mm is sampled every 10 mm: the contour nodes are there.
+    CHECK(on_contour >= 4u);
+}
+
+TEST_CASE("the mesh of a solid shape takes its contours: nails in the shape, on its outline (Delaunay)",
+          "[placement][mesh][contours]") {
+    const loomora::placement::MeshPlacement mesh = loomora::placement::mesh_placement(
+        solid_mesh_params(loomora::placement::kDelaunayTriangulation, true), solid_square(), 10000, 1000,
+        []() { return true; });
+    REQUIRE_FALSE(mesh.cancelled);
+    CHECK(!mesh.nails.empty());
+    std::size_t on_contour = 0;
+    for (std::size_t i = 0; i < mesh.nails.size(); ++i) {
+        INFO("nail " << i << " at " << mesh.nails[i].x_um << ", " << mesh.nails[i].y_um);
+        CHECK(reach_um(mesh.nails[i]) <= 20001);
+        if (reach_um(mesh.nails[i]) >= 19999)
+            ++on_contour;
+    }
+    CHECK(on_contour >= 4u);
+}
+
+TEST_CASE("without the contours the mesh covers the layout, the shape or not (adaptive grid)",
+          "[placement][mesh][contours]") {
+    const loomora::placement::MeshPlacement mesh = loomora::placement::mesh_placement(
+        solid_mesh_params(loomora::placement::kAdaptiveGrid, false), solid_square(), 10000, 1000, []() { return true; });
+    std::size_t outside_shape = 0;
+    for (std::size_t i = 0; i < mesh.nails.size(); ++i)
+        if (reach_um(mesh.nails[i]) > 25000)
+            ++outside_shape;
+    CHECK(outside_shape > 0u);
+}
+
+// Refusals and counts of the contour mode (ADR 0036, owner decisions): a picture with no solid shape in the layout is refused
+// by the check and by the run alike, and the sides of the shape that Delaunay cannot keep as constraints are counted in the
+// report, the count being written only for a mesh with contours.
+namespace {
+
+// A picture of 100 by 100 pixels (1 mm pixels) with no shape: every pixel is light.
+Geometry uniform_picture() {
+    Geometry g = frame(100.0, 100.0, 0.0);
+    g.raster.width = 100;
+    g.raster.height = 100;
+    g.raster.luma.assign(10000, 255);
+    return g;
+}
+
+// A picture of 100 by 100 pixels with two dark squares of 10 mm that touch at one corner, the pixel corner (30, 30), at
+// x = -20 mm and y = +20 mm: their outlines touch there, so Delaunay cannot keep both sides at the corner as constraints.
+Geometry two_touching_squares() {
+    Geometry g = uniform_picture();
+    for (std::uint32_t r = 20; r < 40; ++r)
+        for (std::uint32_t c = 20; c < 40; ++c)
+            if ((r < 30 && c < 30) || (r >= 30 && c >= 30))
+                g.raster.luma[static_cast<std::size_t>(r) * 100u + c] = 0;
+    return g;
+}
+
+// The number that follows key in a JSON text, or -1 when the key is absent.
+long long number_after(const std::string &json, const std::string &key) {
+    const std::size_t at = json.find(key);
+    if (at == std::string::npos)
+        return -1;
+    return std::atoll(json.c_str() + at + key.size());
+}
+
+// The message of the std::invalid_argument that fn throws, or an empty text when it throws none.
+template <typename Fn>
+std::string refusal_of(Fn fn) {
+    try {
+        fn();
+    } catch (const std::invalid_argument &e) {
+        return e.what();
+    }
+    return std::string();
+}
+
+} // namespace
+
+TEST_CASE("contour mode refuses a picture with no solid shape in the layout, in the check and in the run",
+          "[placement][mesh][contours]") {
+    const std::string expected = "mesh.contours: no solid shape of the picture lies in the layout";
+    const loomora::placement::MeshMethod methods[2] = {loomora::placement::kAdaptiveGrid,
+                                                       loomora::placement::kDelaunayTriangulation};
+    for (int m = 0; m < 2; ++m) {
+        INFO("method " << m);
+        const loomora::placement::MeshMethod method = methods[m];
+        // A uniform picture has no shape: the run and the check refuse it with the same message.
+        CHECK(refusal_of([&]() {
+                  loomora::placement::mesh_placement(solid_mesh_params(method, true), uniform_picture(), 10000, 1000, []() { return true; });
+              }) == expected);
+        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, true), uniform_picture(), 10000); }) ==
+              expected);
+        // A zone that holds no part of the shape is refused as well.
+        loomora::placement::Params far = solid_mesh_params(method, true);
+        far.zone.push_back(std::make_pair(30.0, 30.0));
+        far.zone.push_back(std::make_pair(40.0, 30.0));
+        far.zone.push_back(std::make_pair(40.0, 40.0));
+        far.zone.push_back(std::make_pair(30.0, 40.0));
+        CHECK(refusal_of([&]() { loomora::placement::mesh_placement(far, solid_square(), 10000, 1000, []() { return true; }); }) == expected);
+        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(far, solid_square(), 10000); }) == expected);
+        // Without the contours the same picture is not refused: the mesh covers the layout, as before.
+        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, false), uniform_picture(), 10000); }).empty());
+        // A shape in the layout is not refused.
+        CHECK(refusal_of([&]() { loomora::placement::check_mesh_input(solid_mesh_params(method, true), solid_square(), 10000); }).empty());
+    }
+}
+
+TEST_CASE("Delaunay counts the shape sides it cannot keep, and the report gives the count (ADR 0036)",
+          "[placement][mesh][contours]") {
+    const std::string key = "\"dropped_constraint_sides\":";
+    // Two squares touching at one corner: the sides at the corner cannot both be constraints.
+    const loomora::placement::MeshPlacement touching = loomora::placement::mesh_placement(
+        solid_mesh_params(loomora::placement::kDelaunayTriangulation, true), two_touching_squares(), 10000, 1000,
+        []() { return true; });
+    CHECK(touching.dropped_constraint_sides >= 1u);
+    // One square: no side touches another, none is counted.
+    const loomora::placement::MeshPlacement one = loomora::placement::mesh_placement(
+        solid_mesh_params(loomora::placement::kDelaunayTriangulation, true), solid_square(), 10000, 1000,
+        []() { return true; });
+    CHECK(one.dropped_constraint_sides == 0u);
+    // The report gives the count for a mesh with contours, of either method, and no count without contours.
+    const loomora::placement::Result touching_run = loomora::placement::place(
+        solid_mesh_params(loomora::placement::kDelaunayTriangulation, true), two_touching_squares(), nullptr, nullptr);
+    CHECK(number_after(loomora::placement::report_json(touching_run.report), key) >= 1);
+    const loomora::placement::Result adaptive_run = loomora::placement::place(
+        solid_mesh_params(loomora::placement::kAdaptiveGrid, true), solid_square(), nullptr, nullptr);
+    CHECK(number_after(loomora::placement::report_json(adaptive_run.report), key) == 0);
+    const loomora::placement::Result layout_run = loomora::placement::place(
+        solid_mesh_params(loomora::placement::kDelaunayTriangulation, false), solid_square(), nullptr, nullptr);
+    CHECK(number_after(loomora::placement::report_json(layout_run.report), key) == -1);
 }

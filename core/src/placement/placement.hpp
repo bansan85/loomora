@@ -121,6 +121,9 @@ class Context {
     }
     std::uint32_t placed_singular() const { return placed_singular_; }
     std::uint32_t placed_outline() const { return placed_outline_; }
+    // Shape sides that the Delaunay mode could not keep as constraints (ADR 0036), set by place_mesh.
+    void set_dropped_constraint_sides(std::uint64_t dropped) { dropped_constraint_sides_ = dropped; }
+    std::uint64_t dropped_constraint_sides() const { return dropped_constraint_sides_; }
 
   private:
     const Params &params_;
@@ -131,6 +134,7 @@ class Context {
     std::int64_t spacing_um_;
     std::uint32_t placed_singular_;
     std::uint32_t placed_outline_;
+    std::uint64_t dropped_constraint_sides_;
 };
 
 // A placement method: it places nails with ctx.add_nail(), counts each candidate with ctx.attempt()
@@ -150,6 +154,8 @@ struct Report {
     std::uint32_t placed_interior;
     std::uint32_t placed_singular; // singular-point placement: nails on singular points (FR-009)
     std::uint32_t placed_outline;  // singular-point placement: nails on the shape outline (FR-007a)
+    bool has_constraint_sides;     // mesh with contours only: dropped_constraint_sides is written in the report
+    std::uint64_t dropped_constraint_sides; // mesh with contours: shape sides Delaunay could not keep (ADR 0036)
 };
 
 // The outcome of a run. A cancelled run has no nails, and its report is not meaningful.

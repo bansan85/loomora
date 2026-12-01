@@ -262,6 +262,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | NumberBox `DensityBox` | `nails.density-number` | Spinner/Edit | Density (%) |
 | ComboBox `MeshBox` | `nails.mesh-combo` | ComboBox | Mesh |
 | NumberBox `GridSpacingBox` | `nails.grid-spacing-number` | Spinner/Edit | Grid spacing (mm) |
+| CheckBox `MeshContoursCheck` | `nails.mesh-contours-check` | CheckBox | Take the contours into account (checked by default; the mesh of a solid shape follows its contours, ADR 0036) |
 | TextBlock (hint) | `nails.replace-text` | Text | Where the generated nails go: they replace those of the nail layout of the composition (its number of nails, zone and minimum distance are set on the Nail layouts page) |
 | TextBlock `SeedText`, shows "Seed: " and the 16 hex digits of the seed of compute_nails (collapsed without a project) | `nails.seed-text` | Text | the text itself |
 | TextBlock `NotSavedText`, shows "Saved in the project: the composition, the placement and its parameters." | `nails.not-saved-text` | Text | What is saved |
