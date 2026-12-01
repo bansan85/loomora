@@ -98,6 +98,15 @@ class CompositionPlacementTest(unittest.TestCase):
                 for n in self.result_of(case).nails:
                     self.assertLessEqual(math.hypot(n.x, n.y), radius + ZONE_TOLERANCE_MM)
 
+    def test_nails_stay_inside_the_support(self):
+        # No nail outside the support (the frame) nor outside the initial shape of the nail layout.
+        half_w, half_h = self.session.frame_w / 2, self.session.frame_h / 2
+        for case in self.manifest["cases"]:
+            with self.subTest(case=case["name"]):
+                for n in self.result_of(case).nails:
+                    self.assertLessEqual(abs(n.x), half_w + ZONE_TOLERANCE_MM)
+                    self.assertLessEqual(abs(n.y), half_h + ZONE_TOLERANCE_MM)
+
     def test_report_counts_match_the_nails(self):
         for case in self.manifest["cases"]:
             with self.subTest(case=case["name"]):
