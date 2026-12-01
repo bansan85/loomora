@@ -722,7 +722,6 @@ public sealed partial class JobStage : UserControl
     private void RenderLayout()
     {
         Visibility visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
-        DimPath.Visibility = visibility;
         GripsPath.Visibility = visibility;
         RulerTop.Visibility = visibility;
         RulerLeft.Visibility = visibility;
@@ -739,9 +738,6 @@ public sealed partial class JobStage : UserControl
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
         SupportPath.Data = OutlineGeometry();
         NailsPath.Data = NailsGeometry();
-        DimPath.Data = StageGraphics.DimOutside(Stage.ActualWidth, Stage.ActualHeight,
-            new Rect(CentreX + _edit.FrameLeft, CentreY + _edit.FrameTop, _edit.FrameWidth, _edit.FrameHeight),
-            _edit.Fit == "Circular");
         GripsPath.Data = OutlineGripsGeometry();
         RenderRulers();
         ApplyLayoutOffset();
