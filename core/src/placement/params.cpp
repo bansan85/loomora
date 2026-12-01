@@ -157,6 +157,12 @@ std::uint64_t seed_in(const Value &v, const std::string &path) {
 
 } // namespace
 
+bool contours_on(const Params &params) {
+    if (!params.has_picture_type || params.picture_type != kSolidShapes)
+        return false;
+    return !params.has_contours || params.contours; // absent on a solid shape means yes (ADR 0036)
+}
+
 Targets zones_of(Placement placement) {
     Targets zones;
     zones.outer = true;
@@ -199,6 +205,7 @@ Params parse_params(const char *json, std::size_t len) {
     // and required for edge, the placement of the singular points (the picture of edge is required as well).
     static const char *const kPictureTypes[] = {"solid_shapes", "photograph", nullptr};
     if (const Value *picture_type = optional(doc, "picture_type")) {
+        p.has_picture_type = true;
         p.picture_type = static_cast<PictureType>(token_in(*picture_type, "picture_type", kPictureTypes));
     } else if (p.placement == kEdge) {
         refuse("params.missing", "picture_type", "is required for edge");
@@ -238,6 +245,20 @@ Params parse_params(const char *json, std::size_t len) {
             static_cast<MeshMethod>(token_in(required(mesh_obj, "mesh", "method"), "mesh.method", kMeshMethods));
         p.grid_spacing_mm =
             number_in(required(mesh_obj, "mesh", "grid_spacing_mm"), "mesh.grid_spacing_mm", 1.0, 100.0, false);
+        // The contours of the solid shape (ADR 0036): an optional boolean. Absent is read by contours_on.
+        if (const Value *contours = optional(mesh_obj, "contours")) {
+            if (!contours->IsBool())
+                refuse("params.type", "mesh.contours", "must be true or false");
+            p.has_contours = true;
+            p.contours = contours->GetBool();
+        }
+        // Yes needs the picture type to tell a solid shape from a photograph: a photograph is refused (owner decision).
+        if (p.has_contours && p.contours) {
+            if (!p.has_picture_type)
+                refuse("params.missing", "picture_type", "is required for mesh.contours");
+            if (p.picture_type != kSolidShapes)
+                refuse("params.value", "mesh.contours", "solid shape picture required");
+        }
     }
 
     // A picture is required by edge, density and mesh, and optional for the outline (data-model.md section 1).
