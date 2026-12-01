@@ -97,6 +97,36 @@ bool in_shape(const ShapeDomain &shape, const Geometry &support, const PointUm &
     return shape.mask[static_cast<std::size_t>(row) * shape.columns + static_cast<std::size_t>(column)] != 0;
 }
 
+// True when a pixel of the shape has its centre in the layout (layout_kind, at the frame of the support): the contour mode
+// needs a shape in the layout (ADR 0036). Pixel centres decide, so a shape thinner than a pixel is not seen.
+bool shape_in_layout(const ShapeDomain &shape, const Geometry &support) {
+    if (shape.columns == 0 || shape.rows == 0 || !(support.width_mm > 0.0) || !(support.height_mm > 0.0))
+        return false;
+    const double left = support.centre_x_mm - support.width_mm / 2.0;
+    const double top = support.centre_y_mm + support.height_mm / 2.0;
+    const double pixel_width = support.width_mm / static_cast<double>(shape.columns);
+    const double pixel_height = support.height_mm / static_cast<double>(shape.rows);
+    for (std::uint32_t r = 0; r < shape.rows; ++r) {
+        for (std::uint32_t c = 0; c < shape.columns; ++c) {
+            if (shape.mask[static_cast<std::size_t>(r) * shape.columns + c] == 0)
+                continue;
+            PointUm p;
+            p.x = round_to_um(left + (static_cast<double>(c) + 0.5) * pixel_width);
+            p.y = round_to_um(top - (static_cast<double>(r) + 0.5) * pixel_height);
+            if (layout_kind(support, 0.0, p.x, p.y) != 0)
+                return true;
+        }
+    }
+    return false;
+}
+
+// The refusal of the contour mode without a shape in the layout (ADR 0036, owner decision). The check and the run both call
+// it, so they refuse the same pictures. Throws std::invalid_argument, "mesh.contours: ...".
+void check_shape_in_layout(const ShapeDomain &shape, const Geometry &support) {
+    if (!shape_in_layout(shape, support))
+        throw std::invalid_argument("mesh.contours: no solid shape of the picture lies in the layout");
+}
+
 // The nearest micrometre of a position given in micrometres, ties away from zero.
 std::int64_t round_um_of(double um) {
     return um < 0.0 ? -static_cast<std::int64_t>(-um + 0.5) : static_cast<std::int64_t>(um + 0.5);
@@ -313,7 +343,8 @@ DelaunayInput delaunay_input_of(const Geometry &geometry, std::int64_t spacing_u
 // order.
 std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityField &field, const FrameBox &frame,
                                        std::int64_t spacing_um, std::int64_t min_distance_um, std::uint64_t seed,
-                                       std::uint64_t &dropped, const ShapeDomain *shape) {
+                                       std::uint64_t &dropped, const ShapeDomain *shape,
+                                       std::uint64_t &constraint_dropped) {
     DelaunayInput input = delaunay_input_of(geometry, spacing_um);
     input.density = &field;
     // The contour mode (ADR 0036): the nails lie in the solid shape, and its outline is a constraint of the triangulation.
@@ -333,6 +364,7 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
     const DelaunayResult refined = delaunay_refine(input, prng);
 
     dropped = refined.dropped_min_distance;
+    constraint_dropped = refined.dropped_constraint_sides;
     const double half_pixel_mm = contour_tolerance_mm(geometry);
     DistanceGrid grid(min_distance_um);
     std::vector<PlacedNail> nails;
@@ -359,6 +391,10 @@ std::vector<PlacedNail> delaunay_nodes(const Geometry &geometry, const DensityFi
 } // namespace
 
 void check_mesh_input(const Params &params, const Geometry &geometry, std::int64_t spacing_um) {
+    if (contours_on(params)) {
+        const Geometry support = geometry_at_offset(geometry, params);
+        check_shape_in_layout(solid_shape(geometry, support), support);
+    }
     if (params.mesh_method == kAdaptiveGrid) {
         check_grid_cap(geometry, spacing_um);
         return;
@@ -375,6 +411,7 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     out.cancelled = false;
     out.spacing_um = spacing_um;
     out.dropped_min_distance = 0;
+    out.dropped_constraint_sides = 0;
 
     // The outline, the exclusions and the frame of the grid at the composition offset (research D7); the picture
     // is the one of the geometry given.
@@ -392,6 +429,8 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
     // The contour mode (ADR 0036): the solid shape at the frame of the support; without it the mesh takes the layout only.
     const bool contours = contours_on(params);
     const ShapeDomain shape = contours ? solid_shape(geometry, support) : ShapeDomain();
+    if (contours)
+        check_shape_in_layout(shape, support);
 
     for (;;) {
         out.nails.clear();
@@ -456,7 +495,8 @@ MeshPlacement mesh_placement(const Params &params, const Geometry &geometry, std
             }
             out.dropped_min_distance = 0;
             out.nails = delaunay_nodes(support, field, frame, out.spacing_um, min_distance_um, params.seed,
-                                       out.dropped_min_distance, contours ? &shape : NULL);
+                                       out.dropped_min_distance, contours ? &shape : NULL,
+                                       out.dropped_constraint_sides);
         }
         // The count cap: the spacing grows in 2 % steps until the nodes fit the requested count (Q5).
         if (out.nails.size() <= static_cast<std::size_t>(params.count))

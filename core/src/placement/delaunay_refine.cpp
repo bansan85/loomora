@@ -471,7 +471,7 @@ std::vector<CellKey> cell_keys(const Edge &e) {
 }
 
 // The constraint sides of the solid shape, in the order of the loops and of their sides (see above).
-std::vector<Edge> contour_sides(const DelaunayInput &in, const Rings &built) {
+std::vector<Edge> contour_sides(const DelaunayInput &in, const Rings &built, std::uint64_t &dropped) {
     std::vector<Edge> kept;
     std::map<CellKey, std::vector<std::size_t> > cells;
     for (std::size_t j = 0; j < in.shape_loops.size(); ++j) {
@@ -485,7 +485,7 @@ std::vector<Edge> contour_sides(const DelaunayInput &in, const Rings &built) {
             if (side.a.x == side.b.x && side.a.y == side.b.y)
                 continue;
             if (!in_layout(side.a, built) || !in_layout(side.b, built))
-                continue;
+                continue; // a side that leaves the layout is clipped by it: it is not counted as dropped
             bool clear = true;
             for (std::size_t g = 0; g < built.edges.size() && clear; ++g)
                 clear = keeps_distance(side, built.edges[g]);
@@ -499,8 +499,10 @@ std::vector<Edge> contour_sides(const DelaunayInput &in, const Rings &built) {
                     clear = adjacent(side, f) || keeps_distance(side, f);
                 }
             }
-            if (!clear)
+            if (!clear) {
+                ++dropped;
                 continue;
+            }
             const std::size_t index = kept.size();
             kept.push_back(side);
             for (std::size_t k = 0; k < keys.size(); ++k)
@@ -612,8 +614,9 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     if (in.contour_domain && !in.shape_inside)
         throw std::invalid_argument("shape_inside: the contour mode needs the membership of the shape");
     std::vector<Edge> shape_sides;
+    std::uint64_t dropped_sides = 0;
     if (in.contour_domain) {
-        shape_sides = contour_sides(in, built);
+        shape_sides = contour_sides(in, built, dropped_sides);
         built.edges.insert(built.edges.end(), shape_sides.begin(), shape_sides.end());
     }
     const std::vector<std::vector<PointUm> > &rings = built.rings;
@@ -762,6 +765,7 @@ DelaunayResult delaunay_refine(const DelaunayInput &in, Prng &prng) {
     // spatial hash has cells of side s: a neighbour of a point lies in the 3 by 3 cells around it.
     DelaunayResult result;
     result.dropped_min_distance = 0;
+    result.dropped_constraint_sides = dropped_sides;
     std::map<std::pair<std::int64_t, std::int64_t>, std::vector<std::size_t> > hash;
     for (std::size_t c = 0; c < candidates.size(); ++c) {
         const PointUm &p = candidates[c];
