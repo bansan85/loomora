@@ -241,23 +241,25 @@ public sealed partial class CompositionPage
     // ---- the conversions between the stage's fractions and the stored ones (T039) ----
 
     // The factors between the stage's fractions and the fractions of the picture after its rotation, for a picture of
-    // width x height pixels after the rotation. The stage measures the picture in its box (ImageEditPipeline.BoxWidth x
-    // BoxHeight, times the zoom), where the picture is fitted: when its proportions differ from the box, the fitted size
-    // is smaller than the box along one side. The factor is the box over the fitted size.
-    private static (double X, double Y) ScaleOf(int width, int height)
+    // width x height pixels after the rotation. The stage measures the picture in its box (the stage's PictureBox: the
+    // support in layout mode, else ImageEditPipeline.BoxWidth x BoxHeight, times the zoom), where the picture is fitted: when
+    // its proportions differ from the box, the fitted size is smaller than the box along one side. The factor is the box over
+    // the fitted size.
+    private static (double X, double Y) ScaleOf(int width, int height, (double Width, double Height) box)
     {
         if (width <= 0 || height <= 0)
             return (1, 1);
-        double fitWidth = Math.Min(ImageEditPipeline.BoxWidth, ImageEditPipeline.BoxHeight * width / (double)height);
-        double fitHeight = Math.Min(ImageEditPipeline.BoxHeight, ImageEditPipeline.BoxWidth * height / (double)width);
-        return (ImageEditPipeline.BoxWidth / fitWidth, ImageEditPipeline.BoxHeight / fitHeight);
+        double fitWidth = Math.Min(box.Width, box.Height * width / (double)height);
+        double fitHeight = Math.Min(box.Height, box.Width * height / (double)width);
+        return (box.Width / fitWidth, box.Height / fitHeight);
     }
 
     // The stage's geometry as the composition stores it: the crop and the pan as fractions of the picture after the rotation.
     // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail); the other members as they are.
-    internal static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas)
+    internal static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas,
+                                                                       (double Width, double Height) box)
     {
-        (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height);
+        (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height, box);
         double left = 0.5 + (stage.CropX - 0.5) * kx;
         double top = 0.5 + (stage.CropY - 0.5) * ky;
         double width = stage.CropWidth * kx;
@@ -269,9 +271,10 @@ public sealed partial class CompositionPage
     }
 
     // The inverse of ToStored: the stored geometry as the stage's fractions, to load a reopened composition.
-    internal static CompositionGeometry ToStage(Loomora.WinUI.Session.CompositionGeometry stored, (int Width, int Height) canvas)
+    internal static CompositionGeometry ToStage(Loomora.WinUI.Session.CompositionGeometry stored, (int Width, int Height) canvas,
+                                                (double Width, double Height) box)
     {
-        (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height);
+        (double kx, double ky) = ScaleOf(canvas.Width, canvas.Height, box);
         return new CompositionGeometry(
             stored.Rotation, stored.FlipHorizontal, stored.FlipVertical, stored.Zoom,
             stored.Pan.X / kx, stored.Pan.Y / ky,
