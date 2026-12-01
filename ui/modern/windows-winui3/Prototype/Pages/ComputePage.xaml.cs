@@ -51,8 +51,12 @@ public sealed partial class ComputePage : Page
     private static readonly string[] PolygonShapes = { "squares", "diamonds", "honeycomb" };
     private static readonly string[] Variants = { JobsEntry.GeneticVariant, "simulated_annealing" };
 
-    // The picture type of an image (images.<id>.adjustments.type) that makes the job a vector one.
+    // The picture type of an image (images.<id>.adjustments.type) that is a solid-shapes picture.
     private const string SolidShapesType = "solid_shapes";
+
+    // The vector mode of spec 006 (FR-018) is planned: no job is in it yet. Set to true when the engine delivers it; until then
+    // a solid-shapes picture is computed as a photograph, as this version has always done, and the job says so.
+    private const bool VectorDelivered = false;
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -185,11 +189,12 @@ public sealed partial class ComputePage : Page
     // The composition the job uses (FR-028); null when none is chosen.
     private CompositionParams? SelectedComposition => CompositionBox.SelectedItem as CompositionParams;
 
-    // The picture type of the job is the type of the composition's picture (images.<id>.adjustments.type, JobsEntry.ImageType):
-    // solid shapes is the vector mode, anything else (a photograph, or a picture with no type saved) the photo mode. The page
-    // has no control for it.
-    private bool VectorMode => SelectedComposition is CompositionParams composition
+    // The picture type of the job is the type of the composition's picture (images.<id>.adjustments.type, JobsEntry.ImageType).
+    // The page has no control for it. A solid-shapes picture is the vector mode once that mode is delivered (VectorDelivered).
+    private bool SolidPicture => SelectedComposition is CompositionParams composition
         && JobsEntry.ImageType(Session, composition.Image) == SolidShapesType;
+
+    private bool VectorMode => VectorDelivered && SolidPicture;
 
     // The support and the nail layout of a composition, as the lists of the project give them (null when not in them).
     private FrameInfo? FrameOf(CompositionParams composition) => _frames.FirstOrDefault(frame => frame.Id == composition.Frame);
@@ -1029,7 +1034,7 @@ public sealed partial class ComputePage : Page
         SaveResultButton.IsEnabled = saveReason == null;
         AutomationProperties.SetHelpText(SaveResultButton, saveReason ?? "Saves the computation as a result of the project.");
 
-        string type = VectorMode ? "solid shapes" : "photograph";
+        string type = VectorMode ? "solid shapes" : SolidPicture ? "solid shapes, computed as a photograph" : "photograph";
         JobText.Text = reason == null
             ? "Job: " + (composition?.Name ?? string.Empty) + " (" + type + ") on " + (support?.Name ?? string.Empty)
               + " with " + (layout?.Name ?? string.Empty) + ", and " + string.Join(", ", spools) + "."
