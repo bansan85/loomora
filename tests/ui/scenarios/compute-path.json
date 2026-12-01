@@ -29,7 +29,7 @@
     {"go": "shell.nav-workshop"},
     {"expect": "workshop.result1-start-button", "contains": "Path test", "timeout_ms": 10000},
     {"go": "shell.nav-compute"},
-    {"expect_disabled": "compute.solid-shapes-radio", "reason": "Vector patterns: planned"},
+    {"expect_absent": "compute.picture-type-group"},
     {"expect_disabled": "compute.interleaved-radio", "reason": "Interleaved weaving: planned (several spools)"},
     {"expect_disabled": "compute.compare-check", "reason": "Comparison of the weaving orders: planned"},
     {"set": "compute.lines-number", "value": 100000},

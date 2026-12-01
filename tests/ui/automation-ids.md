@@ -292,9 +292,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | ProgressBar `ComputeProgress` | `compute.compute-progress` | ProgressBar | Computation progress |
 | ProgressBar `ResidualGauge` | `compute.residual-gauge` | ProgressBar | Residual contrast gauge |
 | TextBlock `ResidualText` | `compute.residual-text` | Text | Residual contrast |
-| RadioButtons `PictureTypeRadios` | `compute.picture-type-group` | Group | Picture type |
-| RadioButton "Solid shapes" | `compute.solid-shapes-radio` | RadioButton | Solid shapes |
-| RadioButton "Photograph" | `compute.photograph-radio` | RadioButton | Photograph |
 | Expander `FillPanel` | `compute.fill-pattern-section` | Group | Fill pattern |
 | RadioButtons `FillPatternRadios` | `compute.fill-pattern-group` | Group | Fill pattern |
 | RadioButton "Hatching" | `compute.hatching-radio` | RadioButton | Hatching |
