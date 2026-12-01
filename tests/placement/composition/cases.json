@@ -95,13 +95,13 @@
       },
       "report": {
         "placed": 50,
-        "placed_outline": 48,
+        "placed_outline": 41,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 18,
-          "outer": 32
+          "interior": 50,
+          "outer": 0
         },
-        "placed_singular": 2,
+        "placed_singular": 9,
         "reason": "none",
         "requested": 50
       }
@@ -121,13 +121,13 @@
       },
       "report": {
         "placed": 50,
-        "placed_outline": 48,
+        "placed_outline": 41,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 18,
-          "outer": 32
+          "interior": 50,
+          "outer": 0
         },
-        "placed_singular": 2,
+        "placed_singular": 9,
         "reason": "none",
         "requested": 50
       }
@@ -147,13 +147,13 @@
       },
       "report": {
         "placed": 50,
-        "placed_outline": 48,
+        "placed_outline": 41,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 18,
-          "outer": 32
+          "interior": 50,
+          "outer": 0
         },
-        "placed_singular": 2,
+        "placed_singular": 9,
         "reason": "none",
         "requested": 50
       }
@@ -172,15 +172,15 @@
         "seed": "0000000000000001"
       },
       "report": {
-        "placed": 87,
-        "placed_outline": 85,
+        "placed": 44,
+        "placed_outline": 35,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 20,
-          "outer": 67
+          "interior": 44,
+          "outer": 0
         },
-        "placed_singular": 2,
-        "reason": "outside_zone",
+        "placed_singular": 9,
+        "reason": "min_distance",
         "requested": 100000
       }
     },
@@ -198,15 +198,15 @@
         "seed": "0000000000000001"
       },
       "report": {
-        "placed": 87,
-        "placed_outline": 85,
+        "placed": 44,
+        "placed_outline": 35,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 20,
-          "outer": 67
+          "interior": 44,
+          "outer": 0
         },
-        "placed_singular": 2,
-        "reason": "outside_zone",
+        "placed_singular": 9,
+        "reason": "min_distance",
         "requested": 100000
       }
     },
@@ -224,15 +224,15 @@
         "seed": "0000000000000001"
       },
       "report": {
-        "placed": 87,
-        "placed_outline": 85,
+        "placed": 44,
+        "placed_outline": 35,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 20,
-          "outer": 67
+          "interior": 44,
+          "outer": 0
         },
-        "placed_singular": 2,
-        "reason": "outside_zone",
+        "placed_singular": 9,
+        "reason": "min_distance",
         "requested": 100000
       }
     },
@@ -251,12 +251,12 @@
       },
       "report": {
         "dropped_constraint_sides": 0,
-        "effective_spacing_mm": 21.723,
-        "placed": 48,
+        "effective_spacing_mm": 15.817,
+        "placed": 47,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 48,
+          "interior": 47,
           "outer": 0
         },
         "placed_singular": 0,
@@ -278,12 +278,12 @@
         "seed": "0000000000000001"
       },
       "report": {
-        "effective_spacing_mm": 20.879,
-        "placed": 45,
+        "effective_spacing_mm": 18.908,
+        "placed": 50,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 45,
+          "interior": 50,
           "outer": 0
         },
         "placed_singular": 0,
@@ -306,12 +306,12 @@
       },
       "report": {
         "dropped_constraint_sides": 0,
-        "effective_spacing_mm": 21.672,
-        "placed": 50,
+        "effective_spacing_mm": 15.782,
+        "placed": 47,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 50,
+          "interior": 47,
           "outer": 0
         },
         "placed_singular": 0,
@@ -333,12 +333,12 @@
         "seed": "0000000000000001"
       },
       "report": {
-        "effective_spacing_mm": 20.83,
-        "placed": 47,
+        "effective_spacing_mm": 18.864,
+        "placed": 50,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 47,
+          "interior": 50,
           "outer": 0
         },
         "placed_singular": 0,
@@ -361,13 +361,13 @@
       },
       "report": {
         "dropped_constraint_sides": 0,
-        "effective_spacing_mm": 16.787,
+        "effective_spacing_mm": 10.849,
         "placed": 50,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 30,
-          "outer": 20
+          "interior": 50,
+          "outer": 0
         },
         "placed_singular": 0,
         "reason": "none",
@@ -388,7 +388,7 @@
         "seed": "0000000000000001"
       },
       "report": {
-        "effective_spacing_mm": 16.787,
+        "effective_spacing_mm": 16.134,
         "placed": 50,
         "placed_outline": 0,
         "placed_per_zone": {
@@ -416,13 +416,13 @@
       },
       "report": {
         "dropped_constraint_sides": 0,
-        "effective_spacing_mm": 17.084,
-        "placed": 48,
+        "effective_spacing_mm": 10.826,
+        "placed": 49,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 28,
-          "outer": 20
+          "interior": 49,
+          "outer": 0
         },
         "placed_singular": 0,
         "reason": "none",
@@ -443,12 +443,12 @@
         "seed": "0000000000000001"
       },
       "report": {
-        "effective_spacing_mm": 16.749,
-        "placed": 50,
+        "effective_spacing_mm": 15.782,
+        "placed": 49,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 23,
+          "interior": 22,
           "outer": 27
         },
         "placed_singular": 0,
@@ -472,12 +472,12 @@
       "report": {
         "dropped_constraint_sides": 0,
         "effective_spacing_mm": 5.0,
-        "placed": 676,
+        "placed": 261,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 673,
-          "outer": 3
+          "interior": 261,
+          "outer": 0
         },
         "placed_singular": 0,
         "reason": "min_distance",
@@ -527,11 +527,11 @@
       "report": {
         "dropped_constraint_sides": 0,
         "effective_spacing_mm": 10.0,
-        "placed": 204,
+        "placed": 98,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 204,
+          "interior": 98,
           "outer": 0
         },
         "placed_singular": 0,
@@ -554,11 +554,11 @@
       },
       "report": {
         "effective_spacing_mm": 10.0,
-        "placed": 228,
+        "placed": 202,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 228,
+          "interior": 202,
           "outer": 0
         },
         "placed_singular": 0,
@@ -582,12 +582,12 @@
       "report": {
         "dropped_constraint_sides": 0,
         "effective_spacing_mm": 5.0,
-        "placed": 459,
+        "placed": 202,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 414,
-          "outer": 45
+          "interior": 202,
+          "outer": 0
         },
         "placed_singular": 0,
         "reason": "min_distance",
@@ -609,11 +609,11 @@
       },
       "report": {
         "effective_spacing_mm": 5.0,
-        "placed": 467,
+        "placed": 348,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 403,
+          "interior": 284,
           "outer": 64
         },
         "placed_singular": 0,
@@ -637,12 +637,12 @@
       "report": {
         "dropped_constraint_sides": 0,
         "effective_spacing_mm": 10.0,
-        "placed": 127,
+        "placed": 60,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 100,
-          "outer": 27
+          "interior": 60,
+          "outer": 0
         },
         "placed_singular": 0,
         "reason": "min_distance",
@@ -664,11 +664,11 @@
       },
       "report": {
         "effective_spacing_mm": 10.0,
-        "placed": 129,
+        "placed": 117,
         "placed_outline": 0,
         "placed_per_zone": {
           "exclusions": 0,
-          "interior": 91,
+          "interior": 79,
           "outer": 38
         },
         "placed_singular": 0,
