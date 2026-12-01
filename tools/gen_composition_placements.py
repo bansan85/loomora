@@ -94,10 +94,6 @@ def to_int(value):
     return int(max(-COORD_LIMIT, min(COORD_LIMIT, round(value))))
 
 
-def clamp(value, low, high):
-    return max(low, min(high, value))
-
-
 class Core:
     """The functions of loomora.dll the matrix calls, with their C signatures."""
 
@@ -211,18 +207,22 @@ def build_target(core, rgba, width, height, geometry, adjustments):
     flags = (IMAGE_FLIP_H if geometry["flip_horizontal"] else 0) | (IMAGE_FLIP_V if geometry["flip_vertical"] else 0)
     mask = IMAGE_MASK_CIRCLE if geometry["fit"] == "circular" else 0
     crop = geometry["crop"]
-    # The canvas of a quarter turn or no turn is the picture itself (CanvasSizeAsync, rotation 0).
-    x = clamp(to_int(crop["left"] * width), 0, width - 1)
-    y = clamp(to_int(crop["top"] * height), 0, height - 1)
-    w = clamp(to_int(crop["width"] * width), 1, width - x)
-    h = clamp(to_int(crop["height"] * height), 1, height - y)
+    # The frame is taken as it is stored: it may reach beyond the picture, and the uncovered part is transparent in
+    # the target (spec 007, data-model geometry.crop; loomora_image_crop_rotate). ImageEditPipeline.BuildTargetAsync
+    # clamps the frame to the picture, which drops that part: this script does not follow it.
+    x = to_int(crop["left"] * width)
+    y = to_int(crop["top"] * height)
+    w = max(1, to_int(crop["width"] * width))
+    h = max(1, to_int(crop["height"] * height))
     cropped, cw, ch = core.crop_rotate(rgba, width, height, flags | mask, 0, x, y, w, h)
     adjust = (ADJ_GRAYSCALE if adjustments["grayscale"] else 0) | (ADJ_INVERT if adjustments["invert"] else 0)
     threshold = adjustments.get("threshold")
     if threshold is not None:
         adjust |= ADJ_THRESHOLD
-    return core.adjust(cropped, cw, ch, adjustments["brightness"], adjustments["contrast"], adjustments["gamma"],
-                       adjustments["blur"], 128 if threshold is None else threshold, adjust), cw, ch
+    target = core.adjust(cropped, cw, ch, adjustments["brightness"], adjustments["contrast"], adjustments["gamma"],
+                         adjustments["blur"], 128 if threshold is None else threshold, adjust)
+    # Where the picture itself lies in the target: its top left corner is at minus the frame origin.
+    return target, cw, ch, (-x, -y, width, height)
 
 
 def luminance_of(core, target, width, height):
@@ -274,13 +274,23 @@ class Session:
         source = Image.open(io.BytesIO(self.entries[image["source"]["entry"]])).convert("RGBA")
         width, height = source.size
         rgba = source.tobytes()
-        target, tw, th = build_target(core, rgba, width, height, comp["geometry"],
-                                      comp["adjustments"])
+        target, tw, th, box = build_target(core, rgba, width, height, comp["geometry"], comp["adjustments"])
         self.gray = luminance_of(core, target, tw, th)
         self.picture_size = (tw, th)
         self.target = target
+        self.zoom_percent = float(comp["geometry"]["zoom"])
+        self.picture_extent_mm, self.picture_centre_mm = self._picture_box(box, tw, th)
         self.black_white_threshold = core.default_threshold(target, tw, th)
         self.editor = core.open_editor(project_path)
+
+    def _picture_box(self, box, width, height):
+        """The picture on the support, in millimetres: its size and the position of its centre (box is its place
+        in the target, in pixels: left, top, width, height)."""
+        left, top, picture_w, picture_h = box
+        scale_x, scale_y = self.frame_w / width, self.frame_h / height
+        extent = (picture_w * scale_x, picture_h * scale_y)
+        centre = ((left + picture_w / 2 - width / 2) * scale_x, (height / 2 - (top + picture_h / 2)) * scale_y)
+        return extent, centre
 
     def close(self):
         self.core.lib.loomora_editor_close(self.editor)
