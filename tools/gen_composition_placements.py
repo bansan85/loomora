@@ -370,9 +370,11 @@ class Session:
         draw = ImageDraw.Draw(nails)
         draw.polygon(outline_px, outline=(0, 0, 255))
         draw.polygon(zone_px, outline=(0, 150, 0))
+        # A nail is 1.2 mm (4.8 px here): drawn a little larger, with a white rim, so that it shows on the black shape,
+        # on the white of the picture and on a reduced view.
         for n in result.nails:
             x, y = to_px((n.x, n.y))
-            draw.ellipse([x - 2, y - 2, x + 2, y + 2], fill=(255, 0, 0))
+            draw.ellipse([x - 3, y - 3, x + 3, y + 3], fill=(255, 0, 0), outline=(255, 255, 255))
         nails.save(os.path.join(render_dir, name + "-nails.png"))
 
         # The shape is the region that is not the colour of the picture corner (spec 008 FR-002b); its contour is
