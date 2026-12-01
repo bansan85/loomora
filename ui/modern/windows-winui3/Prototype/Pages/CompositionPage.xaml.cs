@@ -71,7 +71,7 @@ public sealed partial class CompositionPage : Page
         ZoomSlider.Value = SizeScale.ToSlider(100);
         Stage.LayoutMode = true;
         Stage.FitCheck = CheckPosition;
-        Stage.StoredOf = ToStored;
+        Stage.StoredOf = (geometry, canvas) => ToStored(geometry, canvas, Stage.PictureBox);
         Stage.MoveRefused += Stage_MoveRefused;
         Stage.LayoutOffsetCommitted += Stage_LayoutOffsetCommitted;
         Stage.GeometryChanged += Stage_GeometryChanged;
@@ -305,7 +305,7 @@ public sealed partial class CompositionPage : Page
             ApplyState();
             return;
         }
-        Stage.Geometry = ToStage(stored.Geometry, canvas.Value);
+        Stage.Geometry = ToStage(stored.Geometry, canvas.Value, Stage.PictureBox);
         ShowGeometry();
         ApplyState();
     }
@@ -384,7 +384,7 @@ public sealed partial class CompositionPage : Page
         }
         uint? id = _open != null && string.Equals(_open.Name, name, StringComparison.Ordinal) ? _open.Id : null;
         var composition = new CompositionParams(id, name, frame.Id, layout.Id, image.Id, new CompositionPoint(x, y),
-            ToStored(stage, canvas.Value), CurrentAdjustments());
+            ToStored(stage, canvas.Value, Stage.PictureBox), CurrentAdjustments());
         // FR-031: the results computed from this composition are listed first; nothing is deleted before "Delete results".
         IReadOnlyList<ResultRecord> results = id is uint known
             ? JobsEntry.ResultsOfComposition(Session, known)
