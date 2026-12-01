@@ -1,0 +1,32 @@
+{
+  "name": "nails-placement-list",
+  "description": "Placements in one list (Compute nails page). The four placements are radio buttons of one group under the heading Placement, with no sub-heading: nails.placement-contours-heading and nails.placement-inside-heading are not shown, and nails.placement-inside-group does not exist. On the composition Test, whose picture is a photograph, Nails evenly spaced around the outline and Nails denser where the picture is dark are enabled; Along the contour of the shape and Nails on a regular grid across the shape are disabled, with their reason as help text.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): the composition Test on the support Square 50, the layout Circle 200 and the picture Portrait, a photograph (BASIC_PICTURE_TYPE)",
+    "the heading is the TextBlock nails.placement-heading ('Placement'); the four radios are in one RadioButtons group, nails.placement-group (PlacementRadios), in the order outline, edge, density, mesh",
+    "the reason of a greyed placement is its help text (expect_disabled reads it): 'Available for solid shapes only.' for edge and mesh, the picture types of the placements (ComputeNailsPage.xaml.cs, GreyReason)",
+    "a solid-shapes picture is not in the fixtures: the enabled state of edge and mesh on a solid shape is not covered here (open point of the change: no fixture holds a solid shape with its type saved)",
+    "expect_absent passes when the id is not found within the step timeout (run_ui_tests.py, ui-test-mode.md)"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-compute-nails"},
+    {"set": "computenails.composition-combo", "value": "Test"},
+    {"expect": "computenails.composition-combo", "value": "Test"},
+    {"expect": "nails.placement-heading", "value": "Placement"},
+    {"expect_absent": "nails.placement-contours-heading"},
+    {"expect_absent": "nails.placement-inside-heading"},
+    {"expect_absent": "nails.placement-inside-group"},
+    {"expect_enabled": "nails.placement-outline-radio"},
+    {"expect_enabled": "nails.placement-density-radio"},
+    {"expect_disabled": "nails.placement-edges-radio", "reason": "Available for solid shapes only."},
+    {"expect_disabled": "nails.placement-mesh-radio", "reason": "Available for solid shapes only."}
+  ]
+}
