@@ -45,7 +45,7 @@ internal static class LayoutDrawing
         if (frame.Outline.Length >= 6)
         {
             for (int i = 0; i + 1 < frame.Outline.Length; i += 2)
-                points.Add(new Point(centre + frame.Outline[i] * scale, centre + frame.Outline[i + 1] * scale));
+                points.Add(new Point(centre + frame.Outline[i] * scale, centre - frame.Outline[i + 1] * scale));
             return points;
         }
         (double width, double height) = SizeOf(frame);
@@ -78,7 +78,7 @@ internal static class LayoutDrawing
         double centre = size / 2 + margin;
         var group = new GeometryGroup();
         foreach ((double x, double y) in nails)
-            group.Children.Add(new EllipseGeometry { Center = new Point(centre + x * scale, centre + y * scale), RadiusX = radius, RadiusY = radius });
+            group.Children.Add(new EllipseGeometry { Center = new Point(centre + x * scale, centre - y * scale), RadiusX = radius, RadiusY = radius });
         return group;
     }
 

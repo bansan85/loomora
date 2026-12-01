@@ -233,7 +233,7 @@ public sealed partial class WorkshopPage : Page
                         if (rows == null)
                             break;
                         foreach (NailEditRow nail in rows)
-                            nails[nail.Id] = new NailDot(nail.Id, nail.X + width / 2, nail.Y + height / 2);
+                            nails[nail.Id] = new NailDot(nail.Id, nail.X + width / 2, height / 2 - nail.Y);
                     }
                 }
             });
