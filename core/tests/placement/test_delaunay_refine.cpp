@@ -283,3 +283,40 @@ TEST_CASE("contour mode: a shape with no contour gives no nails", "[delaunay][pl
     const DelaunayResult result = placement::delaunay_refine(in, prng);
     CHECK(result.nails.empty());
 }
+
+// The rectangle of corners (x0, y0) and (x1, y1) in micrometres, counter-clockwise.
+std::vector<PointUm> box_um(std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1) {
+    std::vector<PointUm> p;
+    p.push_back(PointUm{x0, y0});
+    p.push_back(PointUm{x1, y0});
+    p.push_back(PointUm{x1, y1});
+    p.push_back(PointUm{x0, y1});
+    return p;
+}
+
+// True when the point lies in the closed rectangle of corners (x0, y0) and (x1, y1), in micrometres.
+bool in_box_um(const PointUm &p, std::int64_t x0, std::int64_t y0, std::int64_t x1, std::int64_t y1) {
+    return p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1;
+}
+
+TEST_CASE("contour mode: sides that touch at a corner are not all constraints, and the count is given",
+          "[delaunay][placement][contours]") {
+    // Two shape squares of 20 mm that touch at the origin: the sides at that point cannot both be constraints, so
+    // Delaunay keeps the one it meets first and counts the others, instead of refusing the input (ADR 0036).
+    DelaunayInput in = square_input(50.0, 5000.0);
+    in.contour_domain = true;
+    in.shape_loops.push_back(box_um(-20000, -20000, 0, 0));
+    in.shape_loops.push_back(box_um(0, 0, 20000, 20000));
+    in.shape_inside = [](const PointUm &p) {
+        return in_box_um(p, -20000, -20000, 0, 0) || in_box_um(p, 0, 0, 20000, 20000);
+    };
+    placement::Prng prng(19u);
+    const DelaunayResult result = placement::delaunay_refine(in, prng);
+    CHECK(result.dropped_constraint_sides >= 1u);
+    CHECK(!result.nails.empty());
+    for (std::size_t i = 0; i < result.nails.size(); ++i) {
+        const PointUm &p = result.nails[i];
+        INFO("nail " << i << " at " << p.x << ", " << p.y);
+        CHECK((in_box_um(p, -20000, -20000, 0, 0) || in_box_um(p, 0, 0, 20000, 20000)));
+    }
+}
