@@ -193,12 +193,19 @@ void check_density(const Value &v, const std::string &path) {
     number_in(*find(v, "percent"), join(path, "percent"), 0, 100);
 }
 
+// The mesh object: method and grid_spacing_mm are required, contours (ADR 0036, optional, a boolean) may be absent: an
+// older file is read as yes on a solid shape by the placement (contours_on).
 void check_mesh(const Value &v, const std::string &path) {
-    static const char *const names[] = {"method", "grid_spacing_mm", nullptr};
+    static const char *const required_names[] = {"method", "grid_spacing_mm", nullptr};
+    static const char *const names[] = {"method", "grid_spacing_mm", "contours", nullptr};
     object_at(v, path);
-    closed_members(v, path, names);
+    for (const char *const *n = required_names; *n != nullptr; ++n)
+        required(v, *n, path);
+    unknown_members(v, path, names);
     token_in(*find(v, "method"), join(path, "method"), kMeshMethods);
     number_in(*find(v, "grid_spacing_mm"), join(path, "grid_spacing_mm"), 1, 100);
+    if (const Value *contours = find(v, "contours"))
+        boolean_at(*contours, join(path, "contours"));
 }
 
 // A string of 1 to `max` bytes (the parser has checked that it is UTF-8, so its length is in bytes).

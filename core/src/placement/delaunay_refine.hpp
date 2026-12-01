@@ -44,6 +44,14 @@ struct DelaunayInput {
     // capped at 4 s, so h^2 = min(s^2 / rho, 16 s^2)). Called on the centroid of each triangle that Triangle
     // examines. Must return a finite value of at least s^2 on the initial points (checked).
     std::function<double(double x_um, double y_um)> target_squared_um2;
+    // Contour mode (ADR 0036): when contour_domain is set, the nails lie in the solid shape. shape_loops are the closed
+    // outlines of the shape, in micrometres, in the frame of this input (the outer contours and the holes, in any order),
+    // and shape_inside tells whether a point lies in the shape (required then). The sides of the loops that lie in the
+    // layout and keep their distance from the layout and from each other are constraint segments of the triangulation;
+    // the others are not constraints, and the nails stay in the shape all the same (delaunay_refine.cpp).
+    bool contour_domain = false;
+    std::vector<std::vector<PointUm> > shape_loops;
+    std::function<bool(const PointUm &)> shape_inside;
 };
 
 // The result of the refinement. nails are the vertices kept, in the order Triangle gives them (the same
