@@ -4,3 +4,6 @@
 *.jpg
 # Pictures are generated too (WebP).
 *.webp
+# The composition of the placement tests is committed: tests/placement/composition/heart.loomora (same file).
+!composition/
+!composition/heart.loomora
