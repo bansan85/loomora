@@ -1,0 +1,55 @@
+{
+  "name": "nails-density-default",
+  "description": "The density method of the Compute nails page defaults to Voronoi halftoning: a project that holds no compute_nails object (refgen/basic) shows, once the density placement is chosen, the method Voronoi halftoning and the percent 50 of the page defaults (ComputeNailsParams.Default, Session/JobsEntry.cs; SelectedIndex of DensityMethodBox, Prototype/Pages/ComputeNailsPage.xaml).",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed), as in nails-density-5000: the composition Test is in this fixture, and the fixture holds no compute_nails object, so the page shows its defaults",
+    "the density method and the density percent are not set: the scenario only reads the defaults that the page shows"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "pick": "refgen/basic.loomora"
+    },
+    {
+      "invoke": "project.open-project-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "project.title-box",
+      "value": "Living room",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-compute-nails"
+    },
+    {
+      "set": "computenails.composition-combo",
+      "value": "Test"
+    },
+    {
+      "expect": "computenails.composition-combo",
+      "value": "Test"
+    },
+    {
+      "set": "nails.placement-density-radio",
+      "value": true
+    },
+    {
+      "expect": "nails.placement-density-radio",
+      "value": true
+    },
+    {
+      "expect": "nails.density-method-combo",
+      "value": "Voronoi halftoning"
+    },
+    {
+      "expect": "nails.density-number",
+      "value": 50
+    }
+  ]
+}
