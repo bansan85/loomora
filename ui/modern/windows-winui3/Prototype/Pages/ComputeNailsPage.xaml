@@ -175,6 +175,11 @@
                            AutomationProperties.Name="Grid spacing (mm)"
                            AutomationProperties.HelpText="Distance between two nodes of the mesh, in mm."
                            AutomationProperties.AutomationId="nails.grid-spacing-number" />
+                <CheckBox x:Name="MeshContoursCheck" Content="Take the contours into account" IsChecked="True"
+                          Checked="Contours_Changed" Unchecked="Contours_Changed"
+                          AutomationProperties.Name="Take the contours into account"
+                          AutomationProperties.HelpText="The nails follow the contours of the solid shape in the picture, inside the layout. Unchecked: the nails are spread over the layout alone."
+                          AutomationProperties.AutomationId="nails.mesh-contours-check" />
             </StackPanel>
 
             <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
