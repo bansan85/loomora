@@ -8,17 +8,19 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
-// One row of the list of spools: a spool of the project (SpoolItems) and what the list shows of it.
+// One row of the list of spools: a spool of the project (SpoolItems) and what the list shows of it. `blocked` is why the
+// menu of the row cannot open (a light project), or null.
 internal sealed class SpoolItem
 {
-    public SpoolItem(SpoolRecord record)
+    public SpoolItem(SpoolRecord record, string? blocked = null)
     {
         Record = record;
+        Blocked = blocked;
     }
 
     public SpoolRecord Record { get; }
@@ -26,6 +28,17 @@ internal sealed class SpoolItem
     public uint Id => Record.Id;
 
     public string Name => Record.Name;
+
+    private string? Blocked { get; }
+
+    public bool CanEdit => Blocked == null;
+
+    public string ActionsName => "Edit or delete " + Name;
+
+    public string ActionsHelp => Blocked ?? "Edits or deletes this spool.";
+
+    // The "..." button of the row: the identifier of the spool is in its id.
+    public string ActionsId => "spools.spool" + Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
 
     // The accessible name of the row (the name the list items peer reports): the text name of the colour.
     public override string ToString() => Record.Name;
@@ -61,7 +74,8 @@ internal sealed class SpoolItem
 
 // The Spools page on the open project: the list is the spools of the project (read from the session), every
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
-// results depend on, through its dependents confirmation. The palettes add named colours to the list; the
+// results depend on, through its dependents confirmation. The Edit and Delete items of the "…" menu of a row are the
+// only way to edit or delete a spool (a click on the row does nothing). The palettes add named colours to the list; the
 // weaving strategy is saved in compute.json (Session/JobsEntry.cs).
 public sealed partial class SpoolsPage : Page
 {
@@ -70,9 +84,9 @@ public sealed partial class SpoolsPage : Page
     private const double DefaultDiameter = 0.3;
     private const double DefaultLength = 120;
 
-    private const string RemoveHelp = "Removes the selected spool.";
-    private const string MoveUpHelp = "Moves the selected spool up in the list.";
-    private const string MoveDownHelp = "Moves the selected spool down in the list.";
+    // The ids of the row menu, created in code (tests/ui/automation-ids.md, Spools).
+    private const string EditMenuId = "spools.edit-menu-item";
+    private const string DeleteMenuId = "spools.delete-menu-item";
     private const string ColourHelp = "Opens the colour picker. The spool takes the colour you confirm.";
     private const string LengthHelp = "The weaving stops when this length is used up.";
     private const string InterleavedHelp = "Interleaved needs at least two spools. With one spool, the weaving is sequential.";
@@ -82,6 +96,7 @@ public sealed partial class SpoolsPage : Page
     // The spools of the project, in display order.
     private readonly ObservableCollection<SpoolItem> _items = new ObservableCollection<SpoolItem>();
     private string _itemsKey = string.Empty;
+    private string? _itemsReadOnly;
 
     // The spool being edited (its identifier), or null for a new one.
     private uint? _editingId;
@@ -98,9 +113,6 @@ public sealed partial class SpoolsPage : Page
     private bool _syncing = true;
     private bool _working;
 
-    // True while the page rebuilds the list from the project: the selection it restores opens no editor.
-    private bool _rebuilding;
-
     public SpoolsPage()
     {
         InitializeComponent();
@@ -114,33 +126,34 @@ public sealed partial class SpoolsPage : Page
 
     private void ProjectState_Changed(object? sender, EventArgs e) => RefreshAll();
 
-    private void SpoolList_ItemClick(object sender, ItemClickEventArgs e)
+    // ---- the row menu ----
+
+    private void SpoolActions_Click(object sender, RoutedEventArgs e)
     {
-        if (e.ClickedItem is SpoolItem spool)
-            OpenEditor(spool);
+        if (sender is FrameworkElement { DataContext: SpoolItem spool } anchor)
+            ShowMenu(anchor, spool);
     }
 
-    // A row selected through assistive technology (UI Automation Select, as the test scenarios do) opens its
-    // editor like a click does. A selection made inside the list (arrow keys) opens none: Enter or a click does.
-    private void SpoolList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // Opens the menu of a row: Edit… and Delete. Nothing is shown while the row's button is disabled (a light project) or
+    // while another operation runs.
+    private void ShowMenu(FrameworkElement anchor, SpoolItem spool)
     {
-        UpdateButtons();
-        if (!_rebuilding && e.AddedItems.Count == 1 && e.AddedItems[0] is SpoolItem spool && !ListHasFocus())
-            OpenEditor(spool);
-    }
+        if (!spool.CanEdit || _working)
+            return;
+        var edit = new MenuFlyoutItem { Text = "Edit…" };
+        AutomationProperties.SetAutomationId(edit, EditMenuId);
+        AutomationProperties.SetName(edit, "Edit");
+        edit.Click += (sender, args) => OpenEditor(spool);
+        var delete = new MenuFlyoutItem { Text = "Delete" };
+        AutomationProperties.SetAutomationId(delete, DeleteMenuId);
+        AutomationProperties.SetName(delete, "Delete");
+        delete.Click += async (sender, args) => await DeleteSpoolAsync(spool);
 
-    private bool ListHasFocus()
-    {
-        if (XamlRoot == null)
-            return false;
-        DependencyObject? node = FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
-        while (node != null)
-        {
-            if (ReferenceEquals(node, SpoolList))
-                return true;
-            node = VisualTreeHelper.GetParent(node);
-        }
-        return false;
+        // Below the button, its right edge aligned with it: the default placement opens the menu above the button.
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Items.Add(edit);
+        flyout.Items.Add(delete);
+        flyout.ShowAt(anchor);
     }
 
     private void AddSpool_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
@@ -154,23 +167,14 @@ public sealed partial class SpoolsPage : Page
     {
         IReadOnlyList<SpoolRecord> records = SpoolItems.Read(Session);
         string key = string.Join("\n", records.Select(record => record.Raw.ToJsonString()));
-        if (key != _itemsKey)
+        string? readOnly = ReadOnly.Reason(Session);
+        if (key != _itemsKey || readOnly != _itemsReadOnly)
         {
             _itemsKey = key;
-            uint? selected = (SpoolList.SelectedItem as SpoolItem)?.Id;
-            _rebuilding = true;
-            try
-            {
-                _items.Clear();
-                foreach (SpoolRecord record in records)
-                    _items.Add(new SpoolItem(record));
-                if (selected.HasValue)
-                    SpoolList.SelectedItem = _items.FirstOrDefault(item => item.Id == selected.Value);
-            }
-            finally
-            {
-                _rebuilding = false;
-            }
+            _itemsReadOnly = readOnly;
+            _items.Clear();
+            foreach (SpoolRecord record in records)
+                _items.Add(new SpoolItem(record, readOnly));
         }
         if (_editingId.HasValue && _items.All(item => item.Id != _editingId.Value))
             ShowList(); // the spool is gone (another project was opened or it was removed)
@@ -181,17 +185,12 @@ public sealed partial class SpoolsPage : Page
         UpdateWeaving();
     }
 
-    // The buttons of the list: disabled with the reason for a light project, by the selection and by the limit of 12.
+    // The Add spool button: disabled with the reason for a light project and by the limit of 12.
     private void UpdateButtons()
     {
-        SpoolItem? selected = SpoolList.SelectedItem as SpoolItem;
-        int index = selected == null ? -1 : _items.IndexOf(selected);
         bool full = _items.Count >= PaletteMapper.MaxColours;
         string addHelp = full ? PaletteMapper.CapacityProblem(_items.Count, 1) ?? string.Empty : string.Empty;
         ReadOnly.Apply(AddSpoolButton, Session, addHelp, !full);
-        ReadOnly.Apply(RemoveSpoolButton, Session, RemoveHelp, selected != null);
-        ReadOnly.Apply(MoveUpButton, Session, MoveUpHelp, index > 0);
-        ReadOnly.Apply(MoveDownButton, Session, MoveDownHelp, index >= 0 && index < _items.Count - 1);
     }
 
     // The controls of the editor of one spool: disabled with the reason for a light project.
@@ -289,13 +288,6 @@ public sealed partial class SpoolsPage : Page
         EditorPanel.Visibility = Visibility.Collapsed;
     }
 
-    // The list after a save: no row stays selected, so that choosing the same row again opens its editor.
-    private void ShowSavedList()
-    {
-        SpoolList.SelectedItem = null;
-        ShowList();
-    }
-
     private void ShowEditor()
     {
         EditorBar.Visibility = Visibility.Visible;
@@ -387,7 +379,7 @@ public sealed partial class SpoolsPage : Page
         double length = double.IsNaN(LengthBox.Value) ? DefaultLength : LengthBox.Value;
         SessionResult result = await AddAsync(name, _hex, diameter, length);
         if (result.Succeeded)
-            ShowSavedList();
+            ShowList();
         else
             Failed("Add the spool", result, "Change the spool, then add it again.");
     }
@@ -409,7 +401,7 @@ public sealed partial class SpoolsPage : Page
             : null;
         if (name == item.Name && colour == null && diameter == null && length == null)
         {
-            ShowSavedList(); // nothing changed: nothing to write, the project stays as it is
+            ShowList(); // nothing changed: nothing to write, the project stays as it is
             return;
         }
 
@@ -418,7 +410,7 @@ public sealed partial class SpoolsPage : Page
             (editor, confirm) => Native.EditorReplaceItem(editor, Native.KindSpool, id, json, confirm),
             Native.KindSpool, id, DependentsChange.Change, "Changing the spool \"" + item.Name + "\"");
         if (result.Succeeded)
-            ShowSavedList();
+            ShowList();
         else
             Failed("Save the spool", result, "Change the spool, then save it again.");
     }
@@ -439,10 +431,10 @@ public sealed partial class SpoolsPage : Page
         return await Session.EditAsync(editor => Native.EditorAddSpool(editor, json, out _));
     }
 
-    // Removes the spool selected in the list, after the confirmation of the results that use it.
-    private async void RemoveSpool_Click(object sender, RoutedEventArgs e)
+    // Deletes a spool, after the confirmation of the results that use it.
+    private async Task DeleteSpoolAsync(SpoolItem spool)
     {
-        if (_working || SpoolList.SelectedItem is not SpoolItem spool)
+        if (_working)
             return;
         _working = true;
         try
@@ -453,35 +445,6 @@ public sealed partial class SpoolsPage : Page
                 Native.KindSpool, id, DependentsChange.Remove, "Removing the spool \"" + spool.Name + "\"");
             if (!result.Succeeded)
                 Failed("Remove the spool", result, "Remove the spool again when the project is ready.");
-        }
-        finally
-        {
-            _working = false;
-        }
-    }
-
-    private async void MoveUp_Click(object sender, RoutedEventArgs e) => await MoveAsync(-1);
-
-    private async void MoveDown_Click(object sender, RoutedEventArgs e) => await MoveAsync(1);
-
-    // Moves the selected spool one place: the new order is set in the project (loomora_editor_set_order).
-    private async Task MoveAsync(int step)
-    {
-        if (_working || SpoolList.SelectedItem is not SpoolItem spool)
-            return;
-        int source = _items.IndexOf(spool);
-        int target = source + step;
-        if (source < 0 || target < 0 || target >= _items.Count)
-            return;
-        List<uint> order = _items.Select(item => item.Id).ToList();
-        (order[source], order[target]) = (order[target], order[source]);
-
-        _working = true;
-        try
-        {
-            SessionResult result = await Session.EditAsync(editor => SpoolItems.SetOrder(editor, order));
-            if (!result.Succeeded)
-                Failed("Move the spool", result, "Move the spool again when the project is ready.");
         }
         finally
         {
