@@ -102,12 +102,12 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import i
 | Button "Import image" | `images.import-image-button` | Button | Import image |
 | ListView `ImageList` | `images.image-list` | List | Images of the project |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
-| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the edit dialog of the image; a click on the row does the same) |
+| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the edit dialog of the image; it is the only way: a click on the row does nothing) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The edit dialog (`ImagesPage.Edit.cs`, a ContentDialog opened by the Edit item of the row menu or by a click on the row):
+The edit dialog (`ImagesPage.Edit.cs`, a ContentDialog opened by the Edit item of the row menu):
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -139,16 +139,14 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
-| TextBlock `EditorTitle` | `supports.editor-title-text` | Text | text shown |
-| Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged |
-| Polygon `SupportOutline` | `supports.support-outline` | Image | Support outline, solid line |
+| SupportStage `SupportPreview` (canvas) | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged (the support and its zones on millimetre rulers, as the Composition tab draws them; a wide page puts it beside the options, a narrow one above them) |
+| Polygon (in the stage) | `supports.support-outline` | Image | Support outline, solid line |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for a free silhouette: it is imported from an SVG file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project |
-| Button "Add support" | `supports.add-support-button` | Button | Add support |
+| DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support (opens the kind menu below) |
+| MenuFlyoutItem "2D" | `supports.2d-menu-item` | MenuItem | 2D (opens the editor of a new support) |
+| MenuFlyoutItem "3D" | `supports.3d-menu-item` | MenuItem | 3D (disabled with the reason of `support.3d` as help text; 3D supports are planned) |
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name |
-| RadioButtons `KindRadios` | `supports.kind-group` | Group | Support kind |
-| RadioButton "2D, flat" | `supports.2d-flat-radio` | RadioButton | 2D, flat |
-| RadioButton "3D, planned" | `supports.3d-planned-radio` | RadioButton | 3D, planned |
 | InfoBar `PlannedBar` | `supports.planned-notice` | Group | Planned notice |
 | InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
 | InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |
