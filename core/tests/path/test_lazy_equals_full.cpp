@@ -16,10 +16,18 @@
 #include <random>
 #include <vector>
 
+#include "path/canvas.hpp"
+#include "path/fixed_math.hpp"
 #include "path/greedy.hpp"
 
 namespace {
 
+using loomora::path::exp_neg_q32;
+using loomora::path::layer_coefficient_q32;
+using loomora::path::layer_transparency;
+using loomora::path::layer_transparency_q32;
+using loomora::path::luma_layers_q8;
+using loomora::path::max_layers_q8;
 using loomora::path::AdmissibilityInput;
 using loomora::path::AdmissibilityTable;
 using loomora::path::GreedyInput;
@@ -44,6 +52,7 @@ const std::uint32_t kSeed = 20261125u;
 const std::size_t kInstances = 200;
 const std::int64_t kPixelUm = 200;  // even: every pixel centre is a whole micrometre
 const std::int64_t kOne = 65536;    // Q16 1.0
+const std::int64_t kLayer = 256;    // one string layer, Q8 units
 const std::int64_t kNoBudget = 1000000000;
 const double kTwoPi = 6.283185307179586;
 
@@ -231,14 +240,14 @@ bool too_close(const std::vector<NailGeometry> &nails, const NailGeometry &candi
 }
 
 // A random small instance: a canvas of 30 to 50 pixels a side (200 um pixels), a rectangle or an octagon outline,
-// at most one exclusion, three to six nails, a random target darkness, transparency, start nail, line limit,
-// string budget (sometimes none) and error threshold.
+// at most one exclusion, three to six nails, a random target (layer counts of random lumas), transparency, start nail,
+// line limit, string budget (sometimes none) and error threshold.
 struct Instance {
     AdmissibilityInput layout;
     std::int64_t width;
     std::int64_t height;
-    std::vector<std::int64_t> darkness;  // Q16, row by row
-    std::int64_t transparency;           // Q16
+    std::vector<std::int64_t> target;  // string layers of each pixel, Q8 (1 layer = 256), row by row
+    double transparency;               // a of one layer, at most 0.999 (layer_transparency)
     std::size_t start;
     std::size_t max_lines;
     std::int64_t max_length;             // micrometres
@@ -273,9 +282,13 @@ Instance random_instance(std::mt19937 &rng) {
     }
     s.layout.string_diameter = draw(rng, 300, 600);
     s.layout.min_step = draw(rng, 400, 1500);
-    s.darkness.resize(static_cast<std::size_t>(s.width * s.height));
-    for (std::size_t p = 0; p < s.darkness.size(); ++p) s.darkness[p] = draw(rng, 0, kOne);
-    s.transparency = draw(rng, 8192, kOne);
+    s.transparency = layer_transparency(static_cast<double>(draw(rng, 8192, kOne)) / static_cast<double>(kOne));
+    // The target of a pixel is the layer count of a random luma (luma_layers_q8), so it can reach the saturation.
+    const std::vector<std::int64_t> layers = luma_layers_q8(s.transparency, false);
+    s.target.resize(static_cast<std::size_t>(s.width * s.height));
+    for (std::size_t p = 0; p < s.target.size(); ++p) {
+        s.target[p] = layers[static_cast<std::size_t>(draw(rng, 0, 255))];
+    }
     s.start = static_cast<std::size_t>(draw(rng, 0, count - 1));
     s.max_lines = static_cast<std::size_t>(draw(rng, 1, 60));
     s.max_length = draw(rng, 0, 1) == 0 ? kNoBudget : draw(rng, 2000, 30000);
@@ -298,11 +311,14 @@ struct Transition {
 struct Setup {
     std::size_t nails;
     std::vector<char> mask;
-    std::vector<std::int64_t> residual;  // initial residual, Q16
+    std::vector<std::int64_t> residual;  // initial residual: the target layers, Q8
     std::vector<double> radius;          // R + e/2, micrometres
     std::vector<V2> centre;
     std::vector<Transition> transitions;
     std::int64_t e;
+    std::uint64_t coefficient;  // c = -ln(1 - a) in Q32 (layer_coefficient_q32)
+    std::int64_t most;          // saturation of a layer count, Q8 (max_layers_q8)
+    std::uint64_t threshold;    // the error threshold in Q32 percent
 };
 
 std::size_t tindex(std::size_t n, std::size_t i, int ri, std::size_t j, int rj) {
@@ -352,6 +368,10 @@ Setup prepare(const Instance &s, const AdmissibilityTable &table) {
     Setup st;
     st.nails = s.layout.nails.size();
     st.e = s.layout.string_diameter;
+    st.coefficient = layer_coefficient_q32(layer_transparency_q32(s.transparency));
+    st.most = max_layers_q8(s.transparency);
+    // Rounded half up, as percent_to_q32 of greedy.cpp does (the thresholds here are positive and small).
+    st.threshold = static_cast<std::uint64_t>(s.threshold * 4294967296.0 + 0.5);
     st.mask.assign(static_cast<std::size_t>(s.width * s.height), 0);
     for (std::int64_t iy = 0; iy < s.height; ++iy) {
         for (std::int64_t ix = 0; ix < s.width; ++ix) {
@@ -363,7 +383,7 @@ Setup prepare(const Instance &s, const AdmissibilityTable &table) {
             st.mask[static_cast<std::size_t>(iy * s.width + ix)] = inside ? 1 : 0;
         }
     }
-    st.residual = s.darkness;
+    st.residual = s.target;
     const double half_e = static_cast<double>(st.e) / 2.0;
     for (std::size_t i = 0; i < st.nails; ++i) {
         st.centre.push_back(to_v2(s.layout.nails[i].centre));
@@ -384,20 +404,45 @@ Setup prepare(const Instance &s, const AdmissibilityTable &table) {
     return st;
 }
 
-std::int64_t energy(const std::vector<std::int64_t> &residual, const std::vector<char> &mask) {
-    std::int64_t sum = 0;
-    for (std::size_t p = 0; p < residual.size(); ++p) {
-        if (mask[p]) sum += residual[p] * residual[p];
-    }
-    return sum;
+// ---- the transmittance error in Q32 (greedy.hpp), in the integers of the layer model (no pow, no double) ----
+
+// T = exp(-c k / 256) in Q32 for k units (Q8). The argument is rounded half up, as Search::transmittance does in
+// greedy.cpp.
+std::uint64_t transmittance_q32(std::uint64_t c, std::int64_t units) {
+    return exp_neg_q32((c * static_cast<std::uint64_t>(units) + 128) / 256);
 }
 
-// The gain of a segment with coverage alpha on every pixel: sum of alpha (2 r - alpha) over the masked pixels,
-// that is the decrease of E (research D1).
-std::int64_t gain_of(const Transition &t, const std::vector<std::int64_t> &residual, std::int64_t alpha) {
+// |T_target - T_reached| of one pixel in Q32. The target and the placed count (the target minus the residual) are
+// clamped to [0, most], as Search::gap does in greedy.cpp.
+std::uint64_t gap_q32(const Setup &st, std::int64_t target, std::int64_t residual) {
+    const std::int64_t goal = std::min(st.most, std::max<std::int64_t>(0, target));
+    const std::int64_t placed = std::min(st.most, std::max<std::int64_t>(0, goal - residual));
+    const std::uint64_t t_goal = transmittance_q32(st.coefficient, goal);
+    const std::uint64_t t_placed = transmittance_q32(st.coefficient, placed);
+    return t_goal > t_placed ? t_goal - t_placed : t_placed - t_goal;
+}
+
+// 100 times the mean over the mask of the gaps, in Q32 percent, rounded half up to the nearest unit: the value of
+// percent_q32 in greedy.cpp (in an anonymous namespace, so the same rounding is written here). Zero with no masked
+// pixel.
+std::uint64_t error_q32(const Setup &st, const Instance &s, const std::vector<std::int64_t> &residual) {
+    std::uint64_t sum = 0;
+    std::uint64_t count = 0;
+    for (std::size_t p = 0; p < residual.size(); ++p) {
+        if (!st.mask[p]) continue;
+        sum += gap_q32(st, s.target[p], residual[p]);
+        ++count;
+    }
+    if (count == 0) return 0;
+    return (200 * sum + count) / (2 * count);  // floor(100 sum / count + 1/2)
+}
+
+// The gain of a segment, one layer on every masked pixel it covers: sum of kLayer (2 r - kLayer), that is the decrease
+// of the sum of squared residuals (research D1).
+std::int64_t gain_of(const Transition &t, const std::vector<std::int64_t> &residual) {
     std::int64_t sum = 0;
-    for (std::size_t k = 0; k < t.pixels.size(); ++k) sum += 2 * residual[t.pixels[k]] - alpha;
-    return alpha * sum;
+    for (std::size_t k = 0; k < t.pixels.size(); ++k) sum += 2 * residual[t.pixels[k]] - kLayer;
+    return kLayer * sum;
 }
 
 // Arc around the nail from the arrival point to the departure point, in the winding direction, on the effective
@@ -410,6 +455,7 @@ double arc_cost(const Setup &st, std::size_t nail, int winding, bool arrived, V2
     double sweep = winding == 0 ? from - to : to - from;  // clockwise: the angle decreases
     sweep = std::fmod(sweep, kTwoPi);
     if (sweep < 0.0) sweep += kTwoPi;
+    if (sweep > kTwoPi - 1e-9) sweep = 0.0;  // a zero arc, as Search::step_length does in greedy.cpp
     return st.radius[nail] * sweep;
 }
 
@@ -433,22 +479,34 @@ struct Reference {
 Reference full_scan(const Setup &st, const Instance &s) {
     Reference ref;
     std::vector<std::int64_t> residual = st.residual;
-    std::int64_t energy_now = energy(residual, st.mask);
-    const std::int64_t energy_start = energy_now;
+    const bool masked = std::find(st.mask.begin(), st.mask.end(), static_cast<char>(1)) != st.mask.end();
     std::size_t cur = s.start;
     int cw = 0;
     bool arrived = false;
     V2 arrival = {0.0, 0.0};
     ref.steps.push_back(make_step(kStepStart, cur, cw));
-    double length = 0.0;
+    std::int64_t length = 0;  // micrometres, whole: the sum of the rounded steps (Search::run)
     ref.lines = 0;
     for (;;) {
+        // The checks before each line, in the order of the run: line limit, error threshold, length.
+        if (ref.lines >= s.max_lines) {
+            ref.stop = kStopLineLimit;
+            return ref;
+        }
+        if (masked && error_q32(st, s, residual) < st.threshold) {
+            ref.stop = kStopErrorThreshold;
+            return ref;
+        }
+        if (length >= s.max_length) {
+            ref.stop = kStopLengthLimit;
+            return ref;
+        }
         bool found = false;
         bool any_gain = false;
         std::size_t best_j = 0;
         int best_r = 0;
         std::int64_t best_gain = 0;
-        double best_cost = 0.0;
+        std::int64_t best_step = 0;
         const Transition *best = nullptr;
         for (std::size_t j = 0; j < st.nails; ++j) {
             if (j == cur) continue;
@@ -456,17 +514,19 @@ Reference full_scan(const Setup &st, const Instance &s) {
                 const Transition &t = st.transitions[tindex(st.nails, cur, cw, j, r)];
                 if (!t.admissible) continue;
                 REQUIRE(t.tangent);
-                const std::int64_t gain = gain_of(t, residual, s.transparency);
+                const std::int64_t gain = gain_of(t, residual);
                 if (gain <= 0) continue;
                 any_gain = true;
-                const double cost = norm(t.reach - t.leave) + arc_cost(st, cur, cw, arrived, arrival, t.leave);
-                if (length + cost > static_cast<double>(s.max_length)) continue;
+                // The step is the arc plus the tangent, rounded to whole micrometres (Search::step_length).
+                const double tangent_um = norm(t.reach - t.leave);
+                const std::int64_t step = round_um(arc_cost(st, cur, cw, arrived, arrival, t.leave) + tangent_um);
+                if (length + step > s.max_length) continue;
                 if (!found || gain > best_gain) {
                     found = true;
                     best_gain = gain;
                     best_j = j;
                     best_r = r;
-                    best_cost = cost;
+                    best_step = step;
                     best = &t;
                 }
             }
@@ -475,29 +535,14 @@ Reference full_scan(const Setup &st, const Instance &s) {
             ref.stop = any_gain ? kStopLengthLimit : kStopNoImprovement;
             return ref;
         }
-        for (std::size_t k = 0; k < best->pixels.size(); ++k) residual[best->pixels[k]] -= s.transparency;
-        energy_now -= best_gain;
-        length += best_cost;
+        for (std::size_t k = 0; k < best->pixels.size(); ++k) residual[best->pixels[k]] -= kLayer;
+        length += best_step;
         ++ref.lines;
         ref.steps.push_back(make_step(kStepSegment, best_j, best_r));
         cur = best_j;
         cw = best_r;
         arrived = true;
         arrival = best->reach;
-        REQUIRE(energy_now == energy(residual, st.mask));
-        if (ref.lines >= s.max_lines) {
-            ref.stop = kStopLineLimit;
-            return ref;
-        }
-        if (length >= static_cast<double>(s.max_length)) {
-            ref.stop = kStopLengthLimit;
-            return ref;
-        }
-        if (energy_start > 0 &&
-            100.0 * std::sqrt(static_cast<double>(energy_now) / static_cast<double>(energy_start)) < s.threshold) {
-            ref.stop = kStopErrorThreshold;
-            return ref;
-        }
     }
 }
 
@@ -521,7 +566,7 @@ TEST_CASE("greedy: the lazy selection gives the steps and the stop reason of the
         input.canvas.pixel_um = kPixelUm;
         input.canvas.origin_x = 0;
         input.canvas.origin_y = 0;
-        input.canvas.residual = s.darkness;
+        input.canvas.residual = s.target;
         input.canvas.mask.resize(st.mask.size());
         for (std::size_t p = 0; p < st.mask.size(); ++p) input.canvas.mask[p] = st.mask[p] ? 1 : 0;
         input.admissibility = &table;

@@ -880,3 +880,53 @@ TEST_CASE("result_json: the composition snapshot is unchanged after a later comp
     loomora_project_close(first);
     loomora_editor_close(editor);
 }
+
+TEST_CASE("path job: the string diameter is the spool's, whatever the request says", "[path]") {
+    // The reference spool is 0.2 mm: a request that names 0.5 mm is still range-checked, but the computation and the
+    // settings take the diameter of the spool (research D15).
+    fstest::ScratchDir dir("path-api-diameter");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    std::string request = request_json(ids, 10);
+    const std::string from = "\"string_diameter_mm\":0.2";
+    request.replace(request.find(from), from.size(), "\"string_diameter_mm\":0.5");
+    const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
+    loomora_path_job *job = nullptr;
+    REQUIRE(loomora_path_job_create(project, request.c_str(), &target[0], kTargetSide, kTargetSide, kAvailableBytes,
+                                    &job) == 0);
+    run_to_end(job);
+
+    rapidjson::Document doc;
+    doc.Parse(settings_text(job).c_str());
+    REQUIRE_FALSE(doc.HasParseError());
+    CHECK(std::fabs(doc["string_diameter_mm"].GetDouble() - 0.2) < 1e-9);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("path job: without a request transparency, the spool's opacity is used", "[path]") {
+    // The reference spool has opacity 0.6. A request that omits transparency takes it (research D15); the request's
+    // own value wins when it is present (the settings test above).
+    fstest::ScratchDir dir("path-api-opacity");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    std::string request = request_json(ids, 10);
+    const std::string from = "\"transparency\":0.6,";
+    request.replace(request.find(from), from.size(), "");
+    const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
+    loomora_path_job *job = nullptr;
+    REQUIRE(loomora_path_job_create(project, request.c_str(), &target[0], kTargetSide, kTargetSide, kAvailableBytes,
+                                    &job) == 0);
+    run_to_end(job);
+
+    rapidjson::Document doc;
+    doc.Parse(settings_text(job).c_str());
+    REQUIRE_FALSE(doc.HasParseError());
+    CHECK(std::fabs(doc["transparency"].GetDouble() - 0.6) < 1e-9);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}

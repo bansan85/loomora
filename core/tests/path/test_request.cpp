@@ -183,10 +183,14 @@ TEST_CASE("path request: error_threshold_pct is from 0 to 100", "[path]") {
     accepted(request("\"error_threshold_pct\":100"));
 }
 
-TEST_CASE("path request: transparency is above 0 and at most 1", "[path]") {
-    // data-model.md, request table, field transparency: Default "spool opacity", Rule "greater than 0 and at most 1".
+TEST_CASE("path request: transparency is from 0.001 to 1", "[path]") {
+    // ADR 0039: the transparency of a string layer is from 0.001 to 1 (the layer model needs the lower bound). The
+    // default, the spool opacity, is not range-checked. The refusal states the range.
     refused(request("\"transparency\":0"), "transparency");
+    refused(request("\"transparency\":0.0005"), "transparency");
     refused(request("\"transparency\":1.5"), "transparency");
+    CHECK(refused(request("\"transparency\":0.0005"), "transparency").find("from 0.001 to 1") != std::string::npos);
+    accepted(request("\"transparency\":0.001"));
     accepted(request("\"transparency\":1"));
     accepted(request("\"transparency\":0.25"));
 }

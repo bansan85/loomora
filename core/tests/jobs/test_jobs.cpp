@@ -488,16 +488,46 @@ TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
                                    "\"start_nail\":null,",
                                    "\"line_count\":3000,",
                                    "\"transparency\":0.2,",
-                                   "\"string_diameter_mm\":0.5,",
-                                   "\"contrast\":0,",
                                    "\"resolution\":\"standard\",",
                                    "\"engine\":\"auto\","};
     const char *const names[] = {"mode",       "algorithm",          "fill_pattern", "max_length_m",
                                  "error_threshold_pct", "start_nail", "line_count",   "transparency",
-                                 "string_diameter_mm",  "contrast",   "resolution",   "engine"};
-    for (int i = 0; i < 12; ++i)
+                                 "resolution",   "engine"};
+    for (int i = 0; i < 10; ++i)
         d.refuse(d.with(members[i], ""), std::string("compute_path.") + names[i]);
     d.refuse(d.with(",\"strategy\":\"sequential\"", ""), "compute_path.strategy");
+}
+
+TEST_CASE("jobs_validate: compute_path string_diameter_mm is optional, and checked when present", "[jobs]") {
+    // The string is the diameter of the spool of the job (research D15): a file without the member is accepted, and a
+    // file that still holds it keeps the range of more than 0 up to 100 mm.
+    Doc d;
+    d.accept(d.with("\"string_diameter_mm\":0.5,", ""));
+    d.refuse(d.with("\"string_diameter_mm\":0.5", "\"string_diameter_mm\":0"), "compute_path.string_diameter_mm");
+    d.refuse(d.with("\"string_diameter_mm\":0.5", "\"string_diameter_mm\":100.5"), "compute_path.string_diameter_mm");
+}
+
+TEST_CASE("jobs_validate: compute_path contrast is optional, and checked when present", "[jobs]") {
+    // The Compute path page no longer writes the contrast, and the computation does not use it (ADR 0039): a file
+    // without the member is accepted, and a file that still holds it keeps the range from -100 to 100.
+    Doc d;
+    d.accept(d.with("\"contrast\":0,", ""));
+    d.accept(d.with("\"contrast\":0", "\"contrast\":-100"));
+    d.accept(d.with("\"contrast\":0", "\"contrast\":100"));
+    d.refuse(d.with("\"contrast\":0", "\"contrast\":-100.5"), "compute_path.contrast");
+    d.refuse(d.with("\"contrast\":0", "\"contrast\":100.5"), "compute_path.contrast");
+}
+
+TEST_CASE("jobs_validate: compute_path transparency is from 0.001 to 1", "[jobs]") {
+    // The layer model needs a transparency of at least 0.001 (ADR 0039): the range is closed at both ends, and the
+    // refusal states it.
+    Doc d;
+    d.accept(d.with("\"transparency\":0.2", "\"transparency\":0.001"));
+    d.accept(d.with("\"transparency\":0.2", "\"transparency\":1"));
+    d.refuse(d.with("\"transparency\":0.2", "\"transparency\":0.0005"), "compute_path.transparency");
+    d.refuse(d.with("\"transparency\":0.2", "\"transparency\":1.5"), "compute_path.transparency");
+    const Validated v = validate(d.e, d.with("\"transparency\":0.2", "\"transparency\":0.0005"));
+    CHECK(v.mentions("from 0.001 to 1"));
 }
 
 TEST_CASE("jobs_validate: network.mode accepts only local", "[jobs]") {

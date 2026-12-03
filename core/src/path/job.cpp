@@ -68,7 +68,8 @@ struct Adjustments {
     double blur;
     std::int32_t threshold;
     std::uint32_t flags;
-    Adjustments() : brightness(0.0), contrast(0.0), gamma(1.0), blur(0.0), threshold(0), flags(0) {}
+    bool solid; // the picture type is solid_shapes (the layer model, canvas.hpp); a photograph otherwise
+    Adjustments() : brightness(0.0), contrast(0.0), gamma(1.0), blur(0.0), threshold(0), flags(0), solid(false) {}
 };
 
 const json::Value *member(const json::Value &object, const char *name) {
@@ -112,6 +113,10 @@ Adjustments adjustments_of(const json::Value *adj) {
         a.flags |= LOOMORA_IMAGE_ADJ_GRAYSCALE;
     if (flag_of(*adj, "invert"))
         a.flags |= LOOMORA_IMAGE_ADJ_INVERT;
+    // The picture type of the adjustments (the Compute path takes it from the composition's picture). Only a solid
+    // shape takes the solid rule; an absent type or a photograph takes the photograph rule.
+    const json::Value *type = member(*adj, "type");
+    a.solid = type != nullptr && type->IsString() && std::strcmp(type->GetString(), "solid_shapes") == 0;
     return a;
 }
 
@@ -161,10 +166,11 @@ Polygon polygon_um(const format::model::Shape &shape) {
 
 // The target after the adjustments of compute.json (image_ops, research D2), cut to the window of the frame's
 // proportions (frame_window, so that the picture is not stretched), as luma with the rows turned upside down,
-// box-resampled to nx by ny pixels, then converted to the Q16 darkness with the page contrast.
-std::vector<std::int64_t> darkness_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
-                                             const PictureWindow &win, const Adjustments &adj, std::uint32_t nx,
-                                             std::uint32_t ny, Support support, std::int32_t contrast) {
+// box-resampled to nx by ny pixels, then converted to the Q8 number of string layers each pixel needs at the
+// transparency of one layer (canvas.hpp: luma_layers_q8). The page contrast is not part of it.
+std::vector<std::int64_t> layers_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
+                                           const PictureWindow &win, const Adjustments &adj, std::uint32_t nx,
+                                           std::uint32_t ny, double transparency) {
     const std::size_t bytes = static_cast<std::size_t>(tw) * th * 4;
     std::vector<std::uint8_t> adjusted(bytes);
     std::vector<std::uint8_t> scratch(adj.blur >= kMinBlur ? bytes : 0);
@@ -184,10 +190,12 @@ std::vector<std::int64_t> darkness_of_target(const std::uint8_t *rgba, std::uint
         }
     }
     const std::vector<std::uint8_t> small = box_resample(luma, win.w, win.h, nx, ny);
-    std::vector<std::int64_t> residual(small.size());
+    // One count per adjusted luma (256 integer logarithms), then a lookup for each pixel.
+    const std::vector<std::int64_t> table = luma_layers_q8(transparency, adj.solid);
+    std::vector<std::int64_t> layers(small.size());
     for (std::size_t i = 0; i < small.size(); ++i)
-        residual[i] = contrast_q16(darkness_q16(small[i], support), contrast);
-    return residual;
+        layers[i] = table[small[i]];
+    return layers;
 }
 
 // The highest resolution level, not above the requested one, whose canvas fits the available bytes (research D9).
@@ -258,7 +266,7 @@ struct Job::Impl {
           phase(kJobPrepare), stop_reason(0), lines(0), length_um(0.0), error_percent(100.0) {
         input.admissibility = nullptr;
         input.string_diameter = 0;
-        input.transparency = 0;
+        input.transparency = 0.0;
         input.start_nail = 0;
         input.max_length = 0;
         input.error_threshold_percent = 0.0;
@@ -315,11 +323,13 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const json::Value *adj = source != nullptr ? member(*source, "adjustments") : nullptr;
         const Adjustments adjustments = adjustments_of(adj);
 
-        // The string diameter, checked by check_project (at least 1 micrometre).
-        const double diameter_mm = checked.string_diameter_mm;
+        // The string diameter is the spool's (research D15), checked by check_project (at least 1 micrometre). Every
+        // step of the job lies on this spool, so the nail spacing, the admissibility and the canvas use it.
+        const double diameter_mm = spool->spool.diameter_mm;
         const std::int64_t e_um = mm_to_um(diameter_mm);
+        // The transparency of one layer: the same value for the layer counts of the target and for the greedy's
+        // transmittance error (clamped to [0.001, 0.999] by the layer model, canvas.hpp).
         const double transparency = rq.has_transparency ? rq.transparency : spool->spool.opacity;
-        const std::int64_t alpha = static_cast<std::int64_t>(std::floor(transparency * 65536.0 + 0.5));
         double max_length_mm = rq.max_length_m * 1000.0;
         if (spool->spool.has_available_length && spool->spool.available_length_mm < max_length_mm)
             max_length_mm = spool->spool.available_length_mm;
@@ -359,9 +369,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         for (std::size_t p = 0; p < inside.size(); ++p)
             canvas.mask[p] = inside[p] ? 1 : 0;
         const PictureWindow window = frame_window(tw, th, width_um, height_um);
-        canvas.residual = darkness_of_target(target, tw, th, window, adjustments, size.nx, size.ny,
-                                             support_of(frame->frame.background),
-                                             static_cast<std::int32_t>(std::floor(rq.contrast + 0.5)));
+        canvas.residual = layers_of_target(target, tw, th, window, adjustments, size.nx, size.ny, transparency);
 
         // The nails in micrometres: the admissibility input (research D6) and the run input (research D7).
         std::vector<NailGeometry> nails;
@@ -384,7 +392,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
 
         s.input.nails = nails;
         s.input.string_diameter = e_um;
-        s.input.transparency = alpha;
+        s.input.transparency = transparency;
         s.input.admissibility = s.table.get();
         s.input.start_nail = start;
         s.input.max_length = max_length_um;
@@ -572,10 +580,11 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
 std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint64_t nails) {
     const std::uint64_t pixels = nx * ny;
     const std::uint64_t pairs = nails * nails;
-    // The residual is an int64 per pixel (GreedyCanvas::residual, Q16 darkness): 8 bytes per pixel. The mask is one
-    // byte per pixel (data-model.md, "Memory estimate"). A candidate heap entry (greedy.cpp, struct Candidate) is 80
-    // bytes, and there are at most 4 heap entries per ordered nail pair.
-    return pixels * 8 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 80;
+    // The residual and the target layers are an int64 per pixel each (GreedyCanvas::residual, Q8 layer counts, and the
+    // copy of the target kept by the search for the transmittance error): 16 bytes per pixel. The mask is one byte per
+    // pixel (data-model.md, "Memory estimate"). A candidate heap entry (greedy.cpp, struct Candidate) is 80 bytes, and
+    // there are at most 4 heap entries per ordered nail pair.
+    return pixels * 16 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 80;
 }
 
 } // namespace path

@@ -7,8 +7,9 @@
 //   - the nails are on a 240 mm circle at angles 2 pi i / N (fixture, N = 24), 2 mm in diameter; the string between
 //     consecutive steps is the tangent of their nail circles of radius 1 mm + 0.1 mm (half the 0.2 mm string), on
 //     the side of each rotation (research D5), not the chord between the nail centres;
-//   - the drawing is on white (alpha 255 everywhere); the spool is #101010 with opacity 0.6 (fixture), so one
-//     layer of string gives 255 - 0.6 * (255 - 16) = 111.6, i.e. about 112 (a tolerance of 2 covers the rounding),
+//   - the drawing starts from the support colour (white here, alpha 255 everywhere); the spool is #101010 with
+//     opacity 0.6 (fixture), so one layer of string gives 255 - 0.6 * (255 - 16) = 111.6, i.e. about 112 (a
+//     tolerance of 2 covers the rounding),
 //     and no painted pixel is darker than the spool colour (16) or lighter than one layer;
 //   - a pixel farther than 3 px from every segment is white; each segment has a painted pixel near its middle;
 //   - a three-step drawing at 256 px is a nearly empty image: its PNG is far below 64 KiB, so its width is 256.
@@ -520,8 +521,9 @@ TEST_CASE("path thumbnail: a dense job drawing stays within 64 KiB at 256, 128 o
 namespace {
 
 // Two nails at (-50, 0) and (50, 0) mm, radius 1 mm, joined by one string segment with the given rotations (0 CW,
-// 1 CCW), drawn at 1000 px: 2 px per millimetre, the top row is Y = +250 mm.
-loomora::path::PreviewImage two_nail_drawing(unsigned rot1, unsigned rot2) {
+// 1 CCW), drawn at 1000 px: 2 px per millimetre, the top row is Y = +250 mm. The support colour is the grey `grey`
+// on every channel (white by default).
+loomora::path::PreviewImage two_nail_drawing(unsigned rot1, unsigned rot2, std::uint8_t grey = 255) {
     loomora::path::PreviewVisit a;
     a.nail = loomora::path::PreviewPoint{-50.0, 0.0, 1.0};
     a.rotation = static_cast<loomora::path::Rotation>(rot1);
@@ -535,6 +537,7 @@ loomora::path::PreviewImage two_nail_drawing(unsigned rot1, unsigned rot2) {
     in.half_width_mm = 250.0;
     in.half_height_mm = 250.0;
     in.spool_rgb[0] = in.spool_rgb[1] = in.spool_rgb[2] = 16;
+    in.background_rgb[0] = in.background_rgb[1] = in.background_rgb[2] = grey;
     in.alpha = 0.6;
     return loomora::path::make_preview(in, 1000);
 }
@@ -565,6 +568,32 @@ TEST_CASE("path preview: the string is the tangent of the nail circles, on the s
     REQUIRE_FALSE(painted_at(internal, 500, 497));
 }
 
+TEST_CASE("path preview: the drawing starts from the support colour, not from white", "[path]") {
+    // No string: every pixel is the support colour (32, 64, 96), opaque.
+    loomora::path::PreviewInput blank;
+    blank.string_diameter_mm = 0.2;
+    blank.half_width_mm = 250.0;
+    blank.half_height_mm = 250.0;
+    blank.spool_rgb[0] = blank.spool_rgb[1] = blank.spool_rgb[2] = 16;
+    blank.background_rgb[0] = 32;
+    blank.background_rgb[1] = 64;
+    blank.background_rgb[2] = 96;
+    blank.alpha = 0.6;
+    const loomora::path::PreviewImage image = loomora::path::make_preview(blank, 4);
+    REQUIRE(image.rgba.size() == static_cast<std::size_t>(image.width) * image.height * 4u);
+    std::size_t wrong = 0;
+    for (std::size_t p = 0; p < image.rgba.size(); p += 4)
+        if (image.rgba[p] != 32 || image.rgba[p + 1] != 64 || image.rgba[p + 2] != 96 || image.rgba[p + 3] != 255)
+            ++wrong;
+    CHECK(wrong == 0);
+
+    // The same string on a grey support of 32: the crossed pixel keeps 40 % of the support and takes 60 % of the
+    // spool (32 * 0.4 + 16 * 0.6 = 22.4, so 22), and an uncrossed one stays the support colour.
+    const loomora::path::PreviewImage grey = two_nail_drawing(0, 0, 32);
+    CHECK(grey.rgba[(497 * grey.width + 500) * 4] == 22);
+    CHECK(grey.rgba[(500 * grey.width + 500) * 4] == 32);
+}
+
 namespace {
 
 // 80000 pseudo-random segments on the frame (a fixed linear congruential sequence, random rotations), with a low
@@ -587,6 +616,7 @@ loomora::path::PreviewInput noisy_input() {
     in.half_width_mm = 250.0;
     in.half_height_mm = 250.0;
     in.spool_rgb[0] = in.spool_rgb[1] = in.spool_rgb[2] = 16;
+    in.background_rgb[0] = in.background_rgb[1] = in.background_rgb[2] = 255;
     in.alpha = 0.005;
     return in;
 }
