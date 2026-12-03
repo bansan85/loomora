@@ -148,6 +148,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   target_sources(loomora_tests PRIVATE
     path/test_geometry.cpp
     path/test_canvas.cpp
+    path/test_fixed_math.cpp
     path/test_request.cpp
     path/test_admissibility.cpp
     path/test_lazy_equals_full.cpp
