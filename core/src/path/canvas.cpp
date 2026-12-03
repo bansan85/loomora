@@ -2,6 +2,7 @@
 #include "path/canvas.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -15,6 +16,13 @@ namespace {
 
 const std::int64_t kQ16One = 65536;
 const std::int64_t kQ16Half = 32768;
+
+// The layer model (canvas.hpp): the transparency of a layer is clamped to 0.999, the transmittance to [1/255, 1], and a
+// solid shape's clean white starts at 250.
+const double kMaxLayerTransparency = 0.999;
+const double kMinTransmittance = 1.0 / 255.0;
+const std::uint8_t kSolidWhite = 250;
+const std::int64_t kMaxLayersQ16 = static_cast<std::int64_t>(1) << 50;
 
 // Ceiling of a / b for b > 0; zero for a <= 0.
 std::int64_t ceil_div(std::int64_t a, std::int64_t b) {
@@ -214,6 +222,26 @@ std::int32_t darkness_q16(std::uint8_t luma, std::uint8_t background_luma) {
             return 0; // L = 255 = Lbg: the target is the support, blank
     }
     return static_cast<std::int32_t>((num * kQ16One + den / 2) / den);
+}
+
+double transmittance_of(std::uint8_t luma, bool solid) {
+    // A clean white of a solid shape is the paper itself: fully transparent.
+    if (solid && luma >= kSolidWhite)
+        return 1.0;
+    return std::max(kMinTransmittance, static_cast<double>(luma) / 255.0);
+}
+
+std::int64_t layers_q16(double transmittance, double transparency) {
+    // T = 1 needs no layer; this also keeps the logarithm of 1 out of the division.
+    if (transmittance >= 1.0)
+        return 0;
+    const double a = std::min(transparency, kMaxLayerTransparency);
+    const double layers = std::log(transmittance) / std::log1p(-a);
+    const double scaled = layers * static_cast<double>(kQ16One) + 0.5;
+    // The comparison is false for NaN as well, so a degenerate input saturates before the conversion.
+    if (!(scaled < static_cast<double>(kMaxLayersQ16)))
+        return kMaxLayersQ16;
+    return static_cast<std::int64_t>(std::floor(scaled));
 }
 
 std::int32_t contrast_q16(std::int32_t darkness, std::int32_t contrast) {
