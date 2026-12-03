@@ -205,25 +205,6 @@ void background_rgb_of(const std::string &background, std::uint8_t rgb[3]) {
         rgb[c] = static_cast<std::uint8_t>(digits[2 * c] * 16 + digits[2 * c + 1]);
 }
 
-std::int32_t darkness_q16(std::uint8_t luma, std::uint8_t background_luma) {
-    // The darkness is a fraction num / den of the scale on the side of the target (see canvas.hpp), in Q16 rounded
-    // half up. Lbg = 255 gives 1 - L / 255 and Lbg = 0 gives L / 255, as the white and black supports did.
-    const std::int64_t l = luma;
-    const std::int64_t bg = background_luma;
-    std::int64_t num;
-    std::int64_t den;
-    if (l < bg) {
-        num = bg - l;
-        den = bg;
-    } else {
-        num = l - bg;
-        den = 255 - bg;
-        if (den == 0)
-            return 0; // L = 255 = Lbg: the target is the support, blank
-    }
-    return static_cast<std::int32_t>((num * kQ16One + den / 2) / den);
-}
-
 double transmittance_of(std::uint8_t luma, bool solid) {
     // A clean white of a solid shape is the paper itself: fully transparent.
     if (solid && luma >= kSolidWhite)

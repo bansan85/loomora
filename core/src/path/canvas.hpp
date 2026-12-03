@@ -1,7 +1,7 @@
 // Path computation, canvas (spec 006): the canvas size per resolution level, the RGBA8 to luma conversion,
-// the box resampling, the darkness with its contrast, the Q16 fixed point and the region mask of the frame
-// (research D2, D9). The declarations used by the path tests are here; the definitions come with the
-// implementation (T037).
+// the box resampling, the support colour, the transmittance of a target and the string layers each pixel needs
+// (the layer model), the contrast helper, the Q16 fixed point and the region mask of the frame (research D2, D9).
+// The declarations used by the path tests are here; the definitions come with the implementation (T037).
 #ifndef LOOMORA_PATH_CANVAS_HPP
 #define LOOMORA_PATH_CANVAS_HPP
 
@@ -56,14 +56,6 @@ std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b);
 // §4.2).
 void background_rgb_of(const std::string &background, std::uint8_t rgb[3]);
 
-// Darkness of an 8-bit luma L in Q16 (1.0 = 65536) on a support of luma Lbg (research D2), the darkness being the
-// distance from the paper, relative to the room left on that side of the scale:
-//   - L < Lbg (the target is darker than the support): darkness = (Lbg - L) / Lbg;
-//   - L >= Lbg (the target is lighter): darkness = (L - Lbg) / (255 - Lbg), and 0 when L = 255 = Lbg.
-// A target as light as the support is blank, and the darkness is never above 1. For a white support (Lbg = 255) it
-// is 1 - L / 255; for a black one (Lbg = 0) it is L / 255. Lbg is the luma_of of the support colour.
-std::int32_t darkness_q16(std::uint8_t luma, std::uint8_t background_luma);
-
 // Transmittance T of an 8-bit adjusted luma L (the layer model): the share of the paper (the support colour) that must
 // stay visible through the string. A photograph: T = L / 255. A solid shape (`solid`): a clean white is fully
 // transparent, so T = 1 from L = 250, else L / 255. T is clamped to [1/255, 1], so that black is not infinitely opaque.
@@ -72,11 +64,12 @@ double transmittance_of(std::uint8_t luma, bool solid);
 // Number of string layers a pixel needs, k = ln(T) / ln(1 - a), in Q16 (1.0 = 65536, rounded half up), for a target
 // transmittance T in (0, 1] and the transparency a of one layer in (0, 1]. T = 1 gives 0, and k grows as T falls. a is
 // clamped to 0.999 first: at a = 1 a layer holds nothing and ln(1 - a) is undefined. ln(1 - a) is computed as
-// log1p(-a), so a small a keeps its precision. A count above 2^50 (Q16) is saturated, so that the conversion is defined.
+// log1p(-a), so a small a keeps its precision. A count above 2^50 (Q16) is saturated, so the conversion is defined.
 std::int64_t layers_q16(double transmittance, double transparency);
 
 // Contrast of a Q16 darkness with the page value p (-100 to 100, research D2): d' = clamp(0.5 + c (d - 0.5), 0,
-// 1) with the multiplier c = 1 + p / 100, the result in Q16.
+// 1) with the multiplier c = 1 + p / 100, the result in Q16. The layer residual does not use it: the role of the page
+// contrast in the Compute path is an open decision of the owner.
 std::int32_t contrast_q16(std::int32_t darkness, std::int32_t contrast);
 
 // A closed polygon in integer micrometres (the first point is not repeated), and a region as the polygon library
