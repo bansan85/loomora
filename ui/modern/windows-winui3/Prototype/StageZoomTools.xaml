@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Loomora.WinUI.Prototype.StageZoomTools"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The zoom of a stage view and its buttons (StageView): the zoom in percent, zoom out, zoom in, and Fit, which goes back to the
+         view that fits the whole drawing. The automation ids are set by IdPrefix. -->
+    <StackPanel Orientation="Horizontal" Spacing="4" Padding="4" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+        <TextBlock x:Name="ZoomText" Text="100 %" Style="{StaticResource Hint}" VerticalAlignment="Center" MinWidth="44"
+                   TextAlignment="Right" />
+        <Button x:Name="ZoomOutButton" Content="&#x2212;" Padding="10,2" Click="ZoomOut_Click"
+                ToolTipService.ToolTip="Zoom out" AutomationProperties.Name="Zoom out" />
+        <Button x:Name="ZoomInButton" Content="+" Padding="10,2" Click="ZoomIn_Click"
+                ToolTipService.ToolTip="Zoom in" AutomationProperties.Name="Zoom in" />
+        <Button x:Name="ResetViewButton" Content="Fit" Padding="10,2" Click="ResetView_Click"
+                ToolTipService.ToolTip="Reset the view: the whole drawing, at the centre" AutomationProperties.Name="Reset view" />
+    </StackPanel>
+</UserControl>
