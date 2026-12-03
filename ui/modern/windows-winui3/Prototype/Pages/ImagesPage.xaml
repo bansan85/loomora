@@ -48,14 +48,14 @@
                 <Button x:Name="ImportImageButton" Content="Import image…" Style="{StaticResource AccentButtonStyle}" Tag="window"
                         Click="ImportImage_Click"
                         AutomationProperties.Name="Import image"
-                        AutomationProperties.HelpText="Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; click its row, or use its … button, to change them."
+                        AutomationProperties.HelpText="Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; use the … button of its row to change them."
                         AutomationProperties.AutomationId="images.import-image-button" />
             </StackPanel>
 
-            <ListView x:Name="ImageList" SelectionMode="Single" IsItemClickEnabled="True"
+            <ListView x:Name="ImageList" SelectionMode="Single"
                       ItemTemplate="{StaticResource ImageItemTemplate}"
                       AutomationProperties.Name="Images of the project"
-                      AutomationProperties.HelpText="The pictures the computations can use. Click one, or use its … button, to edit or remove it."
+                      AutomationProperties.HelpText="The pictures the computations can use. Use the … button of a row to edit or remove it."
                       AutomationProperties.AutomationId="images.image-list">
                 <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
             </ListView>

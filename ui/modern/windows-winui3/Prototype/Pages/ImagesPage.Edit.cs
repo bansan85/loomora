@@ -1,4 +1,4 @@
-// The edit of a picture of the Images page: a click on its row (or the Edit item of its "…" menu) opens a dialog with
+// The edit of a picture of the Images page: the Edit item of its "…" menu (a click on the row does nothing) opens a dialog with
 // the name, the picture, its type and its mode. The person renames the image, changes the type or the mode, or
 // replaces the picture with another file (Replace image: the new picture is decoded and detected at once, and its
 // detected type and mode fill the two fields, which can still be changed). Save stores what changed: the replacement
@@ -37,13 +37,6 @@ public sealed partial class ImagesPage
     // What the person chose in the edit dialog: the name (trimmed, never empty), the type and the mode, and the picture
     // that replaces the current one (null when the picture stays).
     private sealed record EditChoice(string Name, int Type, int Mode, DecodedPicture? Replacement, string? ReplacementFile);
-
-    // A click on a row (or the Enter key on it) opens the edit dialog of that picture.
-    private async void ImageList_ItemClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is ImageItem image)
-            await EditImageAsync(image);
-    }
 
     // Why a name cannot be kept for an image; null when it can. The name is compared trimmed.
     private static string? NameProblem(string text)
