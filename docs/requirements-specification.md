@@ -491,6 +491,8 @@ Voice prompts adapt their vocabulary so that they are immediately understandable
 
 The rendering differs significantly between the two: the user must be able to **compare the simulations** before choosing. Each instruction carries a spool identifier.
 
+**Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Compute path and Spools tabs offer no weaving strategy choice; the path is computed sequentially (the only strategy the backend computes, `compute_path.strategy` is saved as `sequential`).
+
 ---
 
 ## 8. Exports and printing
@@ -1029,6 +1031,7 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 
 | Date | Version | Change | Source |
 |---|---|---|---|
+| 2026-12-03 | V6.8 (no version bump) | §7.2: the Windows Modern UI (WinUI 3) Compute path and Spools tabs no longer offer the weaving strategy choice (sequential only) | Owner decision of 2026-12-03 |
 | 2026-12-03 | V6.8 (no version bump) | §7.1: the Windows Modern UI (WinUI 3) Spools tab no longer offers the CMYK, grayscale and custom palettes | Owner decision of 2026-12-03 |
 | 2026-11-28 | V6.8 (spec 007, no version bump) | Composition tab in the Computation group, between Network and Compute nails, WinUI 3 UI only: §2.3 postponed table for the other UIs (FR-036); §12 tab and composition input of Compute nails and Compute path; §9.1 compositions in `compute.json` (`compositions`, `next_composition_id`, `composition` member), snapshot in `result.json`, additive, no format version change | Spec 007 (`docs/implementation/specs/007-job-composition/spec.md`, FR-003 to FR-036); ADR 0035 (accepted 2026-11-27) |
 | 2026-11-21 | V6.8 | Image handling split in two: §4.1 import (the images page only imports; a dedicated window gives a minimal edit before the definitive import: rotation, mirror, zoom, crop); §4.2 editing for a job (same tools plus fit to the support, centring and adjustments, kept with the job, never changing the imported image); §12 flow: inputs (images, supports, nail layouts, spools) separated from the computation (job) | Owner request 2026-11-21 (WinUI prototype, pages Images and Computation) |

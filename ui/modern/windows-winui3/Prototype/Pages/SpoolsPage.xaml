@@ -76,24 +76,6 @@
                     <Button x:Name="AddSpoolButton" Content="Add spool" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             HorizontalAlignment="Left" Click="AddSpool_Click" AutomationProperties.Name="Add spool"
                             AutomationProperties.AutomationId="spools.add-spool-button" />
-
-                    <!-- The weaving strategy, saved in the project (compute.json, compute_path.strategy). -->
-                    <StackPanel Spacing="8">
-                        <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0"
-                                      SelectionChanged="Weaving_SelectionChanged"
-                                      AutomationProperties.Name="Weaving strategy"
-                                      AutomationProperties.AutomationId="spools.weaving-group">
-                            <RadioButton x:Name="SequentialRadio" Content="Sequential: one spool after the other"
-                                         AutomationProperties.Name="Sequential"
-                                         AutomationProperties.AutomationId="spools.sequential-radio" />
-                            <RadioButton x:Name="InterleavedRadio" Content="Interleaved: the spools take turns"
-                                         AutomationProperties.Name="Interleaved"
-                                         AutomationProperties.AutomationId="spools.interleaved-radio" />
-                        </RadioButtons>
-                        <TextBlock x:Name="WeavingHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   Text="Interleaved needs at least two spools. With one spool, the weaving is sequential."
-                                   AutomationProperties.AutomationId="spools.weaving-hint-text" />
-                    </StackPanel>
                 </StackPanel>
 
                 <!-- The editor of one spool. -->
