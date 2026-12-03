@@ -38,6 +38,13 @@ public sealed partial class SupportsPage : Page
     private double[]? _polyline;
     private string _loadedSignature = string.Empty;
 
+    // True while the name is the description of the shape (ShapeSpec.Description): it then follows the shape. It is true for a
+    // new support until the person types a name, and again when the person empties the name box. A support that is already in
+    // the project keeps its own name. _writtenName is the last name the page itself wrote in the name box: TextChanged is raised
+    // later, for the page's own writes as for the person's typing, and tells them apart by the text.
+    private bool _nameFollowsShape;
+    private string _writtenName = string.Empty;
+
     // The project the page shows: a change of it closes the editor.
     private string _projectKey = string.Empty;
 
@@ -60,7 +67,7 @@ public sealed partial class SupportsPage : Page
         // No field limits a value: the shape module refuses one out of range and names the field.
         SupportShape.Unclamped = true;
         SupportShape.SpecChanged += Shape_SpecChanged;
-        NameBox.TextChanged += (sender, e) => RefreshShape();
+        NameBox.TextChanged += NameBox_TextChanged;
         ZoneList.SelectionChanged += ZoneList_SelectionChanged;
         ZoneXBox.ValueChanged += ZonePosition_ValueChanged;
         ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
@@ -187,12 +194,13 @@ public sealed partial class SupportsPage : Page
     private void OpenEditor(SupportItem? support)
     {
         _editing = support;
-        NameBox.Text = support?.Name ?? "New support";
         PlannedBar.IsOpen = false;
         Shape2DPanel.Visibility = Visibility.Visible;
         Shape3DPanel.Visibility = Visibility.Collapsed;
         _polyline = support?.Polyline;
         SupportShape.SetSpec(support?.Spec ?? new ShapeSpec("Rectangle", 200, 200, new ShapeDetails()));
+        _nameFollowsShape = support == null;
+        SetName(support?.Name ?? SupportShape.Spec.Description);
         _zones.Clear();
         if (support != null)
         {
@@ -272,7 +280,7 @@ public sealed partial class SupportsPage : Page
     {
         SupportItem? previous = _editing;
         ShapeSpec spec = SupportShape.Spec;
-        string name = NameBox.Text;
+        string name = NameOf(spec);
         string frameParams = SupportStore.FrameParams(name, previous?.Background, spec, _polyline, _zones);
 
         string? problem = SupportStore.Validate(frameParams);
@@ -375,8 +383,35 @@ public sealed partial class SupportsPage : Page
         RefreshShape();
     }
 
-    // Shows the SVG row for a free silhouette, and redraws the preview, from the shape panel.
+    // The person typed in the name box: the name no longer follows the shape, unless the box is now empty (it then takes the
+    // description at the next change of the shape, and is saved as the description, never as an empty name).
+    private void NameBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (NameBox.Text != _writtenName)
+            _nameFollowsShape = NameBox.Text.Length == 0;
+        RedrawShape();
+    }
+
+    // The name of the support: the name box, or the description of the shape when the box is empty.
+    private string NameOf(ShapeSpec spec) => NameBox.Text.Length > 0 ? NameBox.Text : spec.Description;
+
+    // Writes the name box, which is then not taken for a name typed by the person.
+    private void SetName(string name)
+    {
+        _writtenName = name;
+        NameBox.Text = name;
+    }
+
+    // The shape changed: the name follows it while it can, then the SVG row and the preview are drawn again.
     private void RefreshShape()
+    {
+        if (SupportShape != null && NameBox != null && _nameFollowsShape && NameBox.Text != SupportShape.Spec.Description)
+            SetName(SupportShape.Spec.Description);
+        RedrawShape();
+    }
+
+    // Shows the SVG row for a free silhouette, and redraws the preview, from the shape panel.
+    private void RedrawShape()
     {
         if (SupportShape == null || FreeSvgPanel == null || SvgNameText == null || SupportPreview == null || ProblemBar == null)
             return;
@@ -401,7 +436,7 @@ public sealed partial class SupportsPage : Page
         FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette && _polyline == null);
         SupportPreview.Show(outline == null ? null : SupportStage.OutlineOf(outline), outline == null ? Array.Empty<StageZone>() : StageZones());
         if (outline != null)
-            problem = SupportStore.Validate(SupportStore.FrameParams(NameBox.Text, _editing?.Background, spec, _polyline, _zones));
+            problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _editing?.Background, spec, _polyline, _zones));
         ShowProblem(problem);
     }
 

@@ -235,6 +235,8 @@ Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used 
 | Crescent moon | Boolean difference of two offset circles |
 | Free silhouette | Closed SVG path converted to a boundary polygon |
 
+In the support editor, a new support is named after its shape (its name and its size, for instance "Circle 200 mm" or "Rectangle 200 × 120 mm"); the name follows the shape until the person types another one.
+
 ### 3.3 Import of supports and nails **[P0]**
 - **Tabular nail import** (CSV / TSV / JSON): `id: u32`, `x_mm: f64`, `y_mm: f64`, `diameter_mm: f64`, `type` (`boundary` / `interior`).
 - **Vector import** (SVG, DXF) to extract a contour or drilling points.

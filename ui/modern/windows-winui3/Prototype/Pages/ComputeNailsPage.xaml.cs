@@ -286,7 +286,7 @@ public sealed partial class ComputeNailsPage : Page
         if (frame == null || layout == null)
             return string.Empty;
         SupportItem? support = SupportStore.Read(Session).FirstOrDefault(item => item.Id == frame.Id);
-        string shape = support == null ? frame.Name : support.Spec.Shape + " " + SizeText(support.Spec.WidthMm, support.Spec.HeightMm);
+        string shape = support == null ? frame.Name : support.Spec.Description;
         string rotation = composition.Geometry.Rotation.ToString("0.#", CultureInfo.InvariantCulture);
         string crop = string.Empty;
         try
@@ -302,15 +302,6 @@ public sealed partial class ComputeNailsPage : Page
             crop = string.Empty;
         }
         return composition.Name + ": " + shape + ", layout " + layout.Name + ", rotated " + rotation + "°" + crop + ".";
-    }
-
-    // "200 mm" for a square outline, "200 × 120 mm" otherwise.
-    private static string SizeText(double width, double height)
-    {
-        string w = width.ToString("0.#", CultureInfo.InvariantCulture);
-        if (Math.Abs(width - height) < 1e-9)
-            return w + " mm";
-        return w + " × " + height.ToString("0.#", CultureInfo.InvariantCulture) + " mm";
     }
 
     // Shows the saved placement and the parameters of the placement.

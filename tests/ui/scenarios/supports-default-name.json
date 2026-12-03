@@ -1,0 +1,40 @@
+{
+  "name": "supports-default-name",
+  "description": "A new support is named after its shape: the description of the shape (ShapeSpec.Description, the same text the Compute nails summary uses), \"Rectangle 200 mm\" for the default 200 mm rectangle, \"Circle 120 × 200 mm\" once the shape and the width change. The name follows the shape while the person has not typed one; a name typed by the person is kept when the shape changes; a name emptied by the person follows the shape again.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50",
+    "the editor of a new support opens on a Rectangle of 200 mm by 200 mm (SupportsPage.OpenEditor), whose description is \"Rectangle 200 mm\" (the size has one number when the width and the height are equal)",
+    "a size is written with at most one decimal and without trailing zeros (0.#), the unit once at the end, the two sizes separated by \" × \"",
+    "the project is left unchanged and not saved; the editor is closed without saving, so no prompt"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-supports"},
+    {"invoke": "supports.add-support-menu-button"},
+    {"invoke": "supports.2d-menu-item"},
+    {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+
+    {"set": "shape.shape-combo", "value": "Circle"},
+    {"expect": "supports.name-box", "value": "Circle 200 mm"},
+    {"set": "shape.width-number", "value": 120},
+    {"expect": "supports.name-box", "value": "Circle 120 × 200 mm"},
+
+    {"set": "supports.name-box", "value": "My support"},
+    {"set": "shape.width-number", "value": 100},
+    {"expect": "supports.name-box", "value": "My support"},
+
+    {"set": "supports.name-box", "value": ""},
+    {"set": "shape.width-number", "value": 80},
+    {"expect": "supports.name-box", "value": "Circle 80 × 200 mm"},
+
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"]]}
+  ]
+}
