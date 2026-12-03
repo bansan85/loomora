@@ -21,6 +21,7 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -184,7 +185,8 @@ public sealed partial class ImagesPage : Page
         AutomationProperties.SetName(remove, "Remove");
         remove.Click += async (sender, args) => await RemoveImageAsync(image);
 
-        var flyout = new MenuFlyout();
+        // Below the button, its right edge aligned with it: the default placement opens the menu above the button.
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         flyout.Items.Add(edit);
         flyout.Items.Add(remove);
         flyout.ShowAt(anchor);

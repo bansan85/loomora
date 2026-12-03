@@ -11,6 +11,7 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Storage.Streams;
@@ -137,7 +138,8 @@ internal static class ResultRowSource
         AutomationProperties.SetAutomationId(delete, "result-menu.delete-menu-item");
         delete.Click += async (sender, args) => await RunAsync(() => DeleteAsync(session, anchor.XamlRoot, row));
 
-        var flyout = new MenuFlyout();
+        // Below the button, its right edge aligned with it: the default placement opens the menu above the button.
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         flyout.Items.Add(rename);
         flyout.Items.Add(delete);
         flyout.Closed += (sender, args) =>
