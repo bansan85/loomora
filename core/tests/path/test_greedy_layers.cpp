@@ -18,6 +18,7 @@
 
 #include "path/admissibility.hpp"
 #include "path/canvas.hpp"
+#include "path/fixed_math.hpp"
 #include "path/greedy.hpp"
 
 namespace lp = loomora::path;
@@ -233,6 +234,10 @@ TEST_CASE("greedy layers: the layer counts stay in the int64 bounds at a = 0.01 
     input.max_length = 1000000000;
     input.error_threshold_percent = 0.0;
     lp::GreedySearch search(input);
-    const double t = std::pow(1.0 - a, static_cast<double>(most) / static_cast<double>(kLayer));
+    // The same integer transmittance as Search::transmittance: T = exp(-c most / 256) in Q32, with c from the layer
+    // model of the transparency and the argument rounded half up (exp(-c k / 256) = (1 - a)^(k / 256)).
+    const std::uint64_t c = lp::layer_coefficient_q32(lp::layer_transparency_q32(a));
+    const std::uint64_t t_q32 = lp::exp_neg_q32((c * static_cast<std::uint64_t>(most) + 128) / 256);
+    const double t = static_cast<double>(t_q32) / 4294967296.0;
     REQUIRE(search.error_percent() == Approx(100.0 * (1.0 - t)).margin(log_tolerance_percent(a, 1)));
 }
