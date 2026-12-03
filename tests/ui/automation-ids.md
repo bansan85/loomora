@@ -187,7 +187,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | MenuFlyoutItem "Import table" | `layouts.import-table-menu-item` | MenuItem | Import table |
 | MenuFlyoutItem "Import vector image" | `layouts.import-vector-image-menu-item` | MenuItem | Import vector image |
 | Button `RemoveLayoutButton` | `layouts.remove-layout-button` | Button | Remove layout |
-| TextBox `NameBox` | `layouts.name-box` | Edit | Layout name |
+| TextBox `NameBox` | `layouts.name-box` | Edit | Layout name (a new layout starts with the description of its shape, `ShapeSpec.Description`, e.g. `Circle 500 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
 | Polygon `PreviewPath` | `layouts.support-outline` | Image | Support outline, solid line |
