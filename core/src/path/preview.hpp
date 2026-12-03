@@ -1,7 +1,7 @@
 // Path computation, preview (spec 006, FR-008, research D4, D10): the RGBA8 drawing of the string on the support
-// colour, in the spool colour, with the longer side at most max_side pixels, rasterised with integer lines. The input is
-// the minimal set the drawing needs (the nail and the rotation of each step, the string diameter and the frame
-// box), so the drawing does not depend on the job (T051).
+// colour, in the spool colour, with the longer side at most max_side pixels, rasterised with integer lines. The
+// input is the minimal set the drawing needs (the nail and the rotation of each step, the string diameter and the
+// frame box), so the drawing does not depend on the job (T051).
 #ifndef LOOMORA_PATH_PREVIEW_HPP
 #define LOOMORA_PATH_PREVIEW_HPP
 
