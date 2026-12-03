@@ -41,7 +41,7 @@ struct Request {
     double error_threshold_pct;    // default 1
     bool has_transparency;         // false: the opacity of the spool
     double transparency;
-    bool has_string_diameter;      // false: the diameter_mm of the spool
+    bool has_string_diameter;      // range-checked when true; not used, the string is the diameter_mm of the spool
     double string_diameter_mm;
     double contrast;               // default 0
     Resolution resolution;         // default standard

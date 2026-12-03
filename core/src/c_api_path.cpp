@@ -236,7 +236,7 @@ int32_t picture_ids_of(const loomora::format::ProjectReader &reader,
 }
 
 // The canvas bytes of the request at one resolution level (contracts/c-api-path.md, Estimate): the
-// frame box and the string diameter (the request's, else the spool's) give the canvas size
+// frame box and the string diameter (the diameter of the spool, research D15) give the canvas size
 // (canvas_size, research D9), the layout gives the nail count, and Job::estimate_bytes gives the
 // bytes. The frame and the layout are the ids of the job (picture_ids_of). Unknown items are
 // LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is
@@ -253,7 +253,7 @@ int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
         return LOOMORA_ERR_NOT_FOUND;
     if (frame->frame.kind != loomora::format::model::kFrame2D)
         return LOOMORA_ERR_INVALID_ITEM;
-    const double diameter_mm = rq.has_string_diameter ? rq.string_diameter_mm : spool->spool.diameter_mm;
+    const double diameter_mm = spool->spool.diameter_mm;
     const std::int64_t e_um = loomora::path::mm_to_um(diameter_mm);
     if (e_um < 1)
         return LOOMORA_ERR_INVALID_ITEM;
