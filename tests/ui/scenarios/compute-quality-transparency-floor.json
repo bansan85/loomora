@@ -1,0 +1,28 @@
+{
+  "name": "compute-quality-transparency-floor",
+  "description": "Quality and engine of the Compute path page: the Transparency range starts at 0.001 (the core refuses a transparency below 0.001, and the range is 0.001 to 1). A typed 0.0005 is refused by the page with the message \"Transparency must be from 0.001 to 1.\" and is not saved; 0.001 is accepted: the message goes away and the box keeps 0.001.",
+  "assumptions": [
+    "tests/ui/fixtures/path/path-unsaved.loomora is the fixture of compute-quality-no-contrast and compute-quality-derived-diameter (one spool, one image, no compute.json), written by tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes); the scenario does not depend on the transparency the page starts with",
+    "the range of compute.transparency-number is Minimum 0.001 and Maximum 1 (ComputePage.xaml); the value 0.0005 is refused by Problem() (ComputePage.xaml.cs), with the message 'Transparency must be from 0.001 to 1.'. The first expect below needs the NumberBox to keep the typed 0.0005 and not coerce it up to its Minimum: this is not verified (no UI run was ordered); ComputePage.xaml, the comment above MaxLengthBox, records that a NumberBox with a Minimum clamps the typed value",
+    "Save (SavedNumber_ValueChanged) writes the message to compute.problem-text, as the message followed by 'It is not saved.', and restores the saved controls (RestoreSaved): after the refusal the box shows the last saved transparency again, so the scenario checks the message, not the value of the box",
+    "the accepted value 0.001 is saved into the editor only (SetComputePathAsync): the scenario does not save the project",
+    "compute.problem-text is collapsed when the value is accepted (Save sets Visibility to Collapsed): expect_absent passes when the control is not found within its timeout, as for compute.picture-type-group in compute-path.json"
+  ],
+  "files": [
+    "path/path-unsaved.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "path/path-unsaved.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+
+    {"go": "shell.nav-compute"},
+    {"expect_enabled": "compute.transparency-number", "timeout_ms": 10000},
+    {"set": "compute.transparency-number", "value": 0.0005},
+    {"expect": "compute.problem-text", "contains": "Transparency must be from 0.001 to 1.", "timeout_ms": 10000},
+
+    {"set": "compute.transparency-number", "value": 0.001},
+    {"expect": "compute.transparency-number", "value": 0.001, "timeout_ms": 10000},
+    {"expect_absent": "compute.problem-text"}
+  ]
+}
