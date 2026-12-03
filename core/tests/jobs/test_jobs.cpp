@@ -518,6 +518,18 @@ TEST_CASE("jobs_validate: compute_path contrast is optional, and checked when pr
     d.refuse(d.with("\"contrast\":0", "\"contrast\":100.5"), "compute_path.contrast");
 }
 
+TEST_CASE("jobs_validate: compute_path transparency is from 0.001 to 1", "[jobs]") {
+    // The layer model needs a transparency of at least 0.001 (ADR 0039): the range is closed at both ends, and the
+    // refusal states it.
+    Doc d;
+    d.accept(d.with("\"transparency\":0.2", "\"transparency\":0.001"));
+    d.accept(d.with("\"transparency\":0.2", "\"transparency\":1"));
+    d.refuse(d.with("\"transparency\":0.2", "\"transparency\":0.0005"), "compute_path.transparency");
+    d.refuse(d.with("\"transparency\":0.2", "\"transparency\":1.5"), "compute_path.transparency");
+    const Validated v = validate(d.e, d.with("\"transparency\":0.2", "\"transparency\":0.0005"));
+    CHECK(v.mentions("from 0.001 to 1"));
+}
+
 TEST_CASE("jobs_validate: network.mode accepts only local", "[jobs]") {
     Doc d;
     d.refuse(d.with("\"local\"", "\"remote\""), "network.mode");
