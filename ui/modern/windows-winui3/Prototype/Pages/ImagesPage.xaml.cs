@@ -1,7 +1,7 @@
 // The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP picture (the picker
 // answer, then Services/Pictures.cs decodes it) and adds the picture with loomora_editor_add_image: the source
 // bytes, the upright PNG as target and the 256 px PNG thumbnail. It asks nothing: the type and the mode are the ones
-// loomora_image_detect gives. Clicking a row, or the Edit item of its "…" menu, opens the edit dialog
+// loomora_image_detect gives. The Edit item of the "…" menu of a row (a click on the row does nothing) opens the edit dialog
 // (ImagesPage.Edit.cs), where the person changes the name, the type, the mode or the picture. The type and the mode
 // are stored in compute.json (ADR 0025, the images section). The Remove item of the menu asks through the dependents
 // dialog. Every change goes through
@@ -69,7 +69,7 @@ public sealed partial class ImagesPage : Page
     private const int ModeColor = 2;
 
     private const string ImportHelp =
-        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; click its row, or use its … button, to change them.";
+        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; use the … button of its row to change them.";
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Images).
     private const string EditMenuId = "images.edit-menu-item";
@@ -87,7 +87,6 @@ public sealed partial class ImagesPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
-        ImageList.ItemClick += ImageList_ItemClick;
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
         {
