@@ -120,17 +120,15 @@ The edit dialog (`ImagesPage.Edit.cs`, a ContentDialog opened by the Edit item o
 | Button (primary) "Save" | `images.edit-save-button` | Button | Save |
 | Button (close) "Cancel" | `images.edit-cancel-button` | Button | Cancel |
 
-## Image editor (`imgedit.`)
+## Job stage (`imgedit.`)
 
-Source: `ui/modern/windows-winui3/Prototype/ImageEditorWindow.xaml` (a secondary window, opened from Images and from Compute).
+Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Composition and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
 | Button `RotateLeftButton` (added id) | `imgedit.rotate-left-button` | Button | Rotate left |
 | Button `RotateRightButton` (added id) | `imgedit.rotate-right-button` | Button | Rotate right |
-| Button "Cancel" (added id) | `imgedit.cancel-button` | Button | Cancel |
-| Button `PrimaryButton` (added id) | `imgedit.confirm-button` | Button | none set: its content, "Add to project" for an import and "Apply to this job" for a job |
 
 ## Supports (`supports.`)
 
