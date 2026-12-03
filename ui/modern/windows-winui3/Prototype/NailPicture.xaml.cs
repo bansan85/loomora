@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
@@ -108,6 +109,15 @@ public sealed partial class NailPicture : UserControl
     // Draws the picture. The support is fitted in the square as in the previews; a nail is at its position in mm.
     private void Render()
     {
+        // The colour of the support, as SupportStore keeps it ("#rrggbb"). The outline of the support is named with it, as the
+        // layout editor names its outline, and has the id of this picture followed by ".support-outline": the two pictures of
+        // the workshop are told apart by it. Set before the early return, as the support colour comes before the current nail.
+        string hex = SupportStore.NormaliseColour(SupportBackground) ?? SupportStore.DefaultBackground;
+        string pictureId = AutomationProperties.GetAutomationId(this);
+        if (pictureId.Length != 0)
+            AutomationProperties.SetAutomationId(OutlineShape, pictureId + ".support-outline");
+        AutomationProperties.SetName(OutlineShape, "Support outline, solid line, fill " + hex);
+
         if (Stage == null || Support == null || Nails == null || Current == null)
             return;
 
@@ -136,7 +146,7 @@ public sealed partial class NailPicture : UserControl
         }
         // The support area takes its colour. The outline of the support reads on it as the accent colour does, else black or white
         // (SupportStore.OutlineBrush, as the support editor draws it).
-        Windows.UI.Color fill = Swatch.Of(SupportStore.NormaliseColour(SupportBackground) ?? SupportStore.DefaultBackground).Color;
+        Windows.UI.Color fill = Swatch.Of(hex).Color;
         OutlineShape.Fill = new SolidColorBrush(fill);
         OutlineShape.Stroke = SupportStore.OutlineBrush(fill);
         OutlineShape.Points = outlinePoints;
