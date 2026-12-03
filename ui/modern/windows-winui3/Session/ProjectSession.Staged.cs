@@ -33,6 +33,7 @@ internal sealed partial class ProjectSession
 
     private void ResetStaged()
     {
+        RetireWorkingCopy();
         stagedEntries.Clear();
         stagedImageThumbnails.Clear();
         stagedImageSources.Clear();

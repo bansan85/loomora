@@ -155,16 +155,13 @@
                             AutomationProperties.AutomationId="compute.layer-text" />
                     </StackPanel>
 
-                    <!-- One preview, or the two orders side by side when they are compared. The drawings are placeholders. -->
-                    <Border x:Name="SinglePreview" Style="{StaticResource Card}" MinHeight="240" AutomationProperties.Name="Preview">
-                        <Grid>
-                            <Canvas />
-                            <TextBlock x:Name="PreviewPlaceholder" Text="Not computed" Style="{StaticResource Hint}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Image x:Name="PathPreview" Stretch="Uniform" MaxHeight="256" Margin="8" Visibility="Collapsed"
-                                   AutomationProperties.Name="Path preview"
-                                   AutomationProperties.AutomationId="compute.path-preview" />
-                        </Grid>
+                    <!-- One preview, or the two orders side by side when they are compared (the comparison panels are still placeholders).
+                         The single preview is the stage of the Composition tab, read-only (as on the Compute nails page): the support, the
+                         shape and the nails of the nail layout, the rulers and the picture of the composition, and the path once computed. -->
+                    <Border x:Name="SinglePreview" Style="{StaticResource Card}" AutomationProperties.Name="Preview">
+                        <proto:JobStage x:Name="PathStage" Width="560" Height="560" HorizontalAlignment="Left"
+                                        AutomationProperties.Name="Preview of the composition and the path"
+                                        AutomationProperties.AutomationId="compute.path-preview" />
                     </Border>
 
                     <Grid x:Name="ComparePreviews" ColumnSpacing="12" Visibility="Collapsed">
