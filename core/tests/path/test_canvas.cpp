@@ -132,36 +132,75 @@ TEST_CASE("path canvas: luma uses the grayscale weights of the image operations"
     REQUIRE(lp::luma_of(0, 0, 255) == 18);
 }
 
-TEST_CASE("path canvas: darkness on a light support, from frame.background #ffffff", "[path]") {
-    REQUIRE(lp::support_of("#ffffff") == lp::kLightSupport);
-    // A black target is a full darkness: 1 - 0 = 1.0 = 65536. A white target gives none: 1 - 1 = 0.
-    REQUIRE(lp::darkness_q16(0, lp::kLightSupport) == 65536);
-    REQUIRE(lp::darkness_q16(255, lp::kLightSupport) == 0);
+TEST_CASE("path canvas: the support colour is read as RGB, white when the text is not #rrggbb", "[path]") {
+    std::uint8_t rgb[3] = {0, 0, 0};
+    lp::background_rgb_of("#ff8000", rgb);
+    REQUIRE(rgb[0] == 255);
+    REQUIRE(rgb[1] == 128);
+    REQUIRE(rgb[2] == 0);
+    lp::background_rgb_of("red", rgb);
+    REQUIRE(rgb[0] == 255);
+    REQUIRE(rgb[1] == 255);
+    REQUIRE(rgb[2] == 255);
 }
 
-TEST_CASE("path canvas: darkness on a dark support, from frame.background #000000", "[path]") {
-    REQUIRE(lp::support_of("#000000") == lp::kDarkSupport);
-    // The target is inverted once on a dark support: a white target is the full darkness, a black one none.
-    REQUIRE(lp::darkness_q16(255, lp::kDarkSupport) == 65536);
-    REQUIRE(lp::darkness_q16(0, lp::kDarkSupport) == 0);
+TEST_CASE("path canvas: darkness on a white support is 1 - L / 255, as before", "[path]") {
+    // Luma 255 is the white support: a black target is the full darkness, a white one none, and 128 gives
+    // 127 / 255 (32639 after rounding), the value the light support gave before the colour rule.
+    REQUIRE(lp::darkness_q16(0, 255) == 65536);
+    REQUIRE(lp::darkness_q16(255, 255) == 0);
+    REQUIRE(lp::darkness_q16(128, 255) == 32639);
+}
+
+TEST_CASE("path canvas: darkness on a black support is L / 255, as before", "[path]") {
+    // Luma 0 is the black support: the target is inverted once, so a white target is the full darkness.
+    REQUIRE(lp::darkness_q16(255, 0) == 65536);
+    REQUIRE(lp::darkness_q16(0, 0) == 0);
+    REQUIRE(lp::darkness_q16(128, 0) == 32897);
+}
+
+TEST_CASE("path canvas: darkness on a mid grey support, darker or lighter than it", "[path]") {
+    // #808080 has the luma 128. A darker target gives (128 - L) / 128, a lighter one (L - 128) / 127, and the
+    // support itself is blank.
+    std::uint8_t rgb[3] = {0, 0, 0};
+    lp::background_rgb_of("#808080", rgb);
+    REQUIRE(lp::luma_of(rgb[0], rgb[1], rgb[2]) == 128);
+    REQUIRE(lp::darkness_q16(64, 128) == 32768);  // 64 / 128
+    REQUIRE(lp::darkness_q16(0, 128) == 65536);   // 128 / 128
+    REQUIRE(lp::darkness_q16(128, 128) == 0);     // the support itself
+    REQUIRE(lp::darkness_q16(255, 128) == 65536); // 127 / 127
+    REQUIRE(lp::darkness_q16(192, 128) == 33026); // 64 / 127, rounded
+}
+
+TEST_CASE("path canvas: darkness on a coloured support, from its luma", "[path]") {
+    // #ff0000 has the luma 54: a target of 54 is blank, 0 is the full darkness, 255 is the full darkness too
+    // (201 / 201), and 27 is half of it.
+    std::uint8_t rgb[3] = {0, 0, 0};
+    lp::background_rgb_of("#ff0000", rgb);
+    REQUIRE(lp::luma_of(rgb[0], rgb[1], rgb[2]) == 54);
+    REQUIRE(lp::darkness_q16(54, 54) == 0);
+    REQUIRE(lp::darkness_q16(0, 54) == 65536);
+    REQUIRE(lp::darkness_q16(255, 54) == 65536);
+    REQUIRE(lp::darkness_q16(27, 54) == 32768);
+    REQUIRE(lp::darkness_q16(154, 54) == 32605); // 100 / 201, rounded
 }
 
 TEST_CASE("path canvas: manual inversion and brightness are applied once, before the darkness", "[path]") {
     // A black target with brightness +100 becomes white, then the manual inversion makes it black again.
-    SECTION("light support: brightness and inversion give black, so the darkness is 65536") {
+    SECTION("white support: brightness and inversion give black, so the darkness is 65536") {
         const std::uint8_t luma = adjusted_luma(0, 0, 0, 100.0, LOOMORA_IMAGE_ADJ_INVERT);
         REQUIRE(luma == 0);
-        REQUIRE(lp::darkness_q16(luma, lp::kLightSupport) == 65536);
+        REQUIRE(lp::darkness_q16(luma, 255) == 65536);
     }
-    SECTION("dark support: the same target gives darkness 0, the automatic inversion is not counted twice") {
+    SECTION("black support: the same target gives darkness 0, the automatic inversion is not counted twice") {
         const std::uint8_t luma = adjusted_luma(0, 0, 0, 100.0, LOOMORA_IMAGE_ADJ_INVERT);
-        REQUIRE(lp::darkness_q16(luma, lp::kDarkSupport) == 0);
+        REQUIRE(lp::darkness_q16(luma, 0) == 0);
     }
-    SECTION("inversion alone: a black target becomes white, so the light-support darkness is 0") {
+    SECTION("inversion alone: a black target becomes white, so the white-support darkness is 0") {
         // Without the brightness step the inversion gives 255, which shows that the step above was applied.
         const std::uint8_t luma = adjusted_luma(0, 0, 0, 0.0, LOOMORA_IMAGE_ADJ_INVERT);
         REQUIRE(luma == 255);
-        REQUIRE(lp::darkness_q16(luma, lp::kLightSupport) == 0);
+        REQUIRE(lp::darkness_q16(luma, 255) == 0);
     }
 }
 
