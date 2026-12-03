@@ -1,12 +1,12 @@
 {
   "name": "images-edit",
-  "description": "The Images page adds a picture without asking for its type and mode (the detection gives them), then lets the person click the row to change the type, the mode or the picture itself in the edit dialog. A new project imports pictures/exif-orientation-6.jpg: the row shows the detected type and mode with no dialog. The edit dialog changes them to Photograph and Colour (Save), a Cancel changes nothing, and Replace image picks another picture (pictures/Picture.jpg), after which the type and the mode are the ones detected for it. The Edit image button does what a click on the row does.",
+  "description": "The Images page adds a picture without asking for its type and mode (the detection gives them), then lets the person open the row menu (the … button) and choose Edit… to change the name, the type, the mode or the picture itself in the edit dialog, or Remove to delete it. A new project imports pictures/exif-orientation-6.jpg: the row shows the detected type and mode with no dialog. The edit dialog changes them to Photograph and Colour (Save), a Cancel changes nothing, and Replace image picks another picture (pictures/Picture.jpg), after which the type and the mode are the ones detected for it. The name is renamed to Front view (an empty name shows the problem text), and Remove empties the list.",
   "assumptions": [
     "the Import image button adds the picture at once: there is no step answer between the pick and the invoke, and the invoke fails if a dialog stays open waiting for an answer that is not armed",
     "the detection of pictures/exif-orientation-6.jpg is Solid shapes, Gray levels (the summary the Images part of roundtrip-matrix expects for every picture it imports, tools/gen_roundtrip_scenario.py part_images); the size shown is the one after the orientation is applied, 16 × 32 px",
     "pictures/Picture.jpg is one of the name variants of the matrix: the same picture content as the EXIF one with another file name, so its detection is the same (Solid shapes, Gray levels) and its size 16 × 32 px; the row keeps the name of the picture it replaces",
-    "the dialog is ImagesPage.Edit.cs: images.edit-image-text shows the name of the picture (the file name of the replacement once one is chosen), images.edit-type-combo and images.edit-mode-combo hold the type and the mode, images.edit-replace-button picks the other picture (the picker answer is the pick step), images.edit-save-button and images.edit-cancel-button are the dialog buttons; the dialog is driven by its ids, answer is not used because it would close the dialog before the fields are set",
-    "the row is selected with set on the list (UI Automation Select) and the dialog is opened with images.edit-image-button: a click on the row (ItemClick) does the same and is not driven here, because the runner selects rows through UI Automation, which raises no ItemClick, and a selection alone must not open the dialog (dependents.json selects the image and then removes it)",
+    "the dialog is ImagesPage.Edit.cs: images.edit-image-text shows the name of the picture (the file name of the replacement once one is chosen), images.edit-type-combo and images.edit-mode-combo hold the type and the mode, images.edit-name-box holds the name, images.edit-problem-text the reason a name is refused, images.edit-replace-button picks the other picture (the picker answer is the pick step), images.edit-save-button and images.edit-cancel-button are the dialog buttons; the dialog is driven by its ids, answer is not used because it would close the dialog before the fields are set",
+    "the dialog is opened through the row menu: images.image1-actions-button (the … button of the row of image 1, the first image of a new project) opens the menu and images.edit-menu-item opens the dialog; a click on the row (ItemClick) does the same and is not driven here, because the runner raises no ItemClick; images.remove-menu-item removes the image, which has no dependents here, so no dialog is shown",
     "the type and the mode are fields of compute.json, which the scenario reads through the list summary only"
   ],
   "files": [
@@ -18,32 +18,48 @@
     {"invoke": "project.new-project-button"},
     {"set": "project.title-box", "value": "Pictures"},
     {"go": "shell.nav-images"},
-    {"expect_disabled": "images.edit-image-button", "reason": "Select an image first."},
+    {"expect_absent": "images.image1-actions-button"},
 
     {"pick": "pictures/exif-orientation-6.jpg"},
     {"invoke": "images.import-image-button", "timeout_ms": 10000},
     {"expect_list": "images.image-list", "rows": [["exif-orientation-6", "Solid shapes, Gray levels, 16 × 32 px"]], "timeout_ms": 10000},
 
-    {"set": "images.image-list", "value": "exif-orientation-6"},
-    {"invoke": "images.edit-image-button"},
+    {"invoke": "images.image1-actions-button"},
+    {"invoke": "images.edit-menu-item"},
     {"expect": "images.edit-image-text", "contains": "exif-orientation-6", "timeout_ms": 10000},
     {"set": "images.edit-type-combo", "value": "Photograph"},
     {"set": "images.edit-mode-combo", "value": "Colour"},
     {"invoke": "images.edit-save-button", "timeout_ms": 10000},
     {"expect_list": "images.image-list", "rows": [["exif-orientation-6", "Photograph, Colour, 16 × 32 px"]], "timeout_ms": 10000},
 
-    {"invoke": "images.edit-image-button"},
+    {"invoke": "images.image1-actions-button"},
+    {"invoke": "images.edit-menu-item"},
     {"expect": "images.edit-image-text", "contains": "exif-orientation-6", "timeout_ms": 10000},
     {"set": "images.edit-type-combo", "value": "Solid shapes"},
     {"set": "images.edit-mode-combo", "value": "Gray levels"},
     {"invoke": "images.edit-cancel-button", "timeout_ms": 10000},
     {"expect_list": "images.image-list", "rows": [["exif-orientation-6", "Photograph, Colour, 16 × 32 px"]]},
 
-    {"invoke": "images.edit-image-button"},
+    {"invoke": "images.image1-actions-button"},
+    {"invoke": "images.edit-menu-item"},
     {"pick": "pictures/Picture.jpg"},
     {"invoke": "images.edit-replace-button", "timeout_ms": 10000},
     {"expect": "images.edit-image-text", "contains": "Picture.jpg", "timeout_ms": 10000},
     {"invoke": "images.edit-save-button", "timeout_ms": 10000},
-    {"expect_list": "images.image-list", "rows": [["exif-orientation-6", "Solid shapes, Gray levels, 16 × 32 px"]], "timeout_ms": 10000}
+    {"expect_list": "images.image-list", "rows": [["exif-orientation-6", "Solid shapes, Gray levels, 16 × 32 px"]], "timeout_ms": 10000},
+
+    {"invoke": "images.image1-actions-button"},
+    {"invoke": "images.edit-menu-item"},
+    {"expect": "images.edit-name-box", "value": "exif-orientation-6", "timeout_ms": 10000},
+    {"set": "images.edit-name-box", "value": ""},
+    {"expect": "images.edit-problem-text", "contains": "name", "timeout_ms": 10000},
+    {"set": "images.edit-name-box", "value": "Front view"},
+    {"expect": "images.edit-problem-text", "value": ""},
+    {"invoke": "images.edit-save-button", "timeout_ms": 10000},
+    {"expect_list": "images.image-list", "rows": [["Front view", "Solid shapes, Gray levels, 16 × 32 px"]], "timeout_ms": 10000},
+
+    {"invoke": "images.image1-actions-button"},
+    {"invoke": "images.remove-menu-item"},
+    {"expect_list": "images.image-list", "rows": [], "timeout_ms": 10000}
   ]
 }

@@ -95,23 +95,28 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 
 ## Images (`images.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`.
+Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import image button is above the list; each row ends with a "…" button that opens the row menu (Edit and Remove).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ListView `ImageList` | `images.image-list` | List | Images of the project |
 | Button "Import image" | `images.import-image-button` | Button | Import image |
-| Button `EditImageButton` | `images.edit-image-button` | Button | Edit image (opens the edit dialog of the selected image, as a click on its row does; disabled with the reason as help text) |
-| Button `RemoveImageButton` | `images.remove-image-button` | Button | Remove image |
+| ListView `ImageList` | `images.image-list` | List | Images of the project |
+| Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
+| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the edit dialog of the image; a click on the row does the same) |
+| MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
-The edit dialog (`ImagesPage.Edit.cs`, a ContentDialog opened by a click on a row or by Edit image):
+The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
+
+The edit dialog (`ImagesPage.Edit.cs`, a ContentDialog opened by the Edit item of the row menu or by a click on the row):
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
 | TextBlock (the picture) | `images.edit-image-text` | Text | Image (the name of the picture, or the file name of the replacement once one is chosen) |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
 | ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type |
 | ComboBox (mode) | `images.edit-mode-combo` | ComboBox | Mode |
+| TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
 | Button (primary) "Save" | `images.edit-save-button` | Button | Save |
 | Button (close) "Cancel" | `images.edit-cancel-button` | Button | Cancel |
 
