@@ -1,0 +1,21 @@
+{
+  "name": "composition-default-name",
+  "description": "A new composition starts with the name \"New composition\" on the Composition page. The backend refuses two compositions with the same name (core/src/jobs/jobs.cpp, check_compositions), so the default is the first free name of \"New composition\", \"New composition 2\", \"New composition 3\"... The fixture holds one composition, Composition, so the first free name is New composition.",
+  "assumptions": [
+    "fixture composition/heart.loomora holds the composition Composition only (nails-composition-zoom.json), so the first free default is New composition",
+    "the Composition page shows no composition chosen when it opens: the form is for a new composition, and its name box shows the default at once (RefreshAsync, reload branch)",
+    "the name box is read as its value (expect with value), which is the text the page sets with NameBox.Text"
+  ],
+  "files": [
+    "composition/heart.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "composition/heart.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "heart", "timeout_ms": 10000},
+
+    {"go": "shell.nav-composition"},
+    {"expect": "composition.name-box", "value": "New composition", "timeout_ms": 10000}
+  ]
+}
