@@ -92,6 +92,37 @@ internal static class ImageEditPipeline
     public static Task<RgbaImage> PreviewAsync(RgbaImage source, ImageEdit edit, SupportRow? support) =>
         BuildTargetAsync(source, edit, support);
 
+    // The resolution levels of a job, numbered as the core numbers them (core/src/path/canvas.hpp: standard, high quality,
+    // low memory).
+    public const int ResolutionStandard = 0;
+    public const int ResolutionHighQuality = 1;
+    public const int ResolutionLowMemory = 2;
+
+    // The canvas of a computation in pixels, as the core makes it (canvas_size, core/src/path/canvas.cpp): the pixel is the
+    // string diameter (standard), half of it rounded up to the micrometre (high quality) or twice it (low memory); each side
+    // of the frame is divided by the pixel and rounded up. Millimetres become micrometres rounded half away from zero. Zero
+    // on each side when the diameter or the pixel is not above 0.
+    public static (uint Width, uint Height) PathCanvas(double widthMm, double heightMm, double diameterMm, int level)
+    {
+        if (!double.IsFinite(widthMm) || !double.IsFinite(heightMm) || !double.IsFinite(diameterMm))
+            return (0, 0);
+        long diameter = MicrometresOf(diameterMm);
+        long pixel = level switch
+        {
+            ResolutionHighQuality => (diameter + 1) / 2,
+            ResolutionLowMemory => 2 * diameter,
+            _ => diameter,
+        };
+        if (pixel < 1)
+            return (0, 0);
+        return (SideOf(MicrometresOf(widthMm), pixel), SideOf(MicrometresOf(heightMm), pixel));
+    }
+
+    private static long MicrometresOf(double mm) => (long)Math.Round(mm * 1000.0, MidpointRounding.AwayFromZero);
+
+    private static uint SideOf(long micrometres, long pixel) =>
+        (uint)Math.Min(uint.MaxValue, (Math.Max(0, micrometres) + pixel - 1) / pixel);
+
     // The target of a composition (spec 007, T039): the mirror, the rotation, the crop and the fit come from the
     // composition, not from a support, then the adjustments of the composition. The crop is the composition's frame as
     // fractions of the picture after the rotation (data-model.md), converted to pixels of that picture here; the zoom and
