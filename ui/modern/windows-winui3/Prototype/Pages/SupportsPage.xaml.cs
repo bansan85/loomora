@@ -38,6 +38,10 @@ public sealed partial class SupportsPage : Page
     private double[]? _polyline;
     private string _loadedSignature = string.Empty;
 
+    // The colour of the support being edited: the last "#rrggbb" the colour box holds. A text the box holds that is not one
+    // (ColourProblem) does not change it, so the swatch and the stage keep the last valid colour.
+    private string _background = SupportStore.DefaultBackground;
+
     // True while the name is the description of the shape (ShapeSpec.Description): it then follows the shape. It is true for a
     // new support until the person types a name, and again when the person empties the name box. A support that is already in
     // the project keeps its own name. _writtenName is the last name the page itself wrote in the name box: TextChanged is raised
@@ -68,6 +72,7 @@ public sealed partial class SupportsPage : Page
         SupportShape.Unclamped = true;
         SupportShape.SpecChanged += Shape_SpecChanged;
         NameBox.TextChanged += NameBox_TextChanged;
+        ColourBox.TextChanged += ColourBox_TextChanged;
         ZoneList.SelectionChanged += ZoneList_SelectionChanged;
         ZoneXBox.ValueChanged += ZonePosition_ValueChanged;
         ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
@@ -121,6 +126,7 @@ public sealed partial class SupportsPage : Page
         ReadOnly.Apply(Add2DMenuItem, Session);
         SupportPreview.ReadOnly = reason != null;
         ReadOnly.Apply(NameBox, Session);
+        ReadOnly.Apply(ColourBox, Session);
         ReadOnly.Apply(SupportShape, Session);
         ReadOnly.Apply(AddZoneButton, Session);
         ReadOnly.Apply(RemoveZoneButton, Session, "Removes the zone selected in the list.");
@@ -201,6 +207,8 @@ public sealed partial class SupportsPage : Page
         SupportShape.SetSpec(support?.Spec ?? new ShapeSpec("Rectangle", 200, 200, new ShapeDetails()));
         _nameFollowsShape = support == null;
         SetName(support?.Name ?? SupportShape.Spec.Description);
+        _background = support?.Background ?? SupportStore.DefaultBackground;
+        ColourBox.Text = _background;
         SupportPreview.ResetView();
         _zones.Clear();
         if (support != null)
@@ -253,14 +261,17 @@ public sealed partial class SupportsPage : Page
 
     // ---- saving and removing ----
 
-    // The parameters of the frame as the editor shows it now (name left out): what a change is measured against.
+    // The parameters of the frame as the editor shows it now (name left out, colour included): what a change is measured against.
     private string Signature()
     {
-        return SupportStore.FrameParams(string.Empty, null, SupportShape.Spec, _polyline, _zones);
+        return SupportStore.FrameParams(string.Empty, _background, SupportShape.Spec, _polyline, _zones);
     }
 
+    // A refused colour text, or null when the colour box holds a "#rrggbb" (the colour kept is then the one typed).
+    private string? ColourProblem() => SupportStore.NormaliseColour(ColourBox.Text) == null ? SupportStore.ColourFormMessage : null;
+
     // Stores the support in the project through the session. The parameters are validated by the shape module first
-    // and a refusal names the field (nothing is clamped). A frame whose shape and zones were not touched keeps every
+    // and a refusal names the field (nothing is clamped). A frame whose shape, zones and colour were not touched keeps every
     // member of the file and takes only the new name. A change that results depend on asks first (the dependents dialog).
     private async void SaveSupport_Click(object sender, RoutedEventArgs e)
     {
@@ -282,14 +293,14 @@ public sealed partial class SupportsPage : Page
         SupportItem? previous = _editing;
         ShapeSpec spec = SupportShape.Spec;
         string name = NameOf(spec);
-        string frameParams = SupportStore.FrameParams(name, previous?.Background, spec, _polyline, _zones);
+        string frameParams = SupportStore.FrameParams(name, _background, spec, _polyline, _zones);
 
-        string? problem = SupportStore.Validate(frameParams);
+        string? problem = ColourProblem() ?? SupportStore.Validate(frameParams);
         string? json = null;
-        bool shapeKept = previous != null && Signature() == _loadedSignature;
+        bool frameKept = previous != null && Signature() == _loadedSignature;
         if (problem == null)
         {
-            if (shapeKept)
+            if (frameKept)
                 json = SupportStore.WithName(previous!.Json, name);
             else
             {
@@ -304,7 +315,7 @@ public sealed partial class SupportsPage : Page
                          "Correct the field and save again.");
             return;
         }
-        if (previous != null && shapeKept && name == previous.Name)
+        if (previous != null && frameKept && name == previous.Name)
         {
             ShowList(); // nothing changed
             return;
@@ -393,6 +404,22 @@ public sealed partial class SupportsPage : Page
         RedrawShape();
     }
 
+    // The person typed in the colour box: a "#rrggbb" becomes the colour of the support (the swatch and the stage follow it). Any
+    // other text is refused by ColourProblem and the last valid colour is kept.
+    private void ColourBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (SupportStore.NormaliseColour(ColourBox.Text) is string colour)
+            _background = colour;
+        RedrawShape();
+    }
+
+    // The swatch shows the colour of the support, named by it (the accessible name the swatch reads).
+    private void ShowColour()
+    {
+        ColourSwatch.Background = Swatch.Of(_background);
+        AutomationProperties.SetName(ColourSwatch, "Support colour " + _background);
+    }
+
     // The name of the support: the name box, or the description of the shape when the box is empty.
     private string NameOf(ShapeSpec spec) => NameBox.Text.Length > 0 ? NameBox.Text : spec.Description;
 
@@ -435,10 +462,12 @@ public sealed partial class SupportsPage : Page
     {
         double[]? outline = SupportStore.Resolve(spec, _polyline, out string? problem);
         FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette && _polyline == null);
+        SupportPreview.SetSupportColour(_background);
         SupportPreview.Show(outline == null ? null : SupportStage.OutlineOf(outline), outline == null ? Array.Empty<StageZone>() : StageZones());
+        ShowColour();
         if (outline != null)
-            problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _editing?.Background, spec, _polyline, _zones));
-        ShowProblem(problem);
+            problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _background, spec, _polyline, _zones));
+        ShowProblem(problem ?? ColourProblem());
     }
 
     // The zones as the stage draws them: each resolved outline, at its position. A zone whose shape is refused is left out.

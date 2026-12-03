@@ -19,7 +19,10 @@ internal static unsafe class SupportStore
 {
     private const int ErrCapacity = -2; // LOOMORA_ERR_CAPACITY
     private const string FreeSilhouette = "Free silhouette";
-    private const string DefaultBackground = "#ffffff";
+    // The colour of a new support, and the message of a colour the editor refuses: the form it accepts.
+    public const string DefaultBackground = "#ffffff";
+    public const string ColourFormMessage = "The colour must be written #rrggbb: a # sign, then six hexadecimal digits (0 to 9, "
+        + "a to f), for example #1e90ff. The previous colour is kept.";
 
     // The names of the shapes of the panel and the "shape" tokens of the shape module.
     private static readonly (string Name, string Token)[] Shapes =
@@ -114,7 +117,7 @@ internal static unsafe class SupportStore
             uint id = root.TryGetProperty("id", out JsonElement idElement) && idElement.TryGetUInt32(out uint value) ? value : 0;
             string name = Text(root, "name") ?? string.Empty;
             bool is3D = Text(root, "kind") == "3d";
-            string background = Text(root, "background") ?? DefaultBackground;
+            string background = NormaliseColour(Text(root, "background")) ?? DefaultBackground;
             double width = 200, height = 200;
             if (root.TryGetProperty("dimensions", out JsonElement dimensions) && dimensions.ValueKind == JsonValueKind.Object)
             {
@@ -309,6 +312,63 @@ internal static unsafe class SupportStore
         }
         return Encoding.UTF8.GetString(stream.ToArray());
     }
+
+    // ---- the colour ----
+
+    // The colour as the file stores it: "#rrggbb" in lower case, whatever the case typed. Null for any other text: the # sign
+    // and exactly six hexadecimal digits are required (no space, no short form, no alpha).
+    public static string? NormaliseColour(string? text)
+    {
+        if (text == null || text.Length != 7 || text[0] != '#')
+            return null;
+        for (int i = 1; i < text.Length; i++)
+        {
+            char c = text[i];
+            bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!hex)
+                return null;
+        }
+        return text.ToLowerInvariant();
+    }
+
+    // A line of colour `line` reads on a fill of colour `fill` when their contrast ratio is at least 3:1 (the WCAG threshold for
+    // graphics). A line that does not read takes black or white instead, whichever reads better on the fill: only its colour
+    // changes, never its style or its meaning.
+    public static Windows.UI.Color LineOn(Windows.UI.Color fill, Windows.UI.Color line) => Reads(fill, line) ? line : Contrasting(fill);
+
+    // True when a line of colour `line` reads on a fill of colour `fill` (a contrast ratio of at least 3:1).
+    private static bool Reads(Windows.UI.Color fill, Windows.UI.Color line) => Contrast(Luminance(fill), Luminance(line)) >= 3;
+
+    // Black or white, whichever contrasts more with `fill`.
+    private static Windows.UI.Color Contrasting(Windows.UI.Color fill)
+    {
+        double background = Luminance(fill);
+        return Contrast(background, 0) >= Contrast(background, 1) ? Windows.UI.Colors.Black : Windows.UI.Colors.White;
+    }
+
+    // The brush of the outline of a support of colour `fill`: the accent brush of the theme when it reads on the fill, else
+    // black or white.
+    public static Microsoft.UI.Xaml.Media.Brush OutlineBrush(Windows.UI.Color fill)
+    {
+        var accent = (Microsoft.UI.Xaml.Media.Brush)Microsoft.UI.Xaml.Application.Current.Resources["AccentFillColorDefaultBrush"];
+        if (accent is Microsoft.UI.Xaml.Media.SolidColorBrush solid && Reads(fill, solid.Color))
+            return accent;
+        return new Microsoft.UI.Xaml.Media.SolidColorBrush(Contrasting(fill));
+    }
+
+    // The relative luminance of a colour (WCAG 2), in 0 to 1.
+    private static double Luminance(Windows.UI.Color colour)
+    {
+        return 0.2126 * Linear(colour.R) + 0.7152 * Linear(colour.G) + 0.0722 * Linear(colour.B);
+    }
+
+    private static double Linear(byte channel)
+    {
+        double value = channel / 255.0;
+        return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
+
+    private static double Contrast(double first, double second) => (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
 
     // The shape of stored parameters (ShapeJson), with the polyline of a free silhouette; null when the text is not
     // a shape of the panel.
