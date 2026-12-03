@@ -179,7 +179,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the nail layouts" | `layouts.back-to-the-nail-layouts-button` | Button | Back to the nail layouts |
-| TextBlock `EditorTitle` | `layouts.editor-title-text` | Text | text shown |
 | InfoBar `StatusBar` | `layouts.status-bar` | Group | Nail layouts status |
 | ListView `LayoutList` | `layouts.layout-list` | List | Nail layouts of the project |
 | DropDownButton "Add layout" | `layouts.add-layout-menu-button` | Button | Add layout |
@@ -189,10 +188,15 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Button `RemoveLayoutButton` | `layouts.remove-layout-button` | Button | Remove layout |
 | TextBox `NameBox` | `layouts.name-box` | Edit | Layout name (a new layout starts with the description of its shape, `ShapeSpec.Description`, e.g. `Circle 500 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
-| Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
-| Polygon `PreviewPath` | `layouts.support-outline` | Image | Support outline, solid line |
-| Polygon `PreviewShape` | `layouts.shape-outline` | Image | Shape of the layout, dashed line |
-| Path `PreviewNails` | `layouts.nails-dots` | Image | Nails of the layout, dots |
+| LayoutStage `LayoutPreview` (canvas) | `layouts.layout-preview-canvas` | Image | Layout preview, the shape can be resized with its handles, the view can be zoomed and moved (the support, the shape of the layout and its nails on millimetre rulers, as the support editor draws its stage; a wide page, from 960 px, puts it beside the options, a narrow one above them; the mouse wheel zooms around the pointer, a drag of the empty stage moves the view, `StageView`) |
+| TextBlock `ZoomText` (in the stage) | `layouts.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; it is reset when another editor is opened |
+| Button `ZoomOutButton` (in the stage) | `layouts.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage) | `layouts.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage) | `layouts.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
+| Polygon (in the stage) | `layouts.support-outline` | Image | Support outline, solid line |
+| Polygon (in the stage) | `layouts.shape-outline` | Image | Shape of the layout, dashed line |
+| Path (in the stage) | `layouts.nails-dots` | Image | Nails of the layout, dots |
+| Path (in the stage) | `layouts.shape-handles` | Image | Shape handles: eight squares on the corners and the middle of the edges of the shape of the layout; dragging one resizes the shape about the centre of the support and writes its width and height in the shape fields at once (`shape.width-number`, `shape.height-number`), and a change of the fields redraws the shape. Not shown for a read-only (light) project. The shape has no position of its own (it is stored centred on the support), so it cannot be moved |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
