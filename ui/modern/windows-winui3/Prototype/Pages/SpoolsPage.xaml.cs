@@ -75,8 +75,7 @@ internal sealed class SpoolItem
 // The Spools page on the open project: the list is the spools of the project (read from the session), every
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
 // results depend on, through its dependents confirmation. The Edit and Delete items of the "…" menu of a row are the
-// only way to edit or delete a spool (a click on the row does nothing). The weaving strategy is saved in compute.json
-// (Session/JobsEntry.cs).
+// only way to edit or delete a spool (a click on the row does nothing).
 public sealed partial class SpoolsPage : Page
 {
     // The colour, diameter (mm) and length (m) of a new spool.
@@ -92,7 +91,6 @@ public sealed partial class SpoolsPage : Page
     private const string DeleteMenuId = "spools.delete-menu-item";
     private const string ColourHelp = "Opens the colour picker. The spool takes the colour you confirm.";
     private const string LengthHelp = "The weaving stops when this length is used up.";
-    private const string InterleavedHelp = "Interleaved needs at least two spools. With one spool, the weaving is sequential.";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -112,8 +110,6 @@ public sealed partial class SpoolsPage : Page
     private double _loadedDiameter;
     private double _loadedLength;
 
-    // True while the page sets a control itself, so that the change is not taken for the person's.
-    private bool _syncing = true;
     private bool _working;
 
     public SpoolsPage()
@@ -124,7 +120,6 @@ public sealed partial class SpoolsPage : Page
         ProjectState.Changed += ProjectState_Changed;
         ShowList();
         RefreshAll();
-        _syncing = false;
     }
 
     private void ProjectState_Changed(object? sender, EventArgs e) => RefreshAll();
@@ -165,7 +160,7 @@ public sealed partial class SpoolsPage : Page
 
     // ---- showing the project ----
 
-    // Shows the spools and the weaving strategy of the open project, and the state of the controls.
+    // Shows the spools of the open project, and the state of the controls.
     private void RefreshAll()
     {
         IReadOnlyList<SpoolRecord> records = SpoolItems.Read(Session);
@@ -184,7 +179,6 @@ public sealed partial class SpoolsPage : Page
 
         UpdateButtons();
         UpdateEditorControls();
-        UpdateWeaving();
     }
 
     // The Add spool button: disabled with the reason for a light project and by the limit of 12.
@@ -203,28 +197,6 @@ public sealed partial class SpoolsPage : Page
         ReadOnly.Apply(DiameterBox, Session);
         ReadOnly.Apply(LengthBox, Session, LengthHelp);
         ReadOnly.Apply(SaveButton, Session);
-    }
-
-    // The weaving strategy saved in the project, and the rule that interleaving needs two spools.
-    private void UpdateWeaving()
-    {
-        string strategy = Session.HasProject ? JobsEntry.Strategy(Session) : JobsEntry.Sequential;
-        bool interleaved = strategy == JobsEntry.Interleaved;
-        bool several = _items.Count >= 2;
-        _syncing = true;
-        try
-        {
-            WeavingRadios.SelectedIndex = interleaved ? 1 : 0;
-        }
-        finally
-        {
-            _syncing = false;
-        }
-        ReadOnly.Apply(WeavingRadios, Session);
-        bool canInterleave = several || interleaved;
-        ReadOnly.Apply(SequentialRadio, Session);
-        ReadOnly.Apply(InterleavedRadio, Session, canInterleave ? string.Empty : InterleavedHelp, canInterleave);
-        WeavingHint.Visibility = several ? Visibility.Collapsed : Visibility.Visible;
     }
 
     // ---- the editor of one spool ----
@@ -412,45 +384,6 @@ public sealed partial class SpoolsPage : Page
                 Native.KindSpool, id, DependentsChange.Remove, "Removing the spool \"" + spool.Name + "\"");
             if (!result.Succeeded)
                 Failed("Remove the spool", result, "Remove the spool again when the project is ready.");
-        }
-        finally
-        {
-            _working = false;
-        }
-    }
-
-    // ---- weaving strategy ----
-
-    // Saves the strategy chosen in the radio buttons in compute.json (compute_path.strategy) through the session.
-    private async void Weaving_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_syncing || _working)
-            return;
-        string strategy = WeavingRadios.SelectedIndex == 1 ? JobsEntry.Interleaved : JobsEntry.Sequential;
-        if (Session.HasProject && JobsEntry.Strategy(Session) == strategy)
-            return;
-
-        _working = true;
-        try
-        {
-            if (!Session.HasProject)
-            {
-                SessionResult created = Session.New(ProjectCommands.NewProjectTitle);
-                if (!created.Succeeded)
-                {
-                    Failed("Save the weaving strategy", created, "Choose the strategy again when the project is ready.");
-                    UpdateWeaving();
-                    return;
-                }
-            }
-            (SessionResult result, string? problem) = await JobsEntry.SetStrategyAsync(Session, strategy);
-            if (!result.Succeeded)
-            {
-                if (!result.Cancelled)
-                    Notice.Error("Save the weaving strategy", problem ?? result.Reason, result.Unchanged,
-                                 "Choose the strategy again when the project is ready.");
-                UpdateWeaving();
-            }
         }
         finally
         {

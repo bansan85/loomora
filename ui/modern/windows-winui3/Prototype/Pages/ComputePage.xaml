@@ -393,7 +393,7 @@
                                AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
                                AutomationProperties.AutomationId="compute.problem-text" />
                     <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine."
+                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the transparency, the string diameter, the contrast, the resolution and the engine."
                                AutomationProperties.Name="What is saved"
                                AutomationProperties.AutomationId="compute.not-saved-text" />
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
@@ -430,61 +430,6 @@
                                        AutomationProperties.Name="Start nail"
                                        AutomationProperties.HelpText="The number of the nail the path starts from. Empty: the first nail of the layout."
                                        AutomationProperties.AutomationId="compute.start-nail-number" />
-                            <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0"
-                                          SelectionChanged="Weaving_SelectionChanged"
-                                          AutomationProperties.Name="Weaving strategy"
-                                          AutomationProperties.HelpText="Chooses the order in which the spools are woven."
-                                          AutomationProperties.AutomationId="compute.weaving-group">
-                                <RadioButton x:Name="SequentialRadio" AutomationProperties.Name="Sequential"
-                                    AutomationProperties.AutomationId="compute.sequential-radio">
-                                    <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <!-- Sequential: four blue strokes across the full width, then four red strokes across the full height. -->
-                                        <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                            <Canvas Width="40" Height="40">
-                                                <Path Data="M2,6 L38,6" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M2,14 L38,14" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M2,23 L38,23" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M2,31 L38,31" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M7,2 L7,38" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M16,2 L16,38" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M26,2 L26,38" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M34,2 L34,38" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                            </Canvas>
-                                        </Border>
-                                        <StackPanel VerticalAlignment="Center" Spacing="2">
-                                            <TextBlock Text="Sequential" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                            <TextBlock Text="One colour after another. Fewer string changes."
-                                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton x:Name="InterleavedRadio" AutomationProperties.Name="Interleaved"
-                                    AutomationProperties.AutomationId="compute.interleaved-radio">
-                                    <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <!-- Interleaved: the strokes of Sequential, drawn one blue then one red, so that each colour overlaps the other in turn. -->
-                                        <Border Width="40" Height="40" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                                            <Canvas Width="40" Height="40">
-                                                <Path Data="M2,6 L38,6" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M7,2 L7,38" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M2,14 L38,14" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M16,2 L16,38" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M2,23 L38,23" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M26,2 L26,38" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                                <Path Data="M2,31 L38,31" Stroke="#1F6FD6" StrokeThickness="2.5" />
-                                                <Path Data="M34,2 L34,38" Stroke="#D62B2B" StrokeThickness="2.5" />
-                                            </Canvas>
-                                        </Border>
-                                        <StackPanel VerticalAlignment="Center" Spacing="2">
-                                            <TextBlock Text="Interleaved" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                            <TextBlock Text="Colours mixed step by step. Smoother gradients, more spool changes."
-                                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </RadioButton>
-                            </RadioButtons>
-                            <TextBlock x:Name="WeavingHint" Text="Interleaved needs at least two spools. With one spool, the weaving is sequential."
-                                       Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
-                                       AutomationProperties.AutomationId="compute.weaving-hint-text" />
                             <CheckBox x:Name="CompareCheck" Content="Compare sequential and interleaved"
                                       Click="CompareCheck_Click"
                                       AutomationProperties.Name="Compare sequential and interleaved"

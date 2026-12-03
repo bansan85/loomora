@@ -236,10 +236,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | MenuFlyoutItem "Edit..." (row menu, created in code) | `spools.edit-menu-item` | MenuItem | Edit (opens the editor of the spool) |
 | MenuFlyoutItem "Delete" (row menu, created in code) | `spools.delete-menu-item` | MenuItem | Delete (removes the spool; the dependents dialog asks first when results were computed with it) |
 | Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
-| RadioButtons `WeavingRadios` | `spools.weaving-group` | Group | Weaving strategy (added) |
-| RadioButton `SequentialRadio` | `spools.sequential-radio` | RadioButton | Sequential (added) |
-| RadioButton `InterleavedRadio` | `spools.interleaved-radio` | RadioButton | Interleaved (added) |
-| TextBlock `WeavingHint` | `spools.weaving-hint-text` | Text | text shown |
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
@@ -344,17 +340,13 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox "Iterations" | `compute.iterations-number` | Spinner/Edit | Iterations |
 | NumberBox `SeedBox` | `compute.seed-number` | Spinner/Edit | Seed |
 | TextBlock `ProblemText` | `compute.problem-text` | Text | Value not saved |
-| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the transparency, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
 | TextBlock `NailsText` | `compute.nails-text` | Text | Nails of the job |
 | Expander "Weaving and limits" | `compute.weaving-and-limits-section` | Group | Weaving and limits |
 | NumberBox `LinesBox` | `compute.lines-number` | Spinner/Edit | Number of lines |
 | NumberBox `MaxLengthBox` | `compute.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |
 | NumberBox `ErrorThresholdBox` | `compute.error-threshold-number` | Spinner/Edit | Error threshold (%) |
 | NumberBox `StartNailBox` | `compute.start-nail-number` | Spinner/Edit | Start nail |
-| RadioButtons `WeavingRadios` | `compute.weaving-group` | Group | Weaving strategy |
-| RadioButton `SequentialRadio` | `compute.sequential-radio` | RadioButton | Sequential |
-| RadioButton `InterleavedRadio` | `compute.interleaved-radio` | RadioButton | Interleaved |
-| TextBlock `WeavingHint` | `compute.weaving-hint-text` | Text | Interleaved needs at least two spools. With one spool, the weaving is sequential. |
 | CheckBox `CompareCheck` | `compute.compare-check` | CheckBox | Compare sequential and interleaved |
 | Expander "Quality and engine" | `compute.quality-and-engine-section` | Group | Quality and engine |
 | NumberBox `TransparencyBox` | `compute.transparency-number` | Spinner/Edit | Transparency |

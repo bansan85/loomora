@@ -4,7 +4,7 @@
 // the editor (ProjectSession.CheckJobsAsync, loomora_jobs_validate), then stored (ProjectSession.SetComputeAsync,
 // loomora_editor_set_compute), so that the Images, Nail layouts, Spools, Network and Compute pages all start
 // from what the others stored. A member this class does not edit is kept as it is. This file handles
-// compute_path (the Compute path page and the weaving strategy of the Spools page), compute_nails (the Compute nails
+// compute_path (the Compute path page), compute_nails (the Compute nails
 // page) and network.mode (the Network page). It also handles the compositions of spec 007 (compute.json
 // compositions, and the composition member of compute_nails and compute_path, which copies the frame, layout
 // and image of the composition).
@@ -111,7 +111,6 @@ internal static class JobsEntry
     // The entry of the project and the closed token lists the pages use.
     internal const string EntryName = "compute.json";
     internal const string Sequential = "sequential";
-    internal const string Interleaved = "interleaved";
     // The network mode: "local" is the only one the project accepts (network.mode, ADR 0025).
     internal const string LocalNetwork = "local";
 
@@ -212,25 +211,6 @@ internal static class JobsEntry
         {
             JsonObject path = root["compute_path"] as JsonObject ?? new JsonObject();
             Fill(path, parameters);
-            root["compute_path"] = path;
-        });
-
-    // The weaving strategy of the project: "sequential" or "interleaved" ("sequential" when none is saved).
-    public static string Strategy(ProjectSession session) => ComputePath(session).Params.Strategy == Interleaved
-        ? Interleaved : Sequential;
-
-    // Saves the weaving strategy (one of the two tokens above) in compute_path.strategy, completing the object with
-    // the defaults for the members the person did not choose. `problem` is the reason of a refusal by the validation
-    // (the field and why), which is more exact than the status code, or null.
-    public static Task<(SessionResult Result, string? Problem)> SetStrategyAsync(ProjectSession session,
-                                                                                  string strategy) =>
-        UpdateAsync(session, root =>
-        {
-            // The whole object is written from the members it holds and the defaults of the others, so that the
-            // strategy is saved with every member the check requires (ADR 0028, point 4).
-            JsonObject path = root["compute_path"] as JsonObject ?? new JsonObject();
-            Fill(path, FromObject(path) with { Strategy = strategy });
-            root["version"] = 1;
             root["compute_path"] = path;
         });
 
@@ -362,7 +342,7 @@ internal static class JobsEntry
         ReadRoot(session)?["network"] is JsonObject network ? Token(network, "mode") : null;
 
     // Saves the network mode in network.mode (only "local" is accepted, ADR 0025); the other members of network are
-    // kept. The same steps as SetStrategyAsync.
+    // kept.
     public static Task<(SessionResult Result, string? Problem)> SetNetworkModeAsync(ProjectSession session, string mode) =>
         UpdateAsync(session, root =>
         {
@@ -450,9 +430,8 @@ internal static class JobsEntry
             SetOrRemove(nails, "composition", composition is uint id ? JsonValue.Create(id) : null);
         });
 
-    // Sets (or, with null, removes) compute_path.composition, as SetStrategyAsync does: the object is completed
-    // with the defaults of the members it does not hold, then the frame, layout and image follow the composition
-    // (T056).
+    // Sets (or, with null, removes) compute_path.composition: the object is completed with the defaults of the
+    // members it does not hold, then the frame, layout and image follow the composition (T056).
     public static Task<(SessionResult Result, string? Problem)> SetComputePathCompositionAsync(ProjectSession session,
                                                                                              uint? composition) =>
         UpdateAsync(session, root =>

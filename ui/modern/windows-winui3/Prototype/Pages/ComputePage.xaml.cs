@@ -2,7 +2,7 @@
 // project (its picture, support and nail layout, FR-027 and FR-028); the spools are the project's own items (the session's).
 // The parameters that have a member in compute.json (compute_path,
 // ADR 0025, 0026 and 0028: mode, algorithm, fill pattern and its parameters, number of lines, maximum string length,
-// error threshold, start nail, transparency, string diameter, contrast, resolution, engine, weaving strategy, seed,
+// error threshold, start nail, transparency, string diameter, contrast, resolution, engine, seed,
 // comparison, the composition, the spools, and the name of the result) are edited here, validated the way
 // the backend validates them and saved through Session/JobsEntry.cs, so that they survive a save and a restart.
 // "Start computation" and "Save computation" run and save the path computation (Session/PathComputationSession.cs,
@@ -63,12 +63,6 @@ public sealed partial class ComputePage : Page
     // True while the page sets its controls from the project, so that their events save nothing. It starts true: the
     // events raised while the XAML is parsed are not changes.
     private bool _loading = true;
-
-    // True while the page itself sets the weaving radio buttons (a single spool shows Sequential).
-    private bool _forcing;
-
-    // The weaving strategy the person chose (the radio buttons show Sequential when fewer than two spools are chosen).
-    private string _strategy = JobsEntry.Sequential;
 
     // The session handles the controls were last loaded for (a new, opened or saved project replaces them).
     private int _generation = -1;
@@ -161,14 +155,13 @@ public sealed partial class ComputePage : Page
     };
 
     // The choices this feature does not deliver (FR-018, ui-compute-path.md): disabled, each with its reason as the help
-    // text. The page delivers photo, greedy, automatic or CPU, and sequential weaving. A saved value of the others is
+    // text. The page delivers photo, greedy, automatic or CPU. A saved value of the others is
     // shown as saved and kept as saved (UndeliveredChoices), and Start stays disabled while it is shown.
     private void DisablePlanned()
     {
         Planned(AlgorithmBox.Items[1] as Control, "Least squares: planned");
         Planned(AlgorithmBox.Items[2] as Control, "Metaheuristic: planned");
         Planned(EngineBox.Items[2] as Control, "GPU: planned");
-        Planned(InterleavedRadio, "Interleaved weaving: planned (several spools)");
         Planned(CompareCheck, "Comparison of the weaving orders: planned");
     }
 
@@ -271,7 +264,7 @@ public sealed partial class ComputePage : Page
             }
 
             // Inside the loading guard: these set the controls, and what they set must not be saved again.
-            UpdateWeaving();
+            UpdateCompare();
             UpdatePictureType();
             UpdateFillPattern();
             UpdateAlgorithm();
@@ -316,7 +309,6 @@ public sealed partial class ComputePage : Page
         ContrastBox.Value = p.Contrast;
         ResolutionBox.SelectedIndex = Math.Max(0, Array.IndexOf(Resolutions, p.Resolution));
         EngineBox.SelectedIndex = Math.Max(0, Array.IndexOf(Engines, p.Engine));
-        _strategy = p.Strategy == JobsEntry.Interleaved ? JobsEntry.Interleaved : JobsEntry.Sequential;
         UpdateCompare();
     }
 
@@ -338,10 +330,6 @@ public sealed partial class ComputePage : Page
                 ApplyEditing(control, help);
             }
         }
-        // The weaving radio buttons follow the project and the run; the interleaved choice stays disabled (FR-018).
-        bool editable = blocked == null && EditingReason() == null;
-        WeavingRadios.IsEnabled = editable;
-        UpdateWeaving();
         ShowPicturePanels();
 
         var lines = new List<string>();
@@ -471,7 +459,6 @@ public sealed partial class ComputePage : Page
         if (_loading)
             return;
         UpdateJob();
-        UpdateWeaving();
         _ = Save();
     }
 
@@ -480,36 +467,6 @@ public sealed partial class ComputePage : Page
     {
         _ = Save();
         UpdateJob();
-    }
-
-    // Interleaving mixes two or more spools: with one spool, the sequential order is shown. The strategy kept in _strategy
-    // stays saved as it is (a saved interleaved strategy is not delivered, see UndeliveredChoices), and so does a saved
-    // comparison: nothing here changes a saved value.
-    private void UpdateWeaving()
-    {
-        if (SpoolPicker == null || WeavingRadios == null || InterleavedRadio == null || WeavingHint == null || CompareCheck == null)
-            return;
-
-        bool several = SpoolPicker.SelectedItems.Count >= 2;
-        WeavingHint.Visibility = Show(!several);
-        _forcing = true;
-        try
-        {
-            WeavingRadios.SelectedIndex = several && _strategy == JobsEntry.Interleaved ? 1 : 0;
-        }
-        finally
-        {
-            _forcing = false;
-        }
-        UpdateCompare();
-    }
-
-    private void Weaving_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || _forcing || WeavingRadios == null)
-            return;
-        _strategy = WeavingRadios.SelectedIndex == 1 ? JobsEntry.Interleaved : JobsEntry.Sequential;
-        _ = Save();
     }
 
     // ---- the parameters ----
@@ -713,7 +670,9 @@ public sealed partial class ComputePage : Page
     private string AlgorithmChosen() => Algorithms[Math.Clamp(AlgorithmBox.SelectedIndex, 0, Algorithms.Length - 1)];
 
     // The parameters of the page as the project saves them (ADR 0025, 0026 and 0028). The page's own range checks are in
-    // Problem(); the request as a whole is checked by loomora_path_validate (CurrentRefusal).
+    // Problem(); the request as a whole is checked by loomora_path_validate (CurrentRefusal). The page has no weaving
+    // strategy option: the path is always woven sequentially, the only order the backend computes, and compute_path.strategy
+    // (a required member) is saved as such.
     private ComputePathParams PageParameters()
     {
         bool vector = VectorMode;
@@ -728,7 +687,7 @@ public sealed partial class ComputePage : Page
             double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value),
             (int)Math.Round(LinesBox.Value), TransparencyBox.Value, StringDiameterBox.Value, ContrastBox.Value,
             Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
-            Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], _strategy,
+            Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], JobsEntry.Sequential,
             // The support, the layout and the picture are those of the composition (saved in the job with it).
             SelectedComposition?.Frame, SelectedComposition?.Layout, SelectedComposition?.Image, spools, resultName,
             new HatchingParams(HatchAngleBox.Value, HatchStepBox.Value),
@@ -1103,7 +1062,7 @@ public sealed partial class ComputePage : Page
     }
 
     // The values the page shows that this version does not deliver (FR-018): a vector picture (a solid-shapes composition), a
-    // least squares or metaheuristic algorithm, the GPU engine, interleaved weaving and the comparison. They come from the
+    // least squares or metaheuristic algorithm, the GPU engine and the comparison. They come from the
     // composition's picture and the saved project only (the controls for them are disabled).
     private List<string> UndeliveredChoices()
     {
@@ -1116,8 +1075,6 @@ public sealed partial class ComputePage : Page
             names.Add("algorithm metaheuristic");
         if (EngineBox.SelectedIndex == 2)
             names.Add("engine GPU");
-        if (_strategy == JobsEntry.Interleaved)
-            names.Add("weaving interleaved");
         if (CompareCheck.IsChecked == true)
             names.Add("comparison of the weaving orders");
         return names;
