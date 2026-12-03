@@ -127,11 +127,17 @@ The former `images.edit-cancel-button` (the Cancel button of the edit dialog) is
 
 Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Composition and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists: the Images page edits in the page itself, see above).
 
+On the Composition tab and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`, as the support editor); the wheel does not change the size of the picture, which is set with its handles, the Size slider, or the + and - keys (Composition tab).
+
 The outline of the picture on the Composition tab and its eight handles are drawn in `DrawingStyle.PictureColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
+| TextBlock `ZoomText` (of the strip `ViewTools`, in the stage of the Composition tab and of the read-only previews) | `composition.stage-zoom-text`, `nails.stage-zoom-text`, `compute.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; the prefix is the page's (`JobStage.ViewIdPrefix`): the Composition tab, the preview of Compute nails, the preview of Compute path |
+| Button `ZoomOutButton` (strip `ViewTools`) | `composition.zoom-out-button`, `nails.zoom-out-button`, `compute.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (strip `ViewTools`) | `composition.zoom-in-button`, `nails.zoom-in-button`, `compute.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (strip `ViewTools`) | `composition.reset-view-button`, `nails.reset-view-button`, `compute.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
 | Button `RotateLeftButton` (added id) | `imgedit.rotate-left-button` | Button | Rotate left |
 | Button `RotateRightButton` (added id) | `imgedit.rotate-right-button` | Button | Rotate right |
 
