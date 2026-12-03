@@ -165,6 +165,11 @@ public sealed partial class NailPicture : UserControl
         }
         NailDots.Data = dots;
 
+        // The dots keep their colour and size. Their colour is semi-transparent: the colour they show is that colour over the
+        // fill. A dot that does not read on the fill (3:1) takes a black or white outline, as the marks do (LayoutDrawing.MarkOutline).
+        NailDots.Stroke = LayoutDrawing.MarkOutline(fill, DotColour(fill));
+        NailDots.StrokeThickness = 1;
+
         Point now = Screen(current);
         double currentRadius = zoomed ? 7 : 4.5;
         CurrentNail.Width = currentRadius * 2;
@@ -186,6 +191,20 @@ public sealed partial class NailPicture : UserControl
         CurrentNail.StrokeThickness = 1;
         ArcHead.StrokeThickness = 1;
     }
+
+    // The colour the nail dots show on a fill of colour `fill`: the theme colour of secondary text (the fill of the dots in
+    // NailPicture.xaml), with its alpha composed over the fill.
+    private static Windows.UI.Color DotColour(Windows.UI.Color fill)
+    {
+        Windows.UI.Color text = Application.Current.Resources["TextFillColorSecondaryBrush"] is SolidColorBrush brush
+            ? brush.Color
+            : Windows.UI.Colors.Gray;
+        return Windows.UI.Color.FromArgb(255,
+            Over(text.R, fill.R, text.A), Over(text.G, fill.G, text.A), Over(text.B, fill.B, text.A));
+    }
+
+    // A channel `over` of alpha `alpha` (0 to 255) drawn on a channel `under`.
+    private static byte Over(byte over, byte under, byte alpha) => (byte)((over * alpha + under * (255 - alpha)) / 255);
 
     // Draws the arc around the current nail (screen px), from the previous nail's direction to the next nail's, with
     // an arrow at the end. Without a previous nail the arc starts opposite the next one; without a next nail it is a
