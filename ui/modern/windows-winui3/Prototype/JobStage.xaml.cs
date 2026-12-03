@@ -106,12 +106,6 @@ public sealed partial class JobStage : UserControl
     // The distance from a nail or from the layout outline where a press grabs it, in px.
     private const double GrabPx = 6;
 
-    // The distance from an edge or a corner of the picture outline where a press grabs its handle, in px.
-    private const double HandleGripPx = 10;
-
-    // The drawn handles of the picture outline: a square of twice this half side (8 px).
-    private const double GripHalfPx = 4;
-
     // The zoom of one wheel notch or one + or - key, in percent (the slider's step), on the Compute path.
     private const double ZoomStepPercent = 5;
 
@@ -788,28 +782,8 @@ public sealed partial class JobStage : UserControl
         ApplyLayoutOffset();
     }
 
-    // The handles of the picture outline: a square of GripHalfPx on each corner and on the middle of each edge, on the outline.
-    // Null while the outline is not shown.
-    private Geometry? OutlineGripsGeometry()
-    {
-        if (OutlineBounds() is not { } outline)
-            return null;
-        double middleX = (outline.Left + outline.Right) / 2;
-        double middleY = (outline.Top + outline.Bottom) / 2;
-        Point[] centres =
-        {
-            new Point(outline.Left, outline.Top), new Point(middleX, outline.Top), new Point(outline.Right, outline.Top),
-            new Point(outline.Left, middleY), new Point(outline.Right, middleY),
-            new Point(outline.Left, outline.Bottom), new Point(middleX, outline.Bottom), new Point(outline.Right, outline.Bottom),
-        };
-        var group = new GeometryGroup();
-        foreach (Point c in centres)
-            group.Children.Add(new RectangleGeometry
-            {
-                Rect = new Rect(c.X - GripHalfPx, c.Y - GripHalfPx, 2 * GripHalfPx, 2 * GripHalfPx),
-            });
-        return group;
-    }
+    // The handles of the picture outline (OutlineHandles.Grips), or null while the outline is not shown.
+    private Geometry? OutlineGripsGeometry() => OutlineBounds() is { } outline ? OutlineHandles.Grips(outline) : null;
 
     // The millimetre rulers: the top ruler and the left one, marked from the centre of the support (0 mm), every 10 mm at the
     // usual scale, with a label every fifth mark (MmRulers).
@@ -1006,21 +980,12 @@ public sealed partial class JobStage : UserControl
         Apply(ZoomWithin(start, start.Zoom * scale, anchorX, anchorY));
     }
 
-    // The handles of the picture outline the pointer is on, within the grip distance (only along the outline's own span). None
-    // while the outline is not shown.
-    // Only the eight handles (the corners and the middle of each edge) count: a point along an edge between them is not a handle.
+    // The handles of the picture outline the pointer is on, within the grip distance (OutlineHandles.At). None while the outline
+    // is not shown.
     private void HandlesAt(Point p, out bool left, out bool right, out bool top, out bool bottom)
     {
-        left = right = top = bottom = false;
-        if (OutlineBounds() is not { } outline)
-            return;
-        double middleX = (outline.Left + outline.Right) / 2;
-        double middleY = (outline.Top + outline.Bottom) / 2;
-        bool Near(double x, double y) => Math.Abs(p.X - x) <= HandleGripPx && Math.Abs(p.Y - y) <= HandleGripPx;
-        left = Near(outline.Left, outline.Top) || Near(outline.Left, middleY) || Near(outline.Left, outline.Bottom);
-        right = Near(outline.Right, outline.Top) || Near(outline.Right, middleY) || Near(outline.Right, outline.Bottom);
-        top = Near(outline.Left, outline.Top) || Near(middleX, outline.Top) || Near(outline.Right, outline.Top);
-        bottom = Near(outline.Left, outline.Bottom) || Near(middleX, outline.Bottom) || Near(outline.Right, outline.Bottom);
+        OutlineHandles.Grab grab = OutlineBounds() is { } outline ? OutlineHandles.At(outline, p) : default;
+        (left, right, top, bottom) = (grab.Left, grab.Right, grab.Top, grab.Bottom);
     }
 
     // True when the pointer is on an edge of the picture outline, within the grab distance. Checked after the handles: an edge
@@ -1042,14 +1007,8 @@ public sealed partial class JobStage : UserControl
         if (NailAt(x, y) >= 0)
             return InputSystemCursorShape.SizeAll;
         HandlesAt(p, out bool left, out bool right, out bool top, out bool bottom);
-        if ((left && top) || (right && bottom))
-            return InputSystemCursorShape.SizeNorthwestSoutheast;
-        if ((right && top) || (left && bottom))
-            return InputSystemCursorShape.SizeNortheastSouthwest;
-        if (left || right)
-            return InputSystemCursorShape.SizeWestEast;
-        if (top || bottom)
-            return InputSystemCursorShape.SizeNorthSouth;
+        if (OutlineHandles.Cursor(new OutlineHandles.Grab(left, right, top, bottom)) is { } resize)
+            return resize;
         if (OnPictureEdge(p))
             return InputSystemCursorShape.SizeAll;
         return InputSystemCursorShape.Arrow;
