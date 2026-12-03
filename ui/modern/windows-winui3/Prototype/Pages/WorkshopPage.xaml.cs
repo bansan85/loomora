@@ -221,9 +221,12 @@ public sealed partial class WorkshopPage : Page
         Dictionary<uint, NailDot> nails = support == null ? new Dictionary<uint, NailDot>() : await ReadNailDotsAsync(layout, support);
         _nailById = nails;
         var all = nails.Values.ToList();
+        string background = support?.Background ?? SupportStore.DefaultBackground;
         WholePicture.Support = support;
+        WholePicture.SupportBackground = background;
         WholePicture.Nails = all;
         ZoomPicture.Support = support;
+        ZoomPicture.SupportBackground = background;
         ZoomPicture.Nails = all;
     }
 

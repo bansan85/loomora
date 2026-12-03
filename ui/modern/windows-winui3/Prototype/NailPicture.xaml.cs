@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
@@ -40,6 +41,15 @@ public sealed partial class NailPicture : UserControl
     public static readonly DependencyProperty ZoomProperty =
         DependencyProperty.Register(nameof(Zoom), typeof(double), typeof(NailPicture),
             new PropertyMetadata(1.0, OnChanged));
+
+    // The colour of the support ("#rrggbb", as SupportStore keeps it): the fill of its outline. SupportStore.DefaultBackground when it
+    // is absent or invalid.
+    public static readonly DependencyProperty SupportBackgroundProperty =
+        DependencyProperty.Register(nameof(SupportBackground), typeof(string), typeof(NailPicture),
+            new PropertyMetadata(SupportStore.DefaultBackground, OnChanged));
+
+    // The colour of the current nail, its thread and its arc: the red of the picture, which its caption names.
+    private static readonly Windows.UI.Color CurrentNailColour = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
 
     public NailPicture()
     {
@@ -84,6 +94,12 @@ public sealed partial class NailPicture : UserControl
         set => SetValue(ZoomProperty, value);
     }
 
+    public string? SupportBackground
+    {
+        get => (string?)GetValue(SupportBackgroundProperty);
+        set => SetValue(SupportBackgroundProperty, value);
+    }
+
     private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is NailPicture picture)
@@ -93,6 +109,15 @@ public sealed partial class NailPicture : UserControl
     // Draws the picture. The support is fitted in the square as in the previews; a nail is at its position in mm.
     private void Render()
     {
+        // The colour of the support, as SupportStore keeps it ("#rrggbb"). The outline of the support is named with it, as the
+        // layout editor names its outline, and has the id of this picture followed by ".support-outline": the two pictures of
+        // the workshop are told apart by it. Set before the early return, as the support colour comes before the current nail.
+        string hex = SupportStore.NormaliseColour(SupportBackground) ?? SupportStore.DefaultBackground;
+        string pictureId = AutomationProperties.GetAutomationId(this);
+        if (pictureId.Length != 0)
+            AutomationProperties.SetAutomationId(OutlineShape, pictureId + ".support-outline");
+        AutomationProperties.SetName(OutlineShape, "Support outline, solid line, fill " + hex);
+
         if (Stage == null || Support == null || Nails == null || Current == null)
             return;
 
@@ -119,6 +144,11 @@ public sealed partial class NailPicture : UserControl
             for (int i = 0; i + 1 < outline.Length; i += 2)
                 outlinePoints.Add(Screen(Base(outline[i] + width / 2, height / 2 - outline[i + 1])));
         }
+        // The support area takes its colour. The outline of the support reads on it as the accent colour does, else black or white
+        // (SupportStore.OutlineBrush, as the support editor draws it).
+        Windows.UI.Color fill = Swatch.Of(hex).Color;
+        OutlineShape.Fill = new SolidColorBrush(fill);
+        OutlineShape.Stroke = SupportStore.OutlineBrush(fill);
         OutlineShape.Points = outlinePoints;
 
         double nailRadius = zoomed ? 2.5 : 1.2;
@@ -135,6 +165,11 @@ public sealed partial class NailPicture : UserControl
         }
         NailDots.Data = dots;
 
+        // The dots keep their colour and size. Their colour is semi-transparent: the colour they show is that colour over the
+        // fill. A dot that does not read on the fill (3:1) takes a black or white outline, as the marks do (LayoutDrawing.MarkOutline).
+        NailDots.Stroke = LayoutDrawing.MarkOutline(fill, DotColour(fill));
+        NailDots.StrokeThickness = 1;
+
         Point now = Screen(current);
         double currentRadius = zoomed ? 7 : 4.5;
         CurrentNail.Width = currentRadius * 2;
@@ -146,7 +181,30 @@ public sealed partial class NailPicture : UserControl
         // to the next nail's side, and its arrow shows the way the thread wraps around the nail.
         ThreadLine.Data = Previous == null ? null : new LineGeometry { StartPoint = Screen(Base(Previous.X, Previous.Y)), EndPoint = now };
         DrawArc(now, currentRadius + ArcExtraRadius, (x, y) => Screen(Base(x, y)));
+
+        // The red marks keep their colour. A thread or an arc (lines) takes black or white when red does not read on the support
+        // area; the current nail and the arrow of the arc (filled) get a black or white outline instead (LayoutDrawing.MarkOutline).
+        Brush red = new SolidColorBrush(SupportStore.LineOn(fill, CurrentNailColour));
+        ThreadLine.Stroke = red;
+        ArcPath.Stroke = red;
+        CurrentNail.Stroke = ArcHead.Stroke = LayoutDrawing.MarkOutline(fill, CurrentNailColour);
+        CurrentNail.StrokeThickness = 1;
+        ArcHead.StrokeThickness = 1;
     }
+
+    // The colour the nail dots show on a fill of colour `fill`: the theme colour of secondary text (the fill of the dots in
+    // NailPicture.xaml), with its alpha composed over the fill.
+    private static Windows.UI.Color DotColour(Windows.UI.Color fill)
+    {
+        Windows.UI.Color text = Application.Current.Resources["TextFillColorSecondaryBrush"] is SolidColorBrush brush
+            ? brush.Color
+            : Windows.UI.Colors.Gray;
+        return Windows.UI.Color.FromArgb(255,
+            Over(text.R, fill.R, text.A), Over(text.G, fill.G, text.A), Over(text.B, fill.B, text.A));
+    }
+
+    // A channel `over` of alpha `alpha` (0 to 255) drawn on a channel `under`.
+    private static byte Over(byte over, byte under, byte alpha) => (byte)((over * alpha + under * (255 - alpha)) / 255);
 
     // Draws the arc around the current nail (screen px), from the previous nail's direction to the next nail's, with
     // an arrow at the end. Without a previous nail the arc starts opposite the next one; without a next nail it is a

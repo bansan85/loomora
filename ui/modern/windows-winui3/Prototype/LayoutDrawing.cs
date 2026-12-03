@@ -90,6 +90,15 @@ internal static class LayoutDrawing
     // The outline as a closed geometry that is not filled (to be stroked), or null for a support with no outline to draw.
     internal static Geometry? Outline(FrameInfo frame, double size) => Closed(OutlinePoints(frame, size));
 
+    // The outline a mark of colour `mark` takes on a support of colour `fill`: none while the mark reads on the fill (SupportStore.LineOn
+    // then gives the mark back), else a black or white outline. The mark keeps its own shape and fill, only its outline is added.
+    internal static Brush? MarkOutline(Windows.UI.Color fill, Windows.UI.Color mark)
+    {
+        Windows.UI.Color line = SupportStore.LineOn(fill, mark);
+        bool unchanged = line.R == mark.R && line.G == mark.G && line.B == mark.B;
+        return unchanged ? null : new SolidColorBrush(line);
+    }
+
     // The points as a closed figure that is not filled (to be stroked), or null when there are fewer than three of them.
     private static Geometry? Closed(PointCollection points)
     {

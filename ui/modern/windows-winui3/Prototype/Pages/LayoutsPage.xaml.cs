@@ -942,6 +942,7 @@ public sealed partial class LayoutsPage : Page
                 dots = _nails.Sample(PreviewDots);
         }
         double diameter = double.IsNaN(NailDiameterBox.Value) ? LayoutStore.DefaultNailDiameterMm : NailDiameterBox.Value;
+        LayoutPreview.SetSupportColour(SupportColourOf(frame));
         LayoutPreview.Show(support, shape, dots, diameter);
 
         long count = _nails?.Count ?? _editing?.NailCount ?? 0;
@@ -952,6 +953,13 @@ public sealed partial class LayoutsPage : Page
                 : count + " nails in the " + frame.WidthMm.ToString("0.##", CultureInfo.InvariantCulture) + " × " +
                   frame.HeightMm.ToString("0.##", CultureInfo.InvariantCulture) + " mm support.";
     }
+
+    // The colour of a support as its editor keeps it (SupportItem.Background, "#rrggbb"): SupportStore.DefaultBackground when the
+    // support has none, and for no support.
+    private string SupportColourOf(FrameInfo? frame) =>
+        frame == null
+            ? SupportStore.DefaultBackground
+            : (SupportStore.Read(Session).FirstOrDefault(item => item.Id == frame.Id)?.Background ?? SupportStore.DefaultBackground);
 
     private static double Extent(double[] outline, int axis)
     {
