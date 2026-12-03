@@ -78,10 +78,16 @@ internal sealed class SpoolItem
 // only way to edit or delete a spool (a click on the row does nothing).
 public sealed partial class SpoolsPage : Page
 {
-    // The colour, diameter (mm) and length (m) of a new spool.
+    // The colour, opacity, diameter (mm) and length (m) of a new spool.
     private const string DefaultHex = "#F4F4F0";
+    private const double DefaultOpacity = 1;
     private const double DefaultDiameter = 0.3;
     private const double DefaultLength = 120;
+
+    // The opacity of a spool is from 0.001 to 1 (the rule of the backend, core/src/format/model/spool.cpp).
+    private const double MinOpacity = 0.001;
+    private const double MaxOpacity = 1;
+    private const string OpacityProblem = "Opacity must be from 0.001 to 1.";
 
     // A project holds at most this many spools (the requirements, section 7.1).
     private const int MaxSpools = 12;
@@ -106,7 +112,8 @@ public sealed partial class SpoolsPage : Page
     private string _hex = DefaultHex;
     private bool _colourChanged;
 
-    // The diameter and the length the editor showed when it opened: a value left as it was is not written back.
+    // The opacity, the diameter and the length the editor showed when it opened: a value left as it was is not written back.
+    private double _loadedOpacity;
     private double _loadedDiameter;
     private double _loadedLength;
 
@@ -196,12 +203,13 @@ public sealed partial class SpoolsPage : Page
         ReadOnly.Apply(ColourButton, Session, ColourHelp);
         ReadOnly.Apply(DiameterBox, Session);
         ReadOnly.Apply(LengthBox, Session, LengthHelp);
+        ReadOnly.Apply(OpacityBox, Session);
         ReadOnly.Apply(SaveButton, Session);
     }
 
     // ---- the editor of one spool ----
 
-    // Fills the editor with the spool, or with a new 0.3 mm spool.
+    // Fills the editor with the spool, or with a new opaque 0.3 mm spool.
     private void OpenEditor(SpoolItem? spool)
     {
         _editingId = spool?.Id;
@@ -209,10 +217,12 @@ public sealed partial class SpoolsPage : Page
         NameBox.Text = spool?.Name ?? "New spool";
         SetColour(spool?.Record.Colour ?? DefaultHex);
         _colourChanged = false;
+        OpacityBox.Value = spool?.Record.Opacity ?? DefaultOpacity;
         DiameterBox.Value = spool != null && spool.Record.DiameterMm > 0 ? spool.Record.DiameterMm : DefaultDiameter;
         LengthBox.Value = spool?.Record.AvailableLengthMm is double millimetres
             ? millimetres / SpoolItems.MillimetresPerMetre
             : DefaultLength;
+        _loadedOpacity = OpacityBox.Value;
         _loadedDiameter = DiameterBox.Value;
         _loadedLength = LengthBox.Value;
         SaveButton.Content = spool == null ? "Add spool" : "Save spool";
@@ -297,6 +307,14 @@ public sealed partial class SpoolsPage : Page
                          "Type a name for the colour, then save the spool again.");
             return;
         }
+        // A value out of range is not saved: the box shows the previous valid value again (as the compute transparency).
+        if (!OpacityAllowed(OpacityBox.Value))
+        {
+            OpacityBox.Value = _loadedOpacity;
+            Notice.Error("Save the spool", OpacityProblem, "The spool was not saved.",
+                         "Type an opacity from 0.001 to 1, then save the spool again.");
+            return;
+        }
 
         _working = true;
         try
@@ -312,11 +330,16 @@ public sealed partial class SpoolsPage : Page
         }
     }
 
+    // True when the opacity is from 0.001 to 1; an empty box (NaN) is refused too.
+    private static bool OpacityAllowed(double opacity) =>
+        !double.IsNaN(opacity) && opacity >= MinOpacity && opacity <= MaxOpacity;
+
     private async Task SaveNewAsync(string name)
     {
+        double opacity = OpacityBox.Value;
         double diameter = double.IsNaN(DiameterBox.Value) ? DefaultDiameter : DiameterBox.Value;
         double length = double.IsNaN(LengthBox.Value) ? DefaultLength : LengthBox.Value;
-        SessionResult result = await AddAsync(name, _hex, diameter, length);
+        SessionResult result = await AddAsync(name, _hex, opacity, diameter, length);
         if (result.Succeeded)
             ShowList();
         else
@@ -332,19 +355,20 @@ public sealed partial class SpoolsPage : Page
             return;
         }
         string? colour = _colourChanged ? _hex : null;
+        double? opacity = OpacityBox.Value != _loadedOpacity ? Math.Round(OpacityBox.Value, 4) : null;
         double? diameter = !double.IsNaN(DiameterBox.Value) && DiameterBox.Value != _loadedDiameter
             ? Math.Round(DiameterBox.Value, 4)
             : null;
         double? length = !double.IsNaN(LengthBox.Value) && LengthBox.Value != _loadedLength
             ? Math.Round(LengthBox.Value * SpoolItems.MillimetresPerMetre, 3)
             : null;
-        if (name == item.Name && colour == null && diameter == null && length == null)
+        if (name == item.Name && colour == null && opacity == null && diameter == null && length == null)
         {
             ShowList(); // nothing changed: nothing to write, the project stays as it is
             return;
         }
 
-        string json = SpoolItems.ChangedJson(item.Record, name, colour, diameter, length);
+        string json = SpoolItems.ChangedJson(item.Record, name, colour, opacity, diameter, length);
         SessionResult result = await DependentsDialog.EditAsync(XamlRoot, Session,
             (editor, confirm) => Native.EditorReplaceItem(editor, Native.KindSpool, id, json, confirm),
             Native.KindSpool, id, DependentsChange.Change, "Changing the spool \"" + item.Name + "\"");
@@ -357,7 +381,8 @@ public sealed partial class SpoolsPage : Page
     // ---- the list ----
 
     // Adds a spool (length in metres). With no project open, the first spool makes a new project.
-    private static async Task<SessionResult> AddAsync(string name, string colour, double diameterMm, double lengthMetres)
+    private static async Task<SessionResult> AddAsync(string name, string colour, double opacity, double diameterMm,
+                                                      double lengthMetres)
     {
         if (!Session.HasProject)
         {
@@ -365,7 +390,7 @@ public sealed partial class SpoolsPage : Page
             if (!created.Succeeded)
                 return created;
         }
-        string json = SpoolItems.NewJson(name, colour, Math.Round(diameterMm, 4),
+        string json = SpoolItems.NewJson(name, colour, Math.Round(opacity, 4), Math.Round(diameterMm, 4),
                                          Math.Round(lengthMetres * SpoolItems.MillimetresPerMetre, 3));
         return await Session.EditAsync(editor => Native.EditorAddSpool(editor, json, out _));
     }
