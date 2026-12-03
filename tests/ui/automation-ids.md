@@ -180,12 +180,14 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the nail layouts" | `layouts.back-to-the-nail-layouts-button` | Button | Back to the nail layouts |
 | InfoBar `StatusBar` | `layouts.status-bar` | Group | Nail layouts status |
-| ListView `LayoutList` | `layouts.layout-list` | List | Nail layouts of the project |
+| ListView `LayoutList` | `layouts.layout-list` | List | Nail layouts of the project (a click on a row does nothing: Edit and Delete are in the menu of the row) |
+| Button "..." of a row | `layouts.layout<N>-actions-button` | Button | Edit or delete <name of the layout> (`<N>` is the identifier of the layout; opens the menu below; disabled with the reason as help text when the project is light, the layout is on a 3D support or an operation is running) |
+| MenuFlyoutItem "Edit..." (row menu, created in code) | `layouts.edit-menu-item` | MenuItem | Edit (opens the editor of the layout) |
+| MenuFlyoutItem "Delete" (row menu, created in code) | `layouts.delete-menu-item` | MenuItem | Delete (removes the layout; the dependents dialog asks first when results were computed from it) |
 | DropDownButton "Add layout" | `layouts.add-layout-menu-button` | Button | Add layout |
 | MenuFlyoutItem "Layout" | `layouts.layout-menu-item` | MenuItem | Layout |
 | MenuFlyoutItem "Import table" | `layouts.import-table-menu-item` | MenuItem | Import table |
 | MenuFlyoutItem "Import vector image" | `layouts.import-vector-image-menu-item` | MenuItem | Import vector image |
-| Button `RemoveLayoutButton` | `layouts.remove-layout-button` | Button | Remove layout |
 | TextBox `NameBox` | `layouts.name-box` | Edit | Layout name (a new layout starts with the description of its shape, `ShapeSpec.Description`, e.g. `Circle 500 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | LayoutStage `LayoutPreview` (canvas) | `layouts.layout-preview-canvas` | Image | Layout preview, the shape can be resized with its handles, the view can be zoomed and moved (the support, the shape of the layout and its nails on millimetre rulers, as the support editor draws its stage; a wide page, from 960 px, puts it beside the options, a narrow one above them; the mouse wheel zooms around the pointer, a drag of the empty stage moves the view, `StageView`) |

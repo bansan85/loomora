@@ -52,7 +52,8 @@
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "layouts.layout-list"},
     {"expect_live": "layouts.status-bar", "setting": "polite"},
-    {"set": "layouts.layout-list", "value": "Circle 200"},
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.edit-menu-item"},
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "layouts.back-to-the-nail-layouts-button"},
 

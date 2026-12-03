@@ -1,0 +1,41 @@
+{
+  "name": "layouts-row-menu",
+  "description": "A click on a row of the Nail layouts list does nothing: the editor of a layout is opened with Edit in the menu of its row (the \"...\" button), and the layout is deleted with Delete in the same menu, as the Images page does. Selecting the row (the only thing the runner can do in place of a click) leaves the list; Edit opens the editor of the layout, which keeps its name when its shape changes; Delete of a layout that a result depends on asks first, and Cancel leaves the list unchanged.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50, one layout Circle 200 (identifier 1) and one result, Portrait on circle, that uses it",
+    "the \"...\" button of the row of the layout of identifier N is layouts.layout<N>-actions-button; its menu holds layouts.edit-menu-item and layouts.delete-menu-item",
+    "set on layouts.layout-list selects the row; it opens nothing (the row has no click handler), so layouts.name-box is absent from the tree afterwards",
+    "Delete asks through the dependents dialog (Session/DependentsDialog.cs) because the result Portrait on circle goes with the layout; dependents.results-list names it, dependents.cancel-button leaves everything as it was",
+    "an existing layout keeps its own name when its shape changes (only a new layout follows the shape, scenario layouts-default-name)",
+    "the project is left unchanged and not saved; no close, so no prompt"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-layouts"},
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]},
+    {"set": "layouts.layout-list", "value": "Circle 200"},
+    {"wait": 500},
+    {"expect_absent": "layouts.name-box"},
+
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.edit-menu-item"},
+    {"expect": "layouts.name-box", "value": "Circle 200", "timeout_ms": 10000},
+    {"set": "shape.width-number", "value": 90},
+    {"expect": "layouts.name-box", "value": "Circle 200"},
+    {"invoke": "layouts.back-to-the-nail-layouts-button"},
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]},
+
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.delete-menu-item"},
+    {"expect": "dependents.results-list", "contains": "\"Portrait on circle\""},
+    {"invoke": "dependents.cancel-button"},
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]}
+  ]
+}

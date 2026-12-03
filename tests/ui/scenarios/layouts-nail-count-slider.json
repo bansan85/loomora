@@ -17,7 +17,8 @@
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
 
     {"go": "shell.nav-layouts"},
-    {"set": "layouts.layout-list", "value": "Circle 200"},
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.edit-menu-item"},
     {"set": "layouts.nail-count-slider", "value": 2},
     {"expect": "layouts.nail-count-number", "value": 100},
     {"set": "layouts.nail-count-slider", "value": 5},
