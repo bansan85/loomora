@@ -1,14 +1,15 @@
-// The strings of a computed path on the stage (the Compute path preview): one polyline through the nails the path visits, in the
-// order of its steps. JobStage.xaml.cs draws the support, the nails and the picture; this part adds the strings above the nails,
-// in the same frame: mm from the centre of the support, moved by the layout offset, as the nails are (ApplyLayoutOffset).
-// The strings take the colour of the job's spool, drawn with the job's transparency (else the spool's opacity), and the layer
-// shows the first lines of the path. The strokes of one path do not add up where they overlap, unlike the layers of the core's
-// preview: the opacity is an approximation of it.
+// The strings of a computed path on the stage (the Compute path preview): one segment per pair of consecutive nails the path visits,
+// in the order of its steps. JobStage.xaml.cs draws the support, the nails and the picture; this part adds the strings above the
+// nails, in the same frame: mm from the centre of the support, moved by the layout offset, as the nails are (ApplyLayoutOffset).
+// The strings take the colour of the job's spool, drawn with the job's transparency (else the spool's opacity), and the layer shows
+// the first lines of the path. Each segment is its own element, so the strokes of overlapping segments add up as the layers of the
+// core's preview do: with a stroke opacity a, k overlapping strings let through (1 - a) to the power k.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using Windows.UI;
@@ -35,10 +36,16 @@ public sealed partial class JobStage
     private static readonly Color FallbackStringColor = Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
     private const double StringThickness = 1.5;
 
-    private Path? _strings;
+    // The container of the strings (the path strings of the view) and its segments: one Line each, in the container.
+    private Canvas? _strings;
+    private readonly List<Line> _segments = new List<Line>();
+    // The stroke of the segments: the spool's colour, with the opacity of the job. It is made again for each new path.
+    private SolidColorBrush? _stroke;
     private PathView? _path;
     // The number of lines the strings show, from the first one (the layer); null shows all of them.
     private int? _lines;
+    // The placement the segments were last laid out for: the path, the layout offset, and the scale and the centre of the stage.
+    private (PathView Path, double OffsetX, double OffsetY, double Scale, double CentreX, double CentreY)? _laidOut;
 
     // Shows the path of the job on the stage, or removes it (null). A path with fewer than two nails draws no string.
     internal void SetPath(PathView? path)
@@ -55,7 +62,8 @@ public sealed partial class JobStage
         RenderStrings();
     }
 
-    // Shows the first lines of the path (the layer): the strings up to the nail at that line. Null shows the whole path.
+    // Shows the first lines of the path (the layer): the strings up to the nail at that line. Null shows the whole path. A line
+    // beyond the path shows all of it; 0 shows none.
     internal void SetStringLines(int? lines)
     {
         _lines = lines;
@@ -72,52 +80,79 @@ public sealed partial class JobStage
     {
         if (_strings != null)
             return;
-        _strings = new Path
-        {
-            StrokeThickness = StringThickness,
-            IsHitTestVisible = false,
-        };
+        _strings = new Canvas { IsHitTestVisible = false };
         AutomationProperties.SetName(_strings, "Path strings");
         Stage.Children.Insert(Stage.Children.IndexOf(NailsPath), _strings);
     }
 
+    // Draws the strings: the segments of the path are laid out when the path or the placement changed, and the layer only
+    // shows the first ones. With no path the segments are removed.
     private void RenderStrings()
     {
         if (_strings == null)
             return;
-        // The lines shown: the layer, within the lines of the path.
-        int total = _path == null ? 0 : _path.Nails.Count - 1;
-        int shown = _lines is int layer ? Math.Clamp(layer, 0, total) : total;
-        if (_path != null)
+        if (_path == null)
         {
-            (Color colour, double opacity, string hex) = StringLook(_path);
-            _strings.Stroke = new SolidColorBrush(colour) { Opacity = opacity };
-            AutomationProperties.SetName(_strings, "Path strings, spool colour " + hex + ", opacity "
-                + opacity.ToString("0.##", CultureInfo.InvariantCulture) + ", lines shown " + shown);
-            if (ViewIdPrefix.Length > 0)
-                AutomationProperties.SetAutomationId(_strings, ViewIdPrefix + ".path-strings");
-        }
-        // The strings are drawn on the Compute path only (the layout mode), and when a line is shown.
-        if (!_layoutMode || _path == null || shown < 1)
-        {
-            _strings.Data = null;
+            _strings.Children.Clear();
+            _segments.Clear();
+            _laidOut = null;
+            _stroke = null;
             _strings.Visibility = Visibility.Collapsed;
             return;
         }
-        IReadOnlyList<(double X, double Y)> nails = _path.Nails;
+        // One segment per pair of consecutive nails; the lines shown are the first ones, within the path.
+        int total = _path.Nails.Count - 1;
+        int shown = _lines is int layer ? Math.Clamp(layer, 0, total) : total;
+        (Color colour, double opacity, string hex) = StringLook(_path);
+        AutomationProperties.SetName(_strings, "Path strings, spool colour " + hex + ", opacity "
+            + opacity.ToString("0.##", CultureInfo.InvariantCulture) + ", lines shown " + shown);
+        if (ViewIdPrefix.Length > 0)
+            AutomationProperties.SetAutomationId(_strings, ViewIdPrefix + ".path-strings");
+        LaySegments(colour, opacity, total);
+        for (int i = 0; i < _segments.Count; i++)
+            _segments[i].Visibility = i < shown ? Visibility.Visible : Visibility.Collapsed;
+        // The strings are drawn on the Compute path only (the layout mode), and when a line is shown.
+        _strings.Visibility = _layoutMode && shown > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Lays the segments out on the stage: one Line per segment, from a nail to the next one, moved by the layout offset as the nails
+    // are. The lines are kept while the path and the placement do not change, so a drag or a change of the layer does not lay them out again.
+    private void LaySegments(Color colour, double opacity, int total)
+    {
+        if (_strings == null || _path == null)
+            return;
         (double offsetX, double offsetY) = LayoutOffsetMm;
-        var figure = new PathFigure
+        if (_laidOut is { } laid && ReferenceEquals(laid.Path, _path) && laid.OffsetX == offsetX && laid.OffsetY == offsetY
+            && laid.Scale == MmScale && laid.CentreX == CentreX && laid.CentreY == CentreY)
+            return;
+        if (_laidOut is not { } previous || !ReferenceEquals(previous.Path, _path))
+            _stroke = new SolidColorBrush(colour) { Opacity = opacity };
+        // The segments: the missing ones are added to the container, the extra ones are removed.
+        while (_segments.Count < total)
         {
-            StartPoint = ToStage(nails[0].X + offsetX, nails[0].Y + offsetY),
-            IsClosed = false,
-            IsFilled = false,
-        };
-        var segment = new PolyLineSegment();
-        for (int i = 1; i <= shown; i++)
-            segment.Points.Add(ToStage(nails[i].X + offsetX, nails[i].Y + offsetY));
-        figure.Segments.Add(segment);
-        _strings.Data = new PathGeometry { Figures = new PathFigureCollection { figure } };
-        _strings.Visibility = Visibility.Visible;
+            var line = new Line { StrokeThickness = StringThickness, IsHitTestVisible = false };
+            _segments.Add(line);
+            _strings.Children.Add(line);
+        }
+        while (_segments.Count > total)
+        {
+            _strings.Children.Remove(_segments[_segments.Count - 1]);
+            _segments.RemoveAt(_segments.Count - 1);
+        }
+        IReadOnlyList<(double X, double Y)> nails = _path.Nails;
+        var from = ToStage(nails[0].X + offsetX, nails[0].Y + offsetY);
+        for (int i = 0; i < total; i++)
+        {
+            var to = ToStage(nails[i + 1].X + offsetX, nails[i + 1].Y + offsetY);
+            Line line = _segments[i];
+            line.X1 = from.X;
+            line.Y1 = from.Y;
+            line.X2 = to.X;
+            line.Y2 = to.Y;
+            line.Stroke = _stroke;
+            from = to;
+        }
+        _laidOut = (_path, offsetX, offsetY, MmScale, CentreX, CentreY);
     }
 
     // The colour, the opacity and the text of the colour of the strings: the spool's colour (the fallback red when it is not
