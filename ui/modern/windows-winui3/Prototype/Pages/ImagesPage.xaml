@@ -38,7 +38,7 @@
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+        <StackPanel Padding="24,8,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
                 <TextBlock Text="Import the pictures the project uses. Before each import you can make a minimal edit: rotation, mirror, zoom and crop. Images never leave this device."
                            Style="{StaticResource Lead}" />
