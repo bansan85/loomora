@@ -42,6 +42,9 @@ public sealed partial class SupportStage : UserControl
     private readonly StageView _view = new StageView();
     private readonly List<Drawn> _drawn = new List<Drawn>();
     private SupportOutlineMm? _support;
+
+    // The colour of the support area (SetSupportColour); white until the page sets the colour of the support.
+    private Windows.UI.Color _fill = Windows.UI.Colors.White;
     private IReadOnlyList<StageZone> _zones = Array.Empty<StageZone>();
     private double _scale = 1;
     private double _centreX;
@@ -79,6 +82,18 @@ public sealed partial class SupportStage : UserControl
         for (int i = 0; i + 1 < flat.Length; i += 2)
             points.Add((flat[i], flat[i + 1]));
         return new SupportOutlineMm(points);
+    }
+
+    // The colour of the support area, as "#rrggbb" (the page has checked it): the fill of the outline, which is also named in its
+    // accessible name. The outline keeps the accent colour of the theme unless the accent does not read on the fill, and the zones
+    // keep their red dashed line unless red does not read on the fill (SupportStore.OutlineBrush, SupportStore.LineOn).
+    public void SetSupportColour(string hex)
+    {
+        _fill = Swatch.Of(hex).Color;
+        SupportOutline.Fill = new SolidColorBrush(_fill);
+        SupportOutline.Stroke = SupportStore.OutlineBrush(_fill);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SupportOutline, "Support outline, solid line, fill " + hex);
+        Render();
     }
 
     // Draws the support (null or fewer than three points: none) and its zones. The scale follows the support only, so that
@@ -172,7 +187,7 @@ public sealed partial class SupportStage : UserControl
             var polygon = new Polygon
             {
                 Points = points,
-                Stroke = new SolidColorBrush(ExclusionColor),
+                Stroke = new SolidColorBrush(SupportStore.LineOn(_fill, ExclusionColor)),
                 StrokeThickness = ExclusionThickness,
                 StrokeDashArray = new DoubleCollection { 4, 3 },
                 Fill = new SolidColorBrush(ExclusionFill),
