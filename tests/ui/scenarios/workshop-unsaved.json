@@ -1,0 +1,99 @@
+{
+  "name": "workshop-unsaved",
+  "description": "The Workshop opens a result computed in this session, on a project that is never saved: the result is read from the project as it stands (the editor), not from the saved file, so the player starts at step 1 with the title of the result. The prefix is the one of compute-path-unsaved.",
+  "assumptions": [
+    "same fixture and steps as compute-path-unsaved up to the result in the Workshop list: the result New path is saved in the editor only (compute.save-result-button), so the project stays unsaved and its reader does not hold the result",
+    "workshop.result1-start-button opens the player on the first result (WorkshopPage.OpenPlayerAsync); the player's title (workshop.path-title-text) shows the name of the result",
+    "the project is left unsaved; no close, so no prompt"
+  ],
+  "files": [
+    "path/path-unsaved.loomora"
+  ],
+  "steps": [
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "pick": "path/path-unsaved.loomora"
+    },
+    {
+      "invoke": "project.open-project-button",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-composition"
+    },
+    {
+      "set": "composition.name-box",
+      "value": "Test"
+    },
+    {
+      "set": "composition.support-combo",
+      "value": "Circle 200"
+    },
+    {
+      "set": "composition.layout-combo",
+      "value": "Ring"
+    },
+    {
+      "set": "composition.image-combo",
+      "value": "Photo"
+    },
+    {
+      "invoke": "composition.save-button",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-compute"
+    },
+    {
+      "expect": "compute.result-name-box",
+      "value": "New path",
+      "timeout_ms": 10000
+    },
+    {
+      "set": "compute.composition-combo",
+      "value": "Test"
+    },
+    {
+      "expect": "compute.start-nail-number",
+      "value": "1",
+      "timeout_ms": 10000
+    },
+    {
+      "invoke": "compute.start-computation-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "compute.progress-phase",
+      "value": "Finished",
+      "timeout_ms": 60000
+    },
+    {
+      "invoke": "compute.save-result-button",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-workshop"
+    },
+    {
+      "expect": "workshop.result1-start-button",
+      "contains": "New path",
+      "timeout_ms": 10000
+    },
+    {
+      "invoke": "workshop.result1-start-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "workshop.path-title-text",
+      "contains": "New path",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "workshop.step-text",
+      "contains": "Step 1 of",
+      "timeout_ms": 10000
+    }
+  ]
+}

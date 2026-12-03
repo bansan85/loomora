@@ -1,9 +1,10 @@
 // The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP picture (the picker
 // answer, then Services/Pictures.cs decodes it) and adds the picture with loomora_editor_add_image: the source
 // bytes, the upright PNG as target and the 256 px PNG thumbnail. It asks nothing: the type and the mode are the ones
-// loomora_image_detect gives. Clicking a row (or Edit image) opens the edit dialog (ImagesPage.Edit.cs), where the
-// person changes the type, the mode or the picture. The type and the mode are stored in compute.json (ADR 0025, the
-// images section). Remove asks through the dependents dialog. Every change goes through
+// loomora_image_detect gives. The Edit item of the "…" menu of a row (a click on the row does nothing) opens the editor
+// in the page (ImagesPage.Edit.cs), where the person changes the name, the type, the mode or the picture. The type and the mode
+// are stored in compute.json (ADR 0025, the images section). The Remove item of the menu asks through the dependents
+// dialog. Every change goes through
 // ProjectSession.EditAsync or EditWithDependentsAsync; with no project, or a light one, the editing controls are
 // disabled with the reason as their help text.
 using System;
@@ -20,16 +21,31 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
 // One picture of the project as the list shows it. ToString is the name, which is what assistive technology reads
 // for the row (a record would otherwise read "ImageItem { Id = 1, ... }").
-// The thumbnail (PNG) is not part of the identity of a row: two rows of the same picture are equal.
+// The thumbnail (PNG) and the state of the "…" button are not part of the identity of a row: two rows of the same
+// picture are equal.
 internal sealed record ImageItem(uint Id, string Name, string Summary, byte[]? ThumbnailPng = null)
 {
     private ImageSource? _thumbnail;
+
+    // Why the "…" button of the row is disabled (no project, light project, another operation); null when it is
+    // enabled. Set by the page before the list is shown.
+    public string? BlockedReason { get; set; }
+
+    public bool CanEdit => BlockedReason == null;
+
+    public string ActionsHelp => BlockedReason ?? "Edits, renames or removes this image.";
+
+    public string ActionsName => "Edit or remove " + Name;
+
+    // One id per row (tests/ui/automation-ids.md, Images): images.image<N>-actions-button.
+    public string ActionsId => "images.image" + Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
 
     public override string ToString() => Name;
 
@@ -54,11 +70,11 @@ public sealed partial class ImagesPage : Page
     private const int ModeColor = 2;
 
     private const string ImportHelp =
-        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; click its row to change them.";
-    private const string EditHelp =
-        "Changes the picture type and the mode of the selected image, or replaces the image. Clicking a row does the same.";
-    private const string NoSelectionReason = "Select an image first.";
-    private const string RemoveHelp = "Removes the selected image. Asks for confirmation when results use it.";
+        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; use the … button of its row to change them.";
+
+    // The ids of the row menu, created in code (tests/ui/automation-ids.md, Images).
+    private const string EditMenuId = "images.edit-menu-item";
+    private const string RemoveMenuId = "images.remove-menu-item";
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string BusyReason = "Another operation is in progress.";
     private const string NothingImported = "Nothing was imported and the project is unchanged.";
@@ -71,9 +87,8 @@ public sealed partial class ImagesPage : Page
     public ImagesPage()
     {
         InitializeComponent();
+        InitializeEditor();
         Notice.WireAll(this);
-        ImageList.SelectionChanged += (sender, e) => ApplyState();
-        ImageList.ItemClick += ImageList_ItemClick;
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
         {
@@ -94,9 +109,13 @@ public sealed partial class ImagesPage : Page
     {
         uint? keep = select ?? (ImageList.SelectedItem as ImageItem)?.Id;
         ImageItem[] rows = Rows();
+        string? blocked = Blocked();
+        foreach (ImageItem row in rows)
+            row.BlockedReason = blocked;
         ImageList.ItemsSource = rows;
         ImageList.SelectedItem = rows.FirstOrDefault(row => row.Id == keep);
         ApplyState();
+        CloseEditorIfGone();
     }
 
     // The pictures of the project in the order of the session, each with the type and mode saved for it.
@@ -129,26 +148,53 @@ public sealed partial class ImagesPage : Page
         return string.Join(", ", parts);
     }
 
-    // The editing controls: disabled, with the reason as help text, while there is no project, while another
-    // operation runs, or while the project is light (read-only, ReadOnly.Reason).
+    // The Import button: disabled, with the reason as help text, while there is no project, while another operation
+    // runs, or while the project is light (read-only, ReadOnly.Reason). The "…" button of each row follows the same
+    // reason (ImageItem.BlockedReason, set by Refresh).
     private void ApplyState()
     {
         string? reason = Blocked();
         ImportImageButton.IsEnabled = reason == null;
         string importHelp = Pictures.WebpReason is string webp ? ImportHelp + " " + webp : ImportHelp;
         AutomationProperties.SetHelpText(ImportImageButton, reason ?? importHelp);
-        EditImageButton.IsEnabled = reason == null && ImageList.SelectedItem != null;
-        AutomationProperties.SetHelpText(EditImageButton,
-            reason ?? (ImageList.SelectedItem == null ? NoSelectionReason : EditHelp));
-        RemoveImageButton.IsEnabled = reason == null && ImageList.SelectedItem != null;
-        AutomationProperties.SetHelpText(RemoveImageButton, reason ?? RemoveHelp);
+        if (_edited != null)
+            ApplyEditorState();
     }
 
-    // Why an import or a removal cannot run now; null when it can. The read-only reason comes before the busy one, so
+    // Why an import, an edit or a removal cannot run now; null when it can. The read-only reason comes before the busy one, so
     // that a light project shows it while another operation runs.
     private string? Blocked() =>
         !Session.HasProject ? NoProjectReason
         : ReadOnly.Reason(Session) ?? (_working || Session.IsBusy ? BusyReason : null);
+
+    // ---- the row menu ----
+
+    private void ImageActions_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ImageItem image } anchor)
+            ShowMenu(anchor, image);
+    }
+
+    // Opens the menu of a row: Edit… and Remove. Nothing is shown while the row's button is disabled.
+    private void ShowMenu(FrameworkElement anchor, ImageItem image)
+    {
+        if (Blocked() != null)
+            return;
+        var edit = new MenuFlyoutItem { Text = "Edit…" };
+        AutomationProperties.SetAutomationId(edit, EditMenuId);
+        AutomationProperties.SetName(edit, "Edit");
+        edit.Click += (sender, args) => OpenEditor(image);
+        var remove = new MenuFlyoutItem { Text = "Remove" };
+        AutomationProperties.SetAutomationId(remove, RemoveMenuId);
+        AutomationProperties.SetName(remove, "Remove");
+        remove.Click += async (sender, args) => await RemoveImageAsync(image);
+
+        // Below the button, its right edge aligned with it: the default placement opens the menu above the button.
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Items.Add(edit);
+        flyout.Items.Add(remove);
+        flyout.ShowAt(anchor);
+    }
 
     // ---- import ----
 
@@ -269,7 +315,7 @@ public sealed partial class ImagesPage : Page
             return null;
         }
         ShellWindow.Current?.Notify("\"" + name + "\" is in the project as " + TypeText(type) + ", "
-                                    + ModeText(mode) + ". Save the project to keep it. Click its row to change them.");
+                                    + ModeText(mode) + ". Save the project to keep it. Use the … button of its row to change them.");
         return id;
     }
 
@@ -308,10 +354,10 @@ public sealed partial class ImagesPage : Page
 
     // ---- remove ----
 
-    // Removes the selected picture after the confirmation of the results that use it (the dependents dialog).
-    private async void RemoveImage_Click(object sender, RoutedEventArgs e)
+    // Removes the picture after the confirmation of the results that use it (the dependents dialog).
+    private async Task RemoveImageAsync(ImageItem image)
     {
-        if (ImageList.SelectedItem is not ImageItem image || Blocked() != null)
+        if (Blocked() != null)
             return;
         _working = true;
         Refresh(null);

@@ -7,43 +7,20 @@
 
     <!-- The Composition tab (spec 007, iteration 5; contracts/ui-composition.md). The rail of the six numbered sections comes
          first in the markup, so the Tab order follows the steps (FR-038); the list of the compositions and the stage follow.
-         Wide (1040 px and more): the rail is beside the stage. Narrow: the stage is full width, the list and then the rail
-         go under it (FR-040). The state changes only the placement of the three blocks; the controls are the same. -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24">
+         Wide (the page is 960 px or more): the rail is beside the stage. Narrow: the stage is full width, the list and then the rail
+         go under it (FR-040). The width is the page's, not the window's: the navigation pane takes 240 px of the window. The state
+         changes only the placement of the three blocks (ApplyLayout); the controls are the same. -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,8,24,24">
         <Grid x:Name="PageGrid" ColumnSpacing="24" RowSpacing="24">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="320" />
+                <ColumnDefinition x:Name="RailColumn" Width="320" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <VisualStateManager.VisualStateGroups>
-                <VisualStateGroup>
-                    <VisualState>
-                        <VisualState.StateTriggers>
-                            <AdaptiveTrigger MinWindowWidth="1040" />
-                        </VisualState.StateTriggers>
-                    </VisualState>
-                    <VisualState>
-                        <VisualState.StateTriggers>
-                            <AdaptiveTrigger MinWindowWidth="0" />
-                        </VisualState.StateTriggers>
-                        <VisualState.Setters>
-                            <Setter Target="StageHost.(Grid.ColumnSpan)" Value="2" />
-                            <Setter Target="ListPanel.(Grid.ColumnSpan)" Value="2" />
-                            <Setter Target="ListPanel.(Grid.Row)" Value="1" />
-                            <Setter Target="Rail.(Grid.Column)" Value="0" />
-                            <Setter Target="Rail.(Grid.ColumnSpan)" Value="2" />
-                            <Setter Target="Rail.(Grid.Row)" Value="2" />
-                            <Setter Target="Rail.(Grid.RowSpan)" Value="1" />
-                        </VisualState.Setters>
-                    </VisualState>
-                </VisualStateGroup>
-            </VisualStateManager.VisualStateGroups>
-
             <!-- The rail: the status line, then the six numbered sections. -->
             <StackPanel x:Name="Rail" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Spacing="24">
 

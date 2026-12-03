@@ -96,10 +96,6 @@ public sealed partial class ComputeNailsPage : Page
     // succeeds. It is the only place a refusal of a save is shown: no notice, no dialog.
     private string _saveText = string.Empty;
 
-    // The pictures the saved project holds: the editor's pictures while the project is clean (ApplyState). A picture the
-    // editor holds and this set does not is pending (PicturePending).
-    private HashSet<uint> _savedImages = new HashSet<uint>();
-
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
 
@@ -108,9 +104,13 @@ public sealed partial class ComputeNailsPage : Page
     private IReadOnlyList<LayoutInfo> _layouts = Array.Empty<LayoutInfo>();
     private IReadOnlyList<ImageItem> _images = Array.Empty<ImageItem>();
 
+    // The options are beside the preview from this page width (px); under it, one under the other.
+    private const double TwoColumnsMinWidth = 960;
+
     public ComputeNailsPage()
     {
         InitializeComponent();
+        SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
         Preview.LayoutMode = true;
         Preview.ReadOnly = true;
         // The picture is shown once its composition target is built, which needs the stored geometry's conversion (as the
@@ -282,7 +282,7 @@ public sealed partial class ComputeNailsPage : Page
         if (frame == null || layout == null)
             return string.Empty;
         SupportItem? support = SupportStore.Read(Session).FirstOrDefault(item => item.Id == frame.Id);
-        string shape = support == null ? frame.Name : support.Spec.Shape + " " + SizeText(support.Spec.WidthMm, support.Spec.HeightMm);
+        string shape = support == null ? frame.Name : support.Spec.Description;
         string rotation = composition.Geometry.Rotation.ToString("0.#", CultureInfo.InvariantCulture);
         string crop = string.Empty;
         try
@@ -298,15 +298,6 @@ public sealed partial class ComputeNailsPage : Page
             crop = string.Empty;
         }
         return composition.Name + ": " + shape + ", layout " + layout.Name + ", rotated " + rotation + "°" + crop + ".";
-    }
-
-    // "200 mm" for a square outline, "200 × 120 mm" otherwise.
-    private static string SizeText(double width, double height)
-    {
-        string w = width.ToString("0.#", CultureInfo.InvariantCulture);
-        if (Math.Abs(width - height) < 1e-9)
-            return w + " mm";
-        return w + " × " + height.ToString("0.#", CultureInfo.InvariantCulture) + " mm";
     }
 
     // Shows the saved placement and the parameters of the placement.
@@ -385,10 +376,6 @@ public sealed partial class ComputeNailsPage : Page
         ThresholdBox.Visibility = VisibilityOf(edges && IsPhotograph());
         if (edges && _blackWhite == null && Chosen is CompositionParams chosen && MissingOf(chosen) == null)
             _ = ThresholdOfAsync(chosen);
-
-        // The pictures of the saved project: while the project is clean, the editor's pictures are the saved ones.
-        if (!Session.IsDirty)
-            _savedImages = new HashSet<uint>(Session.Items(Native.KindImage));
 
         ShowStatus();
         ShowSeed();
@@ -707,43 +694,6 @@ public sealed partial class ComputeNailsPage : Page
         ShowStatus();
     }
 
-    // True when the picture of a placement that reads one (edge, density, mesh) is added to the job but the project is not
-    // saved yet: the check reads the saved file, which does not hold it yet (the backend answers "image").
-    private bool PicturePending(ComputeNailsParams parameters)
-    {
-        bool reads = parameters.Placement == JobsEntry.PlacementEdge || parameters.Placement == JobsEntry.PlacementDensity ||
-                     parameters.Placement == JobsEntry.PlacementMesh;
-        return reads && parameters.Image is uint image && Session.IsDirty && !_savedImages.Contains(image);
-    }
-
-    // Saves the project when a picture is pending (PicturePending). The parameters of the page are written to the
-    // project first, with the call GenerateAsync makes: the project save writes what the editor holds, and the
-    // parameters of the change that started this check are not in it yet (ParameterChanged saves after the check, and
-    // the save below would refuse that write while it runs). Then the session save, and the project is marked clean as
-    // ProjectCommands.SaveAsync does. True when nothing was pending or the save succeeded; otherwise its message is
-    // shown in the status text and the caller stops.
-    private async Task<bool> SavePendingPictureAsync(ComputeNailsParams parameters)
-    {
-        if (!PicturePending(parameters))
-            return true;
-        // A refusal or a failure is shown in the status text by SaveParametersAsync, and nothing is saved.
-        if (!await SaveParametersAsync())
-            return false;
-        // The write above raises the change, which checks again and may have saved the picture already:
-        // then nothing is left to save.
-        if (!PicturePending(parameters))
-            return true;
-        SessionResult saved = await Session.SaveAsync();
-        if (saved.Succeeded)
-        {
-            ProjectState.MarkClean();
-            ShowSaveText(string.Empty);
-            return true;
-        }
-        ShowSaveText((saved.Reason + " " + saved.Unchanged).Trim());
-        return false;
-    }
-
     // ---- Generate nails ----
 
     // Asks the backend whether the run can start (loomora_placement_validate: the parameters, the name, the outline, the
@@ -791,15 +741,6 @@ public sealed partial class ComputeNailsPage : Page
         if (!ensured.Succeeded)
         {
             ShowCheck(false, ensured.Reason, string.Empty);
-            return;
-        }
-        // A picture added to the job and not saved yet: the project is saved first, so that the check reads it.
-        bool saved = await SavePendingPictureAsync(parameters);
-        if (ticket != _checkTicket || _run != null)
-            return;
-        if (!saved)
-        {
-            ShowCheck(false, string.Empty, string.Empty);
             return;
         }
         // The input of the run, built the same way: the box and the outline of the support, its exclusions, the offset of the
@@ -918,7 +859,7 @@ public sealed partial class ComputeNailsPage : Page
         await GenerateAsync();
     }
 
-    // Saves the project when a picture is pending, then the parameters, builds the placement input from the controls, the
+    // Writes the parameters to the editor (never the project to a file), builds the placement input from the controls, the
     // support and the layout, runs it on a worker thread, then writes the layout or shows why none was written. The page
     // holds no rule: the backend refuses what it refuses (its field is shown, and its check gives the message).
     private async Task GenerateAsync()
@@ -935,10 +876,6 @@ public sealed partial class ComputeNailsPage : Page
         ShowRunning(true);
         try
         {
-            // A picture added to the job and not saved yet: the project is saved before the run reads it.
-            ComputeNailsParams pending = await CurrentParametersAsync(composition, layout);
-            if (!await SavePendingPictureAsync(pending))
-                return;
             // The parameters are written to the project before each run (decision D9). The composition has its picture, so the
             // placement input always carries one (the backend refuses the placements that read it when it cannot read it).
             if (!await SaveParametersAsync())
@@ -1049,5 +986,15 @@ public sealed partial class ComputeNailsPage : Page
         var store = new LayoutStore(Session);
         IReadOnlyList<FrameInfo> all = store.Frames();
         _layouts = store.Layouts(all).Where(layout => !layout.Is3D).ToList();
+    }
+
+    // Wide: the preview on the left, the options on the right (as on the Composition tab). Narrow: the options under the preview.
+    private void ApplyLayout(double width)
+    {
+        bool twoColumns = width >= TwoColumnsMinWidth;
+        OptionsColumn.Width = twoColumns ? new GridLength(400) : new GridLength(0);
+        Columns.ColumnSpacing = twoColumns ? 24 : 0;
+        Grid.SetColumn(OptionsPanel, twoColumns ? 1 : 0);
+        Grid.SetRow(OptionsPanel, twoColumns ? 0 : 1);
     }
 }

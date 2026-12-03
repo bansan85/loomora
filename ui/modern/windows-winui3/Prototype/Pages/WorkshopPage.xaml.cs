@@ -156,12 +156,17 @@ public sealed partial class WorkshopPage : Page
     // the result) starts at step 1 with a notice, and nothing is written: the record is replaced at the first step change.
     private async Task OpenPlayerAsync(ResultRow row)
     {
-        WorkshopReader? reader = WorkshopReader.Open(ProjectState.Session.ReaderHandle, row.Id);
+        // The result is read from the project as it stands, so a result computed in this session is playable before any save.
+        // The workshop reader keeps its own copy of the sequence: the lease is given back once it is opened.
+        (ProjectSession.ReaderLease? lease, string? refusal) = await ProjectState.Session.LeaseReaderAsync();
+        WorkshopReader? reader;
+        using (lease)
+            reader = lease == null ? null : WorkshopReader.Open(lease.Handle, row.Id);
         if (reader == null)
         {
             Notice.Error("Open of \"" + row.Name + "\" in the workshop",
-                         "The result cannot be read from the project file.", "The project is unchanged.",
-                         "Check that the project file is still there, then try again.");
+                         refusal ?? "The result cannot be read from the project.", "The project is unchanged.",
+                         "Check that the project is still open, then try again.");
             return;
         }
         CloseOpen();
@@ -206,24 +211,38 @@ public sealed partial class WorkshopPage : Page
     }
 
     // Reads the support and the nails of the layout the result was computed on, so that the pictures show the project's
-    // own nails. The nails are read on a worker thread under the reader lock; a result whose layout cannot be read shows
+    // own nails (ReadNailDotsAsync); a result whose layout cannot be read shows
     // no nail drawing (the step text is unchanged).
     private async Task LoadPicturesAsync(ResultRow row)
     {
         uint layout = row.Record.Raw["layout"] is System.Text.Json.Nodes.JsonValue lv && lv.TryGetValue(out uint l) ? l : 0;
         uint frameId = row.Record.Raw["frame"] is System.Text.Json.Nodes.JsonValue fv && fv.TryGetValue(out uint f) ? f : 0;
         FrameInfo? support = new LayoutStore(ProjectState.Session).Frames().Find(frameId);
+        Dictionary<uint, NailDot> nails = support == null ? new Dictionary<uint, NailDot>() : await ReadNailDotsAsync(layout, support);
+        _nailById = nails;
+        var all = nails.Values.ToList();
+        WholePicture.Support = support;
+        WholePicture.Nails = all;
+        ZoomPicture.Support = support;
+        ZoomPicture.Nails = all;
+    }
+
+    // The nails of a layout as the project holds them now (a layout computed or edited in this session included), read through
+    // a leased reader on a worker thread under the reader lock. Empty when the layout cannot be read.
+    private static async Task<Dictionary<uint, NailDot>> ReadNailDotsAsync(uint layout, FrameInfo support)
+    {
         var nails = new Dictionary<uint, NailDot>();
-        nint reader = ProjectState.Session.ReaderHandle;
-        if (support != null && reader != 0)
+        (ProjectSession.ReaderLease? lease, _) = await ProjectState.Session.LeaseReaderAsync();
+        using (lease)
         {
+            if (lease == null)
+                return nails;
+            nint reader = lease.Handle;
             (double width, double height) = NailDot.SizeOf(support);
             await Task.Run(() =>
             {
                 lock (BlockSources.ReaderLock)
                 {
-                    if (ProjectState.Session.ReaderHandle != reader)
-                        return;
                     using NailSet? set = NailSet.FromReader(reader, layout);
                     if (set == null)
                         return;
@@ -238,12 +257,7 @@ public sealed partial class WorkshopPage : Page
                 }
             });
         }
-        _nailById = nails;
-        var all = nails.Values.ToList();
-        WholePicture.Support = support;
-        WholePicture.Nails = all;
-        ZoomPicture.Support = support;
-        ZoomPicture.Nails = all;
+        return nails;
     }
 
     // A progress record that cannot be used: the notice gives the reason of its code. The C API exports no message

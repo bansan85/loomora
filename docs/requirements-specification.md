@@ -235,6 +235,8 @@ Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used 
 | Crescent moon | Boolean difference of two offset circles |
 | Free silhouette | Closed SVG path converted to a boundary polygon |
 
+In the support editor, a new support is named after its shape (its name and its size, for instance "Circle 200 mm" or "Rectangle 200 × 120 mm"); the name follows the shape until the person types another one. The preview of the support is drawn on millimetre rulers and can be zoomed (mouse wheel around the pointer, or buttons) and moved (drag of the empty area); the support keeps its position in millimetres and the rulers follow the view, which a reset button brings back to the whole support.
+
 ### 3.3 Import of supports and nails **[P0]**
 - **Tabular nail import** (CSV / TSV / JSON): `id: u32`, `x_mm: f64`, `y_mm: f64`, `diameter_mm: f64`, `type` (`boundary` / `interior`).
 - **Vector import** (SVG, DXF) to extract a contour or drilling points.
@@ -478,6 +480,7 @@ Voice prompts adapt their vocabulary so that they are immediately understandable
 ### 7.1 Palettes
 - CMYK, grayscale (black, charcoal, light gray, white), or a custom palette of up to **12 string colors** (HEX/RGB code, measured opacity).
 - Black/white or colored support.
+- **Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Spools tab offers no palette (CMYK, grayscale or custom); the person adds each spool with its own name and colour, up to 12 spools.
 
 ### 7.2 Weaving strategies **[P2 for multi-color; both strategies are required]**
 
@@ -487,6 +490,8 @@ Voice prompts adapt their vocabulary so that they are immediately understandable
 | **Interleaved** (optimal color at each step) | At each iteration, all colors are evaluated; the segment with the best colorimetric gain is applied | Clearly superior rendering and gradients | Requires juggling between strings or frequently tying / cutting |
 
 The rendering differs significantly between the two: the user must be able to **compare the simulations** before choosing. Each instruction carries a spool identifier.
+
+**Windows Modern UI (WinUI 3), owner decision of 2026-12-03**: the Compute path and Spools tabs offer no weaving strategy choice; the path is computed sequentially (the only strategy the backend computes, `compute_path.strategy` is saved as `sequential`).
 
 ---
 
@@ -779,7 +784,7 @@ The application must be translatable into **any language**.
 
 The inputs (images, supports, nail layouts, spools) are data only: they are entered once and reused by any number of jobs. The computation (job) combines them and generates the string path; a nail layout is always used with the support it belongs to.
 
-In the Computation group, the **Composition** tab (spec 007, WinUI 3 UI only) is placed between Network (§9.2) and Compute nails. It combines one support, one nail layout placed on it (centred by default, positioned in millimetres on the support), one image with its geometry and its adjustments, and saves the choice as a named composition, a reusable item of the project (§9.1). Compute nails and Compute path each take one composition as their input: Compute nails in place of its own image, support and nail layout selectors, and Compute path in place of its own image, support and nail layout selectors and of the Edit image for this job button, with a summary of the selected composition. A result records the composition it was computed with, so that editing a composition never changes an existing result.
+In the Computation group, the **Composition** tab (spec 007, WinUI 3 UI only) is placed between Network (§9.2) and Compute nails. It combines one support, one nail layout placed on it (centred by default, positioned in millimetres on the support), one image with its geometry and its adjustments, and saves the choice as a named composition, a reusable item of the project (§9.1). Compute nails and Compute path each take one composition as their input: Compute nails in place of its own image, support and nail layout selectors, and Compute path in place of its own image, support and nail layout selectors and of the Edit image for this job button, with a summary of the selected composition. A result records the composition it was computed with, so that editing a composition never changes an existing result. The preview of the composition (on the Composition tab, and read-only on Compute nails and Compute path) is drawn on millimetre rulers like the support editor's and can be zoomed (mouse wheel around the pointer, or buttons) and moved (drag of the empty area): the wheel zooms the whole scene, rulers included, and never changes the size of the picture, which is set with the handles of its outline, the Size slider or the + and - keys. The outline of the picture is drawn in its own colour, clearly apart from the colour of the support outline in the light and the dark themes.
 
 Main editing screen ("split screen"):
 - **Left**: source image and processed target image.
@@ -1026,6 +1031,8 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 
 | Date | Version | Change | Source |
 |---|---|---|---|
+| 2026-12-03 | V6.8 (no version bump) | §7.2: the Windows Modern UI (WinUI 3) Compute path and Spools tabs no longer offer the weaving strategy choice (sequential only) | Owner decision of 2026-12-03 |
+| 2026-12-03 | V6.8 (no version bump) | §7.1: the Windows Modern UI (WinUI 3) Spools tab no longer offers the CMYK, grayscale and custom palettes | Owner decision of 2026-12-03 |
 | 2026-11-28 | V6.8 (spec 007, no version bump) | Composition tab in the Computation group, between Network and Compute nails, WinUI 3 UI only: §2.3 postponed table for the other UIs (FR-036); §12 tab and composition input of Compute nails and Compute path; §9.1 compositions in `compute.json` (`compositions`, `next_composition_id`, `composition` member), snapshot in `result.json`, additive, no format version change | Spec 007 (`docs/implementation/specs/007-job-composition/spec.md`, FR-003 to FR-036); ADR 0035 (accepted 2026-11-27) |
 | 2026-11-21 | V6.8 | Image handling split in two: §4.1 import (the images page only imports; a dedicated window gives a minimal edit before the definitive import: rotation, mirror, zoom, crop); §4.2 editing for a job (same tools plus fit to the support, centring and adjustments, kept with the job, never changing the imported image); §12 flow: inputs (images, supports, nail layouts, spools) separated from the computation (job) | Owner request 2026-11-21 (WinUI prototype, pages Images and Computation) |
 | 2026-11-15 | V6.5 | Backend language: Rust, Cargo, `cbindgen` and UniFFI abandoned, one C++11 backend behind a handwritten C API; reading note, §2.1 column "Backend toolchain", §2.1.1 first sentence and 32-bit constraint, §2.2, §2.2.1, §14, §15.1.4 reading | Spec Clarifications 2026-11-12 (second session); ADR 0001, ADR 0011; spike S6 |

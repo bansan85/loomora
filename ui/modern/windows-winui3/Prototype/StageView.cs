@@ -1,0 +1,117 @@
+using System;
+using Microsoft.UI.Xaml.Input;
+using Windows.Foundation;
+
+namespace Loomora.WinUI.Prototype;
+
+// The view of a drawing stage (the support editor, and any stage drawn on MmRulers): a zoom and a pan applied to the base view
+// that fits the drawing in the stage. The drawing stays where it is in millimetres; the stage reads Scale, CentreX and CentreY
+// to place it, and gives them to the rulers, which then move and scale with it.
+//
+// The stage calls SetBase each time it is drawn (the base view follows the size of the stage and of the drawing), then draws
+// with Scale, CentreX and CentreY. The wheel zooms around the pointer, a drag moves the view, and Reset goes back to the base
+// view (zoom 1, no pan). The view raises Changed after each change the person makes; the stage then draws again.
+// Thread affinity: the UI thread.
+internal sealed class StageView
+{
+    // The zoom is relative to the base view (1 = the drawing fits the stage), within these limits.
+    internal const double MinZoom = 0.25;
+    internal const double MaxZoom = 200;
+
+    // One wheel notch (120 units of MouseWheelDelta), or one press of a zoom button, multiplies the zoom by this factor.
+    internal const double StepFactor = 1.25;
+    private const double WheelNotch = 120;
+
+    private double _zoom = 1;
+    private double _panX;
+    private double _panY;
+    private double _baseScale = 1;
+    private double _baseCentreX;
+    private double _baseCentreY;
+
+    private bool _panning;
+    private Point _panStart;
+    private double _panStartX;
+    private double _panStartY;
+
+    // Raised after the zoom or the pan changed, by the wheel, a drag, a zoom step or Reset.
+    internal event EventHandler? Changed;
+
+    // The zoom relative to the base view: 1 fits the drawing in the stage.
+    internal double Zoom => _zoom;
+
+    // The pixels per mm, and the pixel of 0 mm, in the stage as it is now.
+    internal double Scale => _baseScale * _zoom;
+    internal double CentreX => _baseCentreX + _panX;
+    internal double CentreY => _baseCentreY + _panY;
+
+    // True from the press that starts a drag of the view to its release.
+    internal bool IsPanning => _panning;
+
+    // Sets the base view: its pixels per mm (positive) and the pixel of 0 mm. The zoom and the pan are kept, so that a change of
+    // the size of the stage or of the drawing does not lose the view. Raises nothing: the caller is drawing.
+    internal void SetBase(double scale, double centreX, double centreY)
+    {
+        _baseScale = scale;
+        _baseCentreX = centreX;
+        _baseCentreY = centreY;
+    }
+
+    // Multiplies the zoom by `factor` (limited to MinZoom..MaxZoom), keeping the point of the drawing under `anchor` (a pixel of
+    // the stage) where it is.
+    internal void ZoomAt(Point anchor, double factor)
+    {
+        double zoom = Math.Clamp(_zoom * factor, MinZoom, MaxZoom);
+        if (zoom == _zoom)
+            return;
+        double ratio = zoom / _zoom;
+        _panX = anchor.X - _baseCentreX - (anchor.X - CentreX) * ratio;
+        _panY = anchor.Y - _baseCentreY - (anchor.Y - CentreY) * ratio;
+        _zoom = zoom;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Goes back to the base view.
+    internal void Reset()
+    {
+        if (_zoom == 1 && _panX == 0 && _panY == 0)
+            return;
+        _zoom = 1;
+        _panX = 0;
+        _panY = 0;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Zooms around the pointer for a turn of the mouse wheel: the zoom grows when the wheel is pushed away. Returns false, and does
+    // nothing, when the event is not a wheel turn.
+    internal bool TryZoomWheel(PointerRoutedEventArgs e, Point anchor)
+    {
+        int delta = e.GetCurrentPoint(null).Properties.MouseWheelDelta;
+        if (delta == 0)
+            return false;
+        ZoomAt(anchor, Math.Pow(StepFactor, delta / WheelNotch));
+        return true;
+    }
+
+    // Starts a drag of the view at the pixel `start`.
+    internal void BeginPan(Point start)
+    {
+        _panning = true;
+        _panStart = start;
+        _panStartX = _panX;
+        _panStartY = _panY;
+    }
+
+    // Moves the view so that the point of the drawing that was under the pixel `start` is under `current`. Does nothing when no
+    // drag is in progress.
+    internal void PanTo(Point current)
+    {
+        if (!_panning)
+            return;
+        _panX = _panStartX + current.X - _panStart.X;
+        _panY = _panStartY + current.Y - _panStart.Y;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    internal void EndPan() => _panning = false;
+}

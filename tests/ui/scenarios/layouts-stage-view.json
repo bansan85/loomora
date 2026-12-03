@@ -1,0 +1,40 @@
+{
+  "name": "layouts-stage-view",
+  "description": "The preview of the Nail layouts editor is a view that can be zoomed and moved (StageView), the same as the one of the support editor: the mouse wheel zooms around the pointer and a drag on the empty stage moves the view, the support, the shape of the layout and its nails staying where they are in millimetres while the rulers follow. UI Automation cannot turn a wheel or drag the mouse, so this scenario drives the same view through its three buttons: zoom in and zoom out (one 25 % step each) and reset view, and reads the zoom the stage shows (100 % is the view that fits the support). Opening another editor starts again at 100 %. The preview also holds the handles of the shape (layouts.shape-handles), which resize it by hand.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50, one layout Circle 200",
+    "a step multiplies the zoom by 1.25: 125 % after one zoom in, 156 % after two (156.25 rounded to a whole percent), 80 % after one zoom out from 100 %",
+    "the wheel, the drag of the view and the drag of a handle are not scripted (no such step in the runner): they are not covered here; the handles are only checked to be in the tree",
+    "the editor of a new layout shows its zone as a circle inscribed in the support, so the shape has handles (the project is not read-only)",
+    "the project is left unchanged and not saved; the editor is closed with Back without saving, so no prompt"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-layouts"},
+    {"invoke": "layouts.add-layout-menu-button"},
+    {"invoke": "layouts.layout-menu-item", "timeout_ms": 15000},
+    {"expect": "layouts.stage-zoom-text", "value": "100 %", "timeout_ms": 10000},
+    {"expect_named": "layouts.shape-handles"},
+
+    {"invoke": "layouts.zoom-in-button"},
+    {"expect": "layouts.stage-zoom-text", "value": "125 %"},
+    {"invoke": "layouts.zoom-in-button"},
+    {"expect": "layouts.stage-zoom-text", "value": "156 %"},
+    {"invoke": "layouts.reset-view-button"},
+    {"expect": "layouts.stage-zoom-text", "value": "100 %"},
+    {"invoke": "layouts.zoom-out-button"},
+    {"expect": "layouts.stage-zoom-text", "value": "80 %"},
+
+    {"invoke": "layouts.back-to-the-nail-layouts-button"},
+    {"invoke": "layouts.add-layout-menu-button"},
+    {"invoke": "layouts.layout-menu-item", "timeout_ms": 15000},
+    {"expect": "layouts.stage-zoom-text", "value": "100 %", "timeout_ms": 10000}
+  ]
+}
