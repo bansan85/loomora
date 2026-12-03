@@ -178,6 +178,8 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Windows MAUI (Modern) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
 | Web (PWA) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 7 (PWA / WebAssembly delivery) |
 
+**Spool opacity postponed on the Linux, Android and Legacy UIs**: the opacity of a spool (§9.1, from 0.001 to 1) is set on the Spools page of the Windows Modern UI (WinUI 3) only, and is not yet editable on those interfaces; postponed, phase to be set by the owner.
+
 ### 2.4 Compute engines: CPU and GPU **[P0]**
 Two interchangeable implementations behind a single interface, with automatic selection at startup according to the detected capabilities (the user can force an engine).
 
@@ -641,6 +643,8 @@ A result refers to **one frame, one layout of that frame, one or more images and
 - `extensions`: free object with keys prefixed by a namespace (ignored by readers that do not know it).
 
 **`spools.json`** — an object `{ "spools": [ … ] }` whose array holds `{ id, name, color, opacity, diameter_mm, available_length_mm?, material?, domain? }` (`domain`: `exterior` | `interior` | `both`, §3.6.4).
+
+The opacity of a spool is from 0.001 to 1 (a new spool is opaque, 1) and is set on the Spools page of the Windows Modern UI (WinUI 3).
 
 **`nails.json`** (one per layout) — an object `{ "nails": [ … ] }` whose array holds `{ id, x, y, diameter, kind, label? }`; a 3D nail adds `z`, `axis`, `length`, `side`, `face` (§3.6.3):
 - `id`: unique u32 within the layout, not necessarily contiguous;

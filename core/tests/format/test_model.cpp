@@ -314,9 +314,15 @@ TEST_CASE("model: spool rules", "[model]") {
     Spool s = spool();
     s.opacity = 0;
     CHECK(check(s) == "schema.value");
-    s.opacity = 1e-12;
+    s.opacity = 0.0005; // below the floor of 0.001 (the default transparency of the Compute path)
+    CHECK(check(s) == "schema.value");
+    s.opacity = 0.001;
+    CHECK(check(s) == "");
+    s.opacity = 1;
     CHECK(check(s) == "");
     s.opacity = 1.0000001;
+    CHECK(check(s) == "schema.value");
+    s.opacity = 1.5;
     CHECK(check(s) == "schema.value");
     s.opacity = kNaN;
     CHECK(check(s) == "num.not_finite");
@@ -333,6 +339,15 @@ TEST_CASE("model: spool rules", "[model]") {
     s.available_length_mm = 200000;
     CHECK(check(s) == "");
     CHECK(s.domain == kDomainExterior);
+}
+
+TEST_CASE("model: spool opacity message names the range", "[model]") {
+    Spool s = spool();
+    s.opacity = 0.0005;
+    Report r;
+    check_spool(s, "spools.json", r);
+    REQUIRE(r.count() == 1);
+    CHECK(r.at(0).message.find("from 0.001 to 1") != std::string::npos);
 }
 
 TEST_CASE("model: spool identifiers are unique", "[model]") {
