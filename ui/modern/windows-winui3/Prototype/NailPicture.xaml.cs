@@ -41,6 +41,15 @@ public sealed partial class NailPicture : UserControl
         DependencyProperty.Register(nameof(Zoom), typeof(double), typeof(NailPicture),
             new PropertyMetadata(1.0, OnChanged));
 
+    // The colour of the support ("#rrggbb", as SupportStore keeps it): the fill of its outline. SupportStore.DefaultBackground when it
+    // is absent or invalid.
+    public static readonly DependencyProperty SupportBackgroundProperty =
+        DependencyProperty.Register(nameof(SupportBackground), typeof(string), typeof(NailPicture),
+            new PropertyMetadata(SupportStore.DefaultBackground, OnChanged));
+
+    // The colour of the current nail, its thread and its arc: the red of the picture, which its caption names.
+    private static readonly Windows.UI.Color CurrentNailColour = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
+
     public NailPicture()
     {
         InitializeComponent();
@@ -84,6 +93,12 @@ public sealed partial class NailPicture : UserControl
         set => SetValue(ZoomProperty, value);
     }
 
+    public string? SupportBackground
+    {
+        get => (string?)GetValue(SupportBackgroundProperty);
+        set => SetValue(SupportBackgroundProperty, value);
+    }
+
     private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is NailPicture picture)
@@ -119,6 +134,11 @@ public sealed partial class NailPicture : UserControl
             for (int i = 0; i + 1 < outline.Length; i += 2)
                 outlinePoints.Add(Screen(Base(outline[i] + width / 2, height / 2 - outline[i + 1])));
         }
+        // The support area takes its colour. The outline of the support reads on it as the accent colour does, else black or white
+        // (SupportStore.OutlineBrush, as the support editor draws it).
+        Windows.UI.Color fill = Swatch.Of(SupportStore.NormaliseColour(SupportBackground) ?? SupportStore.DefaultBackground).Color;
+        OutlineShape.Fill = new SolidColorBrush(fill);
+        OutlineShape.Stroke = SupportStore.OutlineBrush(fill);
         OutlineShape.Points = outlinePoints;
 
         double nailRadius = zoomed ? 2.5 : 1.2;
@@ -146,6 +166,15 @@ public sealed partial class NailPicture : UserControl
         // to the next nail's side, and its arrow shows the way the thread wraps around the nail.
         ThreadLine.Data = Previous == null ? null : new LineGeometry { StartPoint = Screen(Base(Previous.X, Previous.Y)), EndPoint = now };
         DrawArc(now, currentRadius + ArcExtraRadius, (x, y) => Screen(Base(x, y)));
+
+        // The red marks keep their colour. A thread or an arc (lines) takes black or white when red does not read on the support
+        // area; the current nail and the arrow of the arc (filled) get a black or white outline instead (LayoutDrawing.MarkOutline).
+        Brush red = new SolidColorBrush(SupportStore.LineOn(fill, CurrentNailColour));
+        ThreadLine.Stroke = red;
+        ArcPath.Stroke = red;
+        CurrentNail.Stroke = ArcHead.Stroke = LayoutDrawing.MarkOutline(fill, CurrentNailColour);
+        CurrentNail.StrokeThickness = 1;
+        ArcHead.StrokeThickness = 1;
     }
 
     // Draws the arc around the current nail (screen px), from the previous nail's direction to the next nail's, with
