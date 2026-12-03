@@ -900,6 +900,52 @@ static const Picture kPictures[] = {
      "000000ffffffffff000000ffffffffff000000ffffffffff000000ffffffffff000000ffffffffff000000ffffffffff"
      "000000ffffffffff000000ffffffffff"
     },
+    {"detect anthracite block on white", 8, 8,
+     "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+     "ffffffffffffffffffffffffffffffffffffffffffffffff231f20ff231f20ff231f20ff231f20ffffffffffffffffff"
+     "ffffffffffffffff231f20ff231f20ff231f20ff231f20ffffffffffffffffffffffffffffffffff231f20ff231f20ff"
+     "231f20ff231f20ffffffffffffffffffffffffffffffffff231f20ff231f20ff231f20ff231f20ffffffffffffffffff"
+     "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+     "ffffffffffffffffffffffffffffffff"
+    },
+    {"detect red block on white", 8, 8,
+     "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+     "ffffffffffffffffffffffffffffffffffffffffffffffffff0000ffff0000ffff0000ffff0000ffffffffffffffffff"
+     "ffffffffffffffffff0000ffff0000ffff0000ffff0000ffffffffffffffffffffffffffffffffffff0000ffff0000ff"
+     "ff0000ffff0000ffffffffffffffffffffffffffffffffffff0000ffff0000ffff0000ffff0000ffffffffffffffffff"
+     "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+     "ffffffffffffffffffffffffffffffff"
+    },
+    {"detect nine grey levels", 9, 8,
+     "000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff"
+     "5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bff"
+     "bababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff"
+     "000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff"
+     "5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bff"
+     "bababaffd9d9d9fff8f8f8ff000000ff1f1f1fff3e3e3eff5d5d5dff7c7c7cff9b9b9bffbababaffd9d9d9fff8f8f8ff"
+    },
+    {"detect 95 of 100 in eight colours", 10, 10,
+     "010101ff020202ff030303ff040404ff050505ff000000ff000000ff000000ff000000ff000000ff000000ff000000ff"
+     "000000ff000000ff000000ff000000ff000000ff202020ff202020ff202020ff202020ff202020ff202020ff202020ff"
+     "202020ff202020ff202020ff202020ff202020ff404040ff404040ff404040ff404040ff404040ff404040ff404040ff"
+     "404040ff404040ff404040ff404040ff404040ff606060ff606060ff606060ff606060ff606060ff606060ff606060ff"
+     "606060ff606060ff606060ff606060ff606060ff808080ff808080ff808080ff808080ff808080ff808080ff808080ff"
+     "808080ff808080ff808080ff808080ff808080ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ff"
+     "a0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ff"
+     "c0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ff"
+     "e0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ff"
+    },
+    {"detect 94 of 100 in eight colours", 10, 10,
+     "010101ff020202ff030303ff040404ff050505ff060606ff000000ff000000ff000000ff000000ff000000ff000000ff"
+     "000000ff000000ff000000ff000000ff000000ff000000ff202020ff202020ff202020ff202020ff202020ff202020ff"
+     "202020ff202020ff202020ff202020ff202020ff202020ff404040ff404040ff404040ff404040ff404040ff404040ff"
+     "404040ff404040ff404040ff404040ff404040ff404040ff606060ff606060ff606060ff606060ff606060ff606060ff"
+     "606060ff606060ff606060ff606060ff606060ff606060ff808080ff808080ff808080ff808080ff808080ff808080ff"
+     "808080ff808080ff808080ff808080ff808080ff808080ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ff"
+     "a0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffa0a0a0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ff"
+     "c0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffc0c0c0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ff"
+     "e0e0e0ffe0e0e0ffe0e0e0ffe0e0e0ff"
+    },
 };
 
 static const AdjustCase kAdjustCases[] = {
@@ -959,15 +1005,20 @@ static const ThumbnailCase kThumbnailCases[] = {
 
 static const DetectCase kDetectCases[] = {
     {"checker", "detect checker", 1, 1},
-    {"gray ramp", "detect gray ramp", 2, 1},
+    {"gray ramp", "detect gray ramp", 1, 1},
     {"colour ramp", "detect colour ramp", 2, 2},
     {"disc on transparent", "detect disc on transparent", 1, 1},
     {"one red pixel", "detect one red pixel", 1, 1},
-    {"eight red pixels", "detect eight red pixels", 2, 2},
+    {"eight red pixels", "detect eight red pixels", 1, 2},
     {"jpeg-like black and white", "detect jpeg-like black and white", 1, 1},
     {"fully transparent", "detect fully transparent", 1, 1},
     {"61 flat of 64", "detect 61 flat of 64", 1, 1},
-    {"60 flat of 64", "detect 60 flat of 64", 2, 1},
+    {"60 flat of 64", "detect 60 flat of 64", 1, 1},
+    {"anthracite block on white", "detect anthracite block on white", 1, 1},
+    {"red block on white", "detect red block on white", 1, 2},
+    {"nine grey levels", "detect nine grey levels", 2, 1},
+    {"95 of 100 in eight colours", "detect 95 of 100 in eight colours", 1, 1},
+    {"94 of 100 in eight colours", "detect 94 of 100 in eight colours", 2, 1},
 };
 
 } // namespace image_vectors
