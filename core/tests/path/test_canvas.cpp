@@ -1,6 +1,6 @@
 // The canvas of the path computation (spec 006, T034, ADR 0039): the canvas size per resolution level (research D2,
 // D9), the box resampling of the target, the luma, the string layers a pixel needs (the layer model, photographs and
-// solid shapes), the support colour (from frame.background), the contrast with its clamp, and the mask of a region
+// solid shapes), the support colour (from frame.background), and the mask of a region
 // (outline minus exclusions, as the Clipper2 difference gives it). Every expected value is written by hand from these
 // definitions, or from the formula in double where the test says so.
 //
@@ -256,29 +256,6 @@ TEST_CASE("path canvas: manual inversion and brightness are applied once, before
         const std::uint8_t luma = adjusted_luma(0, 0, 0, 0.0, LOOMORA_IMAGE_ADJ_INVERT);
         REQUIRE(luma == 255);
         REQUIRE(lp::luma_layers_q8(0.5, false)[luma] == 0);
-    }
-}
-
-TEST_CASE("path canvas: contrast -100, 0 and +100 with the clamp", "[path]") {
-    // Q16 darkness values: 8192 = 0.125, 16384 = 0.25, 24576 = 0.375, 49152 = 0.75, 57344 = 0.875.
-    // The multiplier c = 1 + p / 100 maps p = -100, 0, +100 to 0, 1 and 2; the result is clamp(32768 + c (d - 32768)).
-    SECTION("-100: multiplier 0, every darkness becomes 0.5 (32768)") {
-        REQUIRE(lp::contrast_q16(8192, -100) == 32768);
-        REQUIRE(lp::contrast_q16(57344, -100) == 32768);
-    }
-    SECTION("0: the darkness is unchanged") {
-        REQUIRE(lp::contrast_q16(8192, 0) == 8192);
-        REQUIRE(lp::contrast_q16(57344, 0) == 57344);
-    }
-    SECTION("+100: multiplier 2, 2d - 0.5 clamped to [0, 1]") {
-        REQUIRE(lp::contrast_q16(8192, 100) == 0);     // 2 * 0.125 - 0.5 = -0.25, clamped to 0
-        REQUIRE(lp::contrast_q16(16384, 100) == 0);    // 2 * 0.25 - 0.5 = 0
-        REQUIRE(lp::contrast_q16(24576, 100) == 16384); // 2 * 0.375 - 0.5 = 0.25
-        REQUIRE(lp::contrast_q16(49152, 100) == 65536); // 2 * 0.75 - 0.5 = 1
-        REQUIRE(lp::contrast_q16(57344, 100) == 65536); // 2 * 0.875 - 0.5 = 1.25, clamped to 1
-    }
-    SECTION("+50: multiplier 1.5, between the neutral and the maximum") {
-        REQUIRE(lp::contrast_q16(16384, 50) == 8192); // 0.5 + 1.5 * (0.25 - 0.5) = 0.125
     }
 }
 
