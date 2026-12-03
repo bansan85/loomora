@@ -35,10 +35,10 @@
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <ListView x:Name="ImageList" SelectionMode="Single"
+            <ListView x:Name="ImageList" SelectionMode="Single" IsItemClickEnabled="True"
                       ItemTemplate="{StaticResource ImageItemTemplate}"
                       AutomationProperties.Name="Images of the project"
-                      AutomationProperties.HelpText="The pictures the computations can use."
+                      AutomationProperties.HelpText="The pictures the computations can use. Click one to change its type and mode or to replace it."
                       AutomationProperties.AutomationId="images.image-list">
                 <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
             </ListView>
@@ -47,8 +47,12 @@
                 <Button x:Name="ImportImageButton" Content="Import image…" Style="{StaticResource AccentButtonStyle}" Tag="window"
                         Click="ImportImage_Click"
                         AutomationProperties.Name="Import image"
-                        AutomationProperties.HelpText="Chooses a picture (PNG, JPEG or WebP). It joins the project once you confirm its type and mode."
+                        AutomationProperties.HelpText="Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; click its row to change them."
                         AutomationProperties.AutomationId="images.import-image-button" />
+                <Button x:Name="EditImageButton" Content="Edit image…" Tag="window" IsEnabled="False"
+                        Click="EditImage_Click" AutomationProperties.Name="Edit image"
+                        AutomationProperties.HelpText="Changes the picture type and the mode of the selected image, or replaces the image. Clicking a row does the same."
+                        AutomationProperties.AutomationId="images.edit-image-button" />
                 <Button x:Name="RemoveImageButton" Content="Remove image" Tag="window" IsEnabled="False"
                         Click="RemoveImage_Click" AutomationProperties.Name="Remove image"
                         AutomationProperties.HelpText="Removes the selected image. Asks for confirmation when results use it."
