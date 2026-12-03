@@ -25,9 +25,8 @@ namespace Loomora.WinUI.Prototype;
 public sealed record StageAdjustments(double Brightness, double Contrast, double Gamma, double Blur, int? Threshold,
     bool Grayscale, bool Invert);
 
-// The stage of a job, hosted by ImageEditorWindow in the job mode: the picture processed by the backend under the frame
-// of the support's shape, with the rotation, zoom, fit and adjustments of one computation (the import mode stays in
-// ImageEditorWindow).
+// The stage of a job, hosted by the Composition and Compute pages: the picture processed by the backend under the frame
+// of the support's shape, with the rotation, zoom, fit and adjustments of one computation.
 public sealed partial class JobStage : UserControl
 {
     // The edit of the job, as the controls set it.

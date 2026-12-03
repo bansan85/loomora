@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- The stage of a job, hosted by ImageEditorWindow in the job mode. The frame is the support's shape, centred on the
+    <!-- The stage of a job, hosted by the Composition and Compute pages. The frame is the support's shape, centred on the
          stage. The preview is the picture processed by the backend (rotation, mirror, crop, adjustments); the icon stands
          for the picture until it is shown. -->
     <Grid>
