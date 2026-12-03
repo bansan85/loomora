@@ -152,6 +152,7 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_admissibility.cpp
     path/test_lazy_equals_full.cpp
     path/test_greedy_vectors.cpp
+    path/test_greedy_layers.cpp
     path/test_job_chunks.cpp
     path/test_job_stop.cpp
     path/test_determinism.cpp
