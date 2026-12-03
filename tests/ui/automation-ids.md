@@ -127,6 +127,8 @@ The former `images.edit-cancel-button` (the Cancel button of the edit dialog) is
 
 Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Composition and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists: the Images page edits in the page itself, see above).
 
+The outline of the picture on the Composition tab and its eight handles are drawn in `DrawingStyle.PictureColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
+
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |

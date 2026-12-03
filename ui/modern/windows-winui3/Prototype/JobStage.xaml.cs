@@ -650,7 +650,7 @@ public sealed partial class JobStage : UserControl
         Canvas.SetTop(Picture, cy - Picture.Height / 2);
         // The source picture moves and scales under the frame; the composition target is not drawn over it (no duplicate).
         TargetImage.Visibility = Visibility.Collapsed;
-        // On the Composition tab the crop shows by the dim outside it and the composition picture; the blue outline is the picture.
+        // On the Composition tab the crop shows by the dim outside it and the composition picture; the outline of the picture shows its size.
         CropFrame.Visibility = _layoutMode ? Visibility.Collapsed : Visibility.Visible;
         StageCaption.Visibility = _readOnly && _message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
@@ -678,7 +678,7 @@ public sealed partial class JobStage : UserControl
             width = _edit.FrameWidth;
             height = _edit.FrameHeight;
             CropFrame.CornerRadius = new CornerRadius(_layoutMode && _edit.Fit == "Circular" ? width / 2 : 0);
-            StageCaption.Text = _readOnly ? _message : "Drag a handle of the blue outline to scale the picture. Drag the picture to move it under the frame.";
+            StageCaption.Text = _readOnly ? _message : "Drag a handle of the picture outline to scale the picture. Drag the picture to move it under the frame.";
         }
 
         CropFrame.Width = width;
