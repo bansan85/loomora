@@ -3,7 +3,7 @@
   "description": "Compute path preview: the Layer slider shows the weaving up to a line (D). The strings are the first N lines of the job: moving the slider to N redraws the strings up to the Nth line, and 0 shows none. The page must give the slider's value to the stage (JobStage.SetStringLines); before the fix the slider only changed its text.",
   "assumptions": [
     "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json: a finished run of it holds more than 2 steps (the lines of the fixture are 3000; the run stops earlier only when the length or the error threshold is reached, which the fixture does not reach in its first lines).",
-    "the Layer slider (compute.layer-slider) runs from 0 to the number of lines (ComputePage.UpdateLayer); each change of its value redraws the strings with the first N lines (N the value rounded), so the stage's name shows the number of lines it draws: compute.path-strings reads lines shown N (new id, to add to tests/ui/automation-ids.md).",
+    "the Layer slider (compute.layer-slider) runs from 0 to the number of lines (ComputePage.UpdateLayer); each change of its value redraws the strings with the first N lines (N the value rounded), so the stage's name shows the number of lines it draws: compute.path-strings reads lines shown N (new id, to add to tests/ui/automation-ids.md). As in compute-preview-colour, the runner must read that name (Peers.ReadAsync fallback to GetName, not done).",
     "the text of the slider (compute.layer-text) is not checked here: its wording is the page's (it still says nothing is computed).",
     "the run is short and finishes (progress phase Finished); the 60 s timeout covers a slow machine."
   ],
