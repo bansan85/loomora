@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cstring>
+#include <new>
+#include <vector>
 
 #include "../../include/loomora.h"
 
@@ -15,6 +17,8 @@ const std::int64_t kMaxPixels = 268435456; // 2^28 pixels, a 1 GiB RGBA8 buffer
 const std::int32_t kMaxThumbnailSide = 4096;
 const double kMinBlur = 0.01; // below it the blur is off
 const double kPi = 3.14159265358979323846;
+const std::size_t kColourSlots = static_cast<std::size_t>(1) << 24; // one counter per 24-bit RGB colour
+const std::size_t kSolidColours = 8; // solid shapes use at most this many colours (the most frequent)
 
 bool size_ok(std::int32_t w, std::int32_t h) {
     return w >= 1 && h >= 1 && w <= kMaxSide && h <= kMaxSide && static_cast<std::int64_t>(w) * h <= kMaxPixels;
@@ -25,6 +29,27 @@ bool within(double v, double lo, double hi) { return v >= lo && v <= hi; }
 
 std::size_t bytes_of(std::int32_t w, std::int32_t h) {
     return static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4u;
+}
+
+// The sum of the kSolidColours largest counts, in one pass that keeps the largest seen so far.
+std::uint64_t largest_counts_total(const std::vector<std::uint32_t> &counts) {
+    std::uint32_t best[kSolidColours] = {};
+    for (std::size_t colour = 0; colour < counts.size(); ++colour) {
+        const std::uint32_t n = counts[colour];
+        if (n == 0)
+            continue;
+        std::size_t least = 0;
+        for (std::size_t i = 1; i < kSolidColours; ++i) {
+            if (best[i] < best[least])
+                least = i;
+        }
+        if (n > best[least])
+            best[least] = n;
+    }
+    std::uint64_t total = 0;
+    for (std::size_t i = 0; i < kSolidColours; ++i)
+        total += best[i];
+    return total;
 }
 
 enum Delivery { kQuery, kWrite, kBad };
@@ -352,28 +377,33 @@ std::int32_t detect(const std::uint8_t *rgba, std::int32_t width, std::int32_t h
                     std::int32_t *mode) {
     if (rgba == nullptr || !size_ok(width, height))
         return LOOMORA_ERR_INVALID;
+    std::vector<std::uint32_t> counts;
+    try {
+        counts.assign(kColourSlots, 0u);
+    } catch (const std::bad_alloc &) {
+        return LOOMORA_ERR_NO_MEMORY;
+    }
     std::uint64_t opaque = 0;
-    std::uint64_t flat = 0;
     std::uint64_t colourful = 0;
     const std::size_t total = bytes_of(width, height);
     for (std::size_t at = 0; at < total; at += 4) {
         if (rgba[at + 3] < 128)
             continue;
-        const int r = rgba[at];
-        const int g = rgba[at + 1];
-        const int b = rgba[at + 2];
-        const int hi = r > g ? (r > b ? r : b) : (g > b ? g : b);
-        const int lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
+        const std::size_t r = rgba[at];
+        const std::size_t g = rgba[at + 1];
+        const std::size_t b = rgba[at + 2];
+        const std::size_t hi = r > g ? (r > b ? r : b) : (g > b ? g : b);
+        const std::size_t lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
         ++opaque;
-        if (hi <= 32 || lo >= 223)
-            ++flat;
+        ++counts[(r << 16) | (g << 8) | b];
         if (hi - lo > 32)
             ++colourful;
     }
     std::int32_t kind = LOOMORA_IMAGE_TYPE_SOLID_SHAPES;
     std::int32_t colour_mode = LOOMORA_IMAGE_MODE_GRAY;
     if (opaque != 0) {
-        kind = flat * 100u >= 95u * opaque ? LOOMORA_IMAGE_TYPE_SOLID_SHAPES : LOOMORA_IMAGE_TYPE_PHOTOGRAPH;
+        kind = largest_counts_total(counts) * 100u >= 95u * opaque ? LOOMORA_IMAGE_TYPE_SOLID_SHAPES
+                                                                   : LOOMORA_IMAGE_TYPE_PHOTOGRAPH;
         colour_mode = colourful * 100u > 5u * opaque ? LOOMORA_IMAGE_MODE_COLOR : LOOMORA_IMAGE_MODE_GRAY;
     }
     if (type != nullptr)

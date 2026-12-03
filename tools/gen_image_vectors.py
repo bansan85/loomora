@@ -121,7 +121,27 @@ def detect_picture(name):
         return picture(8, 8, lambda x, y: mid if y * 8 + x < 3 else (white if x % 2 else black))
     if name == "60 flat of 64":
         return picture(8, 8, lambda x, y: mid if y * 8 + x < 4 else (white if x % 2 else black))
+    if name == "anthracite block on white":
+        return picture(8, 8, lambda x, y: (35, 31, 32, 255) if 2 <= x < 6 and 2 <= y < 6 else white)
+    if name == "red block on white":
+        return picture(8, 8, lambda x, y: (255, 0, 0, 255) if 2 <= x < 6 and 2 <= y < 6 else white)
+    if name == "nine grey levels":
+        return picture(9, 8, lambda x, y: (x * 31, x * 31, x * 31, 255))
+    if name == "95 of 100 in eight colours":
+        # five single pixels of other greys first, so that the first colours seen are not the most frequent
+        return runs_picture([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (0, 12), (32, 12), (64, 12), (96, 12),
+                             (128, 12), (160, 12), (192, 12), (224, 11)])
+    if name == "94 of 100 in eight colours":
+        return runs_picture([(1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (0, 12), (32, 12), (64, 12),
+                             (96, 12), (128, 12), (160, 12), (192, 11), (224, 11)])
     raise KeyError(name)
+
+
+def runs_picture(runs):
+    """A 10 x 10 grey picture whose pixels come in runs of (grey level, count), in pixel order."""
+    px = [(g, g, g, 255) for g, count in runs for _ in range(count)]
+    assert len(px) == 100
+    return picture(10, 10, lambda x, y: px[y * 10 + x])
 
 
 # ---- the model of loomora_image_adjust -----------------------------------------------------------------
@@ -273,18 +293,19 @@ def thumbnail(pic, max_side):
 
 def detect(pic):
     _, _, px = pic
-    opaque = flat = colourful = 0
+    opaque = colourful = 0
+    count = {}  # 24-bit colour -> number of counted pixels
     for (r, g, b, a) in px:
         if a < 128:
             continue
         opaque += 1
-        if max(r, g, b) <= 32 or min(r, g, b) >= 223:
-            flat += 1
+        count[(r, g, b)] = count.get((r, g, b), 0) + 1
         if max(r, g, b) - min(r, g, b) > 32:
             colourful += 1
     if opaque == 0:
         return (TYPE_SOLID, MODE_GRAY)
-    kind = TYPE_SOLID if flat * 100 >= 95 * opaque else TYPE_PHOTO
+    top = sum(sorted(count.values(), reverse=True)[:8])  # the 8 most frequent colours
+    kind = TYPE_SOLID if top * 100 >= 95 * opaque else TYPE_PHOTO
     mode = MODE_COLOR if colourful * 100 > 5 * opaque else MODE_GRAY
     return (kind, mode)
 
@@ -392,7 +413,8 @@ def build():
     detect_cases = []  # name, input, type, mode
     for name in ("checker", "gray ramp", "colour ramp", "disc on transparent", "one red pixel",
                  "eight red pixels", "jpeg-like black and white", "fully transparent", "61 flat of 64",
-                 "60 flat of 64"):
+                 "60 flat of 64", "anthracite block on white", "red block on white", "nine grey levels",
+                 "95 of 100 in eight colours", "94 of 100 in eight colours"):
         src = add("detect " + name, detect_picture(name))
         kind, mode = detect(pictures[src])
         detect_cases.append((name, src, kind, mode))

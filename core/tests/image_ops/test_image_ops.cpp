@@ -350,7 +350,7 @@ TEST_CASE("image_ops.thumbnail_within_256", "[image_ops]") {
 TEST_CASE("image_ops.detect", "[image_ops]") {
     // Type (solid shapes or photograph) and suggested mode (gray or colour) on the fixed pictures.
     const std::size_t count = sizeof(image_vectors::kDetectCases) / sizeof(image_vectors::kDetectCases[0]);
-    REQUIRE(count == 10);
+    REQUIRE(count == 15);
     for (std::size_t i = 0; i < count; ++i) {
         const image_vectors::DetectCase &c = image_vectors::kDetectCases[i];
         INFO(c.name);
