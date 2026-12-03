@@ -41,16 +41,12 @@ internal static class LayoutDrawing
     {
         double scale = Scale(frame, size);
         double centre = size / 2 + margin;
-        var points = new PointCollection();
         if (frame.Outline.Length >= 6)
-        {
-            for (int i = 0; i + 1 < frame.Outline.Length; i += 2)
-                points.Add(new Point(centre + frame.Outline[i] * scale, centre - frame.Outline[i + 1] * scale));
-            return points;
-        }
+            return PolylinePoints(frame.Outline, scale, centre);
         (double width, double height) = SizeOf(frame);
         double w = width / 2 * scale;
         double h = height / 2 * scale;
+        var points = new PointCollection();
         points.Add(new Point(centre - w, centre - h));
         points.Add(new Point(centre + w, centre - h));
         points.Add(new Point(centre + w, centre + h));
@@ -58,10 +54,45 @@ internal static class LayoutDrawing
         return points;
     }
 
-    // The outline as a closed geometry that is not filled (to be stroked), or null for a support with no outline to draw.
-    internal static Geometry? Outline(FrameInfo frame, double size)
+    // An outline in mm (flat x, y pairs, origin at the centre of the support) at `scale` px per mm, around `centre` px. The
+    // support, its layout shape and its nails all go through this placement, so that they line up.
+    internal static PointCollection PolylinePoints(double[] outline, double scale, double centre)
     {
-        PointCollection points = OutlinePoints(frame, size);
+        var points = new PointCollection();
+        for (int i = 0; i + 1 < outline.Length; i += 2)
+            points.Add(new Point(centre + outline[i] * scale, centre - outline[i + 1] * scale));
+        return points;
+    }
+
+    // The zone of a layout in a square of `size` px, placed as the support is: empty when the layout has no zone to draw.
+    internal static PointCollection ZonePoints(FrameInfo frame, double[]? zone, double size, double margin = 0)
+    {
+        return zone is { Length: >= 6 } ? PolylinePoints(zone, Scale(frame, size), size / 2 + margin) : new PointCollection();
+    }
+
+    // The outline in mm of the zone a layout stores (its shape parameters, as compute.json keeps them), or null when it stores none
+    // or its shape is not valid.
+    internal static double[]? ZoneOf(string? zoneJson)
+    {
+        if (zoneJson == null)
+            return null;
+        ShapeSpec? spec = SupportStore.ShapeFromParamsJson(zoneJson, out double[]? polyline);
+        return spec == null ? null : SupportStore.Resolve(spec, polyline, out _);
+    }
+
+    // The shape of a layout as a closed geometry that is not filled (to be stroked, dashed) in a square of `size` px: its zone, or
+    // the outline of its support when the zone is null (its nails may then lie anywhere on the support).
+    internal static Geometry? ShapeGeometry(FrameInfo frame, double[]? zone, double size, double margin = 0)
+    {
+        return Closed(zone is { Length: >= 6 } ? ZonePoints(frame, zone, size, margin) : OutlinePoints(frame, size, margin));
+    }
+
+    // The outline as a closed geometry that is not filled (to be stroked), or null for a support with no outline to draw.
+    internal static Geometry? Outline(FrameInfo frame, double size) => Closed(OutlinePoints(frame, size));
+
+    // The points as a closed figure that is not filled (to be stroked), or null when there are fewer than three of them.
+    private static Geometry? Closed(PointCollection points)
+    {
         if (points.Count < 3)
             return null;
         var figure = new PathFigure { StartPoint = points[0], IsClosed = true, IsFilled = false };
