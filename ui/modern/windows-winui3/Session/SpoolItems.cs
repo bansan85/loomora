@@ -19,6 +19,7 @@ internal sealed class SpoolRecord
     public uint Id { get; init; }
     public string Name { get; init; } = string.Empty;
     public string Colour { get; init; } = "#000000";
+    public double Opacity { get; init; } = 1;
     public double DiameterMm { get; init; }
     public double? AvailableLengthMm { get; init; }
     public JsonObject Raw { get; init; } = new JsonObject();
@@ -83,30 +84,32 @@ internal static unsafe class SpoolItems
         return spools;
     }
 
-    // The JSON of a new spool: opaque, with the length in millimetres.
-    public static string NewJson(string name, string colour, double diameterMm, double lengthMm)
+    // The JSON of a new spool: with its opacity, and the length in millimetres.
+    public static string NewJson(string name, string colour, double opacity, double diameterMm, double lengthMm)
     {
         var item = new JsonObject
         {
             ["name"] = name,
             ["color"] = colour,
-            ["opacity"] = 1,
+            ["opacity"] = opacity,
             ["diameter_mm"] = diameterMm,
             ["available_length_mm"] = lengthMm,
         };
         return item.ToJsonString(Options);
     }
 
-    // The JSON that replaces `old`: the same members with the name, and the colour, diameter or available
+    // The JSON that replaces `old`: the same members with the name, and the colour, opacity, diameter or available
     // length only when the person changed them (null: left as they were, down to the number text).
-    public static string ChangedJson(SpoolRecord old, string name, string? colour, double? diameterMm,
-                                     double? lengthMm)
+    public static string ChangedJson(SpoolRecord old, string name, string? colour, double? opacity,
+                                     double? diameterMm, double? lengthMm)
     {
         var item = (JsonObject)old.Raw.DeepClone();
         item.Remove("id");
         item["name"] = name;
         if (colour != null)
             item["color"] = colour;
+        if (opacity.HasValue)
+            item["opacity"] = opacity.Value;
         if (diameterMm.HasValue)
             item["diameter_mm"] = diameterMm.Value;
         if (lengthMm.HasValue)
@@ -123,6 +126,7 @@ internal static unsafe class SpoolItems
             Id = id,
             Name = Text(item, "name") ?? string.Empty,
             Colour = Text(item, "color") ?? "#000000",
+            Opacity = Number(item, "opacity") ?? 1,
             DiameterMm = Number(item, "diameter_mm") ?? 0,
             AvailableLengthMm = Number(item, "available_length_mm"),
             Raw = item,
