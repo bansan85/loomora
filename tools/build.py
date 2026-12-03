@@ -4,6 +4,7 @@
 Usage:
   python tools/build.py <platform> <variant> [--wsl-distro NAME] [--arch x86_64|i686|all]
                         [--ios-sdk iphoneos|iphonesimulator|all]
+                        [--arch x64|arm64|all] [--net net8|net10|all] [--target all|app]  (windows modern)
 
   platform  windows | macos | ios | android | linux | web
   variant   legacy | modern
@@ -59,6 +60,12 @@ Implemented targets:
                  architecture without any platform record it writes windows-<arch>-legacy.json
                  instead, which tools/validate_records.py reports as a deliverable without
                  platform until the platform record exists.
+
+  windows modern CMake (loomora.dll, Visual Studio 2026) then dotnet publish of ui/modern/windows-winui3, one
+                 zip per architecture and .NET target in out/windows-modern/. --arch x64|arm64|all,
+                 --net net8|net10|all and --target all|app choose a part of it (all: both; app: the backend
+                 and the UI, without the backend's C++ test executables). A part is built and zipped, but
+                 no deliverable record is written. --ui-test-double takes none of them (x64, net10, tests).
 
   web legacy     CMake + Ninja with Emscripten on ui/legacy/web (T085, T086), WSL / Linux only (on a
                  Windows host the tool re-runs itself in WSL): the C++11 backend built twice, as
@@ -1299,6 +1306,16 @@ WINUI_ARCHS_PRESET = dict((arch, preset) for arch, _rid, preset, _host in WINUI_
 # Windows 10 platform (none is recorded yet) would run the .NET 8 fallback.
 WINUI_PLATFORM_TARGET = {"Windows 11": "net10", "Windows 10": "net8"}
 WINUI_ARCH_OF_PLATFORM = {"x86_64": "x64", "arm64": "arm64"}
+WINUI_ARCH_NAMES = tuple(name for name, _rid, _preset, _host in WINUI_ARCHS)
+WINUI_NET_NAMES = tuple(name for name, _tf in WINUI_TARGETS)
+
+
+def winui_selection(arch, net, target):
+    """(architectures, .NET targets, whether the C++ test executables are built) for the --arch, --net and
+    --target options of windows modern: "all" selects every architecture or target, "app" leaves the tests out."""
+    archs = [a for a in WINUI_ARCHS if arch in ("all", a[0])]
+    targets = [t for t in WINUI_TARGETS if net in ("all", t[0])]
+    return archs, targets, target == "all"
 
 WINUI_INSTALL_HELP = """\
 windows modern needs, on the Windows host (no WSL):
@@ -1352,10 +1369,12 @@ def header_functions():
     return sorted(names)
 
 
-def build_loomora_dll(preset, msvc):
+def build_loomora_dll(preset, msvc, tests=True):
     """Configure and build the preset of CMakePresets.json, then check the DLL: it exports exactly
-    the loomora_* functions of the header and imports KERNEL32 only (the C runtime is static, /MT)."""
-    for step in (["--preset", preset], ["--build", "--preset", preset]):
+    the loomora_* functions of the header and imports KERNEL32 only (the C runtime is static, /MT).
+    tests=False builds without the backend's test executables (LOOMORA_BUILD_TESTS=OFF)."""
+    configure = ["--preset", preset] if tests else ["--preset", preset, "-DLOOMORA_BUILD_TESTS=OFF"]
+    for step in (configure, ["--build", "--preset", preset]):
         res = subprocess.run(["cmake"] + step, cwd=str(common.ROOT))
         if res.returncode != 0:
             sys.exit("cmake %s failed (%d)" % (" ".join(step), res.returncode))
@@ -1477,20 +1496,29 @@ def run_windows_modern(args):
         dll, _machine = build_loomora_dll(preset, msvc)
         publish_winui(WINUI_TEST_DOUBLE_TARGET, tf, arch, rid, dll, build_root, test_double=True)
         return
+    archs, targets, tests = winui_selection(args.arch, args.net, args.target)
     built = {}  # architecture -> {"dll", "machine", "targets": {short name: facts}}
-    for arch, rid, preset, host in WINUI_ARCHS:
+    for arch, rid, preset, host in archs:
         if not (msvc / "bin" / host.replace("/", os.sep) / "cl.exe").is_file():
+            if args.arch == arch:
+                sys.exit("windows modern: the MSVC tools for %s are not installed (%s/cl.exe is missing); "
+                         "install the component \"MSVC Build Tools for ARM64/ARM64EC (Latest)\" of "
+                         "Visual Studio" % (arch, host))
             print("%s: SKIPPED, the MSVC tools for %s are not installed (%s/cl.exe is missing); "
                   "install the component \"MSVC Build Tools for ARM64/ARM64EC (Latest)\" of "
                   "Visual Studio" % (arch, arch, host))
             continue
-        dll, machine = build_loomora_dll(preset, msvc)
+        dll, machine = build_loomora_dll(preset, msvc, tests)
         entry = {"dll": dll, "machine": machine, "targets": {}}
-        for tf_short, tf in WINUI_TARGETS:
+        for tf_short, tf in targets:
             entry["targets"][tf_short] = publish_winui(tf_short, tf, arch, rid, dll, build_root)
         built[arch] = entry
     if not built:
         sys.exit("windows modern: nothing was built")
+    if (args.arch, args.net, args.target) != ("all", "all", "all"):
+        print("windows modern: partial build (--arch %s, --net %s, --target %s): the zips are in "
+              "out/windows-modern/, no deliverable record is written" % (args.arch, args.net, args.target))
+        return
     assets = WINUI_DIR / "obj" / "project.assets.json"
     packages = winui_package_versions(assets) if assets.is_file() else ({}, {})
     for record, artifact in windows_modern_records(built, platforms_of_family("windows"), msvc.name,
@@ -2358,8 +2386,7 @@ TARGETS = {
 }
 
 
-def main(argv=None):
-    common.setup_utf8_output()
+def build_parser():
     parser = argparse.ArgumentParser(description="Build one Loomora deliverable.")
     parser.add_argument("platform", choices=PLATFORMS)
     parser.add_argument("variant", choices=VARIANTS)
@@ -2367,8 +2394,8 @@ def main(argv=None):
                         "(default $LOOMORA_WSL_DISTRO or %s)" % DEFAULT_WSL_DISTRO)
     parser.add_argument("--min-sdk", type=int, help="android modern only: build with this minSdk "
                         "instead of 24 (spike S8: 21), the APK is then NOT the deliverable")
-    parser.add_argument("--arch", choices=LINUX_LEGACY_ARCHS + ("all",), default="all",
-                        help="linux legacy only: the architecture to build (default all)")
+    parser.add_argument("--arch", choices=LINUX_LEGACY_ARCHS + WINUI_ARCH_NAMES + ("all",), default="all",
+                        help="linux legacy: x86_64 or i686; windows modern: x64 or arm64 (default all)")
     parser.add_argument("--ios-sdk", choices=sorted(IOS_SDKS) + ["all"], default="all",
                         help="ios modern and ios legacy only: the SDK to build (default all; the CI job "
                         "that runs the iOS simulator uses iphonesimulator)")
@@ -2383,9 +2410,46 @@ def main(argv=None):
                         help="windows modern only: build the test double (net10, x64) into "
                         "build/windows-modern-testdouble/ for the UI battery (the lossy double, the fallback "
                         "switches); it is not zipped or recorded and is never a deliverable")
-    args = parser.parse_args(argv)
-    if args.ui_test_double and (args.platform, args.variant) != ("windows", "modern"):
+    parser.add_argument("--net", choices=WINUI_NET_NAMES + ("all",), default="all",
+                        help="windows modern only: the .NET target to build, net8 (Windows 10) or net10 "
+                        "(Windows 11) (default all)")
+    parser.add_argument("--target", choices=("all", "app"), default="all",
+                        help="windows modern only: all also builds the C++ test executables of the backend "
+                        "(default); app builds the backend and the UI only")
+    return parser
+
+
+def check_options(parser, args):
+    """Refuses the options that do not go with the target asked for (argparse exits with status 2)."""
+    winui = (args.platform, args.variant) == ("windows", "modern")
+    if args.ui_test_double and not winui:
         parser.error("--ui-test-double goes with windows modern only")
+    if args.ui_test_double and (args.arch, args.net, args.target) != ("all", "all", "all"):
+        parser.error("--ui-test-double takes none of --arch, --net and --target (it is x64, net10, with the tests)")
+    if not winui and (args.net, args.target) != ("all", "all"):
+        parser.error("--net and --target go with windows modern only")
+    if args.arch != "all":
+        if winui:
+            archs = WINUI_ARCH_NAMES
+        elif (args.platform, args.variant) == ("linux", "legacy"):
+            archs = LINUX_LEGACY_ARCHS
+        else:
+            archs = ()
+        if args.arch not in archs:
+            parser.error("--arch %s is not an architecture of %s %s" % (args.arch, args.platform, args.variant))
+
+
+def parse_options(argv):
+    """The arguments of tools/build.py, checked against each other."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    check_options(parser, args)
+    return args
+
+
+def main(argv=None):
+    common.setup_utf8_output()
+    args = parse_options(argv)
 
     key = (args.platform, args.variant)
     if key in TARGETS:
