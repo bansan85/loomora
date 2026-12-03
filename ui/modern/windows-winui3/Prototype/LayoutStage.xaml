@@ -23,7 +23,7 @@
                  AutomationProperties.Name="Support outline, solid line" />
         <Polygon x:Name="ShapeOutline" IsHitTestVisible="False"
                  AutomationProperties.AutomationId="layouts.shape-outline"
-                 AutomationProperties.Name="Shape of the layout, dashed line" />
+                 AutomationProperties.Name="Shape of the layout, dashed line; a drag inside it moves the layout" />
         <Path x:Name="NailsPath" IsHitTestVisible="False"
               AutomationProperties.AutomationId="layouts.nails-dots"
               AutomationProperties.Name="Nails of the layout, dots" />
@@ -42,6 +42,8 @@
         <local:StageZoomTools x:Name="ViewTools" IdPrefix="layouts" />
 
         <!-- The position of the pointer in mm from the centre of the support, or the size of the shape being resized. -->
-        <TextBlock x:Name="ReadoutText" Style="{StaticResource Hint}" IsHitTestVisible="False" />
+        <TextBlock x:Name="ReadoutText" Style="{StaticResource Hint}" IsHitTestVisible="False"
+                   AutomationProperties.AutomationId="layouts.stage-readout-text"
+                   AutomationProperties.Name="Stage readout: pointer position, layout offset or shape size" />
     </local:StageCanvas>
 </UserControl>
