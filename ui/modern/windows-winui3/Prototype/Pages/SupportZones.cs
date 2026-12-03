@@ -32,6 +32,12 @@ internal sealed record SupportItem(uint Id, string Name, bool Is3D, ShapeSpec Sp
 
     // Outline for the list thumbnail (48 px), from the stored polyline. A 3D frame has no preview.
     public PointCollection? Outline => Is3D ? null : SupportPoints.Fit(StoredOutline, 48);
+
+    // The colour of the support area and the brush of the outline on it, in the list thumbnail: the support's background
+    // (always a "#rrggbb" text, see SupportStore.Parse) and the outline that reads on it (SupportStore.OutlineBrush).
+    public Brush FillBrush => Swatch.Of(Background);
+
+    public Brush OutlineBrush => SupportStore.OutlineBrush(Swatch.Of(Background).Color);
 }
 
 // An exclusion zone of a support: a shape (and the polyline of a free silhouette), centred at X, Y mm from the centre

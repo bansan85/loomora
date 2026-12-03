@@ -16,8 +16,9 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Canvas Width="48" Height="48">
-                    <Polygon Points="{Binding Outline}" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                             StrokeThickness="2" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                    <!-- The support is filled with its colour; its outline is the accent colour, or black or white when the accent does not read on it. -->
+                    <Polygon Points="{Binding Outline}" Stroke="{Binding OutlineBrush}"
+                             StrokeThickness="2" Fill="{Binding FillBrush}" />
                 </Canvas>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -127,6 +128,18 @@
                         <TextBox x:Name="NameBox" Header="Name" HorizontalAlignment="Stretch"
                                  AutomationProperties.Name="Support name"
                                  AutomationProperties.AutomationId="supports.name-box" />
+
+                        <!-- The colour of the support: #rrggbb typed in the box; the swatch shows the last valid colour (the box keeps the text
+                             as typed, and a refused text is named in the problem bar). The swatch's name is the colour. -->
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <TextBox x:Name="ColourBox" Header="Colour (#rrggbb)" Width="200"
+                                     AutomationProperties.Name="Support colour"
+                                     AutomationProperties.HelpText="The colour of the support in the project and in its previews: a # sign, then six hexadecimal digits, for example #1e90ff."
+                                     AutomationProperties.AutomationId="supports.colour-box" />
+                            <Border x:Name="ColourSwatch" Width="32" Height="32" CornerRadius="4" BorderThickness="1"
+                                    VerticalAlignment="Bottom" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+                                    AutomationProperties.AutomationId="supports.colour-swatch" />
+                        </StackPanel>
 
                         <InfoBar x:Name="PlannedBar" Severity="Informational" IsClosable="False" IsOpen="False"
                                  Message="Planned for a later version. Nothing here is connected."
