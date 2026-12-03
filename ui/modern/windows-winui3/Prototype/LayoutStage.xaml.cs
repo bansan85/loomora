@@ -45,6 +45,9 @@ public sealed partial class LayoutStage : UserControl
     private double _centreY;
     private bool _readOnly;
 
+    // The colour of the support area (SetSupportColour); white until the page sets the colour of the support.
+    private Windows.UI.Color _fill = Windows.UI.Colors.White;
+
     // The handles grabbed by the press that started a resize, and the half extent of the shape in mm at that press.
     private OutlineHandles.Grab _grab;
     private bool _resizing;
@@ -63,6 +66,7 @@ public sealed partial class LayoutStage : UserControl
         ShapeOutline.StrokeDashArray = DrawingStyle.ShapeDashes();
         NailsPath.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
         HandlesPath.Fill = DrawingStyle.Brush(DrawingStyle.ShapeColor);
+        SetSupportColour(SupportStore.DefaultBackground);
         _view.Changed += (sender, e) => Render();
         ViewTools.ZoomInRequested += (sender, e) => _view.ZoomAt(StageCentre(), StageView.StepFactor);
         ViewTools.ZoomOutRequested += (sender, e) => _view.ZoomAt(StageCentre(), 1 / StageView.StepFactor);
@@ -96,6 +100,26 @@ public sealed partial class LayoutStage : UserControl
         _nailDiameterMm = nailDiameterMm;
         Render();
     }
+
+    // The colour of the support, as SupportStore keeps it ("#rrggbb"): the fill of the support area. The outline and the drawings on
+    // it keep their colours and styles, and a colour that does not read on the fill takes black or white instead, as SupportStage
+    // does for its zones (SupportStore.OutlineBrush, SupportStore.LineOn, LayoutDrawing.MarkOutline). The page gives it before Show.
+    public void SetSupportColour(string hex)
+    {
+        _fill = Swatch.Of(hex).Color;
+        SupportOutline.Fill = new SolidColorBrush(_fill);
+        SupportOutline.Stroke = SupportStore.OutlineBrush(_fill);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(SupportOutline, "Support outline, solid line, fill " + hex);
+        ShapeOutline.Stroke = new SolidColorBrush(SupportStore.LineOn(_fill, DrawingStyle.ShapeColor));
+        NailsPath.Stroke = LayoutDrawing.MarkOutline(_fill, DrawingStyle.NailColor);
+        NailsPath.StrokeThickness = 1;
+        HandlesPath.Stroke = new SolidColorBrush(SupportStore.LineOn(_fill, PageBackground()));
+    }
+
+    // The page background of the theme, the colour the handles are stroked with (SupportStore.LineOn keeps it only when it reads on
+    // the fill).
+    private static Windows.UI.Color PageBackground() =>
+        Application.Current.Resources["ApplicationPageBackgroundThemeBrush"] is SolidColorBrush brush ? brush.Color : Windows.UI.Colors.White;
 
     // Goes back to the view that fits the whole support (the page does it when it opens another editor).
     public void ResetView() => _view.Reset();
