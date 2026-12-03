@@ -1,0 +1,31 @@
+{
+  "name": "compute-preview-wiring-slider",
+  "description": "Compute path preview, wiring: the Layer slider changes the number of strings on the stage. After the run the slider is at the number of lines of the path, so the default shows all the strings; moving it down removes strings, moving it up adds them, and 0 shows none. The page gives the slider's value to the stage (JobStage.SetStringLines), and the slider's maximum is the number of lines of the path shown (ComputePage.RefreshPreviewAsync).",
+  "assumptions": [
+    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json: a finished run of it holds 3000 lines (as compute-preview-layer.json assumes), so the default shows lines shown 3000.",
+    "the number of strings is read from the stage's name (compute.path-strings reads lines shown N, the segments the stage draws). Each string segment is its own element (JobStage.RenderStrings), so the number of elements drawn equals N; the name is the observable proxy. The runner must read that name (Peers.ReadAsync fallback to GetName, not done), as compute-preview-colour.json and compute-preview-layer.json need.",
+    "the slider is moved with the set verb, as compute-preview-layer.json does; its maximum is not read by this file.",
+    "the run is short and finishes (progress phase Finished); the 60 s timeout covers a slow machine."
+  ],
+  "files": [
+    "path-reference.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"set": "compute.result-name-box", "value": "Slider wiring"},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"expect": "compute.path-strings", "contains": "lines shown 3000", "timeout_ms": 10000},
+    {"set": "compute.layer-slider", "value": 1500},
+    {"expect": "compute.path-strings", "contains": "lines shown 1500", "timeout_ms": 10000},
+    {"set": "compute.layer-slider", "value": 3000},
+    {"expect": "compute.path-strings", "contains": "lines shown 3000", "timeout_ms": 10000},
+    {"set": "compute.layer-slider", "value": 0},
+    {"expect": "compute.path-strings", "contains": "lines shown 0", "timeout_ms": 10000},
+    {"set": "compute.layer-slider", "value": 7},
+    {"expect": "compute.path-strings", "contains": "lines shown 7", "timeout_ms": 10000}
+  ]
+}
