@@ -443,7 +443,7 @@
                               AutomationProperties.Name="Quality and engine"
                               AutomationProperties.AutomationId="compute.quality-and-engine-section">
                         <StackPanel Spacing="20">
-                            <NumberBox x:Name="TransparencyBox" Header="Transparency" Value="1" Minimum="0.001" Maximum="1" SmallChange="0.05"
+                            <NumberBox x:Name="TransparencyBox" Header="Transparency" Value="1" Maximum="1" SmallChange="0.05"
                                        SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
                                        AutomationProperties.Name="Transparency"
                                        AutomationProperties.HelpText="How much of the picture one string covers, above 0 and up to 1."
