@@ -68,6 +68,13 @@ public sealed partial class LayoutsPage : Page
     private bool _autoNails;
     private int _fillTicket;
 
+    // True while the name is the description of the layout's shape (ShapeSpec.Description): it then follows the shape. It is
+    // true for a new layout until the person types a name, and again when the person empties the name box. A layout that is
+    // already in the project keeps its own name. _writtenName is the last name the page itself wrote in the name box:
+    // TextChanged is raised later, for the page's own writes as for the person's typing, and tells them apart by the text.
+    private bool _nameFollowsShape;
+    private string _writtenName = string.Empty;
+
     private bool _populating;
     private bool _busy;
 
@@ -87,6 +94,7 @@ public sealed partial class LayoutsPage : Page
         _syncingMax = false;
         NailCountSlider.ThumbToolTipValueConverter = new NailCountTooltipConverter();
         NailShapePanel.SpecChanged += Zone_SpecChanged;
+        NameBox.TextChanged += NameBox_TextChanged;
 
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
@@ -283,11 +291,11 @@ public sealed partial class LayoutsPage : Page
         FrameBox.ItemsSource = supports;
         FrameBox.SelectedItem = layout == null ? supports.FirstOrDefault() : supports.FirstOrDefault(frame => frame.Id == layout.Frame);
 
-        string name = layout?.Name ?? NewLayoutName;
-        EditorTitle.Text = name;
-        NameBox.Text = name;
+        EditorTitle.Text = layout?.Name ?? NewLayoutName;
+        _nameFollowsShape = layout == null;
         // An existing layout shows the defaults until its parameters are read (off the UI thread, see LoadAsync).
         ShowParams(new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false));
+        SetName(layout?.Name ?? NailShapePanel.Spec.Description);
         SaveButton.Content = layout == null ? "Add to project" : "Save";
         NailTable.ItemsSource = null;
         NoNailsText.Visibility = Visibility.Collapsed;
@@ -555,9 +563,29 @@ public sealed partial class LayoutsPage : Page
         RedrawPreview(); // the shape of the layout is drawn from the zone just shown
     }
 
-    // The zone changed: the preview draws the new shape, and the nails of a new layout follow it.
+    // The person typed in the name box: the name no longer follows the shape, unless the box is now empty (it then takes the
+    // description at the next change of the shape, and is saved as the description, never as an empty name).
+    private void NameBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (NameBox.Text != _writtenName)
+            _nameFollowsShape = NameBox.Text.Length == 0;
+    }
+
+    // The name of the layout: the name box, or the description of its shape when the box is empty.
+    private string NameOf(ShapeSpec spec) => NameBox.Text.Length > 0 ? NameBox.Text : spec.Description;
+
+    // Writes the name box, which is then not taken for a name typed by the person.
+    private void SetName(string name)
+    {
+        _writtenName = name;
+        NameBox.Text = name;
+    }
+
+    // The zone changed: the name follows it while it can, the preview draws the new shape, and the nails of a new layout follow it.
     private void Zone_SpecChanged(object? sender, EventArgs e)
     {
+        if (_nameFollowsShape && NameBox.Text != NailShapePanel.Spec.Description)
+            SetName(NailShapePanel.Spec.Description);
         RedrawPreview();
         _ = FillAlongContourAsync();
     }
@@ -644,7 +672,7 @@ public sealed partial class LayoutsPage : Page
                              "Choose the support of the layout, then save again.");
                 return;
             }
-            string name = _editing == null && string.IsNullOrWhiteSpace(NameBox.Text) ? NewLayoutName : NameBox.Text;
+            string name = NameOf(NailShapePanel.Spec);
             var edit = new LayoutEdit(_editing, _editing?.Frame ?? frame!.Id, name, _nails, minDistance, diameter,
                                       MaxNails(), ZoneJson());
             SessionResult result = await _store.SaveAsync(XamlRoot, edit);
