@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -37,6 +38,9 @@ public sealed partial class LayoutStage : UserControl
     // The smallest radius of a nail dot, in px, so that a nail stays visible at a small scale.
     private const double MinDotRadiusPx = 1.5;
 
+    // Above this number of nails the move is checked on release only, not on each move (the same limit as JobStage).
+    private const long CheckPerMoveLimit = 20000;
+
     private readonly MmRulers _rulers;
     private readonly StageView _view = new StageView();
     private SupportOutlineMm? _support;
@@ -63,6 +67,10 @@ public sealed partial class LayoutStage : UserControl
     private (double X, double Y) _movePointer;
     private (double X, double Y) _moveOffset;
 
+    // The last offset the check accepted, and the refusal already raised, so that a refusal repeated on each move is raised once.
+    private (double X, double Y) _lastValid;
+    private string? _refusal;
+
     public LayoutStage()
     {
         InitializeComponent();
@@ -87,6 +95,16 @@ public sealed partial class LayoutStage : UserControl
     // Raised once when a drag of the layout ends with a new offset (in mm from the centre of the support).
     public event EventHandler<(double X, double Y)>? LayoutOffsetCommitted;
 
+    // Raised with the refusal message when a move is refused; the layout keeps its last valid position.
+    public event EventHandler<string>? MoveRefused;
+
+    // Checks a layout position (the offset in mm) before it is accepted: the page answers it with the containment check of the
+    // composition. Without a check, a move is accepted.
+    public Func<double, double, CompositionFitAnswer>? FitCheck { get; set; }
+
+    // The number of nails of the layout (the preview draws a sample of them): above CheckPerMoveLimit a move is checked on release.
+    public long NailCount { get; set; }
+
     // A read-only stage shows no handles and starts no resize, and no move. Its view can still be zoomed and moved.
     public bool ReadOnly
     {
@@ -105,6 +123,7 @@ public sealed partial class LayoutStage : UserControl
         set
         {
             _offset = value;
+            _lastValid = value;
             Render();
         }
     }
@@ -336,7 +355,20 @@ public sealed partial class LayoutStage : UserControl
         _grab = default;
         _view.EndPan();
         Stage.ReleasePointerCaptures();
-        if (moved && _offset != _moveOffset)
+        if (moved)
+            EndMove();
+    }
+
+    // Ends the move in progress. A layout above the check limit is checked now; a refusal puts it back on its last valid position.
+    // LayoutOffsetCommitted is raised once, when the offset has changed.
+    private void EndMove()
+    {
+        if (NailCount > CheckPerMoveLimit && _offset != _lastValid && !TryMove(_offset))
+        {
+            _offset = _lastValid;
+            Render();
+        }
+        if (_offset != _moveOffset)
             LayoutOffsetCommitted?.Invoke(this, _offset);
     }
 
@@ -346,15 +378,50 @@ public sealed partial class LayoutStage : UserControl
         _moving = true;
         _movePointer = ToMm(p);
         _moveOffset = _offset;
+        _lastValid = _offset;
     }
 
-    // The offset is the offset at the press plus the move of the pointer since then, in mm.
+    // The layout follows the pointer: the offset is the offset at the press plus the move of the pointer since then, in mm. Up to
+    // CheckPerMoveLimit nails each move is checked; above it, the position is checked on release (EndMove).
     private void MoveLayout(Point p)
     {
         (double x, double y) = ToMm(p);
-        _offset = (_moveOffset.X + x - _movePointer.X, _moveOffset.Y + y - _movePointer.Y);
+        (double X, double Y) candidate = (_moveOffset.X + x - _movePointer.X, _moveOffset.Y + y - _movePointer.Y);
+        if (NailCount > CheckPerMoveLimit)
+        {
+            _offset = candidate;
+            Render();
+        }
+        else
+        {
+            TryMove(candidate);
+        }
         ReadoutText.Text = LayoutText();
+    }
+
+    // Accepts an offset when the check accepts it (or there is no check). A refusal raises MoveRefused, once while it repeats, and
+    // keeps the last valid offset.
+    private bool TryMove((double X, double Y) candidate)
+    {
+        if (FitCheck != null)
+        {
+            CompositionFitAnswer answer = FitCheck(candidate.X, candidate.Y);
+            if (!answer.Fits)
+            {
+                string message = string.IsNullOrEmpty(answer.Message) ? "Move refused." : answer.Message;
+                if (message != _refusal)
+                {
+                    _refusal = message;
+                    MoveRefused?.Invoke(this, message);
+                }
+                return false;
+            }
+        }
+        _refusal = null;
+        _offset = candidate;
+        _lastValid = candidate;
         Render();
+        return true;
     }
 
     // The layout offset in mm, as the readout shows it.
