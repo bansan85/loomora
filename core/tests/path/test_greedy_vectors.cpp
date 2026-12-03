@@ -1,10 +1,16 @@
-// Greedy path search (spec 006, FR-005, FR-014, SC-005) against core/tests/vectors-006.json
-// (tools/gen_path_vectors.py), through the internal run_greedy. The admissibility table and the
-// mask come from the module; the residual is rebuilt from each pattern with the vectors'
-// conventions, after the vectors' canvas, mask, background, initial error and target sum are
-// checked. Exact: steps, stop reason, lines, length, final error (Q32). At each accepted line k,
-// the run stopped after k lines matches the vector's error and falls below line k - 1. Fails until
-// path/greedy.cpp exists (T044). CMake (not done here) defines LOOMORA_PATH_VECTORS_JSON.
+// Greedy path search (spec 006, FR-005, FR-014, SC-005, ADR 0039) against core/tests/vectors-006.json
+// (tools/gen_path_vectors.py), through the internal run_greedy. The admissibility table and the mask come from the
+// module. The target of each pixel is the box mean of the luma of the pattern (the vectors' conventions), and its
+// layer count is luma_layers_q8 of the request's transparency (canvas.hpp). Exact, in integers: the start error, the
+// sum of the target layers over the mask, the steps, the stop reason, the lines, the length, the final error and the
+// error after each line. The errors are Q32 percent (greedy.hpp): the double error_percent times 2^32 is exact.
+//
+// Contract of the vectors (to be written by the generator, not in this file): expected.canvas (nx, ny, pixel_um,
+// mask_pixels), expected.background_luma, expected.target_layers_sum_q8 (sum over the mask of the target layers, Q8),
+// expected.initial_error_q32 (error with no layer placed, Q32 percent), expected.steps, expected.stop_reason,
+// expected.lines, expected.length_um, expected.final_error_q32 and expected.error_q32_after_line (Q32 percent). The
+// vectors on disk still hold the former Q16 darkness model: this test fails until they are regenerated (owner's step).
+// CMake defines LOOMORA_PATH_VECTORS_JSON.
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -34,7 +40,6 @@ typedef json::Value Value;
 typedef json::Fields Fields;
 
 const char *const kEntry = "vectors-006.json";
-const double kTol = 1e-9; // percent; the vectors round it to nine decimals
 
 const Value &at(const Value &list, std::size_t i) { return json::array_item(list, i, kEntry, ""); }
 std::size_t size_of(const Value &list) { return json::array_size(list, kEntry, ""); }
@@ -49,10 +54,10 @@ std::int64_t whole_of(const Fields &f, const char *name) { return whole(f.number
 std::int64_t round_half(double v) {
     return static_cast<std::int64_t>(v < 0 ? -std::floor(-v + 0.5) : std::floor(v + 0.5));
 }
-std::int64_t round_div(std::int64_t n, std::int64_t den) {
-    return n >= 0 ? (n + den / 2) / den : -((-n + den / 2) / den);
-}
 std::int64_t um(double mm) { return round_half(mm * 1000.0); }
+
+// A Q32 percent of the error: the double error_percent times 2^32, exact (the value is an integer below 2^53).
+std::int64_t q32_percent(double percent) { return static_cast<std::int64_t>(percent * 4294967296.0); }
 
 std::vector<path::Point> polygon_of(const Value &list) {
     std::vector<path::Point> out;
@@ -126,11 +131,6 @@ std::int64_t background_luma(const std::string &hex) {
     return luma_rgb(c);
 }
 
-// 100 sqrt(E / E0), the error percent of research D1.
-double percent_of(std::int64_t e, std::int64_t e0) {
-    return 100.0 * std::sqrt(static_cast<double>(e) / static_cast<double>(e0));
-}
-
 path::StopReason stop_of(const std::string &s) {
     if (s == "line_limit")
         return path::kStopLineLimit;
@@ -196,16 +196,17 @@ void check_case(const Value &value) {
     const std::vector<bool> mask =
         path::region_mask(path::allowed_region(outline, exclusions), grid);
 
-    // Residual (research D2, the vectors' conventions): box filter, darkness on the support,
-    // contrast.
-    const std::int64_t bg = background_luma(frame.string("background", 16));
-    REQUIRE(bg == whole_of(exp, "background_luma"));
+    REQUIRE(background_luma(frame.string("background", 16)) == whole_of(exp, "background_luma"));
+
+    // Target layers (ADR 0039): the box mean of the luma of each canvas pixel, the rows counted from the bottom of the
+    // raster, and its layer count in Q8 from the layer model of the request's transparency (canvas.hpp).
     const std::int64_t factor = whole_of(target, "raster_factor");
-    const std::int64_t contrast = whole_of(req, "contrast");
     const Pattern pattern = pattern_of(target.object("pattern"));
+    const double alpha = req.number("transparency");
+    const std::vector<std::int64_t> layers = path::luma_layers_q8(alpha, false);
     std::vector<std::int64_t> residual(static_cast<std::size_t>(nx * ny), 0);
     std::vector<std::uint8_t> mask_bytes(mask.size(), 0);
-    std::int64_t mask_count = 0, initial = 0, target_sum = 0;
+    std::int64_t mask_count = 0, target_sum = 0;
     for (std::int64_t iy = 0; iy < ny; ++iy) {
         for (std::int64_t ix = 0; ix < nx; ++ix) {
             // Canvas rows count up; the raster block of the pixel has row 0 at the top.
@@ -217,28 +218,20 @@ void check_case(const Value &value) {
                 }
             }
             const std::int64_t v = (total + factor * factor / 2) / (factor * factor);
-            const std::int64_t d =
-                bg < 128 ? round_div(v * 65536, 255) : round_div((255 - v) * 65536, 255);
-            const std::int64_t s = 32768 + round_div((100 + contrast) * (d - 32768), 100);
             const std::size_t k = static_cast<std::size_t>(iy * nx + ix);
-            residual[k] = std::min<std::int64_t>(65536, std::max<std::int64_t>(0, s));
+            residual[k] = layers[static_cast<std::size_t>(v)];
             if (!mask[k])
                 continue;
             mask_bytes[k] = 1;
             ++mask_count;
-            initial += residual[k] * residual[k];
             target_sum += residual[k];
         }
     }
-    const std::int64_t initial_q32 = whole_of(exp, "initial_error_q32");
     REQUIRE(mask_count == whole_of(canvas, "mask_pixels"));
-    REQUIRE(initial == initial_q32);
-    REQUIRE(initial > 0);
-    REQUIRE(target_sum == whole_of(exp, "target_sum_q16"));
+    REQUIRE(target_sum == whole_of(exp, "target_layers_sum_q8"));
+    REQUIRE(target_sum > 0);
 
-    // Request: transparency (a of one layer, double), start nail (layout index), string budget (micrometres),
-    // threshold, lines. The expected values of this file are the Q16 darkness model and must be regenerated.
-    const double alpha = req.number("transparency");
+    // Request: start nail (layout index), string budget (micrometres), threshold, lines.
     std::int64_t cap = round_half(req.number("max_length_m") * 1e6);
     if (!json::is_null(spool.get("available_length_mm")))
         cap = std::min(cap, um(spool.number("available_length_mm")));
@@ -255,6 +248,12 @@ void check_case(const Value &value) {
                                      req.number("error_threshold_pct")};
     const std::size_t max_lines = static_cast<std::size_t>(whole_of(req, "line_count"));
 
+    // The start: the error with no layer placed.
+    const path::GreedySearch start_search(input);
+    const std::int64_t initial_q32 = whole_of(exp, "initial_error_q32");
+    REQUIRE(q32_percent(start_search.error_percent()) == initial_q32);
+    REQUIRE(initial_q32 > 0);
+
     // The run against the vectors: steps, stop reason, lines, length and final error.
     const path::GreedyResult full = path::run_greedy(input, max_lines, nullptr, nullptr);
     const Value &steps = exp.array("steps");
@@ -269,15 +268,13 @@ void check_case(const Value &value) {
     CHECK(full.stop == stop_of(exp.string("stop_reason", 32)));
     CHECK(full.lines == static_cast<std::size_t>(whole_of(exp, "lines")));
     CHECK(full.length_um == static_cast<double>(whole_of(exp, "length_um")));
-    CHECK(std::fabs(full.error_percent -
-                    percent_of(whole_of(exp, "final_error_q32"), initial_q32)) <= kTol);
+    CHECK(q32_percent(full.error_percent) == whole_of(exp, "final_error_q32"));
 
-    // Each accepted line k: the run stopped after k lines repeats the full run's last step, has the
-    // error of the vectors after line k, and an error below the one of line k - 1 (100 percent
-    // before the first line).
+    // Each accepted line k: the run stopped after k lines repeats the full run's last step, and has the error of the
+    // vectors after line k. The error is not asserted to fall line after line: the lines are chosen on the squared
+    // residual, so an overshoot of a pixel can raise the error of a line.
     const Value &after = exp.array("error_q32_after_line");
     REQUIRE(size_of(after) == full.lines);
-    double previous = 100.0;
     for (std::size_t k = 1; k <= full.lines; ++k) {
         const path::GreedyResult part = path::run_greedy(input, k, nullptr, nullptr);
         INFO("line " << k);
@@ -285,10 +282,7 @@ void check_case(const Value &value) {
         REQUIRE(part.steps.size() == k + 1);
         CHECK(part.steps[k].nail == full.steps[k].nail);
         CHECK(part.steps[k].winding == full.steps[k].winding);
-        CHECK(part.error_percent < previous);
-        CHECK(std::fabs(part.error_percent -
-                        percent_of(whole(num(at(after, k - 1))), initial_q32)) <= kTol);
-        previous = part.error_percent;
+        CHECK(q32_percent(part.error_percent) == whole(num(at(after, k - 1))));
     }
 }
 
