@@ -102,27 +102,30 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import i
 | Button "Import image" | `images.import-image-button` | Button | Import image |
 | ListView `ImageList` | `images.image-list` | List | Images of the project |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
-| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the edit dialog of the image; it is the only way: a click on the row does nothing) |
+| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; it is the only way: a click on the row does nothing) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The edit dialog (`ImagesPage.Edit.cs`, a ContentDialog opened by the Edit item of the row menu):
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by the Edit item of the row menu; Save stores the changes and shows the list again, Back shows it without storing anything.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
+| TextBlock `EditorTitle` | `images.editor-title-text` | Text | text shown (`Edit "<name of the image>"`) |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
 | TextBlock (the picture) | `images.edit-image-text` | Text | Image (the name of the picture, or the file name of the replacement once one is chosen) |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
 | ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type |
 | ComboBox (mode) | `images.edit-mode-combo` | ComboBox | Mode |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
-| Button (primary) "Save" | `images.edit-save-button` | Button | Save |
-| Button (close) "Cancel" | `images.edit-cancel-button` | Button | Cancel |
+| Button "Save" | `images.edit-save-button` | Button | Save |
+
+The former `images.edit-cancel-button` (the Cancel button of the edit dialog) is replaced by the Back button.
 
 ## Job stage (`imgedit.`)
 
-Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Composition and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists).
+Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Composition and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists: the Images page edits in the page itself, see above).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|

@@ -1,11 +1,13 @@
-// The edit of a picture of the Images page: the Edit item of its "…" menu (a click on the row does nothing) opens a dialog with
-// the name, the picture, its type and its mode. The person renames the image, changes the type or the mode, or
-// replaces the picture with another file (Replace image: the new picture is decoded and detected at once, and its
-// detected type and mode fill the two fields, which can still be changed). Save stores what changed: the replacement
-// goes through loomora_editor_replace_image, a new name or colour mode through loomora_editor_replace_item, both
-// through the dependents dialog (a new name never asks; results that use the picture are removed after the person
-// confirms a new colour mode or picture); the type and the mode go to compute.json (ADR 0025). Cancel changes nothing.
+// The editor of a picture of the Images page. The Edit item of the "…" menu of a row (a click on the row does nothing)
+// replaces the list with the editor, in the page itself (as the Supports page does): the name, the picture, its type
+// and its mode. The person renames the image, changes the type or the mode, or replaces the picture with another file
+// (Replace image: the new picture is decoded and detected at once, and its detected type and mode fill the two fields,
+// which can still be changed). Save stores what changed and goes back to the list: the replacement goes through
+// loomora_editor_replace_image, a new name or colour mode through loomora_editor_replace_item, both through the
+// dependents dialog (a new name never asks; results that use the picture are removed after the person confirms a new
+// colour mode or picture); the type and the mode go to compute.json (ADR 0025). Back changes nothing.
 using System;
+using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
@@ -21,22 +23,26 @@ public sealed partial class ImagesPage
 {
     private const string NothingChanged = "Nothing was changed and the project is unchanged.";
 
-    // The ids of the edit dialog (tests/ui/automation-ids.md, Images).
-    private const string EditTypeId = "images.edit-type-combo";
-    private const string EditModeId = "images.edit-mode-combo";
-    private const string EditNameId = "images.edit-name-box";
-    private const string EditProblemId = "images.edit-problem-text";
-    private const string EditImageTextId = "images.edit-image-text";
-    private const string EditReplaceId = "images.edit-replace-button";
-    private const string EditSaveId = "images.edit-save-button";
-    private const string EditCancelId = "images.edit-cancel-button";
-
     // The limit of the core for the name of an item (kMaxNameBytes, core/src/format/model/common.hpp), in UTF-8 bytes.
     private const int MaxNameBytes = 256;
 
-    // What the person chose in the edit dialog: the name (trimmed, never empty), the type and the mode, and the picture
+    // What the person chose in the editor: the name (trimmed, never empty), the type and the mode, and the picture
     // that replaces the current one (null when the picture stays).
     private sealed record EditChoice(string Name, int Type, int Mode, DecodedPicture? Replacement, string? ReplacementFile);
+
+    // The image the editor shows: what the project held for it when the editor was opened (the name and size, the type
+    // and the mode), and the project it belongs to.
+    private sealed record EditedImage(ImageFacts Facts, (int Type, int Mode) Current, string ProjectKey);
+
+    // The image being edited; null while the list is shown.
+    private EditedImage? _edited;
+
+    // The replacement chosen with Replace image (null when the picture stays), the reason the last one was refused, and
+    // whether the picker is open.
+    private DecodedPicture? _replacement;
+    private string? _replacementFile;
+    private string? _replaceProblem;
+    private bool _choosing;
 
     // Why a name cannot be kept for an image; null when it can. The name is compared trimmed.
     private static string? NameProblem(string text)
@@ -49,46 +55,180 @@ public sealed partial class ImagesPage
         return null;
     }
 
-    private async Task EditImageAsync(ImageItem image)
+    private static string ProjectKey() => Session.HasProject ? Session.Path + "|" + Session.ProjectId : string.Empty;
+
+    private void InitializeEditor()
+    {
+        EditTypeBox.Items.Add(new ComboBoxItem { Content = "Solid shapes", Tag = TypeSolidShapes });
+        EditTypeBox.Items.Add(new ComboBoxItem { Content = "Photograph", Tag = TypePhotograph });
+        EditModeBox.Items.Add(new ComboBoxItem { Content = "Gray levels", Tag = ModeGray });
+        EditModeBox.Items.Add(new ComboBoxItem { Content = "Colour", Tag = ModeColor });
+    }
+
+    // ---- the two views ----
+
+    // Opens the editor on a picture of the list. Nothing opens while editing is blocked, or when the picture or the
+    // compute parameters of the project cannot be read (the reason is shown).
+    private void OpenEditor(ImageItem image)
     {
         if (Blocked() != null)
             return;
-        _working = true;
-        Refresh(null);
-        try
-        {
-            await EditAsync(image);
-        }
-        finally
-        {
-            _working = false;
-            Refresh(image.Id);
-        }
-    }
-
-    private async Task EditAsync(ImageItem image)
-    {
         string operation = "Edit of \"" + image.Name + "\"";
         if (!ReadImageFacts().TryGetValue(image.Id, out ImageFacts? facts))
         {
             Notice.Error(operation, "This image is not in the project.", NothingChanged, "Select another image.");
             return;
         }
-        JsonObject? before = JobsBase(out string? problem);
-        if (before == null)
+        JsonObject? jobs = JobsBase(out string? problem);
+        if (jobs == null)
         {
             Notice.Error(operation, problem ?? "The compute parameters cannot be read.", NothingChanged,
                 "Fix the project file, then edit again.");
             return;
         }
 
-        (int Type, int Mode) current = CurrentChoice(before, facts);
-        EditChoice? choice = await AskEditAsync(facts.Name, current);
-        if (choice == null)
+        (int Type, int Mode) current = CurrentChoice(jobs, facts);
+        _edited = new EditedImage(facts, current, ProjectKey());
+        _replacement = null;
+        _replacementFile = null;
+        _replaceProblem = null;
+        _choosing = false;
+        EditorTitle.Text = "Edit \"" + facts.Name + "\"";
+        EditNameBox.Text = facts.Name;
+        EditImageText.Text = facts.Name;
+        EditTypeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
+        EditModeBox.SelectedIndex = current.Mode == ModeGray ? 0 : 1;
+        ApplyEditorState();
+        ListScroll.Visibility = Visibility.Collapsed;
+        EditorScroll.Visibility = Visibility.Visible;
+    }
+
+    // The list is the first view; the editor replaces it.
+    private void ShowList()
+    {
+        _edited = null;
+        _replacement = null;
+        _replacementFile = null;
+        _replaceProblem = null;
+        EditorScroll.Visibility = Visibility.Collapsed;
+        ListScroll.Visibility = Visibility.Visible;
+    }
+
+    // The editor closes when the project is another one, or when the image it shows is no longer in the project.
+    private void CloseEditorIfGone()
+    {
+        if (_edited is { } edited && !_working
+            && (ProjectKey() != edited.ProjectKey || !Session.Items(Native.KindImage).Contains(edited.Facts.Id)))
+            ShowList();
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_working)
+            ShowList();
+    }
+
+    // The problem shown (the name's first, then the replacement's), and the state of the controls: they follow the
+    // reason editing is blocked (read-only project, another operation). Save stays disabled while the name is refused or
+    // a picture is being chosen.
+    private void ApplyEditorState()
+    {
+        string? reason = Blocked();
+        string? nameProblem = NameProblem(EditNameBox.Text);
+        EditProblemText.Text = nameProblem ?? _replaceProblem ?? string.Empty;
+        EditNameBox.IsEnabled = reason == null;
+        EditTypeBox.IsEnabled = reason == null;
+        EditModeBox.IsEnabled = reason == null;
+        EditReplaceButton.IsEnabled = reason == null && !_choosing;
+        EditSaveButton.IsEnabled = reason == null && nameProblem == null && !_choosing;
+        AutomationProperties.SetHelpText(EditSaveButton, reason ?? string.Empty);
+    }
+
+    private void EditName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_edited != null)
+            ApplyEditorState();
+    }
+
+    // ---- replacing the picture ----
+
+    private async void EditReplace_Click(object sender, RoutedEventArgs e)
+    {
+        EditedImage? edited = _edited;
+        if (edited == null || _choosing)
             return;
+        _choosing = true;
+        ApplyEditorState();
+        try
+        {
+            string? path = await Pickers.PickOpenFileAsync(WindowHandle(), PictureExtensions());
+            if (path == null || !ReferenceEquals(_edited, edited))
+                return;
+            string file = System.IO.Path.GetFileName(path);
+            try
+            {
+                DecodedPicture picture = await Pictures.DecodeFileAsync(path);
+                (int Type, int Mode) detected = await Pictures.DetectAsync(picture.Image);
+                if (!ReferenceEquals(_edited, edited))
+                    return;
+                _replacement = picture;
+                _replacementFile = file;
+                EditImageText.Text = edited.Facts.Name + " (replaced by " + file + ")";
+                EditTypeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
+                EditModeBox.SelectedIndex = detected.Mode == ModeGray ? 0 : 1;
+                _replaceProblem = null;
+            }
+            catch (PictureException ex)
+            {
+                if (ReferenceEquals(_edited, edited))
+                    _replaceProblem = ex.Message + " The image keeps its current picture.";
+            }
+        }
+        finally
+        {
+            _choosing = false;
+            if (_edited != null)
+                ApplyEditorState();
+        }
+    }
+
+    // ---- saving ----
+
+    private async void EditSave_Click(object sender, RoutedEventArgs e)
+    {
+        EditedImage? edited = _edited;
+        if (edited == null || _choosing || Blocked() != null)
+            return;
+        var choice = new EditChoice(EditNameBox.Text.Trim(), TagOf(EditTypeBox), TagOf(EditModeBox), _replacement,
+                                    _replacementFile);
+        _working = true;
+        Refresh(null);
+        bool leave = false;
+        try
+        {
+            leave = await SaveEditAsync(edited, choice);
+        }
+        finally
+        {
+            _working = false;
+            if (leave)
+                ShowList();
+            Refresh(edited.Facts.Id);
+        }
+    }
+
+    private static int TagOf(ComboBox box) => (int)((ComboBoxItem)box.SelectedItem).Tag;
+
+    // Stores what the person changed. True when the editor can close (done, nothing to change, or the picture is
+    // changed and only its type and mode failed, which is reported); false when nothing was changed, so that the person
+    // can correct the choice and save again.
+    private async Task<bool> SaveEditAsync(EditedImage edited, EditChoice choice)
+    {
+        ImageFacts facts = edited.Facts;
+        string operation = "Edit of \"" + facts.Name + "\"";
         bool renamed = choice.Name != facts.Name;
-        if (choice.Replacement == null && (choice.Type, choice.Mode) == current && !renamed)
-            return;
+        if (choice.Replacement == null && (choice.Type, choice.Mode) == edited.Current && !renamed)
+            return true;
 
         // From here on the image is known by its new name: the item the core stores carries it.
         ImageFacts target = facts with { Name = choice.Name };
@@ -103,17 +243,18 @@ public sealed partial class ImagesPage
             catch (PictureException ex)
             {
                 Notice.Error(operation, ex.Message, NothingChanged, "Choose another picture.");
-                return;
+                return false;
             }
             if (changed.Cancelled)
-                return;
+                return false;
             if (!changed.Succeeded)
             {
                 Notice.Error(operation, changed.Reason, changed.Unchanged, "Try again.");
-                return;
+                return false;
             }
         }
         await StoreChoiceAsync(target, choice, operation);
+        return true;
     }
 
     // The type and the mode the project keeps for the picture. When compute.json has none (a project made elsewhere),
@@ -192,148 +333,6 @@ public sealed partial class ImagesPage
         string what = choice.ReplacementFile == null ? "is" : "now uses \"" + choice.ReplacementFile + "\" and is";
         ShellWindow.Current?.Notify("\"" + facts.Name + "\" " + what + " " + TypeText(type) + ", " + ModeText(mode)
                                     + ". Save the project to keep it.");
-    }
-
-    // ---- the dialog ----
-
-    // Shows the name, the picture, its type and its mode, and lets the person change them or replace the picture. Save
-    // stays disabled while the name is refused (NameProblem) or a picture is being chosen. Null when cancelled.
-    private async Task<EditChoice?> AskEditAsync(string name, (int Type, int Mode) current)
-    {
-        DecodedPicture? replacement = null;
-        string? replacementFile = null;
-        string? replaceProblem = null;
-        bool choosing = false;
-
-        var nameBox = new TextBox { Header = "Name", Text = name, MinWidth = 260 };
-        AutomationProperties.SetAutomationId(nameBox, EditNameId);
-        AutomationProperties.SetName(nameBox, "Name");
-
-        var imageText = new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetAutomationId(imageText, EditImageTextId);
-        AutomationProperties.SetName(imageText, "Image");
-
-        var replaceButton = new Button { Content = "Replace image…" };
-        AutomationProperties.SetAutomationId(replaceButton, EditReplaceId);
-        AutomationProperties.SetName(replaceButton, "Replace image");
-        AutomationProperties.SetHelpText(replaceButton, "Chooses another picture (PNG, JPEG or WebP) for this image.");
-
-        var imageRow = new Grid { ColumnSpacing = 12 };
-        imageRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        imageRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        imageRow.Children.Add(imageText);
-        Grid.SetColumn(replaceButton, 1);
-        imageRow.Children.Add(replaceButton);
-
-        var typeBox = new ComboBox { Header = "Picture type", MinWidth = 260 };
-        typeBox.Items.Add(new ComboBoxItem { Content = "Solid shapes", Tag = TypeSolidShapes });
-        typeBox.Items.Add(new ComboBoxItem { Content = "Photograph", Tag = TypePhotograph });
-        typeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
-        AutomationProperties.SetAutomationId(typeBox, EditTypeId);
-        AutomationProperties.SetName(typeBox, "Picture type");
-
-        var modeBox = new ComboBox { Header = "Mode", MinWidth = 260 };
-        modeBox.Items.Add(new ComboBoxItem { Content = "Gray levels", Tag = ModeGray });
-        modeBox.Items.Add(new ComboBoxItem { Content = "Colour", Tag = ModeColor });
-        modeBox.SelectedIndex = current.Mode == ModeGray ? 0 : 1;
-        AutomationProperties.SetAutomationId(modeBox, EditModeId);
-        AutomationProperties.SetName(modeBox, "Mode");
-
-        // Always in the tree (empty when there is no problem), so that a test can read it back.
-        var problem = new TextBlock
-        {
-            TextWrapping = TextWrapping.Wrap,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"],
-        };
-        AutomationProperties.SetAutomationId(problem, EditProblemId);
-        AutomationProperties.SetLiveSetting(problem, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-
-        var body = new StackPanel { Spacing = 12 };
-        body.Children.Add(new TextBlock
-        {
-            Text = "Rename the image, change the picture type or the mode, or replace the image. A new picture brings the type and the mode detected for it.",
-            TextWrapping = TextWrapping.Wrap,
-        });
-        body.Children.Add(nameBox);
-        body.Children.Add(imageRow);
-        body.Children.Add(typeBox);
-        body.Children.Add(modeBox);
-        body.Children.Add(problem);
-
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "Edit \"" + name + "\"",
-            Content = body,
-            PrimaryButtonText = "Save",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-
-        // The problem shown (the name's first, then the replacement's) and the state of Save follow the fields.
-        void ApplyDialogState()
-        {
-            string? nameProblem = NameProblem(nameBox.Text);
-            problem.Text = nameProblem ?? replaceProblem ?? string.Empty;
-            dialog.IsPrimaryButtonEnabled = nameProblem == null && !choosing;
-        }
-        nameBox.TextChanged += (sender, e) => ApplyDialogState();
-
-        replaceButton.Click += async (sender, e) =>
-        {
-            replaceButton.IsEnabled = false;
-            choosing = true;
-            ApplyDialogState();
-            try
-            {
-                string? path = await Pickers.PickOpenFileAsync(WindowHandle(), PictureExtensions());
-                if (path == null)
-                    return;
-                string file = System.IO.Path.GetFileName(path);
-                try
-                {
-                    DecodedPicture picture = await Pictures.DecodeFileAsync(path);
-                    (int Type, int Mode) detected = await Pictures.DetectAsync(picture.Image);
-                    replacement = picture;
-                    replacementFile = file;
-                    imageText.Text = name + " (replaced by " + file + ")";
-                    typeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
-                    modeBox.SelectedIndex = detected.Mode == ModeGray ? 0 : 1;
-                    replaceProblem = null;
-                }
-                catch (PictureException ex)
-                {
-                    replaceProblem = ex.Message + " The image keeps its current picture.";
-                }
-            }
-            finally
-            {
-                replaceButton.IsEnabled = true;
-                choosing = false;
-                ApplyDialogState();
-            }
-        };
-
-        // The buttons are parts of the dialog template: they are named once they exist (as the dependents dialog does).
-        void NameButtons()
-        {
-            UnsavedPrompt.Name(dialog, "PrimaryButton", EditSaveId, "Save");
-            UnsavedPrompt.Name(dialog, "CloseButton", EditCancelId, "Cancel");
-        }
-        void NameWhenBuilt(object? sender, object args)
-        {
-            NameButtons();
-            if (UnsavedPrompt.HasId(dialog, "PrimaryButton", EditSaveId)
-                && UnsavedPrompt.HasId(dialog, "CloseButton", EditCancelId))
-                dialog.LayoutUpdated -= NameWhenBuilt;
-        }
-        dialog.Opened += (sender, args) => NameButtons();
-        dialog.LayoutUpdated += NameWhenBuilt;
-
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            return null;
-        return new EditChoice(nameBox.Text.Trim(), (int)((ComboBoxItem)typeBox.SelectedItem).Tag,
-                              (int)((ComboBoxItem)modeBox.SelectedItem).Tag, replacement, replacementFile);
     }
 
     private static unsafe int ReplaceImage(nint editor, uint id, string json, byte[] source, byte[] target,
