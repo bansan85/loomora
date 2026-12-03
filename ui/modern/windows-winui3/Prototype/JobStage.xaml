@@ -26,10 +26,12 @@
                 PointerWheelChanged="Stage_PointerWheelChanged">
             <!-- The support fill (LayoutMode only): the support's outline filled with its colour (SetSupportColour). It is the first
                  child, so the picture is drawn over it. -->
-            <Path x:Name="SupportFill" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support fill" />
+            <Path x:Name="SupportFill" Visibility="Collapsed" IsHitTestVisible="False"
+                  AutomationProperties.AutomationId="imgedit.support-fill" AutomationProperties.Name="Support fill" />
 
             <!-- The source picture: the whole picture with the edit (rotation, mirror, adjustments), at the same place in both
-                 modes. In the Compute path it is the crop preview. On the Composition tab it shows over the whole stage, under
+                 modes. In the Compute path it is not drawn in the normal view (the result is the fill and the strings): only the
+                 high-resolution view shows the picture, in its place. On the Composition tab it shows over the whole stage, under
                  the composition picture, and the dim darkens it outside the crop. -->
             <!-- No background: the picture's box (300 x 225, scaled with the zoom) would show as a faint rectangle around the image. -->
             <Border x:Name="Picture" Width="300" Height="225"
@@ -50,13 +52,13 @@
                 </Grid>
             </Border>
 
-            <!-- The high-resolution view (Compute path, on a click on the stage): the picture of the computation at its canvas,
-                 in the frame, shown in place of the picture above. Placed by Render; the strings are drawn over it. -->
+            <!-- The high-resolution view (Compute path, on a click on the picture): the composition's target at the canvas of the
+                 job, over the support's box, shown in place of the picture above. Placed by Render; the strings are drawn over it. -->
             <Image x:Name="DetailImage" Stretch="Fill" Visibility="Collapsed" IsHitTestVisible="False"
                    AutomationProperties.Name="High-resolution view" />
 
             <!-- The composition picture (LayoutMode only): the target of the composition, drawn in the crop frame; its zoom and
-                 pan are already in it. Collapsed in the Compute path, where the picture above is shown. -->
+                 pan are already in it. Collapsed in the Compute path, where the picture is not drawn in the normal view. -->
             <Image x:Name="TargetImage" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False"
                    AutomationProperties.Name="Composition picture" />
 

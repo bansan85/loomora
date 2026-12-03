@@ -52,6 +52,8 @@ public sealed partial class JobStage : UserControl
     // The high-resolution view of the Compute path (Stage_Tapped): shown or not, and the number of the last one made for it.
     private bool _detailOn;
     private int _detailVersion;
+    // The longest side of the high-resolution view in px: a larger canvas is held to it, with its proportions.
+    private const uint DetailMaxSide = 4096;
 
     // True while the controls are set from an edit, so that their events do not change it (also while XAML loads).
     private bool _loading = true;
@@ -729,15 +731,17 @@ public sealed partial class JobStage : UserControl
         TargetImage.Height = height * view;
         Canvas.SetLeft(TargetImage, cx + left * view);
         Canvas.SetTop(TargetImage, cy + top * view);
-        // The high-resolution view (Compute path) replaces the picture once it is made: it is placed in the frame, as the
-        // composition picture is.
+        // The high-resolution view (Compute path) replaces the picture once it is made. It covers the support's box on the stage,
+        // the area of the job's canvas, at the scale of the strings drawn over it (SupportBoxOnStage).
+        // The normal view of the Compute path is the result (ResultShown): the picture is not drawn there, only the high-resolution view.
         bool detailShown = _layoutMode && _detailOn && DetailImage.Source != null;
-        Picture.Visibility = detailShown ? Visibility.Collapsed : Visibility.Visible;
+        Picture.Visibility = detailShown || ResultShown ? Visibility.Collapsed : Visibility.Visible;
         DetailImage.Visibility = detailShown ? Visibility.Visible : Visibility.Collapsed;
-        DetailImage.Width = width * view;
-        DetailImage.Height = height * view;
-        Canvas.SetLeft(DetailImage, cx + left * view);
-        Canvas.SetTop(DetailImage, cy + top * view);
+        (double boxLeft, double boxTop, double boxWidth, double boxHeight) = SupportBoxOnStage();
+        DetailImage.Width = boxWidth;
+        DetailImage.Height = boxHeight;
+        Canvas.SetLeft(DetailImage, boxLeft);
+        Canvas.SetTop(DetailImage, boxTop);
         // The outline of the picture (LayoutMode): its handles scale it, and it is hidden while its size is not known.
         if (OutlineBounds() is { } outline)
         {
@@ -758,11 +762,31 @@ public sealed partial class JobStage : UserControl
     // the picture's displayed size is not known (no picture measured for its rotation).
     private (double Left, double Top, double Right, double Bottom)? OutlineBounds()
     {
-        if (!_layoutMode || _readOnly || DisplayedSizeOf(_edit) is null)
+        if (!_layoutMode || _readOnly)
+            return null;
+        return PictureStageBounds();
+    }
+
+    // The picture's bounds in the stage's pixels: PictureBounds at the view's zoom, from the centre of the stage. Null while the
+    // picture's displayed size is not known. The outline (OutlineBounds) and the area that a tap on the Compute path toggles the
+    // high-resolution view on (Stage_Tapped) are these bounds.
+    private (double Left, double Top, double Right, double Bottom)? PictureStageBounds()
+    {
+        if (DisplayedSizeOf(_edit) is null)
             return null;
         (double left, double top, double right, double bottom) = PictureBounds(_edit);
         double view = _view.Zoom;
         return (CentreX + left * view, CentreY + top * view, CentreX + right * view, CentreY + bottom * view);
+    }
+
+    // The box of the support on the stage, in px: its top left corner and its size. The support's extent in mm is the area the job's
+    // canvas covers (ImageEditPipeline.PathCanvas), so the high-resolution view fills this box, at the scale of the strings (ToStage):
+    // the support is centred on the centre of the stage, as its outline is.
+    private (double Left, double Top, double Width, double Height) SupportBoxOnStage()
+    {
+        double width = _supportMm.Width * MmScale;
+        double height = _supportMm.Height * MmScale;
+        return (CentreX - width / 2, CentreY - height / 2, width, height);
     }
 
     // The pixel of 0 mm (the centre of the support) and the pixels per mm, in the stage as the view shows it now. The base view
@@ -1348,11 +1372,14 @@ public sealed partial class JobStage : UserControl
         Render();
     }
 
-    // A click on the stage of the Compute path (where the path is drawn) shows or hides the high-resolution view. Nothing happens
-    // without a path, so the Composition tab is not affected.
+    // A click on the picture of the Compute path (its area in the stage) shows or hides the high-resolution view. A click elsewhere
+    // on the stage does nothing, and so does a click without a path, so the Composition tab is not affected.
     private void Stage_Tapped(object sender, TappedRoutedEventArgs e)
     {
-        if (!_layoutMode || _path == null)
+        if (!_layoutMode || _path == null || PictureStageBounds() is not { } bounds)
+            return;
+        Point pointer = e.GetPosition(Stage);
+        if (pointer.X < bounds.Left || pointer.X > bounds.Right || pointer.Y < bounds.Top || pointer.Y > bounds.Bottom)
             return;
         _detailOn = !_detailOn;
         if (_detailOn)
@@ -1362,9 +1389,9 @@ public sealed partial class JobStage : UserControl
         Render();
     }
 
-    // Makes the high-resolution view: the picture of the computation (the composition target of the picture, as the job reads it)
-    // at the canvas of the job, scaled down to it when the picture has more pixels; a larger canvas adds no detail to the picture,
-    // so the picture is never scaled up. A newer call, or a hidden view, drops the result.
+    // Makes the high-resolution view: the picture the job samples (the composition's target, CompositionTargetAsync, the whole target)
+    // resampled to the canvas of the job, one sample per canvas pixel, up or down (SampleGrid), so that it has the job's pixel grid.
+    // A newer call, or a hidden view, drops the result.
     private async void RefreshDetail()
     {
         if (!_detailOn || _path == null || _picture == null || StoredOf == null)
@@ -1372,19 +1399,18 @@ public sealed partial class JobStage : UserControl
         RgbaImage picture = _picture.Image;
         int version = ++_detailVersion;
         (uint width, uint height) = DetailCanvas();
-        uint longest = Math.Max(width, height);
-        // Without a canvas (no size known) the picture keeps its size, up to the largest side the thumbnail takes.
-        int side = longest == 0 ? 4096 : (int)Math.Clamp(longest, 1u, 4096u);
         try
         {
             RgbaImage? target = await CompositionTargetAsync(picture, _edit);
             if (target == null || version != _detailVersion || !_detailOn)
                 return;
-            byte[] png = await Pictures.MakeThumbnailPngAsync(target, side);
+            (int gridWidth, int gridHeight) = GridSize(width, height, target);
+            RgbaImage grid = await Task.Run(() => SampleGrid(target, gridWidth, gridHeight));
+            byte[] png = await Pictures.MakeThumbnailPngAsync(grid, Math.Max(gridWidth, gridHeight));
             if (version != _detailVersion || !_detailOn)
                 return;
             AutomationProperties.SetAutomationId(DetailImage, ViewIdPrefix + ".detail-image");
-            AutomationProperties.SetName(DetailImage, "High-resolution view, " + width + " x " + height + " px");
+            AutomationProperties.SetName(DetailImage, "High-resolution view, " + gridWidth + " x " + gridHeight + " px");
             DetailImage.Source = await ToBitmapAsync(png);
             Render();
         }
@@ -1392,6 +1418,33 @@ public sealed partial class JobStage : UserControl
         {
             ShowMessage(e.Message);
         }
+    }
+
+    // The size of the grid of the high-resolution view in px: the canvas of the job, or the size of the target when no canvas is known,
+    // held to DetailMaxSide on its longest side (with its proportions).
+    private static (int Width, int Height) GridSize(uint width, uint height, RgbaImage target)
+    {
+        if (width == 0 || height == 0)
+            return (target.Width, target.Height);
+        double scale = Math.Min(1.0, DetailMaxSide / (double)Math.Max(width, height));
+        return (Math.Max(1, (int)Math.Round(width * scale)), Math.Max(1, (int)Math.Round(height * scale)));
+    }
+
+    // The pixels of the source resampled to width x height px: each pixel of the grid takes the source pixel under its centre (nearest),
+    // so each sample of the job's grid is one pixel of the picture, enlarged or reduced. RGBA, 4 bytes a pixel.
+    private static RgbaImage SampleGrid(RgbaImage source, int width, int height)
+    {
+        var pixels = new byte[width * height * 4];
+        for (int y = 0; y < height; y++)
+        {
+            int sourceY = (int)((y + 0.5) * source.Height / height);
+            for (int x = 0; x < width; x++)
+            {
+                int sourceX = (int)((x + 0.5) * source.Width / width);
+                Buffer.BlockCopy(source.Pixels, 4 * (sourceY * source.Width + sourceX), pixels, 4 * (y * width + x), 4);
+            }
+        }
+        return new RgbaImage(pixels, width, height);
     }
 
     // The canvas of the picture of the Compute path, in pixels: the job's canvas when the job has one (the progress reports it),
