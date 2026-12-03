@@ -18,10 +18,11 @@ using Microsoft.UI.Xaml;
 namespace Loomora.WinUI.Session;
 
 // A support of the project, with what a preview and an import need: its size, its outline (x, y pairs in mm from
-// the centre, y down) and its JSON, which the import checks the nails against.
+// the centre, y down), its colour and its JSON, which the import checks the nails against.
 internal sealed class FrameInfo
 {
-    internal FrameInfo(uint id, string name, bool is3D, double widthMm, double heightMm, double[] outline, string json)
+    internal FrameInfo(uint id, string name, bool is3D, double widthMm, double heightMm, double[] outline, string background,
+                       string json)
     {
         Id = id;
         Name = name;
@@ -29,6 +30,7 @@ internal sealed class FrameInfo
         WidthMm = widthMm;
         HeightMm = heightMm;
         Outline = outline;
+        Background = background;
         Json = json;
     }
 
@@ -38,6 +40,9 @@ internal sealed class FrameInfo
     public double WidthMm { get; }
     public double HeightMm { get; }
     public double[] Outline { get; }
+
+    // The colour of the support ("#rrggbb"), read with the frame: SupportStore.DefaultBackground when it has none or is invalid.
+    public string Background { get; }
     public string Json { get; }
 
     // The outline of the support in a 32 px square, for a list or a combo box (not filled).
@@ -158,7 +163,10 @@ internal sealed class LayoutStore
                         }
                     }
                 }
-                frames.Add(new FrameInfo(id, name, is3D, width, height, outline.ToArray(), json));
+                string? colour = root.TryGetProperty("background", out JsonElement b) && b.ValueKind == JsonValueKind.String
+                    ? b.GetString() : null;
+                string background = Prototype.SupportStore.NormaliseColour(colour) ?? Prototype.SupportStore.DefaultBackground;
+                frames.Add(new FrameInfo(id, name, is3D, width, height, outline.ToArray(), background, json));
             }
             catch (JsonException)
             {
