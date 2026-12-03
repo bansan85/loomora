@@ -231,11 +231,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
 | TextBlock `EditorTitle` | `spools.editor-title-text` | Text | text shown |
-| ListView `SpoolList` | `spools.spool-list` | List | Spools |
+| ListView `SpoolList` | `spools.spool-list` | List | Spools (a click on a row does nothing: Edit and Delete are in the menu of the row) |
+| Button "..." of a row | `spools.spool<N>-actions-button` | Button | Edit or delete <name of the spool> (`<N>` is the identifier of the spool; opens the menu below; disabled with the reason as help text when the project is light or an operation is running) |
+| MenuFlyoutItem "Edit..." (row menu, created in code) | `spools.edit-menu-item` | MenuItem | Edit (opens the editor of the spool) |
+| MenuFlyoutItem "Delete" (row menu, created in code) | `spools.delete-menu-item` | MenuItem | Delete (removes the spool; the dependents dialog asks first when results were computed with it) |
 | Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
-| Button `RemoveSpoolButton` | `spools.remove-spool-button` | Button | Remove spool |
-| Button `MoveUpButton` | `spools.move-up-button` | Button | Move up (added) |
-| Button `MoveDownButton` | `spools.move-down-button` | Button | Move down (added) |
 | ComboBox `PaletteBox` | `spools.palette-box` | ComboBox | Palette (added) |
 | Button `ApplyPaletteButton` | `spools.apply-palette-button` | Button | Add palette colours (added) |
 | TextBlock `PaletteHint` | `spools.palette-hint-text` | Text | text shown |

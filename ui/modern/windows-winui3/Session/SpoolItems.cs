@@ -83,16 +83,6 @@ internal static unsafe class SpoolItems
         return spools;
     }
 
-    // The new display order of the spools (loomora_editor_set_order): `ids` is a permutation of the spools.
-    public static int SetOrder(nint editor, IReadOnlyList<uint> ids)
-    {
-        uint[] order = new uint[ids.Count];
-        for (int i = 0; i < order.Length; i++)
-            order[i] = ids[i];
-        fixed (uint* pointer = order.Length > 0 ? order : new uint[1])
-            return Native.EditorSetOrder(editor, Native.KindSpool, pointer, (nuint)order.Length);
-    }
-
     // The JSON of a new spool: opaque, with the length in millimetres.
     public static string NewJson(string name, string colour, double diameterMm, double lengthMm)
     {
