@@ -455,6 +455,7 @@ double arc_cost(const Setup &st, std::size_t nail, int winding, bool arrived, V2
     double sweep = winding == 0 ? from - to : to - from;  // clockwise: the angle decreases
     sweep = std::fmod(sweep, kTwoPi);
     if (sweep < 0.0) sweep += kTwoPi;
+    if (sweep > kTwoPi - 1e-9) sweep = 0.0;  // a zero arc, as Search::step_length does in greedy.cpp
     return st.radius[nail] * sweep;
 }
 
@@ -484,7 +485,7 @@ Reference full_scan(const Setup &st, const Instance &s) {
     bool arrived = false;
     V2 arrival = {0.0, 0.0};
     ref.steps.push_back(make_step(kStepStart, cur, cw));
-    double length = 0.0;
+    std::int64_t length = 0;  // micrometres, whole: the sum of the rounded steps (Search::run)
     ref.lines = 0;
     for (;;) {
         // The checks before each line, in the order of the run: line limit, error threshold, length.
@@ -496,7 +497,7 @@ Reference full_scan(const Setup &st, const Instance &s) {
             ref.stop = kStopErrorThreshold;
             return ref;
         }
-        if (length >= static_cast<double>(s.max_length)) {
+        if (length >= s.max_length) {
             ref.stop = kStopLengthLimit;
             return ref;
         }
@@ -505,7 +506,7 @@ Reference full_scan(const Setup &st, const Instance &s) {
         std::size_t best_j = 0;
         int best_r = 0;
         std::int64_t best_gain = 0;
-        double best_cost = 0.0;
+        std::int64_t best_step = 0;
         const Transition *best = nullptr;
         for (std::size_t j = 0; j < st.nails; ++j) {
             if (j == cur) continue;
@@ -516,14 +517,16 @@ Reference full_scan(const Setup &st, const Instance &s) {
                 const std::int64_t gain = gain_of(t, residual);
                 if (gain <= 0) continue;
                 any_gain = true;
-                const double cost = norm(t.reach - t.leave) + arc_cost(st, cur, cw, arrived, arrival, t.leave);
-                if (length + cost > static_cast<double>(s.max_length)) continue;
+                // The step is the arc plus the tangent, rounded to whole micrometres (Search::step_length).
+                const double tangent_um = norm(t.reach - t.leave);
+                const std::int64_t step = round_um(arc_cost(st, cur, cw, arrived, arrival, t.leave) + tangent_um);
+                if (length + step > s.max_length) continue;
                 if (!found || gain > best_gain) {
                     found = true;
                     best_gain = gain;
                     best_j = j;
                     best_r = r;
-                    best_cost = cost;
+                    best_step = step;
                     best = &t;
                 }
             }
@@ -533,7 +536,7 @@ Reference full_scan(const Setup &st, const Instance &s) {
             return ref;
         }
         for (std::size_t k = 0; k < best->pixels.size(); ++k) residual[best->pixels[k]] -= kLayer;
-        length += best_cost;
+        length += best_step;
         ++ref.lines;
         ref.steps.push_back(make_step(kStepSegment, best_j, best_r));
         cur = best_j;
