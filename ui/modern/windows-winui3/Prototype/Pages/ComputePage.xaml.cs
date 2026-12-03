@@ -613,7 +613,7 @@ public sealed partial class ComputePage : Page
 
     // The reason a value cannot be saved, worded like the backend's check (ADR 0025 and 0026: lines 1 to 100000,
     // maximum length above 0 up to 100000 m, error threshold 0 to 100 percent, start nail a nail number or empty,
-    // transparency above 0 up to 1); null when every value
+    // transparency from 0.001 up to 1); null when every value
     // is acceptable.
     private string? Problem()
     {
@@ -625,8 +625,8 @@ public sealed partial class ComputePage : Page
             return "Error threshold must be from 0 to 100 percent.";
         if (!double.IsNaN(StartNailBox.Value) && !IsWhole(StartNailBox.Value, 0, 4294967295))
             return "Start nail must be a nail number, or empty for the first nail.";
-        if (double.IsNaN(TransparencyBox.Value) || TransparencyBox.Value <= 0 || TransparencyBox.Value > 1)
-            return "Transparency must be above 0 and at most 1.";
+        if (double.IsNaN(TransparencyBox.Value) || TransparencyBox.Value < 0.001 || TransparencyBox.Value > 1)
+            return "Transparency must be from 0.001 to 1.";
         // The name of the result: at most 256 bytes of UTF-8; an empty name is not stored (ADR 0028, point 2).
         if (Encoding.UTF8.GetByteCount(ResultNameBox.Text) > 256)
             return "Name of the result must be at most 256 bytes in UTF-8.";
