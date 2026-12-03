@@ -37,10 +37,10 @@ struct GreedyInput {
     const AdmissibilityTable *admissibility;
     std::vector<NailGeometry> nails;
     std::int64_t string_diameter;    // e, micrometres
-    double transparency;             // a of one layer, at most 0.999 (layer_transparency, canvas.hpp)
+    double transparency;             // a of one layer: clamped to [0.001, 0.999] and converted once to Q32 by the search
     std::size_t start_nail;
     std::int64_t max_length;         // string budget, micrometres
-    double error_threshold_percent;  // stop when the transmittance error (GreedyResult) falls below it
+    double error_threshold_percent;  // stop when the transmittance error (GreedyResult) falls below it, converted once
 };
 
 enum StepKind {
@@ -70,7 +70,7 @@ struct GreedyResult {
     StopReason stop;
     std::size_t lines;
     double length_um;               // string used, micrometres
-    double error_percent;           // transmittance error, see greedy.cpp: 100 sum |T - T'| / sum T over the mask
+    double error_percent;           // transmittance error: 100 times the mean over the mask of |T_target - T_reached|
 };
 
 // Called after each line with the lines drawn and the line limit. A non-zero return cancels the run (stop user);
