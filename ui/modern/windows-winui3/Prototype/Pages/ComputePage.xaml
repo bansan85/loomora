@@ -160,6 +160,7 @@
                          shape and the nails of the nail layout, the rulers and the picture of the composition, and the path once computed. -->
                     <Border x:Name="SinglePreview" Style="{StaticResource Card}" AutomationProperties.Name="Preview">
                         <proto:JobStage x:Name="PathStage" Width="560" Height="560" HorizontalAlignment="Left"
+                                        ViewIdPrefix="compute"
                                         AutomationProperties.Name="Preview of the composition and the path"
                                         AutomationProperties.AutomationId="compute.path-preview" />
                     </Border>

@@ -91,6 +91,11 @@ public sealed partial class JobStage : UserControl
     // The millimetre rulers of the Composition tab (LayoutMode).
     private readonly MmRulers _rulers;
 
+    // The zoom and the pan of the scene on the Composition tab (LayoutMode): the wheel zooms around the pointer, a drag of the empty
+    // stage moves the view, the strip's buttons zoom and reset it. Every drawing (support, nails, picture, rulers) is placed with its
+    // scale and its centre. The base view has _mmScale px per mm, centred on the stage; the view is the base one outside LayoutMode.
+    private readonly StageView _view = new StageView();
+
     // The longer side of the support on the stage, in px (the same scale as the frame of the job).
     private const double SupportSidePx = 280;
 
@@ -106,10 +111,10 @@ public sealed partial class JobStage : UserControl
     // The distance from a nail or from the layout outline where a press grabs it, in px.
     private const double GrabPx = 6;
 
-    // The zoom of one wheel notch or one + or - key, in percent (the slider's step), on the Compute path.
+    // The zoom of one + or - key, in percent (the slider's step), on the Compute path.
     private const double ZoomStepPercent = 5;
 
-    // The size of one wheel notch or one + or - key on the Composition tab: a ratio, so that the step is the same at any size
+    // The size of one + or - key on the Composition tab: a ratio, so that the step is the same at any size
     // (logarithmic, as the Size slider). 1.05 is about 5 % at 100 %.
     private const double SizeRatioPerStep = 1.05;
 
@@ -127,12 +132,17 @@ public sealed partial class JobStage : UserControl
         Layout,
         Picture,
         Scale,
+        View,
     }
 
     public JobStage()
     {
         InitializeComponent();
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
+        _view.Changed += (sender, e) => Render();
+        ViewTools.ZoomInRequested += (sender, e) => _view.ZoomAt(StageMiddle(), StageView.StepFactor);
+        ViewTools.ZoomOutRequested += (sender, e) => _view.ZoomAt(StageMiddle(), 1 / StageView.StepFactor);
+        ViewTools.ResetRequested += (sender, e) => _view.Reset();
         // Maximum first: the minimum of 50 is above a slider's default maximum of 10.
         ZoomSlider.Maximum = 200;
         ZoomSlider.Minimum = 50;
@@ -159,16 +169,23 @@ public sealed partial class JobStage : UserControl
     // The automation id of the stage on the Composition tab; the Compute nails preview gives its own.
     public string StageId { get; set; } = "composition.stage";
 
+    // The prefix of the automation ids of the zoom strip ("<prefix>.stage-zoom-text", "<prefix>.zoom-out-button",
+    // "<prefix>.zoom-in-button" and "<prefix>.reset-view-button"): the page's own, set before the stage is used.
+    public string ViewIdPrefix
+    {
+        get => ViewTools.IdPrefix;
+        set => ViewTools.IdPrefix = value;
+    }
+
     // A read-only stage shows the composition as the Composition tab does, without the handles, the caption, or any edit: it takes
-    // no pointer and no key (the Compute nails preview).
+    // no key and no edit by the pointer (the Compute nails and Compute path previews). Its view can still be zoomed and moved.
     public bool ReadOnly
     {
         get => _readOnly;
         set
         {
             _readOnly = value;
-            Stage.IsHitTestVisible = !value;
-            StageFocus.IsEnabled = !value;
+            StageFocus.IsTabStop = _layoutMode && !value;
             Render();
         }
     }
@@ -204,7 +221,7 @@ public sealed partial class JobStage : UserControl
                 Stage.StageCursor = null;
             }
             _layoutMode = value;
-            StageFocus.IsTabStop = value;
+            StageFocus.IsTabStop = value && !_readOnly;
             // The page's rail carries the controls of this one on the Composition tab: this rail is collapsed there.
             RailScroll.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
             RailColumn.Width = value ? new GridLength(0) : new GridLength(320);
@@ -246,7 +263,12 @@ public sealed partial class JobStage : UserControl
         _outline = outline;
         _nails = nails;
         _mmScale = SupportSidePx / SupportSideMm(outline);
-        _supportMm = SupportExtentMm(outline);
+        // Another support starts at the view of the whole support; the same support (its nails changed) keeps the view.
+        (double Width, double Height) extent = SupportExtentMm(outline);
+        bool anotherSupport = extent != _supportMm;
+        _supportMm = extent;
+        if (anotherSupport)
+            _view.Reset();
         RenderLayout();
     }
 
@@ -635,17 +657,21 @@ public sealed partial class JobStage : UserControl
     // The stage centre is the origin of the frame and of the picture's move.
     private void Render()
     {
-        double cx = Stage.ActualWidth / 2;
-        double cy = Stage.ActualHeight / 2;
+        SyncView();
+        double cx = CentreX;
+        double cy = CentreY;
+        // The edit and the frame are in px of the base view: the zoom of the view scales every length of them (it is 1 outside
+        // LayoutMode).
+        double view = _view.Zoom;
         // The box of the picture (PictureBox): its size is the one the geometry is measured in.
         (Picture.Width, Picture.Height) = PictureBox;
 
-        double zoom = _edit.Zoom / 100.0;
+        double zoom = _edit.Zoom / 100.0 * view;
         PictureScale.ScaleX = zoom;
         PictureScale.ScaleY = zoom;
         PictureRotate.Angle = 0;
-        PictureMove.X = _edit.PanX;
-        PictureMove.Y = _edit.PanY;
+        PictureMove.X = _edit.PanX * view;
+        PictureMove.Y = _edit.PanY * view;
         Canvas.SetLeft(Picture, cx - Picture.Width / 2);
         Canvas.SetTop(Picture, cy - Picture.Height / 2);
         // The source picture moves and scales under the frame; the composition target is not drawn over it (no duplicate).
@@ -658,6 +684,7 @@ public sealed partial class JobStage : UserControl
         double top;
         double width;
         double height;
+        double radius;
         if (_support != null && !_layoutMode)
         {
             // The support's longer side is 280 px on screen; the frame takes its proportions, centred.
@@ -666,9 +693,7 @@ public sealed partial class JobStage : UserControl
             height = _support.HeightMm * scale;
             left = -width / 2;
             top = -height / 2;
-            CropFrame.CornerRadius = _edit.Fit == "Circular"
-                ? new CornerRadius(Math.Min(width, height) / 2)
-                : new CornerRadius(0);
+            radius = _edit.Fit == "Circular" ? Math.Min(width, height) / 2 : 0;
             StageCaption.Text = "Support: " + _support.Name + ", " + _support.WidthMm + " × " + _support.HeightMm + " mm";
         }
         else
@@ -677,19 +702,20 @@ public sealed partial class JobStage : UserControl
             top = _edit.FrameTop;
             width = _edit.FrameWidth;
             height = _edit.FrameHeight;
-            CropFrame.CornerRadius = new CornerRadius(_layoutMode && _edit.Fit == "Circular" ? width / 2 : 0);
+            radius = _layoutMode && _edit.Fit == "Circular" ? width / 2 : 0;
             StageCaption.Text = _readOnly ? _message : "Drag a handle of the picture outline to scale the picture. Drag the picture to move it under the frame.";
         }
 
-        CropFrame.Width = width;
-        CropFrame.Height = height;
-        Canvas.SetLeft(CropFrame, cx + left);
-        Canvas.SetTop(CropFrame, cy + top);
+        CropFrame.CornerRadius = new CornerRadius(radius * view);
+        CropFrame.Width = width * view;
+        CropFrame.Height = height * view;
+        Canvas.SetLeft(CropFrame, cx + left * view);
+        Canvas.SetTop(CropFrame, cy + top * view);
         // The composition picture fills the crop frame (LayoutMode).
-        TargetImage.Width = width;
-        TargetImage.Height = height;
-        Canvas.SetLeft(TargetImage, cx + left);
-        Canvas.SetTop(TargetImage, cy + top);
+        TargetImage.Width = width * view;
+        TargetImage.Height = height * view;
+        Canvas.SetLeft(TargetImage, cx + left * view);
+        Canvas.SetTop(TargetImage, cy + top * view);
         // The outline of the picture (LayoutMode): its handles scale it, and it is hidden while its size is not known.
         if (OutlineBounds() is { } outline)
         {
@@ -713,18 +739,29 @@ public sealed partial class JobStage : UserControl
         if (!_layoutMode || _readOnly || DisplayedSizeOf(_edit) is null)
             return null;
         (double left, double top, double right, double bottom) = PictureBounds(_edit);
-        return (CentreX + left, CentreY + top, CentreX + right, CentreY + bottom);
+        double view = _view.Zoom;
+        return (CentreX + left * view, CentreY + top * view, CentreX + right * view, CentreY + bottom * view);
     }
 
-    private double CentreX => Stage.ActualWidth / 2;
+    // The pixel of 0 mm (the centre of the support) and the pixels per mm, in the stage as the view shows it now. The base view
+    // is centred on the stage at _mmScale px per mm; the edit, the pan and the frame stay in px of the base view.
+    private double CentreX => _view.CentreX;
 
-    private double CentreY => Stage.ActualHeight / 2;
+    private double CentreY => _view.CentreY;
+
+    private double MmScale => _view.Scale;
+
+    // Gives the view its base (the size of the stage and the scale of the support) before anything is placed. Raises nothing.
+    private void SyncView() => _view.SetBase(_mmScale, Stage.ActualWidth / 2, Stage.ActualHeight / 2);
+
+    // The middle of the stage: the point the buttons of the zoom strip zoom around.
+    private Point StageMiddle() => new Point(Stage.ActualWidth / 2, Stage.ActualHeight / 2);
 
     // A point in mm from the centre of the support, in the stage's pixels, and back. The mm are y up, as the nails and the
     // outlines of the project (the pixels are y down).
-    private Point ToStage(double x, double y) => new Point(CentreX + x * _mmScale, CentreY - y * _mmScale);
+    private Point ToStage(double x, double y) => new Point(CentreX + x * MmScale, CentreY - y * MmScale);
 
-    private (double X, double Y) ToMm(Point p) => ((p.X - CentreX) / _mmScale, (CentreY - p.Y) / _mmScale);
+    private (double X, double Y) ToMm(Point p) => ((p.X - CentreX) / MmScale, (CentreY - p.Y) / MmScale);
 
     // The side of the support in mm: the longer side of the extent of its outline, or the default when it has none.
     private static double SupportSideMm(SupportOutlineMm outline)
@@ -768,10 +805,16 @@ public sealed partial class JobStage : UserControl
         ZonePath.Visibility = visibility;
         NailsPath.Visibility = visibility;
         ReadoutText.Visibility = visibility;
+        ViewTools.Visibility = visibility;
         // The caption and the readout keep clear of the rulers on the Composition tab.
         StageCaption.Margin = _layoutMode ? new Thickness(MmRulers.LeftPx + 8, MmRulers.TopPx + 8, 20, 20) : new Thickness(20);
         if (!_layoutMode)
             return;
+        SyncView();
+        ViewTools.Show(_view.Zoom);
+        ViewTools.PlaceTopRight(Stage.ActualWidth);
+        // The caption wraps before the zoom strip at the top right.
+        StageCaption.MaxWidth = Math.Max(0, Canvas.GetLeft(ViewTools) - StageCaption.Margin.Left - 8);
         Canvas.SetLeft(ReadoutText, MmRulers.LeftPx + 8);
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
         SupportPath.Data = OutlineGeometry(_outline);
@@ -780,6 +823,7 @@ public sealed partial class JobStage : UserControl
         GripsPath.Data = OutlineGripsGeometry();
         RenderRulers();
         ApplyLayoutOffset();
+        RenderStrings();
     }
 
     // The handles of the picture outline (OutlineHandles.Grips), or null while the outline is not shown.
@@ -787,13 +831,13 @@ public sealed partial class JobStage : UserControl
 
     // The millimetre rulers: the top ruler and the left one, marked from the centre of the support (0 mm), every 10 mm at the
     // usual scale, with a label every fifth mark (MmRulers).
-    private void RenderRulers() => _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, CentreX, CentreY, _mmScale);
+    private void RenderRulers() => _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, CentreX, CentreY, MmScale);
 
     // Moves the nails and the shape of the layout to the offset, in the stage's pixels, and shows the layout position.
     private void ApplyLayoutOffset()
     {
-        double x = _offset.X * _mmScale;
-        double y = -_offset.Y * _mmScale; // y up in mm, down in pixels
+        double x = _offset.X * MmScale;
+        double y = -_offset.Y * MmScale; // y up in mm, down in pixels
         NailsMove.X = x;
         NailsMove.Y = y;
         ZoneMove.X = x;
@@ -852,7 +896,7 @@ public sealed partial class JobStage : UserControl
         for (int i = 0; i < _nails.Count; i += Math.Max(1, stride))
         {
             LayoutNailMm nail = _nails[i];
-            double radius = Math.Max(1.5, nail.DiameterMm / 2 * _mmScale);
+            double radius = Math.Max(1.5, nail.DiameterMm / 2 * MmScale);
             group.Children.Add(new EllipseGeometry { Center = ToStage(nail.X, nail.Y), RadiusX = radius, RadiusY = radius });
         }
         return group;
@@ -863,7 +907,7 @@ public sealed partial class JobStage : UserControl
     {
         int found = -1;
         double best = double.MaxValue;
-        double reach = GrabPx / _mmScale;
+        double reach = GrabPx / MmScale;
         for (int i = 0; i < _nails.Count; i++)
         {
             LayoutNailMm nail = _nails[i];
@@ -880,33 +924,59 @@ public sealed partial class JobStage : UserControl
         return found;
     }
 
-    // On the Composition tab a press starts a drag: on a nail, the layout; else on a handle of the picture
-    // outline, the scale; elsewhere, the picture. The Compute path has no pointer edit.
+    // On the Composition tab a press starts a drag: on a nail, the layout; else on a handle of the picture outline, the scale; on
+    // the picture, the picture; on the empty stage, or with the middle button anywhere, the view (as the support editor). A
+    // read-only stage only moves its view. The Compute path has no pointer edit.
     private void Stage_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
         if (!_layoutMode)
             return;
-        Point p = e.GetCurrentPoint(Stage).Position;
-        (double x, double y) = ToMm(p);
-        if (NailAt(x, y) >= 0)
-        {
-            _drag = StageDrag.Layout;
-            _dragPointer = (x, y);
-            _dragOffset = _offset;
-            _lastValid = _offset;
-        }
-        else
-        {
-            HandlesAt(p, out _grabLeft, out _grabRight, out _grabTop, out _grabBottom);
-            _drag = _grabLeft || _grabRight || _grabTop || _grabBottom ? StageDrag.Scale : StageDrag.Picture;
-            _dragStart = p;
-            _dragEdit = _edit;
-        }
-        // The arrow keys then move the element pressed.
-        _nudgeTarget = _drag;
-        StageFocus.Focus(FocusState.Pointer);
+        PointerPoint point = e.GetCurrentPoint(Stage);
+        Point p = point.Position;
+        StageDrag drag = _readOnly || point.Properties.IsMiddleButtonPressed ? StageDrag.View : DragAt(p);
+        BeginDrag(drag, p);
+        // The arrow keys then move the element pressed; a drag of the view leaves them on the last one.
+        if (drag != StageDrag.View)
+            _nudgeTarget = drag;
+        if (!_readOnly)
+            StageFocus.Focus(FocusState.Pointer);
         Stage.CapturePointer(e.Pointer);
         e.Handled = true;
+    }
+
+    // The drag a press at `p` (left button) starts.
+    private StageDrag DragAt(Point p)
+    {
+        (double x, double y) = ToMm(p);
+        if (NailAt(x, y) >= 0)
+            return StageDrag.Layout;
+        HandlesAt(p, out bool left, out bool right, out bool top, out bool bottom);
+        if (left || right || top || bottom)
+            return StageDrag.Scale;
+        return OnPicture(p) ? StageDrag.Picture : StageDrag.View;
+    }
+
+    // Starts `drag` at the pixel `p`: keeps what its move, its end and its cancellation need.
+    private void BeginDrag(StageDrag drag, Point p)
+    {
+        _drag = drag;
+        switch (drag)
+        {
+            case StageDrag.Layout:
+                _dragPointer = ToMm(p);
+                _dragOffset = _offset;
+                _lastValid = _offset;
+                break;
+            case StageDrag.Picture:
+            case StageDrag.Scale:
+                HandlesAt(p, out _grabLeft, out _grabRight, out _grabTop, out _grabBottom);
+                _dragStart = p;
+                _dragEdit = _edit;
+                break;
+            case StageDrag.View:
+                _view.BeginPan(p);
+                break;
+        }
     }
 
     // Without a drag the pointer shows its readout and its cursor. A drag follows the pointer.
@@ -915,6 +985,16 @@ public sealed partial class JobStage : UserControl
         if (!_layoutMode)
             return;
         Point pointer = e.GetCurrentPoint(Stage).Position;
+        if (_drag == StageDrag.View)
+        {
+            _view.PanTo(pointer);
+            if (!_readOnly)
+                ShowPointer(pointer);
+            e.Handled = true;
+            return;
+        }
+        if (_readOnly)
+            return;
         if (_drag == StageDrag.None)
         {
             ShowPointer(pointer);
@@ -947,13 +1027,14 @@ public sealed partial class JobStage : UserControl
         }
     }
 
-    // The picture moves under the frame by the pointer's move.
+    // The picture moves under the frame by the pointer's move (in px of the base view: the view's zoom is divided out).
     private void MovePicture(Point pointer)
     {
+        double view = _view.Zoom;
         Apply(_dragEdit with
         {
-            PanX = _dragEdit.PanX + pointer.X - _dragStart.X,
-            PanY = _dragEdit.PanY + pointer.Y - _dragStart.Y,
+            PanX = _dragEdit.PanX + (pointer.X - _dragStart.X) / view,
+            PanY = _dragEdit.PanY + (pointer.Y - _dragStart.Y) / view,
         });
     }
 
@@ -974,8 +1055,8 @@ public sealed partial class JobStage : UserControl
         // The scale is the pointer's distance from the anchor over the grabbed point's distance, along the grabbed direction.
         double dx = grabX - anchorX;
         double dy = grabY - anchorY;
-        double px = pointer.X - CentreX - anchorX;
-        double py = pointer.Y - CentreY - anchorY;
+        double px = (pointer.X - CentreX) / _view.Zoom - anchorX;
+        double py = (pointer.Y - CentreY) / _view.Zoom - anchorY;
         double scale = (px * dx + py * dy) / (dx * dx + dy * dy);
         Apply(ZoomWithin(start, start.Zoom * scale, anchorX, anchorY));
     }
@@ -986,6 +1067,16 @@ public sealed partial class JobStage : UserControl
     {
         OutlineHandles.Grab grab = OutlineBounds() is { } outline ? OutlineHandles.At(outline, p) : default;
         (left, right, top, bottom) = (grab.Left, grab.Right, grab.Top, grab.Bottom);
+    }
+
+    // True when the point is on the picture, or within the grab distance of its outline. False without an outline: the picture is
+    // not known yet, or there is none.
+    private bool OnPicture(Point p)
+    {
+        if (OutlineBounds() is not { } outline)
+            return false;
+        return p.X >= outline.Left - GrabPx && p.X <= outline.Right + GrabPx
+               && p.Y >= outline.Top - GrabPx && p.Y <= outline.Bottom + GrabPx;
     }
 
     // True when the pointer is on an edge of the picture outline, within the grab distance. Checked after the handles: an edge
@@ -1024,19 +1115,19 @@ public sealed partial class JobStage : UserControl
         Stage.StageCursor = InputSystemCursor.Create(shape);
     }
 
-    // A wheel notch zooms the picture (LayoutMode, not during a drag): one step in the direction of the wheel.
+    // The wheel zooms the view around the pointer (LayoutMode, not during a drag): the whole scene, rulers included, not the size
+    // of the picture, which the handles, the Size slider and the + and - keys set.
     private void Stage_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
         if (!_layoutMode || _drag != StageDrag.None)
             return;
-        int delta = e.GetCurrentPoint(Stage).Properties.MouseWheelDelta;
-        if (delta == 0)
-            return;
-        StepZoom(Math.Sign(delta));
-        e.Handled = true;
+        Point p = e.GetCurrentPoint(Stage).Position;
+        e.Handled = _view.TryZoomWheel(e, p);
+        if (e.Handled && !_readOnly)
+            ShowPointer(p);
     }
 
-    // Changes the zoom by one step in a direction (+1 larger, -1 smaller). On the Composition tab the step is a ratio
+    // Changes the size of the picture by one step in a direction (+1 larger, -1 smaller). On the Composition tab the step is a ratio
     // (SizeRatioPerStep) and SetZoom applies it (the rail's slider is hidden there and is not kept in step with the edit). The
     // Compute path's slider keeps the value within its range and its change event applies it, in additive steps.
     private void StepZoom(int direction)
@@ -1065,6 +1156,7 @@ public sealed partial class JobStage : UserControl
     {
         StageDrag drag = _drag;
         _drag = StageDrag.None;
+        _view.EndPan();
         Stage.ReleasePointerCaptures();
         if (drag != StageDrag.Layout)
             return;
@@ -1077,7 +1169,8 @@ public sealed partial class JobStage : UserControl
             LayoutOffsetCommitted?.Invoke(this, _offset);
     }
 
-    // Cancels the drag in progress: the layout goes back to where the drag started, and no event is raised.
+    // Cancels the drag in progress: the layout goes back to where the drag started, and no event is raised. A drag of the view
+    // just ends, the view stays where it is.
     private void CancelDrag()
     {
         if (_drag == StageDrag.Layout)
@@ -1094,6 +1187,7 @@ public sealed partial class JobStage : UserControl
             RefreshPreview();
         }
         _drag = StageDrag.None;
+        _view.EndPan();
         Stage.ReleasePointerCaptures();
     }
 
@@ -1127,7 +1221,7 @@ public sealed partial class JobStage : UserControl
     // drag in progress.
     private void StageFocus_KeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (!_layoutMode)
+        if (!_layoutMode || _readOnly)
             return;
         if (e.Key == VirtualKey.Escape)
         {
@@ -1137,7 +1231,7 @@ public sealed partial class JobStage : UserControl
             e.Handled = true;
             return;
         }
-        // + and - zoom the picture, as the wheel does; a drag in progress keeps its zoom.
+        // + and - change the size of the picture (the wheel zooms the view); a drag in progress keeps its size.
         if (e.Key is VirtualKey.Add or OemPlusKey or VirtualKey.Subtract or OemMinusKey)
         {
             e.Handled = true;
@@ -1162,7 +1256,7 @@ public sealed partial class JobStage : UserControl
         // After a press on the picture or on one of its handles, the arrow keys move the picture under the frame.
         if (_nudgeTarget is StageDrag.Picture or StageDrag.Scale)
         {
-            double px = shift ? PictureNudgeShiftPx : PictureNudgePx;
+            double px = (shift ? PictureNudgeShiftPx : PictureNudgePx) / _view.Zoom;
             Apply(_edit with { PanX = _edit.PanX + dx * px, PanY = _edit.PanY + dy * px });
             return;
         }
@@ -1263,7 +1357,7 @@ public sealed partial class JobStage : UserControl
             Change(edit => edit with { Zoom = e.NewValue });
     }
 
-    // Sets the zoom of the composition (the page's Size slider, the wheel and the + and - keys; LayoutMode only): the picture scales
+    // Sets the zoom of the composition (the page's Size slider and the + and - keys; LayoutMode only): the picture scales
     // around the centre of the crop frame. The frame may extend beyond the picture (the uncovered part is transparent).
     public void SetZoom(double percent)
     {
