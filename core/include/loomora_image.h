@@ -99,11 +99,12 @@ LOOMORA_API int64_t loomora_image_thumbnail(const uint8_t *rgba, int32_t width, 
 
 /* Detects the type of a picture and the computation mode to suggest, writing them to *type and *mode
    (each may be NULL). Only the pixels with an alpha of at least 128 count (the others are background);
-   a picture with none is solid shapes in gray. A pixel is flat when its three channels are all at
-   most 32 (black) or all at least 223 (white). The type is solid shapes when at least 95 % of the
-   counted pixels are flat, photograph otherwise. The mode is color when more than 5 % of the counted
-   pixels have a spread (largest minus smallest channel) above 32, gray otherwise. Returns 0 or
-   LOOMORA_ERR_INVALID (NULL rgba, a dimension out of range). */
+   a picture with none is solid shapes in gray. A pixel's colour is its 24-bit RGB value. The type is
+   solid shapes when the 8 most frequent colours cover at least 95 % of the counted pixels (a solid shape
+   uses few colours, a photograph many), photograph otherwise. The mode is color when more than 5 % of the
+   counted pixels have a spread (largest minus smallest channel) above 32, gray otherwise. Returns 0,
+   LOOMORA_ERR_INVALID (NULL rgba, a dimension out of range) or LOOMORA_ERR_NO_MEMORY (the 64 MiB colour
+   table cannot be allocated; *type and *mode are then left unchanged). */
 LOOMORA_API int32_t loomora_image_detect(const uint8_t *rgba, int32_t width, int32_t height,
                                          int32_t *type, int32_t *mode);
 
