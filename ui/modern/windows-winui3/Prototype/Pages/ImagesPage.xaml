@@ -10,6 +10,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Border Width="56" Height="56" CornerRadius="4"
                         Background="{ThemeResource SubtleFillColorSecondaryBrush}">
@@ -24,6 +25,14 @@
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
                 </StackPanel>
+                <Button Grid.Column="2" Tag="window" Click="ImageActions_Click" VerticalAlignment="Center"
+                        IsEnabled="{Binding CanEdit}"
+                        ToolTipService.ToolTip="{Binding ActionsHelp}"
+                        AutomationProperties.Name="{Binding ActionsName}"
+                        AutomationProperties.HelpText="{Binding ActionsHelp}"
+                        AutomationProperties.AutomationId="{Binding ActionsId}">
+                    <SymbolIcon Symbol="More" />
+                </Button>
             </Grid>
         </DataTemplate>
     </Page.Resources>
@@ -35,29 +44,21 @@
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
-            <ListView x:Name="ImageList" SelectionMode="Single" IsItemClickEnabled="True"
-                      ItemTemplate="{StaticResource ImageItemTemplate}"
-                      AutomationProperties.Name="Images of the project"
-                      AutomationProperties.HelpText="The pictures the computations can use. Click one to change its type and mode or to replace it."
-                      AutomationProperties.AutomationId="images.image-list">
-                <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
-            </ListView>
-
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button x:Name="ImportImageButton" Content="Import image…" Style="{StaticResource AccentButtonStyle}" Tag="window"
                         Click="ImportImage_Click"
                         AutomationProperties.Name="Import image"
-                        AutomationProperties.HelpText="Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; click its row to change them."
+                        AutomationProperties.HelpText="Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; click its row, or use its … button, to change them."
                         AutomationProperties.AutomationId="images.import-image-button" />
-                <Button x:Name="EditImageButton" Content="Edit image…" Tag="window" IsEnabled="False"
-                        Click="EditImage_Click" AutomationProperties.Name="Edit image"
-                        AutomationProperties.HelpText="Changes the picture type and the mode of the selected image, or replaces the image. Clicking a row does the same."
-                        AutomationProperties.AutomationId="images.edit-image-button" />
-                <Button x:Name="RemoveImageButton" Content="Remove image" Tag="window" IsEnabled="False"
-                        Click="RemoveImage_Click" AutomationProperties.Name="Remove image"
-                        AutomationProperties.HelpText="Removes the selected image. Asks for confirmation when results use it."
-                        AutomationProperties.AutomationId="images.remove-image-button" />
             </StackPanel>
+
+            <ListView x:Name="ImageList" SelectionMode="Single" IsItemClickEnabled="True"
+                      ItemTemplate="{StaticResource ImageItemTemplate}"
+                      AutomationProperties.Name="Images of the project"
+                      AutomationProperties.HelpText="The pictures the computations can use. Click one, or use its … button, to edit or remove it."
+                      AutomationProperties.AutomationId="images.image-list">
+                <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+            </ListView>
         </StackPanel>
     </ScrollViewer>
 </Page>
