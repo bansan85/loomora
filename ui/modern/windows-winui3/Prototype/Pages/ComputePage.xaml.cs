@@ -80,6 +80,9 @@ public sealed partial class ComputePage : Page
     private readonly DispatcherQueueTimer _previewTimer;
     private bool _previewBusy;
     private bool _previewAgain;
+    // The lines of the path the layer runs over (0: no path is shown) and the composition of that path (FollowPathLayer).
+    private int _pathLines;
+    private uint? _pathComposition;
 
     // The validation of the page (spec 006 T063): 200 ms after the last change, loomora_path_validate checks the
     // parameters the page holds; _refusal is the reason Start computation is disabled (null when the inputs are valid).
@@ -567,16 +570,21 @@ public sealed partial class ComputePage : Page
         _ = Save();
     }
 
+    // The layer shows the strings up to its line (JobStage.SetStringLines); 0 shows none.
     private void LayerSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
     {
+        if (PathStage == null)
+            return;
+        PathStage.SetStringLines((int)Math.Round(e.NewValue));
         UpdateLayer();
     }
 
+    // The slider runs over the lines of the path shown (FollowPathLayer); without a path, over the lines of the job.
     private void UpdateLayer()
     {
         if (LinesBox == null || LayerSlider == null || LayerText == null)
             return;
-        double total = double.IsNaN(LinesBox.Value) ? 0 : Math.Max(0, Math.Round(LinesBox.Value));
+        double total = _pathLines > 0 ? _pathLines : (double.IsNaN(LinesBox.Value) ? 0 : Math.Max(0, Math.Round(LinesBox.Value)));
         LayerSlider.Maximum = total;
         LayerText.Text = "Layer " + Math.Round(LayerSlider.Value) + " of " + total + ", nothing is computed.";
     }
@@ -964,11 +972,14 @@ public sealed partial class ComputePage : Page
             LayoutInfo? layout = composition == null ? null : LayoutOf(composition);
             if (visited == null || layout == null || job.JobComposition != composition?.Id)
             {
-                PathStage.SetStringPoints(null);
+                PathStage.SetPath(null);
+                FollowPathLayer(null, 0);
                 return;
             }
             Dictionary<uint, (double X, double Y)> positions = await NailPositionsAsync(layout.Id);
-            PathStage.SetStringPoints(visited.Where(positions.ContainsKey).Select(id => positions[id]).ToList());
+            List<(double X, double Y)> nails = visited.Where(positions.ContainsKey).Select(id => positions[id]).ToList();
+            PathStage.SetPath(PathViewOf(job, nails));
+            FollowPathLayer(job.JobComposition, nails.Count - 1);
         }
         finally
         {
@@ -979,6 +990,40 @@ public sealed partial class ComputePage : Page
                 _ = RefreshPreviewAsync();
             }
         }
+    }
+
+    // The path of the job as the stage draws it: its nails, the colour and the opacity of its spool, the transparency of the job, and its
+    // level and canvas as the job's progress reports them. Until a canvas is known, the string diameter of the page gives the canvas.
+    private PathView PathViewOf(PathComputationSession job, IReadOnlyList<(double X, double Y)> nails)
+    {
+        uint? spoolId = job.JobSpool;
+        SpoolRecord? spool = spoolId is { } id ? SpoolItems.Read(Session).FirstOrDefault(record => record.Id == id) : null;
+        (uint Width, uint Height)? canvas = null;
+        if (job.CanvasWidth > 0 && job.CanvasHeight > 0)
+            canvas = (job.CanvasWidth, job.CanvasHeight);
+        return new PathView(nails, spool?.Colour, PathComputationSession.OpacityOf(spool), job.JobTransparency,
+                            StringDiameterBox.Value, (int)job.Level, canvas);
+    }
+
+    // The layer runs over the lines of the path shown: its maximum is their number. A new path (none shown before, or another
+    // composition) starts at its last line, so that all of it is shown. During a run the layer follows the end of a growing path
+    // while it is there; a line the owner moved to is kept. Without a path (0 lines) the slider runs over the lines of the job.
+    private void FollowPathLayer(uint? composition, int lines)
+    {
+        if (lines < 1)
+        {
+            _pathLines = 0;
+            _pathComposition = null;
+            UpdateLayer();
+            return;
+        }
+        bool newPath = _pathLines == 0 || composition != _pathComposition;
+        bool atEnd = LayerSlider.Value >= LayerSlider.Maximum;
+        _pathLines = lines;
+        _pathComposition = composition;
+        UpdateLayer();
+        if (newPath || atEnd)
+            LayerSlider.Value = lines;
     }
 
     // The nails of a layout by identifier, in mm, read once per layout and per change of the project (its handles and its nails).
