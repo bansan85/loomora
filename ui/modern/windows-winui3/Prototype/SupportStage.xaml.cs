@@ -59,8 +59,9 @@ public sealed partial class SupportStage : UserControl
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
         SupportOutline.StrokeThickness = DrawingStyle.SupportThickness;
         _view.Changed += (sender, e) => Render();
-        // A press on a button is the button's, not the start of a drag of the view, even if the button leaves it unhandled.
-        ViewTools.AddHandler(PointerPressedEvent, new PointerEventHandler((sender, e) => e.Handled = true), true);
+        ViewTools.ZoomInRequested += (sender, e) => _view.ZoomAt(StageCentre(), StageView.StepFactor);
+        ViewTools.ZoomOutRequested += (sender, e) => _view.ZoomAt(StageCentre(), 1 / StageView.StepFactor);
+        ViewTools.ResetRequested += (sender, e) => _view.Reset();
     }
 
     // Raised when a press lands on a zone (the page selects it), and for each move of the pointer while it is dragged.
@@ -94,12 +95,6 @@ public sealed partial class SupportStage : UserControl
 
     private void Stage_SizeChanged(object sender, SizeChangedEventArgs e) => Render();
 
-    private void ZoomIn_Click(object sender, RoutedEventArgs e) => _view.ZoomAt(StageCentre(), StageView.StepFactor);
-
-    private void ZoomOut_Click(object sender, RoutedEventArgs e) => _view.ZoomAt(StageCentre(), 1 / StageView.StepFactor);
-
-    private void ResetView_Click(object sender, RoutedEventArgs e) => _view.Reset();
-
     // The middle of the area the support is drawn in: the point the buttons zoom around.
     private Point StageCentre() =>
         new Point(MmRulers.LeftPx + (Stage.ActualWidth - MmRulers.LeftPx) / 2, MmRulers.TopPx + (Stage.ActualHeight - MmRulers.TopPx) / 2);
@@ -124,10 +119,8 @@ public sealed partial class SupportStage : UserControl
         SupportOutline.Points = drawn ? Place(_support!, 0, 0) : new PointCollection();
         DrawZones();
         _rulers.Render(width, height, _centreX, _centreY, _scale);
-        ZoomText.Text = (_view.Zoom * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
-        ViewTools.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        Canvas.SetLeft(ViewTools, Math.Max(MmRulers.LeftPx, width - ViewTools.DesiredSize.Width - 8));
-        Canvas.SetTop(ViewTools, MmRulers.TopPx + 8);
+        ViewTools.Show(_view.Zoom);
+        ViewTools.PlaceTopRight(width);
         Canvas.SetLeft(ReadoutText, MmRulers.LeftPx + 8);
         Canvas.SetTop(ReadoutText, Math.Max(MmRulers.TopPx, height - 28));
     }

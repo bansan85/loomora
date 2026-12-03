@@ -28,20 +28,7 @@
         <Canvas x:Name="RulerLabels" IsHitTestVisible="False" />
 
         <!-- The zoom of the view and its buttons, at the top right of the stage (placed by SupportStage.Render). -->
-        <StackPanel x:Name="ViewTools" Orientation="Horizontal" Spacing="4" Padding="4"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-            <TextBlock x:Name="ZoomText" Text="100 %" Style="{StaticResource Hint}" VerticalAlignment="Center" MinWidth="44"
-                       TextAlignment="Right" AutomationProperties.AutomationId="supports.stage-zoom-text" />
-            <Button x:Name="ZoomOutButton" Content="&#x2212;" Padding="10,2" Click="ZoomOut_Click"
-                    ToolTipService.ToolTip="Zoom out" AutomationProperties.Name="Zoom out"
-                    AutomationProperties.AutomationId="supports.zoom-out-button" />
-            <Button x:Name="ZoomInButton" Content="+" Padding="10,2" Click="ZoomIn_Click"
-                    ToolTipService.ToolTip="Zoom in" AutomationProperties.Name="Zoom in"
-                    AutomationProperties.AutomationId="supports.zoom-in-button" />
-            <Button x:Name="ResetViewButton" Content="Fit" Padding="10,2" Click="ResetView_Click"
-                    ToolTipService.ToolTip="Reset the view: the whole support, at the centre" AutomationProperties.Name="Reset view"
-                    AutomationProperties.AutomationId="supports.reset-view-button" />
-        </StackPanel>
+        <local:StageZoomTools x:Name="ViewTools" IdPrefix="supports" />
 
         <!-- The position of the pointer, or of the zone being dragged, in mm from the centre of the support. -->
         <TextBlock x:Name="ReadoutText" Style="{StaticResource Hint}" IsHitTestVisible="False" />
