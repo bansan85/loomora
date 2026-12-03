@@ -139,8 +139,9 @@ TEST_CASE("greedy layers: the layer counts stay in the int64 bounds at a = 0.01 
     REQUIRE(most >= 550 * kLayer);
     REQUIRE(most <= 552 * kLayer);
     // Bound of the squared residuals (the energy of a residual, were it summed): n most^2 about 2e16, below 2^62.
-    // The greedy sums the residuals linearly, and its gain is kLayer (2 sum - count kLayer), about 7e13 here, below 2^62
-    // as well. A transparency below a few 1e-7 would break the second bound, so the format range must not go that low.
+    // The greedy sums the residuals linearly, and its gain is kLayer (2 sum - count kLayer), about 7e13 here, below
+    // 2^62 as well. A transparency below a few 1e-7 would break the second bound, so the format range must not go
+    // that low.
     REQUIRE(n * most * most < (std::int64_t(1) << 62));
     REQUIRE(2 * n * most * kLayer < (std::int64_t(1) << 62));
 
