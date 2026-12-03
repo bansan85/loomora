@@ -147,7 +147,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support (opens the kind menu below) |
 | MenuFlyoutItem "2D" | `supports.2d-menu-item` | MenuItem | 2D (opens the editor of a new support) |
 | MenuFlyoutItem "3D" | `supports.3d-menu-item` | MenuItem | 3D (disabled with the reason of `support.3d` as help text; 3D supports are planned) |
-| TextBox `NameBox` | `supports.name-box` | Edit | Support name |
+| TextBox `NameBox` | `supports.name-box` | Edit | Support name (a new support starts with the description of its shape, `ShapeSpec.Description`, e.g. `Rectangle 200 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | InfoBar `PlannedBar` | `supports.planned-notice` | Group | Planned notice |
 | InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
 | InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |

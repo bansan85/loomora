@@ -1,4 +1,7 @@
 // The shape of a support as the shape configuration panel reads it: the shape name, its sizes in mm and its details.
+using System;
+using System.Globalization;
+
 namespace Loomora.WinUI.Prototype;
 
 // The parameters of the shapes. Each shape reads only its own; the others ignore them. The backend resolves the outline
@@ -14,4 +17,18 @@ internal sealed record ShapeDetails(
     double CornerPercent = 0,     // rectangle, square: corner radius, % of the shorter side (0 to 50)
     double Exponent = 1);         // drop: m of y = b·sin t·sin^m(t/2)
 
-internal sealed record ShapeSpec(string Shape, double WidthMm, double HeightMm, ShapeDetails Details);
+internal sealed record ShapeSpec(string Shape, double WidthMm, double HeightMm, ShapeDetails Details)
+{
+    // The short description of the shape: its name and its size, "Circle 200 mm" or "Rectangle 200 × 120 mm". It is the default
+    // name of a new support and the shape in the summary of a composition. A size has at most one decimal.
+    public string Description
+    {
+        get
+        {
+            string width = WidthMm.ToString("0.#", CultureInfo.InvariantCulture);
+            if (Math.Abs(WidthMm - HeightMm) < 1e-9)
+                return Shape + " " + width + " mm";
+            return Shape + " " + width + " × " + HeightMm.ToString("0.#", CultureInfo.InvariantCulture) + " mm";
+        }
+    }
+}

@@ -26,7 +26,7 @@
     {"invoke": "supports.add-support-menu-button"},
     {"invoke": "supports.2d-menu-item"},
     {"expect_named": "supports.support-preview-canvas"},
-    {"expect": "supports.name-box", "value": "New support", "timeout_ms": 10000},
+    {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
     {"invoke": "supports.back-to-the-supports-button"}
   ]
 }
