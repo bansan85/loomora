@@ -52,18 +52,17 @@
                    AutomationProperties.Name="Composition picture" />
 
             <Border x:Name="CropFrame" Width="300" Height="200"
-                    BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                     IsHitTestVisible="False" AutomationProperties.Name="Crop frame" />
 
             <!-- The outline of the picture (LayoutMode only): the picture's displayed size at its zoom, moved by its pan. Its
                  handles scale the picture; the crop frame does not move. Placed by Render. -->
-            <Border x:Name="PictureOutline" BorderThickness="2" BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
-                    Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Picture outline" />
+            <Border x:Name="PictureOutline" Visibility="Collapsed" IsHitTestVisible="False"
+                    AutomationProperties.Name="Picture outline" />
 
             <!-- The handles of the picture outline (LayoutMode only): a small handle on each corner and each edge middle. The
                  press that drags them is found by the hit zones of the stage, not by these shapes. -->
-            <Path x:Name="GripsPath" Fill="{ThemeResource AccentFillColorDefaultBrush}"
-                  Stroke="{ThemeResource ApplicationPageBackgroundThemeBrush}" StrokeThickness="1"
+            <Path x:Name="GripsPath" Stroke="{ThemeResource ApplicationPageBackgroundThemeBrush}" StrokeThickness="1"
                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Crop grips" />
 
             <!-- The millimetre rulers on the top and left edges (LayoutMode only): their bands, the ticks and the labels. -->
@@ -75,12 +74,17 @@
                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Rulers" />
             <Canvas x:Name="RulerLabels" Visibility="Collapsed" IsHitTestVisible="False" />
 
-            <!-- The composition layer (LayoutMode only, collapsed otherwise): the support outline (solid), and the nails
-                 moved by the layout offset. The layout is shown by its nails only. -->
-            <Path x:Name="SupportPath" Stroke="{ThemeResource AccentFillColorDefaultBrush}" StrokeThickness="2"
+            <!-- The composition layer (LayoutMode only, collapsed otherwise): the support outline (solid), then the shape of the
+                 layout (dashed: the area its nails may lie in) and its nails (dots), both moved by the layout offset. Their lines and
+                 colours come from DrawingStyle (the code behind), the support keeps the accent colour of the theme. -->
+            <Path x:Name="SupportPath" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
                   Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support outline" />
-            <Path x:Name="NailsPath" Fill="{ThemeResource SystemFillColorCriticalBrush}"
-                  Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nails">
+            <Path x:Name="ZonePath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nail layout shape">
+                <Path.RenderTransform>
+                    <TranslateTransform x:Name="ZoneMove" />
+                </Path.RenderTransform>
+            </Path>
+            <Path x:Name="NailsPath" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Nails">
                 <Path.RenderTransform>
                     <TranslateTransform x:Name="NailsMove" />
                 </Path.RenderTransform>

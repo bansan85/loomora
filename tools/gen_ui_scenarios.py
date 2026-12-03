@@ -20,7 +20,8 @@ Usage:
                          see long_result_bytes), and large/ and usual/ (the performance projects of
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
                          (circle-outline.loomora, see circle_outline_bytes; refgen/basic.loomora gets the
-                         composition Test, see add_basic_composition), and with --path-fixture, the
+                         composition Test, see add_basic_composition), path/ (path-unsaved.loomora, see
+                         path_unsaved_bytes), and with --path-fixture, the
                          path-reference.loomora of spec 006, with the composition Test (the outputs of the host
                          program loomora_path_fixture, which also writes path-reference-small.loomora: not used by a
                          scenario)
@@ -139,6 +140,18 @@ BASIC_PICTURE_TEXT = "Photograph"
 # --path-fixture (built by CMake on the host: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
 # that a scenario that lists it passes --check.
 PATH_FIXTURES = ("path-reference.loomora",)
+
+# The fixture of compute-path-unsaved.json (Compute path page): written by path_unsaved_bytes() into path/, checked by
+# check_path_unsaved(). The project is saved without compute.json: the path must read what the editor holds, not the file.
+PATH_UNSAVED_FIXTURES = ("path/path-unsaved.loomora",)
+PATH_UNSAVED_TITLE = "Path unsaved"
+PATH_SUPPORT = "Circle 200"            # the support the scenario selects: the circle of CIRCLE_DIAMETER_MM
+PATH_LAYOUT = "Ring"                   # the layout the scenario selects: RING_NAILS nails on a ring, numbered from 1
+RING_NAILS = 16
+RING_RADIUS_MM = 150                   # inside the support (radius 200 mm)
+RING_NAIL_DIAMETER_MM = 2
+PATH_PICTURE = "Photo"                 # the picture the scenario selects: square, like the support
+PATH_PICTURE_PX = 32
 
 # The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
 # (about 14 MB and 1 MB; the large one takes about 10 s to write).
@@ -1139,6 +1152,106 @@ def check_circle_outline(data):
     return len(pts)
 
 
+# ---- the unsaved path project (compute-path-unsaved) ---------------------------------------------
+def path_unsaved_bytes():
+    """path/path-unsaved.loomora, the project of the compute-path-unsaved scenario: one 2D support PATH_SUPPORT (the circle
+    of CIRCLE_DIAMETER_MM), one nail layout PATH_LAYOUT of RING_NAILS interior nails on a circle of RING_RADIUS_MM, numbered
+    from 1, one picture PATH_PICTURE (a square grey PNG of PATH_PICTURE_PX px: its source, its target and its thumbnail), one
+    spool (the typical spool of tools/gen_field_matrix.py) and no compute.json: the project was saved without one. Built with
+    the entries of the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps):
+    the same bytes at every run."""
+    import gen_field_matrix as gfm
+    model = gfm.Model()
+    side = PATH_PICTURE_PX
+    picture_png = gfm.png_bytes(side, side, 1)
+    picture_gen = {"format": "png", "width": side, "height": side, "channels": 1}
+    picture = OrderedDict([("id", 1), ("name", PATH_PICTURE), ("color_mode", "gray"), ("shape", "square"),
+                           ("width_px", side), ("height_px", side),
+                           ("source", OrderedDict([("entry", "images/1/source.png"), ("format", "png"),
+                                                   ("size", len(picture_png))])),
+                           ("target", OrderedDict([("entry", "images/1/target.png"), ("format", "png"),
+                                                   ("size", len(picture_png))])),
+                           ("thumbnail", OrderedDict([("entry", "images/1/thumb.png"), ("format", "png"),
+                                                      ("size", len(picture_png))]))])
+    model.images = [dict(case="path", id=1, source=("png", picture_png, picture_gen),
+                         target=(picture_png, picture_gen), thumb=(picture_png, picture_gen), doc=picture)]
+    nails = [OrderedDict([("id", k),
+                          ("x", gfm.num(RING_RADIUS_MM * math.cos(2 * math.pi * k / RING_NAILS))),
+                          ("y", gfm.num(RING_RADIUS_MM * math.sin(2 * math.pi * k / RING_NAILS))),
+                          ("diameter", RING_NAIL_DIAMETER_MM), ("kind", "interior")])
+             for k in range(1, RING_NAILS + 1)]
+    layout = dict(case="path", id=1, nails=OrderedDict([("nails", nails)]),
+                  doc=OrderedDict([("id", 1), ("name", PATH_LAYOUT), ("frame", 1), ("nail_count", RING_NAILS)]))
+    model.frames = [dict(case="path", id=1, mesh=None, mesh_light=None, mesh_src=None, layouts=[layout],
+                         doc=OrderedDict([("id", 1), ("name", PATH_SUPPORT), ("kind", "2d"),
+                                          ("dimensions", OrderedDict([("width_mm", CIRCLE_DIAMETER_MM),
+                                                                      ("height_mm", CIRCLE_DIAMETER_MM)])),
+                                          ("background", "#ffffff"),
+                                          ("outline", gfm.shape("circle", CIRCLE_DIAMETER_MM, CIRCLE_DIAMETER_MM)),
+                                          ("exclusions", []), ("surface", "plane")]))]
+    typical = gfm.build_model()
+    model.spools = [typical.spools[typical.spool_cases.index("typical")]]
+    model.spool_cases = ["typical"]
+    entries = gfm.assemble(model, "typical")
+    entries["manifest.json"]["json"]["title"] = PATH_UNSAVED_TITLE
+    buf = io.BytesIO()
+    gfm.write_loomora(buf, entries)
+    return buf.getvalue()
+
+
+def check_path_unsaved(data):
+    """path/path-unsaved.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title, counts,
+    and the size and SHA-256 of every entry it lists), no compute.json, the support, the layout and its nails on the circle,
+    the picture (square, with a square PNG target: the support's aspect ratio) and the one spool. Returns the number of nails."""
+    label = PATH_UNSAVED_FIXTURES[0]
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        if z.testzip() is not None:
+            raise Fail("%s: an entry fails its CRC-32" % label)
+        names = set(z.namelist())
+
+        def j(name):
+            return json.loads(z.read(name).decode("utf-8"))
+        man = j("manifest.json")
+        want = {"frames": 1, "layouts": 1, "images": 1, "spools": 1, "results": 0}
+        if man["title"] != PATH_UNSAVED_TITLE or dict(man["counts"]) != want:
+            raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
+        if "compute.json" in names:
+            raise Fail("%s holds a compute.json: the scenario needs a project saved without one" % label)
+        if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
+            raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
+        for name, entry in man["entries"].items():
+            content = z.read(name)
+            if entry["size"] != len(content) or entry["sha256"] != hashlib.sha256(content).hexdigest():
+                raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
+        frame = j("frames/1/frame.json")
+        if frame["name"] != PATH_SUPPORT or frame["kind"] != "2d" or frame["exclusions"] != []:
+            raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], PATH_SUPPORT))
+        if frame["dimensions"] != {"width_mm": CIRCLE_DIAMETER_MM, "height_mm": CIRCLE_DIAMETER_MM}:
+            raise Fail("%s: the frame is %r, expected a circle of %d mm" % (label, frame["dimensions"], CIRCLE_DIAMETER_MM))
+        layout = j("frames/1/layouts/1/layout.json")
+        if layout["name"] != PATH_LAYOUT or layout["nail_count"] != RING_NAILS:
+            raise Fail("%s: the layout is %r with %r nails" % (label, layout["name"], layout["nail_count"]))
+        pts = [(n["x"], n["y"]) for n in j("frames/1/layouts/1/nails.json")["nails"]]
+        if len(pts) != RING_NAILS or any(abs(math.hypot(x, y) - RING_RADIUS_MM) > 0.01 for x, y in pts):
+            raise Fail("%s: the layout does not hold %d nails on the circle of %d mm" % (label, RING_NAILS, RING_RADIUS_MM))
+        picture = j("images/1/image.json")
+        if picture["name"] != PATH_PICTURE or picture["width_px"] != PATH_PICTURE_PX or picture["height_px"] != PATH_PICTURE_PX:
+            raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], PATH_PICTURE, PATH_PICTURE_PX))
+        for part in ("images/1/source.png", "images/1/target.png", "images/1/thumb.png"):
+            if part not in names:
+                raise Fail("%s: %s is missing" % (label, part))
+        target = z.read("images/1/target.png")
+        width, height = struct.unpack(">II", target[16:24])
+        if target[:8] != b"\x89PNG\r\n\x1a\n" or target[12:16] != b"IHDR" or width != height or width != PATH_PICTURE_PX:
+            raise Fail("%s: the target of the picture is not a square PNG of %d px" % (label, PATH_PICTURE_PX))
+        if len(j("spools.json")["spools"]) != 1:
+            raise Fail("%s: the project does not hold one spool" % label)
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+    return len(pts)
+
+
 # ---- scenario text -------------------------------------------------------------------------------
 def dumps_scenario(name, description, assumptions, files, steps):
     lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
@@ -1299,7 +1412,7 @@ def check_fixture_names(cases):
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
-             | set(NAILS_FIXTURES) | set(PATH_FIXTURES))
+             | set(NAILS_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES))
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1309,7 +1422,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES and PATH_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES and PATH_UNSAVED_FIXTURES do not produce"
                            % (fname, path))
     return checked
 
@@ -1335,6 +1448,8 @@ def do_check():
           % (WORKSHOP_FIXTURES[0], LONG_RESULT, check_workshop(long_result_bytes())))
     print("ok %s holds the frame %s and the layout %s of %d nails (zip, manifest, nails, compute.json read back)"
           % (NAILS_FIXTURES[0], CIRCLE_FRAME, CIRCLE_LAYOUT, check_circle_outline(circle_outline_bytes())))
+    print("ok %s holds the support %s, the layout %s of %d nails, the picture %s and one spool, and no compute.json"
+          % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_PICTURE))
 
 
 def do_write():
@@ -1395,6 +1510,14 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         with open(path, "wb") as f:
             f.write(data)
     print("wrote %d outline project into %s" % (len(NAILS_FIXTURES), os.path.join(outdir, "nails")))
+    for rel in PATH_UNSAVED_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = path_unsaved_bytes()
+        check_path_unsaved(data)
+        with open(path, "wb") as f:
+            f.write(data)
+    print("wrote %d unsaved path project into %s" % (len(PATH_UNSAVED_FIXTURES), os.path.join(outdir, "path")))
     import gen_large_project as glp
     for rel, kind in PERF_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))

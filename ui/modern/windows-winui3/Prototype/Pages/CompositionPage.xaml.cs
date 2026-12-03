@@ -6,6 +6,7 @@
 // adjustments and their conversions in CompositionPage.Geometry.cs.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
@@ -33,6 +34,7 @@ public sealed partial class CompositionPage : Page
     private const string Saved = "Composition saved";
     private const string Renamed = "Composition renamed";
     private const string Deleted = "Composition deleted";
+    private const string NewName = "New composition";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -154,8 +156,8 @@ public sealed partial class CompositionPage : Page
             _open = open is uint id ? compositions.FirstOrDefault(composition => composition.Id == id) : null;
             if (reload)
             {
-                // A new project: the stage drops the layout of the old one, and the form starts empty.
-                NameBox.Text = string.Empty;
+                // A new project: the stage drops the layout of the old one, and the form starts with a free default name.
+                NameBox.Text = FreeName();
                 StartAdjustments(null);
                 ClearLayout();
             }
@@ -256,8 +258,10 @@ public sealed partial class CompositionPage : Page
         // A light project cannot open it: the nails are still shown, only the check is then refused.
         await Session.EnsureEditorAsync();
         List<LayoutNailMm>? nails = await CompositionStage.ReadNailsAsync(Session, layout.Id);
+        SupportOutlineMm zone = await CompositionStage.ReadZoneAsync(Session, frame, layout.Id);
         if (ticket != _shapesTicket)
             return;
+        Stage.SetLayoutZone(zone);
         if (nails == null)
         {
             // The support is still shown: only its nails are missing.
@@ -284,29 +288,36 @@ public sealed partial class CompositionPage : Page
         ShowOffset();
         var none = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
         Stage.SetLayoutShapes(FrameChosen is FrameInfo frame ? CompositionStage.OutlineOf(frame) : none, Array.Empty<LayoutNailMm>());
+        Stage.SetLayoutZone(null);
     }
 
-    // Loads the picture of the choice on the stage, with the default geometry of a new picture. With a composition to reopen,
-    // its geometry is loaded once the size of the picture after rotation is known (the stored fractions need it).
+    // Loads the picture of the choice on the stage, with the default geometry of a new picture. A composition to reopen has its
+    // geometry read first (the stored fractions need the size of the picture after rotation), and the stage starts with that
+    // geometry: it never shows the whole picture at zoom 100 % in between.
     private async Task ShowPictureAsync(CompositionParams? stored)
     {
         int ticket = ++_pictureTicket;
         ImageItem? image = ImageChosen;
+        (int Width, int Height)? canvas = null;
+        if (image != null && stored != null)
+        {
+            canvas = await CanvasOfAsync(image.Id, stored.Geometry.Rotation);
+            if (ticket != _pictureTicket)
+            {
+                ApplyState();
+                return;
+            }
+        }
         if (image != null)
             Stage.Start(null, ImageEdit.None, new ImageEditInput(null, Session, image.Id));
         ShowGeometry();
         // Start resets the stage's adjustments, so they are set after it (a reopened composition keeps its own).
         StartAdjustments(stored?.Adjustments);
-        if (image == null || stored == null)
-            return;
-        (int Width, int Height)? canvas = await CanvasOfAsync(image.Id, stored.Geometry.Rotation);
-        if (ticket != _pictureTicket || canvas == null)
+        if (canvas != null && stored != null)
         {
-            ApplyState();
-            return;
+            Stage.Geometry = ToStage(stored.Geometry, canvas.Value, Stage.PictureBox);
+            ShowGeometry();
         }
-        Stage.Geometry = ToStage(stored.Geometry, canvas.Value, Stage.PictureBox);
-        ShowGeometry();
         ApplyState();
     }
 
@@ -460,6 +471,18 @@ public sealed partial class CompositionPage : Page
         _open = null;
         _status = failure ?? Deleted;
         await RefreshAsync();
+        // The form is for a new composition again: its name is a free default, now that the deleted one is gone from the list.
+        Quietly(() => NameBox.Text = FreeName());
+    }
+
+    // The name a new composition starts with: "New composition", or else the first of "New composition 2", "New composition 3"...
+    // that no composition of the project has. The backend refuses two compositions of one name (jobs.cpp, check_compositions).
+    private string FreeName()
+    {
+        string name = NewName;
+        for (int n = 2; _compositions.Any(composition => composition.Name == name); n++)
+            name = NewName + " " + n.ToString(CultureInfo.InvariantCulture);
+        return name;
     }
 
     // The confirmation of the results a change of a composition takes with it (FR-031), through the dependents dialog, in the
