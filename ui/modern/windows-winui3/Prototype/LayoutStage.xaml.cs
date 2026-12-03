@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -20,10 +21,13 @@ public sealed record ShapeScale(double X, double Y);
 // the wheel zooms around the pointer, a drag of the empty stage moves the view, the buttons zoom and reset it). Everything keeps
 // its position in mm; the rulers follow the view.
 //
-// The shape is centred on the support (the zone a layout stores has no position of its own), and its eight handles resize it about
-// that centre: a press on a handle raises ShapeResizeStarted, then each move of the pointer raises ShapeResized with the scale
-// the pointer gives, until the release. The stage owns no data: the page gives it the drawings (Show) and stores the sizes it
-// reports. The y axis is up, as the nails and the outlines of the project are drawn elsewhere (JobStage, LayoutDrawing).
+// The shape is centred on the support when the layout is created (the zone a layout stores has no position of its own), and its
+// eight handles resize it about its own centre: a press on a handle raises ShapeResizeStarted, then each move of the pointer
+// raises ShapeResized with the scale the pointer gives, until the release. The contour of the shape is the zone that grabs the
+// layout: a press inside it drags the layout (its nails and its contour, at LayoutOffsetMm), and the release raises
+// LayoutOffsetCommitted. The contour itself is not a handle and does not move on its own. The stage owns no data: the page gives
+// it the drawings (Show) and stores the sizes it reports. The y axis is up, as the nails and the outlines of the project are drawn
+// elsewhere (JobStage, LayoutDrawing).
 // Thread affinity: the UI thread.
 public sealed partial class LayoutStage : UserControl
 {
@@ -33,6 +37,9 @@ public sealed partial class LayoutStage : UserControl
 
     // The smallest radius of a nail dot, in px, so that a nail stays visible at a small scale.
     private const double MinDotRadiusPx = 1.5;
+
+    // Above this number of nails the move is checked on release only, not on each move (the same limit as JobStage).
+    private const long CheckPerMoveLimit = 20000;
 
     private readonly MmRulers _rulers;
     private readonly StageView _view = new StageView();
@@ -56,6 +63,17 @@ public sealed partial class LayoutStage : UserControl
     private bool _cursorSet;
     private InputSystemCursorShape _cursorShape;
 
+    // The layout offset in mm from the centre of the support: the nails, the contour and the handles are drawn at it. The move in
+    // progress keeps the pointer (in mm) and the offset at its press.
+    private (double X, double Y) _offset;
+    private bool _moving;
+    private (double X, double Y) _movePointer;
+    private (double X, double Y) _moveOffset;
+
+    // The last offset the check accepted, and the refusal already raised, so that a refusal repeated on each move is raised once.
+    private (double X, double Y) _lastValid;
+    private string? _refusal;
+
     public LayoutStage()
     {
         InitializeComponent();
@@ -78,13 +96,38 @@ public sealed partial class LayoutStage : UserControl
 
     public event EventHandler<ShapeScale>? ShapeResized;
 
-    // A read-only stage shows no handles and starts no resize. Its view can still be zoomed and moved.
+    // Raised once when a drag of the layout ends with a new offset (in mm from the centre of the support).
+    public event EventHandler<(double X, double Y)>? LayoutOffsetCommitted;
+
+    // Raised with the refusal message when a move is refused; the layout keeps its last valid position.
+    public event EventHandler<string>? MoveRefused;
+
+    // Checks a layout position (the offset in mm) before it is accepted: the page answers it with the containment check of the
+    // composition. Without a check, a move is accepted.
+    public Func<double, double, CompositionFitAnswer>? FitCheck { get; set; }
+
+    // The number of nails of the layout (the preview draws a sample of them): above CheckPerMoveLimit a move is checked on release.
+    public long NailCount { get; set; }
+
+    // A read-only stage shows no handles and starts no resize, and no move. Its view can still be zoomed and moved.
     public bool ReadOnly
     {
         get => _readOnly;
         set
         {
             _readOnly = value;
+            Render();
+        }
+    }
+
+    // The offset of the layout in mm from the centre of the support. The setter only moves the drawing: no check and no event.
+    public (double X, double Y) LayoutOffsetMm
+    {
+        get => _offset;
+        set
+        {
+            _offset = value;
+            _lastValid = value;
             Render();
         }
     }
@@ -146,7 +189,7 @@ public sealed partial class LayoutStage : UserControl
         _centreY = _view.CentreY;
 
         SetPolygon(SupportOutline, _support);
-        SetPolygon(ShapeOutline, _shape);
+        SetPolygon(ShapeOutline, _shape, _offset.X, _offset.Y);
         NailsPath.Data = NailsGeometry();
         HandlesPath.Data = HandleBounds() is { } bounds ? OutlineHandles.Grips(bounds) : null;
         _rulers.Render(width, height, _centreX, _centreY, _scale);
@@ -175,7 +218,11 @@ public sealed partial class LayoutStage : UserControl
     // A point in mm from the centre of the support, in the stage's pixels (y up in mm, down in px).
     private Point ToStage(double x, double y) => new Point(_centreX + x * _scale, _centreY - y * _scale);
 
-    private void SetPolygon(Polygon polygon, SupportOutlineMm? outline)
+    // A point of the stage in mm from the centre of the support, y up (the inverse of ToStage).
+    private (double X, double Y) ToMm(Point p) => ((p.X - _centreX) / _scale, (_centreY - p.Y) / _scale);
+
+    // The outline, moved by (shiftX, shiftY) mm: the contour of the layout is moved with the layout, the support is not.
+    private void SetPolygon(Polygon polygon, SupportOutlineMm? outline, double shiftX = 0, double shiftY = 0)
     {
         bool drawn = outline != null && outline.Points.Count >= 3;
         polygon.Visibility = drawn ? Visibility.Visible : Visibility.Collapsed;
@@ -183,18 +230,18 @@ public sealed partial class LayoutStage : UserControl
         if (drawn)
         {
             foreach ((double x, double y) in outline!.Points)
-                points.Add(ToStage(x, y));
+                points.Add(ToStage(x + shiftX, y + shiftY));
         }
         polygon.Points = points;
     }
 
-    // The nails as dots of their diameter (at least MinDotRadiusPx).
+    // The nails as dots of their diameter (at least MinDotRadiusPx), at the layout offset.
     private Geometry NailsGeometry()
     {
         double radius = Math.Max(MinDotRadiusPx, _nailDiameterMm / 2 * _scale);
         var group = new GeometryGroup();
         foreach ((double x, double y) in _nails)
-            group.Children.Add(new EllipseGeometry { Center = ToStage(x, y), RadiusX = radius, RadiusY = radius });
+            group.Children.Add(new EllipseGeometry { Center = ToStage(x + _offset.X, y + _offset.Y), RadiusX = radius, RadiusY = radius });
         return group;
     }
 
@@ -217,18 +264,30 @@ public sealed partial class LayoutStage : UserControl
     }
 
     // The bounds of the shape on the stage, in px (the handles sit on them), or null when there is no shape or the stage is read-only.
+    // The shape is centred on the layout offset: the handles follow the contour when the layout is moved.
     private (double Left, double Top, double Right, double Bottom)? HandleBounds()
     {
         if (_readOnly || ShapeHalfExtentMm() is not { } half || half.Width <= 0 || half.Height <= 0)
             return null;
-        return (_centreX - half.Width * _scale, _centreY - half.Height * _scale,
-                _centreX + half.Width * _scale, _centreY + half.Height * _scale);
+        double centreX = _centreX + _offset.X * _scale;
+        double centreY = _centreY - _offset.Y * _scale;
+        return (centreX - half.Width * _scale, centreY - half.Height * _scale,
+                centreX + half.Width * _scale, centreY + half.Height * _scale);
+    }
+
+    // Whether a point is inside the contour of the layout, the zone where the layout is grabbed. A read-only stage grabs nothing.
+    private bool GrabsLayout(Point p)
+    {
+        if (_readOnly || _shape == null)
+            return false;
+        (double x, double y) = ToMm(p);
+        return _shape.Contains(x - _offset.X, y - _offset.Y);
     }
 
     // ---- the pointer ----
 
-    // A press on a handle starts a resize of the shape; a press on the empty stage, or the middle button anywhere, starts a drag of
-    // the view.
+    // A press on a handle starts a resize of the shape; a press inside the contour of the layout starts a move of the layout; a press
+    // on the empty stage, or the middle button anywhere, starts a drag of the view.
     private void Stage_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
         PointerPoint point = e.GetCurrentPoint(Stage);
@@ -243,6 +302,10 @@ public sealed partial class LayoutStage : UserControl
             _pressHalfWidthMm = half.Width;
             _pressHalfHeightMm = half.Height;
             ShapeResizeStarted?.Invoke(this, EventArgs.Empty);
+        }
+        else if (!point.Properties.IsMiddleButtonPressed && GrabsLayout(p))
+        {
+            BeginMove(p);
         }
         else
         {
@@ -262,14 +325,22 @@ public sealed partial class LayoutStage : UserControl
             e.Handled = true;
             return;
         }
+        if (_moving)
+        {
+            MoveLayout(p);
+            e.Handled = true;
+            return;
+        }
         if (!_resizing)
         {
             ShowPointer(p);
-            SetCursor(HandleBounds() is { } bounds ? OutlineHandles.Cursor(OutlineHandles.At(bounds, p)) : null);
+            SetCursor(HoverCursor(p));
             return;
         }
-        double xMm = (p.X - _centreX) / _scale;
-        double yMm = (_centreY - p.Y) / _scale;
+        // The pointer is measured from the centre of the shape, which is the layout offset away from the centre of the support.
+        (double pointerX, double pointerY) = ToMm(p);
+        double xMm = pointerX - _offset.X;
+        double yMm = pointerY - _offset.Y;
         double scaleX = _grab.Left || _grab.Right ? Math.Abs(xMm) / _pressHalfWidthMm : 1;
         double scaleY = _grab.Top || _grab.Bottom ? Math.Abs(yMm) / _pressHalfHeightMm : 1;
         ReadoutText.Text = "Shape " + Millimetres(2 * _pressHalfWidthMm * scaleX) + " × " + Millimetres(2 * _pressHalfHeightMm * scaleY) + " mm";
@@ -302,10 +373,90 @@ public sealed partial class LayoutStage : UserControl
 
     private void EndDrag()
     {
+        bool moved = _moving;
+        _moving = false;
         _resizing = false;
         _grab = default;
         _view.EndPan();
         Stage.ReleasePointerCaptures();
+        if (moved)
+            EndMove();
+    }
+
+    // Ends the move in progress. A layout above the check limit is checked now; a refusal puts it back on its last valid position.
+    // LayoutOffsetCommitted is raised once, when the offset has changed.
+    private void EndMove()
+    {
+        if (NailCount > CheckPerMoveLimit && _offset != _lastValid && !TryMove(_offset))
+        {
+            _offset = _lastValid;
+            Render();
+        }
+        if (_offset != _moveOffset)
+            LayoutOffsetCommitted?.Invoke(this, _offset);
+    }
+
+    // A press inside the contour: the pointer and the offset at the press are kept, and the layout follows the pointer.
+    private void BeginMove(Point p)
+    {
+        _moving = true;
+        _movePointer = ToMm(p);
+        _moveOffset = _offset;
+        _lastValid = _offset;
+    }
+
+    // The layout follows the pointer: the offset is the offset at the press plus the move of the pointer since then, in mm. Up to
+    // CheckPerMoveLimit nails each move is checked; above it, the position is checked on release (EndMove).
+    private void MoveLayout(Point p)
+    {
+        (double x, double y) = ToMm(p);
+        (double X, double Y) candidate = (_moveOffset.X + x - _movePointer.X, _moveOffset.Y + y - _movePointer.Y);
+        if (NailCount > CheckPerMoveLimit)
+        {
+            _offset = candidate;
+            Render();
+        }
+        else
+        {
+            TryMove(candidate);
+        }
+        ReadoutText.Text = LayoutText();
+    }
+
+    // Accepts an offset when the check accepts it (or there is no check). A refusal raises MoveRefused, once while it repeats, and
+    // keeps the last valid offset.
+    private bool TryMove((double X, double Y) candidate)
+    {
+        if (FitCheck != null)
+        {
+            CompositionFitAnswer answer = FitCheck(candidate.X, candidate.Y);
+            if (!answer.Fits)
+            {
+                string message = string.IsNullOrEmpty(answer.Message) ? "Move refused." : answer.Message;
+                if (message != _refusal)
+                {
+                    _refusal = message;
+                    MoveRefused?.Invoke(this, message);
+                }
+                return false;
+            }
+        }
+        _refusal = null;
+        _offset = candidate;
+        _lastValid = candidate;
+        Render();
+        return true;
+    }
+
+    // The layout offset in mm, as the readout shows it.
+    private string LayoutText() => "Layout x " + Millimetres(_offset.X) + " mm, y " + Millimetres(_offset.Y) + " mm";
+
+    // The cursor over the stage: a resize over a handle of the shape, the move over the inside of its contour, else the arrow (null).
+    private InputSystemCursorShape? HoverCursor(Point p)
+    {
+        if (HandleBounds() is { } bounds && OutlineHandles.Cursor(OutlineHandles.At(bounds, p)) is { } resize)
+            return resize;
+        return GrabsLayout(p) ? InputSystemCursorShape.SizeAll : null;
     }
 
     // Sets the stage cursor (the arrow for null) only when its shape changes.
