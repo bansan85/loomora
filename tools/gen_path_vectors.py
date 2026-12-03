@@ -12,23 +12,28 @@ This is a second implementation of research D1 to D7 (docs/implementation/specs/
 stop conditions of data-model.md, written apart from the C++ backend. The Catch2 tests compare the backend with
 the vectors exactly. Rules implemented:
 
-  D1  Iterative greedy line search. Error E = sum over the mask of r^2 (Q16 residual, exact integers). Gain of a
-      segment with coverage c: dE = sum over covered mask pixels of (2 c r - c^2). The best candidate is accepted
-      when dE > 0; then r <- r - c and E <- E - dE, exactly (checked against a full recomputation at each line).
-      Error percent = 100 * sqrt(E / E0); the threshold test is done in exact integers.
+  D1  Iterative greedy line search on the integer layer model of ADR 0039 (core/src/path/fixed_math.cpp, canvas.cpp,
+      greedy.cpp). The target of a pixel is its Q8 string-layer count r (luma_layers_q8, see the helpers below). A
+      segment lays one layer (kLayer = 256 in Q8) on each covered mask pixel: the gain is dE = sum over the covered
+      mask pixels of kLayer (2 r - kLayer), the decrease of the sum of squared residuals. The best candidate is
+      accepted when dE > 0; then r <- r - kLayer on each covered pixel.
+      Error: T = exp(-c k / 256) in Q32, with k the layers placed (target minus residual, clamped to [0, max]) and
+      c = -ln(1 - a) in Q32, a the transparency clamped to [0.001, 0.999]. The error is the Q32 percent of the mean
+      over the mask of |T_target - T_reached| (100 times the mean, rounded to the nearest unit), updated by adding the
+      new gap and removing the old one for each covered pixel. The threshold is converted once to Q32 percent.
   D2  Canvas: pixel pitch = string diameter e (resolution standard, k = 1); N = W / pitch per axis, the grid starts
       at the minimum corner of the bounding box (the frame origin is the box centre, Y up, spec 002 FR-015).
       Target: RGBA8 raster, row 0 at the top of the box. Luma L = (2126 R + 7152 G + 722 B + 5000) // 10000, the
       grayscale weights of the image operations (the same rule as canvas.cpp luma_of). Box filter:
-      integer block mean (rounded half up) of an integer multiple of the canvas. Darkness in Q16: 1 - L/255 on a
-      light support, L/255 on a dark support (inverted once). Contrast c = 1 + p/100 applied as
-      d' = clamp(0.5 + c (d - 0.5), 0, 1). Mask: pixel centre inside the outline and outside every exclusion;
-      a centre on a polygon edge is refused (the vectors avoid it).
+      integer block mean (rounded half up) of an integer multiple of the canvas. Layer count of a pixel: the table of
+      luma_layers_q8 at the box mean, with the solid rule off (as test_greedy_vectors.cpp reads it). The page contrast
+      is not applied to the target (ADR 0039, job.cpp). Mask: pixel centre inside the outline and outside every
+      exclusion; a centre on a polygon edge is refused (the vectors avoid it).
   D3  Positions in integer micrometres (rounded half away from zero). Segment endpoints are the tangent points
       rounded to micrometres. Tangent normals and lengths are computed in double; they are rounded before any
       comparison. Coverage, nail blocking and the minimum step use integer arithmetic on doubled coordinates.
   D4  The segment joins the tangent points. A pixel is covered when its centre lies within e/2 of the segment
-      (exact integer test). Its coverage is the transparency alpha in Q16.
+      (exact integer test). Each covered mask pixel takes one layer (kLayer = 256 in Q8).
   D5  Greedy state (nail, rotation), rotation CW or CCW; CW is the clockwise direction seen with Y up (decreasing
       angle). For a pair of nails and a pair of rotations there is one tangent: same rotation external, different
       rotations internal (spec 006 D5, requirements 6.2). The effective radius is (nail diameter + e) / 2. The string
@@ -52,10 +57,22 @@ the vectors exactly. Rules implemented:
   Lines are the segment records; the sequence is left open at the last nail (no closing arc).
 
 Conventions chosen here where the research leaves the value open (also written in the JSON "conventions"):
-  - the support is dark when the background luma is below 128;
+  - the support is dark when the background luma is below 128 (informative only: the layer model does not invert
+    the target any more);
   - the arc at the start nail is zero;
   - the raster must be an integer multiple (1 or 2) of the canvas, and the bounding box an integer number of
     pixels (the vectors only; the rule itself allows the ceiling).
+
+Field renames of this generator (ADR 0039: the Q16 darkness model became the integer layer model; the owner
+regenerates the vector file). Each renamed or changed field is listed here:
+  alpha_q16              -> transparency_q32     the transparency a in Q32, clamped to [0.001, 0.999] (was Q16)
+  target_sum_q16         -> target_layers_sum_q8 the sum over the mask of the target layer counts, Q8
+  initial_error_q32      kept name; now the Q32 percent of the error with no layer placed (was the Q32 sum of
+                         squared residuals)
+  final_error_q32        kept name; now the Q32 percent of the final error (was the Q32 sum of squared residuals)
+  error_q32_after_line   kept name; now the Q32 percent after each line (was the Q32 sums of squared residuals)
+  final_error_percent    removed: the float percent of the former model; final_error_q32 holds the Q32 percent
+The other fields keep their names and their meaning. The request contrast is kept as data, not applied.
 """
 
 import argparse
@@ -68,7 +85,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "core" / "tests" / "vectors-006.json"
 
-ONE = 65536                 # Q16 value of 1.0
 CW, CCW = -1, 1             # rotation as the sign of the angle change (Y up: CW decreases the angle)
 ROTATIONS = (CW, CCW)
 ROTATION_NAME = {CW: "CW", CCW: "CCW"}
@@ -114,6 +130,120 @@ def luma(rgb):
 
 def hex_rgb(text):
     return tuple(int(text[k:k + 2], 16) for k in (1, 3, 5))
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# Fixed-point layer model (ADR 0039): a port in Python integers of core/src/path/fixed_math.cpp, canvas.cpp and
+# greedy.cpp. The term counts, the constants, the rounding and the clamps are those of the C++ code. Q32: 1.0 is
+# 2^32; Q8: one string layer is 256 units.
+# ---------------------------------------------------------------------------------------------------------------
+
+ONE_Q32 = 1 << 32
+LN2_Q32 = 2977044472                    # 2^32 ln 2 rounded (fixed_math.cpp kLn2Q32)
+LN_SERIES_TERMS = 10                    # the odd powers z^1 to z^19 of the atanh series (kLnSeriesTerms)
+EXP_TAYLOR_TERMS = 12                   # the Horner steps of exp(-r), the terms r^0 to r^12 (kExpTaylorTerms)
+LAYER_Q8 = 256                          # one string layer in Q8 (greedy.cpp kLayer)
+SOLID_WHITE = 250                       # from this luma a clean white of a solid shape takes no layer (kSolidWhite)
+MIN_TRANSPARENCY = Fraction(0.001)      # the double constants of canvas.cpp, read exactly
+MAX_TRANSPARENCY = Fraction(0.999)
+MIN_LAYER_Q32 = 4294967                 # round(0.001 2^32), canvas.cpp kMinLayerQ32
+MAX_LAYER_Q32 = 4290672329              # round(0.999 2^32), canvas.cpp kMaxLayerQ32
+PERCENT_SATURATION = 10 ** 9            # greedy.cpp percent_to_q32 saturates from 1e9 percent
+
+
+def round_div_up(num, den):
+    """num / den for den > 0 and num >= 0, halves up: the div_round of fixed_math.cpp."""
+    return (num + den // 2) // den
+
+
+def mul_q32(a, b):
+    """Product of two Q32 values, rounded to the nearest unit (fixed_math.cpp mul_q32). Both are below 2^33."""
+    ah, al = a >> 32, a & (ONE_Q32 - 1)
+    bh, bl = b >> 32, b & (ONE_Q32 - 1)
+    cross = ah * bl + al * bh
+    low = al * bl + ONE_Q32 // 2
+    return ((ah * bh) << 32) + cross + (low >> 32)
+
+
+def ln_q32(x):
+    """Natural logarithm of x (Q32), in Q32 (fixed_math.cpp ln_q32). A zero is read as 2^-32."""
+    if x == 0:
+        x = 1
+    m, e = x, 0
+    while m < ONE_Q32:
+        m <<= 1
+        e += 1
+    num = m - ONE_Q32
+    den = m + ONE_Q32
+    shifted = num << 32
+    z = shifted // den
+    if (shifted % den) * 2 >= den:
+        z += 1
+    z2 = mul_q32(z, z)
+    power = z
+    series = z
+    for k in range(1, LN_SERIES_TERMS):
+        power = mul_q32(power, z2)
+        series += round_div_up(power, 2 * k + 1)
+    return 2 * series - e * LN2_Q32
+
+
+def exp_neg_q32(y):
+    """exp(-y) in Q32, for y in Q32 and y >= 0 (fixed_math.cpp exp_neg_q32). Zero from n = 64 in y = n ln 2 + r."""
+    n = y // LN2_Q32
+    if n >= 64:
+        return 0
+    r = y - n * LN2_Q32
+    q = ONE_Q32
+    for k in range(EXP_TAYLOR_TERMS, 0, -1):
+        q = ONE_Q32 - round_div_up(mul_q32(r, q), k)
+    return q >> n
+
+
+def transparency_q32(alpha):
+    """The transparency of one layer in Q32 (canvas.cpp layer_transparency_q32): alpha, read as a double, clamped to
+    [0.001, 0.999] and multiplied by 2^32, rounded half up. Fraction(alpha) is the exact value of the double."""
+    value = min(max(Fraction(alpha), MIN_TRANSPARENCY), MAX_TRANSPARENCY)
+    return round_div_up(2 * value.numerator * ONE_Q32, 2 * value.denominator)
+
+
+def layer_coefficient_q32(a_q32):
+    """c = -ln(1 - a) in Q32 (canvas.cpp layer_coefficient_q32), a kept in [0.001, 0.999] in Q32."""
+    a = min(max(a_q32, MIN_LAYER_Q32), MAX_LAYER_Q32)
+    return -ln_q32(ONE_Q32 - a)
+
+
+def layers_of_luma(adjusted, c):
+    """The Q8 layer count of the adjusted luma (clamped to [1, 255]) for the coefficient c (canvas.cpp layers_of_luma):
+    k = round(256 N / c), N = -ln(L / 255) in Q32, with L / 255 rounded to Q32 first."""
+    value = min(255, max(1, adjusted))
+    x = round_div_up(2 * value * ONE_Q32, 510)
+    n = max(0, -ln_q32(x))
+    return round_div_up(LAYER_Q8 * n, c)
+
+
+def luma_layers_table(alpha, solid):
+    """The Q8 layer counts of the 256 lumas for the transparency alpha (canvas.cpp luma_layers_q8). A clean white
+    (L >= 250) of a solid shape takes no layer; the photograph rule gives the others."""
+    c = layer_coefficient_q32(transparency_q32(alpha))
+    return [0 if solid and value >= SOLID_WHITE else layers_of_luma(value, c) for value in range(256)]
+
+
+def percent_q32(total, count):
+    """100 times total / count in Q32 percent, rounded to the nearest unit (greedy.cpp percent_q32), count >= 1."""
+    q, r = divmod(total, count)
+    return 100 * q + (100 * r + count // 2) // count
+
+
+def percent_to_q32(percent):
+    """A threshold in percent as Q32 percent, rounded half up; zero when not positive (greedy.cpp percent_to_q32).
+    Fraction(percent) is the exact value of the double of the case, so the conversion is exact."""
+    value = Fraction(percent)
+    if value <= 0:
+        return 0
+    if value >= PERCENT_SATURATION:
+        return PERCENT_SATURATION * ONE_Q32
+    return round_div_up(2 * value.numerator * ONE_Q32, 2 * value.denominator)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -359,13 +489,13 @@ def compute_case(case):
                 mask[iy * nx + ix] = True
     mask_pixels = sum(mask)
 
-    # Target (D2): raster, luma, integer box filter, darkness, contrast.
+    # Target (D2, ADR 0039): raster, luma, integer box filter, then the Q8 layer count of the box mean (the table of
+    # luma_layers_q8 for the transparency; the solid rule is off, as test_greedy_vectors.cpp reads it).
     factor = case["raster"]
     if factor not in (1, 2):
         raise VectorError("%s: raster factor must be 1 or 2" % cid)
     lum = [[luma(rgb) for rgb in row] for row in raster_rgb(case["pattern"], factor * nx, factor * ny)]
-    contrast = Fraction(repr(case["contrast"]))
-    gain = 1 + contrast / 100
+    table = luma_layers_table(case["transparency"], solid=False)
     residual = [0] * (nx * ny)
     block = factor * factor
     for iy in range(ny):
@@ -377,21 +507,18 @@ def compute_case(case):
                 for dx in range(factor):
                     total += row[factor * ix + dx]
             value = (total + block // 2) // block          # box filter, rounded half up
-            if dark:
-                darkness = div_round(value * ONE, 255)
-            else:
-                darkness = div_round((255 - value) * ONE, 255)
-            scaled = 32768 + div_round(gain.numerator * (darkness - 32768), gain.denominator)
-            residual[iy * nx + ix] = min(ONE, max(0, scaled))
-    initial = sum(residual[k] * residual[k] for k in range(nx * ny) if mask[k])
+            residual[iy * nx + ix] = table[value]
+    target = list(residual)                                # the target layers of each pixel (greedy.cpp target_)
     target_sum = sum(residual[k] for k in range(nx * ny) if mask[k])
 
-    # Request (D1, D5, stop conditions).
+    # Request (D1, D5, stop conditions) and the layer model of the transparency (ADR 0039).
     alpha = Fraction(repr(case["transparency"]))
     if not 0 < alpha <= 1:
         raise VectorError("%s: transparency out of range" % cid)
-    alpha_q = div_round(alpha.numerator * ONE, alpha.denominator)
-    threshold = Fraction(repr(case["error_threshold_pct"]))
+    a_q32 = transparency_q32(case["transparency"])
+    coefficient = layer_coefficient_q32(a_q32)
+    max_layers = layers_of_luma(1, coefficient)
+    threshold_q32 = percent_to_q32(case["error_threshold_pct"])
     max_length = Fraction(repr(case["max_length_m"]))
     cap_um = div_round(max_length.numerator * 10 ** 6, max_length.denominator)
     if case.get("available_mm") is not None:                  # the spool's available_length_mm (data-model)
@@ -460,8 +587,36 @@ def compute_case(case):
         coverage_cache[key] = covered
         return covered
 
+    # Transmittance and error (greedy.cpp transmittance, gap, error_q32), in Q32. The layers placed on a pixel are its
+    # target minus its residual, clamped to [0, max_layers]; T = exp(-c k / 256).
+    t_cache = {}
+
+    def transmittance(units):
+        if units not in t_cache:
+            t_cache[units] = exp_neg_q32(round_div_up(coefficient * units, LAYER_Q8))
+        return t_cache[units]
+
+    def clamp_units(units):
+        return min(max_layers, max(0, units))
+
+    def gap(p, residual_value):
+        """|T_target - T_placed| of the pixel p (Q32), for the residual residual_value."""
+        target_units = clamp_units(target[p])
+        placed = clamp_units(target_units - residual_value)
+        return abs(transmittance(target_units) - transmittance(placed))
+
+    masked_pixels = [k for k in range(nx * ny) if mask[k]]
+    masked = len(masked_pixels)
+    if masked == 0 or target_sum <= 0:
+        raise VectorError("%s: the mask holds no target layer" % cid)
+    # The start: no layer placed, so the residual is the target.
+    diff = sum(gap(k, residual[k]) for k in masked_pixels)      # the Q32 sum of the gaps (greedy.cpp diff_sum_)
+    initial_error = percent_q32(diff, masked)
+    if initial_error <= 0:
+        raise VectorError("%s: the initial error is zero" % cid)
+
     # Greedy line search (D1, D5, D7) with the stop conditions.
-    E = initial
+    E = diff
     state = (start, CW)
     theta_in = None
     length = 0
@@ -470,10 +625,11 @@ def compute_case(case):
     errors = []
     stop = None
     while True:
+        error = percent_q32(E, masked)
         if lines >= line_count:
             stop = "line_limit"
             break
-        if initial > 0 and 10000 * E * threshold.denominator ** 2 < threshold.numerator ** 2 * initial:
+        if error < threshold_q32:
             stop = "error_threshold"
             break
         if length >= cap_um:
@@ -482,12 +638,13 @@ def compute_case(case):
         positive = []
         for cand in static.get(state, []):
             cov = coverage(cand["a"], cand["b"])
-            gain_e = sum(2 * alpha_q * residual[k] - alpha_q * alpha_q for k in cov)
-            if gain_e <= 0:
+            # The gain of the segment: kLayer (2 sum r - count kLayer) over the covered mask pixels (greedy.cpp).
+            gain = LAYER_Q8 * (2 * sum(residual[k] for k in cov) - len(cov) * LAYER_Q8)
+            if gain <= 0:
                 continue
             arc = arc_um(state[1], theta_in, cand["theta_out"], cand["radius"])
             step_len = round_um(arc + cand["tlen"])
-            positive.append((gain_e, cand, cov, step_len))
+            positive.append((gain, cand, cov, step_len))
         if not positive:
             stop = "no_improvement"
             break
@@ -495,35 +652,36 @@ def compute_case(case):
         if not fitting:
             stop = "length_limit"
             break
-        gain_e, cand, cov, step_len = min(fitting, key=lambda it: (-it[0], it[1]["j"], it[1]["rot_j"]))
+        _, cand, cov, step_len = min(fitting, key=lambda it: (-it[0], it[1]["j"], it[1]["rot_j"]))
         for k in cov:
-            residual[k] -= alpha_q
-        E -= gain_e
+            before = residual[k]
+            residual[k] = before - LAYER_Q8
+            # The new gap is added before the old one is removed (greedy.cpp visit).
+            E += gap(k, residual[k]) - gap(k, before)
         length += step_len
         lines += 1
         state = (cand["j"], cand["rot_j"])
         theta_in = cand["theta_in"]
         steps.append([state[0], state[1]])
-        errors.append(E)
-        if E != sum(residual[k] * residual[k] for k in range(nx * ny) if mask[k]):
-            raise VectorError("%s: the error identity E - dE failed" % cid)
+        errors.append(percent_q32(E, masked))
+        if E != sum(gap(k, residual[k]) for k in masked_pixels):
+            raise VectorError("%s: the error identity E + dE failed" % cid)
 
-    percent = 100.0 * math.sqrt(E / initial) if initial > 0 else 0.0
+    final_error = percent_q32(E, masked)
     return {
         "id": cid,
         "purpose": case["purpose"],
         "support": "dark" if dark else "light",
         "background_luma": luma(background),
         "canvas": {"nx": nx, "ny": ny, "pixel_um": pitch, "mask_pixels": mask_pixels},
-        "alpha_q16": alpha_q,
-        "initial_error_q32": initial,
-        "target_sum_q16": target_sum,
+        "transparency_q32": a_q32,
+        "initial_error_q32": initial_error,
+        "target_layers_sum_q8": target_sum,
         "stop_reason": stop,
         "lines": lines,
         "length_um": length,
         "result_length_mm": -(-length // 1000),
-        "final_error_q32": E,
-        "final_error_percent": round(percent, 9),
+        "final_error_q32": final_error,
         "error_q32_after_line": errors,
         "steps": [[s, ROTATION_NAME[r]] for s, r in steps],
     }
@@ -602,7 +760,7 @@ CASES = [
      "raster": 1, "pattern": {"kind": "ramp", "axis": "x"},
      "transparency": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 80,
      "start_nail": 0},
-    {"id": "rect-12-dark-bars-colour", "purpose": "dark support, two-tone target with a coloured tone, box filter factor 2, contrast",
+    {"id": "rect-12-dark-bars-colour", "purpose": "dark support, two-tone target with a coloured tone, box factor 2",
      "outline_mm": RECT_96X64, "background": "#101010", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails([(42, 26), (42, -26), (-42, 26), (-42, -26), (0, 26), (0, -26), (42, 0), (-42, 0),
                      (21, 26), (21, -26), (-21, 26), (-21, -26)]),
@@ -641,12 +799,12 @@ CASES = [
      "outline_mm": SQUARE_64, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 30,
      "nails": layout_nails(ring(16, 26)), "raster": 1, "pattern": disc_pattern(32, 32, 16),
      "transparency": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 100},
-    {"id": "disc-8-thin-string-contrast", "purpose": "string 0.8 mm (80 px canvas), negative contrast, grey bars",
+    {"id": "disc-8-thin-string-contrast", "purpose": "string 0.8 mm (80 px canvas), grey bars, low transparency",
      "outline_mm": DISC_32, "background": "#ffffff", "string_mm": 0.8, "min_distance_mm": 5,
      "nails": layout_nails(ring(8, 27)), "raster": 1,
      "pattern": {"kind": "bars", "block": 10, "first": [60, 60, 60], "second": [200, 200, 200]},
      "transparency": 0.25, "contrast": -40, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 150},
-    {"id": "square-12-small-canvas", "purpose": "small square support (40 px canvas), positive contrast",
+    {"id": "square-12-small-canvas", "purpose": "small square support (40 px canvas), available length cap",
      "outline_mm": SQUARE_40, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails(ring(12, 14)), "raster": 1, "pattern": disc_pattern(20, 20, 12),
      "transparency": 0.5, "contrast": 50, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 60,
@@ -686,15 +844,20 @@ def build_document():
             "units": "micrometres inside the computation; the case data are millimetres",
             "frame": "origin at the centre of the bounding box, Y up (spec 002 FR-015); row 0 of a raster is the top",
             "rotation": "CW is clockwise seen with Y up (the angle decreases); CCW the opposite",
-            "fixed_point": "Q16 (65536 = 1.0); E is the sum of squared Q16 residuals over the mask (Q32)",
+            "fixed_point": "integer layer model (ADR 0039): Q8 string layers (256 = one layer); Q32 transparency "
+                           "a = round(a 2^32) clamped to [0.001, 0.999], coefficient c = -ln(1 - a) in Q32, "
+                           "transmittance T = exp(-c k / 256) in Q32, ln and exp as fixed_math.cpp",
             "luma": "(2126 R + 7152 G + 722 B + 5000) // 10000 (image_ops grayscale); "
                     "box filter: integer block mean rounded half up",
-            "support": "dark when the background luma is below 128; darkness 1 - L/255 on light, L/255 on dark",
-            "contrast": "d' = clamp(0.5 + (1 + p/100) (d - 0.5), 0, 1), rounded half away from zero",
+            "layers": "target layers of a pixel: luma_layers_q8 table of the box mean, k = round(256 ln(255 / L) / c); "
+                      "solid rule off",
+            "support": "dark when the background luma is below 128; informative only, the target is not inverted",
+            "contrast": "not applied to the target (ADR 0039); the request member is kept as data",
             "widening": "e/2 + 1 um, butt ends; nail blocking: centre distance < nail radius + e/2 + 1 um",
             "start_arc": "zero for the first candidate (no arrival point)",
             "steps": "first step is the start nail; each following step is a nail visit with its rotation",
-            "error_percent": "100 * sqrt(E / E0), 0 when E0 is 0",
+            "error_percent": "Q32 percent: 100 times the mean over the mask of |T_target - T_placed| (Q32), "
+                             "rounded to the nearest unit; 0 when the mask is empty",
         },
         "cases": cases,
     }
