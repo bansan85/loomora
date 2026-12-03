@@ -49,10 +49,11 @@ template <class Plot> void draw_line(std::int64_t x0, std::int64_t y0, std::int6
     }
 }
 
-// The channel of a pixel crossed by `layers` layers of string: each layer keeps (1 - alpha) of what lies below.
-std::uint8_t layered_channel(std::uint32_t layers, double alpha, std::uint8_t spool) {
+// The channel of a pixel crossed by `layers` layers of string over the support channel `background`: each layer keeps
+// (1 - alpha) of what lies below.
+std::uint8_t layered_channel(std::uint32_t layers, double alpha, std::uint8_t background, std::uint8_t spool) {
     const double transmit = std::pow(1.0 - alpha, static_cast<double>(layers));
-    const double v = 255.0 * transmit + static_cast<double>(spool) * (1.0 - transmit);
+    const double v = static_cast<double>(background) * transmit + static_cast<double>(spool) * (1.0 - transmit);
     return static_cast<std::uint8_t>(std::floor(v + 0.5));
 }
 
@@ -118,12 +119,15 @@ PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side) {
         draw_line(x0, y0, x1, y1, [&](std::int64_t x, std::int64_t y) { ++layers[static_cast<std::size_t>(y * w + x)]; });
     }
 
+    // Every pixel starts from the support colour, opaque; a crossed one is layered over it.
     out.rgba.assign(static_cast<std::size_t>(w * h) * 4u, 255);
     for (std::size_t p = 0; p < layers.size(); ++p) {
-        if (layers[p] == 0)
-            continue;
-        for (int c = 0; c < 3; ++c)
-            out.rgba[p * 4 + static_cast<std::size_t>(c)] = layered_channel(layers[p], input.alpha, input.spool_rgb[c]);
+        for (int c = 0; c < 3; ++c) {
+            const std::size_t at = p * 4 + static_cast<std::size_t>(c);
+            out.rgba[at] = layers[p] == 0 ? input.background_rgb[c]
+                                          : layered_channel(layers[p], input.alpha, input.background_rgb[c],
+                                                            input.spool_rgb[c]);
+        }
     }
     return out;
 }

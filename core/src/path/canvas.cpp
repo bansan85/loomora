@@ -182,28 +182,38 @@ std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     return static_cast<std::uint8_t>(sum / 10000);
 }
 
-Support support_of(const std::string &background) {
-    // "#rrggbb" only. A value that is not one is read as a light support (the frame is validated by the caller).
+void background_rgb_of(const std::string &background, std::uint8_t rgb[3]) {
+    // "#rrggbb" only. A value that is not one is read as white.
+    rgb[0] = rgb[1] = rgb[2] = 255;
     if (background.size() != 7 || background[0] != '#')
-        return kLightSupport;
+        return;
     int digits[6];
     for (int i = 0; i < 6; ++i) {
         digits[i] = hex_digit(background[1 + i]);
         if (digits[i] < 0)
-            return kLightSupport;
+            return;
     }
-    const std::uint8_t r = static_cast<std::uint8_t>(digits[0] * 16 + digits[1]);
-    const std::uint8_t g = static_cast<std::uint8_t>(digits[2] * 16 + digits[3]);
-    const std::uint8_t b = static_cast<std::uint8_t>(digits[4] * 16 + digits[5]);
-    // Dark when the luma is below the middle of the scale (the threshold is not fixed by requirements §4.2).
-    return luma_of(r, g, b) < 128 ? kDarkSupport : kLightSupport;
+    for (int c = 0; c < 3; ++c)
+        rgb[c] = static_cast<std::uint8_t>(digits[2 * c] * 16 + digits[2 * c + 1]);
 }
 
-std::int32_t darkness_q16(std::uint8_t luma, Support support) {
-    // Light support: darkness 1 - L. Dark support: the target is inverted once, so the darkness is L.
-    const std::int64_t value = (support == kLightSupport) ? 255 - static_cast<std::int64_t>(luma)
-                                                          : static_cast<std::int64_t>(luma);
-    return static_cast<std::int32_t>((value * kQ16One + 127) / 255);
+std::int32_t darkness_q16(std::uint8_t luma, std::uint8_t background_luma) {
+    // The darkness is a fraction num / den of the scale on the side of the target (see canvas.hpp), in Q16 rounded
+    // half up. Lbg = 255 gives 1 - L / 255 and Lbg = 0 gives L / 255, as the white and black supports did.
+    const std::int64_t l = luma;
+    const std::int64_t bg = background_luma;
+    std::int64_t num;
+    std::int64_t den;
+    if (l < bg) {
+        num = bg - l;
+        den = bg;
+    } else {
+        num = l - bg;
+        den = 255 - bg;
+        if (den == 0)
+            return 0; // L = 255 = Lbg: the target is the support, blank
+    }
+    return static_cast<std::int32_t>((num * kQ16One + den / 2) / den);
 }
 
 std::int32_t contrast_q16(std::int32_t darkness, std::int32_t contrast) {
