@@ -64,6 +64,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private uint? _image;
     private uint? _composition;
     private uint[] _spools = Array.Empty<uint>();
+    private double? _transparency;
 
     public PathComputationSession()
     {
@@ -255,10 +256,17 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private void ReadUses(string requestJson, CompositionParams composition)
     {
         var spools = new List<uint>();
-        if (JsonNode.Parse(requestJson) is JsonObject request && request["spools"] is JsonArray array)
-            foreach (JsonNode? spool in array)
-                if (spool is JsonValue value && value.TryGetValue(out uint id))
-                    spools.Add(id);
+        double? transparency = null;
+        if (JsonNode.Parse(requestJson) is JsonObject request)
+        {
+            if (request["spools"] is JsonArray array)
+                foreach (JsonNode? spool in array)
+                    if (spool is JsonValue value && value.TryGetValue(out uint id))
+                        spools.Add(id);
+            if (request["transparency"] is JsonValue opacity && opacity.TryGetValue(out double alpha) && double.IsFinite(alpha))
+                transparency = alpha;
+        }
+        _transparency = transparency;
         _composition = composition.Id;
         _frame = composition.Frame;
         _layout = composition.Layout;
@@ -272,6 +280,13 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // The spool of the job, or null without a job. A computation holds exactly one spool (the request's spools array), so
     // every string of the job has its colour and its opacity (JobStage.SetPath).
     public uint? JobSpool => HasJob && _spools.Length > 0 ? _spools[0] : null;
+
+    // The transparency of the job (the request's transparency, 0 to 1), or null without a job or when the request gives none.
+    public double? JobTransparency => HasJob ? _transparency : null;
+
+    // The opacity of a spool (its "opacity" member), or null when the spool is unknown or has none.
+    public static double? OpacityOf(SpoolRecord? spool) =>
+        spool?.Raw["opacity"] is JsonValue value && value.TryGetValue(out double opacity) ? (double?)opacity : null;
 
     // The nails the job visits, in the order of its steps: the lines drawn so far while a run goes on, all of them once it
     // stopped or finished. Null without a job. Read on a worker thread, under the lock of the job.
