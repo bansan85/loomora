@@ -89,12 +89,8 @@ public sealed partial class JobStage : UserControl
     private InputSystemCursorShape _cursorShape = InputSystemCursorShape.Arrow;
     private bool _cursorSet;
 
-    // The rulers: the height of the top ruler and the width of the left one, in px. The ruler marks are rebuilt only when
-    // the stage's size or the scale changes (the key below).
-    private const double RulerTopPx = 22;
-    private const double RulerLeftPx = 40;
-    private const double MinMarkSpacingPx = 2;
-    private (double Width, double Height, double Scale) _rulerKey = (-1, -1, -1);
+    // The millimetre rulers of the Composition tab (LayoutMode).
+    private readonly MmRulers _rulers;
 
     // The longer side of the support on the stage, in px (the same scale as the frame of the job).
     private const double SupportSidePx = 280;
@@ -143,6 +139,7 @@ public sealed partial class JobStage : UserControl
     public JobStage()
     {
         InitializeComponent();
+        _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
         // Maximum first: the minimum of 50 is above a slider's default maximum of 10.
         ZoomSlider.Maximum = 200;
         ZoomSlider.Minimum = 50;
@@ -779,10 +776,10 @@ public sealed partial class JobStage : UserControl
         NailsPath.Visibility = visibility;
         ReadoutText.Visibility = visibility;
         // The caption and the readout keep clear of the rulers on the Composition tab.
-        StageCaption.Margin = _layoutMode ? new Thickness(RulerLeftPx + 8, RulerTopPx + 8, 20, 20) : new Thickness(20);
+        StageCaption.Margin = _layoutMode ? new Thickness(MmRulers.LeftPx + 8, MmRulers.TopPx + 8, 20, 20) : new Thickness(20);
         if (!_layoutMode)
             return;
-        Canvas.SetLeft(ReadoutText, RulerLeftPx + 8);
+        Canvas.SetLeft(ReadoutText, MmRulers.LeftPx + 8);
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
         SupportPath.Data = OutlineGeometry(_outline);
         ZonePath.Data = OutlineGeometry(_zone);
@@ -816,49 +813,8 @@ public sealed partial class JobStage : UserControl
     }
 
     // The millimetre rulers: the top ruler and the left one, marked every 10 mm from the centre of the support (0 mm), with a
-    // label every 50 mm. The marks are rebuilt only when the stage's size or the scale changes.
-    private void RenderRulers()
-    {
-        double width = Stage.ActualWidth;
-        double height = Stage.ActualHeight;
-        if ((width, height, _mmScale) == _rulerKey)
-            return;
-        _rulerKey = (width, height, _mmScale);
-        RulerTop.Width = width;
-        RulerTop.Height = RulerTopPx;
-        RulerLeft.Width = RulerLeftPx;
-        RulerLeft.Height = height;
-        RulerLabels.Children.Clear();
-        var ticks = new GeometryGroup();
-        // The marks are drawn while they are at least MinMarkSpacingPx apart (a huge support would give a dense, useless ruler).
-        if (10 * _mmScale >= MinMarkSpacingPx)
-        {
-            // The visible marks, as multiples of 10 mm (k times 10 mm), from the first one at or after each edge of the stage.
-            for (int k = (int)Math.Ceiling(-CentreX / _mmScale / 10); k * 10 * _mmScale <= width - CentreX; k++)
-            {
-                double x = CentreX + k * 10 * _mmScale;
-                AddMark(ticks, k, new Point(x, RulerTopPx - (k % 5 == 0 ? 10 : 5)), new Point(x, RulerTopPx), x + 3, 3);
-            }
-            for (int k = (int)Math.Ceiling(-CentreY / _mmScale / 10); k * 10 * _mmScale <= height - CentreY; k++)
-            {
-                double y = CentreY + k * 10 * _mmScale;
-                AddMark(ticks, k, new Point(RulerLeftPx - (k % 5 == 0 ? 10 : 5), y), new Point(RulerLeftPx, y), 3, y - 2);
-            }
-        }
-        RulerTicksPath.Data = ticks;
-    }
-
-    // Adds one mark: its tick, and for a mark every 50 mm (k a multiple of 5) its label at (left, top).
-    private void AddMark(GeometryGroup ticks, int k, Point from, Point to, double left, double top)
-    {
-        ticks.Children.Add(new LineGeometry { StartPoint = from, EndPoint = to });
-        if (k % 5 != 0)
-            return;
-        var label = new TextBlock { Text = (k * 10).ToString(CultureInfo.InvariantCulture), FontSize = 12 };
-        Canvas.SetLeft(label, left);
-        Canvas.SetTop(label, top);
-        RulerLabels.Children.Add(label);
-    }
+    // label every 50 mm (MmRulers).
+    private void RenderRulers() => _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, CentreX, CentreY, _mmScale);
 
     // Moves the nails and the shape of the layout to the offset, in the stage's pixels, and shows the layout position.
     private void ApplyLayoutOffset()
