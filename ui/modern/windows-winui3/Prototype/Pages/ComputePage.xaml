@@ -394,7 +394,7 @@
                                AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
                                AutomationProperties.AutomationId="compute.problem-text" />
                     <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the transparency, the contrast, the resolution and the engine."
+                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the transparency, the resolution and the engine."
                                AutomationProperties.Name="What is saved"
                                AutomationProperties.AutomationId="compute.not-saved-text" />
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
@@ -453,11 +453,6 @@
                                        AutomationProperties.Name="String diameter"
                                        AutomationProperties.HelpText="The diameter of each chosen spool, which the computation uses."
                                        AutomationProperties.AutomationId="compute.string-diameter-text" />
-                            <NumberBox x:Name="ContrastBox" Header="Contrast" Value="0" Minimum="-100" Maximum="100"
-                                       SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
-                                       AutomationProperties.Name="Contrast"
-                                       AutomationProperties.HelpText="From -100 to 100."
-                                       AutomationProperties.AutomationId="compute.contrast-number" />
                             <ComboBox x:Name="ResolutionBox" Header="Resolution" HorizontalAlignment="Stretch"
                                       SelectedIndex="0" SelectionChanged="SavedChoice_SelectionChanged"
                                       AutomationProperties.Name="Resolution"
