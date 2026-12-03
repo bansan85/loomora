@@ -19,12 +19,18 @@
 #include <utility>
 #include <vector>
 
+#include "path/canvas.hpp"
+#include "path/fixed_math.hpp"
+
 namespace loomora {
 namespace path {
 
 namespace {
 
 const double kTwoPi = 6.283185307179586;
+
+// One string layer in Q8 units (greedy.hpp): a segment subtracts it from every masked pixel it crosses.
+const std::int64_t kLayer = 256;
 
 // Rounds half away from zero (research D3).
 std::int64_t round_half_away(double value) {
@@ -35,6 +41,29 @@ std::int64_t round_half_away(double value) {
 // Floor of n / d for d > 0, also for negative n.
 std::int64_t floor_div(std::int64_t n, std::int64_t d) {
     return n >= 0 ? n / d : -((-n + d - 1) / d);
+}
+
+// A layer count clamped to [0, most], the saturation of the layer model (max_layers_q8, canvas.hpp).
+std::int64_t clamp_units(std::int64_t units, std::int64_t most) {
+    return std::min(most, std::max<std::int64_t>(0, units));
+}
+
+// A threshold in percent as Q32 percent, rounded half up. A negative value reads as 0, and a huge one saturates.
+std::uint64_t percent_to_q32(double percent) {
+    if (!(percent > 0.0))
+        return 0;
+    if (percent >= 1e9)
+        return static_cast<std::uint64_t>(1000000000) << 32;
+    return static_cast<std::uint64_t>(percent * 4294967296.0 + 0.5);
+}
+
+// 100 times sum / count in Q32 percent, rounded to the nearest unit, for count >= 1. The quotient is taken first, so that
+// 100 times it cannot overflow: sum <= count 2^32 with count <= 2^31 (Search::diff_sum_), and the remainder is below
+// count, so 100 times it is below 2^38.
+std::uint64_t percent_q32(std::uint64_t sum, std::uint64_t count) {
+    const std::uint64_t q = sum / count;
+    const std::uint64_t r = sum % count;
+    return 100 * q + (100 * r + count / 2) / count;
 }
 
 // The product of two unsigned 64-bit integers as a high and a low word (C++11 has no 128-bit integer).
@@ -142,9 +171,8 @@ public:
     const std::vector<GreedyStep> &steps() const { return steps_; }
     std::size_t lines() const { return lines_; }
     double length_um() const { return static_cast<double>(length_); }
-    double error_percent() const {
-        return energy0_ > 0 ? 100.0 * std::sqrt(static_cast<double>(energy_) / static_cast<double>(energy0_)) : 0.0;
-    }
+    // Exact: the Q32 percent is an integer below 2^53, so the division by 2^32 is exact in double.
+    double error_percent() const { return static_cast<double>(error_q32()) / 4294967296.0; }
 
 private:
     void build(std::size_t state);
@@ -154,6 +182,9 @@ private:
     std::int64_t step_length(const Candidate &c) const;
     bool select(std::size_t state, Candidate &best, bool &positive);
     double half_e() const { return static_cast<double>(e_) / 2.0; }
+    std::uint64_t error_q32() const;
+    std::uint64_t transmittance(std::int64_t units) const;
+    std::uint64_t gap(std::size_t p, std::int64_t residual) const;
 
     // The input: the canvas residual and mask are moved to residual_ and mask_ (in_ keeps the rest).
     GreedyInput in_;
@@ -164,12 +195,17 @@ private:
     std::int64_t origin_x_;
     std::int64_t origin_y_;
     std::int64_t e_;
-    std::int64_t alpha_;
+    std::uint64_t coefficient_;         // c = -ln(1 - a) in Q32 (layer_coefficient_q32): T = exp(-c k / 256)
+    std::int64_t max_layers_;           // the saturation of a layer count, Q8 (max_layers_q8)
     std::vector<std::int64_t> residual_;
     std::vector<std::uint8_t> mask_;
+    std::vector<std::int64_t> target_;  // the target layers of each pixel, Q8: the residual at the start
     std::vector<std::vector<Candidate> > heaps_;
     std::vector<char> built_;
-    std::int64_t energy0_;
+    std::uint64_t masked_;              // number of masked pixels: the error is their mean
+    std::uint64_t diff_sum_;            // sum over the mask of |T_target - T_reached| in Q32, updated by visit. At most
+                                        // masked_ 2^32, below 2^63 for masked_ <= 2^31 (a canvas of 2^31 pixels)
+    std::uint64_t threshold_;           // error_threshold_percent in Q32 percent, converted once
 
     // The state of the string: the current nail and rotation, the arrival normal angle of the last segment, the
     // length drawn so far (micrometres, whole).
@@ -179,10 +215,9 @@ private:
     double arrival_angle_;
     std::int64_t length_;
 
-    // The state of the run: the records, the residual energy E (exact), the lines drawn in all, the user cancel and
-    // the final stop (kStopNone while the run can go on).
+    // The state of the run: the records, the lines drawn in all, the user cancel and the final stop (kStopNone while
+    // the run can go on).
     std::vector<GreedyStep> steps_;
-    std::int64_t energy_;
     std::size_t lines_;
     bool cancelled_;
     StopReason stop_;
@@ -197,27 +232,32 @@ Search::Search(GreedyInput input)
       origin_x_(in_.canvas.origin_x),
       origin_y_(in_.canvas.origin_y),
       e_(in_.string_diameter),
-      alpha_(in_.transparency),
+      coefficient_(layer_coefficient_q32(layer_transparency_q32(in_.transparency))),
+      max_layers_(max_layers_q8(in_.transparency)),
       residual_(std::move(in_.canvas.residual)),
       mask_(std::move(in_.canvas.mask)),
+      target_(residual_),
       heaps_(2 * in_.nails.size()),
       built_(2 * in_.nails.size(), static_cast<char>(0)),
-      energy0_(0),
+      masked_(0),
+      diff_sum_(0),
+      threshold_(percent_to_q32(in_.error_threshold_percent)),
       cur_(in_.start_nail),
       cur_rot_(kClockwise),
       arrived_(false),
       arrival_angle_(0.0),
       length_(0),
       steps_(),
-      energy_(0),
       lines_(0),
       cancelled_(false),
       stop_(kStopNone) {
+    // The transmittance error starts with no layer placed: each masked pixel contributes |T_target - 1|.
     for (std::size_t p = 0; p < residual_.size(); ++p) {
-        if (mask_[p])
-            energy0_ += residual_[p] * residual_[p];
+        if (!mask_[p])
+            continue;
+        ++masked_;
+        diff_sum_ += gap(p, target_[p]);
     }
-    energy_ = energy0_;
     GreedyStep start;
     start.kind = kStepStart;
     start.nail = cur_;
@@ -275,7 +315,8 @@ bool Search::make_candidate(std::size_t i, Rotation ri, std::size_t j, Rotation 
 }
 
 // Visits the masked pixels whose centre lies within e / 2 of the segment of c (research D4). With apply false the
-// count and the sum of their residuals are returned; with apply true the transparency is subtracted from each.
+// count and the sum of their residuals are returned; with apply true one layer (kLayer) is subtracted from each, and
+// the transmittance error is updated with them.
 void Search::visit(const Candidate &c, bool apply, std::int64_t &count, std::int64_t &sum) {
     const std::int64_t lo_x = std::min(c.leave.x, c.arrive.x) - e_;
     const std::int64_t hi_x = std::max(c.leave.x, c.arrive.x) + e_;
@@ -320,7 +361,11 @@ void Search::visit(const Candidate &c, bool apply, std::int64_t &count, std::int
             if (!covers(cx, cy, 2 * c.leave.x, 2 * c.leave.y, 2 * c.arrive.x, 2 * c.arrive.y, e_))
                 continue;
             if (apply) {
-                residual_[idx] -= alpha_;
+                const std::int64_t before = residual_[idx];
+                residual_[idx] = before - kLayer;
+                // The new term is added before the old one is removed, so the sum stays exact and never wraps.
+                diff_sum_ += gap(idx, residual_[idx]);
+                diff_sum_ -= gap(idx, before);
             } else {
                 ++count;
                 sum += residual_[idx];
@@ -329,12 +374,39 @@ void Search::visit(const Candidate &c, bool apply, std::int64_t &count, std::int
     }
 }
 
-// Gain of the candidate on the current residual: sum of c (2 r - c) over the covered masked pixels, c being the
-// transparency (research D1, D4), in Q32.
+// Gain of the candidate on the current residual: the decrease of the sum of squared residuals when one layer is taken
+// from each covered masked pixel, sum of kLayer (2 r - kLayer) (research D1, D4), in units of (1/256 layer)^2. It is
+// linear in the residual, so the sums stay in int64: |gain| <= 2 kLayer n max_layers_ (about 7e14 for n = 1e6 pixels
+// at a = 0.001). The sum of the squared residuals, n max_layers_^2 (about 2.0e18 at a = 0.001 on 1e6 pixels), is
+// below 2^63 (test_greedy_layers.cpp states both bounds). Only lines with a
+// positive gain are drawn, so the sum of squared residuals never grows: every residual stays within sqrt(E0) of 0.
 std::int64_t Search::gain_of(const Candidate &c) {
     std::int64_t count = 0, sum = 0;
     visit(c, false, count, sum);
-    return alpha_ * (2 * sum - count * alpha_);
+    return kLayer * (2 * sum - count * kLayer);
+}
+
+// Transmittance of the paper under `units` string layers (Q8), in Q32: T = exp(-c k / 256) (ADR 0039), the argument
+// rounded half up. The count is at most max_layers_, so c k <= 256 ln 255 + c: the argument is below 6, far from the
+// 32 that exp_neg_q32 accepts.
+std::uint64_t Search::transmittance(std::int64_t units) const {
+    const std::uint64_t k = static_cast<std::uint64_t>(units);
+    return exp_neg_q32((coefficient_ * k + 128) / 256);
+}
+
+// |T_target - T_reached| of the pixel p with residual `residual`, in Q32 (greedy.hpp, GreedyResult::error_percent). The
+// layers placed are the target minus the residual; the target and the placed count are clamped to [0, max_layers_].
+std::uint64_t Search::gap(std::size_t p, std::int64_t residual) const {
+    const std::int64_t target = clamp_units(target_[p], max_layers_);
+    const std::int64_t placed = clamp_units(target - residual, max_layers_);
+    const std::uint64_t t_target = transmittance(target);
+    const std::uint64_t t_placed = transmittance(placed);
+    return t_target > t_placed ? t_target - t_placed : t_placed - t_target;
+}
+
+// The transmittance error in Q32 percent: 100 times the mean of the gaps over the mask, zero with no masked pixel.
+std::uint64_t Search::error_q32() const {
+    return masked_ == 0 ? 0 : percent_q32(diff_sum_, masked_);
 }
 
 // Length of the step to the candidate from the current state (research D5): the arc around the current nail from the
@@ -398,8 +470,7 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
     for (;;) {
         if (lines_ >= max_lines)
             return kStopLineLimit;
-        if (energy0_ > 0 && 100.0 * std::sqrt(static_cast<double>(energy_) / static_cast<double>(energy0_)) <
-                                in_.error_threshold_percent) {
+        if (masked_ > 0 && error_q32() < threshold_) {
             stop_ = kStopErrorThreshold;
             return stop_;
         }
@@ -422,12 +493,11 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
             return stop_;
         }
 
-        // Draw the line: the length, the error (E - gain, exact), the residual, the new state. The candidate stays in
-        // the heap of its state, with its gain before the update as an upper bound.
+        // Draw the line: the length, the residual and the transmittance error (visit), the new state. The candidate
+        // stays in the heap of its state, with its gain before the update as an upper bound.
         const std::int64_t step = step_length(best);
         std::int64_t count = 0, sum = 0;
         visit(best, true, count, sum);
-        energy_ -= best.gain;
         length_ += step;
         ++lines_;
         heaps_[state].push_back(best);

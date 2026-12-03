@@ -24,7 +24,6 @@ struct Checked {
     format::model::NailTable nails; // the nails of the layout, in the order of the layout
     std::size_t start;              // index in nails of the start nail (0 when the request names none)
     double min_distance_mm;         // compute.json, layouts.<lid>.min_distance_mm
-    double string_diameter_mm;      // the request's diameter, else the spool's
     format::json::Document compute; // compute.json, normalised by the jobs module (image adjustments, research D2)
     // The ids the job uses: the request's, or the composition's when the request names one (D8).
     std::uint32_t frame = 0;

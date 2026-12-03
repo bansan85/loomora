@@ -15,9 +15,11 @@
 namespace loomora {
 namespace path {
 
-// Canvas of one computation (research D2, D3): pixel size and position of pixel (0, 0) in micrometres, the
-// initial residual (target darkness in Q16, 1.0 = 65536) and the mask (1 inside the outline and outside every
-// exclusion). Both arrays are row by row, width * height entries.
+// Canvas of one computation (research D2, D3): pixel size and position of pixel (0, 0) in micrometres, the initial
+// residual (the target string layers of each pixel, Q8: 1 layer = 256 units) and the mask (1 inside the outline and
+// outside every exclusion). Both arrays are row by row, width * height entries. A segment takes one layer, 256 units,
+// from each masked pixel it crosses; its gain counts every covered pixel, so a pixel whose residual is 0 or below
+// lowers the gain of a segment that crosses it.
 struct GreedyCanvas {
     std::int64_t width;
     std::int64_t height;
@@ -35,10 +37,10 @@ struct GreedyInput {
     const AdmissibilityTable *admissibility;
     std::vector<NailGeometry> nails;
     std::int64_t string_diameter;    // e, micrometres
-    std::int64_t transparency;       // page transparency, Q16: the coverage of every covered pixel
+    double transparency;             // a of one layer: clamped to [0.001, 0.999] and converted once to Q32 by the search
     std::size_t start_nail;
     std::int64_t max_length;         // string budget, micrometres
-    double error_threshold_percent;  // stop when 100 * sqrt(E / E0) falls below it
+    double error_threshold_percent;  // stop when the transmittance error (GreedyResult) falls below it, converted once
 };
 
 enum StepKind {
@@ -68,7 +70,7 @@ struct GreedyResult {
     StopReason stop;
     std::size_t lines;
     double length_um;               // string used, micrometres
-    double error_percent;           // 100 * sqrt(E / E0)
+    double error_percent;           // transmittance error: 100 times the mean over the mask of |T_target - T_reached|
 };
 
 // Called after each line with the lines drawn and the line limit. A non-zero return cancels the run (stop user);
@@ -78,10 +80,10 @@ typedef int (*GreedyCallback)(void *user, std::size_t lines, std::size_t max_lin
 // Exact lazy greedy selection (research D7), at most max_lines lines.
 GreedyResult run_greedy(const GreedyInput &input, std::size_t max_lines, GreedyCallback callback, void *user);
 
-// The same run, resumable: the state of the run (nail, rotation, residual, length, energy, candidate heaps) is kept
-// between calls, so run(m) after run(n) draws the lines n + 1 .. m that run_greedy(input, m) would draw. The search
-// owns its input: the canvas residual and mask are moved in, so a caller that moves its input pays no copy. One
-// thread at a time.
+// The same run, resumable: the state of the run (nail, rotation, residual, length, transmittance error, candidate
+// heaps) is kept between calls, so run(m) after run(n) draws the lines n + 1 .. m that run_greedy(input, m) would
+// draw. The search owns its input: the canvas residual and mask are moved in, so a caller that moves its input pays
+// no copy. One thread at a time.
 class GreedySearch {
 public:
     explicit GreedySearch(GreedyInput input);
@@ -98,7 +100,7 @@ public:
     const std::vector<GreedyStep> &steps() const;
     std::size_t lines() const;
     double length_um() const;      // string used, micrometres
-    double error_percent() const;  // 100 * sqrt(E / E0)
+    double error_percent() const;  // transmittance error, percent (GreedyResult::error_percent)
 
 private:
     struct Impl;
