@@ -1,8 +1,9 @@
 // The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP picture (the picker
-// answer, then Services/Pictures.cs decodes it), shows the type and the mode that loomora_image_detect suggests
-// (the person accepts them or changes them), and adds the picture with loomora_editor_add_image: the source bytes,
-// the upright PNG as target and the 256 px PNG thumbnail. The type and the mode are stored in compute.json
-// (ADR 0025, the images section). Remove asks through the dependents dialog. Every change goes through
+// answer, then Services/Pictures.cs decodes it) and adds the picture with loomora_editor_add_image: the source
+// bytes, the upright PNG as target and the 256 px PNG thumbnail. It asks nothing: the type and the mode are the ones
+// loomora_image_detect gives. Clicking a row (or Edit image) opens the edit dialog (ImagesPage.Edit.cs), where the
+// person changes the type, the mode or the picture. The type and the mode are stored in compute.json (ADR 0025, the
+// images section). Remove asks through the dependents dialog. Every change goes through
 // ProjectSession.EditAsync or EditWithDependentsAsync; with no project, or a light one, the editing controls are
 // disabled with the reason as their help text.
 using System;
@@ -53,7 +54,10 @@ public sealed partial class ImagesPage : Page
     private const int ModeColor = 2;
 
     private const string ImportHelp =
-        "Chooses a picture (PNG, JPEG or WebP). It joins the project once you confirm its type and mode.";
+        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; click its row to change them.";
+    private const string EditHelp =
+        "Changes the picture type and the mode of the selected image, or replaces the image. Clicking a row does the same.";
+    private const string NoSelectionReason = "Select an image first.";
     private const string RemoveHelp = "Removes the selected image. Asks for confirmation when results use it.";
     private const string NoProjectReason = "There is no project. Create or open a project first.";
     private const string BusyReason = "Another operation is in progress.";
@@ -69,6 +73,7 @@ public sealed partial class ImagesPage : Page
         InitializeComponent();
         Notice.WireAll(this);
         ImageList.SelectionChanged += (sender, e) => ApplyState();
+        ImageList.ItemClick += ImageList_ItemClick;
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
         {
@@ -132,6 +137,9 @@ public sealed partial class ImagesPage : Page
         ImportImageButton.IsEnabled = reason == null;
         string importHelp = Pictures.WebpReason is string webp ? ImportHelp + " " + webp : ImportHelp;
         AutomationProperties.SetHelpText(ImportImageButton, reason ?? importHelp);
+        EditImageButton.IsEnabled = reason == null && ImageList.SelectedItem != null;
+        AutomationProperties.SetHelpText(EditImageButton,
+            reason ?? (ImageList.SelectedItem == null ? NoSelectionReason : EditHelp));
         RemoveImageButton.IsEnabled = reason == null && ImageList.SelectedItem != null;
         AutomationProperties.SetHelpText(RemoveImageButton, reason ?? RemoveHelp);
     }
@@ -162,14 +170,18 @@ public sealed partial class ImagesPage : Page
         }
     }
 
+    // The handle of the shell window, which owns the file picker.
+    private static nint WindowHandle() =>
+        ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
+
+    // The picture files the picker offers; WebP only when the system decodes it.
+    private static string[] PictureExtensions() =>
+        Pictures.WebpSupported ? new[] { ".png", ".jpg", ".jpeg", ".webp" } : new[] { ".png", ".jpg", ".jpeg" };
+
     // The import of one picture; returns the identifier of the picture added, or null when nothing was added.
     private async Task<uint?> ImportAsync()
     {
-        nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
-        string[] extensions = Pictures.WebpSupported
-            ? new[] { ".png", ".jpg", ".jpeg", ".webp" }
-            : new[] { ".png", ".jpg", ".jpeg" };
-        string? path = await Pickers.PickOpenFileAsync(handle, extensions);
+        string? path = await Pickers.PickOpenFileAsync(WindowHandle(), PictureExtensions());
         if (path == null)
             return null;
 
@@ -198,10 +210,6 @@ public sealed partial class ImagesPage : Page
             return null;
         }
 
-        (int Type, int Mode)? chosen = await AskTypeAndModeAsync(file, detected);
-        if (chosen == null)
-            return null;
-
         // The jobs entry is read before the picture is added, so that an entry that cannot be read adds nothing.
         JsonObject? before = JobsBase(out string? problem);
         if (before == null)
@@ -227,7 +235,7 @@ public sealed partial class ImagesPage : Page
         string name = Path.GetFileNameWithoutExtension(path);
         if (name.Length == 0)
             name = "Picture";
-        string json = ImageJson(name, picture, chosen.Value);
+        string json = ImageJson(name, picture, detected);
         uint id = 0;
         // The thumbnail is kept inside the edit: the session tells the pages as soon as the edit is done, and the list
         // they rebuild then already finds it.
@@ -248,8 +256,8 @@ public sealed partial class ImagesPage : Page
         }
 
         // The picture has its identifier now: its type and mode go to compute.json with the pictures of the project.
-        string type = TypeToken(chosen.Value.Type);
-        string mode = ModeToken(chosen.Value.Mode);
+        string type = TypeToken(detected.Type);
+        string mode = ModeToken(detected.Mode);
         JsonObject next = Pruned(before, Session.Items(Native.KindImage));
         SetAdjustments(next, id, type, mode);
         SessionResult stored = await StoreJobsAsync(next);
@@ -261,57 +269,18 @@ public sealed partial class ImagesPage : Page
             return null;
         }
         ShellWindow.Current?.Notify("\"" + name + "\" is in the project as " + TypeText(type) + ", "
-                                    + ModeText(mode) + ". Save the project to keep it.");
+                                    + ModeText(mode) + ". Save the project to keep it. Click its row to change them.");
         return id;
     }
 
-    // Shows the type and the mode the detection suggests and lets the person change them. Null when cancelled.
-    private async Task<(int Type, int Mode)?> AskTypeAndModeAsync(string file, (int Type, int Mode) detected)
-    {
-        var typeBox = new ComboBox { Header = "Picture type", MinWidth = 260 };
-        typeBox.Items.Add(new ComboBoxItem { Content = "Solid shapes", Tag = TypeSolidShapes });
-        typeBox.Items.Add(new ComboBoxItem { Content = "Photograph", Tag = TypePhotograph });
-        typeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
-        AutomationProperties.SetName(typeBox, "Picture type");
-
-        var modeBox = new ComboBox { Header = "Mode", MinWidth = 260 };
-        modeBox.Items.Add(new ComboBoxItem { Content = "Gray levels", Tag = ModeGray });
-        modeBox.Items.Add(new ComboBoxItem { Content = "Colour", Tag = ModeColor });
-        modeBox.SelectedIndex = detected.Mode == ModeGray ? 0 : 1;
-        AutomationProperties.SetName(modeBox, "Mode");
-
-        var body = new StackPanel { Spacing = 12 };
-        body.Children.Add(new TextBlock
-        {
-            Text = "Detected: " + TypeText(TypeToken(detected.Type)) + ", suggested mode: "
-                   + ModeText(ModeToken(detected.Mode)) + ". Accept them, or change the type or the mode.",
-            TextWrapping = TextWrapping.Wrap,
-        });
-        body.Children.Add(typeBox);
-        body.Children.Add(modeBox);
-
-        var dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "Add \"" + file + "\" to the project",
-            Content = body,
-            PrimaryButtonText = "Add to project",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
-            return null;
-        return ((int)((ComboBoxItem)typeBox.SelectedItem).Tag, (int)((ComboBoxItem)modeBox.SelectedItem).Tag);
-    }
-
     // The item of loomora_editor_add_image (core/include/loomora_project.h): name, color mode, shape and dimensions.
-    // The colour mode of the picture follows the type and the mode the person chose: black and white for solid
-    // shapes in gray, gray for a photograph in gray, color in colour. The shape comes from the dimensions.
-    private static string ImageJson(string name, DecodedPicture picture, (int Type, int Mode) chosen)
+    // The colour mode of the picture follows the type and the mode (see ColorModeOf). The shape comes from the
+    // dimensions.
+    private static string ImageJson(string name, DecodedPicture picture, (int Type, int Mode) chosen) =>
+        ImageJson(name, ColorModeOf(chosen), picture.Image.Width, picture.Image.Height);
+
+    private static string ImageJson(string name, string colorMode, int width, int height)
     {
-        int width = picture.Image.Width;
-        int height = picture.Image.Height;
-        string colorMode = chosen.Mode == ModeColor ? "color" : chosen.Type == TypeSolidShapes ? "bw" : "gray";
         string shape = width > height ? "landscape" : width < height ? "portrait" : "square";
         return new JsonObject
         {
@@ -322,6 +291,10 @@ public sealed partial class ImagesPage : Page
             ["height_px"] = height,
         }.ToJsonString();
     }
+
+    // Black and white for solid shapes in gray, gray for a photograph in gray, color in colour.
+    private static string ColorModeOf((int Type, int Mode) chosen) =>
+        chosen.Mode == ModeColor ? "color" : chosen.Type == TypeSolidShapes ? "bw" : "gray";
 
     private static unsafe int AddImage(nint editor, string json, byte[] source, byte[] target, byte[] thumbnail,
                                        out uint id)
@@ -436,16 +409,18 @@ public sealed partial class ImagesPage : Page
         return next;
     }
 
-    // Sets the adjustments (type and mode) of a picture in a copy of the jobs entry (its images section is created
-    // when it does not exist yet).
+    // Sets the type and the mode of a picture in a copy of the jobs entry (its images section is created when it does
+    // not exist yet). The other members of the picture's entry, brightness or contrast for example, are kept.
     private static void SetAdjustments(JsonObject jobs, uint picture, string type, string mode)
     {
         JsonObject images = jobs["images"] as JsonObject ?? new JsonObject();
         jobs["images"] = images;
-        images[PictureKey(picture)] = new JsonObject
-        {
-            ["adjustments"] = new JsonObject { ["type"] = type, ["mode"] = mode },
-        };
+        JsonObject entry = images[PictureKey(picture)] as JsonObject ?? new JsonObject();
+        images[PictureKey(picture)] = entry;
+        JsonObject adjustments = entry["adjustments"] as JsonObject ?? new JsonObject();
+        entry["adjustments"] = adjustments;
+        adjustments["type"] = type;
+        adjustments["mode"] = mode;
     }
 
     // The value of one adjustment of a picture in the jobs entry, or null when it is not saved.
@@ -532,7 +507,11 @@ public sealed partial class ImagesPage : Page
                      && widthElement.TryGetInt64(out long wide) ? wide : 0;
         long height = item.TryGetProperty("height_px", out JsonElement heightElement)
                       && heightElement.TryGetInt64(out long high) ? high : 0;
-        facts[value] = new ImageFacts(value, name.Length > 0 ? name : "Picture " + value, width, height);
+        string colorMode = item.TryGetProperty("color_mode", out JsonElement modeElement)
+                           && modeElement.ValueKind == JsonValueKind.String
+            ? modeElement.GetString() ?? string.Empty
+            : string.Empty;
+        facts[value] = new ImageFacts(value, name.Length > 0 ? name : "Picture " + value, width, height, colorMode);
     }
 
     // The two-call convention of the C API: the length needed, then the bytes. Null on an error.
@@ -551,5 +530,5 @@ public sealed partial class ImagesPage : Page
         }
     }
 
-    private sealed record ImageFacts(uint Id, string Name, long Width, long Height);
+    private sealed record ImageFacts(uint Id, string Name, long Width, long Height, string ColorMode = "");
 }
