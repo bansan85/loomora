@@ -17,11 +17,16 @@
 #include <vector>
 
 #include "path/canvas.hpp"
+#include "path/fixed_math.hpp"
 #include "path/greedy.hpp"
 
 namespace {
 
+using loomora::path::exp_neg_q32;
+using loomora::path::layer_coefficient_q32;
 using loomora::path::layer_transparency;
+using loomora::path::layer_transparency_q32;
+using loomora::path::luma_layers_q8;
 using loomora::path::max_layers_q8;
 using loomora::path::AdmissibilityInput;
 using loomora::path::AdmissibilityTable;
@@ -235,8 +240,8 @@ bool too_close(const std::vector<NailGeometry> &nails, const NailGeometry &candi
 }
 
 // A random small instance: a canvas of 30 to 50 pixels a side (200 um pixels), a rectangle or an octagon outline,
-// at most one exclusion, three to six nails, a random target layer count, transparency, start nail, line limit,
-// string budget (sometimes none) and error threshold.
+// at most one exclusion, three to six nails, a random target (layer counts of random lumas), transparency, start nail,
+// line limit, string budget (sometimes none) and error threshold.
 struct Instance {
     AdmissibilityInput layout;
     std::int64_t width;
@@ -277,9 +282,13 @@ Instance random_instance(std::mt19937 &rng) {
     }
     s.layout.string_diameter = draw(rng, 300, 600);
     s.layout.min_step = draw(rng, 400, 1500);
-    s.target.resize(static_cast<std::size_t>(s.width * s.height));
-    for (std::size_t p = 0; p < s.target.size(); ++p) s.target[p] = draw(rng, 0, 3 * kLayer);
     s.transparency = layer_transparency(static_cast<double>(draw(rng, 8192, kOne)) / static_cast<double>(kOne));
+    // The target of a pixel is the layer count of a random luma (luma_layers_q8), so it can reach the saturation.
+    const std::vector<std::int64_t> layers = luma_layers_q8(s.transparency, false);
+    s.target.resize(static_cast<std::size_t>(s.width * s.height));
+    for (std::size_t p = 0; p < s.target.size(); ++p) {
+        s.target[p] = layers[static_cast<std::size_t>(draw(rng, 0, 255))];
+    }
     s.start = static_cast<std::size_t>(draw(rng, 0, count - 1));
     s.max_lines = static_cast<std::size_t>(draw(rng, 1, 60));
     s.max_length = draw(rng, 0, 1) == 0 ? kNoBudget : draw(rng, 2000, 30000);
@@ -307,6 +316,9 @@ struct Setup {
     std::vector<V2> centre;
     std::vector<Transition> transitions;
     std::int64_t e;
+    std::uint64_t coefficient;  // c = -ln(1 - a) in Q32 (layer_coefficient_q32)
+    std::int64_t most;          // saturation of a layer count, Q8 (max_layers_q8)
+    std::uint64_t threshold;    // the error threshold in Q32 percent
 };
 
 std::size_t tindex(std::size_t n, std::size_t i, int ri, std::size_t j, int rj) {
@@ -356,6 +368,10 @@ Setup prepare(const Instance &s, const AdmissibilityTable &table) {
     Setup st;
     st.nails = s.layout.nails.size();
     st.e = s.layout.string_diameter;
+    st.coefficient = layer_coefficient_q32(layer_transparency_q32(s.transparency));
+    st.most = max_layers_q8(s.transparency);
+    // Rounded half up, as percent_to_q32 of greedy.cpp does (the thresholds here are positive and small).
+    st.threshold = static_cast<std::uint64_t>(s.threshold * 4294967296.0 + 0.5);
     st.mask.assign(static_cast<std::size_t>(s.width * s.height), 0);
     for (std::int64_t iy = 0; iy < s.height; ++iy) {
         for (std::int64_t ix = 0; ix < s.width; ++ix) {
@@ -388,21 +404,37 @@ Setup prepare(const Instance &s, const AdmissibilityTable &table) {
     return st;
 }
 
-// The transmittance error (greedy.hpp): 100 sum |T_target - T_achieved| / sum T_target over the mask, with
-// T = (1 - a)^layers, the layers placed being the target minus the residual, clamped to [0, the count of T = 1/255].
-double error_of(const Instance &s, const std::vector<std::int64_t> &residual, const std::vector<char> &mask) {
-    const double keep = 1.0 - s.transparency;
-    const std::int64_t most = max_layers_q8(s.transparency);
-    double diff = 0.0;
-    double sum = 0.0;
+// ---- the transmittance error in Q32 (greedy.hpp), in the integers of the layer model (no pow, no double) ----
+
+// T = exp(-c k / 256) in Q32 for k units (Q8). The argument is rounded half up, as Search::transmittance does in
+// greedy.cpp.
+std::uint64_t transmittance_q32(std::uint64_t c, std::int64_t units) {
+    return exp_neg_q32((c * static_cast<std::uint64_t>(units) + 128) / 256);
+}
+
+// |T_target - T_reached| of one pixel in Q32. The target and the placed count (the target minus the residual) are
+// clamped to [0, most], as Search::gap does in greedy.cpp.
+std::uint64_t gap_q32(const Setup &st, std::int64_t target, std::int64_t residual) {
+    const std::int64_t goal = std::min(st.most, std::max<std::int64_t>(0, target));
+    const std::int64_t placed = std::min(st.most, std::max<std::int64_t>(0, goal - residual));
+    const std::uint64_t t_goal = transmittance_q32(st.coefficient, goal);
+    const std::uint64_t t_placed = transmittance_q32(st.coefficient, placed);
+    return t_goal > t_placed ? t_goal - t_placed : t_placed - t_goal;
+}
+
+// 100 times the mean over the mask of the gaps, in Q32 percent, rounded half up to the nearest unit: the value of
+// percent_q32 in greedy.cpp (in an anonymous namespace, so the same rounding is written here). Zero with no masked
+// pixel.
+std::uint64_t error_q32(const Setup &st, const Instance &s, const std::vector<std::int64_t> &residual) {
+    std::uint64_t sum = 0;
+    std::uint64_t count = 0;
     for (std::size_t p = 0; p < residual.size(); ++p) {
-        if (!mask[p]) continue;
-        const double target = std::pow(keep, static_cast<double>(s.target[p]) / static_cast<double>(kLayer));
-        const std::int64_t placed = std::min(most, std::max<std::int64_t>(0, s.target[p] - residual[p]));
-        diff += std::fabs(target - std::pow(keep, static_cast<double>(placed) / static_cast<double>(kLayer)));
-        sum += target;
+        if (!st.mask[p]) continue;
+        sum += gap_q32(st, s.target[p], residual[p]);
+        ++count;
     }
-    return sum > 0.0 ? 100.0 * diff / sum : 0.0;
+    if (count == 0) return 0;
+    return (200 * sum + count) / (2 * count);  // floor(100 sum / count + 1/2)
 }
 
 // The gain of a segment, one layer on every masked pixel it covers: sum of kLayer (2 r - kLayer), that is the decrease
@@ -460,7 +492,7 @@ Reference full_scan(const Setup &st, const Instance &s) {
             ref.stop = kStopLineLimit;
             return ref;
         }
-        if (masked && error_of(s, residual, st.mask) < s.threshold) {
+        if (masked && error_q32(st, s, residual) < st.threshold) {
             ref.stop = kStopErrorThreshold;
             return ref;
         }
