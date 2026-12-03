@@ -101,7 +101,19 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`.
 |---------|----|------|-----------------|
 | ListView `ImageList` | `images.image-list` | List | Images of the project |
 | Button "Import image" | `images.import-image-button` | Button | Import image |
+| Button `EditImageButton` | `images.edit-image-button` | Button | Edit image (opens the edit dialog of the selected image, as a click on its row does; disabled with the reason as help text) |
 | Button `RemoveImageButton` | `images.remove-image-button` | Button | Remove image |
+
+The edit dialog (`ImagesPage.Edit.cs`, a ContentDialog opened by a click on a row or by Edit image):
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| TextBlock (the picture) | `images.edit-image-text` | Text | Image (the name of the picture, or the file name of the replacement once one is chosen) |
+| Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
+| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type |
+| ComboBox (mode) | `images.edit-mode-combo` | ComboBox | Mode |
+| Button (primary) "Save" | `images.edit-save-button` | Button | Save |
+| Button (close) "Cancel" | `images.edit-cancel-button` | Button | Cancel |
 
 ## Image editor (`imgedit.`)
 
