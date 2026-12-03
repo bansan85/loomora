@@ -49,6 +49,10 @@ public sealed partial class JobStage : UserControl
     // The number of the last preview asked for: a result that arrives after a newer one is dropped.
     private int _previewVersion;
 
+    // The high-resolution view of the Compute path (Stage_Tapped): shown or not, and the number of the last one made for it.
+    private bool _detailOn;
+    private int _detailVersion;
+
     // True while the controls are set from an edit, so that their events do not change it (also while XAML loads).
     private bool _loading = true;
 
@@ -147,6 +151,15 @@ public sealed partial class JobStage : UserControl
         ZoomSlider.Maximum = 200;
         ZoomSlider.Minimum = 50;
         ApplyDrawingStyle();
+        SetSupportColour(null);
+    }
+
+    // Fills the support with its colour: the frame's background, "#rrggbb"; white when the text is not one (the core's default).
+    // The fill is drawn behind the picture, on the Composition tab and the Compute path (LayoutMode).
+    public void SetSupportColour(string? hex)
+    {
+        Windows.UI.Color colour = ColourOf(hex) ?? Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
+        SupportFill.Fill = new SolidColorBrush(colour);
     }
 
     // The lines and colours of the drawings, from DrawingStyle, the same on every page. The support keeps the accent colour of
@@ -716,6 +729,15 @@ public sealed partial class JobStage : UserControl
         TargetImage.Height = height * view;
         Canvas.SetLeft(TargetImage, cx + left * view);
         Canvas.SetTop(TargetImage, cy + top * view);
+        // The high-resolution view (Compute path) replaces the picture once it is made: it is placed in the frame, as the
+        // composition picture is.
+        bool detailShown = _layoutMode && _detailOn && DetailImage.Source != null;
+        Picture.Visibility = detailShown ? Visibility.Collapsed : Visibility.Visible;
+        DetailImage.Visibility = detailShown ? Visibility.Visible : Visibility.Collapsed;
+        DetailImage.Width = width * view;
+        DetailImage.Height = height * view;
+        Canvas.SetLeft(DetailImage, cx + left * view);
+        Canvas.SetTop(DetailImage, cy + top * view);
         // The outline of the picture (LayoutMode): its handles scale it, and it is hidden while its size is not known.
         if (OutlineBounds() is { } outline)
         {
@@ -801,6 +823,7 @@ public sealed partial class JobStage : UserControl
         RulerLeft.Visibility = visibility;
         RulerTicksPath.Visibility = visibility;
         RulerLabels.Visibility = visibility;
+        SupportFill.Visibility = visibility;
         SupportPath.Visibility = visibility;
         ZonePath.Visibility = visibility;
         NailsPath.Visibility = visibility;
@@ -817,6 +840,7 @@ public sealed partial class JobStage : UserControl
         StageCaption.MaxWidth = Math.Max(0, Canvas.GetLeft(ViewTools) - StageCaption.Margin.Left - 8);
         Canvas.SetLeft(ReadoutText, MmRulers.LeftPx + 8);
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
+        SupportFill.Data = OutlineGeometry(_outline);
         SupportPath.Data = OutlineGeometry(_outline);
         ZonePath.Data = OutlineGeometry(_zone);
         NailsPath.Data = NailsGeometry();
@@ -1322,6 +1346,63 @@ public sealed partial class JobStage : UserControl
     private void Stage_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         Render();
+    }
+
+    // A click on the stage of the Compute path (where the path is drawn) shows or hides the high-resolution view. Nothing happens
+    // without a path, so the Composition tab is not affected.
+    private void Stage_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        if (!_layoutMode || _path == null)
+            return;
+        _detailOn = !_detailOn;
+        if (_detailOn)
+            RefreshDetail();
+        else
+            DetailImage.Source = null;
+        Render();
+    }
+
+    // Makes the high-resolution view: the picture of the computation (the composition target of the picture, as the job reads it)
+    // at the canvas of the job, scaled down to it when the picture has more pixels; a larger canvas adds no detail to the picture,
+    // so the picture is never scaled up. A newer call, or a hidden view, drops the result.
+    private async void RefreshDetail()
+    {
+        if (!_detailOn || _path == null || _picture == null || StoredOf == null)
+            return;
+        RgbaImage picture = _picture.Image;
+        int version = ++_detailVersion;
+        (uint width, uint height) = DetailCanvas();
+        uint longest = Math.Max(width, height);
+        // Without a canvas (no size known) the picture keeps its size, up to the largest side the thumbnail takes.
+        int side = longest == 0 ? 4096 : (int)Math.Clamp(longest, 1u, 4096u);
+        try
+        {
+            RgbaImage? target = await CompositionTargetAsync(picture, _edit);
+            if (target == null || version != _detailVersion || !_detailOn)
+                return;
+            byte[] png = await Pictures.MakeThumbnailPngAsync(target, side);
+            if (version != _detailVersion || !_detailOn)
+                return;
+            AutomationProperties.SetAutomationId(DetailImage, ViewIdPrefix + ".detail-image");
+            AutomationProperties.SetName(DetailImage, "High-resolution view, " + width + " x " + height + " px");
+            DetailImage.Source = await ToBitmapAsync(png);
+            Render();
+        }
+        catch (PictureException e)
+        {
+            ShowMessage(e.Message);
+        }
+    }
+
+    // The canvas of the picture of the Compute path, in pixels: the job's canvas when the job has one (the progress reports it),
+    // else the canvas the core makes of the frame's size and the string diameter at the resolution (ImageEditPipeline.PathCanvas).
+    private (uint Width, uint Height) DetailCanvas()
+    {
+        if (_path == null)
+            return (0, 0);
+        if (_path.Canvas is { } canvas && canvas.Width > 0 && canvas.Height > 0)
+            return canvas;
+        return ImageEditPipeline.PathCanvas(_supportMm.Width, _supportMm.Height, _path.DiameterMm, _path.Level);
     }
 
     private void RotateLeft_Click(object sender, RoutedEventArgs e)
