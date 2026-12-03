@@ -228,6 +228,33 @@ TEST_CASE("path canvas: a tiny layer transparency gives a finite, saturated laye
     REQUIRE(lp::layers_q16(1.0 / 255.0, 1e-30) == lp::layers_q16(1.0 / 255.0, 1e-31));
 }
 
+TEST_CASE("path canvas: a layer transparency is clamped to 0.999 for the layer counts", "[path]") {
+    REQUIRE(lp::layer_transparency(0.5) == 0.5);
+    REQUIRE(lp::layer_transparency(0.999) == 0.999);
+    REQUIRE(lp::layer_transparency(1.0) == 0.999);
+}
+
+TEST_CASE("path canvas: the layer count in Q8 is the Q16 count rounded half up (256 units = 1 layer)", "[path]") {
+    // One layer at a = 0.5 covers T = 1/2 (256 units); two layers cover T = 1/4 (512 units).
+    REQUIRE(lp::layers_q8(0.5, 0.5) == 256);
+    REQUIRE(lp::layers_q8(0.25, 0.5) == 512);
+    REQUIRE(lp::layers_q8(1.0, 0.5) == 0);
+    // log2(1/0.3) = 1.737 layers, 444.6 units, rounded to 445.
+    REQUIRE(lp::layers_q8(0.3, 0.5) == 445);
+}
+
+TEST_CASE("path canvas: the Q8 layer count is saturated at the count of the transmittance 1/255", "[path]") {
+    const double a = 0.5;
+    const std::int64_t most = lp::max_layers_q8(a);
+    REQUIRE(most == lp::layers_q8(1.0 / 255.0, a));
+    // A zero transmittance has an infinite count: it saturates, and so does any count above the lightest target.
+    REQUIRE(lp::layers_q8(0.0, a) == most);
+    for (std::uint32_t l = 0; l <= 255; ++l)
+        REQUIRE(lp::layers_q8(lp::transmittance_of(static_cast<std::uint8_t>(l), false), a) <= most);
+    // A tiny transparency keeps a finite count: the Q16 count saturates at 2^50, that is 2^42 units in Q8.
+    REQUIRE(lp::max_layers_q8(1e-30) == (std::int64_t(1) << 42));
+}
+
 TEST_CASE("path canvas: manual inversion and brightness are applied once, before the transmittance", "[path]") {
     // A black target with brightness +100 becomes white, then the manual inversion makes it black again.
     SECTION("brightness and inversion give black: T = 1/255, the most layers") {

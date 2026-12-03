@@ -236,10 +236,9 @@ void check_case(const Value &value) {
     REQUIRE(initial > 0);
     REQUIRE(target_sum == whole_of(exp, "target_sum_q16"));
 
-    // Request: transparency (Q16), start nail (layout index), string budget (micrometres),
-    // threshold, lines.
-    const std::int64_t alpha = round_half(req.number("transparency") * 65536.0);
-    REQUIRE(alpha == whole_of(exp, "alpha_q16"));
+    // Request: transparency (a of one layer, double), start nail (layout index), string budget (micrometres),
+    // threshold, lines. The expected values of this file are the Q16 darkness model and must be regenerated.
+    const double alpha = req.number("transparency");
     std::int64_t cap = round_half(req.number("max_length_m") * 1e6);
     if (!json::is_null(spool.get("available_length_mm")))
         cap = std::min(cap, um(spool.number("available_length_mm")));
