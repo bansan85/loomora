@@ -1,8 +1,8 @@
 // Path computation, canvas (spec 006): see canvas.hpp.
 #include "path/canvas.hpp"
+#include "path/fixed_math.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -17,12 +17,14 @@ namespace {
 const std::int64_t kQ16One = 65536;
 const std::int64_t kQ16Half = 32768;
 
-// The layer model (canvas.hpp): the transparency of a layer is clamped to 0.999, the transmittance to [1/255, 1], and a
+// The layer model (canvas.hpp): the transparency of a layer lies in [0.001, 0.999], also in Q32 (round(a 2^32)), and a
 // solid shape's clean white starts at 250.
+const double kMinLayerTransparency = 0.001;
 const double kMaxLayerTransparency = 0.999;
-const double kMinTransmittance = 1.0 / 255.0;
-const std::uint8_t kSolidWhite = 250;
-const std::int64_t kMaxLayersQ16 = static_cast<std::int64_t>(1) << 50;
+const std::uint64_t kMinLayerQ32 = 4294967;     // round(0.001 2^32)
+const std::uint64_t kMaxLayerQ32 = 4290672329u; // round(0.999 2^32)
+const std::uint64_t kOneQ32 = static_cast<std::uint64_t>(1) << 32;
+const std::uint32_t kSolidWhite = 250;
 
 // Ceiling of a / b for b > 0; zero for a <= 0.
 std::int64_t ceil_div(std::int64_t a, std::int64_t b) {
@@ -117,6 +119,20 @@ std::vector<AxisWeights> axis_weights(std::uint32_t src, std::uint32_t dst) {
     return out;
 }
 
+// The Q8 layer count of the adjusted luma L (clamped to [1, 255]) for the coefficient c in Q32 (ADR 0039):
+// k = round(256 ln(255 / L) / c). With N = -ln(L / 255) in Q32, k = round(256 N / c), and both values are on the Q32
+// scale, so k = (256 N + c / 2) / c in integers. L / 255 is rounded to Q32 first: the argument moves by at most half a
+// unit, a log error of 127.5 / L Q32 units (test_canvas.cpp states the tolerance). Bounds: N <= ln 255 < 5.55, so
+// 256 N < 2^43; c >= 2^22 (the floor of layer_coefficient_q32), so the division is defined. The largest count is at
+// a = 0.001 (L = 1): 256 ln 255 / c, about 1.418e6 units, the bound of the greedy sums (greedy.cpp).
+std::int64_t layers_of_luma(std::uint32_t luma, std::uint64_t c_q32) {
+    const std::uint64_t l = std::max<std::uint32_t>(1, std::min<std::uint32_t>(255, luma));
+    const std::uint64_t x = (2 * l * kOneQ32 + 255) / 510; // round(L 2^32 / 255), halves up
+    const std::int64_t neg = -ln_q32(x);
+    const std::uint64_t n = neg > 0 ? static_cast<std::uint64_t>(neg) : 0;
+    return static_cast<std::int64_t>((256 * n + c_q32 / 2) / c_q32);
+}
+
 } // namespace
 
 CanvasSize canvas_size(std::int64_t width_um, std::int64_t height_um, std::int64_t string_diameter_um,
@@ -205,38 +221,44 @@ void background_rgb_of(const std::string &background, std::uint8_t rgb[3]) {
         rgb[c] = static_cast<std::uint8_t>(digits[2 * c] * 16 + digits[2 * c + 1]);
 }
 
-double transmittance_of(std::uint8_t luma, bool solid) {
-    // A clean white of a solid shape is the paper itself: fully transparent.
-    if (solid && luma >= kSolidWhite)
-        return 1.0;
-    return std::max(kMinTransmittance, static_cast<double>(luma) / 255.0);
-}
-
-std::int64_t layers_q16(double transmittance, double transparency) {
-    // T = 1 needs no layer; this also keeps the logarithm of 1 out of the division.
-    if (transmittance >= 1.0)
-        return 0;
-    const double a = layer_transparency(transparency);
-    const double layers = std::log(transmittance) / std::log1p(-a);
-    const double scaled = layers * static_cast<double>(kQ16One) + 0.5;
-    // The comparison is false for NaN as well, so a degenerate input saturates before the conversion.
-    if (!(scaled < static_cast<double>(kMaxLayersQ16)))
-        return kMaxLayersQ16;
-    return static_cast<std::int64_t>(std::floor(scaled));
-}
-
 double layer_transparency(double transparency) {
-    return std::min(transparency, kMaxLayerTransparency);
+    // Read as 0.001 below it. The test is written so that a NaN is read as 0.001 too.
+    if (!(transparency > kMinLayerTransparency))
+        return kMinLayerTransparency;
+    return transparency < kMaxLayerTransparency ? transparency : kMaxLayerTransparency;
+}
+
+std::uint64_t layer_transparency_q32(double transparency) {
+    // The argument is in [0.001, 0.999]: the product is below 2^32, and the conversion rounds half up.
+    const double a = layer_transparency(transparency);
+    return static_cast<std::uint64_t>(a * 4294967296.0 + 0.5);
+}
+
+std::uint64_t layer_coefficient_q32(std::uint64_t transparency_q32) {
+    // c = -ln(1 - a) = -ln_q32(2^32 - a). The argument is kept in [0.001, 0.999] in Q32, so c is positive and at least
+    // 2^22 units, and the division of layers_of_luma is defined.
+    std::uint64_t a = transparency_q32;
+    if (a < kMinLayerQ32)
+        a = kMinLayerQ32;
+    if (a > kMaxLayerQ32)
+        a = kMaxLayerQ32;
+    return static_cast<std::uint64_t>(-ln_q32(kOneQ32 - a));
+}
+
+std::vector<std::int64_t> luma_layers_q8(double transparency, bool solid) {
+    const std::uint64_t c = layer_coefficient_q32(layer_transparency_q32(transparency));
+    std::vector<std::int64_t> layers(256, 0);
+    for (std::uint32_t luma = 0; luma < 256; ++luma) {
+        // A clean white of a solid shape is the paper itself: T = 1, no layer.
+        const bool clean = solid && luma >= kSolidWhite;
+        layers[luma] = clean ? 0 : layers_of_luma(luma, c);
+    }
+    return layers;
 }
 
 std::int64_t max_layers_q8(double transparency) {
-    // Q16 to Q8 rounded half up: (q16 + 128) / 256, the count is not negative.
-    return (layers_q16(kMinTransmittance, transparency) + 128) / 256;
-}
-
-std::int64_t layers_q8(double transmittance, double transparency) {
-    const std::int64_t layers = (layers_q16(transmittance, transparency) + 128) / 256;
-    return std::min(layers, max_layers_q8(transparency));
+    // The count of black: luma 1 (0 is read as 1), T = 1/255.
+    return layers_of_luma(1, layer_coefficient_q32(layer_transparency_q32(transparency)));
 }
 
 std::int32_t contrast_q16(std::int32_t darkness, std::int32_t contrast) {

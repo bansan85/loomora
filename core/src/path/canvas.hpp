@@ -1,6 +1,6 @@
 // Path computation, canvas (spec 006): the canvas size per resolution level, the RGBA8 to luma conversion,
-// the box resampling, the support colour, the transmittance of a target and the string layers each pixel needs
-// (the layer model), the contrast helper, the Q16 fixed point and the region mask of the frame (research D2, D9).
+// the box resampling, the support colour, the string layers each pixel needs (the layer model of ADR 0039, in
+// integers), the contrast helper and the region mask of the frame (research D2, D9).
 // The declarations used by the path tests are here; the definitions come with the implementation (T037).
 #ifndef LOOMORA_PATH_CANVAS_HPP
 #define LOOMORA_PATH_CANVAS_HPP
@@ -56,29 +56,28 @@ std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b);
 // §4.2).
 void background_rgb_of(const std::string &background, std::uint8_t rgb[3]);
 
-// Transmittance T of an 8-bit adjusted luma L (the layer model): the share of the paper (the support colour) that must
-// stay visible through the string. A photograph: T = L / 255. A solid shape (`solid`): a clean white is fully
-// transparent, so T = 1 from L = 250, else L / 255. T is clamped to [1/255, 1], so that black is not infinitely opaque.
-double transmittance_of(std::uint8_t luma, bool solid);
-
-// Number of string layers a pixel needs, k = ln(T) / ln(1 - a), in Q16 (1.0 = 65536, rounded half up), for a target
-// transmittance T in (0, 1] and the transparency a of one layer in (0, 1]. T = 1 gives 0, and k grows as T falls. a is
-// clamped to 0.999 first: at a = 1 a layer holds nothing and ln(1 - a) is undefined. ln(1 - a) is computed as
-// log1p(-a), so a small a keeps its precision. A count above 2^50 (Q16) is saturated, so the conversion is defined.
-std::int64_t layers_q16(double transmittance, double transparency);
-
-// Transparency of one layer as the layer counts use it: a clamped to 0.999 (see layers_q16). The job passes this value
-// to the greedy, which needs a <= 0.999 for its transmittance error.
+// Transparency a of one string layer as the layer model uses it (ADR 0039): clamped to [0.001, 0.999]. A value below
+// 0.001 is read as 0.001 (the floor of the request, jobs.cpp), and 1 as 0.999 (ln(1 - 1) is undefined).
 double layer_transparency(double transparency);
 
-// Largest layer count of the layer model at the transparency a, in Q8 (1 layer = 256 units): the count of the lightest
-// transmittance, 1/255, rounded half up. Every count is saturated at it, so the int64 sums of the greedy stay bounded
-// (greedy.hpp). At a = 0.01 it is 551 layers, about 141,000 units.
-std::int64_t max_layers_q8(double transparency);
+// The transparency a in Q32 (1.0 = 2^32): round(a 2^32) for a = layer_transparency(transparency). This is the one
+// conversion of the layer model from double.
+std::uint64_t layer_transparency_q32(double transparency);
 
-// Number of string layers a pixel needs in Q8 (1 layer = 256 units): layers_q16 rounded half up to Q8, and saturated at
-// max_layers_q8 of the same transparency, so no target exceeds it.
-std::int64_t layers_q8(double transmittance, double transparency);
+// The coefficient c = -ln(1 - a) of the layer model in Q32, from a in Q32 (clamped to the range of layer_transparency).
+// The transmittance of k units (Q8) is exp(-c k / 256). c is positive; its error is the one of ln_q32 (fixed_math.hpp).
+std::uint64_t layer_coefficient_q32(std::uint64_t transparency_q32);
+
+// Number of string layers each adjusted luma needs, for the transparency a: entry L (0 to 255) is the count in Q8
+// (1 layer = 256 units), k = round(256 ln(255 / L') / c) with L' = L clamped to [1, 255], so T = L' / 255 and T >= 1/255.
+// A solid shape (`solid`) has T = 1, that is 0 layers, from L = 250. The counts are at most max_layers_q8(a). Built once
+// per target (256 integer logarithms).
+std::vector<std::int64_t> luma_layers_q8(double transparency, bool solid);
+
+// Largest layer count of the layer model at the transparency a, in Q8: the count of black, T = 1/255. Every count is at
+// most it, so the sums of the greedy stay bounded (greedy.cpp). At a = 0.01 it is 551 layers, about 141,000 units; at
+// a = 0.001 it is 5538 layers, about 1.418e6 units.
+std::int64_t max_layers_q8(double transparency);
 
 // Contrast of a Q16 darkness with the page value p (-100 to 100, research D2): d' = clamp(0.5 + c (d - 0.5), 0,
 // 1) with the multiplier c = 1 + p / 100, the result in Q16. The layer residual does not use it: the role of the page

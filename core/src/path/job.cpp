@@ -167,7 +167,7 @@ Polygon polygon_um(const format::model::Shape &shape) {
 // The target after the adjustments of compute.json (image_ops, research D2), cut to the window of the frame's
 // proportions (frame_window, so that the picture is not stretched), as luma with the rows turned upside down,
 // box-resampled to nx by ny pixels, then converted to the Q8 number of string layers each pixel needs at the
-// transparency of one layer (canvas.hpp: transmittance_of, layers_q8). The page contrast is not part of it.
+// transparency of one layer (canvas.hpp: luma_layers_q8). The page contrast is not part of it.
 std::vector<std::int64_t> layers_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
                                            const PictureWindow &win, const Adjustments &adj, std::uint32_t nx,
                                            std::uint32_t ny, double transparency) {
@@ -190,9 +190,11 @@ std::vector<std::int64_t> layers_of_target(const std::uint8_t *rgba, std::uint32
         }
     }
     const std::vector<std::uint8_t> small = box_resample(luma, win.w, win.h, nx, ny);
+    // One count per adjusted luma (256 integer logarithms), then a lookup for each pixel.
+    const std::vector<std::int64_t> table = luma_layers_q8(transparency, adj.solid);
     std::vector<std::int64_t> layers(small.size());
     for (std::size_t i = 0; i < small.size(); ++i)
-        layers[i] = layers_q8(transmittance_of(small[i], adj.solid), transparency);
+        layers[i] = table[small[i]];
     return layers;
 }
 
@@ -326,7 +328,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const double diameter_mm = spool->spool.diameter_mm;
         const std::int64_t e_um = mm_to_um(diameter_mm);
         // The transparency of one layer: the same value for the layer counts of the target and for the greedy's
-        // transmittance error (layer_transparency, clamped to 0.999).
+        // transmittance error (clamped to [0.001, 0.999] by the layer model, canvas.hpp).
         const double transparency = rq.has_transparency ? rq.transparency : spool->spool.opacity;
         double max_length_mm = rq.max_length_m * 1000.0;
         if (spool->spool.has_available_length && spool->spool.available_length_mm < max_length_mm)
@@ -390,7 +392,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
 
         s.input.nails = nails;
         s.input.string_diameter = e_um;
-        s.input.transparency = layer_transparency(transparency);
+        s.input.transparency = transparency;
         s.input.admissibility = s.table.get();
         s.input.start_nail = start;
         s.input.max_length = max_length_um;
