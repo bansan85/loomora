@@ -14,9 +14,6 @@ namespace path {
 
 namespace {
 
-const std::int64_t kQ16One = 65536;
-const std::int64_t kQ16Half = 32768;
-
 // The layer model (canvas.hpp): the transparency of a layer lies in [0.001, 0.999], also in Q32 (round(a 2^32)), and a
 // solid shape's clean white starts at 250.
 const double kMinLayerTransparency = 0.001;
@@ -37,13 +34,6 @@ std::int64_t floor_div(std::int64_t a, std::int64_t b) {
     if (a % b != 0 && a < 0)
         --q;
     return q;
-}
-
-// a / b rounded to the nearest integer, halves away from zero, for b > 0.
-std::int64_t round_div(std::int64_t a, std::int64_t b) {
-    if (a >= 0)
-        return (a + b / 2) / b;
-    return -((-a + b / 2) / b);
 }
 
 // Clamps a count to the uint32 range (a canvas larger than that is refused by the memory check of the job).
@@ -259,18 +249,6 @@ std::vector<std::int64_t> luma_layers_q8(double transparency, bool solid) {
 std::int64_t max_layers_q8(double transparency) {
     // The count of black: luma 1 (0 is read as 1), T = 1/255.
     return layers_of_luma(1, layer_coefficient_q32(layer_transparency_q32(transparency)));
-}
-
-std::int32_t contrast_q16(std::int32_t darkness, std::int32_t contrast) {
-    // d' = 0.5 + c (d - 0.5) with c = 1 + p / 100, computed as (100 + p)(d - 0.5) / 100 in integers.
-    const std::int64_t d = static_cast<std::int64_t>(darkness) - kQ16Half;
-    const std::int64_t scaled = (100 + static_cast<std::int64_t>(contrast)) * d;
-    std::int64_t value = kQ16Half + round_div(scaled, 100);
-    if (value < 0)
-        value = 0;
-    if (value > kQ16One)
-        value = kQ16One;
-    return static_cast<std::int32_t>(value);
 }
 
 Region allowed_region(const Polygon &outline, const Region &exclusions) {

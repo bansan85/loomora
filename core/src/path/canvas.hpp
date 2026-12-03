@@ -1,6 +1,6 @@
 // Path computation, canvas (spec 006): the canvas size per resolution level, the RGBA8 to luma conversion,
 // the box resampling, the support colour, the string layers each pixel needs (the layer model of ADR 0039, in
-// integers), the contrast helper and the region mask of the frame (research D2, D9).
+// integers) and the region mask of the frame (research D2, D9).
 // The declarations used by the path tests are here; the definitions come with the implementation (T037).
 #ifndef LOOMORA_PATH_CANVAS_HPP
 #define LOOMORA_PATH_CANVAS_HPP
@@ -78,11 +78,6 @@ std::vector<std::int64_t> luma_layers_q8(double transparency, bool solid);
 // most it, so the sums of the greedy stay bounded (greedy.cpp). At a = 0.01 it is 551 layers, about 141,000 units; at
 // a = 0.001 it is 5538 layers, about 1.418e6 units.
 std::int64_t max_layers_q8(double transparency);
-
-// Contrast of a Q16 darkness with the page value p (-100 to 100, research D2): d' = clamp(0.5 + c (d - 0.5), 0,
-// 1) with the multiplier c = 1 + p / 100, the result in Q16. The layer residual does not use it: the role of the page
-// contrast in the Compute path is an open decision of the owner.
-std::int32_t contrast_q16(std::int32_t darkness, std::int32_t contrast);
 
 // A closed polygon in integer micrometres (the first point is not repeated), and a region as the polygon library
 // returns it: outer contours and holes, filled with the nonzero rule (research D2, D17).
