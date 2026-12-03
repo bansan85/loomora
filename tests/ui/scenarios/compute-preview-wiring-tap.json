@@ -6,7 +6,8 @@
     "the corner of the stage is outside the picture at the base view: the picture is the size of the support at the centre of the stage, and the stage is larger than the support.",
     "the high-resolution view is compute.detail-image (id to add to tests/ui/automation-ids.md, shared with compute-preview-zoom-resolution.json); its automation name reads High-resolution view, W x H px.",
     "the runner has no tap step with an offset yet: the corner tap uses an \"at\" field (fractions of the element's width and height) that the tap step of compute-preview-zoom-resolution.json must support, in the contract (ui-test-mode) and UiTest/ScenarioRunner.cs; not done.",
-    "the corner tap is checked after the view is shown (expect present) and after it is hidden (expect absent): a toggle by the corner tap would change the expected state."
+    "the corner tap is checked after the view is shown (expect present) and after it is hidden (expect absent): a toggle by the corner tap would change the expected state.",
+    "the picture is not drawn in the normal view (compute-preview-result-view.json), but its area is still the tap target: the taps of this file are the same with the picture hidden, as the area is the one of the picture (JobStage.PictureStageBounds)."
   ],
   "files": [
     "path-reference.loomora"
