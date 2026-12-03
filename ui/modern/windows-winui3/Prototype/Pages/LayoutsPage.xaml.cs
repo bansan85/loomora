@@ -102,6 +102,12 @@ public sealed partial class LayoutsPage : Page
         NameBox.TextChanged += NameBox_TextChanged;
         LayoutPreview.ShapeResizeStarted += Preview_ShapeResizeStarted;
         LayoutPreview.ShapeResized += Preview_ShapeResized;
+        // A drag of the layout is checked by the containment check of the composition (CheckPosition) and refused with its reason. The
+        // offset of the layout is not stored: a nail layout has no record for it (its zone has no position), so the stage's
+        // LayoutOffsetCommitted is not subscribed. The stage holds the offset while the editor is open; it is reset when a layout or
+        // a support is opened.
+        LayoutPreview.FitCheck = CheckPosition;
+        LayoutPreview.MoveRefused += Preview_MoveRefused;
 
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
@@ -302,6 +308,7 @@ public sealed partial class LayoutsPage : Page
         NailTable.ItemsSource = null;
         NoNailsText.Visibility = Visibility.Collapsed;
         LayoutPreview.ResetView();
+        LayoutPreview.LayoutOffsetMm = (0, 0);
         RedrawPreview();
         ShowEditor();
         ApplyState();
@@ -333,6 +340,8 @@ public sealed partial class LayoutsPage : Page
     // are shown first, then the nails are attached.
     private async Task LoadAsync(LayoutInfo layout, int token)
     {
+        // The editor is opened in the background: the position check of a move needs it, and CheckPosition refuses until it is open.
+        _ = Session.EnsureEditorAsync();
         Task<NailSet?> opening = _store.OpenNailsAsync(layout.Id);
         LayoutParams shown = await _store.ParamsOfAsync(layout.Id);
         if (token == _openToken)
@@ -617,6 +626,31 @@ public sealed partial class LayoutsPage : Page
         NailShapePanel.SetSize(Math.Round(_resizeStart.WidthMm * factorX, 1), Math.Round(_resizeStart.HeightMm * factorY, 1));
     }
 
+    // The message of a position the layout cannot take: the check of the composition is asked for a saved layout only, with the
+    // editor open (the stage refuses a move until then, with this text).
+    private const string NotCheckedNew = "The position of a new layout cannot be checked: save the layout, then move it.";
+    private const string NotCheckedYet = "The position cannot be checked yet. Open the layout again.";
+
+    // The check of a position of the layout, as the stage asks for it, in mm from the centre of the support: the containment of the
+    // saved layout on its support, shifted by the offset, by the backend (the same check as the Composition tab). Nothing is stored.
+    private CompositionFitAnswer CheckPosition(double x, double y)
+    {
+        LayoutInfo? layout = _editing;
+        if (layout == null)
+            return new CompositionFitAnswer(false, string.Empty, NotCheckedNew);
+        if (Session.EditorHandle == 0)
+            return new CompositionFitAnswer(false, string.Empty, NotCheckedYet);
+        return JobsEntry.CheckFitAsync(Session, layout.Frame, layout.Id, x, y).GetAwaiter().GetResult();
+    }
+
+    // The stage refused a move: the status line says why, and the layout keeps its last valid position.
+    private void Preview_MoveRefused(object? sender, string message)
+    {
+        (double x, double y) = LayoutPreview.LayoutOffsetMm;
+        ShowStatus(InfoBarSeverity.Warning, "Move refused. " + message.Trim() + " The layout stays at x " +
+            x.ToString("0.0", CultureInfo.InvariantCulture) + " mm, y " + y.ToString("0.0", CultureInfo.InvariantCulture) + " mm.", false);
+    }
+
     // The zone changed: the name follows it while it can, the preview draws the new shape, and the nails of a new layout follow it.
     private void Zone_SpecChanged(object? sender, EventArgs e)
     {
@@ -629,6 +663,7 @@ public sealed partial class LayoutsPage : Page
     // Another support for a new layout: its zone starts as the shape of that support.
     private void Frame_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        LayoutPreview.LayoutOffsetMm = (0, 0);
         RedrawPreview();
         if (_editorOpen && _editing == null)
             ShowZone(null);
@@ -945,6 +980,7 @@ public sealed partial class LayoutsPage : Page
         LayoutPreview.Show(support, shape, dots, diameter);
 
         long count = _nails?.Count ?? _editing?.NailCount ?? 0;
+        LayoutPreview.NailCount = count;
         PreviewHint.Text = frame == null
             ? "Choose a support to see its outline."
             : count == 0
