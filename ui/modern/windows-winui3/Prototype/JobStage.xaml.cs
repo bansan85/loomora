@@ -733,8 +733,9 @@ public sealed partial class JobStage : UserControl
         Canvas.SetTop(TargetImage, cy + top * view);
         // The high-resolution view (Compute path) replaces the picture once it is made. It covers the support's box on the stage,
         // the area of the job's canvas, at the scale of the strings drawn over it (SupportBoxOnStage).
+        // The normal view of the Compute path is the result (ResultShown): the picture is not drawn there, only the high-resolution view.
         bool detailShown = _layoutMode && _detailOn && DetailImage.Source != null;
-        Picture.Visibility = detailShown ? Visibility.Collapsed : Visibility.Visible;
+        Picture.Visibility = detailShown || ResultShown ? Visibility.Collapsed : Visibility.Visible;
         DetailImage.Visibility = detailShown ? Visibility.Visible : Visibility.Collapsed;
         (double boxLeft, double boxTop, double boxWidth, double boxHeight) = SupportBoxOnStage();
         DetailImage.Width = boxWidth;
