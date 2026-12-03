@@ -51,14 +51,18 @@ PictureWindow frame_window(std::uint32_t tw, std::uint32_t th, std::int64_t widt
 // (LOOMORA_IMAGE_ADJ_GRAYSCALE): (2126 r + 7152 g + 722 b + 5000) / 10000.
 std::uint8_t luma_of(std::uint8_t r, std::uint8_t g, std::uint8_t b);
 
-// The support of the frame, from frame.background ("#rrggbb"), for the darkness rule (research D2, requirements
+// The support colour: the RGB of frame.background ("#rrggbb"). A text that is not that form gives white (the frame is
+// validated by the caller). The support is the paper of the drawing: the canvas colour (research D2, requirements
 // §4.2).
-enum Support { kLightSupport, kDarkSupport };
-Support support_of(const std::string &background);
+void background_rgb_of(const std::string &background, std::uint8_t rgb[3]);
 
-// Darkness of an 8-bit luma in Q16 (1.0 = 65536, research D2): 1 - L on a light support; on a dark support the
-// target is inverted once, so the darkness is L.
-std::int32_t darkness_q16(std::uint8_t luma, Support support);
+// Darkness of an 8-bit luma L in Q16 (1.0 = 65536) on a support of luma Lbg (research D2), the darkness being the
+// distance from the paper, relative to the room left on that side of the scale:
+//   - L < Lbg (the target is darker than the support): darkness = (Lbg - L) / Lbg;
+//   - L >= Lbg (the target is lighter): darkness = (L - Lbg) / (255 - Lbg), and 0 when L = 255 = Lbg.
+// A target as light as the support is blank, and the darkness is never above 1. For a white support (Lbg = 255) it
+// is 1 - L / 255; for a black one (Lbg = 0) it is L / 255. Lbg is the luma_of of the support colour.
+std::int32_t darkness_q16(std::uint8_t luma, std::uint8_t background_luma);
 
 // Contrast of a Q16 darkness with the page value p (-100 to 100, research D2): d' = clamp(0.5 + c (d - 0.5), 0,
 // 1) with the multiplier c = 1 + p / 100, the result in Q16.
