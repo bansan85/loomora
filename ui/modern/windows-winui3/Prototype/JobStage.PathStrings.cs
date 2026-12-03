@@ -70,12 +70,6 @@ public sealed partial class JobStage
         RenderStrings();
     }
 
-    // The path as points only, with no spool: the fallback colour and full opacity. For a caller that has no job.
-    internal void SetStringPoints(IReadOnlyList<(double X, double Y)>? points) =>
-        SetPath(points == null
-            ? null
-            : new PathView(points, null, null, null, 0, ImageEditPipeline.ResolutionStandard, null));
-
     private void EnsureStrings()
     {
         if (_strings != null)
