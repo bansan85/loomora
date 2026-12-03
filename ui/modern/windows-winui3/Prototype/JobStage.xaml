@@ -20,10 +20,14 @@
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsTabStop="False"
                         KeyDown="StageFocus_KeyDown">
         <local:StageCanvas x:Name="Stage" Background="{ThemeResource LayerFillColorDefaultBrush}"
-                SizeChanged="Stage_SizeChanged"
+                SizeChanged="Stage_SizeChanged" Tapped="Stage_Tapped"
                 PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
                 PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost"
                 PointerWheelChanged="Stage_PointerWheelChanged">
+            <!-- The support fill (LayoutMode only): the support's outline filled with its colour (SetSupportColour). It is the first
+                 child, so the picture is drawn over it. -->
+            <Path x:Name="SupportFill" Visibility="Collapsed" IsHitTestVisible="False" AutomationProperties.Name="Support fill" />
+
             <!-- The source picture: the whole picture with the edit (rotation, mirror, adjustments), at the same place in both
                  modes. In the Compute path it is the crop preview. On the Composition tab it shows over the whole stage, under
                  the composition picture, and the dim darkens it outside the crop. -->
@@ -45,6 +49,11 @@
                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Grid>
             </Border>
+
+            <!-- The high-resolution view (Compute path, on a click on the stage): the picture of the computation at its canvas,
+                 in the frame, shown in place of the picture above. Placed by Render; the strings are drawn over it. -->
+            <Image x:Name="DetailImage" Stretch="Fill" Visibility="Collapsed" IsHitTestVisible="False"
+                   AutomationProperties.Name="High-resolution view" />
 
             <!-- The composition picture (LayoutMode only): the target of the composition, drawn in the crop frame; its zoom and
                  pan are already in it. Collapsed in the Compute path, where the picture above is shown. -->

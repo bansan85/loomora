@@ -269,6 +269,10 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // The composition the job was started for, or null without a job.
     public uint? JobComposition => HasJob ? _composition : null;
 
+    // The spool of the job, or null without a job. A computation holds exactly one spool (the request's spools array), so
+    // every string of the job has its colour and its opacity (JobStage.SetPath).
+    public uint? JobSpool => HasJob && _spools.Length > 0 ? _spools[0] : null;
+
     // The nails the job visits, in the order of its steps: the lines drawn so far while a run goes on, all of them once it
     // stopped or finished. Null without a job. Read on a worker thread, under the lock of the job.
     public Task<uint[]?> StepNailsAsync() => Task.Run(ReadStepNails);
