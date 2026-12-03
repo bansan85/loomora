@@ -1,8 +1,8 @@
 // The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP picture (the picker
 // answer, then Services/Pictures.cs decodes it) and adds the picture with loomora_editor_add_image: the source
 // bytes, the upright PNG as target and the 256 px PNG thumbnail. It asks nothing: the type and the mode are the ones
-// loomora_image_detect gives. The Edit item of the "…" menu of a row (a click on the row does nothing) opens the edit dialog
-// (ImagesPage.Edit.cs), where the person changes the name, the type, the mode or the picture. The type and the mode
+// loomora_image_detect gives. The Edit item of the "…" menu of a row (a click on the row does nothing) opens the editor
+// in the page (ImagesPage.Edit.cs), where the person changes the name, the type, the mode or the picture. The type and the mode
 // are stored in compute.json (ADR 0025, the images section). The Remove item of the menu asks through the dependents
 // dialog. Every change goes through
 // ProjectSession.EditAsync or EditWithDependentsAsync; with no project, or a light one, the editing controls are
@@ -87,6 +87,7 @@ public sealed partial class ImagesPage : Page
     public ImagesPage()
     {
         InitializeComponent();
+        InitializeEditor();
         Notice.WireAll(this);
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
@@ -114,6 +115,7 @@ public sealed partial class ImagesPage : Page
         ImageList.ItemsSource = rows;
         ImageList.SelectedItem = rows.FirstOrDefault(row => row.Id == keep);
         ApplyState();
+        CloseEditorIfGone();
     }
 
     // The pictures of the project in the order of the session, each with the type and mode saved for it.
@@ -155,6 +157,8 @@ public sealed partial class ImagesPage : Page
         ImportImageButton.IsEnabled = reason == null;
         string importHelp = Pictures.WebpReason is string webp ? ImportHelp + " " + webp : ImportHelp;
         AutomationProperties.SetHelpText(ImportImageButton, reason ?? importHelp);
+        if (_edited != null)
+            ApplyEditorState();
     }
 
     // Why an import, an edit or a removal cannot run now; null when it can. The read-only reason comes before the busy one, so
@@ -179,7 +183,7 @@ public sealed partial class ImagesPage : Page
         var edit = new MenuFlyoutItem { Text = "Edit…" };
         AutomationProperties.SetAutomationId(edit, EditMenuId);
         AutomationProperties.SetName(edit, "Edit");
-        edit.Click += async (sender, args) => await EditImageAsync(image);
+        edit.Click += (sender, args) => OpenEditor(image);
         var remove = new MenuFlyoutItem { Text = "Remove" };
         AutomationProperties.SetAutomationId(remove, RemoveMenuId);
         AutomationProperties.SetName(remove, "Remove");
@@ -311,7 +315,7 @@ public sealed partial class ImagesPage : Page
             return null;
         }
         ShellWindow.Current?.Notify("\"" + name + "\" is in the project as " + TypeText(type) + ", "
-                                    + ModeText(mode) + ". Save the project to keep it. Click its row to change them.");
+                                    + ModeText(mode) + ". Save the project to keep it. Use the … button of its row to change them.");
         return id;
     }
 
