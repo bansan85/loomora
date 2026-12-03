@@ -166,8 +166,8 @@ Polygon polygon_um(const format::model::Shape &shape) {
 
 // The target after the adjustments of compute.json (image_ops, research D2), cut to the window of the frame's
 // proportions (frame_window, so that the picture is not stretched), as luma with the rows turned upside down,
-// box-resampled to nx by ny pixels, then converted to the Q16 number of string layers each pixel needs at the
-// transparency of one layer (canvas.hpp: transmittance_of, layers_q16). The page contrast is not part of it.
+// box-resampled to nx by ny pixels, then converted to the Q8 number of string layers each pixel needs at the
+// transparency of one layer (canvas.hpp: transmittance_of, layers_q8). The page contrast is not part of it.
 std::vector<std::int64_t> layers_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
                                            const PictureWindow &win, const Adjustments &adj, std::uint32_t nx,
                                            std::uint32_t ny, double transparency) {
@@ -192,7 +192,7 @@ std::vector<std::int64_t> layers_of_target(const std::uint8_t *rgba, std::uint32
     const std::vector<std::uint8_t> small = box_resample(luma, win.w, win.h, nx, ny);
     std::vector<std::int64_t> layers(small.size());
     for (std::size_t i = 0; i < small.size(); ++i)
-        layers[i] = layers_q16(transmittance_of(small[i], adj.solid), transparency);
+        layers[i] = layers_q8(transmittance_of(small[i], adj.solid), transparency);
     return layers;
 }
 
@@ -264,7 +264,7 @@ struct Job::Impl {
           phase(kJobPrepare), stop_reason(0), lines(0), length_um(0.0), error_percent(100.0) {
         input.admissibility = nullptr;
         input.string_diameter = 0;
-        input.transparency = 0;
+        input.transparency = 0.0;
         input.start_nail = 0;
         input.max_length = 0;
         input.error_threshold_percent = 0.0;
@@ -325,8 +325,9 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         // step of the job lies on this spool, so the nail spacing, the admissibility and the canvas use it.
         const double diameter_mm = spool->spool.diameter_mm;
         const std::int64_t e_um = mm_to_um(diameter_mm);
+        // The transparency of one layer: the same value for the layer counts of the target and for the greedy's
+        // transmittance error (layer_transparency, clamped to 0.999).
         const double transparency = rq.has_transparency ? rq.transparency : spool->spool.opacity;
-        const std::int64_t alpha = static_cast<std::int64_t>(std::floor(transparency * 65536.0 + 0.5));
         double max_length_mm = rq.max_length_m * 1000.0;
         if (spool->spool.has_available_length && spool->spool.available_length_mm < max_length_mm)
             max_length_mm = spool->spool.available_length_mm;
@@ -389,7 +390,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
 
         s.input.nails = nails;
         s.input.string_diameter = e_um;
-        s.input.transparency = alpha;
+        s.input.transparency = layer_transparency(transparency);
         s.input.admissibility = s.table.get();
         s.input.start_nail = start;
         s.input.max_length = max_length_um;
@@ -577,10 +578,11 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
 std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint64_t nails) {
     const std::uint64_t pixels = nx * ny;
     const std::uint64_t pairs = nails * nails;
-    // The residual is an int64 per pixel (GreedyCanvas::residual, Q16 layer count): 8 bytes per pixel. The mask is one
-    // byte per pixel (data-model.md, "Memory estimate"). A candidate heap entry (greedy.cpp, struct Candidate) is 80
-    // bytes, and there are at most 4 heap entries per ordered nail pair.
-    return pixels * 8 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 80;
+    // The residual and the target layers are an int64 per pixel each (GreedyCanvas::residual, Q8 layer counts, and the
+    // copy of the target kept by the search for the transmittance error): 16 bytes per pixel. The mask is one byte per
+    // pixel (data-model.md, "Memory estimate"). A candidate heap entry (greedy.cpp, struct Candidate) is 80 bytes, and
+    // there are at most 4 heap entries per ordered nail pair.
+    return pixels * 16 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 80;
 }
 
 } // namespace path
