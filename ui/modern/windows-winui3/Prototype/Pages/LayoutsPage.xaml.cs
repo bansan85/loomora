@@ -23,12 +23,11 @@ namespace Loomora.WinUI.Prototype.Pages;
 // (BlockSource), and nothing reaches the project until Save. A layout of a 3D support is listed read-only.
 public sealed partial class LayoutsPage : Page
 {
-    private const double PreviewSize = 240;
-    private const double PreviewMargin = 4; // the drawing sits in the preview, inside a margin of this many px
-    private const double PreviewDotRadius = 1.5;
+    // The page is two columns (stage and options) from this width (px); under it, one under the other.
+    private const double TwoColumnsMinWidth = 960;
+    private const double StackedStageHeight = 360;
     private const double ThumbnailSize = 48;
     private const int PreviewDots = 2000;
-    private const string NewLayoutName = "New layout";
     private const string NoFile = "No file chosen";
     private const string NoProjectReason = "No project is open. Open or create one on the Project page.";
     private const string NoSupportReason = "Add a support first: a layout belongs to a support.";
@@ -85,7 +84,6 @@ public sealed partial class LayoutsPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
-        StylePreview();
 
         // The range moves the handle (it is clamped into it): the guard keeps that move from changing the field.
         _syncingMax = true;
@@ -95,6 +93,8 @@ public sealed partial class LayoutsPage : Page
         NailCountSlider.ThumbToolTipValueConverter = new NailCountTooltipConverter();
         NailShapePanel.SpecChanged += Zone_SpecChanged;
         NameBox.TextChanged += NameBox_TextChanged;
+        LayoutPreview.ShapeResizeStarted += Preview_ShapeResizeStarted;
+        LayoutPreview.ShapeResized += Preview_ShapeResized;
 
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
@@ -195,6 +195,8 @@ public sealed partial class LayoutsPage : Page
         ReadOnly.Apply(SaveButton, Session);
         ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
 
+        LayoutPreview.ReadOnly = reason != null;
+
         // The limits of the layout: its zone and the number of nails it allows.
         ReadOnly.Apply(NailShapePanel, Session, ZoneHelp);
         ReadOnly.Apply(NailCountSlider, Session, CountHelp);
@@ -291,7 +293,6 @@ public sealed partial class LayoutsPage : Page
         FrameBox.ItemsSource = supports;
         FrameBox.SelectedItem = layout == null ? supports.FirstOrDefault() : supports.FirstOrDefault(frame => frame.Id == layout.Frame);
 
-        EditorTitle.Text = layout?.Name ?? NewLayoutName;
         _nameFollowsShape = layout == null;
         // An existing layout shows the defaults until its parameters are read (off the UI thread, see LoadAsync).
         ShowParams(new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false));
@@ -299,6 +300,7 @@ public sealed partial class LayoutsPage : Page
         SaveButton.Content = layout == null ? "Add to project" : "Save";
         NailTable.ItemsSource = null;
         NoNailsText.Visibility = Visibility.Collapsed;
+        LayoutPreview.ResetView();
         RedrawPreview();
         ShowEditor();
         ApplyState();
@@ -406,15 +408,14 @@ public sealed partial class LayoutsPage : Page
         _nails = null;
     }
 
-    // The list is the first view; the editor replaces it, with its bar fixed under the title.
+    // The list is the first view; the editor replaces it.
     private void ShowList()
     {
         CloseNails();
         _editorOpen = false;
         _editing = null;
-        EditorBar.Visibility = Visibility.Collapsed;
-        ListPanel.Visibility = Visibility.Visible;
-        EditorPanel.Visibility = Visibility.Collapsed;
+        ListScroll.Visibility = Visibility.Visible;
+        EditorScroll.Visibility = Visibility.Collapsed;
         _populating = true;
         LayoutList.SelectedItem = null;
         _populating = false;
@@ -423,9 +424,27 @@ public sealed partial class LayoutsPage : Page
 
     private void ShowEditor()
     {
-        EditorBar.Visibility = Visibility.Visible;
-        ListPanel.Visibility = Visibility.Collapsed;
-        EditorPanel.Visibility = Visibility.Visible;
+        ListScroll.Visibility = Visibility.Collapsed;
+        EditorScroll.Visibility = Visibility.Visible;
+        ApplyEditorLayout(PageRoot.ActualWidth);
+    }
+
+    private void PageRoot_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyEditorLayout(e.NewSize.Width);
+
+    // Wide: the stage on the left and the options on the right, each as high as the page (the page does not scroll, the
+    // options do when they must). Narrow: the stage, then the options, and the page scrolls.
+    private void ApplyEditorLayout(double width)
+    {
+        bool twoColumns = width >= TwoColumnsMinWidth;
+        EditorScroll.VerticalScrollBarVisibility = twoColumns ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        OptionsScroll.VerticalScrollBarVisibility = twoColumns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        OptionsColumn.Width = twoColumns ? new GridLength(440) : new GridLength(0);
+        Grid.SetColumn(OptionsScroll, twoColumns ? 1 : 0);
+        Grid.SetRow(OptionsScroll, twoColumns ? 0 : 3);
+        Grid.SetRowSpan(OptionsScroll, twoColumns ? 3 : 1);
+        EditorGrid.ColumnSpacing = twoColumns ? 24 : 0;
+        StageHost.Height = twoColumns ? double.NaN : StackedStageHeight;
+        StageRow.Height = twoColumns ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
     }
 
     // The number of nails the layout allows (0: no maximum), on both controls. A number outside the slider's range (or none)
@@ -581,6 +600,24 @@ public sealed partial class LayoutsPage : Page
         NameBox.Text = name;
     }
 
+    // The shape as the panel had it when a handle of the stage was pressed: a resize scales these sizes, not the ones the previous
+    // move wrote, so that a drag that goes back to its start gives back the start.
+    private ShapeSpec _resizeStart = new ShapeSpec("Circle", 200, 200, new ShapeDetails());
+
+    private void Preview_ShapeResizeStarted(object? sender, EventArgs e) => _resizeStart = NailShapePanel.Spec;
+
+    // A handle of the shape was dragged: the width and the height of the shape follow it, in the fields as in the drawing. A shape
+    // that is sized by its shorter side (a circle, a square...) keeps its proportions; the scale of the axis the pointer moved most
+    // is used for both. A size has at most one decimal.
+    private void Preview_ShapeResized(object? sender, ShapeScale scale)
+    {
+        double factorX = scale.X;
+        double factorY = scale.Y;
+        if (ShapeConfigPanel.UsesShorterSide(_resizeStart.Shape))
+            factorX = factorY = Math.Abs(scale.X - 1) >= Math.Abs(scale.Y - 1) ? scale.X : scale.Y;
+        NailShapePanel.SetSize(Math.Round(_resizeStart.WidthMm * factorX, 1), Math.Round(_resizeStart.HeightMm * factorY, 1));
+    }
+
     // The zone changed: the name follows it while it can, the preview draws the new shape, and the nails of a new layout follow it.
     private void Zone_SpecChanged(object? sender, EventArgs e)
     {
@@ -598,6 +635,9 @@ public sealed partial class LayoutsPage : Page
             ShowZone(null);
         _ = FillAlongContourAsync();
     }
+
+    // The nails are drawn at the diameter of the field.
+    private void NailDiameterBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => RedrawPreview();
 
     // The number of nails allowed (0: no maximum) and the zone, as the page shows them, for the save.
     private int MaxNails() => double.IsNaN(NailCountBox.Value) ? 0 : (int)Math.Clamp(NailCountBox.Value, 0, 100000);
@@ -884,29 +924,26 @@ public sealed partial class LayoutsPage : Page
 
     // ---- the drawings ----
 
-    // The drawings of the editor's preview, in a square of PreviewSize px: the outline of the support (solid), the shape of the
-    // layout (its zone as the panel shows it, dashed) and its nails (dots). At most PreviewDots nails are drawn, evenly spread.
+    // The drawings of the editor's stage: the outline of the support (solid), the shape of the layout (its zone as the panel shows
+    // it, dashed) and its nails (dots). At most PreviewDots nails are drawn, evenly spread.
     private void RedrawPreview()
     {
-        if (PreviewPath == null || PreviewShape == null || PreviewNails == null || PreviewHint == null)
+        if (LayoutPreview == null || PreviewHint == null)
             return;
         FrameInfo? frame = CurrentFrame();
-        const double size = PreviewSize - 2 * PreviewMargin;
-        if (frame == null)
+        SupportOutlineMm? support = null;
+        SupportOutlineMm? shape = null;
+        IReadOnlyList<(double X, double Y)> dots = Array.Empty<(double, double)>();
+        if (frame != null)
         {
-            PreviewPath.Points = new PointCollection();
-            PreviewShape.Points = new PointCollection();
-            PreviewNails.Data = null;
-        }
-        else
-        {
+            support = CompositionStage.OutlineOf(frame);
             double[]? zone = SupportStore.Resolve(NailShapePanel.Spec, _zonePolyline, out _);
-            PreviewPath.Points = LayoutDrawing.OutlinePoints(frame, size, PreviewMargin);
-            PreviewShape.Points = LayoutDrawing.ZonePoints(frame, zone, size, PreviewMargin);
-            PreviewNails.Data = _nails == null
-                ? null
-                : LayoutDrawing.Dots(frame, _nails.Sample(PreviewDots), size, PreviewDotRadius, PreviewMargin);
+            shape = zone == null ? null : SupportStage.OutlineOf(zone);
+            if (_nails != null)
+                dots = _nails.Sample(PreviewDots);
         }
+        double diameter = double.IsNaN(NailDiameterBox.Value) ? LayoutStore.DefaultNailDiameterMm : NailDiameterBox.Value;
+        LayoutPreview.Show(support, shape, dots, diameter);
 
         long count = _nails?.Count ?? _editing?.NailCount ?? 0;
         PreviewHint.Text = frame == null
@@ -959,17 +996,6 @@ public sealed partial class LayoutsPage : Page
             int stride = Math.Max(1, (nails.Count + ThumbnailDots - 1) / ThumbnailDots);
             row.Dots = LayoutDrawing.Dots(frame, nails.Where((_, index) => index % stride == 0), ThumbnailSize, 1);
         }
-    }
-
-    // The styles of the preview's drawings, from DrawingStyle: the support is solid (its colour is the theme's accent, set in XAML),
-    // the shape of the layout is dashed, and the nails are dots of their own colour.
-    private void StylePreview()
-    {
-        PreviewPath.StrokeThickness = DrawingStyle.SupportThickness;
-        PreviewShape.Stroke = DrawingStyle.Brush(DrawingStyle.ShapeColor);
-        PreviewShape.StrokeThickness = DrawingStyle.ShapeThickness;
-        PreviewShape.StrokeDashArray = DrawingStyle.ShapeDashes();
-        PreviewNails.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
     }
 
     // The thumbnail of a layout in the list: the outline of its support in 48 px, not filled.
