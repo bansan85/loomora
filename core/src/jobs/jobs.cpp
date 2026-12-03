@@ -344,7 +344,10 @@ void check_compute_path(const Value &p, const std::string &path) {
         integer_in(start, join(path, "start_nail"), 0, kMaxId);
     integer_in(required(p, "line_count", path), join(path, "line_count"), 1, 100000);
     number_in(required(p, "transparency", path), join(path, "transparency"), 0, 1, true);
-    number_in(required(p, "string_diameter_mm", path), join(path, "string_diameter_mm"), 0, 100, true);
+    // The string is the diameter of the spool of the job (path computation, research D15): the member is optional, and
+    // range-checked when a file still holds it.
+    if (const Value *diameter = find(p, "string_diameter_mm"))
+        number_in(*diameter, join(path, "string_diameter_mm"), 0, 100, true);
     number_in(required(p, "contrast", path), join(path, "contrast"), -100, 100);
     token_in(required(p, "resolution", path), join(path, "resolution"), kResolutions);
     token_in(required(p, "engine", path), join(path, "engine"), kEngines);

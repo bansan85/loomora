@@ -248,9 +248,9 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
             read_compute(project, out->compute);
         out->min_distance_mm = min_distance_of(out->compute, out->layout);
 
-        // The string: the request's diameter, else the spool's; at least 1 micrometre.
-        out->string_diameter_mm = rq.has_string_diameter ? rq.string_diameter_mm : spool->spool.diameter_mm;
-        if (mm_to_um(out->string_diameter_mm) < 1)
+        // The string is the diameter of the spool of the job (research D15), at least 1 micrometre. The request's
+        // string_diameter_mm is range-checked by the request and not used.
+        if (mm_to_um(spool->spool.diameter_mm) < 1)
             return refuse(msg, cap, "string_diameter_mm", "the string diameter is too small");
         return 0;
     } catch (const format::FormatError &e) {

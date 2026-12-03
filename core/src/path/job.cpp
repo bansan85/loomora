@@ -318,8 +318,9 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const json::Value *adj = source != nullptr ? member(*source, "adjustments") : nullptr;
         const Adjustments adjustments = adjustments_of(adj);
 
-        // The string diameter, checked by check_project (at least 1 micrometre).
-        const double diameter_mm = checked.string_diameter_mm;
+        // The string diameter is the spool's (research D15), checked by check_project (at least 1 micrometre). Every
+        // step of the job lies on this spool, so the nail spacing, the admissibility and the canvas use it.
+        const double diameter_mm = spool->spool.diameter_mm;
         const std::int64_t e_um = mm_to_um(diameter_mm);
         const double transparency = rq.has_transparency ? rq.transparency : spool->spool.opacity;
         const std::int64_t alpha = static_cast<std::int64_t>(std::floor(transparency * 65536.0 + 0.5));
