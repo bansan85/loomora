@@ -1,0 +1,29 @@
+{
+  "name": "compute-preview-zoom-resolution",
+  "description": "Compute path preview: a click on the picture where the path is drawn toggles the high-resolution view (C), the picture at the canvas of the computation. The fixture's frame is Circle 500 (500 mm), its string diameter 0.2 mm and its resolution standard (1 px per string), so the canvas is 2500 by 2500 px (500 mm / 0.2 mm). The first click shows it, the second click returns to the normal view.",
+  "assumptions": [
+    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json: its frame is Circle 500 (core/tests/path/fixtures/reference_project.hpp, frame_json: 500 mm by 500 mm), its string diameter is 0.2 mm and its resolution is standard.",
+    "the canvas of the computation is the core's (core/src/path/canvas.cpp, canvas_size): the pixel is the string diameter for standard, half of it (rounded up to the micrometre) for high quality and twice it for low memory; nx is the width in micrometres divided by the pixel, rounded up, and ny the same for the height. The job's canvas is the one the progress reports (PathComputationSession.CanvasWidth and CanvasHeight); without a job the stage computes it (ImageEditPipeline.PathCanvas).",
+    "the high-resolution view is an element of the stage with the automation id compute.detail-image (new id, to add to tests/ui/automation-ids.md); its automation name reads High-resolution view, W x H px, the canvas it shows.",
+    "the click is the tap verb on the stage (compute.path-preview): the runner has no tap step yet, so this scenario needs a tap step added to the contract (ui-test-mode) and to UiTest/ScenarioRunner.cs before it can run: a pointer tap at the centre of the element, the same as a press and a release without a move.",
+    "the high-resolution view is not shown before the first tap (expect_absent), and it is hidden again by the second tap (expect_absent).",
+    "the lower and higher resolutions (2 px, high quality: 5000 by 5000 px; 0.5 px, low memory: 1250 by 1250 px) are not covered by this file: each needs its own run of the job; not verified."
+  ],
+  "files": [
+    "path-reference.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"set": "compute.result-name-box", "value": "Zoom test"},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"expect_absent": "compute.detail-image"},
+    {"tap": "compute.path-preview", "timeout_ms": 10000},
+    {"expect": "compute.detail-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
+    {"tap": "compute.path-preview", "timeout_ms": 10000},
+    {"expect_absent": "compute.detail-image"}
+  ]
+}

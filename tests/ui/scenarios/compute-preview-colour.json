@@ -1,0 +1,27 @@
+{
+  "name": "compute-preview-colour",
+  "description": "Compute path preview: the strings of the job are drawn in the colour of its spool (A) and with the opacity of the job's transparency (B). The fixture's one spool is \"Black 0.2 mm\", colour #101010, opacity 0.6, and the job's transparency is 0.6, so the strings are drawn in #101010 at 0.6, not in the former fixed red (#C42B1C).",
+  "assumptions": [
+    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json: its spool is the one of core/tests/path/fixtures/reference_project.hpp (spool_json: color #101010, opacity 0.6, diameter 0.2 mm), and the request of the fixture holds transparency 0.6 and string_diameter_mm 0.2.",
+    "the job holds one spool only (core/src/path/request.cpp: the spools array has exactly one identifier), so every string of a job has the colour of that spool: PathComputationSession.JobSpool gives its identifier, the page reads its colour (SpoolItems.Read) and gives it to the stage (JobStage.SetPath).",
+    "the strings are one Path of the stage whose automation id is compute.path-strings (new id, to add to tests/ui/automation-ids.md); its automation name carries the colour, the opacity and the number of lines shown, so that expect reads it (the runner reads the name of a Path, as it does for the other stage elements).",
+    "the layer slider starts at 0, which shows no string; the block sets it to 3000 (the lines of the fixture), a value above the number of steps, which shows every line.",
+    "the run is short and finishes (progress phase Finished); the 60 s timeout covers a slow machine.",
+    "the number of steps of the run is not asserted: it depends on the backend run (checked by tools/check_path_sequence.py)."
+  ],
+  "files": [
+    "path-reference.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"set": "compute.result-name-box", "value": "Colour test"},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"set": "compute.layer-slider", "value": 3000},
+    {"expect": "compute.path-strings", "contains": "#101010", "timeout_ms": 10000},
+    {"expect": "compute.path-strings", "contains": "opacity 0.6", "timeout_ms": 10000}
+  ]
+}
