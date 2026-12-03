@@ -2,7 +2,7 @@
 // project (its picture, support and nail layout, FR-027 and FR-028); the spools are the project's own items (the session's).
 // The parameters that have a member in compute.json (compute_path,
 // ADR 0025, 0026 and 0028: mode, algorithm, fill pattern and its parameters, number of lines, maximum string length,
-// error threshold, start nail, transparency, contrast, resolution, engine, seed,
+// error threshold, start nail, transparency, resolution, engine, seed,
 // comparison, the composition, the spools, and the name of the result) are edited here, validated the way
 // the backend validates them and saved through Session/JobsEntry.cs, so that they survive a save and a restart.
 // "Start computation" and "Save computation" run and save the path computation (Session/PathComputationSession.cs,
@@ -151,7 +151,7 @@ public sealed partial class ComputePage : Page
         ResultNameBox, CompositionBox, SpoolPicker, FillPatternRadios, HatchAngleBox,
         HatchStepBox, PolygonShapeBox, CellSizeBox, AlgorithmBox, LambdaBox, NonNegativeCheck, MetaheuristicVariantRadios,
         IterationsBox, SeedBox, LinesBox, MaxLengthBox, ErrorThresholdBox, StartNailBox, TransparencyBox,
-        ContrastBox, ResolutionBox, EngineBox,
+        ResolutionBox, EngineBox,
     };
 
     // The choices this feature does not deliver (FR-018, ui-compute-path.md): disabled, each with its reason as the help
@@ -305,7 +305,6 @@ public sealed partial class ComputePage : Page
         ErrorThresholdBox.Value = p.ErrorThresholdPct;
         StartNailBox.Value = p.StartNail.HasValue ? p.StartNail.Value : double.NaN;
         TransparencyBox.Value = p.Transparency;
-        ContrastBox.Value = p.Contrast;
         ResolutionBox.SelectedIndex = Math.Max(0, Array.IndexOf(Resolutions, p.Resolution));
         EngineBox.SelectedIndex = Math.Max(0, Array.IndexOf(Engines, p.Engine));
         UpdateCompare();
@@ -614,7 +613,7 @@ public sealed partial class ComputePage : Page
 
     // The reason a value cannot be saved, worded like the backend's check (ADR 0025 and 0026: lines 1 to 100000,
     // maximum length above 0 up to 100000 m, error threshold 0 to 100 percent, start nail a nail number or empty,
-    // transparency above 0 up to 1, contrast -100 to 100); null when every value
+    // transparency above 0 up to 1); null when every value
     // is acceptable.
     private string? Problem()
     {
@@ -628,8 +627,6 @@ public sealed partial class ComputePage : Page
             return "Start nail must be a nail number, or empty for the first nail.";
         if (double.IsNaN(TransparencyBox.Value) || TransparencyBox.Value <= 0 || TransparencyBox.Value > 1)
             return "Transparency must be above 0 and at most 1.";
-        if (double.IsNaN(ContrastBox.Value) || ContrastBox.Value < -100 || ContrastBox.Value > 100)
-            return "Contrast must be from -100 to 100.";
         // The name of the result: at most 256 bytes of UTF-8; an empty name is not stored (ADR 0028, point 2).
         if (Encoding.UTF8.GetByteCount(ResultNameBox.Text) > 256)
             return "Name of the result must be at most 256 bytes in UTF-8.";
@@ -682,7 +679,7 @@ public sealed partial class ComputePage : Page
             FillPatternChosen(),
             MaxLengthBox.Value, ErrorThresholdBox.Value,
             double.IsNaN(StartNailBox.Value) ? null : (uint)Math.Round(StartNailBox.Value),
-            (int)Math.Round(LinesBox.Value), TransparencyBox.Value, ContrastBox.Value,
+            (int)Math.Round(LinesBox.Value), TransparencyBox.Value,
             Resolutions[Math.Clamp(ResolutionBox.SelectedIndex, 0, Resolutions.Length - 1)],
             Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)], JobsEntry.Sequential,
             // The support, the layout and the picture are those of the composition (saved in the job with it).
