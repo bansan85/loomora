@@ -141,7 +141,7 @@
                                     AutomationProperties.AutomationId="supports.colour-swatch" />
                         </StackPanel>
 
-                        <InfoBar x:Name="PlannedBar"Severity="Informational" IsClosable="False" IsOpen="False"
+                        <InfoBar x:Name="PlannedBar" Severity="Informational" IsClosable="False" IsOpen="False"
                                  Message="Planned for a later version. Nothing here is connected."
                                  AutomationProperties.Name="Planned notice" AutomationProperties.LiveSetting="Polite"
                                  AutomationProperties.AutomationId="supports.planned-notice" />
