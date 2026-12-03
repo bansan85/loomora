@@ -216,13 +216,27 @@ std::int64_t layers_q16(double transmittance, double transparency) {
     // T = 1 needs no layer; this also keeps the logarithm of 1 out of the division.
     if (transmittance >= 1.0)
         return 0;
-    const double a = std::min(transparency, kMaxLayerTransparency);
+    const double a = layer_transparency(transparency);
     const double layers = std::log(transmittance) / std::log1p(-a);
     const double scaled = layers * static_cast<double>(kQ16One) + 0.5;
     // The comparison is false for NaN as well, so a degenerate input saturates before the conversion.
     if (!(scaled < static_cast<double>(kMaxLayersQ16)))
         return kMaxLayersQ16;
     return static_cast<std::int64_t>(std::floor(scaled));
+}
+
+double layer_transparency(double transparency) {
+    return std::min(transparency, kMaxLayerTransparency);
+}
+
+std::int64_t max_layers_q8(double transparency) {
+    // Q16 to Q8 rounded half up: (q16 + 128) / 256, the count is not negative.
+    return (layers_q16(kMinTransmittance, transparency) + 128) / 256;
+}
+
+std::int64_t layers_q8(double transmittance, double transparency) {
+    const std::int64_t layers = (layers_q16(transmittance, transparency) + 128) / 256;
+    return std::min(layers, max_layers_q8(transparency));
 }
 
 std::int32_t contrast_q16(std::int32_t darkness, std::int32_t contrast) {

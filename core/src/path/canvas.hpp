@@ -67,6 +67,19 @@ double transmittance_of(std::uint8_t luma, bool solid);
 // log1p(-a), so a small a keeps its precision. A count above 2^50 (Q16) is saturated, so the conversion is defined.
 std::int64_t layers_q16(double transmittance, double transparency);
 
+// Transparency of one layer as the layer counts use it: a clamped to 0.999 (see layers_q16). The job passes this value
+// to the greedy, which needs a <= 0.999 for its transmittance error.
+double layer_transparency(double transparency);
+
+// Largest layer count of the layer model at the transparency a, in Q8 (1 layer = 256 units): the count of the lightest
+// transmittance, 1/255, rounded half up. Every count is saturated at it, so the int64 sums of the greedy stay bounded
+// (greedy.hpp). At a = 0.01 it is 551 layers, about 141,000 units.
+std::int64_t max_layers_q8(double transparency);
+
+// Number of string layers a pixel needs in Q8 (1 layer = 256 units): layers_q16 rounded half up to Q8, and saturated at
+// max_layers_q8 of the same transparency, so no target exceeds it.
+std::int64_t layers_q8(double transmittance, double transparency);
+
 // Contrast of a Q16 darkness with the page value p (-100 to 100, research D2): d' = clamp(0.5 + c (d - 0.5), 0,
 // 1) with the multiplier c = 1 + p / 100, the result in Q16. The layer residual does not use it: the role of the page
 // contrast in the Compute path is an open decision of the owner.
