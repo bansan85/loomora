@@ -394,7 +394,7 @@
                                AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
                                AutomationProperties.AutomationId="compute.problem-text" />
                     <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the transparency, the string diameter, the contrast, the resolution and the engine."
+                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the transparency, the contrast, the resolution and the engine."
                                AutomationProperties.Name="What is saved"
                                AutomationProperties.AutomationId="compute.not-saved-text" />
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
@@ -448,11 +448,11 @@
                                        AutomationProperties.Name="Transparency"
                                        AutomationProperties.HelpText="How much of the picture one string covers, above 0 and up to 1."
                                        AutomationProperties.AutomationId="compute.transparency-number" />
-                            <NumberBox x:Name="StringDiameterBox" Header="String diameter (mm)" Value="0.3" Minimum="0" Maximum="100" SmallChange="0.1"
-                                       SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
-                                       AutomationProperties.Name="String diameter (mm)"
-                                       AutomationProperties.HelpText="Above 0 and up to 100 mm."
-                                       AutomationProperties.AutomationId="compute.string-diameter-number" />
+                            <TextBlock x:Name="StringDiameterText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
+                                       Text="Choose a spool: the string diameter comes from it." AutomationProperties.LiveSetting="Polite"
+                                       AutomationProperties.Name="String diameter"
+                                       AutomationProperties.HelpText="The diameter of each chosen spool, which the computation uses."
+                                       AutomationProperties.AutomationId="compute.string-diameter-text" />
                             <NumberBox x:Name="ContrastBox" Header="Contrast" Value="0" Minimum="-100" Maximum="100"
                                        SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
                                        AutomationProperties.Name="Contrast"
