@@ -334,6 +334,21 @@ internal static unsafe partial class Native
                                                [MarshalAs(UnmanagedType.LPUTF8Str)] string modifiedAt,
                                                uint options, nint progress, nint user, out nint report);
 
+    // The archive of the editor's staged project, in order, into the sink (the editor is only read). The sink is a
+    // SinkCallback pointer (see ProjectExportStream); the caller keeps the delegate alive until the call returns.
+    [LibraryImport(Library, EntryPoint = "loomora_editor_save_stream")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    private static partial int EditorSaveStreamRaw(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string modifiedAt,
+                                                   uint options, nint sink, nint user, out nint report);
+
+    internal static int EditorSaveStream(nint editor, string modifiedAt, uint options, SinkCallback sink, out nint report)
+    {
+        nint callback = Marshal.GetFunctionPointerForDelegate(sink);
+        int rc = EditorSaveStreamRaw(editor, modifiedAt, options, callback, 0, out report);
+        GC.KeepAlive(sink);
+        return rc;
+    }
+
     [LibraryImport(Library, EntryPoint = "loomora_editor_frame_set_mesh")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorFrameSetMesh(nint editor, uint frame, LoomoraMeshInfo* info,

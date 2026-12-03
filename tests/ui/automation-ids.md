@@ -136,6 +136,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
 | TextBlock `EditorTitle` | `supports.editor-title-text` | Text | text shown |
 | Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged |
+| Polygon `SupportOutline` | `supports.support-outline` | Image | Support outline, solid line |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for a free silhouette: it is imported from an SVG file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project |
 | Button "Add support" | `supports.add-support-button` | Button | Add support |
@@ -181,6 +182,9 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | TextBox `NameBox` | `layouts.name-box` | Edit | Layout name |
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
+| Polygon `PreviewPath` | `layouts.support-outline` | Image | Support outline, solid line |
+| Polygon `PreviewShape` | `layouts.shape-outline` | Image | Shape of the layout, dashed line |
+| Path `PreviewNails` | `layouts.nails-dots` | Image | Nails of the layout, dots |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
@@ -299,6 +303,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | Button `StopButton` | `compute.stop-button` | Button | Stop (disabled: the name ends with the reason of `compute.ready-text`) |
 | Button `SaveResultButton` | `compute.save-result-button` | Button | Save computation (the name stays fixed; when disabled, the reason is in `compute.ready-text` and in the button help text) |
 | TextBlock `SourceText` | `compute.source-text` | Text | text shown |
+| JobStage `PathStage` | `compute.path-preview` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job) |
 | Slider `LayerSlider` | `compute.layer-slider` | Slider | Layer |
 | TextBlock `LayerText` | `compute.layer-text` | Text | text shown |
 | ProgressBar `ComputeProgress` | `compute.compute-progress` | ProgressBar | Computation progress |

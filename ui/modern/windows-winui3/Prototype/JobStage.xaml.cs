@@ -57,6 +57,8 @@ public sealed partial class JobStage : UserControl
     // the support, and the layout offset in mm. The Compute path never reads them.
     private bool _layoutMode;
     private SupportOutlineMm? _outline;
+    // The shape of the layout (its zone), in mm from the centre of the support: null when none is shown.
+    private SupportOutlineMm? _zone;
     private IReadOnlyList<LayoutNailMm> _nails = Array.Empty<LayoutNailMm>();
     // The message of the last refused move, so that a refusal repeated on each move is reported once.
     private string? _refusal;
@@ -144,6 +146,22 @@ public sealed partial class JobStage : UserControl
         // Maximum first: the minimum of 50 is above a slider's default maximum of 10.
         ZoomSlider.Maximum = 200;
         ZoomSlider.Minimum = 50;
+        ApplyDrawingStyle();
+    }
+
+    // The lines and colours of the drawings, from DrawingStyle, the same on every page. The support keeps the accent colour of
+    // the theme (set in the XAML); the crop frame of the Compute path is the support, so it has the same line.
+    private void ApplyDrawingStyle()
+    {
+        SupportPath.StrokeThickness = DrawingStyle.SupportThickness;
+        CropFrame.BorderThickness = new Thickness(DrawingStyle.SupportThickness);
+        ZonePath.Stroke = DrawingStyle.Brush(DrawingStyle.ShapeColor);
+        ZonePath.StrokeThickness = DrawingStyle.ShapeThickness;
+        ZonePath.StrokeDashArray = DrawingStyle.ShapeDashes();
+        NailsPath.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
+        PictureOutline.BorderBrush = DrawingStyle.Brush(DrawingStyle.PictureColor);
+        PictureOutline.BorderThickness = new Thickness(DrawingStyle.PictureThickness);
+        GripsPath.Fill = DrawingStyle.Brush(DrawingStyle.PictureColor);
     }
 
     // True on the Composition tab: the stage draws the layout (its support outline, nails and outline at the offset) and
@@ -231,14 +249,22 @@ public sealed partial class JobStage : UserControl
         }
     }
 
-    // Sets the shapes of the layout: the support outline (solid), and the nails (pins) and the layout outline (dashed)
-    // at the current offset. The nails are in mm from the centre of the support.
+    // Sets the shapes of the layout: the support outline (solid) and the nails (dots) at the current offset. The nails are in mm
+    // from the centre of the support. The shape of the layout is set by SetLayoutZone.
     public void SetLayoutShapes(SupportOutlineMm outline, IReadOnlyList<LayoutNailMm> nails)
     {
         _outline = outline;
         _nails = nails;
         _mmScale = SupportSidePx / SupportSideMm(outline);
         _supportMm = SupportExtentMm(outline);
+        RenderLayout();
+    }
+
+    // Sets the shape of the layout (its zone, the area its nails may lie in), in mm from the centre of the support like the nails.
+    // It is drawn dashed and moves with the layout offset, as the nails do. Null hides it.
+    public void SetLayoutZone(SupportOutlineMm? zone)
+    {
+        _zone = zone;
         RenderLayout();
     }
 
@@ -324,6 +350,12 @@ public sealed partial class JobStage : UserControl
         _message = string.Empty;
         _support = support;
         _input = input;
+        // The decoded picture of the previous input is dropped: until the new one is decoded, no preview is made from the old one.
+        if (input != null)
+        {
+            _picture = null;
+            _canvas = null;
+        }
         _edit = StartEdit(start);
         LoadControls(_edit);
         Render();
@@ -743,6 +775,7 @@ public sealed partial class JobStage : UserControl
         RulerTicksPath.Visibility = visibility;
         RulerLabels.Visibility = visibility;
         SupportPath.Visibility = visibility;
+        ZonePath.Visibility = visibility;
         NailsPath.Visibility = visibility;
         ReadoutText.Visibility = visibility;
         // The caption and the readout keep clear of the rulers on the Composition tab.
@@ -751,7 +784,8 @@ public sealed partial class JobStage : UserControl
             return;
         Canvas.SetLeft(ReadoutText, RulerLeftPx + 8);
         Canvas.SetTop(ReadoutText, Stage.ActualHeight - 56);
-        SupportPath.Data = OutlineGeometry();
+        SupportPath.Data = OutlineGeometry(_outline);
+        ZonePath.Data = OutlineGeometry(_zone);
         NailsPath.Data = NailsGeometry();
         GripsPath.Data = OutlineGripsGeometry();
         RenderRulers();
@@ -826,13 +860,15 @@ public sealed partial class JobStage : UserControl
         RulerLabels.Children.Add(label);
     }
 
-    // Moves the nails and the layout outline to the offset, in the stage's pixels, and shows the layout position.
+    // Moves the nails and the shape of the layout to the offset, in the stage's pixels, and shows the layout position.
     private void ApplyLayoutOffset()
     {
         double x = _offset.X * _mmScale;
         double y = -_offset.Y * _mmScale; // y up in mm, down in pixels
         NailsMove.X = x;
         NailsMove.Y = y;
+        ZoneMove.X = x;
+        ZoneMove.Y = y;
         ShowReadout(LayoutText());
     }
 
@@ -865,19 +901,21 @@ public sealed partial class JobStage : UserControl
             + " mm, y " + Millimetres(nail.Y + _offset.Y) + " mm");
     }
 
-    // The support outline as a closed polyline, or null when it has fewer than three points.
-    private Geometry? OutlineGeometry()
+    // A closed polyline of the stage (the support outline or the layout's shape), in mm from the centre of the support, or null
+    // when it has fewer than three points.
+    private Geometry? OutlineGeometry(SupportOutlineMm? outline)
     {
-        if (_outline == null || _outline.Points.Count < 3)
+        if (outline == null || outline.Points.Count < 3)
             return null;
-        IReadOnlyList<(double X, double Y)> points = _outline.Points;
+        IReadOnlyList<(double X, double Y)> points = outline.Points;
         var figure = new PathFigure { StartPoint = ToStage(points[0].X, points[0].Y), IsClosed = true, IsFilled = false };
         for (int i = 1; i < points.Count; i++)
             figure.Segments.Add(new LineSegment { Point = ToStage(points[i].X, points[i].Y) });
         return new PathGeometry { Figures = new PathFigureCollection { figure } };
     }
 
-    // The nails as dots of their diameter (at least 1.5 px). Above DrawnNailLimit nails, every nth one is drawn.
+    // The nails as dots of their diameter (at least 1.5 px). Above DrawnNailLimit nails, every nth one is drawn. The dots are
+    // filled with the nail colour of DrawingStyle (NailsPath).
     private Geometry NailsGeometry()
     {
         var group = new GeometryGroup();

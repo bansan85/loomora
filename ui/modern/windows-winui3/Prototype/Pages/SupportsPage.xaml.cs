@@ -22,6 +22,12 @@ public sealed partial class SupportsPage : Page
     private const string FreeSilhouette = "Free silhouette";
     private const string NoFileChosen = "No file chosen";
 
+    // An exclusion zone of a support, drawn in the preview: a red dashed area with a light fill. It is not the shape of a nail layout
+    // (that one has its own style, DrawingStyle), so it keeps the red of this page.
+    private static readonly Windows.UI.Color ExclusionColor = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
+    private static readonly Windows.UI.Color ExclusionFill = Windows.UI.Color.FromArgb(48, 0xC4, 0x2B, 0x1C);
+    private const double ExclusionThickness = 1.5;
+
     private static ProjectSession Session => ProjectState.Session;
 
     // The frames of the project, in display order (a 3D frame is a read-only row).
@@ -59,6 +65,7 @@ public sealed partial class SupportsPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
+        SupportOutline.StrokeThickness = DrawingStyle.SupportThickness;
         // Reading an SVG file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
         Unavailable.Apply(ChooseSvgButton, "support.svg");
         SupportList.ItemsSource = _supports;
@@ -440,10 +447,10 @@ public sealed partial class SupportsPage : Page
             Polygon polygon = new Polygon
             {
                 Points = points,
-                Stroke = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C)),
-                StrokeThickness = 1.5,
+                Stroke = new SolidColorBrush(ExclusionColor),
+                StrokeThickness = ExclusionThickness,
                 StrokeDashArray = new DoubleCollection { 4, 3 },
-                Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(48, 0xC4, 0x2B, 0x1C)),
+                Fill = new SolidColorBrush(ExclusionFill),
             };
             SupportPreview.Children.Add(polygon);
             _drawnZones.Add(new DrawnZone(polygon, zone, new Rect(minX, minY, maxX - minX, maxY - minY), scale));

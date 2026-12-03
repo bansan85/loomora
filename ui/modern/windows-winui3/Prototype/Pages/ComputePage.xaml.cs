@@ -15,7 +15,6 @@ using System.Linq;
 using System.Text;
 using System.ComponentModel;
 using System.Globalization;
-using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
@@ -25,8 +24,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Storage.Streams;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -40,8 +37,8 @@ public sealed partial class ComputePage : Page
     private const string ChooseComposition = "Choose a composition first.";
     private const string NoComposition = "The project has no composition yet. Create one on the Composition page.";
 
-    // The side of the preview bitmap the backend draws (loomora_path_job_preview).
-    private const uint PreviewMaxSide = 256;
+    // The name of a result the project holds none for: the first one of a new path (results may share a name, so no number).
+    private const string DefaultResultName = "New path";
 
     // The tokens of the closed lists of compute_path (ADR 0025 and 0026), in the order of the XAML items.
     private static readonly string[] FillPatterns = { "hatching", "triangulation", "polygonal_patterns", "eulerian_path" };
@@ -94,6 +91,13 @@ public sealed partial class ComputePage : Page
     // parameters the page holds; _refusal is the reason Start computation is disabled (null when the inputs are valid).
     private readonly DispatcherQueueTimer _validateTimer;
     private string? _refusal;
+    private int _validationTicket;
+
+    // The preview: the stage of the composition (a call that is overtaken is dropped), and the nails of the layout by identifier,
+    // read again only when the layout or the project's nails change.
+    private int _previewTicket;
+    private (uint Layout, int Handles, int Nails)? _nailPositionsKey;
+    private Dictionary<uint, (double X, double Y)>? _nailPositions;
 
     // The help text each editing control has when the project can be edited.
     private readonly Dictionary<Control, string> _helps = new Dictionary<Control, string>();
@@ -112,6 +116,10 @@ public sealed partial class ComputePage : Page
             RunValidation();
         };
         Notice.WireAll(this);
+        // The preview is the stage of the Composition tab, read-only (as the Compute nails page sets it).
+        PathStage.LayoutMode = true;
+        PathStage.ReadOnly = true;
+        PathStage.StoredOf = (geometry, canvas) => CompositionPage.ToStored(geometry, canvas, PathStage.PictureBox);
         Loaded += (sender, e) =>
         {
             ProjectState.Changed -= ProjectState_Changed;
@@ -120,7 +128,7 @@ public sealed partial class ComputePage : Page
             PathComputationSession.Shared.PropertyChanged += Job_PropertyChanged;
             Refresh();
             UpdateProgress();
-            _ = RefreshPreviewAsync();
+            _ = UpdatePreviewAsync();
         };
         Unloaded += (sender, e) =>
         {
@@ -259,7 +267,7 @@ public sealed partial class ComputePage : Page
             {
                 ShowParameters(saved, stored);
                 if (saved.StartNail == null)
-                    SetFirstNail(SelectedComposition?.Layout);
+                    _ = ShowFirstNailAsync(SelectedComposition?.Layout);
             }
 
             // Inside the loading guard: these set the controls, and what they set must not be saved again.
@@ -276,6 +284,7 @@ public sealed partial class ComputePage : Page
         }
         ApplyState();
         _ = UpdateSummaryAsync();
+        _ = UpdatePreviewAsync();
     }
 
     // Shows the parameters the project holds (the defaults for a member it does not hold). The picture type is not one of
@@ -297,7 +306,7 @@ public sealed partial class ComputePage : Page
         IterationsBox.Value = p.Metaheuristic.Iterations;
         SeedBox.Value = p.Seed;
         CompareCheck.IsChecked = p.CompareStrategies;
-        ResultNameBox.Text = p.ResultName ?? string.Empty;
+        ResultNameBox.Text = string.IsNullOrEmpty(p.ResultName) ? DefaultResultName : p.ResultName;
         LinesBox.Value = p.LineCount;
         MaxLengthBox.Value = p.MaxLengthM;
         ErrorThresholdBox.Value = p.ErrorThresholdPct;
@@ -362,17 +371,11 @@ public sealed partial class ComputePage : Page
     {
         if (_loading || CompositionBox == null)
             return;
-        _loading = true;
-        try
-        {
-            SetFirstNail(SelectedComposition?.Layout);
-        }
-        finally
-        {
-            _loading = false;
-        }
+        // The start nail is shown before the composition is saved: the parameters saved after it must carry the new one.
+        await ShowFirstNailAsync(SelectedComposition?.Layout);
         await SaveCompositionChoiceAsync();
         _ = UpdateSummaryAsync();
+        _ = UpdatePreviewAsync();
     }
 
     // Saves the composition of the job in compute_path.composition, which also copies its support, layout and picture into the
@@ -392,11 +395,26 @@ public sealed partial class ComputePage : Page
         UpdatePictureType();
     }
 
-    // The start nail is the first nail of the layout, or empty when the layout's nails are not in the saved file yet.
-    private void SetFirstNail(uint? layout)
+    // The start nail is the first nail of the layout as the project stands, or empty when the layout has no nail. The box is
+    // set under the loading guard: its change would save the parameters. A read overtaken by a later one is dropped.
+    private int _firstNailTicket;
+
+    private async Task ShowFirstNailAsync(uint? layout)
     {
-        uint? first = layout is uint id ? PathComputationSession.FirstNail(Session, id) : null;
-        StartNailBox.Value = first.HasValue ? first.Value : double.NaN;
+        int ticket = ++_firstNailTicket;
+        uint? first = layout is uint id ? await PathComputationSession.FirstNailAsync(Session, id) : null;
+        if (ticket != _firstNailTicket)
+            return;
+        bool loading = _loading;
+        _loading = true;
+        try
+        {
+            StartNailBox.Value = first.HasValue ? first.Value : double.NaN;
+        }
+        finally
+        {
+            _loading = loading;
+        }
     }
 
     // The one-line summary of the composition, in the wording of the edit summary (contracts/ui-composition.md): "Test: Circle
@@ -770,13 +788,13 @@ public sealed partial class ComputePage : Page
 
     // The reason Start computation is refused for the page: its own range check, then the first refusal of
     // loomora_path_validate, verbatim (spec 006 D-UI2). Null when the request is valid. The project is read, not changed.
-    private string? CurrentRefusal()
+    private async Task<string?> CurrentRefusalAsync()
     {
         CompositionParams? composition = SelectedComposition;
         if (composition == null)
             return ChooseComposition;
         string? request = PathComputationSession.CompositionRequest(JobsEntry.RequestFor(PageParameters()), composition);
-        return Problem() ?? (request == null ? null : PathComputationSession.Validate(Session, request));
+        return Problem() ?? (request == null ? null : await PathComputationSession.ValidateAsync(Session, request));
     }
 
     // 200 ms after the last change (spec 006 T063). Not during a run: Start is refused then.
@@ -790,12 +808,13 @@ public sealed partial class ComputePage : Page
     }
 
     // The validation timer: the refusal is recomputed, and the page is updated only when it changed.
-    private void RunValidation()
+    private async void RunValidation()
     {
         if (!Session.HasProject || _loading)
             return;
-        string? refusal = CurrentRefusal();
-        if (refusal == _refusal)
+        int ticket = ++_validationTicket;
+        string? refusal = await CurrentRefusalAsync();
+        if (ticket != _validationTicket || refusal == _refusal)
             return;
         _refusal = refusal;
         UpdateJob();
@@ -814,8 +833,8 @@ public sealed partial class ComputePage : Page
                 return;
             job.Discard();
         }
-        // The run reads the saved project (spec 006 D-UI1): the parameters of the page are saved first, and the run does not
-        // start when they cannot be saved.
+        // The run reads the project as it stands, changes not yet saved included (Session/ProjectSession.Working.cs): the
+        // parameters of the page are put in the project first, and the run does not start when they cannot be.
         if (!await Save())
         {
             UpdateJob();
@@ -959,7 +978,23 @@ public sealed partial class ComputePage : Page
         ApplyState();
     }
 
-    // The drawing of the job in the preview (compute.path-preview), drawn by the backend at 256 px.
+    // The preview is the stage of the composition chosen, read-only (CompositionStage.ShowAsync, as the Compute nails page shows
+    // it): the support, the shape and the nails of its layout, the rulers and the picture. Then the path of the job is drawn over
+    // it (RefreshPreviewAsync). A call overtaken by a later one is dropped.
+    private async Task UpdatePreviewAsync()
+    {
+        int ticket = ++_previewTicket;
+        CompositionParams? composition = SelectedComposition;
+        await CompositionStage.ShowAsync(PathStage, Session, composition == null ? null : FrameOf(composition),
+                                         composition == null ? null : LayoutOf(composition),
+                                         composition == null ? null : ImageOf(composition), composition,
+                                         () => ticket == _previewTicket);
+        if (ticket == _previewTicket)
+            await RefreshPreviewAsync();
+    }
+
+    // The path of the job drawn over the nails of its layout: the nails it visits, in the order of its steps (the lines drawn so
+    // far while a run goes on). Only for the composition the job was started for. A call while one is running is done after it.
     private async Task RefreshPreviewAsync()
     {
         if (_previewBusy)
@@ -970,17 +1005,17 @@ public sealed partial class ComputePage : Page
         _previewBusy = true;
         try
         {
-            RgbaImage? image = await PathComputationSession.Shared.PreviewAsync(PreviewMaxSide);
-            if (image == null)
+            PathComputationSession job = PathComputationSession.Shared;
+            CompositionParams? composition = SelectedComposition;
+            uint[]? visited = await job.StepNailsAsync();
+            LayoutInfo? layout = composition == null ? null : LayoutOf(composition);
+            if (visited == null || layout == null || job.JobComposition != composition?.Id)
             {
-                PathPreview.Source = null;
-                PathPreview.Visibility = Visibility.Collapsed;
-                PreviewPlaceholder.Visibility = Visibility.Visible;
+                PathStage.SetStringPoints(null);
                 return;
             }
-            PathPreview.Source = await ToBitmapAsync(await Pictures.EncodePngAsync(image));
-            PathPreview.Visibility = Visibility.Visible;
-            PreviewPlaceholder.Visibility = Visibility.Collapsed;
+            Dictionary<uint, (double X, double Y)> positions = await NailPositionsAsync(layout.Id);
+            PathStage.SetStringPoints(visited.Where(positions.ContainsKey).Select(id => positions[id]).ToList());
         }
         finally
         {
@@ -993,15 +1028,19 @@ public sealed partial class ComputePage : Page
         }
     }
 
-    private static async Task<BitmapImage> ToBitmapAsync(byte[] png)
+    // The nails of a layout by identifier, in mm, read once per layout and per change of the project (its handles and its nails).
+    private async Task<Dictionary<uint, (double X, double Y)>> NailPositionsAsync(uint layout)
     {
-        using InMemoryRandomAccessStream stream = new InMemoryRandomAccessStream();
-        await stream.WriteAsync(png.AsBuffer());
-        stream.Seek(0);
-        BitmapImage bitmap = new BitmapImage();
-        await bitmap.SetSourceAsync(stream);
-        return bitmap;
+        var key = (Layout: layout, Handles: Session.HandleGeneration, Nails: Session.NailsGeneration);
+        if (_nailPositions != null && _nailPositionsKey is { } known && known.Equals(key))
+            return _nailPositions;
+        List<LayoutNailMm> nails = await CompositionStage.ReadNailsAsync(Session, layout) ?? new List<LayoutNailMm>();
+        _nailPositions = nails.ToDictionary(nail => (uint)nail.Id, nail => (nail.X, nail.Y));
+        _nailPositionsKey = key;
+        return _nailPositions;
     }
+
+    private ImageItem? ImageOf(CompositionParams composition) => _images.FirstOrDefault(image => image.Id == composition.Image);
 
     // ---- the job summary ----
 

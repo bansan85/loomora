@@ -6,6 +6,8 @@
     xmlns:pages="using:Loomora.WinUI.Prototype.Pages">
 
     <Page.Resources>
+        <!-- The outline of a support is solid, in the accent colour, 2 px: the same line as the editor's preview and as the Nail layouts
+             pages (DrawingStyle.SupportThickness; XAML cannot read that constant, so the value is kept equal to it). -->
         <DataTemplate x:Key="SupportItemTemplate">
             <Grid ColumnSpacing="12" Padding="0,6">
                 <Grid.ColumnDefinitions>
@@ -14,7 +16,7 @@
                 </Grid.ColumnDefinitions>
                 <Canvas Width="48" Height="48">
                     <Polygon Points="{Binding Outline}" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                             StrokeThickness="1.5" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                             StrokeThickness="2" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
                 </Canvas>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -69,8 +71,11 @@
                         PointerReleased="SupportPreview_PointerReleased" PointerCaptureLost="SupportPreview_PointerCaptureLost"
                         AutomationProperties.Name="Support preview, zones can be dragged"
                         AutomationProperties.AutomationId="supports.support-preview-canvas">
+                    <!-- Solid, in the accent colour; its thickness is DrawingStyle.SupportThickness (set in code). -->
                     <Polygon x:Name="SupportOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                             StrokeThickness="2" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                             Fill="{ThemeResource SubtleFillColorSecondaryBrush}"
+                             AutomationProperties.AutomationId="supports.support-outline"
+                             AutomationProperties.Name="Support outline, solid line" />
                 </Canvas>
             </Border>
             <!-- The refusal of the shape module (the field and the reason), shown while a value is not valid. -->
