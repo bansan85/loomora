@@ -250,7 +250,7 @@ JOBS_SCHEMA = {
         "compute_path": {
             "type": "object",
             "required": ["mode", "algorithm", "fill_pattern", "max_length_m", "error_threshold_pct", "start_nail",
-                         "line_count", "transparency", "string_diameter_mm", "contrast", "resolution", "engine",
+                         "line_count", "transparency", "resolution", "engine",
                          "strategy", "seed", "compare_strategies"],
             "properties": {
                 "mode": {"enum": ["photo", "vector"]},
@@ -275,7 +275,7 @@ JOBS_SCHEMA = {
                 "error_threshold_pct": {"type": "number", "minimum": 0, "maximum": 100},
                 "start_nail": {"type": ["integer", "null"], "minimum": 0, "maximum": U32},
                 "line_count": {"type": "integer", "minimum": 1, "maximum": 100000},
-                "transparency": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+                "transparency": {"type": "number", "minimum": 0.001, "maximum": 1},
                 "string_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
                 "contrast": {"type": "number", "minimum": -100, "maximum": 100},
                 "resolution": {"enum": ["standard", "high_quality", "low_memory"]},
