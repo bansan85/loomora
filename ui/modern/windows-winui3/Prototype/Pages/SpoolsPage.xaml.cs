@@ -75,14 +75,17 @@ internal sealed class SpoolItem
 // The Spools page on the open project: the list is the spools of the project (read from the session), every
 // change goes through the session (add, replace, remove, set_order) and, for a change or a removal that
 // results depend on, through its dependents confirmation. The Edit and Delete items of the "…" menu of a row are the
-// only way to edit or delete a spool (a click on the row does nothing). The palettes add named colours to the list; the
-// weaving strategy is saved in compute.json (Session/JobsEntry.cs).
+// only way to edit or delete a spool (a click on the row does nothing). The weaving strategy is saved in compute.json
+// (Session/JobsEntry.cs).
 public sealed partial class SpoolsPage : Page
 {
     // The colour, diameter (mm) and length (m) of a new spool.
     private const string DefaultHex = "#F4F4F0";
     private const double DefaultDiameter = 0.3;
     private const double DefaultLength = 120;
+
+    // A project holds at most this many spools (the requirements, section 7.1).
+    private const int MaxSpools = 12;
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Spools).
     private const string EditMenuId = "spools.edit-menu-item";
@@ -162,7 +165,7 @@ public sealed partial class SpoolsPage : Page
 
     // ---- showing the project ----
 
-    // Shows the spools, the palette and the weaving strategy of the open project, and the state of the controls.
+    // Shows the spools and the weaving strategy of the open project, and the state of the controls.
     private void RefreshAll()
     {
         IReadOnlyList<SpoolRecord> records = SpoolItems.Read(Session);
@@ -181,15 +184,14 @@ public sealed partial class SpoolsPage : Page
 
         UpdateButtons();
         UpdateEditorControls();
-        UpdatePalette();
         UpdateWeaving();
     }
 
     // The Add spool button: disabled with the reason for a light project and by the limit of 12.
     private void UpdateButtons()
     {
-        bool full = _items.Count >= PaletteMapper.MaxColours;
-        string addHelp = full ? PaletteMapper.CapacityProblem(_items.Count, 1) ?? string.Empty : string.Empty;
+        bool full = _items.Count >= MaxSpools;
+        string addHelp = full ? "A project holds at most " + MaxSpools + " spools." : string.Empty;
         ReadOnly.Apply(AddSpoolButton, Session, addHelp, !full);
     }
 
@@ -201,40 +203,6 @@ public sealed partial class SpoolsPage : Page
         ReadOnly.Apply(DiameterBox, Session);
         ReadOnly.Apply(LengthBox, Session, LengthHelp);
         ReadOnly.Apply(SaveButton, Session);
-    }
-
-    private PaletteKind SelectedPalette() =>
-        PaletteBox.SelectedIndex == 0 ? PaletteKind.Cmyk : PaletteBox.SelectedIndex == 1 ? PaletteKind.Grayscale : PaletteKind.Custom;
-
-    private void PaletteBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_syncing)
-            UpdatePalette();
-    }
-
-    // The hint of the chosen palette, and the Add palette colours button: disabled for a custom palette (its
-    // colours are the spools the person adds), when the list has every colour already, and for a light project.
-    private void UpdatePalette()
-    {
-        PaletteKind kind = SelectedPalette();
-        IReadOnlyList<PaletteColour> colours = PaletteMapper.Colours(kind);
-        IReadOnlyList<PaletteColour> missing = PaletteMapper.Missing(kind, _items.Select(item => item.Record.Colour));
-        string help = string.Empty;
-        if (kind == PaletteKind.Custom)
-        {
-            PaletteHint.Text = "A custom palette is the list itself: add up to " + PaletteMapper.MaxColours +
-                               " spools, each colour with its own name.";
-            help = "A custom palette has no colours to add: add spools with the Add spool button.";
-        }
-        else
-        {
-            PaletteHint.Text = "Adds " + string.Join(", ", colours.Select(colour => colour.Name)) +
-                               " to the list. The spools you already have stay.";
-            if (missing.Count == 0)
-                help = "The list already has every colour of this palette.";
-        }
-        ReadOnly.Apply(PaletteBox, Session);
-        ReadOnly.Apply(ApplyPaletteButton, Session, help, kind != PaletteKind.Custom && missing.Count > 0);
     }
 
     // The weaving strategy saved in the project, and the rule that interleaving needs two spools.
@@ -351,10 +319,9 @@ public sealed partial class SpoolsPage : Page
         if (_working)
             return;
         string name = NameBox.Text;
-        string? nameProblem = PaletteMapper.NameProblem(name);
-        if (nameProblem != null)
+        if (string.IsNullOrWhiteSpace(name))
         {
-            Notice.Error("Save the spool", nameProblem, "The spool was not saved.",
+            Notice.Error("Save the spool", "The colour has no name.", "The spool was not saved.",
                          "Type a name for the colour, then save the spool again.");
             return;
         }
@@ -452,45 +419,6 @@ public sealed partial class SpoolsPage : Page
         }
     }
 
-    // ---- palette ----
-
-    // Adds the colours of the chosen palette that the list does not have yet, each with its name, one spool each
-    // (0.3 mm, 120 m like a new spool). The spools already there stay; nothing is added past 12 colours.
-    private async void ApplyPalette_Click(object sender, RoutedEventArgs e)
-    {
-        if (_working)
-            return;
-        PaletteKind kind = SelectedPalette();
-        IReadOnlyList<PaletteColour> missing = PaletteMapper.Missing(kind, _items.Select(item => item.Record.Colour));
-        if (missing.Count == 0)
-            return;
-        string? capacity = PaletteMapper.CapacityProblem(_items.Count, missing.Count);
-        if (capacity != null)
-        {
-            Notice.Error("Add the palette colours", capacity, "No colour was added.",
-                         "Remove a spool, then add the palette colours again.");
-            return;
-        }
-
-        _working = true;
-        try
-        {
-            foreach (PaletteColour colour in missing)
-            {
-                SessionResult result = await AddAsync(colour.Name, colour.Hex, DefaultDiameter, DefaultLength);
-                if (!result.Succeeded)
-                {
-                    Failed("Add the palette colours", result, "Add the palette colours again when the project is ready.");
-                    break;
-                }
-            }
-        }
-        finally
-        {
-            _working = false;
-        }
-    }
-
     // ---- weaving strategy ----
 
     // Saves the strategy chosen in the radio buttons in compute.json (compute_path.strategy) through the session.
@@ -541,11 +469,13 @@ public sealed partial class SpoolsPage : Page
 
     private static string ToHex(Windows.UI.Color color) => "#" + color.R.ToString("X2") + color.G.ToString("X2") + color.B.ToString("X2");
 
+    // "#RRGGBB" to an opaque colour; grey when it cannot be read.
     private static Windows.UI.Color FromHex(string hex)
     {
         try
         {
-            return PaletteMapper.FromHex(hex);
+            int value = Convert.ToInt32(hex.TrimStart('#'), 16);
+            return Windows.UI.Color.FromArgb(255, (byte)(value >> 16), (byte)(value >> 8), (byte)value);
         }
         catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is ArgumentException)
         {
