@@ -62,6 +62,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     private uint? _frame;
     private uint? _layout;
     private uint? _image;
+    private uint? _composition;
     private uint[] _spools = Array.Empty<uint>();
 
     public PathComputationSession()
@@ -106,13 +107,23 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     }
 
     // The first refusal of loomora_path_validate for the request, the text the backend wrote ("field: rule", shown as it
-    // is, spec 006 D-UI2), or null when the request is valid. Only the project is read: nothing is saved or started.
-    internal static unsafe string? Validate(ProjectSession session, string requestJson)
+    // is, spec 006 D-UI2), or null when the request is valid. Only the project is read, as it stands (unsaved changes
+    // included): nothing is saved or started. The refusal also gives the reason when the project cannot be read.
+    internal static async Task<string?> ValidateAsync(ProjectSession session, string requestJson)
+    {
+        (ProjectSession.ReaderLease? lease, string? refusal) = await session.LeaseReaderAsync();
+        if (lease == null)
+            return refusal;
+        using (lease)
+            return ValidateWith(lease.Handle, requestJson);
+    }
+
+    private static unsafe string? ValidateWith(nint reader, string requestJson)
     {
         byte[] message = new byte[1024];
         int rc;
         fixed (byte* buffer = message)
-            rc = Native.PathValidate(session.ReaderHandle, requestJson, AvailableBytes, buffer, (nuint)message.Length);
+            rc = Native.PathValidate(reader, requestJson, AvailableBytes, buffer, (nuint)message.Length);
         if (rc == 0)
             return null;
         if (rc == Native.ErrNoMemory)
@@ -142,9 +153,22 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         {
             return error.Message;
         }
-        nint reader = session.ReaderHandle;
+        // The job is created from the project as it stands (unsaved changes included); the reader is given back once it is made.
+        (ProjectSession.ReaderLease? lease, string? leaseRefusal) = await session.LeaseReaderAsync();
+        if (lease == null)
+            return leaseRefusal;
         ulong available = AvailableBytes;
-        (int rc, nint job) = await Task.Run(() => CreateJob(reader, requestJson, picture, available));
+        nint reader = lease.Handle;
+        int rc;
+        nint job;
+        try
+        {
+            (rc, job) = await Task.Run(() => CreateJob(reader, requestJson, picture, available));
+        }
+        finally
+        {
+            lease.Dispose();
+        }
         if (rc != 0)
             return rc == Native.ErrNoMemory ? NoMemoryText : ProjectSession.CodeText(rc);
 
@@ -235,10 +259,42 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             foreach (JsonNode? spool in array)
                 if (spool is JsonValue value && value.TryGetValue(out uint id))
                     spools.Add(id);
+        _composition = composition.Id;
         _frame = composition.Frame;
         _layout = composition.Layout;
         _image = composition.Image;
         _spools = spools.ToArray();
+    }
+
+    // The composition the job was started for, or null without a job.
+    public uint? JobComposition => HasJob ? _composition : null;
+
+    // The nails the job visits, in the order of its steps: the lines drawn so far while a run goes on, all of them once it
+    // stopped or finished. Null without a job. Read on a worker thread, under the lock of the job.
+    public Task<uint[]?> StepNailsAsync() => Task.Run(ReadStepNails);
+
+    private unsafe uint[]? ReadStepNails()
+    {
+        lock (_gate)
+        {
+            if (_job == 0)
+                return null;
+            long count = Native.PathJobStepCount(_job);
+            if (count < 0)
+                return null;
+            if (count == 0)
+                return Array.Empty<uint>();
+            var steps = new Native.LoomoraStep[count];
+            long read;
+            fixed (Native.LoomoraStep* output = steps)
+                read = Native.PathJobReadSteps(_job, 0, (nuint)count, output);
+            if (read != count)
+                return null;
+            var nails = new uint[steps.Length];
+            for (int i = 0; i < steps.Length; i++)
+                nails[i] = steps[i].Nail;
+            return nails;
+        }
     }
 
     // Drops the job: a stopped or finished job at once, a running one after its last line (the worker frees it).
@@ -469,13 +525,20 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         return bytes == null ? null : Encoding.UTF8.GetString(bytes, 0, bytes.Length - 1);
     }
 
-    // The first nail of a layout of the project, read from the saved file (the default start nail, FR-004); null when the
-    // layout is not in the saved file or has no nail.
-    public static unsafe uint? FirstNail(ProjectSession session, uint layout)
+    // The first nail of a layout of the project as it stands, unsaved nails included (the default start nail, FR-004): read
+    // through a reader leased from the session (ProjectSession.LeaseReaderAsync). Null when the project cannot be read, the
+    // layout is not in it or it has no nail.
+    public static async Task<uint?> FirstNailAsync(ProjectSession session, uint layout)
     {
-        nint reader = session.ReaderHandle;
-        if (reader == 0)
+        (ProjectSession.ReaderLease? lease, _) = await session.LeaseReaderAsync();
+        if (lease == null)
             return null;
+        using (lease)
+            return ReadFirstNail(lease.Handle, layout);
+    }
+
+    private static unsafe uint? ReadFirstNail(nint reader, uint layout)
+    {
         Native.LoomoraNail nail;
         long read = Native.LayoutReadNails(reader, layout, 0, (nuint)1, &nail);
         return read == 1 ? nail.Id : null;

@@ -399,6 +399,7 @@ internal sealed partial class ProjectSession : IDisposable
         if (editor == 0 || !HasProject || State == SessionState.Saving)
             return;
         State = SessionState.Dirty;
+        RetireWorkingCopy(); // the copy the reads use shows the project before this edit
         RefreshItems();
         RaiseChanged();
     }
