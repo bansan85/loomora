@@ -20,7 +20,13 @@
     {"set": "supports.support-list", "value": "Square 50"},
     {"wait": 1000},
     {"expect_named": "supports.support-preview-canvas"},
-    {"expect": "supports.editor-title-text", "value": "Square 50", "timeout_ms": 10000},
-    {"expect_list": "supports.support-list", "rows": [["Square 50"]]}
+    {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+    {"invoke": "supports.add-support-menu-button"},
+    {"invoke": "supports.2d-menu-item"},
+    {"expect_named": "supports.support-preview-canvas"},
+    {"expect": "supports.name-box", "value": "New support", "timeout_ms": 10000},
+    {"invoke": "supports.back-to-the-supports-button"}
   ]
 }

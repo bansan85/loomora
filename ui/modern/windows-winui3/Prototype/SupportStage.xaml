@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Loomora.WinUI.Prototype.SupportStage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Loomora.WinUI.Prototype">
+
+    <!-- The stage of the support editor: the outline of the support (solid, in the accent colour) and its exclusion zones
+         (red, dashed) on the millimetre rulers of the Composition tab (MmRulers). The support is centred, so that 0 mm on both
+         rulers is its centre; a zone is dragged with the pointer. -->
+    <local:StageCanvas x:Name="Stage" Background="{ThemeResource LayerFillColorDefaultBrush}"
+                       SizeChanged="Stage_SizeChanged"
+                       PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
+                       PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost"
+                       AutomationProperties.Name="Support preview, zones can be dragged"
+                       AutomationProperties.AutomationId="supports.support-preview-canvas">
+        <Polygon x:Name="SupportOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                 Fill="{ThemeResource SubtleFillColorSecondaryBrush}" IsHitTestVisible="False"
+                 AutomationProperties.AutomationId="supports.support-outline"
+                 AutomationProperties.Name="Support outline, solid line" />
+
+        <Rectangle x:Name="RulerTop" Fill="{ThemeResource CardBackgroundFillColorDefaultBrush}" IsHitTestVisible="False" />
+        <Rectangle x:Name="RulerLeft" Fill="{ThemeResource CardBackgroundFillColorDefaultBrush}" IsHitTestVisible="False" />
+        <Path x:Name="RulerTicksPath" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1"
+              IsHitTestVisible="False" AutomationProperties.Name="Rulers" />
+        <Canvas x:Name="RulerLabels" IsHitTestVisible="False" />
+
+        <!-- The position of the pointer, or of the zone being dragged, in mm from the centre of the support. -->
+        <TextBlock x:Name="ReadoutText" Style="{StaticResource Hint}" IsHitTestVisible="False" />
+    </local:StageCanvas>
+</UserControl>

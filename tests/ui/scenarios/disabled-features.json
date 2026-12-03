@@ -15,7 +15,7 @@
     "Positioning: the Augmented reality group (positioning.augmented-reality-button and the panel with ar-back-button, the three millimetre boxes, Export marker sheet and Start placement session) is in a panel that is Visibility Collapsed in the current XAML (PositioningPage.xaml, ArPanel); the runner finds no collapsed control. T088 must show the group disabled, not collapsed, for these steps to pass. The planned notice positioning.planned-notice is an InfoBar, not a control: its text is not checked here",
     "Transfer: shell.nav-transfer stays visible and unselectable (T089); go on it is not used because go fails when the item is unavailable",
     "Support SVG: the button supports.choose-svg-file-button (accessible name Choose SVG file, in FreeSvgPanel of SupportsPage.xaml) is collapsed unless the shape is Free silhouette, so the step first sets shape.shape-combo (ShapeConfigPanel) to Free silhouette, checks the button disabled with the reason of Unavailable.cs (support.svg), then sets the shape back to Square, the shape of Square 50 (the ComboBoxItem names of ShapeConfigPanel.xaml); the revert is not checked in the session",
-    "Support 3D: the 3D choice supports.3d-planned-radio is in the support editor, reached by selecting the 2D row Square 50; selecting the 3D row shows the reason in shell.notice-bar (SupportsPage.xaml.cs, SupportList_SelectionChanged). supports.import-mesh-button is not checked: it sits in Shape3DPanel, which SupportsPage.xaml.cs keeps collapsed (line 200) and a 3D row opens no editor, so the runner cannot reach it; the page owner must decide how the mesh action of a 3D support is shown",
+    "Support 3D: the 3D choice supports.3d-menu-item is in the menu of the Add support button (supports.add-support-menu-button), reached from the list through the back button of the editor of the 2D row Square 50; selecting the 3D row shows the reason in shell.notice-bar (SupportsPage.xaml.cs, SupportList_SelectionChanged). supports.import-mesh-button is not checked: it sits in Shape3DPanel, which SupportsPage.xaml.cs keeps collapsed (line 200) and a 3D row opens no editor, so the runner cannot reach it; the page owner must decide how the mesh action of a 3D support is shown",
     "Persistence: the title is changed so that Save writes the file; restart, then Open on the same file (a restart does not reopen the last project); the values read back are the ones saved in the project; expect_file validate checks the saved file. The bytes of compute.json are compared by roundtrip-matrix (T096), not here; the Settings not-stored check of Voice and Language belongs to settings.json (T091)",
     "this scenario cannot pass until the Phase 8 pages are bound: T085 (Network), T086 (Compute nails), T087 (Compute path), T088 (Nail positioning, with the group shown disabled), T089 (Transfer), T090 (Settings list); the Settings Voice and Language controls are bound by T093; the Workshop Voice mode radio and the Supports 3D choice are still to be checked against their binding tasks",
     "no unsaved prompt is armed before the open of path-reference: the project is not dirty at that point (nothing the scenario does after the restart edits it), so Session/ProjectCommands.cs OpenFileAsync opens the file without asking; an answer step failed with no dialog"
@@ -35,7 +35,11 @@
     {"set": "shape.shape-combo", "value": "Free silhouette"},
     {"expect_disabled": "supports.choose-svg-file-button", "reason": "SVG supports are not available in this version."},
     {"set": "shape.shape-combo", "value": "Square"},
-    {"expect_disabled": "supports.3d-planned-radio", "reason": "3D supports are planned and not available in this version."},
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"invoke": "supports.add-support-menu-button"},
+    {"expect_disabled": "supports.3d-menu-item", "reason": "3D supports are planned and not available in this version."},
+    {"invoke": "supports.2d-menu-item"},
+    {"invoke": "supports.back-to-the-supports-button"},
     {"set": "supports.support-list", "value": "Cube 100, 3D, planned"},
     {"expect": "shell.notice-bar", "contains": "3D supports are planned and not available in this version."},
 
