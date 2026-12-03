@@ -1,14 +1,14 @@
-// The canvas of the path computation (spec 006, T034): the canvas size per resolution level (research D2, D9),
-// the box resampling of the target, the luma, the transmittance of a target and the string layers a pixel needs
-// (the layer model, photographs and solid shapes), the support colour (from frame.background), the contrast with its
-// clamp, and the mask of a region (outline minus exclusions, as the Clipper2 difference gives it). Every expected
-// value is written by hand from these definitions.
+// The canvas of the path computation (spec 006, T034, ADR 0039): the canvas size per resolution level (research D2,
+// D9), the box resampling of the target, the luma, the string layers a pixel needs (the layer model, photographs and
+// solid shapes), the support colour (from frame.background), the contrast with its clamp, and the mask of a region
+// (outline minus exclusions, as the Clipper2 difference gives it). Every expected value is written by hand from these
+// definitions, or from the formula in double where the test says so.
 //
 // Luma (research D2): the integer weights of the grayscale adjustment, (2126 r + 7152 g + 722 b + 5000) / 10000.
-// Transmittance T: the share of the paper (the support colour) that must stay visible. A photograph: T = L / 255. A
-// solid shape: T = 1 from L = 250, else L / 255. T is clamped to [1/255, 1].
-// Layers: a layer of transparency a multiplies T by (1 - a), so a pixel needs k = ln(T) / ln(1 - a) layers (T = 1
-// gives 0). k is in Q16 fixed point (1.0 = 65536). The contrast checks start from Q16 values that are exact.
+// Layer model (ADR 0039): the target of a photograph is T = L / 255 (L clamped to [1, 255]); a solid shape has T = 1
+// from L = 250. A layer of transparency a multiplies T by (1 - a), so a pixel needs k = ln(T) / ln(1 - a) layers,
+// that is k = 256 ln(255 / L) / c units in Q8 (1 layer = 256 units) with c = -ln(1 - a) in Q32. The counts come from
+// the integer logs of fixed_math.hpp, so they are the same on every platform.
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -147,126 +147,115 @@ TEST_CASE("path canvas: the support colour is read as RGB, white when the text i
     REQUIRE(rgb[2] == 255);
 }
 
-TEST_CASE("path canvas: the transmittance of a photograph is linear in the luma", "[path]") {
-    // T = L / 255 for every luma from 1 to 255, so each level adds 1/255. Black is the clamp (see the next case).
-    for (std::uint32_t l = 1; l <= 255; ++l)
-        REQUIRE(lp::transmittance_of(static_cast<std::uint8_t>(l), false) == Approx(l / 255.0).margin(1e-12));
-    REQUIRE(lp::transmittance_of(255, false) == 1.0);
-}
-
-TEST_CASE("path canvas: the transmittance is clamped to 1/255, black is not fully opaque", "[path]") {
-    REQUIRE(lp::transmittance_of(0, false) == Approx(1.0 / 255.0).margin(1e-12));
-    REQUIRE(lp::transmittance_of(0, true) == Approx(1.0 / 255.0).margin(1e-12));
-}
-
-TEST_CASE("path canvas: a solid shape counts a clean white, from 250, as fully transparent", "[path]") {
-    REQUIRE(lp::transmittance_of(255, true) == 1.0);
-    REQUIRE(lp::transmittance_of(250, true) == 1.0);
-    // Below 250 the solid shape follows the photograph rule, T = L / 255.
-    REQUIRE(lp::transmittance_of(249, true) == Approx(249.0 / 255.0).margin(1e-12));
-    REQUIRE(lp::transmittance_of(249, true) < 1.0);
-}
-
 TEST_CASE("path canvas: a fully transparent target needs no string layer", "[path]") {
-    // k = ln(1) / ln(1 - a) = 0, whatever the transparency.
-    REQUIRE(lp::layers_q16(1.0, 0.5) == 0);
-    REQUIRE(lp::layers_q16(1.0, 0.001) == 0);
-    REQUIRE(lp::layers_q16(1.0, 0.999) == 0);
-}
-
-TEST_CASE("path canvas: the solid shape rule, L = 250 needs no layer and L = 249 needs one", "[path]") {
-    REQUIRE(lp::layers_q16(lp::transmittance_of(250, true), 0.5) == 0);
-    REQUIRE(lp::layers_q16(lp::transmittance_of(249, true), 0.5) > 0);
-}
-
-TEST_CASE("path canvas: one layer of transparency 0.5 covers a transmittance of 0.5", "[path]") {
-    // k = ln(0.5) / ln(0.5) = 1, that is 65536 in Q16; a transmittance of 0.25 needs two layers.
-    REQUIRE(lp::layers_q16(0.5, 0.5) == 65536);
-    REQUIRE(lp::layers_q16(0.25, 0.5) == 131072);
-}
-
-TEST_CASE("path canvas: the layers of a photograph are the logarithm of its linear transmittance", "[path]") {
-    // k = ln(L / 255) / ln(1 - a) for a = 0.2, in Q16. The transmittance is linear in L, the layers are not.
-    const double a = 0.2;
-    for (std::uint32_t l = 1; l <= 255; ++l) {
-        const double expected = std::log(l / 255.0) / std::log(1.0 - a) * 65536.0;
-        const std::int64_t layers = lp::layers_q16(lp::transmittance_of(static_cast<std::uint8_t>(l), false), a);
-        REQUIRE(std::fabs(static_cast<double>(layers) - expected) <= 1.0);
+    // T = 1 (L = 255 of a photograph) is 0 layers, whatever the transparency, and so is a clean white of a solid shape.
+    const double transparencies[3] = {0.001, 0.5, 0.999};
+    for (std::size_t i = 0; i < 3; ++i) {
+        REQUIRE(lp::luma_layers_q8(transparencies[i], false)[255] == 0);
+        REQUIRE(lp::luma_layers_q8(transparencies[i], true)[255] == 0);
     }
 }
 
-TEST_CASE("path canvas: black needs the most layers, and the layers fall as the luma rises", "[path]") {
-    // Black is T = 1/255 after the clamp: k = ln(255) / ln(2), about 7.994, that is about 523918 in Q16.
-    const double a = 0.5;
-    const std::int64_t black = lp::layers_q16(lp::transmittance_of(0, false), a);
-    REQUIRE(std::fabs(static_cast<double>(black) - std::log(255.0) / std::log(2.0) * 65536.0) <= 1.0);
-    for (std::uint32_t l = 0; l <= 255; ++l) {
-        const std::uint8_t luma = static_cast<std::uint8_t>(l);
-        REQUIRE(lp::layers_q16(lp::transmittance_of(luma, false), a) <= black);
-        REQUIRE(lp::layers_q16(lp::transmittance_of(luma, true), a) <= black);
-        if (l > 0) {
-            const std::uint8_t darker = static_cast<std::uint8_t>(l - 1);
-            REQUIRE(lp::layers_q16(lp::transmittance_of(darker, false), a) >=
-                    lp::layers_q16(lp::transmittance_of(luma, false), a));
+TEST_CASE("path canvas: the solid shape rule, from L = 250 no layer, below it the photograph rule", "[path]") {
+    const std::vector<std::int64_t> solid = lp::luma_layers_q8(0.5, true);
+    const std::vector<std::int64_t> photo = lp::luma_layers_q8(0.5, false);
+    for (std::size_t l = 250; l <= 255; ++l)
+        REQUIRE(solid[l] == 0);
+    for (std::size_t l = 0; l < 250; ++l)
+        REQUIRE(solid[l] == photo[l]);
+    REQUIRE(solid[249] > 0);
+    REQUIRE(photo[250] > 0);
+}
+
+TEST_CASE("path canvas: the layers of black and of mid grey at a = 0.5, by hand", "[path]") {
+    // k = 256 ln(255 / L) / ln 2 units (1 layer = 256 units), from the layer model of canvas.hpp. Computed by hand:
+    // L = 1 (black, T = 1/255): 256 x 7.994353 = 2046.47 units. L = 128 (T = 128/255): 256 x 0.994353 = 254.55 units.
+    // Both are checked within one unit.
+    const std::vector<std::int64_t> photo = lp::luma_layers_q8(0.5, false);
+    REQUIRE(std::fabs(static_cast<double>(photo[1]) - 2046.47) <= 1.0);
+    REQUIRE(std::fabs(static_cast<double>(photo[128]) - 254.55) <= 1.0);
+    REQUIRE(lp::max_layers_q8(0.5) == photo[1]);
+}
+
+TEST_CASE("path canvas: the layers fall as the luma rises, and black is the most layers", "[path]") {
+    const double transparencies[3] = {0.5, 0.2, 0.001};
+    for (std::size_t i = 0; i < 3; ++i) {
+        const std::vector<std::int64_t> photo = lp::luma_layers_q8(transparencies[i], false);
+        REQUIRE(photo.size() == 256u);
+        // Black is T = 1/255 after the clamp (0 is read as 1): it has the most layers, and no count is above it.
+        REQUIRE(photo[0] == photo[1]);
+        REQUIRE(photo[1] == lp::max_layers_q8(transparencies[i]));
+        for (std::size_t l = 1; l < 256; ++l)
+            REQUIRE(photo[l] <= photo[l - 1]);
+    }
+}
+
+TEST_CASE("path canvas: the Q8 layer counts follow the formula within the rounding and the log bound", "[path]") {
+    // Reference in double (tests only): k = 256 ln(255 / L) / c with c = -ln(1 - a). The integer count is off by the
+    // rounding of the unit (0.5) and by the errors of the integer logs (fixed_math.hpp: at most 32 Q32 units on c and
+    // on ln(L / 255), plus the rounding of a to Q32). The tolerance is 1 + (40 k + 256 x 160) / c_q32 units, with
+    // c_q32 = c 2^32: one unit at a = 0.5 and at a = 0.2, but up to about 14 units for the largest count at a = 0.001
+    // (the absolute error of c is about 2^-27, a relative 7e-6 on a c of 0.001).
+    const double transparencies[4] = {0.5, 0.2, 0.01, 0.001};
+    for (std::size_t i = 0; i < 4; ++i) {
+        const double a = transparencies[i];
+        const double c = -std::log1p(-a);
+        const double c_q32 = c * 4294967296.0;
+        const std::vector<std::int64_t> photo = lp::luma_layers_q8(a, false);
+        for (std::size_t l = 1; l <= 255; ++l) {
+            const double k = 256.0 * std::log(255.0 / static_cast<double>(l)) / c;
+            const double tolerance = 1.0 + (40.0 * k + 256.0 * 160.0) / c_q32;
+            REQUIRE(std::fabs(static_cast<double>(photo[l]) - k) <= tolerance);
         }
     }
 }
 
-TEST_CASE("path canvas: a layer transparency of 1 is read as 0.999", "[path]") {
-    // ln(1 - 1) is undefined, so the layer transparency is clamped to 0.999: a = 1 gives the same finite value.
-    const std::int64_t clamped = lp::layers_q16(0.5, 0.999);
-    REQUIRE(lp::layers_q16(0.5, 1.0) == clamped);
-    REQUIRE(clamped > 0);
-    // ln(0.5) / ln(0.001) = 0.1003 layers, about 6577 in Q16.
-    REQUIRE(std::fabs(static_cast<double>(clamped) - std::log(0.5) / std::log(0.001) * 65536.0) <= 1.0);
-    REQUIRE(lp::layers_q16(1.0, 1.0) == 0);
-}
-
-TEST_CASE("path canvas: a tiny layer transparency gives a finite, saturated layer count", "[path]") {
-    // 1 - a rounds to 1 for such a transparency: the layer maths keeps it finite (log1p) and saturates the result.
-    REQUIRE(lp::layers_q16(1.0 / 255.0, 1e-30) > 0);
-    REQUIRE(lp::layers_q16(1.0 / 255.0, 1e-30) == lp::layers_q16(1.0 / 255.0, 1e-31));
-}
-
-TEST_CASE("path canvas: a layer transparency is clamped to 0.999 for the layer counts", "[path]") {
+TEST_CASE("path canvas: a layer transparency is clamped to [0.001, 0.999] for the layer counts", "[path]") {
     REQUIRE(lp::layer_transparency(0.5) == 0.5);
     REQUIRE(lp::layer_transparency(0.999) == 0.999);
     REQUIRE(lp::layer_transparency(1.0) == 0.999);
+    REQUIRE(lp::layer_transparency(0.001) == 0.001);
+    // Below the floor of the request (jobs.cpp accepts 0.001 to 1) the transparency is 0.001: ln(1 - a) is then never
+    // close to 0, so the count is finite and bounded.
+    REQUIRE(lp::layer_transparency(0.0) == 0.001);
+    REQUIRE(lp::layer_transparency(1e-30) == 0.001);
+    REQUIRE(lp::luma_layers_q8(1e-30, false) == lp::luma_layers_q8(0.001, false));
+    // a = 1 is read as 0.999: ln(1 - 1) is undefined, so the same counts.
+    REQUIRE(lp::luma_layers_q8(1.0, true) == lp::luma_layers_q8(0.999, true));
 }
 
-TEST_CASE("path canvas: the layer count in Q8 is the Q16 count rounded half up (256 units = 1 layer)", "[path]") {
-    // One layer at a = 0.5 covers T = 1/2 (256 units); two layers cover T = 1/4 (512 units).
-    REQUIRE(lp::layers_q8(0.5, 0.5) == 256);
-    REQUIRE(lp::layers_q8(0.25, 0.5) == 512);
-    REQUIRE(lp::layers_q8(1.0, 0.5) == 0);
-    // log2(1/0.3) = 1.737 layers, 444.6 units, rounded to 445.
-    REQUIRE(lp::layers_q8(0.3, 0.5) == 445);
+TEST_CASE("path canvas: the transparency in Q32 and the coefficient c = -ln(1 - a) in Q32", "[path]") {
+    // a = 0.5 is exactly 2^31 in Q32, and 0.999 rounds to 4290672329 (0.999 x 2^32 = 4290672328.704).
+    REQUIRE(lp::layer_transparency_q32(0.5) == (std::uint64_t(1) << 31));
+    REQUIRE(lp::layer_transparency_q32(0.999) == 4290672329u);
+    REQUIRE(lp::layer_transparency_q32(1.0) == 4290672329u);
+    // c for a = 0.5 is ln 2 in Q32: ln_q32(2^31) is -ln 2 with no series term, so the value is exact (2977044472).
+    REQUIRE(lp::layer_coefficient_q32(std::uint64_t(1) << 31) == 2977044472u);
+    // c for a = 0.001 is 0.0010005003, about 4297116 units of 2^-32, within the bound of the log.
+    const double c = -std::log1p(-0.001) * 4294967296.0;
+    const double got = static_cast<double>(lp::layer_coefficient_q32(lp::layer_transparency_q32(0.001)));
+    REQUIRE(std::fabs(got - c) <= 40.0);
 }
 
 TEST_CASE("path canvas: the Q8 layer count is saturated at the count of the transmittance 1/255", "[path]") {
-    const double a = 0.5;
-    const std::int64_t most = lp::max_layers_q8(a);
-    REQUIRE(most == lp::layers_q8(1.0 / 255.0, a));
-    // A zero transmittance has an infinite count: it saturates, and so does any count above the lightest target.
-    REQUIRE(lp::layers_q8(0.0, a) == most);
+    // The largest count is the count of black (T = 1/255), so no target exceeds it.
     for (std::uint32_t l = 0; l <= 255; ++l)
-        REQUIRE(lp::layers_q8(lp::transmittance_of(static_cast<std::uint8_t>(l), false), a) <= most);
-    // A tiny transparency keeps a finite count: the Q16 count saturates at 2^50, that is 2^42 units in Q8.
-    REQUIRE(lp::max_layers_q8(1e-30) == (std::int64_t(1) << 42));
+        REQUIRE(lp::luma_layers_q8(0.5, false)[l] <= lp::max_layers_q8(0.5));
+    REQUIRE(lp::luma_layers_q8(0.5, true)[0] == lp::max_layers_q8(0.5));
 }
 
-TEST_CASE("path canvas: manual inversion and brightness are applied once, before the transmittance", "[path]") {
-    // A black target with brightness +100 becomes white, then the manual inversion makes it black again.
-    SECTION("brightness and inversion give black: T = 1/255, the most layers") {
+TEST_CASE("path canvas: manual inversion and brightness are applied once, before the layers", "[path]") {
+    SECTION("brightness and inversion give black: the most layers") {
+        // A black target with brightness +100 becomes white, then the manual inversion makes it black again.
         const std::uint8_t luma = adjusted_luma(0, 0, 0, 100.0, LOOMORA_IMAGE_ADJ_INVERT);
         REQUIRE(luma == 0);
-        REQUIRE(lp::transmittance_of(luma, false) == Approx(1.0 / 255.0).margin(1e-12));
+        REQUIRE(lp::luma_layers_q8(0.5, false)[luma] == lp::max_layers_q8(0.5));
     }
-    SECTION("inversion alone: a black target becomes white, so T = 1 and no layer") {
+    SECTION("inversion alone: a black target becomes white, so no layer") {
         // Without the brightness step the inversion gives 255, which shows that the step above was applied.
         const std::uint8_t luma = adjusted_luma(0, 0, 0, 0.0, LOOMORA_IMAGE_ADJ_INVERT);
         REQUIRE(luma == 255);
-        REQUIRE(lp::layers_q16(lp::transmittance_of(luma, false), 0.5) == 0);
+        REQUIRE(lp::luma_layers_q8(0.5, false)[luma] == 0);
     }
 }
 
