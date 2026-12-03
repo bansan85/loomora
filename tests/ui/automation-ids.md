@@ -236,9 +236,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | MenuFlyoutItem "Edit..." (row menu, created in code) | `spools.edit-menu-item` | MenuItem | Edit (opens the editor of the spool) |
 | MenuFlyoutItem "Delete" (row menu, created in code) | `spools.delete-menu-item` | MenuItem | Delete (removes the spool; the dependents dialog asks first when results were computed with it) |
 | Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
-| ComboBox `PaletteBox` | `spools.palette-box` | ComboBox | Palette (added) |
-| Button `ApplyPaletteButton` | `spools.apply-palette-button` | Button | Add palette colours (added) |
-| TextBlock `PaletteHint` | `spools.palette-hint-text` | Text | text shown |
 | RadioButtons `WeavingRadios` | `spools.weaving-group` | Group | Weaving strategy (added) |
 | RadioButton `SequentialRadio` | `spools.sequential-radio` | RadioButton | Sequential (added) |
 | RadioButton `InterleavedRadio` | `spools.interleaved-radio` | RadioButton | Interleaved (added) |

@@ -1,11 +1,11 @@
 {
   "name": "spools-row-menu",
-  "description": "A click on a row of the Spools list does nothing: the editor of a spool is opened with Edit in the menu of its row (the \"...\" button), and the spool is deleted with Delete in the same menu, as the Nail layouts and Images pages do. The page has no Move up, Move down or Remove spool button. Selecting the row (the only thing the runner can do in place of a click) leaves the list; Edit opens the editor of the spool; Delete of a spool that a result depends on asks first, and Cancel leaves the list unchanged.",
+  "description": "A click on a row of the Spools list does nothing: the editor of a spool is opened with Edit in the menu of its row (the \"...\" button), and the spool is deleted with Delete in the same menu, as the Nail layouts and Images pages do. The page has no Move up, Move down, Remove spool or Palette control. Selecting the row (the only thing the runner can do in place of a click) leaves the list; Edit opens the editor of the spool; Delete of a spool that a result depends on asks first, and Cancel leaves the list unchanged.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, Portrait on circle, that uses them",
     "the \"...\" button of the row of the spool of identifier N is spools.spool<N>-actions-button; its menu holds spools.edit-menu-item and spools.delete-menu-item",
     "set on spools.spool-list selects the row; it opens nothing (the row has no click handler), so spools.name-box is absent from the tree afterwards",
-    "the controls that the Spools page no longer has (spools.remove-spool-button, spools.move-up-button, spools.move-down-button) are absent from the tree",
+    "the controls that the Spools page no longer has (spools.remove-spool-button, spools.move-up-button, spools.move-down-button, spools.palette-box, spools.apply-palette-button, spools.palette-hint-text) are absent from the tree",
     "Delete asks through the dependents dialog (Session/DependentsDialog.cs) because the result Portrait on circle goes with the spool; dependents.results-list names it, dependents.cancel-button leaves everything as it was",
     "the project is left unchanged and not saved; no close, so no prompt"
   ],
@@ -23,6 +23,9 @@
     {"expect_absent": "spools.remove-spool-button"},
     {"expect_absent": "spools.move-up-button"},
     {"expect_absent": "spools.move-down-button"},
+    {"expect_absent": "spools.palette-box"},
+    {"expect_absent": "spools.apply-palette-button"},
+    {"expect_absent": "spools.palette-hint-text"},
 
     {"set": "spools.spool-list", "value": "Spool 1"},
     {"wait": 500},
