@@ -50,8 +50,8 @@
                 </Grid>
             </Border>
 
-            <!-- The high-resolution view (Compute path, on a click on the stage): the picture of the computation at its canvas,
-                 in the frame, shown in place of the picture above. Placed by Render; the strings are drawn over it. -->
+            <!-- The high-resolution view (Compute path, on a click on the picture): the composition's target at the canvas of the
+                 job, over the support's box, shown in place of the picture above. Placed by Render; the strings are drawn over it. -->
             <Image x:Name="DetailImage" Stretch="Fill" Visibility="Collapsed" IsHitTestVisible="False"
                    AutomationProperties.Name="High-resolution view" />
 
