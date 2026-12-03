@@ -1,14 +1,17 @@
 // The canvas of the path computation (spec 006, T034): the canvas size per resolution level (research D2, D9),
-// the box resampling of the target, the luma and the darkness on a light and on a dark support (research D2,
-// from frame.background), the contrast with its clamp, and the mask of a region (outline minus exclusions, as the
-// Clipper2 difference gives it). Every expected value is written by hand from these definitions.
+// the box resampling of the target, the luma, the transmittance of a target and the string layers a pixel needs
+// (the layer model, photographs and solid shapes), the support colour (from frame.background), the contrast with its
+// clamp, and the mask of a region (outline minus exclusions, as the Clipper2 difference gives it). Every expected
+// value is written by hand from these definitions.
 //
 // Luma (research D2): the integer weights of the grayscale adjustment, (2126 r + 7152 g + 722 b + 5000) / 10000.
-// Darkness (requirements §4.2): 1 - L on a light support; on a dark support the target is inverted once, so the
-// darkness is L. Q16 fixed point: 1.0 = 65536. The 8-bit luma 0 and 255 map exactly to 0 and 65536, so the
-// darkness checks use those extremes only; the contrast checks start from Q16 values that are exact.
+// Transmittance T: the share of the paper (the support colour) that must stay visible. A photograph: T = L / 255. A
+// solid shape: T = 1 from L = 250, else L / 255. T is clamped to [1/255, 1].
+// Layers: a layer of transparency a multiplies T by (1 - a), so a pixel needs k = ln(T) / ln(1 - a) layers (T = 1
+// gives 0). k is in Q16 fixed point (1.0 = 65536). The contrast checks start from Q16 values that are exact.
 #include <catch2/catch.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -20,7 +23,7 @@ namespace lp = loomora::path;
 
 namespace {
 
-// The target of a picture is adjusted by the public image operation, as the job does before the darkness.
+// The target of a picture is adjusted by the public image operation, as the job does before the transmittance.
 std::uint8_t adjusted_luma(std::uint8_t r, std::uint8_t g, std::uint8_t b, double brightness, std::uint32_t flags) {
     const std::uint8_t rgba[4] = {r, g, b, 255};
     std::uint8_t out[4] = {0, 0, 0, 0};
@@ -144,63 +147,99 @@ TEST_CASE("path canvas: the support colour is read as RGB, white when the text i
     REQUIRE(rgb[2] == 255);
 }
 
-TEST_CASE("path canvas: darkness on a white support is 1 - L / 255, as before", "[path]") {
-    // Luma 255 is the white support: a black target is the full darkness, a white one none, and 128 gives
-    // 127 / 255 (32639 after rounding), the value the light support gave before the colour rule.
-    REQUIRE(lp::darkness_q16(0, 255) == 65536);
-    REQUIRE(lp::darkness_q16(255, 255) == 0);
-    REQUIRE(lp::darkness_q16(128, 255) == 32639);
+TEST_CASE("path canvas: the transmittance of a photograph is linear in the luma", "[path]") {
+    // T = L / 255 for every luma from 1 to 255, so each level adds 1/255. Black is the clamp (see the next case).
+    for (std::uint32_t l = 1; l <= 255; ++l)
+        REQUIRE(lp::transmittance_of(static_cast<std::uint8_t>(l), false) == Approx(l / 255.0).margin(1e-12));
+    REQUIRE(lp::transmittance_of(255, false) == 1.0);
 }
 
-TEST_CASE("path canvas: darkness on a black support is L / 255, as before", "[path]") {
-    // Luma 0 is the black support: the target is inverted once, so a white target is the full darkness.
-    REQUIRE(lp::darkness_q16(255, 0) == 65536);
-    REQUIRE(lp::darkness_q16(0, 0) == 0);
-    REQUIRE(lp::darkness_q16(128, 0) == 32897);
+TEST_CASE("path canvas: the transmittance is clamped to 1/255, black is not fully opaque", "[path]") {
+    REQUIRE(lp::transmittance_of(0, false) == Approx(1.0 / 255.0).margin(1e-12));
+    REQUIRE(lp::transmittance_of(0, true) == Approx(1.0 / 255.0).margin(1e-12));
 }
 
-TEST_CASE("path canvas: darkness on a mid grey support, darker or lighter than it", "[path]") {
-    // #808080 has the luma 128. A darker target gives (128 - L) / 128, a lighter one (L - 128) / 127, and the
-    // support itself is blank.
-    std::uint8_t rgb[3] = {0, 0, 0};
-    lp::background_rgb_of("#808080", rgb);
-    REQUIRE(lp::luma_of(rgb[0], rgb[1], rgb[2]) == 128);
-    REQUIRE(lp::darkness_q16(64, 128) == 32768);  // 64 / 128
-    REQUIRE(lp::darkness_q16(0, 128) == 65536);   // 128 / 128
-    REQUIRE(lp::darkness_q16(128, 128) == 0);     // the support itself
-    REQUIRE(lp::darkness_q16(255, 128) == 65536); // 127 / 127
-    REQUIRE(lp::darkness_q16(192, 128) == 33026); // 64 / 127, rounded
+TEST_CASE("path canvas: a solid shape counts a clean white, from 250, as fully transparent", "[path]") {
+    REQUIRE(lp::transmittance_of(255, true) == 1.0);
+    REQUIRE(lp::transmittance_of(250, true) == 1.0);
+    // Below 250 the solid shape follows the photograph rule, T = L / 255.
+    REQUIRE(lp::transmittance_of(249, true) == Approx(249.0 / 255.0).margin(1e-12));
+    REQUIRE(lp::transmittance_of(249, true) < 1.0);
 }
 
-TEST_CASE("path canvas: darkness on a coloured support, from its luma", "[path]") {
-    // #ff0000 has the luma 54: a target of 54 is blank, 0 is the full darkness, 255 is the full darkness too
-    // (201 / 201), and 27 is half of it.
-    std::uint8_t rgb[3] = {0, 0, 0};
-    lp::background_rgb_of("#ff0000", rgb);
-    REQUIRE(lp::luma_of(rgb[0], rgb[1], rgb[2]) == 54);
-    REQUIRE(lp::darkness_q16(54, 54) == 0);
-    REQUIRE(lp::darkness_q16(0, 54) == 65536);
-    REQUIRE(lp::darkness_q16(255, 54) == 65536);
-    REQUIRE(lp::darkness_q16(27, 54) == 32768);
-    REQUIRE(lp::darkness_q16(154, 54) == 32605); // 100 / 201, rounded
+TEST_CASE("path canvas: a fully transparent target needs no string layer", "[path]") {
+    // k = ln(1) / ln(1 - a) = 0, whatever the transparency.
+    REQUIRE(lp::layers_q16(1.0, 0.5) == 0);
+    REQUIRE(lp::layers_q16(1.0, 0.001) == 0);
+    REQUIRE(lp::layers_q16(1.0, 0.999) == 0);
 }
 
-TEST_CASE("path canvas: manual inversion and brightness are applied once, before the darkness", "[path]") {
+TEST_CASE("path canvas: the solid shape rule, L = 250 needs no layer and L = 249 needs one", "[path]") {
+    REQUIRE(lp::layers_q16(lp::transmittance_of(250, true), 0.5) == 0);
+    REQUIRE(lp::layers_q16(lp::transmittance_of(249, true), 0.5) > 0);
+}
+
+TEST_CASE("path canvas: one layer of transparency 0.5 covers a transmittance of 0.5", "[path]") {
+    // k = ln(0.5) / ln(0.5) = 1, that is 65536 in Q16; a transmittance of 0.25 needs two layers.
+    REQUIRE(lp::layers_q16(0.5, 0.5) == 65536);
+    REQUIRE(lp::layers_q16(0.25, 0.5) == 131072);
+}
+
+TEST_CASE("path canvas: the layers of a photograph are the logarithm of its linear transmittance", "[path]") {
+    // k = ln(L / 255) / ln(1 - a) for a = 0.2, in Q16. The transmittance is linear in L, the layers are not.
+    const double a = 0.2;
+    for (std::uint32_t l = 1; l <= 255; ++l) {
+        const double expected = std::log(l / 255.0) / std::log(1.0 - a) * 65536.0;
+        const std::int64_t layers = lp::layers_q16(lp::transmittance_of(static_cast<std::uint8_t>(l), false), a);
+        REQUIRE(std::fabs(static_cast<double>(layers) - expected) <= 1.0);
+    }
+}
+
+TEST_CASE("path canvas: black needs the most layers, and the layers fall as the luma rises", "[path]") {
+    // Black is T = 1/255 after the clamp: k = ln(255) / ln(2), about 7.994, that is about 523918 in Q16.
+    const double a = 0.5;
+    const std::int64_t black = lp::layers_q16(lp::transmittance_of(0, false), a);
+    REQUIRE(std::fabs(static_cast<double>(black) - std::log(255.0) / std::log(2.0) * 65536.0) <= 1.0);
+    for (std::uint32_t l = 0; l <= 255; ++l) {
+        const std::uint8_t luma = static_cast<std::uint8_t>(l);
+        REQUIRE(lp::layers_q16(lp::transmittance_of(luma, false), a) <= black);
+        REQUIRE(lp::layers_q16(lp::transmittance_of(luma, true), a) <= black);
+        if (l > 0) {
+            const std::uint8_t darker = static_cast<std::uint8_t>(l - 1);
+            REQUIRE(lp::layers_q16(lp::transmittance_of(darker, false), a) >=
+                    lp::layers_q16(lp::transmittance_of(luma, false), a));
+        }
+    }
+}
+
+TEST_CASE("path canvas: a layer transparency of 1 is read as 0.999", "[path]") {
+    // ln(1 - 1) is undefined, so the layer transparency is clamped to 0.999: a = 1 gives the same finite value.
+    const std::int64_t clamped = lp::layers_q16(0.5, 0.999);
+    REQUIRE(lp::layers_q16(0.5, 1.0) == clamped);
+    REQUIRE(clamped > 0);
+    // ln(0.5) / ln(0.001) = 0.1003 layers, about 6577 in Q16.
+    REQUIRE(std::fabs(static_cast<double>(clamped) - std::log(0.5) / std::log(0.001) * 65536.0) <= 1.0);
+    REQUIRE(lp::layers_q16(1.0, 1.0) == 0);
+}
+
+TEST_CASE("path canvas: a tiny layer transparency gives a finite, saturated layer count", "[path]") {
+    // 1 - a rounds to 1 for such a transparency: the layer maths keeps it finite (log1p) and saturates the result.
+    REQUIRE(lp::layers_q16(1.0 / 255.0, 1e-30) > 0);
+    REQUIRE(lp::layers_q16(1.0 / 255.0, 1e-30) == lp::layers_q16(1.0 / 255.0, 1e-31));
+}
+
+TEST_CASE("path canvas: manual inversion and brightness are applied once, before the transmittance", "[path]") {
     // A black target with brightness +100 becomes white, then the manual inversion makes it black again.
-    SECTION("white support: brightness and inversion give black, so the darkness is 65536") {
+    SECTION("brightness and inversion give black: T = 1/255, the most layers") {
         const std::uint8_t luma = adjusted_luma(0, 0, 0, 100.0, LOOMORA_IMAGE_ADJ_INVERT);
         REQUIRE(luma == 0);
-        REQUIRE(lp::darkness_q16(luma, 255) == 65536);
+        REQUIRE(lp::transmittance_of(luma, false) == Approx(1.0 / 255.0).margin(1e-12));
     }
-    SECTION("black support: the same target gives darkness 0, the automatic inversion is not counted twice") {
-        const std::uint8_t luma = adjusted_luma(0, 0, 0, 100.0, LOOMORA_IMAGE_ADJ_INVERT);
-        REQUIRE(lp::darkness_q16(luma, 0) == 0);
-    }
-    SECTION("inversion alone: a black target becomes white, so the white-support darkness is 0") {
+    SECTION("inversion alone: a black target becomes white, so T = 1 and no layer") {
         // Without the brightness step the inversion gives 255, which shows that the step above was applied.
         const std::uint8_t luma = adjusted_luma(0, 0, 0, 0.0, LOOMORA_IMAGE_ADJ_INVERT);
         REQUIRE(luma == 255);
-        REQUIRE(lp::darkness_q16(luma, 255) == 0);
+        REQUIRE(lp::layers_q16(lp::transmittance_of(luma, false), 0.5) == 0);
     }
 }
 
