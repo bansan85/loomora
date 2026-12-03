@@ -104,6 +104,22 @@ internal sealed partial class ShapeConfigPanel : UserControl
         Refresh();
     }
 
+    // Sets the width and the height (mm) in one step: SpecChanged is raised once, not once per field. Each size is brought into the
+    // range of its field when the fields are limited (Unclamped false), so that a hand resize cannot give a value the field refuses.
+    public void SetSize(double widthMm, double heightMm)
+    {
+        _loading = true;
+        WidthBox.Value = Math.Clamp(widthMm, WidthBox.Minimum, WidthBox.Maximum);
+        HeightBox.Value = Math.Clamp(heightMm, HeightBox.Minimum, HeightBox.Maximum);
+        _loading = false;
+        Refresh();
+    }
+
+    // True for the shapes whose size is the shorter of the width and the height (a circle, a square, a regular polygon, a star, a
+    // crescent moon): the drawing does not change when only the longer side does.
+    public static bool UsesShorterSide(string shape) =>
+        shape is "Circle" or "Square" or "Regular polygon" or "Star" or "Crescent moon";
+
     private void Shape_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         Refresh();

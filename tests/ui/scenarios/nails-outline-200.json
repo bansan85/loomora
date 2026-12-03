@@ -8,7 +8,7 @@
     "layouts.nail-count-number is the number of nails the layout allows (0: no maximum), and the count Generate nails asks for (the Compute nails page has no number of nails of its own, nor a name for the nails): the scenario sets it to 200 on the Nail layouts page and saves the layout, which also stores its zone (the shape of the support) in compute.json",
     "Generate nails replaces the nails of the chosen layout and keeps its name, Circle 5 mm: the name rule of loomora_placement_run accepts the name of the chosen layout (the clash case with another layout is in the core tests)",
     "the report is read from nails.run-result-text, the text beside the Generate nails button (a Polite live region): 200 nails created in \"Circle 5 mm\"., a part of the text of the contract",
-    "the Nail layouts page: layouts.layout-list selects the row Circle 5 mm and shows its name (layouts.name-box), its support (layouts.frame-combo Circle 200), its number of nails allowed (layouts.nail-count-number 200), the nails it holds (layouts.preview-hint-text, 200 nails in the support, read with a longer timeout because the nails are read after the editor opens) and its nail diameter (layouts.nail-diameter-number 2). layouts.minimum-distance-box is a TextBox (Edit): its value is read as text, 5. Its expander Advanced options is IsExpanded in LayoutsPage.xaml: no invoke needed",
+    "the Nail layouts page: the row Circle 5 mm is opened through its menu (layouts.layout1-actions-button, layouts.edit-menu-item) and shows its name (layouts.name-box), its support (layouts.frame-combo Circle 200), its number of nails allowed (layouts.nail-count-number 200), the nails it holds (layouts.preview-hint-text, 200 nails in the support, read with a longer timeout because the nails are read after the editor opens) and its nail diameter (layouts.nail-diameter-number 2). layouts.minimum-distance-box is a TextBox (Edit): its value is read as text, 5. Its expander Advanced options is IsExpanded in LayoutsPage.xaml: no invoke needed",
     "nothing is saved and nothing is reopened in this scenario: the project is left dirty, as the contract says (the save and the reopen are nails-reopen, T039, and the round trip, T031)",
     "test-first (T033): the page is not wired yet (T040 to T042), so this scenario fails until they are done; it is run with python tools/run_ui_tests.py --scenario nails-outline-200 on the build of T043"
   ],
@@ -28,7 +28,8 @@
     {"invoke": "supports.back-to-the-supports-button"},
 
     {"go": "shell.nav-layouts"},
-    {"set": "layouts.layout-list", "value": "Circle 5 mm"},
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.edit-menu-item"},
     {"set": "layouts.nail-count-number", "value": 200},
     {"expect": "layouts.nail-count-number", "value": 200},
     {"invoke": "layouts.save-layout-button", "timeout_ms": 10000},
@@ -44,7 +45,8 @@
     {"expect": "nails.run-result-text", "contains": "200 nails created in \"Circle 5 mm\".", "timeout_ms": 10000},
 
     {"go": "shell.nav-layouts"},
-    {"set": "layouts.layout-list", "value": "Circle 5 mm"},
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.edit-menu-item"},
     {"expect": "layouts.name-box", "value": "Circle 5 mm"},
     {"expect": "layouts.frame-combo", "value": "Circle 200"},
     {"expect": "layouts.nail-count-number", "value": 200},

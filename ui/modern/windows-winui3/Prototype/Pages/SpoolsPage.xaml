@@ -12,18 +12,27 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <proto:SpoolIcon Thread="{Binding Fill}" Width="40" Height="40" />
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
                 </StackPanel>
+                <Button Grid.Column="2" Tag="window" Click="SpoolActions_Click" VerticalAlignment="Center"
+                        IsEnabled="{Binding CanEdit}"
+                        ToolTipService.ToolTip="{Binding ActionsHelp}"
+                        AutomationProperties.Name="{Binding ActionsName}"
+                        AutomationProperties.HelpText="{Binding ActionsHelp}"
+                        AutomationProperties.AutomationId="{Binding ActionsId}">
+                    <SymbolIcon Symbol="More" />
+                </Button>
             </Grid>
         </DataTemplate>
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). The editor replaces the list, with its bar
-         fixed under the title, as for the supports. -->
+         fixed under the title, as for the supports and the nail layouts. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -51,77 +60,22 @@
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24,16,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
 
-                <!-- The list of spools. A row opens its editor; Add spool opens an empty one. -->
+                <!-- The list of spools. A row has a "..." menu (Edit and Delete); Add spool opens an empty editor. A click on a row does nothing. -->
                 <StackPanel x:Name="ListPanel" Spacing="24">
                     <TextBlock Text="The spools are the strings that weave the pictures. A project holds several; a computation uses the ones you select."
                                Style="{StaticResource Lead}" />
 
-                    <ListView x:Name="SpoolList" SelectionMode="Single" IsItemClickEnabled="True"
+                    <ListView x:Name="SpoolList" SelectionMode="Single"
                               ItemTemplate="{StaticResource SpoolItemTemplate}"
-                              ItemClick="SpoolList_ItemClick"
-                              SelectionChanged="SpoolList_SelectionChanged"
                               AutomationProperties.Name="Spools"
-                              AutomationProperties.HelpText="Select a spool to edit its colour, diameter and length."
+                              AutomationProperties.HelpText="Use the … button of a row to edit or delete the spool."
                               AutomationProperties.AutomationId="spools.spool-list">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
 
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="AddSpoolButton" Content="Add spool" Style="{StaticResource AccentButtonStyle}" Tag="window"
-                                Click="AddSpool_Click" AutomationProperties.Name="Add spool"
-                                AutomationProperties.AutomationId="spools.add-spool-button" />
-                        <Button x:Name="RemoveSpoolButton" Content="Remove spool" Tag="window" IsEnabled="False"
-                                Click="RemoveSpool_Click" AutomationProperties.Name="Remove spool"
-                                AutomationProperties.HelpText="Removes the selected spool."
-                                AutomationProperties.AutomationId="spools.remove-spool-button" />
-                        <Button x:Name="MoveUpButton" Content="Move up" Tag="window" IsEnabled="False"
-                                Click="MoveUp_Click" AutomationProperties.Name="Move up"
-                                AutomationProperties.HelpText="Moves the selected spool up in the list."
-                                AutomationProperties.AutomationId="spools.move-up-button" />
-                        <Button x:Name="MoveDownButton" Content="Move down" Tag="window" IsEnabled="False"
-                                Click="MoveDown_Click" AutomationProperties.Name="Move down"
-                                AutomationProperties.HelpText="Moves the selected spool down in the list."
-                                AutomationProperties.AutomationId="spools.move-down-button" />
-                    </StackPanel>
-
-                    <!-- The palette: CMYK and grayscale add their colours to the list; a custom palette is the spools
-                         the person defines, up to 12, each colour with a name. -->
-                    <StackPanel Spacing="8">
-                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
-                            <ComboBox x:Name="PaletteBox" Header="Palette" SelectedIndex="2" MinWidth="200"
-                                      SelectionChanged="PaletteBox_SelectionChanged"
-                                      AutomationProperties.Name="Palette"
-                                      AutomationProperties.AutomationId="spools.palette-box">
-                                <ComboBoxItem Content="CMYK" />
-                                <ComboBoxItem Content="Grayscale" />
-                                <ComboBoxItem Content="Custom" />
-                            </ComboBox>
-                            <Button x:Name="ApplyPaletteButton" Content="Add palette colours" Tag="window"
-                                    VerticalAlignment="Bottom" Click="ApplyPalette_Click"
-                                    AutomationProperties.Name="Add palette colours"
-                                    AutomationProperties.AutomationId="spools.apply-palette-button" />
-                        </StackPanel>
-                        <TextBlock x:Name="PaletteHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.AutomationId="spools.palette-hint-text" />
-                    </StackPanel>
-
-                    <!-- The weaving strategy, saved in the project (compute.json, compute_path.strategy). -->
-                    <StackPanel Spacing="8">
-                        <RadioButtons x:Name="WeavingRadios" Header="Weaving strategy" SelectedIndex="0"
-                                      SelectionChanged="Weaving_SelectionChanged"
-                                      AutomationProperties.Name="Weaving strategy"
-                                      AutomationProperties.AutomationId="spools.weaving-group">
-                            <RadioButton x:Name="SequentialRadio" Content="Sequential: one spool after the other"
-                                         AutomationProperties.Name="Sequential"
-                                         AutomationProperties.AutomationId="spools.sequential-radio" />
-                            <RadioButton x:Name="InterleavedRadio" Content="Interleaved: the spools take turns"
-                                         AutomationProperties.Name="Interleaved"
-                                         AutomationProperties.AutomationId="spools.interleaved-radio" />
-                        </RadioButtons>
-                        <TextBlock x:Name="WeavingHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   Text="Interleaved needs at least two spools. With one spool, the weaving is sequential."
-                                   AutomationProperties.AutomationId="spools.weaving-hint-text" />
-                    </StackPanel>
+                    <Button x:Name="AddSpoolButton" Content="Add spool" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                            HorizontalAlignment="Left" Click="AddSpool_Click" AutomationProperties.Name="Add spool"
+                            AutomationProperties.AutomationId="spools.add-spool-button" />
                 </StackPanel>
 
                 <!-- The editor of one spool. -->

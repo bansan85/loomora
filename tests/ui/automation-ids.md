@@ -95,37 +95,51 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 
 ## Images (`images.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`.
+Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import image button is above the list; each row ends with a "…" button that opens the row menu (Edit and Remove).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ListView `ImageList` | `images.image-list` | List | Images of the project |
 | Button "Import image" | `images.import-image-button` | Button | Import image |
-| Button `EditImageButton` | `images.edit-image-button` | Button | Edit image (opens the edit dialog of the selected image, as a click on its row does; disabled with the reason as help text) |
-| Button `RemoveImageButton` | `images.remove-image-button` | Button | Remove image |
+| ListView `ImageList` | `images.image-list` | List | Images of the project |
+| Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
+| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; it is the only way: a click on the row does nothing) |
+| MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
-The edit dialog (`ImagesPage.Edit.cs`, a ContentDialog opened by a click on a row or by Edit image):
+The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
+
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by the Edit item of the row menu; Save stores the changes and shows the list again, Back shows it without storing anything.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
+| Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
+| TextBlock `EditorTitle` | `images.editor-title-text` | Text | text shown (`Edit "<name of the image>"`) |
+| TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
 | TextBlock (the picture) | `images.edit-image-text` | Text | Image (the name of the picture, or the file name of the replacement once one is chosen) |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
 | ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type |
 | ComboBox (mode) | `images.edit-mode-combo` | ComboBox | Mode |
-| Button (primary) "Save" | `images.edit-save-button` | Button | Save |
-| Button (close) "Cancel" | `images.edit-cancel-button` | Button | Cancel |
+| TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
+| Button "Save" | `images.edit-save-button` | Button | Save |
 
-## Image editor (`imgedit.`)
+The former `images.edit-cancel-button` (the Cancel button of the edit dialog) is replaced by the Back button.
 
-Source: `ui/modern/windows-winui3/Prototype/ImageEditorWindow.xaml` (a secondary window, opened from Images and from Compute).
+## Job stage (`imgedit.`)
+
+Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Composition and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists: the Images page edits in the page itself, see above).
+
+On the Composition tab and in the read-only previews (the stage in `LayoutMode`) the view is zoomed with the mouse wheel around the pointer, or with the strip, and moved by dragging the empty stage or with the middle button (`StageView`, as the support editor); the wheel does not change the size of the picture, which is set with its handles, the Size slider, or the + and - keys (Composition tab).
+
+The outline of the picture on the Composition tab and its eight handles are drawn in `DrawingStyle.PictureColor` (orange), a colour apart from the accent colour of the support outline (the accent colour of the theme, solid) and from the other drawings, in the light and the dark theme.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Image `PreviewImage` (added id) | `imgedit.preview-image` | Image | none of its own: the picture processed by the backend, inside the "Picture preview" border |
+| TextBlock `ZoomText` (of the strip `ViewTools`, in the stage of the Composition tab and of the read-only previews) | `composition.stage-zoom-text`, `nails.stage-zoom-text`, `compute.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; the prefix is the page's (`JobStage.ViewIdPrefix`): the Composition tab, the preview of Compute nails, the preview of Compute path |
+| Button `ZoomOutButton` (strip `ViewTools`) | `composition.zoom-out-button`, `nails.zoom-out-button`, `compute.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (strip `ViewTools`) | `composition.zoom-in-button`, `nails.zoom-in-button`, `compute.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (strip `ViewTools`) | `composition.reset-view-button`, `nails.reset-view-button`, `compute.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
 | Button `RotateLeftButton` (added id) | `imgedit.rotate-left-button` | Button | Rotate left |
 | Button `RotateRightButton` (added id) | `imgedit.rotate-right-button` | Button | Rotate right |
-| Button "Cancel" (added id) | `imgedit.cancel-button` | Button | Cancel |
-| Button `PrimaryButton` (added id) | `imgedit.confirm-button` | Button | none set: its content, "Add to project" for an import and "Apply to this job" for a job |
 
 ## Supports (`supports.`)
 
@@ -134,16 +148,18 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
-| TextBlock `EditorTitle` | `supports.editor-title-text` | Text | text shown |
-| Canvas `SupportPreview` | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged |
-| Polygon `SupportOutline` | `supports.support-outline` | Image | Support outline, solid line |
+| SupportStage `SupportPreview` (canvas) | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged, the view can be zoomed and moved (the support and its zones on millimetre rulers, as the Composition tab draws them; a wide page puts it beside the options, a narrow one above them; the mouse wheel zooms around the pointer, a drag of the empty stage moves the view, `StageView`) |
+| TextBlock `ZoomText` (in the stage) | `supports.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; it is reset when another support is opened |
+| Button `ZoomOutButton` (in the stage) | `supports.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage) | `supports.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
+| Polygon (in the stage) | `supports.support-outline` | Image | Support outline, solid line |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for a free silhouette: it is imported from an SVG file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project |
-| Button "Add support" | `supports.add-support-button` | Button | Add support |
-| TextBox `NameBox` | `supports.name-box` | Edit | Support name |
-| RadioButtons `KindRadios` | `supports.kind-group` | Group | Support kind |
-| RadioButton "2D, flat" | `supports.2d-flat-radio` | RadioButton | 2D, flat |
-| RadioButton "3D, planned" | `supports.3d-planned-radio` | RadioButton | 3D, planned |
+| DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support (opens the kind menu below) |
+| MenuFlyoutItem "2D" | `supports.2d-menu-item` | MenuItem | 2D (opens the editor of a new support) |
+| MenuFlyoutItem "3D" | `supports.3d-menu-item` | MenuItem | 3D (disabled with the reason of `support.3d` as help text; 3D supports are planned) |
+| TextBox `NameBox` | `supports.name-box` | Edit | Support name (a new support starts with the description of its shape, `ShapeSpec.Description`, e.g. `Rectangle 200 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | InfoBar `PlannedBar` | `supports.planned-notice` | Group | Planned notice |
 | InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
 | InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |
@@ -171,20 +187,26 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the nail layouts" | `layouts.back-to-the-nail-layouts-button` | Button | Back to the nail layouts |
-| TextBlock `EditorTitle` | `layouts.editor-title-text` | Text | text shown |
 | InfoBar `StatusBar` | `layouts.status-bar` | Group | Nail layouts status |
-| ListView `LayoutList` | `layouts.layout-list` | List | Nail layouts of the project |
+| ListView `LayoutList` | `layouts.layout-list` | List | Nail layouts of the project (a click on a row does nothing: Edit and Delete are in the menu of the row) |
+| Button "..." of a row | `layouts.layout<N>-actions-button` | Button | Edit or delete <name of the layout> (`<N>` is the identifier of the layout; opens the menu below; disabled with the reason as help text when the project is light, the layout is on a 3D support or an operation is running) |
+| MenuFlyoutItem "Edit..." (row menu, created in code) | `layouts.edit-menu-item` | MenuItem | Edit (opens the editor of the layout) |
+| MenuFlyoutItem "Delete" (row menu, created in code) | `layouts.delete-menu-item` | MenuItem | Delete (removes the layout; the dependents dialog asks first when results were computed from it) |
 | DropDownButton "Add layout" | `layouts.add-layout-menu-button` | Button | Add layout |
 | MenuFlyoutItem "Layout" | `layouts.layout-menu-item` | MenuItem | Layout |
 | MenuFlyoutItem "Import table" | `layouts.import-table-menu-item` | MenuItem | Import table |
 | MenuFlyoutItem "Import vector image" | `layouts.import-vector-image-menu-item` | MenuItem | Import vector image |
-| Button `RemoveLayoutButton` | `layouts.remove-layout-button` | Button | Remove layout |
-| TextBox `NameBox` | `layouts.name-box` | Edit | Layout name |
+| TextBox `NameBox` | `layouts.name-box` | Edit | Layout name (a new layout starts with the description of its shape, `ShapeSpec.Description`, e.g. `Circle 500 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
-| Canvas `LayoutPreview` | `layouts.layout-preview-canvas` | Image | Nails drawn on the layout outline (added) |
-| Polygon `PreviewPath` | `layouts.support-outline` | Image | Support outline, solid line |
-| Polygon `PreviewShape` | `layouts.shape-outline` | Image | Shape of the layout, dashed line |
-| Path `PreviewNails` | `layouts.nails-dots` | Image | Nails of the layout, dots |
+| LayoutStage `LayoutPreview` (canvas) | `layouts.layout-preview-canvas` | Image | Layout preview, the shape can be resized with its handles, the view can be zoomed and moved (the support, the shape of the layout and its nails on millimetre rulers, as the support editor draws its stage; a wide page, from 960 px, puts it beside the options, a narrow one above them; the mouse wheel zooms around the pointer, a drag of the empty stage moves the view, `StageView`) |
+| TextBlock `ZoomText` (in the stage) | `layouts.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; it is reset when another editor is opened |
+| Button `ZoomOutButton` (in the stage) | `layouts.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage) | `layouts.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage) | `layouts.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
+| Polygon (in the stage) | `layouts.support-outline` | Image | Support outline, solid line |
+| Polygon (in the stage) | `layouts.shape-outline` | Image | Shape of the layout, dashed line |
+| Path (in the stage) | `layouts.nails-dots` | Image | Nails of the layout, dots |
+| Path (in the stage) | `layouts.shape-handles` | Image | Shape handles: eight squares on the corners and the middle of the edges of the shape of the layout; dragging one resizes the shape about the centre of the support and writes its width and height in the shape fields at once (`shape.width-number`, `shape.height-number`), and a change of the fields redraws the shape. Not shown for a read-only (light) project. The shape has no position of its own (it is stored centred on the support), so it cannot be moved |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
@@ -217,18 +239,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 |---------|----|------|-----------------|
 | Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
 | TextBlock `EditorTitle` | `spools.editor-title-text` | Text | text shown |
-| ListView `SpoolList` | `spools.spool-list` | List | Spools |
+| ListView `SpoolList` | `spools.spool-list` | List | Spools (a click on a row does nothing: Edit and Delete are in the menu of the row) |
+| Button "..." of a row | `spools.spool<N>-actions-button` | Button | Edit or delete <name of the spool> (`<N>` is the identifier of the spool; opens the menu below; disabled with the reason as help text when the project is light or an operation is running) |
+| MenuFlyoutItem "Edit..." (row menu, created in code) | `spools.edit-menu-item` | MenuItem | Edit (opens the editor of the spool) |
+| MenuFlyoutItem "Delete" (row menu, created in code) | `spools.delete-menu-item` | MenuItem | Delete (removes the spool; the dependents dialog asks first when results were computed with it) |
 | Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
-| Button `RemoveSpoolButton` | `spools.remove-spool-button` | Button | Remove spool |
-| Button `MoveUpButton` | `spools.move-up-button` | Button | Move up (added) |
-| Button `MoveDownButton` | `spools.move-down-button` | Button | Move down (added) |
-| ComboBox `PaletteBox` | `spools.palette-box` | ComboBox | Palette (added) |
-| Button `ApplyPaletteButton` | `spools.apply-palette-button` | Button | Add palette colours (added) |
-| TextBlock `PaletteHint` | `spools.palette-hint-text` | Text | text shown |
-| RadioButtons `WeavingRadios` | `spools.weaving-group` | Group | Weaving strategy (added) |
-| RadioButton `SequentialRadio` | `spools.sequential-radio` | RadioButton | Sequential (added) |
-| RadioButton `InterleavedRadio` | `spools.interleaved-radio` | RadioButton | Interleaved (added) |
-| TextBlock `WeavingHint` | `spools.weaving-hint-text` | Text | text shown |
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
@@ -333,17 +348,13 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox "Iterations" | `compute.iterations-number` | Spinner/Edit | Iterations |
 | NumberBox `SeedBox` | `compute.seed-number` | Spinner/Edit | Seed |
 | TextBlock `ProblemText` | `compute.problem-text` | Text | Value not saved |
-| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the weaving strategy, the transparency, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the transparency, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
 | TextBlock `NailsText` | `compute.nails-text` | Text | Nails of the job |
 | Expander "Weaving and limits" | `compute.weaving-and-limits-section` | Group | Weaving and limits |
 | NumberBox `LinesBox` | `compute.lines-number` | Spinner/Edit | Number of lines |
 | NumberBox `MaxLengthBox` | `compute.maximum-string-length-number` | Spinner/Edit | Maximum string length (m) |
 | NumberBox `ErrorThresholdBox` | `compute.error-threshold-number` | Spinner/Edit | Error threshold (%) |
 | NumberBox `StartNailBox` | `compute.start-nail-number` | Spinner/Edit | Start nail |
-| RadioButtons `WeavingRadios` | `compute.weaving-group` | Group | Weaving strategy |
-| RadioButton `SequentialRadio` | `compute.sequential-radio` | RadioButton | Sequential |
-| RadioButton `InterleavedRadio` | `compute.interleaved-radio` | RadioButton | Interleaved |
-| TextBlock `WeavingHint` | `compute.weaving-hint-text` | Text | Interleaved needs at least two spools. With one spool, the weaving is sequential. |
 | CheckBox `CompareCheck` | `compute.compare-check` | CheckBox | Compare sequential and interleaved |
 | Expander "Quality and engine" | `compute.quality-and-engine-section` | Group | Quality and engine |
 | NumberBox `TransparencyBox` | `compute.transparency-number` | Spinner/Edit | Transparency |

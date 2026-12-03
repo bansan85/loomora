@@ -22,6 +22,11 @@
                         IsSettingsVisible="False" OpenPaneLength="240"
                         SelectionChanged="Nav_SelectionChanged"
                         AutomationProperties.AutomationId="shell.nav" AutomationProperties.Name="Pages">
+            <!-- The default header margin leaves 44 px above the title (room for a title bar the window does not have): the
+                 title sits near the top. The minimal mode (narrow window) keeps its own margin, below the pane button. -->
+            <NavigationView.Resources>
+                <Thickness x:Key="NavigationViewHeaderMargin">56,0,0,0</Thickness>
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="ProjectItem" Content="Project" Tag="project" Icon="Home"
                     AutomationProperties.AutomationId="shell.nav-project" />
@@ -74,7 +79,7 @@
                 <DataTemplate>
                     <!-- The page title: fixed above the page, so it stays in view when the page scrolls. -->
                     <TextBlock Text="{Binding}" Style="{ThemeResource TitleLargeTextBlockStyle}"
-                               Margin="-32,24,24,8" AutomationProperties.HeadingLevel="Level1"
+                               Margin="-32,8,24,4" AutomationProperties.HeadingLevel="Level1"
                                AutomationProperties.AutomationId="shell.page-title" />
                 </DataTemplate>
             </NavigationView.HeaderTemplate>

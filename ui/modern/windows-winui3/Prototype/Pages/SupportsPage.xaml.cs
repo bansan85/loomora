@@ -18,15 +18,11 @@ namespace Loomora.WinUI.Prototype.Pages;
 // draws; the ranges, the outline and the frame JSON come from the backend (Prototype/SupportStore.cs).
 public sealed partial class SupportsPage : Page
 {
-    private const double PreviewSize = 240;
+    // The page is two columns (stage and options) from this width (px); under it, one under the other.
+    private const double TwoColumnsMinWidth = 960;
+    private const double StackedStageHeight = 360;
     private const string FreeSilhouette = "Free silhouette";
     private const string NoFileChosen = "No file chosen";
-
-    // An exclusion zone of a support, drawn in the preview: a red dashed area with a light fill. It is not the shape of a nail layout
-    // (that one has its own style, DrawingStyle), so it keeps the red of this page.
-    private static readonly Windows.UI.Color ExclusionColor = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
-    private static readonly Windows.UI.Color ExclusionFill = Windows.UI.Color.FromArgb(48, 0xC4, 0x2B, 0x1C);
-    private const double ExclusionThickness = 1.5;
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -36,14 +32,18 @@ public sealed partial class SupportsPage : Page
     // The zones of the support being edited: copies, so that the support keeps its own zones until it is saved.
     private readonly ObservableCollection<ZoneItem> _zones = new ObservableCollection<ZoneItem>();
 
-    // The zones drawn in the preview, with their hit areas, in drawing order.
-    private readonly List<DrawnZone> _drawnZones = new List<DrawnZone>();
-
     // The support being edited (null for a new one), the polyline of its free silhouette (null for another shape) and
     // the parameters it had when the editor was opened, to tell a change of the shape from a change of the name alone.
     private SupportItem? _editing;
     private double[]? _polyline;
     private string _loadedSignature = string.Empty;
+
+    // True while the name is the description of the shape (ShapeSpec.Description): it then follows the shape. It is true for a
+    // new support until the person types a name, and again when the person empties the name box. A support that is already in
+    // the project keeps its own name. _writtenName is the last name the page itself wrote in the name box: TextChanged is raised
+    // later, for the page's own writes as for the person's typing, and tells them apart by the text.
+    private bool _nameFollowsShape;
+    private string _writtenName = string.Empty;
 
     // The project the page shows: a change of it closes the editor.
     private string _projectKey = string.Empty;
@@ -54,39 +54,31 @@ public sealed partial class SupportsPage : Page
     private bool _reloading;
     private bool _working;
 
-    // The zone being dragged in the preview, the pointer position at the start, and the zone's centre at the start.
-    private ZoneItem? _dragging;
-    private Point _dragStart;
-    private double _dragOriginX;
-    private double _dragOriginY;
-    private double _dragScale;
-
     public SupportsPage()
     {
         InitializeComponent();
         Notice.WireAll(this);
-        SupportOutline.StrokeThickness = DrawingStyle.SupportThickness;
         // Reading an SVG file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
         Unavailable.Apply(ChooseSvgButton, "support.svg");
+        // A 3D support is planned: the 3D item of Add support is shown disabled, with the reason as its help text.
+        Unavailable.Apply(Add3DMenuItem, "support.3d");
         SupportList.ItemsSource = _supports;
         ZoneList.ItemsSource = _zones;
         // No field limits a value: the shape module refuses one out of range and names the field.
         SupportShape.Unclamped = true;
         SupportShape.SpecChanged += Shape_SpecChanged;
-        NameBox.TextChanged += (sender, e) => RefreshShape();
+        NameBox.TextChanged += NameBox_TextChanged;
         ZoneList.SelectionChanged += ZoneList_SelectionChanged;
         ZoneXBox.ValueChanged += ZonePosition_ValueChanged;
         ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
+        SupportPreview.ZonePressed += (sender, tag) => ZoneList.SelectedItem = tag;
+        SupportPreview.ZoneMoved += SupportPreview_ZoneMoved;
         Session.Changed += Session_Changed;
         _projectKey = ProjectKey();
         Reload();
         ShowList();
         ApplyReadOnly();
     }
-
-    // A zone drawn in the preview: its outline, the zone it shows, its hit area in the preview and the scale of the
-    // preview (pixels per mm).
-    private sealed record DrawnZone(Polygon Polygon, ZoneItem Zone, Rect Bounds, double Scale);
 
     private static string ProjectKey() => Session.HasProject ? Session.Path + "|" + Session.ProjectId : string.Empty;
 
@@ -101,7 +93,7 @@ public sealed partial class SupportsPage : Page
         string key = ProjectKey();
         bool other = key != _projectKey;
         _projectKey = key;
-        if (EditorPanel.Visibility == Visibility.Visible && !_working
+        if (EditorScroll.Visibility == Visibility.Visible && !_working
             && (other || (_editing != null && !_supports.Any(support => support.Id == _editing.Id))))
             ShowList();
     }
@@ -126,8 +118,9 @@ public sealed partial class SupportsPage : Page
     private void ApplyReadOnly()
     {
         string? reason = ReadOnly.Apply(AddSupportButton, Session);
+        ReadOnly.Apply(Add2DMenuItem, Session);
+        SupportPreview.ReadOnly = reason != null;
         ReadOnly.Apply(NameBox, Session);
-        ReadOnly.Apply(KindRadios, Session);
         ReadOnly.Apply(SupportShape, Session);
         ReadOnly.Apply(AddZoneButton, Session);
         ReadOnly.Apply(RemoveZoneButton, Session, "Removes the zone selected in the list.");
@@ -192,6 +185,7 @@ public sealed partial class SupportsPage : Page
         }
     }
 
+    // The 2D item of Add support (the 3D one is disabled): an empty editor.
     private void AddSupport_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
 
     private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
@@ -200,14 +194,14 @@ public sealed partial class SupportsPage : Page
     private void OpenEditor(SupportItem? support)
     {
         _editing = support;
-        EditorTitle.Text = support?.Name ?? "New support";
-        NameBox.Text = support?.Name ?? "New support";
-        KindRadios.SelectedIndex = 0;
         PlannedBar.IsOpen = false;
         Shape2DPanel.Visibility = Visibility.Visible;
         Shape3DPanel.Visibility = Visibility.Collapsed;
         _polyline = support?.Polyline;
         SupportShape.SetSpec(support?.Spec ?? new ShapeSpec("Rectangle", 200, 200, new ShapeDetails()));
+        _nameFollowsShape = support == null;
+        SetName(support?.Name ?? SupportShape.Spec.Description);
+        SupportPreview.ResetView();
         _zones.Clear();
         if (support != null)
         {
@@ -218,28 +212,43 @@ public sealed partial class SupportsPage : Page
         LoadZone(SelectedZone());
         RemoveButton.Visibility = Show(support != null);
         SaveButton.Content = support == null ? "Add to project" : "Save changes";
-        PreviewPanel.Visibility = Visibility.Visible;
         _loadedSignature = Signature();
         RefreshShape();
         ShowEditor();
     }
 
-    // The list is the first view; the editor replaces it, with its bar and preview fixed under the title.
+    // The list is the first view; the editor replaces it.
     private void ShowList()
     {
         _editing = null;
         SupportList.SelectedIndex = -1;
-        EditorBar.Visibility = Visibility.Collapsed;
-        PreviewPanel.Visibility = Visibility.Collapsed;
-        ListPanel.Visibility = Visibility.Visible;
-        EditorPanel.Visibility = Visibility.Collapsed;
+        ListScroll.Visibility = Visibility.Visible;
+        EditorScroll.Visibility = Visibility.Collapsed;
     }
 
     private void ShowEditor()
     {
-        EditorBar.Visibility = Visibility.Visible;
-        ListPanel.Visibility = Visibility.Collapsed;
-        EditorPanel.Visibility = Visibility.Visible;
+        ListScroll.Visibility = Visibility.Collapsed;
+        EditorScroll.Visibility = Visibility.Visible;
+        ApplyEditorLayout(PageRoot.ActualWidth);
+    }
+
+    private void PageRoot_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyEditorLayout(e.NewSize.Width);
+
+    // Wide: the stage on the left and the options on the right, each as high as the page (the page does not scroll, the
+    // options do when they must). Narrow: the stage, then the options, and the page scrolls.
+    private void ApplyEditorLayout(double width)
+    {
+        bool twoColumns = width >= TwoColumnsMinWidth;
+        EditorScroll.VerticalScrollBarVisibility = twoColumns ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        OptionsScroll.VerticalScrollBarVisibility = twoColumns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        OptionsColumn.Width = twoColumns ? new GridLength(440) : new GridLength(0);
+        Grid.SetColumn(OptionsScroll, twoColumns ? 1 : 0);
+        Grid.SetRow(OptionsScroll, twoColumns ? 0 : 3);
+        Grid.SetRowSpan(OptionsScroll, twoColumns ? 3 : 1);
+        EditorGrid.ColumnSpacing = twoColumns ? 24 : 0;
+        StageHost.Height = twoColumns ? double.NaN : StackedStageHeight;
+        StageRow.Height = twoColumns ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
     }
 
     // ---- saving and removing ----
@@ -272,7 +281,7 @@ public sealed partial class SupportsPage : Page
     {
         SupportItem? previous = _editing;
         ShapeSpec spec = SupportShape.Spec;
-        string name = NameBox.Text;
+        string name = NameOf(spec);
         string frameParams = SupportStore.FrameParams(name, previous?.Background, spec, _polyline, _zones);
 
         string? problem = SupportStore.Validate(frameParams);
@@ -375,10 +384,37 @@ public sealed partial class SupportsPage : Page
         RefreshShape();
     }
 
-    // Shows the SVG row for a free silhouette, and redraws the preview, from the shape panel.
+    // The person typed in the name box: the name no longer follows the shape, unless the box is now empty (it then takes the
+    // description at the next change of the shape, and is saved as the description, never as an empty name).
+    private void NameBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (NameBox.Text != _writtenName)
+            _nameFollowsShape = NameBox.Text.Length == 0;
+        RedrawShape();
+    }
+
+    // The name of the support: the name box, or the description of the shape when the box is empty.
+    private string NameOf(ShapeSpec spec) => NameBox.Text.Length > 0 ? NameBox.Text : spec.Description;
+
+    // Writes the name box, which is then not taken for a name typed by the person.
+    private void SetName(string name)
+    {
+        _writtenName = name;
+        NameBox.Text = name;
+    }
+
+    // The shape changed: the name follows it while it can, then the SVG row and the preview are drawn again.
     private void RefreshShape()
     {
-        if (SupportShape == null || FreeSvgPanel == null || SvgNameText == null || SupportOutline == null || ProblemBar == null)
+        if (SupportShape != null && NameBox != null && _nameFollowsShape && NameBox.Text != SupportShape.Spec.Description)
+            SetName(SupportShape.Spec.Description);
+        RedrawShape();
+    }
+
+    // Shows the SVG row for a free silhouette, and redraws the preview, from the shape panel.
+    private void RedrawShape()
+    {
+        if (SupportShape == null || FreeSvgPanel == null || SvgNameText == null || SupportPreview == null || ProblemBar == null)
             return;
         ShapeSpec spec = SupportShape.Spec;
         FreeSvgPanel.Visibility = Show(spec.Shape == FreeSilhouette);
@@ -393,68 +429,35 @@ public sealed partial class SupportsPage : Page
                      "The outline is unchanged.", "A free silhouette keeps the outline stored in the project file.");
     }
 
-    // Draws the outline of the support, as the shape module resolves it, in the preview square, then its exclusion
-    // zones. A value the module refuses is shown by its field and reason, and nothing is drawn for the outline.
+    // Draws the outline of the support, as the shape module resolves it, and its exclusion zones, on the stage. A value the module
+    // refuses is shown by its field and reason, and nothing is drawn for the outline.
     private void RedrawPreview(ShapeSpec spec)
     {
         double[]? outline = SupportStore.Resolve(spec, _polyline, out string? problem);
-        SupportOutline.Points = outline == null ? new PointCollection() : SupportPoints.Fit(outline, PreviewSize) ?? new PointCollection();
-        SupportOutline.Visibility = Show(outline != null);
         FreeShapeText.Visibility = Show(spec.Shape == FreeSilhouette && _polyline == null);
-        DrawZones(outline);
+        SupportPreview.Show(outline == null ? null : SupportStage.OutlineOf(outline), outline == null ? Array.Empty<StageZone>() : StageZones());
         if (outline != null)
-            problem = SupportStore.Validate(SupportStore.FrameParams(NameBox.Text, _editing?.Background, spec, _polyline, _zones));
+            problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _editing?.Background, spec, _polyline, _zones));
         ShowProblem(problem);
+    }
+
+    // The zones as the stage draws them: each resolved outline, at its position. A zone whose shape is refused is left out.
+    private List<StageZone> StageZones()
+    {
+        var zones = new List<StageZone>();
+        foreach (ZoneItem zone in _zones)
+        {
+            double[]? shape = SupportStore.Resolve(zone.Spec, zone.Polyline, out _);
+            if (shape != null)
+                zones.Add(new StageZone(SupportStage.OutlineOf(shape), zone.X, zone.Y, zone));
+        }
+        return zones;
     }
 
     private void ShowProblem(string? problem)
     {
         ProblemBar.IsOpen = problem != null;
         ProblemBar.Message = problem ?? string.Empty;
-    }
-
-    // Draws each zone as its resolved outline, at its position, at the scale of the preview. The zones are redrawn
-    // whenever one moves, so that the hit areas follow them.
-    private void DrawZones(double[]? host)
-    {
-        foreach (DrawnZone drawn in _drawnZones)
-            SupportPreview.Children.Remove(drawn.Polygon);
-        _drawnZones.Clear();
-        if (host == null)
-            return;
-
-        Rect box = SupportPoints.Bounds(host);
-        double extent = Math.Max(box.Width, box.Height);
-        if (extent <= 0)
-            return;
-        double scale = PreviewSize / extent;
-        double centre = PreviewSize / 2;
-        foreach (ZoneItem zone in _zones)
-        {
-            double[]? shape = SupportStore.Resolve(zone.Spec, zone.Polyline, out _);
-            if (shape == null)
-                continue;
-            PointCollection points = SupportPoints.Place(shape, zone.X, zone.Y, scale, centre);
-            double minX = double.MaxValue, maxX = double.MinValue, minY = double.MaxValue, maxY = double.MinValue;
-            foreach (Point p in points)
-            {
-                minX = Math.Min(minX, p.X);
-                maxX = Math.Max(maxX, p.X);
-                minY = Math.Min(minY, p.Y);
-                maxY = Math.Max(maxY, p.Y);
-            }
-
-            Polygon polygon = new Polygon
-            {
-                Points = points,
-                Stroke = new SolidColorBrush(ExclusionColor),
-                StrokeThickness = ExclusionThickness,
-                StrokeDashArray = new DoubleCollection { 4, 3 },
-                Fill = new SolidColorBrush(ExclusionFill),
-            };
-            SupportPreview.Children.Add(polygon);
-            _drawnZones.Add(new DrawnZone(polygon, zone, new Rect(minX, minY, maxX - minX, maxY - minY), scale));
-        }
     }
 
     // ---- the exclusion zones ----
@@ -535,58 +538,15 @@ public sealed partial class SupportsPage : Page
         RedrawPreview(SupportShape.Spec);
     }
 
-    // Dragging a zone in the preview: the zone is selected, and it follows the pointer at the scale of the preview.
-    private void SupportPreview_PointerPressed(object sender, PointerRoutedEventArgs e)
+    // A zone dragged in the stage: it takes the position, and the stage and the position fields follow it.
+    private void SupportPreview_ZoneMoved(object? sender, StageZoneMove move)
     {
-        if (Session.IsReadOnly)
+        if (move.Tag is not ZoneItem zone)
             return;
-        Point p = e.GetCurrentPoint(SupportPreview).Position;
-        DrawnZone? hit = null;
-        for (int i = _drawnZones.Count - 1; i >= 0 && hit == null; i--)
-        {
-            if (_drawnZones[i].Bounds.Contains(p))
-                hit = _drawnZones[i];
-        }
-        if (hit == null)
-            return;
-
-        _dragging = hit.Zone;
-        _dragStart = p;
-        _dragOriginX = hit.Zone.X;
-        _dragOriginY = hit.Zone.Y;
-        _dragScale = hit.Scale;
-        ZoneList.SelectedItem = hit.Zone;
-        SupportPreview.CapturePointer(e.Pointer);
-        e.Handled = true;
-    }
-
-    private void SupportPreview_PointerMoved(object sender, PointerRoutedEventArgs e)
-    {
-        if (_dragging == null)
-            return;
-        Point p = e.GetCurrentPoint(SupportPreview).Position;
-        _dragging.X = Math.Round(_dragOriginX + (p.X - _dragStart.X) / _dragScale, 1);
-        _dragging.Y = Math.Round(_dragOriginY + (p.Y - _dragStart.Y) / _dragScale, 1);
-        ShowZonePosition(_dragging);
+        zone.X = move.X;
+        zone.Y = move.Y;
+        ShowZonePosition(zone);
         RedrawPreview(SupportShape.Spec);
-        e.Handled = true;
-    }
-
-    private void SupportPreview_PointerReleased(object sender, PointerRoutedEventArgs e)
-    {
-        EndDrag();
-        e.Handled = true;
-    }
-
-    private void SupportPreview_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
-    {
-        EndDrag();
-    }
-
-    private void EndDrag()
-    {
-        _dragging = null;
-        SupportPreview.ReleasePointerCaptures();
     }
 
     // The position fields show the zone being dragged, without writing them back to it.

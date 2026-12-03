@@ -9,13 +9,15 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
 // The nail layouts of the open project (spec 004, T063 and T064). The page shows the layouts of the session, edits
-// the name, the minimum distance, the nail diameter and the nails of one layout, and imports a nail table. It holds
+// the name, the shape, the minimum distance, the nail diameter and the nails of one layout, and imports a nail table. The Edit
+// and Delete items of the "…" menu of a row are the only way to edit or delete a layout (a click on the row does nothing). It holds
 // no rule of the project: every read and change goes through Session/LayoutStore.cs (the backend decides what is
 // valid, and the dependents dialog asks before a change removes results).
 //
@@ -23,19 +25,24 @@ namespace Loomora.WinUI.Prototype.Pages;
 // (BlockSource), and nothing reaches the project until Save. A layout of a 3D support is listed read-only.
 public sealed partial class LayoutsPage : Page
 {
-    private const double PreviewSize = 240;
-    private const double PreviewMargin = 4; // the drawing sits in the preview, inside a margin of this many px
-    private const double PreviewDotRadius = 1.5;
+    // The page is two columns (stage and options) from this width (px); under it, one under the other.
+    private const double TwoColumnsMinWidth = 960;
+    private const double StackedStageHeight = 360;
     private const double ThumbnailSize = 48;
     private const int PreviewDots = 2000;
-    private const string NewLayoutName = "New layout";
     private const string NoFile = "No file chosen";
     private const string NoProjectReason = "No project is open. Open or create one on the Project page.";
     private const string NoSupportReason = "Add a support first: a layout belongs to a support.";
     private const string ZoneHelp = "The zone the nails of the layout must lie in. Generate nails keeps to it, and a nail outside it is refused.";
+    // The ids of the row menu, created in code (tests/ui/automation-ids.md, Nail layouts).
+    private const string EditMenuId = "layouts.edit-menu-item";
+    private const string DeleteMenuId = "layouts.delete-menu-item";
     private const string CountHelp = "The most nails the layout allows; 0 for no limit.";
 
     private static ProjectSession Session => ProjectState.Session;
+
+    // Why the menu of the row of a layout on a 3D support is disabled.
+    private static string ThreeDReason => "3D, planned. " + Unavailable.Find("support.3d")?.Reason;
 
     private readonly LayoutStore _store = new LayoutStore(ProjectState.Session);
     private IReadOnlyList<FrameInfo> _frames = Array.Empty<FrameInfo>();
@@ -68,7 +75,13 @@ public sealed partial class LayoutsPage : Page
     private bool _autoNails;
     private int _fillTicket;
 
-    private bool _populating;
+    // True while the name is the description of the layout's shape (ShapeSpec.Description): it then follows the shape. It is
+    // true for a new layout until the person types a name, and again when the person empties the name box. A layout that is
+    // already in the project keeps its own name. _writtenName is the last name the page itself wrote in the name box:
+    // TextChanged is raised later, for the page's own writes as for the person's typing, and tells them apart by the text.
+    private bool _nameFollowsShape;
+    private string _writtenName = string.Empty;
+
     private bool _busy;
 
     // Whether the rows of the table were built as editable, that is the read-only state at that time.
@@ -78,7 +91,6 @@ public sealed partial class LayoutsPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
-        StylePreview();
 
         // The range moves the handle (it is clamped into it): the guard keeps that move from changing the field.
         _syncingMax = true;
@@ -87,6 +99,9 @@ public sealed partial class LayoutsPage : Page
         _syncingMax = false;
         NailCountSlider.ThumbToolTipValueConverter = new NailCountTooltipConverter();
         NailShapePanel.SpecChanged += Zone_SpecChanged;
+        NameBox.TextChanged += NameBox_TextChanged;
+        LayoutPreview.ShapeResizeStarted += Preview_ShapeResizeStarted;
+        LayoutPreview.ShapeResized += Preview_ShapeResized;
 
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
@@ -133,10 +148,10 @@ public sealed partial class LayoutsPage : Page
         _frames = Session.HasProject ? _store.Frames() : Array.Empty<FrameInfo>();
         _layouts = Session.HasProject ? _store.Layouts(_frames) : Array.Empty<LayoutInfo>();
 
-        _populating = true;
-        List<LayoutListRow> rows = _layouts.Select(layout => new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)))).ToList();
+        string? readOnly = ReadOnly.Reason(Session);
+        List<LayoutListRow> rows = _layouts.Select(layout =>
+            new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)), readOnly ?? (layout.Is3D ? ThreeDReason : null))).ToList();
         LayoutList.ItemsSource = rows;
-        _populating = false;
         _ = ShowDrawingsAsync(rows);
 
         if (_editorOpen && (_editing != null && !_layouts.Any(layout => layout.Id == _editing.Id) || !Session.HasProject))
@@ -173,12 +188,6 @@ public sealed partial class LayoutsPage : Page
             AutomationProperties.SetHelpText(item, addReason ?? string.Empty);
         }
 
-        LayoutInfo? selected = (LayoutList.SelectedItem as LayoutListRow)?.Info;
-        string? removeReason = reason ?? (selected is { Is3D: true } ? Unavailable.Find("support.3d")?.Reason : null);
-        RemoveLayoutButton.IsEnabled = selected != null && removeReason == null && hasProject;
-        AutomationProperties.SetHelpText(RemoveLayoutButton, removeReason ??
-            "Removes the layout selected in the list. Asks first when results were computed from it.");
-
         // The editor.
         ReadOnly.Apply(NameBox, Session);
         ReadOnly.Apply(NailDiameterBox, Session, "One diameter for all the nails of the layout. Its diameter is used by the drilling and the strings.");
@@ -186,6 +195,8 @@ public sealed partial class LayoutsPage : Page
         ReadOnly.Apply(AddNailButton, Session);
         ReadOnly.Apply(SaveButton, Session);
         ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
+
+        LayoutPreview.ReadOnly = reason != null;
 
         // The limits of the layout: its zone and the number of nails it allows.
         ReadOnly.Apply(NailShapePanel, Session, ZoneHelp);
@@ -215,44 +226,44 @@ public sealed partial class LayoutsPage : Page
         StatusBar.IsOpen = true;
     }
 
-    // A row opens its editor, as a click does: selecting it through the keyboard or automation is the same.
-    private void LayoutList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // ---- the row menu ----
+
+    private void LayoutActions_Click(object sender, RoutedEventArgs e)
     {
-        if (_populating)
-            return;
-        ApplyState();
-        if (LayoutList.SelectedItem is LayoutListRow row)
-            OpenRow(row);
+        if (sender is FrameworkElement { DataContext: LayoutListRow row } anchor)
+            ShowMenu(anchor, row);
     }
 
-    private void LayoutList_ItemClick(object sender, ItemClickEventArgs e)
+    // Opens the menu of a row: Edit… and Delete. Nothing is shown while the row's button is disabled (a light project, a layout on
+    // a 3D support) or while another operation runs.
+    private void ShowMenu(FrameworkElement anchor, LayoutListRow row)
     {
-        if (e.ClickedItem is LayoutListRow row)
-            OpenRow(row);
-    }
+        if (!row.CanEdit || _busy)
+            return;
+        var edit = new MenuFlyoutItem { Text = "Edit…" };
+        AutomationProperties.SetAutomationId(edit, EditMenuId);
+        AutomationProperties.SetName(edit, "Edit");
+        edit.Click += (sender, args) => OpenEditor(row.Info);
+        var delete = new MenuFlyoutItem { Text = "Delete" };
+        AutomationProperties.SetAutomationId(delete, DeleteMenuId);
+        AutomationProperties.SetName(delete, "Delete");
+        delete.Click += async (sender, args) => await DeleteLayoutAsync(row.Info);
 
-    private void OpenRow(LayoutListRow row)
-    {
-        if (row.Info.Is3D)
-        {
-            // Read-only: listed with its label, no editor.
-            ShowStatus(InfoBarSeverity.Informational,
-                "The layout \"" + row.Info.Name + "\" is on a 3D support. " + Unavailable.Find("support.3d")?.Reason, false);
-            return;
-        }
-        if (_editorOpen && _editing != null && _editing.Id == row.Info.Id)
-            return;
-        OpenEditor(row.Info);
+        // Below the button, its right edge aligned with it: the default placement opens the menu above the button.
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Items.Add(edit);
+        flyout.Items.Add(delete);
+        flyout.ShowAt(anchor);
     }
 
     private void AddLayout_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
 
     private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
 
-    // Removes the selected layout. The dependents dialog lists the results that go with it; Cancel changes nothing.
-    private async void RemoveLayout_Click(object sender, RoutedEventArgs e)
+    // Deletes a layout. The dependents dialog lists the results that go with it; Cancel changes nothing.
+    private async Task DeleteLayoutAsync(LayoutInfo layout)
     {
-        if (_busy || (LayoutList.SelectedItem as LayoutListRow)?.Info is not LayoutInfo layout || layout.Is3D)
+        if (_busy || layout.Is3D)
             return;
         _busy = true;
         try
@@ -283,14 +294,14 @@ public sealed partial class LayoutsPage : Page
         FrameBox.ItemsSource = supports;
         FrameBox.SelectedItem = layout == null ? supports.FirstOrDefault() : supports.FirstOrDefault(frame => frame.Id == layout.Frame);
 
-        string name = layout?.Name ?? NewLayoutName;
-        EditorTitle.Text = name;
-        NameBox.Text = name;
+        _nameFollowsShape = layout == null;
         // An existing layout shows the defaults until its parameters are read (off the UI thread, see LoadAsync).
         ShowParams(new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false));
+        SetName(layout?.Name ?? NailShapePanel.Spec.Description);
         SaveButton.Content = layout == null ? "Add to project" : "Save";
         NailTable.ItemsSource = null;
         NoNailsText.Visibility = Visibility.Collapsed;
+        LayoutPreview.ResetView();
         RedrawPreview();
         ShowEditor();
         ApplyState();
@@ -398,26 +409,41 @@ public sealed partial class LayoutsPage : Page
         _nails = null;
     }
 
-    // The list is the first view; the editor replaces it, with its bar fixed under the title.
+    // The list is the first view; the editor replaces it.
     private void ShowList()
     {
         CloseNails();
         _editorOpen = false;
         _editing = null;
-        EditorBar.Visibility = Visibility.Collapsed;
-        ListPanel.Visibility = Visibility.Visible;
-        EditorPanel.Visibility = Visibility.Collapsed;
-        _populating = true;
+        ListScroll.Visibility = Visibility.Visible;
+        EditorScroll.Visibility = Visibility.Collapsed;
         LayoutList.SelectedItem = null;
-        _populating = false;
         ApplyState();
     }
 
     private void ShowEditor()
     {
-        EditorBar.Visibility = Visibility.Visible;
-        ListPanel.Visibility = Visibility.Collapsed;
-        EditorPanel.Visibility = Visibility.Visible;
+        ListScroll.Visibility = Visibility.Collapsed;
+        EditorScroll.Visibility = Visibility.Visible;
+        ApplyEditorLayout(PageRoot.ActualWidth);
+    }
+
+    private void PageRoot_SizeChanged(object sender, SizeChangedEventArgs e) => ApplyEditorLayout(e.NewSize.Width);
+
+    // Wide: the stage on the left and the options on the right, each as high as the page (the page does not scroll, the
+    // options do when they must). Narrow: the stage, then the options, and the page scrolls.
+    private void ApplyEditorLayout(double width)
+    {
+        bool twoColumns = width >= TwoColumnsMinWidth;
+        EditorScroll.VerticalScrollBarVisibility = twoColumns ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+        OptionsScroll.VerticalScrollBarVisibility = twoColumns ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        OptionsColumn.Width = twoColumns ? new GridLength(440) : new GridLength(0);
+        Grid.SetColumn(OptionsScroll, twoColumns ? 1 : 0);
+        Grid.SetRow(OptionsScroll, twoColumns ? 0 : 3);
+        Grid.SetRowSpan(OptionsScroll, twoColumns ? 3 : 1);
+        EditorGrid.ColumnSpacing = twoColumns ? 24 : 0;
+        StageHost.Height = twoColumns ? double.NaN : StackedStageHeight;
+        StageRow.Height = twoColumns ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
     }
 
     // The number of nails the layout allows (0: no maximum), on both controls. A number outside the slider's range (or none)
@@ -555,9 +581,47 @@ public sealed partial class LayoutsPage : Page
         RedrawPreview(); // the shape of the layout is drawn from the zone just shown
     }
 
-    // The zone changed: the preview draws the new shape, and the nails of a new layout follow it.
+    // The person typed in the name box: the name no longer follows the shape, unless the box is now empty (it then takes the
+    // description at the next change of the shape, and is saved as the description, never as an empty name).
+    private void NameBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (NameBox.Text != _writtenName)
+            _nameFollowsShape = NameBox.Text.Length == 0;
+    }
+
+    // The name of the layout: the name box, or the description of its shape when the box is empty.
+    private string NameOf(ShapeSpec spec) => NameBox.Text.Length > 0 ? NameBox.Text : spec.Description;
+
+    // Writes the name box, which is then not taken for a name typed by the person.
+    private void SetName(string name)
+    {
+        _writtenName = name;
+        NameBox.Text = name;
+    }
+
+    // The shape as the panel had it when a handle of the stage was pressed: a resize scales these sizes, not the ones the previous
+    // move wrote, so that a drag that goes back to its start gives back the start.
+    private ShapeSpec _resizeStart = new ShapeSpec("Circle", 200, 200, new ShapeDetails());
+
+    private void Preview_ShapeResizeStarted(object? sender, EventArgs e) => _resizeStart = NailShapePanel.Spec;
+
+    // A handle of the shape was dragged: the width and the height of the shape follow it, in the fields as in the drawing. A shape
+    // that is sized by its shorter side (a circle, a square...) keeps its proportions; the scale of the axis the pointer moved most
+    // is used for both. A size has at most one decimal.
+    private void Preview_ShapeResized(object? sender, ShapeScale scale)
+    {
+        double factorX = scale.X;
+        double factorY = scale.Y;
+        if (ShapeConfigPanel.UsesShorterSide(_resizeStart.Shape))
+            factorX = factorY = Math.Abs(scale.X - 1) >= Math.Abs(scale.Y - 1) ? scale.X : scale.Y;
+        NailShapePanel.SetSize(Math.Round(_resizeStart.WidthMm * factorX, 1), Math.Round(_resizeStart.HeightMm * factorY, 1));
+    }
+
+    // The zone changed: the name follows it while it can, the preview draws the new shape, and the nails of a new layout follow it.
     private void Zone_SpecChanged(object? sender, EventArgs e)
     {
+        if (_nameFollowsShape && NameBox.Text != NailShapePanel.Spec.Description)
+            SetName(NailShapePanel.Spec.Description);
         RedrawPreview();
         _ = FillAlongContourAsync();
     }
@@ -570,6 +634,9 @@ public sealed partial class LayoutsPage : Page
             ShowZone(null);
         _ = FillAlongContourAsync();
     }
+
+    // The nails are drawn at the diameter of the field.
+    private void NailDiameterBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => RedrawPreview();
 
     // The number of nails allowed (0: no maximum) and the zone, as the page shows them, for the save.
     private int MaxNails() => double.IsNaN(NailCountBox.Value) ? 0 : (int)Math.Clamp(NailCountBox.Value, 0, 100000);
@@ -644,7 +711,7 @@ public sealed partial class LayoutsPage : Page
                              "Choose the support of the layout, then save again.");
                 return;
             }
-            string name = _editing == null && string.IsNullOrWhiteSpace(NameBox.Text) ? NewLayoutName : NameBox.Text;
+            string name = NameOf(NailShapePanel.Spec);
             var edit = new LayoutEdit(_editing, _editing?.Frame ?? frame!.Id, name, _nails, minDistance, diameter,
                                       MaxNails(), ZoneJson());
             SessionResult result = await _store.SaveAsync(XamlRoot, edit);
@@ -856,29 +923,26 @@ public sealed partial class LayoutsPage : Page
 
     // ---- the drawings ----
 
-    // The drawings of the editor's preview, in a square of PreviewSize px: the outline of the support (solid), the shape of the
-    // layout (its zone as the panel shows it, dashed) and its nails (dots). At most PreviewDots nails are drawn, evenly spread.
+    // The drawings of the editor's stage: the outline of the support (solid), the shape of the layout (its zone as the panel shows
+    // it, dashed) and its nails (dots). At most PreviewDots nails are drawn, evenly spread.
     private void RedrawPreview()
     {
-        if (PreviewPath == null || PreviewShape == null || PreviewNails == null || PreviewHint == null)
+        if (LayoutPreview == null || PreviewHint == null)
             return;
         FrameInfo? frame = CurrentFrame();
-        const double size = PreviewSize - 2 * PreviewMargin;
-        if (frame == null)
+        SupportOutlineMm? support = null;
+        SupportOutlineMm? shape = null;
+        IReadOnlyList<(double X, double Y)> dots = Array.Empty<(double, double)>();
+        if (frame != null)
         {
-            PreviewPath.Points = new PointCollection();
-            PreviewShape.Points = new PointCollection();
-            PreviewNails.Data = null;
-        }
-        else
-        {
+            support = CompositionStage.OutlineOf(frame);
             double[]? zone = SupportStore.Resolve(NailShapePanel.Spec, _zonePolyline, out _);
-            PreviewPath.Points = LayoutDrawing.OutlinePoints(frame, size, PreviewMargin);
-            PreviewShape.Points = LayoutDrawing.ZonePoints(frame, zone, size, PreviewMargin);
-            PreviewNails.Data = _nails == null
-                ? null
-                : LayoutDrawing.Dots(frame, _nails.Sample(PreviewDots), size, PreviewDotRadius, PreviewMargin);
+            shape = zone == null ? null : SupportStage.OutlineOf(zone);
+            if (_nails != null)
+                dots = _nails.Sample(PreviewDots);
         }
+        double diameter = double.IsNaN(NailDiameterBox.Value) ? LayoutStore.DefaultNailDiameterMm : NailDiameterBox.Value;
+        LayoutPreview.Show(support, shape, dots, diameter);
 
         long count = _nails?.Count ?? _editing?.NailCount ?? 0;
         PreviewHint.Text = frame == null
@@ -933,17 +997,6 @@ public sealed partial class LayoutsPage : Page
         }
     }
 
-    // The styles of the preview's drawings, from DrawingStyle: the support is solid (its colour is the theme's accent, set in XAML),
-    // the shape of the layout is dashed, and the nails are dots of their own colour.
-    private void StylePreview()
-    {
-        PreviewPath.StrokeThickness = DrawingStyle.SupportThickness;
-        PreviewShape.Stroke = DrawingStyle.Brush(DrawingStyle.ShapeColor);
-        PreviewShape.StrokeThickness = DrawingStyle.ShapeThickness;
-        PreviewShape.StrokeDashArray = DrawingStyle.ShapeDashes();
-        PreviewNails.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
-    }
-
     // The thumbnail of a layout in the list: the outline of its support in 48 px, not filled.
     private static Geometry? Thumbnail(FrameInfo? frame) => frame == null ? null : LayoutDrawing.Outline(frame, ThumbnailSize);
 }
@@ -952,10 +1005,11 @@ public sealed partial class LayoutsPage : Page
 // the outline of its support. ToString is the name, which is what assistive technology reads for the row.
 internal sealed class LayoutListRow : System.ComponentModel.INotifyPropertyChanged
 {
-    internal LayoutListRow(LayoutInfo info, Geometry? thumbnail)
+    internal LayoutListRow(LayoutInfo info, Geometry? thumbnail, string? blocked)
     {
         Info = info;
         Thumbnail = thumbnail;
+        Blocked = blocked;
     }
 
     public LayoutInfo Info { get; }
@@ -965,6 +1019,18 @@ internal sealed class LayoutListRow : System.ComponentModel.INotifyPropertyChang
     public string Summary => Info.Is3D ? "3D, planned" : string.Empty;
 
     public Geometry? Thumbnail { get; }
+
+    // Why the menu of the row cannot open (a light project, a layout on a 3D support); null when it can.
+    private string? Blocked { get; }
+
+    public bool CanEdit => Blocked == null;
+
+    public string ActionsName => "Edit or delete " + Name;
+
+    public string ActionsHelp => Blocked ?? "Edits or deletes this layout.";
+
+    // The "..." button of the row: the identifier of the layout is in its id.
+    public string ActionsId => "layouts.layout" + Info.Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
 
     // The styles of the drawings, from DrawingStyle: the thickness of the support, the brush, thickness and dashes of the layout's
     // shape, and the brush of the nails. Each row holds its own objects, as the bindings of the item template need.

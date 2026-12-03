@@ -64,10 +64,28 @@ public sealed partial class CompositionPage : Page
     private int _shapesTicket;
     private int _pictureTicket;
 
+    // The rail is beside the stage from this page width (px); under it, the three blocks are one under the other.
+    private const double TwoColumnsMinWidth = 960;
+
+    private void ApplyLayout(double width)
+    {
+        bool twoColumns = width >= TwoColumnsMinWidth;
+        RailColumn.Width = twoColumns ? new GridLength(320) : new GridLength(0);
+        PageGrid.ColumnSpacing = twoColumns ? 24 : 0;
+        Grid.SetColumnSpan(StageHost, twoColumns ? 1 : 2);
+        Grid.SetColumnSpan(ListPanel, twoColumns ? 1 : 2);
+        Grid.SetRow(ListPanel, 1);
+        Grid.SetColumn(Rail, twoColumns ? 1 : 0);
+        Grid.SetColumnSpan(Rail, twoColumns ? 1 : 2);
+        Grid.SetRow(Rail, twoColumns ? 0 : 2);
+        Grid.SetRowSpan(Rail, twoColumns ? 2 : 1);
+    }
+
     public CompositionPage()
     {
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
+        SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
         SetRanges();
         StartAdjustments(null);
         ZoomSlider.Value = SizeScale.ToSlider(100);
