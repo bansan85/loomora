@@ -108,9 +108,13 @@ public sealed partial class ComputeNailsPage : Page
     private IReadOnlyList<LayoutInfo> _layouts = Array.Empty<LayoutInfo>();
     private IReadOnlyList<ImageItem> _images = Array.Empty<ImageItem>();
 
+    // The options are beside the preview from this page width (px); under it, one under the other.
+    private const double TwoColumnsMinWidth = 960;
+
     public ComputeNailsPage()
     {
         InitializeComponent();
+        SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
         Preview.LayoutMode = true;
         Preview.ReadOnly = true;
         // The picture is shown once its composition target is built, which needs the stored geometry's conversion (as the
@@ -1049,5 +1053,15 @@ public sealed partial class ComputeNailsPage : Page
         var store = new LayoutStore(Session);
         IReadOnlyList<FrameInfo> all = store.Frames();
         _layouts = store.Layouts(all).Where(layout => !layout.Is3D).ToList();
+    }
+
+    // Wide: the preview on the left, the options on the right (as on the Composition tab). Narrow: the options under the preview.
+    private void ApplyLayout(double width)
+    {
+        bool twoColumns = width >= TwoColumnsMinWidth;
+        OptionsColumn.Width = twoColumns ? new GridLength(400) : new GridLength(0);
+        Columns.ColumnSpacing = twoColumns ? 24 : 0;
+        Grid.SetColumn(OptionsPanel, twoColumns ? 1 : 0);
+        Grid.SetRow(OptionsPanel, twoColumns ? 0 : 1);
     }
 }
