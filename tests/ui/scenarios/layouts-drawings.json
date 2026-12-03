@@ -3,7 +3,7 @@
   "description": "The Nail layouts editor draws three things on its preview: the outline of the support (solid, accent colour), the shape of the layout (dashed, its own colour) and its nails (filled dots, their own colour). The list thumbnails draw the same. The drawn style (colour, thickness, dash, dot) is not observable by UI Automation: this scenario guards the flow the drawing code runs on (reading the zone and the nails of a layout, and drawing them), and checks that the layout stays in the list.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one layout Circle 200 on the support Square 50",
-    "the layout is opened by layouts.layout-list; its editor shows layouts.layout-preview-canvas (the stage on millimetre rulers, as the support editor has it) with the support outline, the zone of the layout, its nails and the handles that resize the zone",
+    "the layout is opened through the menu of its row (layouts.layout1-actions-button, layouts.edit-menu-item); its editor shows layouts.layout-preview-canvas (the stage on millimetre rulers, as the support editor has it) with the support outline, the zone of the layout, its nails and the handles that resize the zone",
     "the project is left unchanged and not saved; no close, so no prompt"
   ],
   "files": [
@@ -17,7 +17,8 @@
 
     {"go": "shell.nav-layouts"},
     {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]},
-    {"set": "layouts.layout-list", "value": "Circle 200"},
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.edit-menu-item"},
     {"wait": 1000},
     {"expect_named": "layouts.layout-preview-canvas"},
     {"expect_named": "layouts.support-outline"},

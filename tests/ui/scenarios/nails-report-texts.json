@@ -21,7 +21,8 @@
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
 
     {"go": "shell.nav-layouts"},
-    {"set": "layouts.layout-list", "value": "Circle 200"},
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.edit-menu-item"},
     {"set": "layouts.nail-count-number", "value": 100000},
     {"expect": "layouts.nail-count-number", "value": 100000},
     {"invoke": "layouts.save-layout-button", "timeout_ms": 10000},
@@ -40,7 +41,8 @@
     {"expect": "nails.run-result-text", "contains": "of 100000 nails created: some nails would have been closer than the minimum distance.", "timeout_ms": 60000},
 
     {"go": "shell.nav-layouts"},
-    {"set": "layouts.layout-list", "value": "Circle 200"},
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.edit-menu-item"},
     {"set": "layouts.nail-count-number", "value": 200},
     {"expect": "layouts.nail-count-number", "value": 200},
     {"invoke": "layouts.save-layout-button", "timeout_ms": 10000},
@@ -62,7 +64,8 @@
     {"expect": "nails.run-result-text", "contains": "200 nails created in \"Circle 200\".", "timeout_ms": 60000},
 
     {"go": "shell.nav-layouts"},
-    {"set": "layouts.layout-list", "value": "Circle 200"},
+    {"invoke": "layouts.layout1-actions-button"},
+    {"invoke": "layouts.edit-menu-item"},
     {"expect": "layouts.name-box", "value": "Circle 200"},
     {"set": "layouts.minimum-distance-box", "value": "50"},
     {"expect": "layouts.minimum-distance-box", "value": "50"},

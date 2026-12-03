@@ -9,13 +9,15 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
 // The nail layouts of the open project (spec 004, T063 and T064). The page shows the layouts of the session, edits
-// the name, the minimum distance, the nail diameter and the nails of one layout, and imports a nail table. It holds
+// the name, the shape, the minimum distance, the nail diameter and the nails of one layout, and imports a nail table. The Edit
+// and Delete items of the "…" menu of a row are the only way to edit or delete a layout (a click on the row does nothing). It holds
 // no rule of the project: every read and change goes through Session/LayoutStore.cs (the backend decides what is
 // valid, and the dependents dialog asks before a change removes results).
 //
@@ -32,9 +34,15 @@ public sealed partial class LayoutsPage : Page
     private const string NoProjectReason = "No project is open. Open or create one on the Project page.";
     private const string NoSupportReason = "Add a support first: a layout belongs to a support.";
     private const string ZoneHelp = "The zone the nails of the layout must lie in. Generate nails keeps to it, and a nail outside it is refused.";
+    // The ids of the row menu, created in code (tests/ui/automation-ids.md, Nail layouts).
+    private const string EditMenuId = "layouts.edit-menu-item";
+    private const string DeleteMenuId = "layouts.delete-menu-item";
     private const string CountHelp = "The most nails the layout allows; 0 for no limit.";
 
     private static ProjectSession Session => ProjectState.Session;
+
+    // Why the menu of the row of a layout on a 3D support is disabled.
+    private static string ThreeDReason => "3D, planned. " + Unavailable.Find("support.3d")?.Reason;
 
     private readonly LayoutStore _store = new LayoutStore(ProjectState.Session);
     private IReadOnlyList<FrameInfo> _frames = Array.Empty<FrameInfo>();
@@ -74,7 +82,6 @@ public sealed partial class LayoutsPage : Page
     private bool _nameFollowsShape;
     private string _writtenName = string.Empty;
 
-    private bool _populating;
     private bool _busy;
 
     // Whether the rows of the table were built as editable, that is the read-only state at that time.
@@ -141,10 +148,10 @@ public sealed partial class LayoutsPage : Page
         _frames = Session.HasProject ? _store.Frames() : Array.Empty<FrameInfo>();
         _layouts = Session.HasProject ? _store.Layouts(_frames) : Array.Empty<LayoutInfo>();
 
-        _populating = true;
-        List<LayoutListRow> rows = _layouts.Select(layout => new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)))).ToList();
+        string? readOnly = ReadOnly.Reason(Session);
+        List<LayoutListRow> rows = _layouts.Select(layout =>
+            new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)), readOnly ?? (layout.Is3D ? ThreeDReason : null))).ToList();
         LayoutList.ItemsSource = rows;
-        _populating = false;
         _ = ShowDrawingsAsync(rows);
 
         if (_editorOpen && (_editing != null && !_layouts.Any(layout => layout.Id == _editing.Id) || !Session.HasProject))
@@ -180,12 +187,6 @@ public sealed partial class LayoutsPage : Page
             item.IsEnabled = addReason == null;
             AutomationProperties.SetHelpText(item, addReason ?? string.Empty);
         }
-
-        LayoutInfo? selected = (LayoutList.SelectedItem as LayoutListRow)?.Info;
-        string? removeReason = reason ?? (selected is { Is3D: true } ? Unavailable.Find("support.3d")?.Reason : null);
-        RemoveLayoutButton.IsEnabled = selected != null && removeReason == null && hasProject;
-        AutomationProperties.SetHelpText(RemoveLayoutButton, removeReason ??
-            "Removes the layout selected in the list. Asks first when results were computed from it.");
 
         // The editor.
         ReadOnly.Apply(NameBox, Session);
@@ -225,44 +226,44 @@ public sealed partial class LayoutsPage : Page
         StatusBar.IsOpen = true;
     }
 
-    // A row opens its editor, as a click does: selecting it through the keyboard or automation is the same.
-    private void LayoutList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // ---- the row menu ----
+
+    private void LayoutActions_Click(object sender, RoutedEventArgs e)
     {
-        if (_populating)
-            return;
-        ApplyState();
-        if (LayoutList.SelectedItem is LayoutListRow row)
-            OpenRow(row);
+        if (sender is FrameworkElement { DataContext: LayoutListRow row } anchor)
+            ShowMenu(anchor, row);
     }
 
-    private void LayoutList_ItemClick(object sender, ItemClickEventArgs e)
+    // Opens the menu of a row: Edit… and Delete. Nothing is shown while the row's button is disabled (a light project, a layout on
+    // a 3D support) or while another operation runs.
+    private void ShowMenu(FrameworkElement anchor, LayoutListRow row)
     {
-        if (e.ClickedItem is LayoutListRow row)
-            OpenRow(row);
-    }
+        if (!row.CanEdit || _busy)
+            return;
+        var edit = new MenuFlyoutItem { Text = "Edit…" };
+        AutomationProperties.SetAutomationId(edit, EditMenuId);
+        AutomationProperties.SetName(edit, "Edit");
+        edit.Click += (sender, args) => OpenEditor(row.Info);
+        var delete = new MenuFlyoutItem { Text = "Delete" };
+        AutomationProperties.SetAutomationId(delete, DeleteMenuId);
+        AutomationProperties.SetName(delete, "Delete");
+        delete.Click += async (sender, args) => await DeleteLayoutAsync(row.Info);
 
-    private void OpenRow(LayoutListRow row)
-    {
-        if (row.Info.Is3D)
-        {
-            // Read-only: listed with its label, no editor.
-            ShowStatus(InfoBarSeverity.Informational,
-                "The layout \"" + row.Info.Name + "\" is on a 3D support. " + Unavailable.Find("support.3d")?.Reason, false);
-            return;
-        }
-        if (_editorOpen && _editing != null && _editing.Id == row.Info.Id)
-            return;
-        OpenEditor(row.Info);
+        // Below the button, its right edge aligned with it: the default placement opens the menu above the button.
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Items.Add(edit);
+        flyout.Items.Add(delete);
+        flyout.ShowAt(anchor);
     }
 
     private void AddLayout_Click(object sender, RoutedEventArgs e) => OpenEditor(null);
 
     private void Back_Click(object sender, RoutedEventArgs e) => ShowList();
 
-    // Removes the selected layout. The dependents dialog lists the results that go with it; Cancel changes nothing.
-    private async void RemoveLayout_Click(object sender, RoutedEventArgs e)
+    // Deletes a layout. The dependents dialog lists the results that go with it; Cancel changes nothing.
+    private async Task DeleteLayoutAsync(LayoutInfo layout)
     {
-        if (_busy || (LayoutList.SelectedItem as LayoutListRow)?.Info is not LayoutInfo layout || layout.Is3D)
+        if (_busy || layout.Is3D)
             return;
         _busy = true;
         try
@@ -416,9 +417,7 @@ public sealed partial class LayoutsPage : Page
         _editing = null;
         ListScroll.Visibility = Visibility.Visible;
         EditorScroll.Visibility = Visibility.Collapsed;
-        _populating = true;
         LayoutList.SelectedItem = null;
-        _populating = false;
         ApplyState();
     }
 
@@ -1006,10 +1005,11 @@ public sealed partial class LayoutsPage : Page
 // the outline of its support. ToString is the name, which is what assistive technology reads for the row.
 internal sealed class LayoutListRow : System.ComponentModel.INotifyPropertyChanged
 {
-    internal LayoutListRow(LayoutInfo info, Geometry? thumbnail)
+    internal LayoutListRow(LayoutInfo info, Geometry? thumbnail, string? blocked)
     {
         Info = info;
         Thumbnail = thumbnail;
+        Blocked = blocked;
     }
 
     public LayoutInfo Info { get; }
@@ -1019,6 +1019,18 @@ internal sealed class LayoutListRow : System.ComponentModel.INotifyPropertyChang
     public string Summary => Info.Is3D ? "3D, planned" : string.Empty;
 
     public Geometry? Thumbnail { get; }
+
+    // Why the menu of the row cannot open (a light project, a layout on a 3D support); null when it can.
+    private string? Blocked { get; }
+
+    public bool CanEdit => Blocked == null;
+
+    public string ActionsName => "Edit or delete " + Name;
+
+    public string ActionsHelp => Blocked ?? "Edits or deletes this layout.";
+
+    // The "..." button of the row: the identifier of the layout is in its id.
+    public string ActionsId => "layouts.layout" + Info.Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
 
     // The styles of the drawings, from DrawingStyle: the thickness of the support, the brush, thickness and dashes of the layout's
     // shape, and the brush of the nails. Each row holds its own objects, as the bindings of the item template need.
