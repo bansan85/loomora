@@ -140,7 +140,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the supports" | `supports.back-to-the-supports-button` | Button | Back to the supports |
-| SupportStage `SupportPreview` (canvas) | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged (the support and its zones on millimetre rulers, as the Composition tab draws them; a wide page puts it beside the options, a narrow one above them) |
+| SupportStage `SupportPreview` (canvas) | `supports.support-preview-canvas` | Image | Support preview, zones can be dragged, the view can be zoomed and moved (the support and its zones on millimetre rulers, as the Composition tab draws them; a wide page puts it beside the options, a narrow one above them; the mouse wheel zooms around the pointer, a drag of the empty stage moves the view, `StageView`) |
+| TextBlock `ZoomText` (in the stage) | `supports.stage-zoom-text` | Text | The zoom of the view: `100 %` fits the whole support; it is reset when another support is opened |
+| Button `ZoomOutButton` (in the stage) | `supports.zoom-out-button` | Button | Zoom out (divides the zoom by 1.25, around the middle of the stage) |
+| Button `ZoomInButton` (in the stage) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
+| Button `ResetViewButton` (in the stage) | `supports.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
 | Polygon (in the stage) | `supports.support-outline` | Image | Support outline, solid line |
 | TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for a free silhouette: it is imported from an SVG file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project |

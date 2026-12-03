@@ -811,8 +811,8 @@ public sealed partial class JobStage : UserControl
         return group;
     }
 
-    // The millimetre rulers: the top ruler and the left one, marked every 10 mm from the centre of the support (0 mm), with a
-    // label every 50 mm (MmRulers).
+    // The millimetre rulers: the top ruler and the left one, marked from the centre of the support (0 mm), every 10 mm at the
+    // usual scale, with a label every fifth mark (MmRulers).
     private void RenderRulers() => _rulers.Render(Stage.ActualWidth, Stage.ActualHeight, CentreX, CentreY, _mmScale);
 
     // Moves the nails and the shape of the layout to the offset, in the stage's pixels, and shows the layout position.

@@ -7,12 +7,14 @@
 
     <!-- The stage of the support editor: the outline of the support (solid, in the accent colour) and its exclusion zones
          (red, dashed) on the millimetre rulers of the Composition tab (MmRulers). The support is centred, so that 0 mm on both
-         rulers is its centre; a zone is dragged with the pointer. -->
+         rulers is its centre; a zone is dragged with the pointer. The view is zoomed with the mouse wheel (around the pointer)
+         or the buttons, and moved by dragging the empty stage (StageView); the support stays where it is, the rulers follow. -->
     <local:StageCanvas x:Name="Stage" Background="{ThemeResource LayerFillColorDefaultBrush}"
                        SizeChanged="Stage_SizeChanged"
                        PointerPressed="Stage_PointerPressed" PointerMoved="Stage_PointerMoved"
                        PointerReleased="Stage_PointerReleased" PointerCaptureLost="Stage_PointerCaptureLost"
-                       AutomationProperties.Name="Support preview, zones can be dragged"
+                       PointerWheelChanged="Stage_PointerWheelChanged"
+                       AutomationProperties.Name="Support preview, zones can be dragged, the view can be zoomed and moved"
                        AutomationProperties.AutomationId="supports.support-preview-canvas">
         <Polygon x:Name="SupportOutline" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
                  Fill="{ThemeResource SubtleFillColorSecondaryBrush}" IsHitTestVisible="False"
@@ -24,6 +26,22 @@
         <Path x:Name="RulerTicksPath" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1"
               IsHitTestVisible="False" AutomationProperties.Name="Rulers" />
         <Canvas x:Name="RulerLabels" IsHitTestVisible="False" />
+
+        <!-- The zoom of the view and its buttons, at the top right of the stage (placed by SupportStage.Render). -->
+        <StackPanel x:Name="ViewTools" Orientation="Horizontal" Spacing="4" Padding="4"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+            <TextBlock x:Name="ZoomText" Text="100 %" Style="{StaticResource Hint}" VerticalAlignment="Center" MinWidth="44"
+                       TextAlignment="Right" AutomationProperties.AutomationId="supports.stage-zoom-text" />
+            <Button x:Name="ZoomOutButton" Content="&#x2212;" Padding="10,2" Click="ZoomOut_Click"
+                    ToolTipService.ToolTip="Zoom out" AutomationProperties.Name="Zoom out"
+                    AutomationProperties.AutomationId="supports.zoom-out-button" />
+            <Button x:Name="ZoomInButton" Content="+" Padding="10,2" Click="ZoomIn_Click"
+                    ToolTipService.ToolTip="Zoom in" AutomationProperties.Name="Zoom in"
+                    AutomationProperties.AutomationId="supports.zoom-in-button" />
+            <Button x:Name="ResetViewButton" Content="Fit" Padding="10,2" Click="ResetView_Click"
+                    ToolTipService.ToolTip="Reset the view: the whole support, at the centre" AutomationProperties.Name="Reset view"
+                    AutomationProperties.AutomationId="supports.reset-view-button" />
+        </StackPanel>
 
         <!-- The position of the pointer, or of the zone being dragged, in mm from the centre of the support. -->
         <TextBlock x:Name="ReadoutText" Style="{StaticResource Hint}" IsHitTestVisible="False" />

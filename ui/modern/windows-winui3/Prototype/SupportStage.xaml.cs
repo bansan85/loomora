@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -18,7 +19,9 @@ public sealed record StageZone(SupportOutlineMm Outline, double X, double Y, obj
 public sealed record StageZoneMove(object Tag, double X, double Y);
 
 // The stage of the support editor (SupportsPage): the outline of the support and its exclusion zones on millimetre rulers, drawn
-// at the scale that fits the support in the stage. The stage owns no data: the page gives it the outlines (Show) and stores the
+// at the scale that fits the support in the stage, then at the zoom and the pan of its view (StageView: the wheel zooms around the
+// pointer, a drag of the empty stage moves the view, the buttons zoom and reset it). The support and the zones keep their
+// positions in mm; the rulers follow the view. The stage owns no data: the page gives it the outlines (Show) and stores the
 // positions it reports (ZoneMoved). Thread affinity: the UI thread.
 public sealed partial class SupportStage : UserControl
 {
@@ -36,6 +39,7 @@ public sealed partial class SupportStage : UserControl
     private sealed record Drawn(Polygon Polygon, Rect Bounds, StageZone Zone);
 
     private readonly MmRulers _rulers;
+    private readonly StageView _view = new StageView();
     private readonly List<Drawn> _drawn = new List<Drawn>();
     private SupportOutlineMm? _support;
     private IReadOnlyList<StageZone> _zones = Array.Empty<StageZone>();
@@ -54,6 +58,9 @@ public sealed partial class SupportStage : UserControl
         InitializeComponent();
         _rulers = new MmRulers(RulerTop, RulerLeft, RulerTicksPath, RulerLabels);
         SupportOutline.StrokeThickness = DrawingStyle.SupportThickness;
+        _view.Changed += (sender, e) => Render();
+        // A press on a button is the button's, not the start of a drag of the view, even if the button leaves it unhandled.
+        ViewTools.AddHandler(PointerPressedEvent, new PointerEventHandler((sender, e) => e.Handled = true), true);
     }
 
     // Raised when a press lands on a zone (the page selects it), and for each move of the pointer while it is dragged.
@@ -61,7 +68,7 @@ public sealed partial class SupportStage : UserControl
 
     public event EventHandler<StageZoneMove>? ZoneMoved;
 
-    // A read-only stage takes no press: the zones cannot be dragged.
+    // A read-only stage takes no press on a zone: the zones cannot be dragged. Its view can still be zoomed and moved.
     public bool ReadOnly { get; set; }
 
     // The outline of a support from the flat x, y pairs (mm from its centre) the backend resolves.
@@ -82,7 +89,20 @@ public sealed partial class SupportStage : UserControl
         Render();
     }
 
+    // Goes back to the view that fits the whole support (the page does it when it opens another support).
+    public void ResetView() => _view.Reset();
+
     private void Stage_SizeChanged(object sender, SizeChangedEventArgs e) => Render();
+
+    private void ZoomIn_Click(object sender, RoutedEventArgs e) => _view.ZoomAt(StageCentre(), StageView.StepFactor);
+
+    private void ZoomOut_Click(object sender, RoutedEventArgs e) => _view.ZoomAt(StageCentre(), 1 / StageView.StepFactor);
+
+    private void ResetView_Click(object sender, RoutedEventArgs e) => _view.Reset();
+
+    // The middle of the area the support is drawn in: the point the buttons zoom around.
+    private Point StageCentre() =>
+        new Point(MmRulers.LeftPx + (Stage.ActualWidth - MmRulers.LeftPx) / 2, MmRulers.TopPx + (Stage.ActualHeight - MmRulers.TopPx) / 2);
 
     private void Render()
     {
@@ -92,16 +112,22 @@ public sealed partial class SupportStage : UserControl
             return;
         double areaWidth = width - MmRulers.LeftPx;
         double areaHeight = height - MmRulers.TopPx;
-        _centreX = MmRulers.LeftPx + areaWidth / 2;
-        _centreY = MmRulers.TopPx + areaHeight / 2;
         (double halfWidth, double halfHeight) = HalfExtentMm(_support);
-        _scale = Math.Max(0.01, Math.Min((areaWidth - 2 * MarginPx) / (2 * halfWidth), (areaHeight - 2 * MarginPx) / (2 * halfHeight)));
+        double fitScale = Math.Max(0.01, Math.Min((areaWidth - 2 * MarginPx) / (2 * halfWidth), (areaHeight - 2 * MarginPx) / (2 * halfHeight)));
+        _view.SetBase(fitScale, MmRulers.LeftPx + areaWidth / 2, MmRulers.TopPx + areaHeight / 2);
+        _scale = _view.Scale;
+        _centreX = _view.CentreX;
+        _centreY = _view.CentreY;
 
         bool drawn = _support != null && _support.Points.Count >= 3;
         SupportOutline.Visibility = drawn ? Visibility.Visible : Visibility.Collapsed;
         SupportOutline.Points = drawn ? Place(_support!, 0, 0) : new PointCollection();
         DrawZones();
         _rulers.Render(width, height, _centreX, _centreY, _scale);
+        ZoomText.Text = (_view.Zoom * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+        ViewTools.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Canvas.SetLeft(ViewTools, Math.Max(MmRulers.LeftPx, width - ViewTools.DesiredSize.Width - 8));
+        Canvas.SetTop(ViewTools, MmRulers.TopPx + 8);
         Canvas.SetLeft(ReadoutText, MmRulers.LeftPx + 8);
         Canvas.SetTop(ReadoutText, Math.Max(MmRulers.TopPx, height - 28));
     }
@@ -166,19 +192,19 @@ public sealed partial class SupportStage : UserControl
 
     // ---- the pointer ----
 
+    // A press on a zone starts its drag; a press on the empty stage, or the middle button anywhere, starts a drag of the view.
     private void Stage_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (ReadOnly)
-            return;
-        Point p = e.GetCurrentPoint(Stage).Position;
-        Drawn? hit = null;
-        for (int i = _drawn.Count - 1; i >= 0 && hit == null; i--)
-        {
-            if (_drawn[i].Bounds.Contains(p))
-                hit = _drawn[i];
-        }
+        PointerPoint point = e.GetCurrentPoint(Stage);
+        Point p = point.Position;
+        Drawn? hit = ReadOnly || point.Properties.IsMiddleButtonPressed ? null : ZoneAt(p);
         if (hit == null)
+        {
+            _view.BeginPan(p);
+            Stage.CapturePointer(e.Pointer);
+            e.Handled = true;
             return;
+        }
         _dragging = hit.Zone;
         _dragStart = p;
         _originX = hit.Zone.X;
@@ -188,12 +214,29 @@ public sealed partial class SupportStage : UserControl
         e.Handled = true;
     }
 
+    private Drawn? ZoneAt(Point p)
+    {
+        for (int i = _drawn.Count - 1; i >= 0; i--)
+        {
+            if (_drawn[i].Bounds.Contains(p))
+                return _drawn[i];
+        }
+        return null;
+    }
+
     private void Stage_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
         Point p = e.GetCurrentPoint(Stage).Position;
+        if (_view.IsPanning)
+        {
+            _view.PanTo(p);
+            ShowPointer(p);
+            e.Handled = true;
+            return;
+        }
         if (_dragging == null)
         {
-            ReadoutText.Text = "x " + Millimetres((p.X - _centreX) / _scale) + " mm, y " + Millimetres((p.Y - _centreY) / _scale) + " mm";
+            ShowPointer(p);
             return;
         }
         double x = Math.Round(_originX + (p.X - _dragStart.X) / _scale, 1);
@@ -201,6 +244,21 @@ public sealed partial class SupportStage : UserControl
         ReadoutText.Text = "Zone x " + Millimetres(x) + " mm, y " + Millimetres(y) + " mm";
         ZoneMoved?.Invoke(this, new StageZoneMove(_dragging.Tag, x, y));
         e.Handled = true;
+    }
+
+    // The wheel zooms the view around the pointer.
+    private void Stage_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        Point p = e.GetCurrentPoint(Stage).Position;
+        e.Handled = _view.TryZoomWheel(e, p);
+        if (e.Handled)
+            ShowPointer(p);
+    }
+
+    // The position of the pointer in mm from the centre of the support.
+    private void ShowPointer(Point p)
+    {
+        ReadoutText.Text = "x " + Millimetres((p.X - _centreX) / _scale) + " mm, y " + Millimetres((p.Y - _centreY) / _scale) + " mm";
     }
 
     private void Stage_PointerReleased(object sender, PointerRoutedEventArgs e)
@@ -214,6 +272,7 @@ public sealed partial class SupportStage : UserControl
     private void EndDrag()
     {
         _dragging = null;
+        _view.EndPan();
         Stage.ReleasePointerCaptures();
     }
 

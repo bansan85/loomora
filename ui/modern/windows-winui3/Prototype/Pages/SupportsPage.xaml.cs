@@ -201,6 +201,7 @@ public sealed partial class SupportsPage : Page
         SupportShape.SetSpec(support?.Spec ?? new ShapeSpec("Rectangle", 200, 200, new ShapeDetails()));
         _nameFollowsShape = support == null;
         SetName(support?.Name ?? SupportShape.Spec.Description);
+        SupportPreview.ResetView();
         _zones.Clear();
         if (support != null)
         {
