@@ -6,7 +6,8 @@
     xmlns:local="using:Loomora.WinUI.Prototype.Pages">
 
     <Page.Resources>
-        <!-- Same row as the supports: 48 px outline of the support with the nails of the layout, name and summary, 6 px above and below. -->
+        <!-- Same row as the supports: 48 px drawing of the layout (the outline of the support, solid; the shape of the layout, dashed;
+             the nails, dots; their styles are DrawingStyle's, through the row), name and summary, 6 px above and below. -->
         <DataTemplate x:Key="LayoutItemTemplate">
             <Grid ColumnSpacing="12" Padding="0,6">
                 <Grid.ColumnDefinitions>
@@ -14,8 +15,11 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Canvas Width="48" Height="48">
-                    <Path Data="{Binding Thumbnail}" Stroke="{ThemeResource TextFillColorSecondaryBrush}" StrokeThickness="1" />
-                    <Path Data="{Binding Dots}" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                    <Path Data="{Binding Thumbnail}" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
+                          StrokeThickness="{Binding SupportThickness}" />
+                    <Path Data="{Binding Shape}" Stroke="{Binding ShapeBrush}" StrokeThickness="{Binding ShapeThickness}"
+                          StrokeDashArray="{Binding ShapeDashes}" />
+                    <Path Data="{Binding Dots}" Fill="{Binding DotBrush}" />
                 </Canvas>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -138,7 +142,8 @@
                                   AutomationProperties.Name="Support of the layout"
                                   AutomationProperties.AutomationId="layouts.frame-combo" />
 
-                        <!-- Preview: the nail path of the layout, with its nails at their positions in the 200 mm frame. -->
+                        <!-- Preview: the support of the layout (solid), the shape of the layout (dashed) and its nails (dots) at their
+                             positions. The thickness and the colours of the two shapes and of the nails are DrawingStyle's (code). -->
                         <StackPanel Spacing="8">
                             <Border Width="240" Height="240" HorizontalAlignment="Left"
                                     Background="{ThemeResource LayerFillColorDefaultBrush}"
@@ -146,8 +151,14 @@
                                 <Canvas x:Name="LayoutPreview" Width="240" Height="240"
                                     AutomationProperties.AutomationId="layouts.layout-preview-canvas" AutomationProperties.Name="Nails drawn on the layout outline">
                                     <Polygon x:Name="PreviewPath" Stroke="{ThemeResource AccentFillColorDefaultBrush}"
-                                             StrokeThickness="2" StrokeDashArray="5 3" />
-                                    <Path x:Name="PreviewNails" Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                                             AutomationProperties.AutomationId="layouts.support-outline"
+                                             AutomationProperties.Name="Support outline, solid line" />
+                                    <Polygon x:Name="PreviewShape"
+                                             AutomationProperties.AutomationId="layouts.shape-outline"
+                                             AutomationProperties.Name="Shape of the layout, dashed line" />
+                                    <Path x:Name="PreviewNails"
+                                          AutomationProperties.AutomationId="layouts.nails-dots"
+                                          AutomationProperties.Name="Nails of the layout, dots" />
                                 </Canvas>
                             </Border>
                             <TextBlock x:Name="PreviewHint" Style="{StaticResource Hint}" MaxWidth="240" TextWrapping="Wrap"

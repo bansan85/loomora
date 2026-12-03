@@ -24,6 +24,8 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class LayoutsPage : Page
 {
     private const double PreviewSize = 240;
+    private const double PreviewMargin = 4; // the drawing sits in the preview, inside a margin of this many px
+    private const double PreviewDotRadius = 1.5;
     private const double ThumbnailSize = 48;
     private const int PreviewDots = 2000;
     private const string NewLayoutName = "New layout";
@@ -76,6 +78,7 @@ public sealed partial class LayoutsPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
+        StylePreview();
 
         // The range moves the handle (it is clamped into it): the guard keeps that move from changing the field.
         _syncingMax = true;
@@ -134,7 +137,7 @@ public sealed partial class LayoutsPage : Page
         List<LayoutListRow> rows = _layouts.Select(layout => new LayoutListRow(layout, Thumbnail(_frames.Find(layout.Frame)))).ToList();
         LayoutList.ItemsSource = rows;
         _populating = false;
-        _ = ShowDotsAsync(rows);
+        _ = ShowDrawingsAsync(rows);
 
         if (_editorOpen && (_editing != null && !_layouts.Any(layout => layout.Id == _editing.Id) || !Session.HasProject))
             ShowList();
@@ -549,9 +552,15 @@ public sealed partial class LayoutsPage : Page
         if (spec != null)
             NailShapePanel.SetSpec(spec);
         ApplyState();
+        RedrawPreview(); // the shape of the layout is drawn from the zone just shown
     }
 
-    private void Zone_SpecChanged(object? sender, EventArgs e) => _ = FillAlongContourAsync();
+    // The zone changed: the preview draws the new shape, and the nails of a new layout follow it.
+    private void Zone_SpecChanged(object? sender, EventArgs e)
+    {
+        RedrawPreview();
+        _ = FillAlongContourAsync();
+    }
 
     // Another support for a new layout: its zone starts as the shape of that support.
     private void Frame_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -847,22 +856,29 @@ public sealed partial class LayoutsPage : Page
 
     // ---- the drawings ----
 
-    // The outline of the support of the layout (dashed) and its nails on it, in a square of PreviewSize px. At most
-    // PreviewDots nails are drawn, evenly spread.
+    // The drawings of the editor's preview, in a square of PreviewSize px: the outline of the support (solid), the shape of the
+    // layout (its zone as the panel shows it, dashed) and its nails (dots). At most PreviewDots nails are drawn, evenly spread.
     private void RedrawPreview()
     {
-        if (PreviewPath == null || PreviewNails == null || PreviewHint == null)
+        if (PreviewPath == null || PreviewShape == null || PreviewNails == null || PreviewHint == null)
             return;
         FrameInfo? frame = CurrentFrame();
-        double scale = Fit(frame, PreviewSize - 8);
-        double centre = PreviewSize / 2;
-
-        PreviewPath.Points = OutlinePoints(frame, scale, centre);
-        GeometryGroup dots = new GeometryGroup();
-        if (_nails != null)
-            foreach ((double x, double y) in _nails.Sample(PreviewDots))
-                dots.Children.Add(new EllipseGeometry { Center = new Point(centre + x * scale, centre - y * scale), RadiusX = 1.5, RadiusY = 1.5 });
-        PreviewNails.Data = dots;
+        const double size = PreviewSize - 2 * PreviewMargin;
+        if (frame == null)
+        {
+            PreviewPath.Points = new PointCollection();
+            PreviewShape.Points = new PointCollection();
+            PreviewNails.Data = null;
+        }
+        else
+        {
+            double[]? zone = SupportStore.Resolve(NailShapePanel.Spec, _zonePolyline, out _);
+            PreviewPath.Points = LayoutDrawing.OutlinePoints(frame, size, PreviewMargin);
+            PreviewShape.Points = LayoutDrawing.ZonePoints(frame, zone, size, PreviewMargin);
+            PreviewNails.Data = _nails == null
+                ? null
+                : LayoutDrawing.Dots(frame, _nails.Sample(PreviewDots), size, PreviewDotRadius, PreviewMargin);
+        }
 
         long count = _nails?.Count ?? _editing?.NailCount ?? 0;
         PreviewHint.Text = frame == null
@@ -871,17 +887,6 @@ public sealed partial class LayoutsPage : Page
                 ? "No nails yet. Add nails in the table, or import them."
                 : count + " nails in the " + frame.WidthMm.ToString("0.##", CultureInfo.InvariantCulture) + " × " +
                   frame.HeightMm.ToString("0.##", CultureInfo.InvariantCulture) + " mm support.";
-    }
-
-    // The scale (px per mm) that fits the support in a square of `size` px.
-    private static double Fit(FrameInfo? frame, double size)
-    {
-        double extent = frame == null ? 200 : Math.Max(frame.WidthMm, frame.HeightMm);
-        if (extent <= 0 && frame != null)
-            extent = Math.Max(Extent(frame.Outline, 0), Extent(frame.Outline, 1));
-        if (extent <= 0)
-            extent = 200;
-        return size / extent;
     }
 
     private static double Extent(double[] outline, int axis)
@@ -898,33 +903,12 @@ public sealed partial class LayoutsPage : Page
         return max - min;
     }
 
-    // The outline (or, when the support has none, its rectangle) as points of a square of PreviewSize px.
-    private static PointCollection OutlinePoints(FrameInfo? frame, double scale, double centre)
-    {
-        var points = new PointCollection();
-        if (frame == null)
-            return points;
-        if (frame.Outline.Length >= 6)
-        {
-            for (int i = 0; i + 1 < frame.Outline.Length; i += 2)
-                points.Add(new Point(centre + frame.Outline[i] * scale, centre - frame.Outline[i + 1] * scale));
-            return points;
-        }
-        double w = frame.WidthMm / 2 * scale;
-        double h = frame.HeightMm / 2 * scale;
-        points.Add(new Point(centre - w, centre - h));
-        points.Add(new Point(centre + w, centre - h));
-        points.Add(new Point(centre + w, centre + h));
-        points.Add(new Point(centre - w, centre + h));
-        return points;
-    }
-
-    // The nails of each layout of the list drawn in its thumbnail (at most ThumbnailDots, evenly spread), read off the UI
-    // thread one layout after the other.
+    // The drawings of each layout of the list, in its 48 px thumbnail, read off the UI thread one layout after the other: the
+    // shape of the layout (its zone, else the outline of its support) and its nails (at most ThumbnailDots, evenly spread).
     private const int ThumbnailDots = 150;
     private int _dotsTicket;
 
-    private async Task ShowDotsAsync(List<LayoutListRow> rows)
+    private async Task ShowDrawingsAsync(List<LayoutListRow> rows)
     {
         int ticket = ++_dotsTicket;
         foreach (LayoutListRow row in rows)
@@ -933,7 +917,13 @@ public sealed partial class LayoutsPage : Page
                 return;
             LayoutInfo layout = row.Info;
             FrameInfo? frame = _frames.Find(layout.Frame);
-            if (layout.Is3D || frame == null || layout.NailCount == 0)
+            if (layout.Is3D || frame == null)
+                continue;
+            LayoutParams parameters = await _store.ParamsOfAsync(layout.Id);
+            if (ticket != _dotsTicket)
+                return;
+            row.Shape = LayoutDrawing.ShapeGeometry(frame, LayoutDrawing.ZoneOf(parameters.ZoneJson), ThumbnailSize);
+            if (layout.NailCount == 0)
                 continue;
             List<(double X, double Y)>? nails = await LayoutDrawing.SampleAsync(_store, Session, layout);
             if (nails == null || ticket != _dotsTicket)
@@ -941,6 +931,17 @@ public sealed partial class LayoutsPage : Page
             int stride = Math.Max(1, (nails.Count + ThumbnailDots - 1) / ThumbnailDots);
             row.Dots = LayoutDrawing.Dots(frame, nails.Where((_, index) => index % stride == 0), ThumbnailSize, 1);
         }
+    }
+
+    // The styles of the preview's drawings, from DrawingStyle: the support is solid (its colour is the theme's accent, set in XAML),
+    // the shape of the layout is dashed, and the nails are dots of their own colour.
+    private void StylePreview()
+    {
+        PreviewPath.StrokeThickness = DrawingStyle.SupportThickness;
+        PreviewShape.Stroke = DrawingStyle.Brush(DrawingStyle.ShapeColor);
+        PreviewShape.StrokeThickness = DrawingStyle.ShapeThickness;
+        PreviewShape.StrokeDashArray = DrawingStyle.ShapeDashes();
+        PreviewNails.Fill = DrawingStyle.Brush(DrawingStyle.NailColor);
     }
 
     // The thumbnail of a layout in the list: the outline of its support in 48 px, not filled.
@@ -964,6 +965,31 @@ internal sealed class LayoutListRow : System.ComponentModel.INotifyPropertyChang
     public string Summary => Info.Is3D ? "3D, planned" : string.Empty;
 
     public Geometry? Thumbnail { get; }
+
+    // The styles of the drawings, from DrawingStyle: the thickness of the support, the brush, thickness and dashes of the layout's
+    // shape, and the brush of the nails. Each row holds its own objects, as the bindings of the item template need.
+    public double SupportThickness => DrawingStyle.SupportThickness;
+
+    public Brush ShapeBrush { get; } = DrawingStyle.Brush(DrawingStyle.ShapeColor);
+
+    public double ShapeThickness => DrawingStyle.ShapeThickness;
+
+    public DoubleCollection ShapeDashes { get; } = DrawingStyle.ShapeDashes();
+
+    public Brush DotBrush { get; } = DrawingStyle.Brush(DrawingStyle.NailColor);
+
+    private Geometry? shape;
+
+    // The shape of the layout (its zone, else the outline of its support) drawn dashed in the thumbnail, set when it is read.
+    public Geometry? Shape
+    {
+        get => shape;
+        set
+        {
+            shape = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Shape)));
+        }
+    }
 
     private Geometry? dots;
 
