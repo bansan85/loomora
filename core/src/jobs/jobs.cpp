@@ -343,7 +343,7 @@ void check_compute_path(const Value &p, const std::string &path) {
     if (!start.IsNull())
         integer_in(start, join(path, "start_nail"), 0, kMaxId);
     integer_in(required(p, "line_count", path), join(path, "line_count"), 1, 100000);
-    number_in(required(p, "transparency", path), join(path, "transparency"), 0, 1, true);
+    number_in(required(p, "transparency", path), join(path, "transparency"), 0.001, 1);
     // The string is the diameter of the spool of the job (path computation, research D15), and the contrast is not used
     // by the computation (ADR 0039): both members are optional, and range-checked when a file still holds them.
     if (const Value *diameter = find(p, "string_diameter_mm"))
