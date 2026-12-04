@@ -4,6 +4,7 @@
   "assumptions": [
     "tests/ui/fixtures/path/path-unsaved.loomora is the fixture of compute-quality-derived-diameter (one spool, Cotton thread, of 0.3 mm; one image named Photo; no compute.json), written by tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes)",
     "expect_absent passes when the control is not found within its timeout, so it is checked after the sibling controls of the same expander (compute.transparency-number, compute.resolution-combo): the absence is then not a page that did not load",
+    "the Composition tab opens on the list: + (composition.add-button) opens the editor on a new composition, on which the picture is chosen; nothing is saved",
     "the Contrast slider of the Composition page is disabled until a picture is chosen (CompositionPage.Geometry.cs, ApplyPictureState, help text Choose an image first.): the step that sets composition.image-combo to Photo comes first, as in compute-path-unsaved, and expect_enabled then checks that the slider is there and enabled",
     "nothing is saved: the scenario only reads the controls, so the project stays as the fixture holds it"
   ],
@@ -21,6 +22,7 @@
     {"expect_absent": "compute.contrast-number"},
 
     {"go": "shell.nav-composition"},
+    {"invoke": "composition.add-button", "timeout_ms": 10000},
     {"set": "composition.image-combo", "value": "Photo", "timeout_ms": 10000},
     {"expect_enabled": "composition.adjust-contrast-slider", "timeout_ms": 10000}
   ]
