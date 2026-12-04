@@ -490,12 +490,12 @@ def compute_case(case):
     mask_pixels = sum(mask)
 
     # Target (D2, ADR 0039): raster, luma, integer box filter, then the Q8 layer count of the box mean (the table of
-    # luma_layers_q8 for the transparency; the solid rule is off, as test_greedy_vectors.cpp reads it).
+    # luma_layers_q8 for the opacity; the solid rule is off, as test_greedy_vectors.cpp reads it).
     factor = case["raster"]
     if factor not in (1, 2):
         raise VectorError("%s: raster factor must be 1 or 2" % cid)
     lum = [[luma(rgb) for rgb in row] for row in raster_rgb(case["pattern"], factor * nx, factor * ny)]
-    table = luma_layers_table(case["transparency"], solid=False)
+    table = luma_layers_table(case["opacity"], solid=False)
     residual = [0] * (nx * ny)
     block = factor * factor
     for iy in range(ny):
@@ -511,11 +511,11 @@ def compute_case(case):
     target = list(residual)                                # the target layers of each pixel (greedy.cpp target_)
     target_sum = sum(residual[k] for k in range(nx * ny) if mask[k])
 
-    # Request (D1, D5, stop conditions) and the layer model of the transparency (ADR 0039).
-    alpha = Fraction(repr(case["transparency"]))
+    # Request (D1, D5, stop conditions) and the layer model of the opacity (ADR 0039).
+    alpha = Fraction(repr(case["opacity"]))
     if not 0 < alpha <= 1:
-        raise VectorError("%s: transparency out of range" % cid)
-    a_q32 = transparency_q32(case["transparency"])
+        raise VectorError("%s: opacity out of range" % cid)
+    a_q32 = transparency_q32(case["opacity"])
     coefficient = layer_coefficient_q32(a_q32)
     max_layers = layers_of_luma(1, coefficient)
     threshold_q32 = percent_to_q32(case["error_threshold_pct"])
@@ -753,39 +753,39 @@ CASES = [
     {"id": "disc-6-light-disc", "purpose": "circular support, six nails, light support, disc target",
      "outline_mm": DISC_32, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails(ring(6, 26)), "raster": 1, "pattern": disc_pattern(32, 32, 20),
-     "transparency": 0.6, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 60},
+     "opacity": 0.6, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 60},
     {"id": "square-8-light-ramp", "purpose": "square support, eight nails on the axes and corners, ramp target",
      "outline_mm": SQUARE_64, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails([(26, 26), (26, -26), (-26, 26), (-26, -26), (26, 0), (-26, 0), (0, 26), (0, -26)]),
      "raster": 1, "pattern": {"kind": "ramp", "axis": "x"},
-     "transparency": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 80,
+     "opacity": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 80,
      "start_nail": 0},
     {"id": "rect-12-dark-bars-colour", "purpose": "dark support, two-tone target with a coloured tone, box factor 2",
      "outline_mm": RECT_96X64, "background": "#101010", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails([(42, 26), (42, -26), (-42, 26), (-42, -26), (0, 26), (0, -26), (42, 0), (-42, 0),
                      (21, 26), (21, -26), (-21, 26), (-21, -26)]),
      "raster": 2, "pattern": {"kind": "bars", "block": 16, "first": [240, 240, 240], "second": [200, 40, 40]},
-     "transparency": 0.4, "contrast": 25, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 100},
+     "opacity": 0.4, "contrast": 25, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 100},
     {"id": "square-16-exclusion-hole", "purpose": "exclusion: a square hole in the support, strings must avoid it",
      "outline_mm": SQUARE_64, "exclusions_mm": HOLE_16, "background": "#ffffff", "string_mm": 1,
      "min_distance_mm": 5, "nails": layout_nails(ring(16, 26)), "raster": 1, "pattern": disc_pattern(32, 30, 18),
-     "transparency": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 150},
+     "opacity": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 150},
     {"id": "disc-24-length-limit", "purpose": "length limit: the string budget stops the computation",
      "outline_mm": DISC_32, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails(ring(24, 27)), "raster": 1, "pattern": disc_pattern(32, 32, 24),
-     "transparency": 0.5, "contrast": -10, "error_threshold_pct": 1, "max_length_m": 0.25, "line_count": 500},
+     "opacity": 0.5, "contrast": -10, "error_threshold_pct": 1, "max_length_m": 0.25, "line_count": 500},
     {"id": "square-10-error-threshold", "purpose": "error threshold: stop at 30 percent of the initial error",
      "outline_mm": SQUARE_64, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails(ring(10, 24)), "raster": 1, "pattern": disc_pattern(32, 32, 20),
-     "transparency": 0.5, "contrast": 0, "error_threshold_pct": 80, "max_length_m": 300, "line_count": 500},
+     "opacity": 0.5, "contrast": 0, "error_threshold_pct": 80, "max_length_m": 300, "line_count": 500},
     {"id": "disc-6-no-improvement", "purpose": "no improvement: a small target is covered, no line has a positive gain",
      "outline_mm": DISC_32, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails(ring(6, 26)), "raster": 1, "pattern": disc_pattern(32, 32, 4),
-     "transparency": 1.0, "contrast": 0, "error_threshold_pct": 0, "max_length_m": 300, "line_count": 200},
+     "opacity": 1.0, "contrast": 0, "error_threshold_pct": 0, "max_length_m": 300, "line_count": 200},
     {"id": "disc-8-dark-start-nail", "purpose": "dark support, start at nail 5 instead of the first nail",
      "outline_mm": DISC_32, "background": "#1a1a2e", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails(ring(8, 27)), "raster": 1, "pattern": disc_pattern(40, 24, 12, WHITE, BLACK),
-     "transparency": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 80,
+     "opacity": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 80,
      "start_nail": 5},
     {"id": "lshape-18-interior-nails", "purpose": "non-convex outline, nails of two kinds, a 3 mm nail, vertical ramp",
      "outline_mm": L_SHAPE, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 5,
@@ -794,20 +794,20 @@ CASES = [
               + layout_nails([(-6, 12), (-6, 2), (-4, -10), (8, -10), (16, -10), (-12, 12), (-28, -10), (-16, -10)],
                       kind="interior"),
      "raster": 1, "pattern": {"kind": "ramp", "axis": "y"},
-     "transparency": 0.3, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 30},
+     "opacity": 0.3, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 30},
     {"id": "square-16-min-step-30", "purpose": "minimum step 30 mm: short chords are forbidden",
      "outline_mm": SQUARE_64, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 30,
      "nails": layout_nails(ring(16, 26)), "raster": 1, "pattern": disc_pattern(32, 32, 16),
-     "transparency": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 100},
-    {"id": "disc-8-thin-string-contrast", "purpose": "string 0.8 mm (80 px canvas), grey bars, low transparency",
+     "opacity": 0.5, "contrast": 0, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 100},
+    {"id": "disc-8-thin-string-contrast", "purpose": "string 0.8 mm (80 px canvas), grey bars, low opacity",
      "outline_mm": DISC_32, "background": "#ffffff", "string_mm": 0.8, "min_distance_mm": 5,
      "nails": layout_nails(ring(8, 27)), "raster": 1,
      "pattern": {"kind": "bars", "block": 10, "first": [60, 60, 60], "second": [200, 200, 200]},
-     "transparency": 0.25, "contrast": -40, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 150},
+     "opacity": 0.25, "contrast": -40, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 150},
     {"id": "square-12-small-canvas", "purpose": "small square support (40 px canvas), available length cap",
      "outline_mm": SQUARE_40, "background": "#ffffff", "string_mm": 1, "min_distance_mm": 5,
      "nails": layout_nails(ring(12, 14)), "raster": 1, "pattern": disc_pattern(20, 20, 12),
-     "transparency": 0.5, "contrast": 50, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 60,
+     "opacity": 0.5, "contrast": 50, "error_threshold_pct": 1, "max_length_m": 300, "line_count": 60,
      "available_mm": 600},
 ]
 
@@ -820,11 +820,11 @@ def case_inputs(case):
         "layout": {"min_distance_mm": case["min_distance_mm"],
                    "nails": [{"id": k, "x_mm": x, "y_mm": y, "diameter_mm": d, "kind": kind}
                              for k, (x, y, d, kind) in enumerate(case["nails"])]},
-        "request": {"string_diameter_mm": case["string_mm"], "transparency": case["transparency"],
+        "request": {"string_diameter_mm": case["string_mm"],
                     "contrast": case["contrast"], "error_threshold_pct": case["error_threshold_pct"],
                     "max_length_m": case["max_length_m"], "line_count": case["line_count"],
                     "start_nail": case.get("start_nail"), "resolution": "standard", "engine": "cpu"},
-        "spool": {"diameter_mm": case["string_mm"], "opacity": case["transparency"],
+        "spool": {"diameter_mm": case["string_mm"], "opacity": case["opacity"],
                   "available_length_mm": case.get("available_mm")},
         "target": {"raster_factor": case["raster"], "pattern": case["pattern"]},
     }
