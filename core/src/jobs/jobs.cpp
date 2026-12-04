@@ -327,8 +327,9 @@ void check_adjustments(const Value &adj, const std::string &path) {
 }
 
 // Checks compute_path (ADR 0025 as amended by ADR 0026 and ADR 0028). `mode` is the drawing mode (photo or vector) and
-// `algorithm` the computation algorithm. `nail_count` is no longer stored: an old file that holds it keeps it as an
-// unknown member, which is never read. `start_nail` is a nail id or null; it names a nail of the layout chosen on the
+// `algorithm` the computation algorithm. `nail_count` and `transparency` are no longer stored: an old file that holds
+// them keeps them as unknown members, which are never read (the opacity of a job is the spool's). `start_nail` is a
+// nail id or null; it names a nail of the layout chosen on the
 // page, so it is not checked here against the project and never pruned (the computation checks it when it starts).
 // The members of ADR 0028 are checked when present; the ones an old file lacks are supplied by complete_compute_path.
 // The composition (ADR 0035) is an id here; validate prunes it when no composition has that id.
@@ -343,7 +344,6 @@ void check_compute_path(const Value &p, const std::string &path) {
     if (!start.IsNull())
         integer_in(start, join(path, "start_nail"), 0, kMaxId);
     integer_in(required(p, "line_count", path), join(path, "line_count"), 1, 100000);
-    number_in(required(p, "transparency", path), join(path, "transparency"), 0.001, 1);
     // The string is the diameter of the spool of the job (path computation, research D15), and the contrast is not used
     // by the computation (ADR 0039): both members are optional, and range-checked when a file still holds them.
     if (const Value *diameter = find(p, "string_diameter_mm"))

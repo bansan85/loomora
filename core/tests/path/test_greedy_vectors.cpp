@@ -1,7 +1,7 @@
 // Greedy path search (spec 006, FR-005, FR-014, SC-005, ADR 0039) against core/tests/vectors-006.json
 // (tools/gen_path_vectors.py), through the internal run_greedy. The admissibility table and the mask come from the
 // module. The target of each pixel is the box mean of the luma of the pattern (the vectors' conventions), and its
-// layer count is luma_layers_q8 of the request's transparency (canvas.hpp). Exact, in integers: the start error, the
+// layer count is luma_layers_q8 of the spool's opacity (canvas.hpp). Exact, in integers: the start error, the
 // sum of the target layers over the mask, the steps, the stop reason, the lines, the length, the final error and the
 // error after each line. The errors are Q32 percent (greedy.hpp): the double error_percent times 2^32 is exact.
 //
@@ -201,10 +201,10 @@ void check_case(const Value &value) {
     REQUIRE(background_luma(frame.string("background", 16)) == whole_of(exp, "background_luma"));
 
     // Target layers (ADR 0039): the box mean of the luma of each canvas pixel, the rows counted from the bottom of the
-    // raster, and its layer count in Q8 from the layer model of the request's transparency (canvas.hpp).
+    // raster, and its layer count in Q8 from the layer model of the spool's opacity (canvas.hpp).
     const std::int64_t factor = whole_of(target, "raster_factor");
     const Pattern pattern = pattern_of(target.object("pattern"));
-    const double alpha = req.number("transparency");
+    const double alpha = spool.number("opacity");
     const std::vector<std::int64_t> layers = path::luma_layers_q8(alpha, false);
     REQUIRE(static_cast<std::int64_t>(path::layer_transparency_q32(alpha)) == whole_of(exp, "transparency_q32"));
     std::vector<std::int64_t> residual(static_cast<std::size_t>(nx * ny), 0);

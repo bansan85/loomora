@@ -43,7 +43,7 @@ struct loomora_path_job {
     std::uint32_t start_nail;                                    // the request's start nail, else the first nail
     double frame_half_width_mm;                                  // the frame box, centre at the origin
     double frame_half_height_mm;
-    double transparency;                                         // the request's, else the spool's opacity (D15)
+    double opacity;                                              // the spool's opacity (D15)
     std::uint8_t spool_rgb[3];                                   // the colour of the spool
     std::uint8_t background_rgb[3];                              // the support colour: the paper of the drawing
     std::map<std::uint32_t, loomora::path::PreviewPoint> nails;  // nail id to position in mm
@@ -93,7 +93,7 @@ std::vector<loomora::path::JobStep> all_steps(const loomora::path::Job &job) {
 }
 
 // The input of the drawing: the nail and the rotation of each step, in order, the string diameter, the frame box, the
-// spool colour, the support colour and the transparency.
+// spool colour, the support colour and the opacity.
 loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     loomora::path::PreviewInput in;
     const std::vector<loomora::path::JobStep> steps = all_steps(*h.job);
@@ -112,7 +112,7 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     in.half_height_mm = h.frame_half_height_mm;
     std::memcpy(in.spool_rgb, h.spool_rgb, sizeof in.spool_rgb);
     std::memcpy(in.background_rgb, h.background_rgb, sizeof in.background_rgb);
-    in.alpha = h.transparency;
+    in.alpha = h.opacity;
     return in;
 }
 
@@ -141,8 +141,8 @@ std::string settings_text(const loomora_path_job &h) {
     w.String(level_name(p.level));
     w.Key("pixels_per_string");
     w.Double(pixels_per_string(p.level));
-    w.Key("transparency");
-    w.Double(h.transparency);
+    w.Key("opacity");
+    w.Double(h.opacity);
     w.Key("contrast");
     w.Double(h.request.contrast);
     w.Key("string_diameter_mm");
@@ -363,7 +363,7 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         h->start_nail = table.id[checked.start];
         h->frame_half_width_mm = frame->frame.width_mm / 2.0;
         h->frame_half_height_mm = frame->frame.height_mm / 2.0;
-        h->transparency = rq.has_transparency ? rq.transparency : spool->spool.opacity;
+        h->opacity = spool->spool.opacity;
         rgb_of(h->job->source().spool_color, h->spool_rgb);
         loomora::path::background_rgb_of(frame->frame.background, h->background_rgb);
         for (std::size_t i = 0; i < table.size(); ++i) {

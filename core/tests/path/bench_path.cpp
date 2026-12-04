@@ -36,7 +36,7 @@ std::string request_json(const fx::Ids &ids) {
            "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"auto\"," +
            // The length cap is removed (100000 m, the largest accepted): the search ends by itself, SC-001 counts its end.
            "\"line_count\":" + fx::uint_text(kLines) + ",\"max_length_m\":100000,\"error_threshold_pct\":0," +
-           "\"transparency\":0.6,\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\"," +
+           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\"," +
            "\"start_nail\":null}";
 }
 
