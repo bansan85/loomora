@@ -1441,7 +1441,7 @@ public sealed partial class JobStage : UserControl
             for (int x = 0; x < width; x++)
             {
                 int sourceX = (int)((x + 0.5) * source.Width / width);
-                Buffer.BlockCopy(source.Pixels, 4 * (sourceY * source.Width + sourceX), pixels, 4 * (y * width + x), 4);
+                System.Buffer.BlockCopy(source.Pixels, 4 * (sourceY * source.Width + sourceX), pixels, 4 * (y * width + x), 4);
             }
         }
         return new RgbaImage(pixels, width, height);

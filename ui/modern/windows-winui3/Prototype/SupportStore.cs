@@ -343,7 +343,7 @@ internal static unsafe class SupportStore
     private static Windows.UI.Color Contrasting(Windows.UI.Color fill)
     {
         double background = Luminance(fill);
-        return Contrast(background, 0) >= Contrast(background, 1) ? Windows.UI.Colors.Black : Windows.UI.Colors.White;
+        return Contrast(background, 0) >= Contrast(background, 1) ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White;
     }
 
     // The brush of the outline of a support of colour `fill`: the accent brush of the theme when it reads on the fill, else
