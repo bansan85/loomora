@@ -1,6 +1,7 @@
 """Shared helpers for the Loomora host tools (Python 3.8+)."""
 import hashlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -59,35 +60,38 @@ def sha256(path):
     return h.hexdigest()
 
 
-def run(cmd, cwd=None, check=True, capture=False, timeout=None):
+def run(cmd, cwd=None, check=True, timeout=None):
     """Run a command; returns CompletedProcess. Exits with its message on failure if check."""
     res = subprocess.run(
         [str(c) for c in cmd],
         cwd=str(cwd) if cwd else None,
-        stdout=subprocess.PIPE if capture else None,
-        stderr=subprocess.STDOUT if capture else None,
         universal_newlines=True,
         timeout=timeout,
     )
     if check and res.returncode != 0:
-        if capture and res.stdout:
-            sys.stderr.write(res.stdout)
         sys.exit("command failed (%d): %s" % (res.returncode, " ".join(str(c) for c in cmd)))
     return res
 
 
-def parse_submodule_status(text):
-    """Paths of the submodules that `git submodule status` output reports as not checked out
-    ("-" lines), in output order, without OPTIONAL_SUBMODULES. Other lines are ignored."""
+def gitmodules_paths(text):
+    """Submodule paths of .gitmodules `text`, in file order, without OPTIONAL_SUBMODULES.
+    Other lines are ignored."""
     paths = []
     for line in text.splitlines():
-        if not line.startswith("-"):
-            continue
-        fields = line[1:].split()
-        if len(fields) < 2 or fields[1] in OPTIONAL_SUBMODULES:
-            continue
-        paths.append(fields[1])
+        match = re.match(r"^\s*path\s*=\s*(.+?)\s*$", line)
+        if match and match.group(1) not in OPTIONAL_SUBMODULES:
+            paths.append(match.group(1))
     return paths
+
+
+def unpopulated(paths, root):
+    """Paths of `paths` whose folder under `root` is absent or empty, in the given order."""
+    missing = []
+    for path in paths:
+        folder = Path(root) / path
+        if not (folder.is_dir() and any(folder.iterdir())):
+            missing.append(path)
+    return missing
 
 
 def submodule_update_command(paths):
@@ -97,10 +101,12 @@ def submodule_update_command(paths):
 
 
 def ensure_submodules(root=ROOT):
-    """Fetches the submodules of .gitmodules that are not checked out (OPTIONAL_SUBMODULES excepted)
-    and prints their paths. Exits with the failing git command (through run) when git fails."""
-    status = run(["git", "submodule", "status"], cwd=root, capture=True)
-    missing = parse_submodule_status(status.stdout)
+    """Fetches the submodules of .gitmodules whose folder is absent or empty (OPTIONAL_SUBMODULES
+    excepted). Does nothing without .gitmodules. Exits through run when git fails."""
+    gitmodules = root / ".gitmodules"
+    if not gitmodules.exists():
+        return
+    missing = unpopulated(gitmodules_paths(gitmodules.read_text(encoding="utf-8")), root)
     if missing:
         print("submodules not checked out, fetching: " + " ".join(missing))
         run(submodule_update_command(missing), cwd=root)
