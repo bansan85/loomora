@@ -288,3 +288,45 @@ TEST_CASE("path canvas: mask of a square with a square hole, from the Clipper2 r
     REQUIRE(mask[5 * 14 + 5] == false);
     REQUIRE(mask[0] == false);
 }
+
+TEST_CASE("path canvas: the convex hull of the nails is counter-clockwise and drops the inner points", "[path]") {
+    const lp::Point nails[] = {{0, 0}, {1000, 0}, {500, 500}, {1000, 1000}, {0, 1000}, {500, 0}};
+    const lp::Polygon hull = lp::convex_hull(lp::Polygon(nails, nails + 6));
+    // Counter-clockwise from the lowest, then leftmost, point; the point (500, 500) is inside and (500, 0) lies on an
+    // edge, so both are dropped.
+    const lp::Point expected[] = {{0, 0}, {1000, 0}, {1000, 1000}, {0, 1000}};
+    REQUIRE(hull.size() == 4u);
+    for (std::size_t i = 0; i < 4; ++i) {
+        CHECK(hull[i].x == expected[i].x);
+        CHECK(hull[i].y == expected[i].y);
+    }
+}
+
+TEST_CASE("path canvas: the hull of collinear nails is their two end points", "[path]") {
+    const lp::Point nails[] = {{0, 0}, {500, 0}, {1000, 0}};
+    CHECK(lp::convex_hull(lp::Polygon(nails, nails + 3)).size() == 2u);
+}
+
+TEST_CASE("path canvas: the nail outline mask holds the centres inside and within half a string", "[path]") {
+    // Nails at the corners of the square 200..800 um, string diameter 100 um: a centre counts when it is inside the
+    // square, or at most 50 um from one of its edges (half a string). The centre (150, 150) is 70 um from the corner.
+    const lp::Point nails[] = {{200, 200}, {800, 200}, {800, 800}, {200, 800}};
+    // A 10 by 10 grid of 100 um pixels from the origin: the centres are 50, 150, ..., 950 on both axes.
+    const lp::Grid grid = {0, 0, 100, 10, 10};
+    const std::vector<bool> mask = lp::outline_mask(std::vector<lp::Point>(nails, nails + 4), 100, grid);
+    REQUIRE(mask.size() == 100u);
+
+    // Inside: the centres 250 to 750 on both axes, 6 by 6 = 36. On the edges: 6 centres on each of the four sides
+    // (150 or 850 on one axis, 250 to 750 on the other), 24. Total 60.
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < mask.size(); ++i)
+        if (mask[i])
+            ++count;
+    REQUIRE(count == 60u);
+
+    CHECK(mask[2 * 10 + 2] == true);  // (250, 250): inside
+    CHECK(mask[2 * 10 + 1] == true);  // (150, 250): 50 um outside the edge x = 200, on the edge
+    CHECK(mask[1 * 10 + 1] == false); // (150, 150): 70 um from the corner
+    CHECK(mask[0] == false);          // (50, 50)
+    CHECK(mask[9 * 10 + 9] == false); // (950, 950)
+}

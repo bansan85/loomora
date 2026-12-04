@@ -332,5 +332,79 @@ std::vector<bool> region_mask(const Region &region, const Grid &grid) {
     return mask;
 }
 
+namespace {
+
+// Cross product (a - o) x (b - o): positive when o, a, b turn counter-clockwise.
+std::int64_t cross(const Point &o, const Point &a, const Point &b) {
+    return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+}
+
+bool same_point(const Point &a, const Point &b) { return a.x == b.x && a.y == b.y; }
+
+bool less_point(const Point &a, const Point &b) { return a.x < b.x || (a.x == b.x && a.y < b.y); }
+
+} // namespace
+
+Polygon convex_hull(const std::vector<Point> &points) {
+    // Andrew's monotone chain: the lower hull, then the upper one, each keeping only the left turns.
+    std::vector<Point> p = points;
+    std::sort(p.begin(), p.end(), less_point);
+    p.erase(std::unique(p.begin(), p.end(), same_point), p.end());
+    if (p.size() < 3)
+        return p;
+    const std::size_t n = p.size();
+    Polygon hull(2 * n);
+    std::size_t k = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        while (k >= 2 && cross(hull[k - 2], hull[k - 1], p[i]) <= 0)
+            --k;
+        hull[k++] = p[i];
+    }
+    const std::size_t lower = k + 1;
+    for (std::size_t i = n - 1; i-- > 0;) {
+        while (k >= lower && cross(hull[k - 2], hull[k - 1], p[i]) <= 0)
+            --k;
+        hull[k++] = p[i];
+    }
+    hull.resize(k - 1); // the last point is the first one again
+    return hull;
+}
+
+std::vector<bool> outline_mask(const std::vector<Point> &nails, std::int64_t string_diameter_um, const Grid &grid) {
+    const Polygon hull = convex_hull(nails);
+    std::vector<bool> mask = region_mask(Region(1, hull), grid);
+    if (hull.size() < 2 || grid.nx == 0 || grid.ny == 0 || grid.pixel_um <= 0)
+        return mask;
+
+    // Each edge marks the centres within half a string of it. The box of the edge, widened by one pixel, bounds the
+    // candidates; within_segment decides, in doubled micrometres so that the centres are whole numbers (the reach is
+    // the whole diameter in doubled units, as covers in greedy.cpp).
+    const std::int64_t p = grid.pixel_um;
+    const std::int64_t half = string_diameter_um / 2;
+    for (std::size_t i = 0; i < hull.size(); ++i) {
+        const Point &a = hull[i];
+        const Point &b = hull[(i + 1) % hull.size()];
+        const std::int64_t x0 = std::max<std::int64_t>(0, floor_div(std::min(a.x, b.x) - half - p - grid.left_um, p));
+        const std::int64_t x1 =
+            std::min<std::int64_t>(grid.nx - 1, floor_div(std::max(a.x, b.x) + half + p - grid.left_um, p));
+        const std::int64_t y0 = std::max<std::int64_t>(0, floor_div(std::min(a.y, b.y) - half - p - grid.top_um, p));
+        const std::int64_t y1 =
+            std::min<std::int64_t>(grid.ny - 1, floor_div(std::max(a.y, b.y) + half + p - grid.top_um, p));
+        const Point a2 = {2 * a.x, 2 * a.y};
+        const Point b2 = {2 * b.x, 2 * b.y};
+        for (std::int64_t y = y0; y <= y1; ++y) {
+            for (std::int64_t x = x0; x <= x1; ++x) {
+                const std::size_t idx = static_cast<std::size_t>(y) * grid.nx + static_cast<std::size_t>(x);
+                if (mask[idx])
+                    continue;
+                const Point centre = {2 * grid.left_um + (2 * x + 1) * p, 2 * grid.top_um + (2 * y + 1) * p};
+                if (within_segment(centre, a2, b2, string_diameter_um))
+                    mask[idx] = true;
+            }
+        }
+    }
+    return mask;
+}
+
 } // namespace path
 } // namespace loomora
