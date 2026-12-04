@@ -424,14 +424,10 @@ public sealed partial class CompositionPage : Page
             Notice.Error(operation, inJob, "The composition was not changed.", "Try again once the job no longer uses it.");
             return;
         }
-        // The results computed from it are listed first (FR-031): "Delete results" deletes them with the composition.
+        // As the Nail layouts and the Images pages: only the results computed from the composition are asked about, and a
+        // composition no result uses is removed at once. "Delete results" deletes them with it; Cancel changes nothing.
         IReadOnlyList<ResultRecord> results = JobsEntry.ResultsOfComposition(Session, id);
-        bool confirmed = results.Count > 0
-            ? await ConfirmResultsAsync(results, "Delete composition")
-            : await Notice.ConfirmAsync(XamlRoot, "Delete this composition?",
-                "Delete the composition \"" + composition.Name + "\". The support, the nail layout and the picture it uses stay in the project.",
-                "Delete composition");
-        if (!confirmed)
+        if (results.Count > 0 && !await ConfirmResultsAsync(results, "Delete composition"))
             return;
         (SessionResult result, string? problem) = await JobsEntry.DeleteCompositionAsync(Session, id);
         if (!result.Succeeded)
