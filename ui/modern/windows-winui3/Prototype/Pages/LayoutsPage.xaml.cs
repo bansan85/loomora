@@ -668,18 +668,14 @@ public sealed partial class LayoutsPage : Page
         return restored == null ? answer : new CompositionFitAnswer(false, string.Empty, restored);
     }
 
-    // Stores an offset of the layout: the reason when the session refuses it, null when it is stored.
+    // Stores an offset of the layout: the reason when the session refuses it, null when it is stored. The check of a position
+    // returns at once (FitCheck is synchronous), so the store is waited for on the UI thread, as CheckFitAsync is.
     private string? StoreOffset(uint layout, (double X, double Y) offset)
     {
-        try
-        {
-            _store.SetOffset(layout, offset.X, offset.Y);
+        SessionResult stored = _store.SetOffset(layout, offset.X, offset.Y).GetAwaiter().GetResult();
+        if (stored.Succeeded)
             return null;
-        }
-        catch (InvalidOperationException e)
-        {
-            return e.Message;
-        }
+        return "The offset of layout " + layout.ToString(CultureInfo.InvariantCulture) + " was not stored: " + stored.Reason;
     }
 
     // The stage refused a move: the status line says why, and the layout keeps its stored position.

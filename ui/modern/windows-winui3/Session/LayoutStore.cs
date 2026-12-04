@@ -461,18 +461,6 @@ internal sealed class LayoutStore
         return removed;
     }
 
-    // Stores the offset of a layout in the open project, in mm (X to the right, Y down). The editor must be open (the caller
-    // checks Session.EditorHandle): the call then completes on the UI thread at once. Throws InvalidOperationException, with
-    // the reason, when the session refuses the change (another operation runs, the project is read-only, a value is not finite).
-    internal void SetOffset(uint layoutId, double xMm, double yMm)
-    {
-        SessionResult stored = session.EditAsync(handle => LayoutBackend.EditorLayoutSetOffset(handle, layoutId, xMm, yMm))
-            .GetAwaiter().GetResult();
-        if (!stored.Succeeded)
-            throw new InvalidOperationException("The offset of layout " + layoutId.ToString(CultureInfo.InvariantCulture) +
-                                                " was not stored: " + stored.Reason);
-    }
-
     // ---- import ----
 
     // The formats of the import by file type; 0 for a file type that is not one.
@@ -651,11 +639,6 @@ internal static class FrameListExtensions
 // The calls into Native.cs of the layout store: unsafe code kept out of the async methods.
 internal static unsafe partial class LayoutBackend
 {
-    // loomora_editor_layout_set_offset: 0 on success, else the backend error code (EditAsync turns it into a SessionResult).
-    [LibraryImport("loomora", EntryPoint = "loomora_editor_layout_set_offset")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
-    internal static partial int EditorLayoutSetOffset(nint editor, uint layout, double xMm, double yMm);
-
     internal static byte[]? EditorItems(nint editor, int kind) =>
         TwoCalls((buffer, capacity) => Native.EditorItemsJson(editor, kind, buffer, capacity));
 
