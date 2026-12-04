@@ -15,6 +15,7 @@ Deliverable of data-model.md). A target that is not written yet fails with
 "not implemented yet (Txxx)".
 The records live in the docs submodule: when docs/implementation is not checked out, the build
 still runs, a warning is printed and no record is written (the product build never needs it).
+Before a target runs, the other submodules of .gitmodules that are not checked out are fetched.
 
 Implemented targets:
   linux modern   CMake + Ninja on ui/modern/linux-gtk3 (T058): C++ with gtkmm (the system
@@ -2450,6 +2451,7 @@ def parse_options(argv):
 def main(argv=None):
     common.setup_utf8_output()
     args = parse_options(argv)
+    common.ensure_submodules()
 
     key = (args.platform, args.variant)
     if key in TARGETS:
