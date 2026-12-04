@@ -266,6 +266,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | SpoolIcon `SpoolPreview` | `spools.colour-preview` | Image | Colour preview |
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
+| NumberBox `OpacityBox` | `spools.opacity-number` | Spinner/Edit | Opacity |
 | Button `SaveButton` | `spools.save-spool-button` | Button | Save spool |
 
 ## Network (`network.`)
@@ -364,7 +365,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox "Iterations" | `compute.iterations-number` | Spinner/Edit | Iterations |
 | NumberBox `SeedBox` | `compute.seed-number` | Spinner/Edit | Seed |
 | TextBlock `ProblemText` | `compute.problem-text` | Text | Value not saved |
-| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the transparency, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
+| TextBlock `NotSavedText`, shows "Saved in the project: the picture type, the image, the support, the nail layout, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the string diameter, the contrast, the resolution and the engine." | `compute.not-saved-text` | Text | What is saved |
 | TextBlock `NailsText` | `compute.nails-text` | Text | Nails of the job |
 | Expander "Weaving and limits" | `compute.weaving-and-limits-section` | Group | Weaving and limits |
 | NumberBox `LinesBox` | `compute.lines-number` | Spinner/Edit | Number of lines |
@@ -373,7 +374,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox `StartNailBox` | `compute.start-nail-number` | Spinner/Edit | Start nail |
 | CheckBox `CompareCheck` | `compute.compare-check` | CheckBox | Compare sequential and interleaved |
 | Expander "Quality and engine" | `compute.quality-and-engine-section` | Group | Quality and engine |
-| NumberBox `TransparencyBox` | `compute.transparency-number` | Spinner/Edit | Transparency |
 | NumberBox `StringDiameterBox` | `compute.string-diameter-number` | Spinner/Edit | String diameter (mm) |
 | NumberBox `ContrastBox` | `compute.contrast-number` | Spinner/Edit | Contrast |
 | ComboBox `ResolutionBox` | `compute.resolution-combo` | ComboBox | Resolution |
