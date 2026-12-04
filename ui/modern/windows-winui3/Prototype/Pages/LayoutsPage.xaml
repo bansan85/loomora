@@ -161,6 +161,21 @@
                         <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True"
                                                 AutomationProperties.AutomationId="layouts.nail-shape-panel" AutomationProperties.Name="Nail shape" />
 
+                        <!-- The position of the layout on its support, in mm from the centre: x to the right, y down. It is stored with the
+                             layout (the same as a drag of the stage, LayoutsPage.xaml.cs, ApplyOffset). -->
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <NumberBox x:Name="OffsetXBox" Header="x (mm)" Value="0" SpinButtonPlacementMode="Compact" Width="160"
+                                       ValueChanged="OffsetBox_ValueChanged"
+                                       AutomationProperties.Name="x (mm)"
+                                       AutomationProperties.HelpText="The position of the layout on its support, x to the right."
+                                       AutomationProperties.AutomationId="layouts.offset-x-number" />
+                            <NumberBox x:Name="OffsetYBox" Header="y (mm)" Value="0" SpinButtonPlacementMode="Compact" Width="160"
+                                       ValueChanged="OffsetBox_ValueChanged"
+                                       AutomationProperties.Name="y (mm)"
+                                       AutomationProperties.HelpText="The position of the layout on its support, y downwards."
+                                       AutomationProperties.AutomationId="layouts.offset-y-number" />
+                        </StackPanel>
+
                         <!-- The number of nails the layout allows: the slider goes from 5 to 100,000 nails on a logarithmic scale (its handle
                              holds log10 of the number, LayoutsPage.xaml.cs); the field beside it gives the exact number, and 0 is no maximum. -->
                         <Grid ColumnSpacing="16" HorizontalAlignment="Stretch">

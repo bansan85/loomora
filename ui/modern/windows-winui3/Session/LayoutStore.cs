@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -196,8 +197,7 @@ internal sealed class LayoutStore
                     ? n.GetString() ?? string.Empty : string.Empty;
                 uint frame = root.TryGetProperty("frame", out JsonElement f) && f.TryGetUInt32(out uint value) ? value : 0;
                 long count = root.TryGetProperty("nail_count", out JsonElement c) && c.TryGetInt64(out long total) ? total : 0;
-                double x = root.TryGetProperty("x_mm", out JsonElement xe) && xe.TryGetDouble(out double xMm) ? xMm : 0;
-                double y = root.TryGetProperty("y_mm", out JsonElement ye) && ye.TryGetDouble(out double yMm) ? yMm : 0;
+                (double x, double y) = ParseOffset(root);
                 FrameInfo? support = frames.Find(frame);
                 layouts.Add(new LayoutInfo(id, name, frame, support == null || support.Is3D, count, json)
                 {
@@ -212,6 +212,26 @@ internal sealed class LayoutStore
             }
         }
         return layouts;
+    }
+
+    // The offset of a layout as the project holds it now, in mm (0 and 0 when the layout is not found).
+    internal (double X, double Y) OffsetOf(uint layout)
+    {
+        foreach ((uint id, string json) in ItemJsons(Native.KindLayout))
+        {
+            if (id != layout)
+                continue;
+            using JsonDocument document = JsonDocument.Parse(json);
+            return ParseOffset(document.RootElement);
+        }
+        return (0, 0);
+    }
+
+    private static (double X, double Y) ParseOffset(JsonElement item)
+    {
+        double x = item.TryGetProperty("x_mm", out JsonElement xe) && xe.TryGetDouble(out double xMm) ? xMm : 0;
+        double y = item.TryGetProperty("y_mm", out JsonElement ye) && ye.TryGetDouble(out double yMm) ? yMm : 0;
+        return (x, y);
     }
 
     // The parameters of a layout from compute.json (the staged text when this session set it), or the defaults.
@@ -432,6 +452,18 @@ internal sealed class LayoutStore
         return removed;
     }
 
+    // Stores the offset of a layout in the open project, in mm (X to the right, Y down). The editor must be open (the caller
+    // checks Session.EditorHandle): the call then completes on the UI thread at once. Throws InvalidOperationException, with
+    // the reason, when the session refuses the change (another operation runs, the project is read-only, a value is not finite).
+    internal void SetOffset(uint layoutId, double xMm, double yMm)
+    {
+        SessionResult stored = session.EditAsync(handle => LayoutBackend.EditorLayoutSetOffset(handle, layoutId, xMm, yMm))
+            .GetAwaiter().GetResult();
+        if (!stored.Succeeded)
+            throw new InvalidOperationException("The offset of layout " + layoutId.ToString(CultureInfo.InvariantCulture) +
+                                                " was not stored: " + stored.Reason);
+    }
+
     // ---- import ----
 
     // The formats of the import by file type; 0 for a file type that is not one.
@@ -608,8 +640,13 @@ internal static class FrameListExtensions
 }
 
 // The calls into Native.cs of the layout store: unsafe code kept out of the async methods.
-internal static unsafe class LayoutBackend
+internal static unsafe partial class LayoutBackend
 {
+    // loomora_editor_layout_set_offset: 0 on success, else the backend error code (EditAsync turns it into a SessionResult).
+    [LibraryImport("loomora", EntryPoint = "loomora_editor_layout_set_offset")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorLayoutSetOffset(nint editor, uint layout, double xMm, double yMm);
+
     internal static byte[]? EditorItems(nint editor, int kind) =>
         TwoCalls((buffer, capacity) => Native.EditorItemsJson(editor, kind, buffer, capacity));
 
