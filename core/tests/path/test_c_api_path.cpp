@@ -1051,7 +1051,7 @@ TEST_CASE("path job: a transparency member of the request is not read", "[path]"
     loomora_project_close(project);
 }
 
-TEST_CASE("the error counts only the pixels inside the nail outline: a white picture inside the nails stops at once", "[path]") {
+TEST_CASE("the error counts only the pixels inside the nail outline", "[path]") {
     // The frame is 500 mm square and the nails lie on a 200 mm circle, so the corners of the frame cannot be reached.
     // The picture is white, with black corners only: no string is needed inside the nails, and the corners must not
     // count in the error.

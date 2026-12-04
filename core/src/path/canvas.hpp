@@ -1,6 +1,6 @@
 // Path computation, canvas (spec 006): the canvas size per resolution level, the RGBA8 to luma conversion,
 // the box resampling, the support colour, the string layers each pixel needs (the layer model of ADR 0039, in
-// integers) and the region mask of the frame (research D2, D9).
+// integers) the region mask of the frame and the outline mask of the nails (research D2, D9).
 // The declarations used by the path tests are here; the definitions come with the implementation (T037).
 #ifndef LOOMORA_PATH_CANVAS_HPP
 #define LOOMORA_PATH_CANVAS_HPP
@@ -101,6 +101,15 @@ struct Grid {
 // The mask of a region on a grid (research D2): true where the pixel centre lies inside the region, found by a
 // scanline fill. The result has nx * ny entries, row by row: index y * nx + x.
 std::vector<bool> region_mask(const Region &region, const Grid &grid);
+
+// The convex hull of points in integer micrometres, counter-clockwise from the lowest then leftmost point, without the
+// points on its edges. Duplicate points are merged; collinear points give their two end points.
+Polygon convex_hull(const std::vector<Point> &points);
+
+// The mask of the outline of the nails (the convex hull of their centres) on a grid: true where the pixel centre lies
+// inside the hull or within half a string diameter of one of its edges, the centres a string on the outline can cover.
+// The layout is that of region_mask. A hull of fewer than three points has no inside, only its edges.
+std::vector<bool> outline_mask(const std::vector<Point> &nails, std::int64_t string_diameter_um, const Grid &grid);
 
 } // namespace path
 } // namespace loomora

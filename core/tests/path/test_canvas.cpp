@@ -307,7 +307,7 @@ TEST_CASE("path canvas: the hull of collinear nails is their two end points", "[
     CHECK(lp::convex_hull(lp::Polygon(nails, nails + 3)).size() == 2u);
 }
 
-TEST_CASE("path canvas: the nail outline mask holds the centres inside the nails and within half a string of their edges", "[path]") {
+TEST_CASE("path canvas: the nail outline mask holds the centres inside and within half a string", "[path]") {
     // Nails at the corners of the square 200..800 um, string diameter 100 um: a centre counts when it is inside the
     // square, or at most 50 um from one of its edges (half a string). The centre (150, 150) is 70 um from the corner.
     const lp::Point nails[] = {{200, 200}, {800, 200}, {800, 800}, {200, 800}};
