@@ -32,7 +32,7 @@ public sealed partial class CompositionPage : Page
     private const string Saved = "Composition saved";
     private const string Renamed = "Composition renamed";
     private const string Deleted = "Composition deleted";
-    private const string NewName = "New composition";
+    private const string NewName = "Composition";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -468,7 +468,7 @@ public sealed partial class CompositionPage : Page
         Quietly(() => NameBox.Text = FreeName());
     }
 
-    // The name a new composition starts with: "New composition", or else the first of "New composition 2", "New composition 3"...
+    // The name a new composition starts with: "Composition", or else the first of "Composition 2", "Composition 3"...
     // that no composition of the project has. The backend refuses two compositions of one name (jobs.cpp, check_compositions).
     private string FreeName()
     {
