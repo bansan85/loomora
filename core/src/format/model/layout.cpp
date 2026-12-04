@@ -88,6 +88,10 @@ bool parse_nail_side(const std::string &text, NailSide &out) {
 
 void check_layout(const Layout &l, const std::string &entry, Report &report) {
     check_length(report, entry, kItemLayout, l.id, "name", l.name, kMaxNameBytes);
+    if (!std::isfinite(l.x_mm))
+        add_error(report, "num.not_finite", entry, kItemLayout, l.id, "x_mm is not finite");
+    if (!std::isfinite(l.y_mm))
+        add_error(report, "num.not_finite", entry, kItemLayout, l.id, "y_mm is not finite");
 }
 
 void NailTable::clear() {
