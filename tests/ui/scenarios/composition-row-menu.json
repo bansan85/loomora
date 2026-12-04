@@ -1,0 +1,29 @@
+{
+  "name": "composition-row-menu",
+  "description": "A click on a row of the Composition list does nothing: selecting the row (the only thing the runner can do in place of a click) opens no editor and changes no row. Remove in the menu of the row removes a composition that no result uses at once, without asking, as the Nail layouts Remove does without dependents; the dependents dialog is asked only when a result depends on the composition.",
+  "assumptions": [
+    "fixture composition/heart.loomora holds one composition, Composition (identifier 1), and no result: the dependents dialog is not covered here (no fixture holds a result computed from a composition)",
+    "set on composition.list selects the row; it opens nothing, so composition.name-box is absent from the tree afterwards",
+    "the removal is not saved: the project is left with unsaved changes, and no close is done, so no prompt"
+  ],
+  "files": [
+    "composition/heart.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "composition/heart.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "heart", "timeout_ms": 10000},
+
+    {"go": "shell.nav-composition"},
+    {"expect_list": "composition.list", "rows": [["Composition"]], "timeout_ms": 10000},
+    {"set": "composition.list", "value": "Composition"},
+    {"wait": 500},
+    {"expect_absent": "composition.name-box"},
+    {"expect_list": "composition.list", "rows": [["Composition"]]},
+
+    {"invoke": "composition.composition1-actions-button"},
+    {"invoke": "composition.remove-menu-item"},
+    {"expect_list": "composition.list", "rows": [], "timeout_ms": 10000}
+  ]
+}

@@ -1,9 +1,9 @@
 {
   "name": "composition-default-name",
-  "description": "A new composition starts with the name \"Composition\" on the Composition page. The backend refuses two compositions with the same name (core/src/jobs/jobs.cpp, check_compositions), so the default is the first free name of \"Composition\", \"Composition 2\", \"Composition 3\"... The fixture holds one composition, Composition, so the first free name is Composition 2.",
+  "description": "A new composition starts with the name \"Composition\" on the Composition page. The backend refuses two compositions with the same name (core/src/jobs/jobs.cpp, check_compositions), so the default is the first free name of \"Composition\", \"Composition 2\", \"Composition 3\"... The fixture holds one composition, Composition, so the first free name is Composition 2. + on the list opens the editor on a new composition with that name.",
   "assumptions": [
     "fixture composition/heart.loomora holds the composition Composition only (nails-composition-zoom.json), so the first free default is Composition 2",
-    "the Composition page shows no composition chosen when it opens: the form is for a new composition, and its name box shows the default at once (RefreshAsync, reload branch)",
+    "the Composition tab opens on the list, and the editor is shown by + (composition.add-button), which opens a new composition: its name box shows the default at once",
     "the name box is read as its value (expect with value), which is the text the page sets with NameBox.Text"
   ],
   "files": [
@@ -16,6 +16,8 @@
     {"expect": "project.title-box", "value": "heart", "timeout_ms": 10000},
 
     {"go": "shell.nav-composition"},
+    {"expect_list": "composition.list", "rows": [["Composition"]], "timeout_ms": 10000},
+    {"invoke": "composition.add-button"},
     {"expect": "composition.name-box", "value": "Composition 2", "timeout_ms": 10000}
   ]
 }
