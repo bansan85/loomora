@@ -168,13 +168,9 @@ public sealed partial class CompositionPage : Page
             ImageBox.ItemsSource = images;
             ImageBox.SelectedItem = images.FirstOrDefault(item => item.Id == image);
             _open = open is uint id ? compositions.FirstOrDefault(composition => composition.Id == id) : null;
+            // A new project: the stage drops the layout of the old one, and the form starts with a free default name.
             if (reload)
-            {
-                // A new project: the stage drops the layout of the old one, and the form starts with a free default name.
-                NameBox.Text = FreeName();
-                StartAdjustments(null);
-                ClearLayout();
-            }
+                ShowNewForm();
             ShowCompositions();
         });
         if (LayoutChosen is LayoutInfo chosen && (_shown == null || _shown.Value.Layout != chosen.Id ||
@@ -433,7 +429,15 @@ public sealed partial class CompositionPage : Page
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (_open == null || _open.Id is not uint id)
+        if (_open != null)
+            await RemoveAsync(_open);
+    }
+
+    // Removes a composition and the results computed from it, after the confirmation of those results. The outcome goes to
+    // the state line; the form is then for a new composition.
+    private async Task RemoveAsync(CompositionParams composition)
+    {
+        if (composition.Id is not uint id)
             return;
         // A composition a job names is refused before anything is asked (JobsEntry.InJobReason).
         if (JobsEntry.InJobReasonFor(Session, id) is string inJob)
@@ -447,7 +451,7 @@ public sealed partial class CompositionPage : Page
         bool confirmed = results.Count > 0
             ? await ConfirmResultsAsync(results, "Delete composition")
             : await Notice.ConfirmAsync(XamlRoot, "Delete this composition?",
-                "Delete the composition \"" + _open.Name + "\". The support, the nail layout and the picture it uses stay in the project.",
+                "Delete the composition \"" + composition.Name + "\". The support, the nail layout and the picture it uses stay in the project.",
                 "Delete composition");
         if (!confirmed)
             return;
@@ -462,8 +466,15 @@ public sealed partial class CompositionPage : Page
         _open = null;
         _status = failure ?? Deleted;
         await RefreshAsync();
-        // The form is for a new composition again: its name is a free default, now that the deleted one is gone from the list.
-        Quietly(() => NameBox.Text = FreeName());
+        Quietly(ShowNewForm);
+    }
+
+    // The form of a new composition: its name is the free default, no adjustment is set and no layout is on the stage.
+    private void ShowNewForm()
+    {
+        NameBox.Text = FreeName();
+        StartAdjustments(null);
+        ClearLayout();
     }
 
     // The name a new composition starts with: "Composition", or else the first of "Composition 2", "Composition 3"...
