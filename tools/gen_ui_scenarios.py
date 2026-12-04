@@ -175,20 +175,21 @@ _PORTRAIT = "%d \u00d7 %d px" % (REFGEN_SIZE, REFGEN_SIZE)
 _SIZE = "8 \u00d7 8 px"
 _THREAD = ", 0.3 mm, 200 m"
 _RGB = ["#000000" + _THREAD, "#ff0000" + _THREAD, "#0000ff" + _THREAD]
-_MULTI_DETAILS = dict(layout_details=["", "", "", "", "3D, planned"], image_details=[_PORTRAIT] + [_SIZE] * 3,
+_MULTI_DETAILS = dict(layout_details=["Support: Square 50", "Support: Square 50", "Support: Wide 60", "Support: Wide 60",
+                                      "Support: Cube 100, 3D, planned"], image_details=[_PORTRAIT] + [_SIZE] * 3,
                       spool_details=[c + _THREAD for c in ("#000000", "#ff0000", "#0000ff", "#00aa00", "#ffaa00", "#808080")],
                       result_facts=["400 steps, 2 spools", "600 steps, 3 spools", "300 steps, 2 spools",
                                     "240 steps, 2 spools", "500 steps, 4 spools"])
 REFGEN = {
     "basic": dict(title="Living room", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                   images=["Portrait"], spools=["Spool 1", "Spool 2", "Spool 3"],
-                  results=[("Portrait on circle", False)], layout_details=[""], image_details=[_PORTRAIT],
+                  results=[("Portrait on circle", False)], layout_details=["Support: Square 50"], image_details=[_PORTRAIT],
                   spool_details=_RGB, result_facts=["5000 steps, 3 spools"]),
     "empty": dict(title="", editable=True, frames=[], layouts=[], images=[], spools=[], results=[],
                   layout_details=[], image_details=[], spool_details=[], result_facts=[]),
     "escape40": dict(title="Forty spools", editable=True, frames=[("Square 50", False)], layouts=["Circle 200"],
                      images=["Portrait"], spools=["Spool %d" % i for i in range(1, 41)],
-                     results=[("Portrait on circle", False)], layout_details=[""], image_details=[_PORTRAIT],
+                     results=[("Portrait on circle", False)], layout_details=["Support: Square 50"], image_details=[_PORTRAIT],
                      spool_details=[_RGB[i % 3] for i in range(40)], result_facts=["400 steps, 40 spools"]),
     "multi": dict(title="Several items", editable=True, frames=_MULTI_FRAMES, layouts=_MULTI_LAYOUTS,
                   images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS, **_MULTI_DETAILS),
@@ -196,7 +197,7 @@ REFGEN = {
                         images=_MULTI_IMAGES, spools=_SPOOLS6, results=_MULTI_RESULTS, **_MULTI_DETAILS),
     "one": dict(title="Several items", editable=False, frames=[("Cube 100", True)], layouts=["Top ring"],
                 images=["Color", "Square"], spools=["Spool 5", "Spool 6"], results=[("Cube", True)],
-                layout_details=["3D, planned"], image_details=[_SIZE] * 2,
+                layout_details=["Support: Cube 100, 3D, planned"], image_details=[_SIZE] * 2,
                 spool_details=["#ffaa00" + _THREAD, "#808080" + _THREAD], result_facts=["240 steps, 2 spools"]),
 }
 
@@ -252,16 +253,18 @@ def describe(data):
     if "compute.json" in names:
         raise Fail("a fixture with a compute.json entry: the Images page adds its type and mode to the row, describe() does not know them")
     frames = []
-    frame_3d = {}
+    frame_names, frame_3d = {}, {}
     for i in order.get("frames", []):
         f = j(find(r"frames/%d/frame\.json", i))
         frames.append((f["name"], f["kind"] == "3d"))
+        frame_names[i] = f["name"]
         frame_3d[i] = f["kind"] == "3d"
     layouts, layout_details = [], []
     for i in order.get("layouts", []):
         entry = find(r"frames/\d+/layouts/%d/layout\.json", i)
+        frame = int(entry.split("/")[1])
         layouts.append(j(entry)["name"])
-        layout_details.append(DETAIL_3D if frame_3d[int(entry.split("/")[1])] else "")
+        layout_details.append(support_detail(frame_names[frame], frame_3d[frame]))
     images, image_details = [], []
     for i in order.get("images", []):
         image = j(find(r"images/%d/image\.json", i))
@@ -281,8 +284,14 @@ def describe(data):
 
 
 # The second cell of a row of a list, as the pages show it (Images: ImagesPage.Summary; Spools: SpoolItem.Summary;
-# Workshop: ResultRow.Facts; 3D frames and layouts: "3D, planned"). Empty when the row has only its name.
+# Workshop: ResultRow.Facts; 3D frames: "3D, planned"; Nail layouts: support_detail). Empty when the row has only its name.
 DETAIL_3D = "3D, planned"
+
+
+def support_detail(name, is_3d):
+    """The second cell of a row of the Nail layouts list (LayoutListRow.Summary): the name of the support of the layout,
+    then ", 3D, planned" when the support is 3D."""
+    return "Support: " + name + (", " + DETAIL_3D if is_3d else "")
 
 
 def image_detail(image):
@@ -1334,7 +1343,7 @@ def gen_open_valid(cases):
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
         "every file is opened with Open on the Project page; a file that was not edited is not unsaved, so no prompt appears between two files",
         "the report area of the Project page is shown after every open, with None under a heading that has no issue; a warning-only file lists its code in project.warnings-list and project.errors-none-text stays None",
-        "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames and layouts: '3D, planned'), each read from the file itself by tools/gen_ui_scenarios.py",
+        "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'; Nail layouts: 'Support: <name>', with ', 3D, planned' on a 3D support), each read from the file itself by tools/gen_ui_scenarios.py",
         "the report area is read on the Project page, so a step goes back to it after the pages are read",
         "the Supports and Nail layouts lists show every item, a 3D one read-only; the Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",
         "same-bytes: opening a file leaves its bytes and modification time unchanged (FR-004)",
