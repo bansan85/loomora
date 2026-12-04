@@ -1,0 +1,87 @@
+{
+  "name": "composition-position-stored",
+  "description": "A position the check accepts is stored with the nail layout, through the session: the project becomes unsaved and the layout keeps the value when the page is shown again. A position the check refuses is not stored: the boxes keep the stored value, and the project stays as it was. The stage's drag and arrow keys are not scripted (no such step in the runner): they go through the same check and store, and are not covered here.",
+  "assumptions": [
+    "fixture composition/heart.loomora: the composition Composition uses the layout Nails, whose offset is 0 and 0 mm and whose nails all stay inside the 200 mm support when it moves by 0.1 mm in x (to check when the scenario is run)",
+    "10000 mm in y is refused by the check, the nails would leave the support",
+    "the project is unsaved after the stored move: the Project page shows its notice Unsaved changes (ProjectPage.xaml, project.unsaved-changes-notice)",
+    "the project is left unsaved; no close, so no prompt"
+  ],
+  "files": [
+    "composition/heart.loomora"
+  ],
+  "steps": [
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "pick": "composition/heart.loomora"
+    },
+    {
+      "invoke": "project.open-project-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "project.title-box",
+      "value": "heart",
+      "timeout_ms": 10000
+    },
+    {
+      "expect_absent": "project.unsaved-changes-notice"
+    },
+    {
+      "go": "shell.nav-composition"
+    },
+    {
+      "set": "composition.list",
+      "value": "Composition",
+      "timeout_ms": 10000
+    },
+    {
+      "expect_enabled": "composition.image-x-box",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "composition.x-box",
+      "value": "0"
+    },
+    {
+      "set": "composition.x-box",
+      "value": "0.1"
+    },
+    {
+      "expect": "composition.x-box",
+      "value": "0.1",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "expect": "project.unsaved-changes-notice",
+      "contains": "Unsaved changes",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-composition"
+    },
+    {
+      "expect": "composition.x-box",
+      "value": "0.1",
+      "timeout_ms": 10000
+    },
+    {
+      "set": "composition.y-box",
+      "value": "10000"
+    },
+    {
+      "expect": "composition.y-box",
+      "value": "0",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "composition.x-box",
+      "value": "0.1"
+    }
+  ]
+}
