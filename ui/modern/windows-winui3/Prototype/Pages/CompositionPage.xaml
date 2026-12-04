@@ -25,17 +25,13 @@
             <StackPanel x:Name="Rail" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Spacing="24">
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="2 Nail layout" Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="1 Nail layout" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <ComboBox x:Name="LayoutBox" PlaceholderText="Choose a nail layout" HorizontalAlignment="Stretch"
                               IsEnabled="False" SelectionChanged="LayoutBox_SelectionChanged"
                               AutomationProperties.Name="Nail layout"
                               AutomationProperties.AutomationId="composition.layout-combo" />
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Text="3 Position" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
+                    <!-- The position of the layout on its support, in mm: the offset stored with the layout, as the Nail layouts page shows it. -->
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <NumberBox x:Name="XBox" Header="x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                    IsEnabled="False" ValueChanged="XBox_ValueChanged"
@@ -49,7 +45,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="4 Image" Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="2 Image" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <ComboBox x:Name="ImageBox" PlaceholderText="Choose an image" HorizontalAlignment="Stretch"
                               IsEnabled="False" SelectionChanged="ImageBox_SelectionChanged"
@@ -98,7 +94,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="5 Adjustments" Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="3 Adjustments"Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <Slider x:Name="BrightnessSlider" Header="Brightness" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
                             AutomationProperties.Name="Brightness"
@@ -125,7 +121,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="6 Save" Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="4 Save"Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the composition" IsEnabled="False"
                              TextChanged="NameBox_TextChanged"
