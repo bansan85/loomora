@@ -30,6 +30,6 @@
     {"wait": 500},
     {"invoke": "layouts.save-layout-button", "timeout_ms": 10000},
     {"wait": 2000},
-    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"], ["Added nail"]]}
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"], ["Added nail", "Support: Square 50"]]}
   ]
 }

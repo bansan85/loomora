@@ -35,6 +35,6 @@
     {"expect": "layouts.name-box", "value": "Rectangle 80 × 500 mm"},
 
     {"invoke": "layouts.back-to-the-nail-layouts-button"},
-    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]}
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]}
   ]
 }

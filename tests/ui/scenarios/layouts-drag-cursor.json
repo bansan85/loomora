@@ -17,7 +17,7 @@
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
 
     {"go": "shell.nav-layouts"},
-    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]},
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]},
     {"invoke": "layouts.layout1-actions-button"},
     {"invoke": "layouts.edit-menu-item"},
     {"wait": 1000},
@@ -27,7 +27,7 @@
     {"expect_named": "layouts.shape-handles"},
 
     {"invoke": "layouts.back-to-the-nail-layouts-button"},
-    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]},
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]},
     {"expect_file": "refgen/basic.loomora", "check": "same-bytes"}
   ]
 }
