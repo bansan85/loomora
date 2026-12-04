@@ -641,7 +641,7 @@ int32_t validate_of(const loomora_project *project, const std::string &request, 
 }
 
 // DIAGNOSTIC (temporary, reverted by the next commit): lines of a composition job at a layout offset and brightness.
-int64_t diag_lines(double x, double y, int brightness, const char *tag) {
+int64_t diag_lines(double x, double y, int brightness, const char *tag, bool close_editor) {
     fstest::ScratchDir dir(tag);
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
@@ -650,15 +650,18 @@ int64_t diag_lines(double x, double y, int brightness, const char *tag) {
     REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, brightness)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("diag.loomora"), &project));
-    loomora_editor_close(editor);
+    if (close_editor)
+        loomora_editor_close(editor);
     loomora_path_job *job = nullptr;
     REQUIRE(create_job_of(project, composition_request(ids, "", 1, 10), &job) == 0);
     run_to_end(job);
     const loomora_path_progress p = progress_of(job);
-    std::fprintf(stderr, "DIAG %s x=%g y=%g brightness=%d phase=%u stop=%u lines=%llu\n", tag, x, y, brightness, p.phase,
-                 p.stop_reason, static_cast<unsigned long long>(p.lines));
+    std::fprintf(stderr, "DIAG %s x=%g y=%g brightness=%d editor_closed=%d phase=%u stop=%u lines=%llu\n", tag, x, y,
+                 brightness, close_editor ? 1 : 0, p.phase, p.stop_reason, static_cast<unsigned long long>(p.lines));
     loomora_path_job_free(job);
     loomora_project_close(project);
+    if (!close_editor)
+        loomora_editor_close(editor);
     return static_cast<int64_t>(p.lines);
 }
 
@@ -927,12 +930,16 @@ TEST_CASE("result_json: the composition snapshot is unchanged after a later layo
 
     loomora_path_job *job = nullptr;
     REQUIRE(create_job_of(first, composition_request(ids, "", 1, 10), &job) == 0);
-    diag_lines(0.0, 0.0, 0, "d-off00-b0");
-    diag_lines(2.0, -1.0, 0, "d-off21-b0");
-    diag_lines(0.0, 0.0, 10, "d-off00-b10");
-    diag_lines(10.0, 0.0, 10, "d-off10-b10");
-    diag_lines(2.0, -1.0, 10, "d-off21-b10");
+    diag_lines(0.0, 0.0, 0, "d-off00-b0", true);
+    diag_lines(2.0, -1.0, 0, "d-off21-b0", true);
+    diag_lines(0.0, 0.0, 10, "d-off00-b10", true);
+    diag_lines(10.0, 0.0, 10, "d-off10-b10", true);
+    diag_lines(2.0, -1.0, 10, "d-off21-b10", true);
+    diag_lines(2.0, -1.0, 10, "d-open21-b10", false);
     run_to_end(job);
+    const loomora_path_progress main_p = progress_of(job);
+    std::fprintf(stderr, "DIAG main phase=%u stop=%u lines=%llu\n", main_p.phase, main_p.stop_reason,
+                 static_cast<unsigned long long>(main_p.lines));
     const std::string before = result_text(job, kName, path_reference::kCreatedAt);
 
     // The snapshot holds the offset and the adjustments the job was computed with (FR-030, data-model.md, Result).
