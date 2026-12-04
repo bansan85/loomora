@@ -53,13 +53,13 @@
                               AutomationProperties.AutomationId="composition.image-combo" />
                     <!-- The position of the picture in mm from the centre of its crop frame, as the layout's x and y. -->
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <NumberBox x:Name="ImageXBox" Header="Picture x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                        <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                    IsEnabled="False" ValueChanged="ImageX_ValueChanged"
-                                   AutomationProperties.Name="Picture x in millimetres"
+                                   AutomationProperties.Name="Image x in millimetres"
                                    AutomationProperties.AutomationId="composition.image-x-box" />
-                        <NumberBox x:Name="ImageYBox" Header="Picture y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                        <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                    IsEnabled="False" ValueChanged="ImageY_ValueChanged"
-                                   AutomationProperties.Name="Picture y in millimetres"
+                                   AutomationProperties.Name="Image y in millimetres"
                                    AutomationProperties.AutomationId="composition.image-y-box" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="8">
