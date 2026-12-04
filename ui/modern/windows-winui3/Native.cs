@@ -302,6 +302,10 @@ internal static unsafe partial class Native
     internal static partial int EditorLayoutSetLabel(nint editor, uint layout, uint nailId,
                                                      [MarshalAs(UnmanagedType.LPUTF8Str)] string? label);
 
+    [LibraryImport(Library, EntryPoint = "loomora_editor_layout_set_offset")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial int EditorLayoutSetOffset(nint editor, uint layout, double xMm, double yMm);
+
     [LibraryImport(Library, EntryPoint = "loomora_editor_add_image")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int EditorAddImage(nint editor, [MarshalAs(UnmanagedType.LPUTF8Str)] string json,

@@ -1,10 +1,12 @@
-// The position of the layout on the support (T030, T033; FR-008 to FR-012): the x and y boxes, the check of each value by
-// loomora_composition_fit_check (through JobsEntry.CheckFitAsync), the move to the centre on a choice (animated only when the
-// Windows animation effects are on), and the stage's drag and keys, whose results come through the stage's events. The
-// offset is kept as the stage draws it: X to the right, Y down, the sign the layout editor gives the nails stored in the
-// project, so the stored offset and the nails are added with the same sign and no conversion is needed.
+// The position of the layout on the support (FR-008 to FR-012): the x and y boxes and the stage's drag and keys propose a
+// position. The check (loomora_composition_fit_check, through JobsEntry.CheckOffset) accepts it, then the session stores it on
+// the layout (LayoutStore.SetOffset); a refusal of either keeps the stored position. The move to the centre on a choice of
+// layout is such a move too, animated only when the Windows animation effects are on. The offset is kept as the stage draws
+// it: X to the right, Y down, the sign the layout editor gives the nails stored in the project, so the stored offset and the
+// nails are added with the same sign and no conversion is needed.
 using System;
 using System.Globalization;
+using System.Threading.Tasks;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -15,13 +17,13 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class CompositionPage
 {
     private const string NotChecked = "The position cannot be checked yet. Choose the nail layout again.";
-    private const string NotStored = "A position other than the stored one cannot be checked yet.";
 
     // The move to the centre: the number of steps and the time of each one (about 0.2 s), and the easing of the steps.
     private const int AnimationSteps = 12;
     private static readonly TimeSpan AnimationStep = TimeSpan.FromMilliseconds(16);
 
-    // The position of the layout in mm from the centre of the support: the last value the check accepted (or the centre).
+    // The position of the layout in mm from the centre of the support: the offset stored with the layout, as the page shows it.
+    // A move in progress changes the stage's drawing only, until it is accepted.
     private (double X, double Y) _offset;
 
     // The move in progress, when one runs (null otherwise).
@@ -38,16 +40,15 @@ public sealed partial class CompositionPage
         Stage.LayoutOffsetMm = _offset;
     }
 
-    private void XBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
-        ChangePosition(horizontal: true, args.NewValue);
+    private async void XBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
+        await ChangePositionAsync(horizontal: true, args.NewValue);
 
-    private void YBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
-        ChangePosition(horizontal: false, args.NewValue);
+    private async void YBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
+        await ChangePositionAsync(horizontal: false, args.NewValue);
 
     // A typed value (FR-009, FR-012): a value that is not a number keeps the previous one, with a message that names the
-    // field. A number is rounded to 0.1 mm and checked by the backend before it is accepted; a refusal keeps the last valid
-    // position and says why (FR-011).
-    private void ChangePosition(bool horizontal, double value)
+    // field. A number is rounded to 0.1 mm and proposed as a move (AcceptAsync).
+    private async Task ChangePositionAsync(bool horizontal, double value)
     {
         if (_loading)
             return;
@@ -61,39 +62,66 @@ public sealed partial class CompositionPage
             return;
         }
         double rounded = Math.Round(value, 1, MidpointRounding.AwayFromZero);
-        (double X, double Y) candidate = horizontal ? (rounded, _offset.Y) : (_offset.X, rounded);
+        await AcceptAsync(horizontal ? (rounded, _offset.Y) : (_offset.X, rounded));
+    }
+
+    // Accepts a position of the chosen layout: the check passes, then the session stores it on the layout (FR-010). A refusal
+    // of the check or of the store keeps the stored position, which the boxes and the stage show again (FR-011). Returns
+    // whether the position is stored.
+    private async Task<bool> AcceptAsync((double X, double Y) candidate)
+    {
+        LayoutInfo? layout = LayoutChosen;
+        if (layout == null)
+            return false;
+        if (candidate == _offset)
+        {
+            _status = string.Empty;
+            ShowOffset();
+            ApplyState();
+            return true;
+        }
         CompositionFitAnswer fit = CheckPosition(candidate.X, candidate.Y);
         if (!fit.Fits)
         {
-            _status = RefusalText(fit.Message);
-            ShowOffset();
-            ApplyState();
-            return;
+            Refuse(fit.Message);
+            return false;
+        }
+        SessionResult stored = await new LayoutStore(Session).SetOffset(layout.Id, candidate.X, candidate.Y);
+        if (!stored.Succeeded)
+        {
+            Refuse(stored.Reason);
+            return false;
         }
         _offset = candidate;
         _status = string.Empty;
         ShowOffset();
         ApplyState();
+        return true;
     }
 
-    // The check of a position, as the boxes and the stage ask for it: the backend's answer for the chosen layout at (x, y), in
-    // mm. It is a native call of about a millisecond, made synchronously; the editor was opened when the layout was chosen
-    // (ShowLayoutAsync), so the call never waits on the UI thread. A position the project cannot check is refused. The backend
-    // checks only the offset stored with the layout: any other position is refused until it can be stored and checked.
+    // Shows why a position is not accepted, and puts the controls back on the stored position.
+    private void Refuse(string message)
+    {
+        _status = RefusalText(message);
+        ShowOffset();
+        ApplyState();
+    }
+
+    // The check of a candidate position, as the boxes and the stage ask for it: the backend's answer for the chosen layout at
+    // (x, y), in mm, the stored position being `_offset`. It is synchronous (the stage asks on each move); the editor was opened
+    // when the layout was chosen (ShowLayoutAsync), so the call never waits on the UI thread. A position the project cannot
+    // check is refused.
     private CompositionFitAnswer CheckPosition(double x, double y)
     {
-        FrameInfo? frame = FrameChosen;
         LayoutInfo? layout = LayoutChosen;
-        if (frame == null || layout == null)
-            return new CompositionFitAnswer(true, string.Empty, string.Empty);
+        if (layout == null)
+            return new CompositionFitAnswer(false, string.Empty, ChooseLayoutFirst);
         if (Session.EditorHandle == 0)
             return new CompositionFitAnswer(false, string.Empty, NotChecked);
-        if (x != layout.Offset.X || y != layout.Offset.Y)
-            return new CompositionFitAnswer(false, string.Empty, NotStored);
-        return JobsEntry.CheckFitAsync(Session, frame.Id, layout.Id).GetAwaiter().GetResult();
+        return JobsEntry.CheckOffset(Session, layout.Frame, layout.Id, _offset, (x, y));
     }
 
-    // The stage refused a drag (or a key) that would leave a nail outside the support: the layout keeps its last valid position.
+    // The stage refused a drag (or a key) that would leave a nail outside the support: the layout keeps its stored position.
     private void Stage_MoveRefused(object? sender, string message)
     {
         // Only the state line changes: a refusal can come on each move of a drag, so the controls are not set again.
@@ -101,49 +129,39 @@ public sealed partial class CompositionPage
         ShowStatusLine();
     }
 
-    // The stage committed a drag or a nudge that the check accepted: the boxes show the same value (FR-010).
-    private void Stage_LayoutOffsetCommitted(object? sender, (double X, double Y) offset)
-    {
-        _offset = offset;
-        _status = string.Empty;
-        ShowOffset();
-        ApplyState();
-    }
+    // The stage committed a drag or a nudge that the check accepted: the position is stored, then the boxes show it.
+    private async void Stage_LayoutOffsetCommitted(object? sender, (double X, double Y) offset) => await AcceptAsync(offset);
 
-    // The move to the centre on the choice of a layout (T033, FR-008): the position becomes x 0.0 and y 0.0 mm. It animates
-    // only when the Windows animation effects are on (FR-041); otherwise it is at once. The centre is checked too: a refusal
-    // names the nail that would leave the support, and the layout stays at the centre.
-    private void MoveToCentre()
+    // The move to the centre on the choice of a layout (FR-008): the position becomes x 0.0 and y 0.0 mm, accepted as a move.
+    // It animates only when the Windows animation effects are on (FR-041). The check runs before the animation starts: a
+    // refusal names the nail that would leave the support, and the layout keeps its stored position.
+    private async Task CentreAsync()
     {
         (double X, double Y) from = _offset;
-        _offset = (0, 0);
-        StopAnimation();
-        if ((from.X == 0 && from.Y == 0) || !AnimationsEnabled())
+        if (AnimationsEnabled() && (from.X != 0 || from.Y != 0) && CheckPosition(0, 0).Fits)
+            StartAnimation(from);
+        await AcceptAsync((0, 0));
+    }
+
+    // Moves the stage from `from` to the centre in AnimationSteps steps; the last one shows the stored position.
+    private void StartAnimation((double X, double Y) from)
+    {
+        int step = 0;
+        var timer = new DispatcherTimer { Interval = AnimationStep };
+        timer.Tick += (sender, args) =>
         {
-            ShowOffset();
-        }
-        else
-        {
-            int step = 0;
-            var timer = new DispatcherTimer { Interval = AnimationStep };
-            timer.Tick += (sender, args) =>
+            step++;
+            if (step >= AnimationSteps)
             {
-                step++;
-                if (step >= AnimationSteps)
-                {
-                    StopAnimation();
-                    ShowOffset();
-                    return;
-                }
-                double remaining = 1 - Ease(step / (double)AnimationSteps);
-                Stage.LayoutOffsetMm = (from.X * remaining, from.Y * remaining);
-            };
-            _animation = timer;
-            timer.Start();
-        }
-        CompositionFitAnswer fit = CheckPosition(0, 0);
-        _status = fit.Fits ? string.Empty : fit.Message;
-        ApplyState();
+                StopAnimation();
+                ShowOffset();
+                return;
+            }
+            double remaining = 1 - Ease(step / (double)AnimationSteps);
+            Stage.LayoutOffsetMm = (from.X * remaining, from.Y * remaining);
+        };
+        _animation = timer;
+        timer.Start();
     }
 
     private void StopAnimation()

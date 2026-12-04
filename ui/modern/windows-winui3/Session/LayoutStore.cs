@@ -302,6 +302,15 @@ internal sealed class LayoutStore
 
     // ---- changes ----
 
+    // Sets the offset of a layout on its support, in mm (X to the right, Y down), through loomora_editor_layout_set_offset.
+    // The caller checks the position first (the containment of the nails); the backend refuses a value that is not finite
+    // and a layout that does not exist.
+    internal async Task<SessionResult> SetOffset(uint layoutId, double xMm, double yMm)
+    {
+        SessionResult set = await session.EditAsync(handle => Native.EditorLayoutSetOffset(handle, layoutId, xMm, yMm));
+        return set.Succeeded ? set : WithUnchanged(set, "The layout was not moved.");
+    }
+
     // Adds a layout (or saves the changes of an existing one). Every step that can be refused is made before
     // another is staged, as far as the backend lets it be checked; a refusal after the first step undoes it.
     internal async Task<SessionResult> SaveAsync(XamlRoot root, LayoutEdit edit)
