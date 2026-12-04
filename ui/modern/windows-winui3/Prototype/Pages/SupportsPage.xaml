@@ -14,6 +14,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Canvas Width="48" Height="48">
                     <!-- The support is filled with its colour; its outline is the accent colour, or black or white when the accent does not read on it. -->
@@ -24,6 +25,14 @@
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Visibility="{Binding SummaryVisibility}" Style="{StaticResource Hint}" />
                 </StackPanel>
+                <Button Grid.Column="2" Tag="window" Click="SupportActions_Click" VerticalAlignment="Center"
+                        IsEnabled="{Binding CanEdit}"
+                        ToolTipService.ToolTip="{Binding ActionsHelp}"
+                        AutomationProperties.Name="{Binding ActionsName}"
+                        AutomationProperties.HelpText="{Binding ActionsHelp}"
+                        AutomationProperties.AutomationId="{Binding ActionsId}">
+                    <SymbolIcon Symbol="More" />
+                </Button>
             </Grid>
         </DataTemplate>
         <DataTemplate x:Key="ZoneItemTemplate">
@@ -49,7 +58,8 @@
                  AutomationProperties.Name="Read-only notice" AutomationProperties.LiveSetting="Polite"
                  AutomationProperties.AutomationId="supports.read-only-notice" />
 
-        <!-- The list of supports. A row opens its editor; Add support asks for the kind and opens an empty editor. -->
+        <!-- The list of supports. The "…" button of a row opens its menu (Edit and Remove); Add support asks for the kind and
+             opens an empty editor. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24,8,24,24" Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="The nails sit on a support. A project holds several supports: flat (2D) ones now, 3D ones in a later version."
@@ -74,11 +84,10 @@
 
                 <ListView x:Name="SupportList" SelectionMode="Single"
                           ItemTemplate="{StaticResource SupportItemTemplate}"
-                          SelectionChanged="SupportList_SelectionChanged"
                           ContainerContentChanging="SupportList_ContainerContentChanging"
                           CanReorderItems="True" AllowDrop="True" DragItemsCompleted="SupportList_DragItemsCompleted"
                           AutomationProperties.Name="Supports of the project"
-                          AutomationProperties.HelpText="Select a 2D support to edit its shape. Drag a row, or press Alt+Shift+Up or Down, to change the order. A 3D support is kept unchanged and cannot be edited."
+                          AutomationProperties.HelpText="Use the … button of a row to edit or remove it. Drag a row, or press Alt+Shift+Up or Down, to change the order. A 3D support is kept unchanged and cannot be edited."
                           AutomationProperties.AutomationId="supports.support-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>

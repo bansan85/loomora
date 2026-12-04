@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
@@ -38,6 +39,16 @@ internal sealed record SupportItem(uint Id, string Name, bool Is3D, ShapeSpec Sp
     public Brush FillBrush => Swatch.Of(Background);
 
     public Brush OutlineBrush => SupportStore.OutlineBrush(Swatch.Of(Background).Color);
+
+    // The "…" button of the row: a 3D support has no action, so its button is disabled, with the reason as help text.
+    public bool CanEdit => !Is3D;
+
+    public string ActionsHelp => Is3D ? Unavailable.Find("support.3d")!.Reason : "Edits, renames or removes this support.";
+
+    public string ActionsName => "Edit or remove " + Name;
+
+    // One id per row (tests/ui/automation-ids.md, Supports): supports.support<N>-actions-button.
+    public string ActionsId => "supports.support" + Id.ToString(CultureInfo.InvariantCulture) + "-actions-button";
 }
 
 // An exclusion zone of a support: a shape (and the polyline of a free silhouette), centred at X, Y mm from the centre

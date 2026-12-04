@@ -23,6 +23,12 @@ public sealed partial class SupportsPage : Page
     private const double StackedStageHeight = 360;
     private const string FreeSilhouette = "Free silhouette";
     private const string NoFileChosen = "No file chosen";
+    private const string BusyReason = "Another operation is in progress.";
+    private const string RemoveHelp = "Removes the support from the project. The dependents dialog asks first when results or layouts use it.";
+
+    // The ids of the row menu, created in code (tests/ui/automation-ids.md, Supports).
+    private const string EditMenuId = "supports.edit-menu-item";
+    private const string RemoveMenuId = "supports.remove-menu-item";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -145,19 +151,33 @@ public sealed partial class SupportsPage : Page
 
     // ---- the list ----
 
-    // A row of a 2D support opens its editor; a 3D support is kept unchanged and offers no action.
-    private void SupportList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    // The "…" button of a row opens its menu. The button of a 3D support is disabled: it has no action (SupportItem.CanEdit).
+    private void SupportActions_Click(object sender, RoutedEventArgs e)
     {
-        if (_reloading || SupportList.SelectedItem is not SupportItem support)
-            return;
-        SupportList.SelectedIndex = -1;
-        if (support.Is3D)
-        {
-            ShellWindow.Current?.Notify("\"" + support.Name + "\" is a 3D support. " + Unavailable.Find("support.3d")!.Reason
-                + " It is kept unchanged in the project.");
-            return;
-        }
-        OpenEditor(support);
+        if (sender is FrameworkElement { DataContext: SupportItem support } anchor)
+            ShowMenu(anchor, support);
+    }
+
+    // The menu of a row: Edit… opens the editor (read-only in a light project, where the supports can be read); Remove is
+    // disabled, with its reason, while the project is light or another operation runs.
+    private void ShowMenu(FrameworkElement anchor, SupportItem support)
+    {
+        var edit = new MenuFlyoutItem { Text = "Edit…" };
+        AutomationProperties.SetAutomationId(edit, EditMenuId);
+        AutomationProperties.SetName(edit, "Edit");
+        edit.Click += (sender, args) => OpenEditor(support);
+        var remove = new MenuFlyoutItem { Text = "Remove" };
+        AutomationProperties.SetAutomationId(remove, RemoveMenuId);
+        AutomationProperties.SetName(remove, "Remove");
+        string? busy = _working || Session.IsBusy ? BusyReason : null;
+        ReadOnly.Apply(remove, Session, busy ?? RemoveHelp, otherwiseEnabled: busy == null);
+        remove.Click += async (sender, args) => await RemoveAsync(support);
+
+        // Below the button, its right edge aligned with it: the default placement opens the menu above the button.
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Items.Add(edit);
+        flyout.Items.Add(remove);
+        flyout.ShowAt(anchor);
     }
 
     // The accessible name of a row is the name of the support, with the label of a 3D one.
@@ -229,7 +249,6 @@ public sealed partial class SupportsPage : Page
     private void ShowList()
     {
         _editing = null;
-        SupportList.SelectedIndex = -1;
         ListScroll.Visibility = Visibility.Visible;
         EditorScroll.Visibility = Visibility.Collapsed;
     }
@@ -363,9 +382,11 @@ public sealed partial class SupportsPage : Page
     }
 
     // Removes the support through the session, with the layouts and the results that depend on it once the dependents
-    // dialog is confirmed, then shows the list. The caller has checked that nothing else runs.
+    // dialog is confirmed, then shows the list. Nothing is removed while another operation runs or the project is light.
     private async Task RemoveAsync(SupportItem support)
     {
+        if (_working || Session.IsReadOnly)
+            return;
         _working = true;
         try
         {
