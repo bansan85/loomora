@@ -161,6 +161,13 @@ CONTEXT_ENUM = {"image.target.format": ["png"], "image.thumbnail.format": ["png"
                 "result.thumbnail.format": ["png"]}
 # Fields that cannot take a value at all.
 NEVER_SET = {"result.settings.format": "settings.json is a JSON entry, not an image"}
+# Optional fields that the writer always writes: a file never leaves them out, so the matrix holds their values and
+# no absent case (spec 002 project-format.md: always written, read as 0 when absent).
+ALWAYS_WRITTEN = {"layout.x_mm": "always written, read as 0 when absent",
+                  "layout.y_mm": "always written, read as 0 when absent"}
+# Offset of the layout on its support (x_mm, y_mm): the typical, smallest and largest values; every other layout
+# keeps 0 (the value an absent member is read as). The offset is finite and unbounded in the schema.
+LAYOUT_OFFSETS = {"typical": (12.5, -7.25), "min": (-BIG_MM, -BIG_MM), "max": (BIG_MM, BIG_MM)}
 
 # Compute parameters of `compute.json` (ADR 0029, which replaces `x-loomora/jobs.json`; spec 004 data-model.md; ADR 0025, ADR 0026 and ADR 0028). The member
 # names are those of the data model; the ranges and the closed token lists are those of ADR 0025 and ADR 0026 (practical
@@ -608,7 +615,8 @@ def coverage_failures(nodes, recs):
             if path not in rec.vals and path not in rec.lens:
                 out.append("%s: no matrix value (the field is never set)" % key)
                 continue
-            if not required and not path.endswith("[]") and not path.endswith(".*") and path not in rec.absent:
+            if (not required and not path.endswith("[]") and not path.endswith(".*") and path not in rec.absent
+                    and key not in ALWAYS_WRITTEN):
                 out.append("%s: optional field never left out" % key)
             if key in EXEMPT_VALUES:
                 continue
@@ -1057,8 +1065,9 @@ def build_model():
                      nail3(2, 0, 0, 0, 2, "interior", None, [0, 0, -1], 5, "interior", 1, 1, 0)]
         else:
             nails = copy.deepcopy(corner)
+        x_mm, y_mm = LAYOUT_OFFSETS.get(case, (0, 0))
         doc = OrderedDict([("id", lid[case]), ("name", text_value(case, u"Layout " + case, 256)),
-                           ("frame", fe["id"]), ("nail_count", len(nails))])
+                           ("frame", fe["id"]), ("nail_count", len(nails)), ("x_mm", x_mm), ("y_mm", y_mm)])
         fe["layouts"].append(dict(case=case, id=lid[case], doc=doc, nails=OrderedDict([("nails", nails)])))
     layouts_by_case = dict((le["case"], le) for fe in m.frames for le in fe["layouts"])
 
@@ -1384,6 +1393,12 @@ def jobs_doc(case):
         # an older file of the edge placement: black_white_threshold left out (spec 008, Otsu default)
         return _typical("typical", "edge", ("edge", _od(("detector", "canny"), ("low_threshold", 40),
                                                          ("high_threshold", 120))))
+    if case == "path-optional":
+        # ADR 0039: string_diameter_mm and contrast are optional members of compute_path, so a file may leave them out
+        doc = _typical("typical")
+        for member in ("string_diameter_mm", "contrast"):
+            del doc["compute_path"][member]
+        return doc
     raise MatrixError("no jobs case %s" % case)
 
 
@@ -1557,6 +1572,7 @@ VARIANTS = [
     ("jobs-polygon-diamonds", dict(jobs="polygon-diamonds")),
     ("jobs-polygon-honeycomb", dict(jobs="polygon-honeycomb")),
     ("jobs-edge-no-threshold", dict(jobs="edge-no-threshold")),
+    ("jobs-path-optional", dict(jobs="path-optional")),
     ("matrix-density", dict(jobs="typical-density")),
     ("matrix-mesh", dict(jobs="typical-mesh")),
 ]
@@ -1584,6 +1600,8 @@ VARIANT_TEXT = {
                              "10000 iterations), density placement",
     "jobs-polygon-honeycomb": "compute.json: polygonal patterns, honeycomb of 10 mm, greedy, edge placement",
     "jobs-edge-no-threshold": "compute.json: edge placement with black_white_threshold left out (an older file, Otsu default)",
+    "jobs-path-optional": "compute.json: string_diameter_mm and contrast of compute_path left out (ADR 0039: optional, "
+                          "accepted and ignored)",
     "matrix-density": "compute.json of the matrix with the density placement and its density object instead of edge (ADR "
                       "0025 decision 6): the project the density field is rewritten in",
     "matrix-mesh": "compute.json of the matrix with the mesh placement and its mesh object instead of edge (ADR 0025 "
@@ -1743,7 +1761,8 @@ def build_document(schema_dir):
         ("compare", "json: field by field; bytes: SHA-256; thumbnail: PNG shape only; manifest `entries` (not stored here): the names of the entries expected, size and SHA-256 against the content stored"),
         ("refusals", "compute.json documents the schemas must refuse: each one names the field the refusal reports"),
         ("exempt", OrderedDict(sorted(EXEMPT_VALUES.items()))),
-        ("never set", OrderedDict(sorted(NEVER_SET.items())))])
+        ("never set", OrderedDict(sorted(NEVER_SET.items()))),
+        ("always written", OrderedDict(sorted(ALWAYS_WRITTEN.items())))])
     doc["texts"] = OrderedDict(TEXTS)
     doc["project"] = OrderedDict([("title", mf["title"]), ("project_id", mf["project_id"]),
                                   ("created_at", mf["created_at"]), ("modified_at", mf["modified_at"]),
@@ -1806,6 +1825,10 @@ UI_RULES = [
     ("layout.name", "typed", "layouts.name-box"),
     ("layout.frame", "read", "layouts.frame-combo"),
     ("layout.nail_count", "read", "layouts.preview-hint-text"),
+    ("layout.x_mm", "unreachable", "the offset fields are checked against the support before they are stored: "
+                                   "scenario layouts-offset-fields types other positions"),
+    ("layout.y_mm", "unreachable", "the offset fields are checked against the support before they are stored: "
+                                   "scenario layouts-offset-fields types other positions"),
     ("nail.*", "unreachable", "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"),
     ("image.id", "derived", "allocated by the editor"),
     ("image.name", "typed", "images.import-image-button: the name is the file name without its extension"),
