@@ -1293,7 +1293,6 @@ TEST_CASE("jobs_validate: a layout keeps an optional zone and number of nails", 
 
 namespace {
 
-const char kCompOffset[] = "\"offset\":{\"x\":0,\"y\":0}";
 const char kCompGeometry[] = "\"geometry\":{\"rotation\":90,\"flip_horizontal\":false,\"flip_vertical\":false,"
                              "\"zoom\":120,\"pan\":{\"x\":0.05,\"y\":-0.02},"
                              "\"crop\":{\"left\":0.1,\"top\":0.1,\"width\":0.8,\"height\":0.8},"
@@ -1304,8 +1303,8 @@ const char kCompAdjustments[] = "\"adjustments\":{\"brightness\":10,\"contrast\"
 // A complete composition named by the JSON value `name_json`, over the three references given as text.
 std::string composition(const std::string &name_json, const std::string &frame, const std::string &layout,
                         const std::string &image) {
-    return "{\"name\":" + name_json + ",\"frame\":" + frame + ",\"layout\":" + layout + "," + kCompOffset +
-           ",\"image\":" + image + "," + kCompGeometry + "," + kCompAdjustments + "}";
+    return "{\"name\":" + name_json + ",\"frame\":" + frame + ",\"layout\":" + layout + ",\"image\":" + image + "," +
+           kCompGeometry + "," + kCompAdjustments + "}";
 }
 
 // The number written after the first occurrence of `key` in `json`; NaN when there is none.
@@ -1532,13 +1531,23 @@ TEST_CASE("compositions: closed objects refuse unknown members, a composition ke
     CHECK(v.errors == 0);
     CHECK(v.warnings == 0);
     CHECK(v.json == kept);
-    // The closed objects refuse them: the geometry, the offset and the adjustments.
+    // The closed objects refuse them: the geometry and the adjustments.
     d.refuse_at(replaced(base, "\"geometry\":{", "\"geometry\":{\"sharpen\":1,"), "compositions.1.geometry.sharpen");
-    d.refuse_at(replaced(base, "\"offset\":{", "\"offset\":{\"z\":0,"), "compositions.1.offset.z");
     d.refuse_at(replaced(base, "\"adjustments\":{", "\"adjustments\":{\"sharpen\":3,"),
                 "compositions.1.adjustments.sharpen");
     // The name is required.
     d.refuse_at(replaced(base, "\"name\":\"Portrait\",", ""), "compositions.1.name");
+}
+
+TEST_CASE("compositions: no offset is written, and an older offset is ignored", "[jobs][composition]") {
+    CompDoc d;
+    // The position belongs to the layout (x_mm and y_mm of layout.json): a composition stores no offset.
+    const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
+    CHECK(validate(d.e, base).json.find("\"offset\"") == std::string::npos);
+    // A file saved before that change may still carry one: it is never read, so its value is not checked.
+    d.accept(replaced(base, "\"geometry\":{", "\"offset\":{\"x\":0,\"y\":0},\"geometry\":{"));
+    d.accept(replaced(base, "\"geometry\":{", "\"offset\":{\"z\":0},\"geometry\":{"));
+    d.accept(replaced(base, "\"geometry\":{", "\"offset\":\"not a point\",\"geometry\":{"));
 }
 
 TEST_CASE("compositions: a number that is not finite refuses the whole document", "[jobs][composition]") {
