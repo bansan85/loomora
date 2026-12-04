@@ -62,24 +62,42 @@
                                    AutomationProperties.Name="Image y in millimetres"
                                    AutomationProperties.AutomationId="composition.image-y-box" />
                     </StackPanel>
+                    <!-- The orientation of the picture: the quarter turns and the mirrors, as icon buttons on one row. The left turn is the
+                         right one mirrored. -->
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="RotateLeftButton" Content="Rotate left" IsEnabled="False" Click="RotateLeft_Click"
+                        <Button x:Name="RotateLeftButton" IsEnabled="False" Click="RotateLeft_Click"
+                                ToolTipService.ToolTip="Rotate left"
                                 AutomationProperties.Name="Rotate left"
-                                AutomationProperties.AutomationId="composition.rotate-left-button" />
-                        <Button x:Name="RotateRightButton" Content="Rotate right" IsEnabled="False" Click="RotateRight_Click"
+                                AutomationProperties.AutomationId="composition.rotate-left-button">
+                            <FontIcon Glyph="&#xE7AD;" RenderTransformOrigin="0.5,0.5">
+                                <FontIcon.RenderTransform>
+                                    <ScaleTransform ScaleX="-1" />
+                                </FontIcon.RenderTransform>
+                            </FontIcon>
+                        </Button>
+                        <Button x:Name="RotateRightButton" IsEnabled="False" Click="RotateRight_Click"
+                                ToolTipService.ToolTip="Rotate right"
                                 AutomationProperties.Name="Rotate right"
-                                AutomationProperties.AutomationId="composition.rotate-right-button" />
+                                AutomationProperties.AutomationId="composition.rotate-right-button">
+                            <FontIcon Glyph="&#xE7AD;" />
+                        </Button>
+                        <ToggleButton x:Name="MirrorHorizontalButton" IsEnabled="False" Click="Mirror_Click"
+                                      ToolTipService.ToolTip="Mirror horizontal"
+                                      AutomationProperties.Name="Mirror horizontal"
+                                      AutomationProperties.AutomationId="composition.mirror-horizontal-button">
+                            <FontIcon Glyph="&#xE8AB;" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="MirrorVerticalButton" IsEnabled="False" Click="Mirror_Click"
+                                      ToolTipService.ToolTip="Mirror vertical"
+                                      AutomationProperties.Name="Mirror vertical"
+                                      AutomationProperties.AutomationId="composition.mirror-vertical-button">
+                            <FontIcon Glyph="&#xE8CB;" />
+                        </ToggleButton>
                     </StackPanel>
                     <Slider x:Name="RotationSlider" Header="Rotation (degrees)" IsEnabled="False"
                             ValueChanged="RotationSlider_ValueChanged"
                             AutomationProperties.Name="Rotation"
                             AutomationProperties.AutomationId="composition.rotation-slider" />
-                    <CheckBox x:Name="MirrorCheck" Content="Mirror horizontal" IsEnabled="False" Click="Mirror_Click"
-                              AutomationProperties.Name="Mirror horizontal"
-                              AutomationProperties.AutomationId="composition.mirror-check" />
-                    <CheckBox x:Name="MirrorVerticalCheck" Content="Mirror vertical" IsEnabled="False" Click="Mirror_Click"
-                              AutomationProperties.Name="Mirror vertical"
-                              AutomationProperties.AutomationId="composition.mirror-vertical-check" />
                     <local:SizeSlider x:Name="ZoomSlider" Header="Size" IsEnabled="False" ValueChanged="ZoomSlider_ValueChanged"
                             AutomationProperties.Name="Size"
                             AutomationProperties.AutomationId="composition.zoom-slider" />
