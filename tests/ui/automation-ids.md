@@ -209,6 +209,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Path (in the stage) | `layouts.shape-handles` | Image | Shape handles: eight squares on the corners and the middle of the edges of the shape of the layout; dragging one resizes the shape about the centre of the support and writes its width and height in the shape fields at once (`shape.width-number`, `shape.height-number`), and a change of the fields redraws the shape. Not shown for a read-only (light) project. The shape has no position of its own (it is stored centred on the support), so it cannot be moved |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
+| NumberBox `OffsetXBox` | `layouts.offset-x-number` | Spinner/Edit | x (mm): the position of the layout on its support, x to the right; stored with the layout after the check, the stored position is shown when a value is refused; disabled for a new layout |
+| NumberBox `OffsetYBox` | `layouts.offset-y-number` | Spinner/Edit | y (mm): the position of the layout on its support, y downwards; as x (mm) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
