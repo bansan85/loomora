@@ -5,183 +5,229 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- The Composition tab (spec 007, iteration 5; contracts/ui-composition.md). The rail of the numbered sections comes
-         first in the markup, so the Tab order follows the steps (FR-038); the list of the compositions and the stage follow.
-         Wide (the page is 960 px or more): the rail is beside the stage. Narrow: the stage is full width, the list and then the rail
-         go under it (FR-040). The width is the page's, not the window's: the navigation pane takes 240 px of the window. The state
-         changes only the placement of the three blocks (ApplyLayout); the controls are the same. -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,8,24,24">
-        <Grid x:Name="PageGrid" ColumnSpacing="24" RowSpacing="24">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition x:Name="RailColumn" Width="320" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <!-- The rail: the status line, then the six numbered sections. -->
-            <StackPanel x:Name="Rail" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Spacing="24">
+    <Page.Resources>
+        <!-- One composition of the list: its name, and the "..." button that opens the menu with Edit and Remove. A click on the row does nothing. -->
+        <DataTemplate x:Key="CompositionItemTemplate">
+            <Grid ColumnSpacing="12" Padding="0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <Button Grid.Column="1" Tag="window" Click="CompositionActions_Click" VerticalAlignment="Center"
+                        IsEnabled="{Binding CanEdit}"
+                        ToolTipService.ToolTip="{Binding ActionsHelp}"
+                        AutomationProperties.Name="{Binding ActionsName}"
+                        AutomationProperties.HelpText="{Binding ActionsHelp}"
+                        AutomationProperties.AutomationId="{Binding ActionsId}">
+                    <SymbolIcon Symbol="More" />
+                </Button>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
 
-                <StackPanel Spacing="8">
-                    <TextBlock Text="1 Nail layout" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
-                    <ComboBox x:Name="LayoutBox" PlaceholderText="Choose a nail layout" HorizontalAlignment="Stretch"
-                              IsEnabled="False" SelectionChanged="LayoutBox_SelectionChanged"
-                              AutomationProperties.Name="Nail layout"
-                              AutomationProperties.AutomationId="composition.layout-combo" />
-                    <!-- The position of the layout on its support, in mm: the offset stored with the layout, as the Nail layouts page shows it. -->
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <NumberBox x:Name="XBox" Header="x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
-                                   IsEnabled="False" ValueChanged="XBox_ValueChanged"
-                                   AutomationProperties.Name="x in millimetres"
-                                   AutomationProperties.AutomationId="composition.x-box" />
-                        <NumberBox x:Name="YBox" Header="y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
-                                   IsEnabled="False" ValueChanged="YBox_ValueChanged"
-                                   AutomationProperties.Name="y in millimetres"
-                                   AutomationProperties.AutomationId="composition.y-box" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Text="2 Image" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
-                    <ComboBox x:Name="ImageBox" PlaceholderText="Choose an image" HorizontalAlignment="Stretch"
-                              IsEnabled="False" SelectionChanged="ImageBox_SelectionChanged"
-                              AutomationProperties.Name="Image"
-                              AutomationProperties.AutomationId="composition.image-combo" />
-                    <!-- The position of the picture in mm from the centre of its crop frame, as the layout's x and y. -->
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
-                                   IsEnabled="False" ValueChanged="ImageX_ValueChanged"
-                                   AutomationProperties.Name="Image x in millimetres"
-                                   AutomationProperties.AutomationId="composition.image-x-box" />
-                        <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
-                                   IsEnabled="False" ValueChanged="ImageY_ValueChanged"
-                                   AutomationProperties.Name="Image y in millimetres"
-                                   AutomationProperties.AutomationId="composition.image-y-box" />
-                    </StackPanel>
-                    <!-- The orientation of the picture: the quarter turns and the mirrors, as icon buttons on one row. The left turn is the
-                         right one mirrored. -->
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="RotateLeftButton" IsEnabled="False" Click="RotateLeft_Click"
-                                ToolTipService.ToolTip="Rotate left"
-                                AutomationProperties.Name="Rotate left"
-                                AutomationProperties.AutomationId="composition.rotate-left-button">
-                            <FontIcon Glyph="&#xE7AD;" RenderTransformOrigin="0.5,0.5">
-                                <FontIcon.RenderTransform>
-                                    <ScaleTransform ScaleX="-1" />
-                                </FontIcon.RenderTransform>
-                            </FontIcon>
-                        </Button>
-                        <Button x:Name="RotateRightButton" IsEnabled="False" Click="RotateRight_Click"
-                                ToolTipService.ToolTip="Rotate right"
-                                AutomationProperties.Name="Rotate right"
-                                AutomationProperties.AutomationId="composition.rotate-right-button">
-                            <FontIcon Glyph="&#xE7AD;" />
-                        </Button>
-                        <ToggleButton x:Name="MirrorHorizontalButton" IsEnabled="False" Click="Mirror_Click"
-                                      ToolTipService.ToolTip="Mirror horizontal"
-                                      AutomationProperties.Name="Mirror horizontal"
-                                      AutomationProperties.AutomationId="composition.mirror-horizontal-button">
-                            <FontIcon Glyph="&#xE8AB;" />
-                        </ToggleButton>
-                        <ToggleButton x:Name="MirrorVerticalButton" IsEnabled="False" Click="Mirror_Click"
-                                      ToolTipService.ToolTip="Mirror vertical"
-                                      AutomationProperties.Name="Mirror vertical"
-                                      AutomationProperties.AutomationId="composition.mirror-vertical-button">
-                            <FontIcon Glyph="&#xE8CB;" />
-                        </ToggleButton>
-                    </StackPanel>
-                    <Slider x:Name="RotationSlider" Header="Rotation (degrees)" IsEnabled="False"
-                            ValueChanged="RotationSlider_ValueChanged"
-                            AutomationProperties.Name="Rotation"
-                            AutomationProperties.AutomationId="composition.rotation-slider" />
-                    <local:SizeSlider x:Name="ZoomSlider" Header="Size" IsEnabled="False" ValueChanged="ZoomSlider_ValueChanged"
-                            AutomationProperties.Name="Size"
-                            AutomationProperties.AutomationId="composition.zoom-slider" />
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Text="3 Adjustments" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
-                    <Slider x:Name="BrightnessSlider" Header="Brightness" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
-                            AutomationProperties.Name="Brightness"
-                            AutomationProperties.AutomationId="composition.adjust-brightness-slider" />
-                    <Slider x:Name="ContrastSlider" Header="Contrast" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
-                            AutomationProperties.Name="Contrast"
-                            AutomationProperties.AutomationId="composition.adjust-contrast-slider" />
-                    <Slider x:Name="GammaSlider" Header="Gamma" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
-                            AutomationProperties.Name="Gamma"
-                            AutomationProperties.AutomationId="composition.adjust-gamma-slider" />
-                    <Slider x:Name="BlurSlider" Header="Blur" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
-                            AutomationProperties.Name="Blur"
-                            AutomationProperties.AutomationId="composition.adjust-blur-slider" />
-                    <Slider x:Name="ThresholdSlider" Header="Threshold" IsEnabled="False" ValueChanged="Threshold_ValueChanged"
-                            AutomationProperties.Name="Threshold"
-                            AutomationProperties.HelpText="Off until the slider is moved."
-                            AutomationProperties.AutomationId="composition.adjust-threshold-slider" />
-                    <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" IsEnabled="False" Click="Adjustment_Click"
-                              AutomationProperties.Name="Grayscale"
-                              AutomationProperties.AutomationId="composition.adjust-grayscale-check" />
-                    <CheckBox x:Name="InvertCheck" Content="Invert" IsEnabled="False" Click="Adjustment_Click"
-                              AutomationProperties.Name="Invert"
-                              AutomationProperties.AutomationId="composition.adjust-invert-check" />
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Text="4 Save" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
-                    <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the composition" IsEnabled="False"
-                             TextChanged="NameBox_TextChanged"
-                             AutomationProperties.Name="Composition name"
-                             AutomationProperties.AutomationId="composition.name-box" />
-                    <!-- The state line (the result of the last action, or the next step) sits beside the Save button. -->
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Button x:Name="SaveButton" Content="Save composition" Style="{StaticResource AccentButtonStyle}"
-                                IsEnabled="False" Click="Save_Click"
-                                AutomationProperties.Name="Save composition"
-                                AutomationProperties.AutomationId="composition.save-button" />
-                        <TextBlock x:Name="StatusText" Grid.Column="1" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   VerticalAlignment="Center" Visibility="Collapsed"
-                                   AutomationProperties.LiveSetting="Polite"
-                                   AutomationProperties.AutomationId="composition.status-text" />
-                    </Grid>
-                    <Button x:Name="RenameButton" Content="Rename composition" IsEnabled="False" Click="Rename_Click"
-                            AutomationProperties.Name="Rename composition"
-                            AutomationProperties.AutomationId="composition.rename-button" />
-                    <Button x:Name="DeleteButton" Content="Delete composition" IsEnabled="False" Click="Delete_Click"
-                            AutomationProperties.Name="Delete composition"
-                            AutomationProperties.AutomationId="composition.delete-button" />
-                </StackPanel>
-
-            </StackPanel>
-
-            <!-- The compositions of the project: selecting one reopens all its values (FR-019). -->
-            <StackPanel x:Name="ListPanel" Grid.Row="1" Grid.Column="0" Spacing="8">
+    <!-- The Composition tab (spec 007, iteration 5; contracts/ui-composition.md) has two views of the same place: the list of the
+         compositions, the first view, and the editor of one composition, which replaces the list: Edit… in the menu of a row, or +,
+         and Back returns to the list (CompositionPage.List.cs), as the Nail layouts page does. In the editor, the rail of the numbered
+         sections comes first in the markup, so the Tab order follows the steps (FR-038), then the stage. Wide (the page is 960 px or
+         more): the rail is beside the stage. Narrow: the stage is full width and the rail goes under it (FR-040). The width is the
+         page's, not the window's: the navigation pane takes 240 px of the window. The state changes only the placement of the blocks
+         (ApplyLayout); the controls are the same. -->
+    <Grid>
+        <!-- The list: a row shows the name of its composition, and its "..." menu holds Edit… and Remove. + adds a composition. -->
+        <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
+            <StackPanel Padding="24,8,24,24" Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="Compositions" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
-                <TextBlock x:Name="CompositionEmptyText" Text="No composition yet. Choose the choices, name them and save."
+                <TextBlock x:Name="CompositionEmptyText" Text="No composition yet. Add one with +, choose its parts, name it and save."
                            Style="{StaticResource Hint}" TextWrapping="Wrap" />
                 <ListView x:Name="CompositionList" SelectionMode="Single" MaxHeight="240"
-                          SelectionChanged="CompositionList_SelectionChanged"
+                          ItemTemplate="{StaticResource CompositionItemTemplate}"
                           AutomationProperties.Name="Compositions"
-                          AutomationProperties.AutomationId="composition.list" />
+                          AutomationProperties.HelpText="Use the … button of a row to edit or remove the composition."
+                          AutomationProperties.AutomationId="composition.list">
+                    <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                </ListView>
+                <Button x:Name="AddButton" Content="+" Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Left" Click="AddComposition_Click"
+                        AutomationProperties.Name="Add composition"
+                        ToolTipService.ToolTip="Add composition"
+                        AutomationProperties.AutomationId="composition.add-button" />
             </StackPanel>
+        </ScrollViewer>
 
-            <!-- The stage: the support outline, the nails of the layout, the picture under the crop frame. The empty text
-                 shows what to choose first while no layout is chosen. -->
-            <Grid x:Name="StageHost" Grid.Row="0" Grid.Column="0" Height="560">
-                <local:JobStage x:Name="Stage" />
-                <TextBlock x:Name="EmptyText" Style="{StaticResource Lead}" TextAlignment="Center" TextWrapping="Wrap"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" IsHitTestVisible="False"
-                           AutomationProperties.AutomationId="composition.empty-text" />
-            </Grid>
-        </Grid>
-    </ScrollViewer>
+        <!-- The editor of one composition: Back returns to the list without saving. -->
+        <ScrollViewer x:Name="EditorScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled" Padding="24,8,24,24">
+            <StackPanel Spacing="24">
+                <Button x:Name="BackButton" Tag="window" Click="Back_Click" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Back to the compositions"
+                        ToolTipService.ToolTip="Back to the compositions"
+                        AutomationProperties.AutomationId="composition.back-to-the-compositions-button">
+                    <SymbolIcon Symbol="Back" />
+                </Button>
+
+                <Grid x:Name="PageGrid" ColumnSpacing="24" RowSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="RailColumn" Width="320" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- The rail: the status line, then the six numbered sections. -->
+                    <StackPanel x:Name="Rail" Grid.Row="0" Grid.Column="1" Spacing="24">
+
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="1 Nail layout" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                       AutomationProperties.HeadingLevel="Level2" />
+                            <ComboBox x:Name="LayoutBox" PlaceholderText="Choose a nail layout" HorizontalAlignment="Stretch"
+                                      IsEnabled="False" SelectionChanged="LayoutBox_SelectionChanged"
+                                      AutomationProperties.Name="Nail layout"
+                                      AutomationProperties.AutomationId="composition.layout-combo" />
+                            <!-- The position of the layout on its support, in mm: the offset stored with the layout, as the Nail layouts page shows it. -->
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <NumberBox x:Name="XBox" Header="x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                           IsEnabled="False" ValueChanged="XBox_ValueChanged"
+                                           AutomationProperties.Name="x in millimetres"
+                                           AutomationProperties.AutomationId="composition.x-box" />
+                                <NumberBox x:Name="YBox" Header="y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                           IsEnabled="False" ValueChanged="YBox_ValueChanged"
+                                           AutomationProperties.Name="y in millimetres"
+                                           AutomationProperties.AutomationId="composition.y-box" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="2 Image" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                       AutomationProperties.HeadingLevel="Level2" />
+                            <ComboBox x:Name="ImageBox" PlaceholderText="Choose an image" HorizontalAlignment="Stretch"
+                                      IsEnabled="False" SelectionChanged="ImageBox_SelectionChanged"
+                                      AutomationProperties.Name="Image"
+                                      AutomationProperties.AutomationId="composition.image-combo" />
+                            <!-- The position of the picture in mm from the centre of its crop frame, as the layout's x and y. -->
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                           IsEnabled="False" ValueChanged="ImageX_ValueChanged"
+                                           AutomationProperties.Name="Image x in millimetres"
+                                           AutomationProperties.AutomationId="composition.image-x-box" />
+                                <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                           IsEnabled="False" ValueChanged="ImageY_ValueChanged"
+                                           AutomationProperties.Name="Image y in millimetres"
+                                           AutomationProperties.AutomationId="composition.image-y-box" />
+                            </StackPanel>
+                            <!-- The orientation of the picture: the quarter turns and the mirrors, as icon buttons on one row. The left turn is the
+                                 right one mirrored. -->
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="RotateLeftButton" IsEnabled="False" Click="RotateLeft_Click"
+                                        ToolTipService.ToolTip="Rotate left"
+                                        AutomationProperties.Name="Rotate left"
+                                        AutomationProperties.AutomationId="composition.rotate-left-button">
+                                    <FontIcon Glyph="&#xE7AD;" RenderTransformOrigin="0.5,0.5">
+                                        <FontIcon.RenderTransform>
+                                            <ScaleTransform ScaleX="-1" />
+                                        </FontIcon.RenderTransform>
+                                    </FontIcon>
+                                </Button>
+                                <Button x:Name="RotateRightButton" IsEnabled="False" Click="RotateRight_Click"
+                                        ToolTipService.ToolTip="Rotate right"
+                                        AutomationProperties.Name="Rotate right"
+                                        AutomationProperties.AutomationId="composition.rotate-right-button">
+                                    <FontIcon Glyph="&#xE7AD;" />
+                                </Button>
+                                <ToggleButton x:Name="MirrorHorizontalButton" IsEnabled="False" Click="Mirror_Click"
+                                              ToolTipService.ToolTip="Mirror horizontal"
+                                              AutomationProperties.Name="Mirror horizontal"
+                                              AutomationProperties.AutomationId="composition.mirror-horizontal-button">
+                                    <FontIcon Glyph="&#xE8AB;" />
+                                </ToggleButton>
+                                <ToggleButton x:Name="MirrorVerticalButton" IsEnabled="False" Click="Mirror_Click"
+                                              ToolTipService.ToolTip="Mirror vertical"
+                                              AutomationProperties.Name="Mirror vertical"
+                                              AutomationProperties.AutomationId="composition.mirror-vertical-button">
+                                    <FontIcon Glyph="&#xE8CB;" />
+                                </ToggleButton>
+                            </StackPanel>
+                            <Slider x:Name="RotationSlider" Header="Rotation (degrees)" IsEnabled="False"
+                                    ValueChanged="RotationSlider_ValueChanged"
+                                    AutomationProperties.Name="Rotation"
+                                    AutomationProperties.AutomationId="composition.rotation-slider" />
+                            <local:SizeSlider x:Name="ZoomSlider" Header="Size" IsEnabled="False" ValueChanged="ZoomSlider_ValueChanged"
+                                    AutomationProperties.Name="Size"
+                                    AutomationProperties.AutomationId="composition.zoom-slider" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="3 Adjustments" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                       AutomationProperties.HeadingLevel="Level2" />
+                            <Slider x:Name="BrightnessSlider" Header="Brightness" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
+                                    AutomationProperties.Name="Brightness"
+                                    AutomationProperties.AutomationId="composition.adjust-brightness-slider" />
+                            <Slider x:Name="ContrastSlider" Header="Contrast" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
+                                    AutomationProperties.Name="Contrast"
+                                    AutomationProperties.AutomationId="composition.adjust-contrast-slider" />
+                            <Slider x:Name="GammaSlider" Header="Gamma" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
+                                    AutomationProperties.Name="Gamma"
+                                    AutomationProperties.AutomationId="composition.adjust-gamma-slider" />
+                            <Slider x:Name="BlurSlider" Header="Blur" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
+                                    AutomationProperties.Name="Blur"
+                                    AutomationProperties.AutomationId="composition.adjust-blur-slider" />
+                            <Slider x:Name="ThresholdSlider" Header="Threshold" IsEnabled="False" ValueChanged="Threshold_ValueChanged"
+                                    AutomationProperties.Name="Threshold"
+                                    AutomationProperties.HelpText="Off until the slider is moved."
+                                    AutomationProperties.AutomationId="composition.adjust-threshold-slider" />
+                            <CheckBox x:Name="GrayscaleCheck" Content="Grayscale" IsEnabled="False" Click="Adjustment_Click"
+                                      AutomationProperties.Name="Grayscale"
+                                      AutomationProperties.AutomationId="composition.adjust-grayscale-check" />
+                            <CheckBox x:Name="InvertCheck" Content="Invert" IsEnabled="False" Click="Adjustment_Click"
+                                      AutomationProperties.Name="Invert"
+                                      AutomationProperties.AutomationId="composition.adjust-invert-check" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="4 Save" Style="{ThemeResource SubtitleTextBlockStyle}"
+                                       AutomationProperties.HeadingLevel="Level2" />
+                            <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the composition" IsEnabled="False"
+                                     TextChanged="NameBox_TextChanged"
+                                     AutomationProperties.Name="Composition name"
+                                     AutomationProperties.AutomationId="composition.name-box" />
+                            <!-- The state line (the result of the last action, or the next step) sits beside the Save button. -->
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="SaveButton" Content="Save composition" Style="{StaticResource AccentButtonStyle}"
+                                        IsEnabled="False" Click="Save_Click"
+                                        AutomationProperties.Name="Save composition"
+                                        AutomationProperties.AutomationId="composition.save-button" />
+                                <TextBlock x:Name="StatusText" Grid.Column="1" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                           VerticalAlignment="Center" Visibility="Collapsed"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           AutomationProperties.AutomationId="composition.status-text" />
+                            </Grid>
+                            <Button x:Name="RenameButton" Content="Rename composition" IsEnabled="False" Click="Rename_Click"
+                                    AutomationProperties.Name="Rename composition"
+                                    AutomationProperties.AutomationId="composition.rename-button" />
+                            <Button x:Name="DeleteButton" Content="Delete composition" IsEnabled="False" Click="Delete_Click"
+                                    AutomationProperties.Name="Delete composition"
+                                    AutomationProperties.AutomationId="composition.delete-button" />
+                        </StackPanel>
+
+                    </StackPanel>
+
+                    <!-- The stage: the support outline, the nails of the layout, the picture under the crop frame. The empty text
+                         shows what to choose first while no layout is chosen. -->
+                    <Grid x:Name="StageHost" Grid.Row="0" Grid.Column="0" Height="560">
+                        <local:JobStage x:Name="Stage" />
+                        <TextBlock x:Name="EmptyText" Style="{StaticResource Lead}" TextAlignment="Center" TextWrapping="Wrap"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" IsHitTestVisible="False"
+                                   AutomationProperties.AutomationId="composition.empty-text" />
+                    </Grid>
+                </Grid>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </Page>
