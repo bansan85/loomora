@@ -114,9 +114,9 @@ const json::Value &composition_member(const json::Value &composition, const char
 }
 
 // The composition the request names (spec 007, research D8): its frame, layout and image become the
-// ids of the job, and its offset is read. A member of the request that is also given must agree
-// with the composition, else the refusal has the field composition. The composition is read from
-// the normalised compute.json (out->compute).
+// ids of the job. A member of the request that is also given must agree with the composition, else
+// the refusal has the field composition. The composition is read from the normalised compute.json
+// (out->compute).
 void resolve_composition(const Request &rq, Checked *out) {
     const json::Value *compositions = member(out->compute, "compositions");
     const json::Value *c = nullptr;
@@ -143,20 +143,12 @@ void resolve_composition(const Request &rq, Checked *out) {
         throw format::FormatError(
             LOOMORA_ERR_INVALID_ITEM,
             "composition: the image of the request is not the image of the composition");
-    const json::Value &offset = composition_member(*c, "offset");
-    const json::Value &x = composition_member(offset, "x");
-    const json::Value &y = composition_member(offset, "y");
-    if (!x.IsNumber() || !y.IsNumber())
-        throw format::FormatError(LOOMORA_ERR_INVALID_ITEM,
-                                  "composition: the offset must be numbers");
 
     out->has_composition = true;
     out->composition = rq.composition;
     out->frame = frame.GetUint();
     out->layout = layout.GetUint();
     out->image = image.GetUint();
-    out->offset_x_mm = x.GetDouble();
-    out->offset_y_mm = y.GetDouble();
 }
 
 // True when the centre (x, y) of a nail lies inside the support, or at most `tolerance` beyond its
@@ -184,6 +176,8 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
             out->layout = rq.layout;
             out->image = rq.image;
         }
+        out->offset_x_mm = 0.0;
+        out->offset_y_mm = 0.0;
 
         // The frame: 2D only (a 3D frame is planned, not supported yet).
         const format::FrameRecord *frame = project.frame(out->frame);
@@ -196,6 +190,11 @@ std::int32_t check_project(const format::ProjectReader &project, const Request &
         const format::LayoutRecord *layout = project.layout(out->layout);
         if (layout == nullptr || layout->layout.frame != out->frame)
             return refuse(msg, cap, "layout", "no such layout of the frame");
+        // With a composition, the offset is the position of its layout on the support (0 without one).
+        if (rq.has_composition) {
+            out->offset_x_mm = layout->layout.x_mm;
+            out->offset_y_mm = layout->layout.y_mm;
+        }
 
         // The image: it has a target. Its proportions are not checked: the job takes the part that fits the frame box
         // (frame_window), so a picture of any shape is accepted, and what lies outside the box is ignored.

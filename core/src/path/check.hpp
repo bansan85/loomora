@@ -31,7 +31,7 @@ struct Checked {
     std::uint32_t image = 0;
     bool has_composition = false;
     std::uint32_t composition = 0; // the id of the composition, in compute.json "compositions"
-    double offset_x_mm = 0.0;      // the composition offset, mm (0 without a composition)
+    double offset_x_mm = 0.0;      // the layout's position on its support, mm (0 without a composition)
     double offset_y_mm = 0.0;
 };
 
