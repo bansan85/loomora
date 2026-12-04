@@ -4,45 +4,57 @@
 Usage:
   python tools/test_submodules.py
 
-parse_submodule_status keeps the submodules that `git submodule status` reports as not checked out
-(docs/implementation excepted); submodule_update_command builds the git command that fetches them.
-Nothing is fetched: the tests only read the text and the command.
+gitmodules_paths reads the submodule paths of .gitmodules text (docs/implementation excepted);
+unpopulated keeps the paths whose folder is absent or empty; submodule_update_command builds the
+git command that fetches them.
+Nothing is fetched: the tests only read text, temporary folders and the command.
 Standard library only (Python 3.8+).
 """
+import tempfile
 import unittest
+from pathlib import Path
 
 import common
 
-SHA = "0123456789abcdef0123456789abcdef01234567"
+GITMODULES = (
+    '[submodule "third_party/catch2"]\n'
+    "\tpath = third_party/catch2\n"
+    "\turl = https://github.com/catchorg/Catch2.git\n"
+    '[submodule "docs/implementation"]\n'
+    "\tpath = docs/implementation\n"
+    "\turl = ../loomora-docs\n"
+    '[submodule "third_party/zlib"]\n'
+    "\tpath = third_party/zlib\n"
+    "\turl = https://github.com/madler/zlib.git\n"
+)
 
 
-class ParseSubmoduleStatusTest(unittest.TestCase):
-    def test_uninitialised_submodule_is_listed(self):
-        self.assertEqual(common.parse_submodule_status("-%s third_party/zlib" % SHA),
-                         ["third_party/zlib"])
+class GitmodulesPathsTest(unittest.TestCase):
+    def test_paths_keep_file_order_and_leave_out_docs_implementation(self):
+        self.assertEqual(common.gitmodules_paths(GITMODULES),
+                         ["third_party/catch2", "third_party/zlib"])
 
-    def test_initialised_submodule_is_not_listed(self):
-        self.assertEqual(common.parse_submodule_status(" %s third_party/zlib (v1.3)" % SHA), [])
+    def test_text_without_path_line_gives_no_path(self):
+        self.assertEqual(common.gitmodules_paths('[submodule "third_party/zlib"]\n\turl = zlib.git\n'), [])
 
-    def test_modified_submodule_is_not_listed(self):
-        self.assertEqual(common.parse_submodule_status("+%s third_party/zlib (heads/x)" % SHA), [])
+    def test_path_line_with_spaces_around_equals_is_parsed(self):
+        self.assertEqual(common.gitmodules_paths("  path  =  third_party/zlib  \n"), ["third_party/zlib"])
 
-    def test_docs_implementation_is_not_listed_when_missing(self):
-        self.assertEqual(common.parse_submodule_status("-%s docs/implementation" % SHA), [])
 
-    def test_empty_output_lists_nothing(self):
-        self.assertEqual(common.parse_submodule_status(""), [])
+class UnpopulatedTest(unittest.TestCase):
+    def test_returns_empty_and_absent_folders_in_the_given_order(self):
+        with tempfile.TemporaryDirectory() as root:
+            populated = Path(root, "third_party", "zlib")
+            populated.mkdir(parents=True)
+            (populated / "zlib.h").write_text("", encoding="utf-8")
+            Path(root, "third_party", "catch2").mkdir(parents=True)
+            self.assertEqual(
+                common.unpopulated(["third_party/zlib", "third_party/clipper2", "third_party/catch2"], root),
+                ["third_party/clipper2", "third_party/catch2"])
 
-    def test_missing_paths_keep_their_order(self):
-        text = "\n".join([
-            " %s third_party/catch2 (v3.0.1)" % SHA,
-            "-%s third_party/zlib" % SHA,
-            "+%s third_party/rapidjson (heads/x)" % SHA,
-            "-%s docs/implementation" % SHA,
-            "-%s third_party/clipper2" % SHA,
-        ]) + "\n"
-        self.assertEqual(common.parse_submodule_status(text),
-                         ["third_party/zlib", "third_party/clipper2"])
+    def test_empty_list_gives_no_unpopulated_path(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(common.unpopulated([], root), [])
 
 
 class SubmoduleUpdateCommandTest(unittest.TestCase):
