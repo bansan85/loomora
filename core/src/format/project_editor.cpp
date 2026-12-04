@@ -320,6 +320,23 @@ std::uint32_t ProjectEditor::add_layout(std::uint32_t frame, const model::Layout
     return id;
 }
 
+void ProjectEditor::layout_set_offset(std::uint32_t layout, double x_mm, double y_mm) {
+    std::map<std::uint32_t, StagedLayout>::iterator it = layouts_.find(layout);
+    if (it == layouts_.end())
+        not_found("layout " + dec(layout) + " does not exist");
+    StagedLayout &sl = it->second;
+    model::Layout nl = sl.layout;
+    nl.x_mm = x_mm;
+    nl.y_mm = y_mm;
+    Report report;
+    model::check_layout(nl, layout_entry(sl.layout.frame, layout), report);
+    throw_if_errors(report);
+    if (layout_json(nl) == layout_json(sl.layout))
+        return;
+    sl.layout = nl;
+    sl.json_kept = false;
+}
+
 void ProjectEditor::layout_set_label(std::uint32_t layout, std::uint32_t nail_id, const std::string *label) {
     std::map<std::uint32_t, StagedLayout>::iterator it = layouts_.find(layout);
     if (it == layouts_.end())

@@ -258,6 +258,10 @@ void parse_layout(const Value &root, Layout &out, const std::string &entry) {
     out.name = str(f, "name");
     out.frame = f.u32("frame");
     out.nail_count = f.u64("nail_count");
+    if (f.has("x_mm"))
+        out.x_mm = f.number("x_mm");
+    if (f.has("y_mm"))
+        out.y_mm = f.number("y_mm");
 }
 
 void parse_image(const Value &root, Image &im, const std::string &entry) {

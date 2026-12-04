@@ -27,12 +27,16 @@ const char *to_string(NailSide s);
 bool parse_nail_kind(const std::string &text, NailKind &out);
 bool parse_nail_side(const std::string &text, NailSide &out);
 
-// JSON key order of layout.json: id, name, frame, nail_count.
+// JSON key order of layout.json: id, name, frame, nail_count, x_mm, y_mm.
 struct Layout {
     std::uint32_t id = 0;
     std::string name;                // up to 256 bytes
     std::uint32_t frame = 0;         // fixed for the life of the layout
     std::uint64_t nail_count = 0;    // equals the number of nails in nails.json (checked on reading)
+    // The offset of the layout on its support, in mm from the centre of the support: X to the right, Y down.
+    // Finite; 0 and 0 when a file does not hold them.
+    double x_mm = 0;
+    double y_mm = 0;
 };
 
 void check_layout(const Layout &layout, const std::string &entry, Report &report);
