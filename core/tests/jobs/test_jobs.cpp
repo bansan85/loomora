@@ -1574,9 +1574,8 @@ TEST_CASE("compositions: a number that is not finite refuses the whole document"
     const std::string base = CompDoc::doc("\"1\":" + d.one(), "2");
     // The JSON reader refuses the document before any field is read (decision B): INVALID_ITEM with a message, and no
     // field name in front of it.
+    // The offset is the layout's (x_mm and y_mm, format tests): a composition has none to check here.
     const std::string texts[] = {
-        replaced(base, "\"x\":0,", "\"x\":1e999,"),
-        replaced(base, "\"y\":0}", "\"y\":-1e999}"),
         replaced(base, "\"x\":0.05", "\"x\":1e400"),
         replaced(base, "\"rotation\":90", "\"rotation\":1e999"),
         replaced(base, "\"zoom\":120", "\"zoom\":-1e999"),
