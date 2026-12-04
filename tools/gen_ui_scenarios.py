@@ -85,7 +85,7 @@ OPEN_MS = 10000
 CURRENT = "corpus/valid-basic.loomora"  # the project that is open while a bad file is refused
 CURRENT_TITLE = "Reference"
 
-# The fixtures of errors/ (open-errors.json, validate-file.json): both are the basic reference; the
+# The fixtures of errors/ (open-errors.json): both are the basic reference; the
 # first is locked by the scenario, the second gets the read-only attribute at generation time.
 ERROR_FIXTURES = ("errors/locked.loomora", "errors/readonly.loomora")
 
