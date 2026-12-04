@@ -139,8 +139,10 @@ public sealed partial class ProjectPage : Page
         ValidateButton.IsEnabled = validateFree;
         AutomationProperties.SetHelpText(ValidateButton, validateFree ? ValidateHelp : "Another operation is in progress.");
 
-        // The recent projects are the way in while no project is open: once one is opened or created, the list goes.
+        // The recent projects are the way in while no project is open: once one is opened or created, the list goes,
+        // and the Current project section (with Results and Export) comes.
         RecentSection.Visibility = Session.HasProject ? Visibility.Collapsed : Visibility.Visible;
+        CurrentSection.Visibility = Session.HasProject ? Visibility.Visible : Visibility.Collapsed;
 
         string? saveReason = ProjectCommands.SaveDisabledReason();
         SaveButton.IsEnabled = saveReason == null;
