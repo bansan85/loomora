@@ -94,7 +94,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="3 Adjustments"Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="3 Adjustments" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <Slider x:Name="BrightnessSlider" Header="Brightness" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
                             AutomationProperties.Name="Brightness"
@@ -121,7 +121,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="4 Save"Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="4 Save" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the composition" IsEnabled="False"
                              TextChanged="NameBox_TextChanged"
