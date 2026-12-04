@@ -68,7 +68,7 @@ internal enum ExportProfile
     Light,
 }
 
-// The operation the session is running (Open or Validate a file), for the progress dialog: what it is
+// The operation the session is running (Open, Save, Export...), for the progress dialog: what it is
 // doing, on which file, how far it is, and how to cancel it. Total is 0 while it is not known.
 internal sealed class SessionOperation
 {
@@ -90,11 +90,10 @@ internal sealed class SessionOperation
     public void Cancel() => cancel.Cancel();
 }
 
-// The report of the last Open or Validate: what was checked, the outcome, and the backend report
-// (warnings after a success, the cause after a failure). It stays until the next Open or Validate.
+// The report of the last Open: what was checked, the outcome, and the backend report
+// (warnings after a success, the cause after a failure). It stays until the next Open.
 internal sealed class SessionReport
 {
-    public bool IsValidation { get; init; }
     public string Path { get; init; } = string.Empty;
     public bool Succeeded { get; init; }
     public string Reason { get; init; } = string.Empty;
@@ -208,9 +207,9 @@ internal sealed partial class ProjectSession : IDisposable
 
     private bool dirtyBeforeSave;
 
-    // The running Open, Validate, Save or first-edit read (null when none), for the progress dialog
+    // The running Open, Save or first-edit read (null when none), for the progress dialog
     // (Session/OperationProgress.cs); OperationChanged is raised when it starts, advances and ends, on the
-    // UI context. LastReport is the report of the last Open or Validate (null before any); ReportChanged
+    // UI context. LastReport is the report of the last Open (null before any); ReportChanged
     // is raised when it is replaced.
     public SessionOperation? Operation { get; private set; }
     public SessionReport? LastReport { get; private set; }
@@ -221,7 +220,7 @@ internal sealed partial class ProjectSession : IDisposable
     // project to it. The Project page lists it and removes the entries of files that are gone.
     public Recents RecentProjects { get; } = Recents.Load();
 
-    // Asks the running Open or Validate to stop; the session is left as it was.
+    // Asks the running operation to stop; the session is left as it was.
     public void CancelOperation() => Operation?.Cancel();
 
     // Identifiers of one kind (Native.Kind*), in display order; empty for an unknown kind.
@@ -287,7 +286,7 @@ internal sealed partial class ProjectSession : IDisposable
             if (outcome.Code != 0 || outcome.Snapshot == null)
             {
                 SessionResult failure = Failure(outcome.Code, outcome.Issues, LeftAsIs);
-                Report(false, path, failure, Array.Empty<string>());
+                Report(path, failure, Array.Empty<string>());
                 return failure;
             }
             ReleaseHandles();
@@ -303,48 +302,13 @@ internal sealed partial class ProjectSession : IDisposable
             RecentThumbnails.Write(path, FirstImageThumbnail());
             RecordRecent(path, Title);
             SessionResult opened = SessionResult.Ok(outcome.Issues);
-            Report(false, path, opened, new[]
+            Report(path, opened, new[]
             {
                 IsLight ? "Profile: light. " + CodeText(Native.ErrReadOnlyProject)
                         : "Profile: full, it can be edited.",
                 IsFileReadOnly ? "The file is read-only: " + FileReadOnlyReason : "The file can be saved in place.",
             });
             return opened;
-        }
-        finally
-        {
-            EndOperation();
-            busy = false;
-            RaiseChanged();
-        }
-    }
-
-    // Validate a file: report only (LastReport); the current project (state, handles) is untouched and
-    // the file is not opened. The result succeeds when the file has no error; its Issues are the whole
-    // report. Progress and cancellation as for Open.
-    public async Task<SessionResult> ValidateAsync(string path, Action<ulong, ulong>? progress = null,
-                                                   CancellationToken cancel = default)
-    {
-        SessionResult? refused = RefuseWhenBusy("The file was not changed.");
-        if (refused != null)
-            return refused;
-        busy = true;
-        RaiseChanged();
-        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        BeginOperation("Validating", path, source);
-        try
-        {
-            ProjectBackend.ValidateOutcome outcome = await RunWorker(
-                () => ProjectBackend.Validate(path, MakeBridge(TrackProgress(progress), source.Token)),
-                code => new ProjectBackend.ValidateOutcome(code, new List<SessionIssue>()));
-            bool hasError = outcome.Issues.Exists(i => i.IsError);
-            SessionResult result = outcome.Code == 0 && !hasError
-                ? SessionResult.Ok(outcome.Issues)
-                : SessionResult.Fail(outcome.Code != 0 ? outcome.Code : Native.ErrInvalid,
-                                     ReasonOf(outcome.Code, outcome.Issues), "The file was not changed.",
-                                     outcome.Issues);
-            Report(true, path, result, Array.Empty<string>());
-            return result;
         }
         finally
         {
@@ -857,15 +821,13 @@ internal sealed partial class ProjectSession : IDisposable
             progress?.Invoke(done, total);
         };
 
-    // Keeps the report of an Open or a Validate. A cancellation keeps the previous report: nothing was
-    // learned about the file.
-    private void Report(bool validation, string path, SessionResult result, IReadOnlyList<string> notes)
+    // Keeps the report of an Open. A cancellation keeps the previous report: nothing was learned about the file.
+    private void Report(string path, SessionResult result, IReadOnlyList<string> notes)
     {
         if (result.Cancelled)
             return;
         LastReport = new SessionReport
         {
-            IsValidation = validation,
             Path = path,
             Succeeded = result.Succeeded,
             Reason = result.Reason,
@@ -1012,7 +974,6 @@ internal static unsafe class ProjectBackend
     }
 
     internal sealed record OpenOutcome(int Code, Snapshot? Snapshot, List<SessionIssue> Issues);
-    internal sealed record ValidateOutcome(int Code, List<SessionIssue> Issues);
     internal sealed record EditorOutcome(int Code, nint Editor, List<SessionIssue> Issues);
     internal sealed record ExportOutcome(int Code, List<SessionIssue> Issues);
     internal sealed record SaveOutcome(int Code, Snapshot? Snapshot, List<SessionIssue> Issues);
@@ -1086,14 +1047,6 @@ internal static unsafe class ProjectBackend
         {
             return false;
         }
-    }
-
-    internal static ValidateOutcome Validate(string path, Bridge bridge)
-    {
-        int rc = Native.ValidatePath(path, bridge.Pointer, 0, out nint report);
-        bridge.KeepAlive();
-        List<SessionIssue> issues = TakeReport(report);
-        return new ValidateOutcome(DiagnoseIo(rc, path), issues);
     }
 
     internal static EditorOutcome OpenEditor(string path, Bridge bridge)
