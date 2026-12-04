@@ -335,7 +335,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             max_length_mm = spool->spool.available_length_mm;
         const std::int64_t max_length_um = mm_to_um(max_length_mm);
 
-        // The canvas at the level used (research D2, D9) and the mask of the region.
+        // The canvas at the level used (research D2, D9) and its mask: the frame, within the nail outline.
         const std::int64_t width_um = mm_to_um(frame->frame.width_mm);
         const std::int64_t height_um = mm_to_um(frame->frame.height_mm);
         std::uint32_t level = 0;
@@ -365,9 +365,16 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         canvas.pixel_um = size.pixel_um;
         canvas.origin_x = origin_x;
         canvas.origin_y = origin_y;
+        std::vector<Point> centres;
+        centres.reserve(nails_table.size());
+        for (std::size_t i = 0; i < nails_table.size(); ++i) {
+            const Point centre = {mm_to_um(nails_table.x[i]), mm_to_um(nails_table.y[i])};
+            centres.push_back(centre);
+        }
+        const std::vector<bool> outline = outline_mask(centres, e_um, grid);
         canvas.mask.resize(inside.size());
         for (std::size_t p = 0; p < inside.size(); ++p)
-            canvas.mask[p] = inside[p] ? 1 : 0;
+            canvas.mask[p] = (inside[p] && outline[p]) ? 1 : 0;
         const PictureWindow window = frame_window(tw, th, width_um, height_um);
         canvas.residual = layers_of_target(target, tw, th, window, adjustments, size.nx, size.ny, opacity);
 
