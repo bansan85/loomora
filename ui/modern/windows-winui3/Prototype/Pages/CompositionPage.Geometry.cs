@@ -49,7 +49,6 @@ public sealed partial class CompositionPage
         Enable(ZoomSlider, picture, ChooseImageFirst);
         Enable(ImageXBox, picture, ChooseImageFirst);
         Enable(ImageYBox, picture, ChooseImageFirst);
-        Enable(CentringBox, picture, ChooseImageFirst);
         Enable(BrightnessSlider, picture, ChooseImageFirst);
         Enable(ContrastSlider, picture, ChooseImageFirst);
         Enable(GammaSlider, picture, ChooseImageFirst);
@@ -76,7 +75,6 @@ public sealed partial class CompositionPage
             ZoomSlider.Value = SizeScale.ToSlider(geometry.ZoomPercent);
             MirrorHorizontalButton.IsChecked = geometry.FlipHorizontal;
             MirrorVerticalButton.IsChecked = geometry.FlipVertical;
-            SelectTag(CentringBox, geometry.Centring);
             (double offsetX, double offsetY) = Stage.PictureOffsetMm;
             ImageXBox.Value = offsetX;
             ImageYBox.Value = offsetY;
@@ -136,31 +134,8 @@ public sealed partial class CompositionPage
         ApplyState();
     }
 
-    private void CentringBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || ChosenTag(CentringBox) is not string centring)
-            return;
-        ChangeGeometry(geometry => geometry with { Centring = centring });
-    }
-
     // A rotation in [0, 360).
     private static double Wrap(double degrees) => ((degrees % 360) + 360) % 360;
-
-    // The tag of the chosen item of a combo box (the closed-list token of the composition), or null when none is chosen.
-    private static string? ChosenTag(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string;
-
-    // Selects the item whose tag is `tag`, without an event.
-    private static void SelectTag(ComboBox box, string tag)
-    {
-        foreach (object item in box.Items)
-        {
-            if (item is ComboBoxItem entry && (entry.Tag as string) == tag)
-            {
-                box.SelectedItem = entry;
-                return;
-            }
-        }
-    }
 
     // ---- the adjustments (T038, FR-014) ----
 
@@ -255,7 +230,8 @@ public sealed partial class CompositionPage
     }
 
     // The stage's geometry as the composition stores it: the crop and the pan as fractions of the picture after the rotation.
-    // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail); the other members as they are.
+    // The crop may extend beyond the picture (its uncovered part is transparent and gives no nail); the other members as they are,
+    // the centring too: the page does not set it, so a new picture keeps the default and a reopened composition its own.
     internal static Loomora.WinUI.Session.CompositionGeometry ToStored(CompositionGeometry stage, (int Width, int Height) canvas,
                                                                        (double Width, double Height) box)
     {

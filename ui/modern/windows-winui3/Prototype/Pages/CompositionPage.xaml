@@ -101,14 +101,6 @@
                     <local:SizeSlider x:Name="ZoomSlider" Header="Size" IsEnabled="False" ValueChanged="ZoomSlider_ValueChanged"
                             AutomationProperties.Name="Size"
                             AutomationProperties.AutomationId="composition.zoom-slider" />
-                    <ComboBox x:Name="CentringBox" Header="Centring" HorizontalAlignment="Stretch" IsEnabled="False"
-                              SelectionChanged="CentringBox_SelectionChanged"
-                              AutomationProperties.Name="Centring"
-                              AutomationProperties.AutomationId="composition.centring-combo">
-                        <ComboBoxItem Content="Centre on the subject" Tag="subject" />
-                        <ComboBoxItem Content="Centre on the frame" Tag="frame" />
-                        <ComboBoxItem Content="Manual" Tag="manual" />
-                    </ComboBox>
                 </StackPanel>
 
                 <StackPanel Spacing="8">
