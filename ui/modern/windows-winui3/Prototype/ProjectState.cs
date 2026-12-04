@@ -29,7 +29,7 @@ internal static class ProjectState
 
     // The title of the open project; "Untitled project" while there is none or its title is empty.
     public static string Title =>
-        Session.HasProject && Session.Title.Length > 0 ? Session.Title : ProjectCommands.NewProjectTitle;
+        Session.HasProject && Session.Title.Length > 0 ? Session.Title : ProjectCommands.UntitledTitle;
 
     // Unsaved changes: those of the real session, or those of the prototype pages that are not on it yet.
     public static bool IsDirty => Session.IsDirty || _prototypeDirty;

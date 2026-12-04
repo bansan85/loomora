@@ -17,7 +17,11 @@ namespace Loomora.WinUI.Session;
 
 internal static class ProjectCommands
 {
-    internal const string NewProjectTitle = "Untitled project";
+    // The name of a new project: the text of the Project title box until the person types another one.
+    internal const string NewProjectTitle = "Project title";
+
+    // The name of a project with no title, and of the window while no project is open.
+    internal const string UntitledTitle = "Untitled project";
 
     // One command at a time: a second request (a repeated shortcut, a click while a picker is open)
     // is ignored, like the second request of the unsaved prompt.
