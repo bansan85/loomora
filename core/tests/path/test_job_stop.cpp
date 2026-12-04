@@ -69,7 +69,7 @@ std::string request_json(const fx::Ids &ids, uint32_t spool, uint32_t lines, uin
            ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(spool) + "]," +
            "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"auto\"," +
            "\"line_count\":" + fx::uint_text(lines) + ",\"max_length_m\":" + fx::uint_text(max_length_m) +
-           ",\"error_threshold_pct\":0,\"transparency\":0.6,\"string_diameter_mm\":0.2,\"contrast\":0," +
+           ",\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,\"contrast\":0," +
            "\"resolution\":\"standard\",\"start_nail\":null}";
 }
 

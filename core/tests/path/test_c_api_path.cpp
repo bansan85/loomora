@@ -31,7 +31,7 @@ const char kName[] = "Reference path";      // result_name of the reference comp
 // The keys of the settings object (research D14), in the order of the research.
 const char *const kSettingsKeys[] = {
     "algorithm",     "algorithm_version", "mode",           "engine",           "resolution",     "resolution_used",
-    "pixels_per_string", "transparency",  "contrast",       "string_diameter_mm", "line_limit",   "max_length_m",
+    "pixels_per_string", "opacity",       "contrast",       "string_diameter_mm", "line_limit",   "max_length_m",
     "error_threshold_pct", "min_step_mm", "start_nail",     "start_rotation",   "seed",           "stop_reason",
     "lines",         "length_mm",         "initial_error",  "final_error",      "clipper2_commit", "backend_version"};
 
@@ -73,7 +73,7 @@ std::string request_json(const path_reference::Ids &ids, unsigned line_count) {
            ",\"image\":" + path_reference::uint_text(ids.image) + ",\"spools\":[" +
            path_reference::uint_text(ids.spool) + "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" +
            path_reference::uint_text(line_count) +
-           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"transparency\":0.6,\"string_diameter_mm\":0.2,"
+           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,"
            "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\","
            "\"start_nail\":null}";
 }
@@ -426,7 +426,7 @@ TEST_CASE("settings: every key of research D14, seed null, a NUL-terminated size
     CHECK(std::string(doc["mode"].GetString()) == "photo");
     CHECK(std::string(doc["engine"].GetString()) == "cpu"); // engine auto runs on the CPU (D15), recorded as cpu (D14)
     CHECK(std::string(doc["resolution"].GetString()) == "standard");
-    CHECK(std::fabs(doc["transparency"].GetDouble() - 0.6) < 1e-9);
+    CHECK(std::fabs(doc["opacity"].GetDouble() - 0.6) < 1e-9);
     CHECK(std::fabs(doc["string_diameter_mm"].GetDouble() - 0.2) < 1e-9);
     CHECK(doc["contrast"].GetDouble() == 0.0);
     CHECK(doc["line_limit"].GetInt() == 10);
@@ -618,7 +618,7 @@ std::string composition_request(const path_reference::Ids &ids, const std::strin
     return "{" + members + "\"composition\":" + path_reference::uint_text(composition) + ",\"spools\":[" +
            path_reference::uint_text(ids.spool) + "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" +
            path_reference::uint_text(line_count) +
-           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"transparency\":0.6,\"string_diameter_mm\":0.2,"
+           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,"
            "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\","
            "\"start_nail\":null}";
 }
@@ -973,27 +973,80 @@ TEST_CASE("path job: the string diameter is the spool's, whatever the request sa
     loomora_project_close(project);
 }
 
-TEST_CASE("path job: without a request transparency, the spool's opacity is used", "[path]") {
-    // The reference spool has opacity 0.6. A request that omits transparency takes it (research D15); the request's
-    // own value wins when it is present (the settings test above).
+TEST_CASE("path job: the settings give the spool's opacity as opacity, and no transparency", "[path]") {
+    // The reference spool has opacity 0.6, and the request has no transparency member: the opacity of the job is the
+    // spool's, and the settings object has no transparency member.
     fstest::ScratchDir dir("path-api-opacity");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
     REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
-    std::string request = request_json(ids, 10);
-    const std::string from = "\"transparency\":0.6,";
-    request.replace(request.find(from), from.size(), "");
-    const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
     loomora_path_job *job = nullptr;
-    REQUIRE(loomora_path_job_create(project, request.c_str(), &target[0], kTargetSide, kTargetSide, kAvailableBytes,
-                                    &job) == 0);
+    REQUIRE(create_job(project, ids, 10, &job) == 0);
     run_to_end(job);
 
     rapidjson::Document doc;
     doc.Parse(settings_text(job).c_str());
     REQUIRE_FALSE(doc.HasParseError());
-    CHECK(std::fabs(doc["transparency"].GetDouble() - 0.6) < 1e-9);
+    CHECK(std::fabs(doc["opacity"].GetDouble() - 0.6) < 1e-9);
+    CHECK_FALSE(doc.HasMember("transparency"));
 
     loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("path job: a compute.json that still holds a transparency does not change the opacity", "[path]") {
+    // A file written before the rule keeps compute_path.transparency 0.2. The member is never read: the job takes the
+    // opacity of its spool, 0.6.
+    fstest::ScratchDir dir("path-api-old-compute");
+    loomora_editor *editor = nullptr;
+    path_reference::Ids ids;
+    REQUIRE(path_reference::build_reference_project(&editor, path_reference::kSmallNailCount, &ids) == 0);
+    std::string compute = path_reference::compute_json(ids);
+    const std::string line_count = "\"line_count\":3000,";
+    REQUIRE(compute.find(line_count) != std::string::npos);
+    compute.insert(compute.find(line_count) + line_count.size(), "\"transparency\":0.2,");
+    REQUIRE(path_reference::set_compute_text(editor, compute) == 0);
+    const std::string file = dir.file("reference.loomora");
+    const int32_t saved = path_reference::save_project(editor, file.c_str());
+    loomora_editor_close(editor);
+    REQUIRE(saved == 0);
+    loomora_project *project = nullptr;
+    loomora_report *report = nullptr;
+    const int32_t rc = loomora_project_open_path(file.c_str(), nullptr, nullptr, &project, &report);
+    loomora_report_free(report);
+    REQUIRE(rc == 0);
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    run_to_end(job);
+
+    rapidjson::Document doc;
+    doc.Parse(settings_text(job).c_str());
+    REQUIRE_FALSE(doc.HasParseError());
+    CHECK(std::fabs(doc["opacity"].GetDouble() - 0.6) < 1e-9);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("path job: a transparency member of the request is not read", "[path]") {
+    // A request with transparency 0.2 gives the same settings as the request without it: the opacity is the spool's.
+    fstest::ScratchDir dir("path-api-request-transparency");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    std::string with_member = request_json(ids, 10);
+    const std::string from = "\"max_length_m\":300,";
+    REQUIRE(with_member.find(from) != std::string::npos);
+    with_member.insert(with_member.find(from) + from.size(), "\"transparency\":0.2,");
+    loomora_path_job *plain = nullptr;
+    loomora_path_job *given = nullptr;
+    REQUIRE(create_job(project, ids, 10, &plain) == 0);
+    REQUIRE(create_job_of(project, with_member, &given) == 0);
+    run_to_end(plain);
+    run_to_end(given);
+    CHECK(settings_text(given) == settings_text(plain));
+
+    loomora_path_job_free(given);
+    loomora_path_job_free(plain);
     loomora_project_close(project);
 }

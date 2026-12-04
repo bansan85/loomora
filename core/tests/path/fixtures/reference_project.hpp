@@ -220,7 +220,7 @@ inline std::string compute_json(const Ids &ids, bool with_composition = false) {
            "\"blur\":0,\"threshold\":128,\"grayscale\":false,\"invert\":false,\"invert_mode\":\"auto\","
            "\"type\":\"photograph\",\"mode\":\"color\"}}},"
            "\"compute_path\":{\"mode\":\"photo\",\"fill_pattern\":\"none\",\"line_count\":3000,"
-           "\"transparency\":0.6,\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\","
+           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\","
            "\"engine\":\"auto\",\"strategy\":\"sequential\",\"algorithm\":\"greedy\",\"max_length_m\":300,"
            "\"error_threshold_pct\":1,\"start_nail\":null,\"seed\":42,\"compare_strategies\":false," + composition +
            "\"frame\":" + uint_text(ids.frame) + ",\"layout\":" + layout + ",\"image\":" + image +
@@ -287,10 +287,10 @@ inline int32_t add_items(loomora_editor *e, std::uint32_t nail_count, Ids *ids) 
     return loomora_editor_add_spool(e, spool_json().c_str(), &ids->spool);
 }
 
-// Validates compute.json against the items of `e` (loomora_jobs_validate: the text is refused or normalised and
-// the dangling identifiers pruned) and stores the normalised text (loomora_editor_set_compute, ADR 0029).
-inline int32_t set_compute(loomora_editor *e, const Ids &ids, bool with_composition = false) {
-    const std::string json = compute_json(ids, with_composition);
+// Validates the compute.json text `json` against the items of `e` (loomora_jobs_validate: the text is refused or
+// normalised and the dangling identifiers pruned) and stores the normalised text
+// (loomora_editor_set_compute, ADR 0029).
+inline int32_t set_compute_text(loomora_editor *e, const std::string &json) {
     loomora_report *report = nullptr;
     // First call: the length of the normalised text (nothing is written: cap 0).
     int64_t n = loomora_jobs_validate(json.c_str(), e, nullptr, 0, &report);
@@ -305,6 +305,11 @@ inline int32_t set_compute(loomora_editor *e, const Ids &ids, bool with_composit
     if (n < 0)
         return static_cast<int32_t>(n);
     return loomora_editor_set_compute(e, &normalised[0], normalised.size());
+}
+
+// set_compute_text of compute_json(ids, with_composition).
+inline int32_t set_compute(loomora_editor *e, const Ids &ids, bool with_composition = false) {
+    return set_compute_text(e, compute_json(ids, with_composition));
 }
 
 // Builds the reference project with `nail_count` nails (kReferenceNailCount or kSmallNailCount, any count of at

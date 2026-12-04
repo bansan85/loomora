@@ -58,7 +58,7 @@ std::string request_text(std::uint32_t frame, std::uint32_t layout, std::uint32_
     return "{\"frame\":" + uint_text(frame) + ",\"layout\":" + uint_text(layout) + ",\"image\":" + uint_text(image) +
            ",\"spools\":" + spools +
            ",\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":3000,\"max_length_m\":300,"
-           "\"error_threshold_pct\":1,\"transparency\":0.6,\"string_diameter_mm\":0.2,\"contrast\":0,"
+           "\"error_threshold_pct\":1,\"string_diameter_mm\":0.2,\"contrast\":0,"
            "\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\",\"start_nail\":" +
            start_nail + "}";
 }

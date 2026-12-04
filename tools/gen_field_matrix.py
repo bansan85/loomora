@@ -250,7 +250,7 @@ JOBS_SCHEMA = {
         "compute_path": {
             "type": "object",
             "required": ["mode", "algorithm", "fill_pattern", "max_length_m", "error_threshold_pct", "start_nail",
-                         "line_count", "transparency", "resolution", "engine",
+                         "line_count", "resolution", "engine",
                          "strategy", "seed", "compare_strategies"],
             "properties": {
                 "mode": {"enum": ["photo", "vector"]},
@@ -275,7 +275,6 @@ JOBS_SCHEMA = {
                 "error_threshold_pct": {"type": "number", "minimum": 0, "maximum": 100},
                 "start_nail": {"type": ["integer", "null"], "minimum": 0, "maximum": U32},
                 "line_count": {"type": "integer", "minimum": 1, "maximum": 100000},
-                "transparency": {"type": "number", "minimum": 0.001, "maximum": 1},
                 "string_diameter_mm": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
                 "contrast": {"type": "number", "minimum": -100, "maximum": 100},
                 "resolution": {"enum": ["standard", "high_quality", "low_memory"]},
@@ -1208,12 +1207,12 @@ def _od(*pairs):
 
 # The compute_path members in the order of the document (ADR 0025, 0026 and 0028).
 PATH_ORDER = ("mode", "algorithm", "fill_pattern", "hatching", "polygonal_patterns", "least_squares", "metaheuristic",
-              "max_length_m", "error_threshold_pct", "start_nail", "line_count", "transparency", "string_diameter_mm",
+              "max_length_m", "error_threshold_pct", "start_nail", "line_count", "string_diameter_mm",
               "contrast", "resolution", "engine", "strategy", "seed", "compare_strategies", "frame", "layout", "image",
               "spools", "result_name")
 # The members that the cases share with the typical one.
 PATH_TYPICAL = dict(mode="photo", max_length_m=500, error_threshold_pct=5, start_nail=None, line_count=3000,
-                    transparency=0.5, string_diameter_mm=0.3, contrast=10, engine="auto", strategy="sequential",
+                    string_diameter_mm=0.3, contrast=10, engine="auto", strategy="sequential",
                     seed=42, compare_strategies=False)
 # The free-text members of the text cases take the texts of the text cases, the same as the manifest's.
 JOBS_TEXT = OrderedDict([("text-combining", TEXTS["text-combining"]), ("text-emoji", TEXTS["text-emoji"]),
@@ -1322,7 +1321,7 @@ def jobs_doc(case):
         nails = _nails("mesh", u"x", ("mesh", _od(("method", "adaptive_grid"), ("grid_spacing_mm", 1))),
                        frame=0, layout=0, image=0, count=5, seed="0000000000000000")
         path = _path(**dict(PATH_TYPICAL, algorithm="greedy", fill_pattern="none", max_length_m=EPS,
-                            error_threshold_pct=0, start_nail=0, line_count=1, transparency=EPS,
+                            error_threshold_pct=0, start_nail=0, line_count=1,
                             string_diameter_mm=EPS, contrast=-100, resolution="standard", engine="cpu",
                             strategy="interleaved", seed=0, compare_strategies=True, frame=0, layout=0, image=0,
                             spools=[], result_name=u"x"))
@@ -1337,7 +1336,7 @@ def jobs_doc(case):
                        frame=U32, layout=U32, image=U32, count=100000, seed="ffffffffffffffff")
         path = _path(**dict(PATH_TYPICAL, mode="vector", algorithm="metaheuristic", fill_pattern="eulerian_path",
                             metaheuristic=_metaheuristic("simulated_annealing", 1000000), max_length_m=100000,
-                            error_threshold_pct=100, start_nail=U32, line_count=100000, transparency=1,
+                            error_threshold_pct=100, start_nail=U32, line_count=100000,
                             string_diameter_mm=100, contrast=100, resolution="low_memory", engine="gpu",
                             strategy="sequential", seed=2147483647, compare_strategies=True, frame=U32,
                             layout=U32, image=U32, spools=[0, 1, U32], result_name=longest(256)))

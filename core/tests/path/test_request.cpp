@@ -61,7 +61,7 @@ void accepted(const std::string &json) {
 TEST_CASE("path request: the members that are absent take their defaults", "[path]") {
     // data-model.md, request table, Default column: line_count 3000, max_length_m 300, error_threshold_pct 1,
     // contrast 0, resolution standard, engine auto, strategy sequential; start_nail null (the first nail of the
-    // layout); transparency and string_diameter_mm take the values of the spool (the flags say so).
+    // layout); string_diameter_mm takes the value of the spool (the flag says so).
     lp::Request r = {};
     std::string message;
     REQUIRE(parse(request_spools("[4]"), r, message) == 0);
@@ -73,7 +73,6 @@ TEST_CASE("path request: the members that are absent take their defaults", "[pat
     REQUIRE(r.line_count == 3000);
     REQUIRE(r.max_length_m == 300.0);
     REQUIRE(r.error_threshold_pct == 1.0);
-    REQUIRE(r.has_transparency == false);
     REQUIRE(r.has_string_diameter == false);
     REQUIRE(r.contrast == 0.0);
     REQUIRE(r.resolution == lp::kStandard);
@@ -83,7 +82,7 @@ TEST_CASE("path request: the members that are absent take their defaults", "[pat
 
 TEST_CASE("path request: the members of the table are read with their names", "[path]") {
     const std::string json = request("\"line_count\":500,\"max_length_m\":12.5,\"error_threshold_pct\":0,"
-                                     "\"start_nail\":7,\"transparency\":0.25,\"string_diameter_mm\":0.2,"
+                                     "\"start_nail\":7,\"string_diameter_mm\":0.2,"
                                      "\"contrast\":-30,\"resolution\":\"high_quality\",\"engine\":\"cpu\","
                                      "\"strategy\":\"sequential\",\"mode\":\"photo\",\"algorithm\":\"greedy\"");
     lp::Request r = {};
@@ -94,8 +93,6 @@ TEST_CASE("path request: the members of the table are read with their names", "[
     REQUIRE(r.error_threshold_pct == 0.0);
     REQUIRE(r.has_start_nail == true);
     REQUIRE(r.start_nail == 7);
-    REQUIRE(r.has_transparency == true);
-    REQUIRE(r.transparency == 0.25);
     REQUIRE(r.has_string_diameter == true);
     REQUIRE(r.string_diameter_mm == 0.2);
     REQUIRE(r.contrast == -30.0);
@@ -183,16 +180,15 @@ TEST_CASE("path request: error_threshold_pct is from 0 to 100", "[path]") {
     accepted(request("\"error_threshold_pct\":100"));
 }
 
-TEST_CASE("path request: transparency is from 0.001 to 1", "[path]") {
-    // ADR 0039: the transparency of a string layer is from 0.001 to 1 (the layer model needs the lower bound). The
-    // default, the spool opacity, is not range-checked. The refusal states the range.
-    refused(request("\"transparency\":0"), "transparency");
-    refused(request("\"transparency\":0.0005"), "transparency");
-    refused(request("\"transparency\":1.5"), "transparency");
-    CHECK(refused(request("\"transparency\":0.0005"), "transparency").find("from 0.001 to 1") != std::string::npos);
-    accepted(request("\"transparency\":0.001"));
-    accepted(request("\"transparency\":1"));
-    accepted(request("\"transparency\":0.25"));
+TEST_CASE("path request: a transparency member is not read and does not refuse", "[path]") {
+    // The opacity of a job is the spool's, so the request has no transparency member. Like the other members outside
+    // the table, it is not read: no value of it is refused, and the other members keep their values.
+    lp::Request r = {};
+    std::string message;
+    REQUIRE(parse(request("\"transparency\":0,\"line_count\":500"), r, message) == 0);
+    REQUIRE(r.line_count == 500);
+    accepted(request("\"transparency\":1.5"));
+    accepted(request("\"transparency\":\"opaque\""));
 }
 
 TEST_CASE("path request: string_diameter_mm is above 0 and at most 100", "[path]") {

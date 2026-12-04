@@ -203,14 +203,8 @@ void read_request(const char *text, std::size_t len, Request &r) {
     r.error_threshold_pct = v != nullptr ? real_in(*v, "error_threshold_pct", 0.0, false, 100.0, "from 0 to 100")
                                          : 1.0;
 
-    // transparency: absent means the opacity of the spool, else from 0.001 to 1 (ADR 0039). string_diameter_mm is
-    // range-checked when present, and not used: the string is the diameter_mm of the spool (research D15).
-    v = root.find("transparency");
-    r.has_transparency = v != nullptr;
-    r.transparency = r.has_transparency
-                         ? real_in(*v, "transparency", 0.001, false, 1.0, "from 0.001 to 1")
-                         : 0.0;
-
+    // string_diameter_mm is range-checked when present, and not used: the string is the diameter_mm of the spool
+    // (research D15). The opacity is the spool's: a transparency member is not read, as any member outside the table.
     v = root.find("string_diameter_mm");
     r.has_string_diameter = v != nullptr;
     r.string_diameter_mm = r.has_string_diameter

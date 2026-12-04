@@ -23,7 +23,7 @@ struct Spool {
     std::uint32_t id = 0;
     std::string name;                 // up to 256 bytes
     std::string color = "#000000";    // #rrggbb
-    double opacity = 1;               // from 0.001 to 1 (Compute default transparency)
+    double opacity = 1;               // from 0.001 to 1 (the opacity of the Compute path)
     double diameter_mm = 0;           // > 0
     bool has_available_length = false;
     double available_length_mm = 0;   // > 0, meaningful when has_available_length

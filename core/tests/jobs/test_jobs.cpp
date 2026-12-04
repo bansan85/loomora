@@ -399,7 +399,7 @@ struct Doc {
                ",\"image\":" + image() + ",\"placement\":\"edge\"" + kEdge + kCountSeed + kComputedName +
                "},\"compute_path\":{\"mode\":\"photo\","
                "\"algorithm\":\"greedy\",\"fill_pattern\":\"none\",\"max_length_m\":500,"
-               "\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,\"transparency\":0.2,"
+               "\"error_threshold_pct\":5,\"start_nail\":null,\"line_count\":3000,"
                "\"string_diameter_mm\":0.5,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
                "\"strategy\":\"sequential\",\"frame\":" + frame() + ",\"layout\":" + layout() + ",\"image\":" +
                image() + ",\"spools\":[" + spool(0) + "," + spool(1) + "],\"result_name\":\"Run 1\"" + kSeedCompare +
@@ -487,13 +487,12 @@ TEST_CASE("jobs_validate: version, structure and required members", "[jobs]") {
                                    "\"error_threshold_pct\":5,",
                                    "\"start_nail\":null,",
                                    "\"line_count\":3000,",
-                                   "\"transparency\":0.2,",
                                    "\"resolution\":\"standard\",",
                                    "\"engine\":\"auto\","};
     const char *const names[] = {"mode",       "algorithm",          "fill_pattern", "max_length_m",
-                                 "error_threshold_pct", "start_nail", "line_count",   "transparency",
-                                 "resolution",   "engine"};
-    for (int i = 0; i < 10; ++i)
+                                 "error_threshold_pct", "start_nail", "line_count",   "resolution",
+                                 "engine"};
+    for (std::size_t i = 0; i < sizeof members / sizeof members[0]; ++i)
         d.refuse(d.with(members[i], ""), std::string("compute_path.") + names[i]);
     d.refuse(d.with(",\"strategy\":\"sequential\"", ""), "compute_path.strategy");
 }
@@ -518,16 +517,36 @@ TEST_CASE("jobs_validate: compute_path contrast is optional, and checked when pr
     d.refuse(d.with("\"contrast\":0", "\"contrast\":100.5"), "compute_path.contrast");
 }
 
-TEST_CASE("jobs_validate: compute_path transparency is from 0.001 to 1", "[jobs]") {
-    // The layer model needs a transparency of at least 0.001 (ADR 0039): the range is closed at both ends, and the
-    // refusal states it.
+TEST_CASE("jobs_validate: a compute_path without transparency is accepted", "[jobs]") {
+    // The opacity of a job is the spool's: compute_path has no transparency member.
     Doc d;
-    d.accept(d.with("\"transparency\":0.2", "\"transparency\":0.001"));
-    d.accept(d.with("\"transparency\":0.2", "\"transparency\":1"));
-    d.refuse(d.with("\"transparency\":0.2", "\"transparency\":0.0005"), "compute_path.transparency");
-    d.refuse(d.with("\"transparency\":0.2", "\"transparency\":1.5"), "compute_path.transparency");
-    const Validated v = validate(d.e, d.with("\"transparency\":0.2", "\"transparency\":0.0005"));
-    CHECK(v.mentions("from 0.001 to 1"));
+    CHECK(d.valid().find("\"transparency\"") == std::string::npos);
+    const Validated v = validate(d.e, d.valid());
+    REQUIRE(v.status >= 0);
+    CHECK(v.errors == 0);
+    CHECK(v.warnings == 0);
+    CHECK(v.json == d.valid());
+}
+
+TEST_CASE("jobs_validate: a compute_path transparency is kept as an unknown member, never read", "[jobs]") {
+    // A file written before the rule still holds the member: it is kept as it is, and none of its values is refused.
+    Doc d;
+    const char *const values[] = {"0.2", "0.0005", "1.5", "\"none\""};
+    for (std::size_t i = 0; i < sizeof values / sizeof values[0]; ++i) {
+        INFO("transparency " << values[i]);
+        const std::string text = d.with("\"line_count\":3000,",
+                                        std::string("\"line_count\":3000,\"transparency\":") + values[i] + ",");
+        const Validated v = validate(d.e, text);
+        REQUIRE(v.status >= 0);
+        CHECK(v.errors == 0);
+        CHECK(v.warnings == 0);
+        CHECK(v.json == text);
+    }
+    // It survives the whole path: validate, store, save and reopen.
+    const std::string text = d.with("\"line_count\":3000,", "\"line_count\":3000,\"transparency\":0.2,");
+    REQUIRE(set_compute(d.e, validate(d.e, text).json.c_str()) == 0);
+    const Opened s(save_memory(d.e));
+    CHECK(s.text(kCompute) == text);
 }
 
 TEST_CASE("jobs_validate: network.mode accepts only local", "[jobs]") {
@@ -620,7 +639,6 @@ TEST_CASE("jobs_validate: a number out of its range is refused and never repaire
         {"\"gamma\":", "1.5", "adjustments.gamma", {"0.1", "3", "1"}, {"0.09", "0", "3.01", "10"}},
         {"\"blur\":", "2", "adjustments.blur", {"0", "10", "0.5"}, {"-0.1", "10.5", "11", "100"}},
         {"\"threshold\":", "128", "adjustments.threshold", {"0", "255", "1"}, {"-1", "256", "12.5", "300"}},
-        {"\"transparency\":", "0.2", "compute_path.transparency", {"0.001", "1", "0.5"}, {"0", "-0.1", "1.01", "2"}},
         {"\"string_diameter_mm\":", "0.5", "compute_path.string_diameter_mm", {"0.01", "100", "1"},
          {"0", "-1", "100.1", "500"}},
         {"\"contrast\":", "0", "compute_path.contrast", {"-100", "100", "30.5"}, {"-101", "100.1", "1000", "-100.1"}},
@@ -663,7 +681,8 @@ TEST_CASE("jobs_validate: a number that is not finite is refused", "[jobs]") {
     d.refuse(d.with("\"gamma\":1.5", "\"gamma\":NaN"), "");
     d.refuse(d.with("\"gamma\":1.5", "\"gamma\":Infinity"), "");
     d.refuse(d.with("\"min_distance_mm\":5", "\"min_distance_mm\":-Infinity"), "");
-    d.refuse(d.with("\"transparency\":0.2", "\"transparency\":1e400"), "");
+    // The reader refuses a number out of range wherever it is, even in a member that is not read.
+    d.refuse(d.with("\"line_count\":3000,", "\"line_count\":3000,\"transparency\":1e400,"), "");
 }
 
 TEST_CASE("jobs_validate: edge, density and mesh follow the placement", "[jobs]") {
