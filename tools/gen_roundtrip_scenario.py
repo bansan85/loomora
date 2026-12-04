@@ -130,14 +130,10 @@ def scrambled(kind, item):
     return "%s scrambled %s" % (kind, item["case"])
 
 
-def select_by_name(listing):
-    """The way a list row opens its editor: set on the list selects the row whose name is the value."""
-    return lambda item, name: [{"set": listing, "value": name}]
-
-
 def open_from_row_menu(prefix, noun):
-    """The way a row of the Nail layouts or Spools list opens its editor: its "..." button (the identifier of the item is in
-    the id of the button, so the name does not matter) and the Edit item of its menu. `noun` is "layout" or "spool"."""
+    """The way a row of the Nail layouts, Spools or Supports list opens its editor: its "..." button (the identifier of the
+    item is in the id of the button, so the name does not matter) and the Edit item of its menu. `noun` is "layout",
+    "spool" or "support"."""
     return lambda item, name: [{"invoke": "%s.%s%d-actions-button" % (prefix, noun, file_id(item["id"]))},
                                {"invoke": "%s.edit-menu-item" % prefix}]
 
@@ -169,11 +165,12 @@ def part_supports(values):
 
     def restore(item):
         return [(c["id"], c["value"]) for c in item["controls"]] if item["shape_typed"] else []
-    steps += edit_items("Support", select_by_name(f["list"]), f["name-box"], "supports.save-support-button", f["items"], scramble,
+    steps += edit_items("Support", open_from_row_menu("supports", "support"), f["name-box"], "supports.save-support-button", f["items"], scramble,
                         restore)
     steps += save_and_restart() + open_matrix() + [{"go": "shell.nav-supports"}]
     for item in f["items"]:
-        steps += [{"set": f["list"], "value": item["name"]}, {"expect": f["name-box"], "value": item["name"]}]
+        steps += open_from_row_menu("supports", "support")(item, item["name"])
+        steps += [{"expect": f["name-box"], "value": item["name"]}]
         steps += [{"expect": c["id"], "value": c["value"]} for c in item["controls"]]
         steps += [{"invoke": "supports.back-to-the-supports-button"}]
     steps += [{"expect_file": MATRIX, "check": "matrix:frames", "case": "matrix"}]
