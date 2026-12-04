@@ -327,9 +327,9 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         // step of the job lies on this spool, so the nail spacing, the admissibility and the canvas use it.
         const double diameter_mm = spool->spool.diameter_mm;
         const std::int64_t e_um = mm_to_um(diameter_mm);
-        // The transparency of one layer: the same value for the layer counts of the target and for the greedy's
+        // The opacity of one layer, the spool's: the same value for the layer counts of the target and for the greedy's
         // transmittance error (clamped to [0.001, 0.999] by the layer model, canvas.hpp).
-        const double transparency = rq.has_transparency ? rq.transparency : spool->spool.opacity;
+        const double opacity = spool->spool.opacity;
         double max_length_mm = rq.max_length_m * 1000.0;
         if (spool->spool.has_available_length && spool->spool.available_length_mm < max_length_mm)
             max_length_mm = spool->spool.available_length_mm;
@@ -369,7 +369,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         for (std::size_t p = 0; p < inside.size(); ++p)
             canvas.mask[p] = inside[p] ? 1 : 0;
         const PictureWindow window = frame_window(tw, th, width_um, height_um);
-        canvas.residual = layers_of_target(target, tw, th, window, adjustments, size.nx, size.ny, transparency);
+        canvas.residual = layers_of_target(target, tw, th, window, adjustments, size.nx, size.ny, opacity);
 
         // The nails in micrometres: the admissibility input (research D6) and the run input (research D7).
         std::vector<NailGeometry> nails;
@@ -392,7 +392,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
 
         s.input.nails = nails;
         s.input.string_diameter = e_um;
-        s.input.transparency = transparency;
+        s.input.transparency = opacity;
         s.input.admissibility = s.table.get();
         s.input.start_nail = start;
         s.input.max_length = max_length_um;
