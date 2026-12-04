@@ -1,4 +1,4 @@
-// The progress dialog of the running session operation (Open, Validate, Save, the first-edit read): one
+// The progress dialog of the running session operation (Open, Save, the first-edit read): one
 // for the whole application, so that Ctrl+S on any page shows it as well as the buttons of the Project
 // page. It appears only when the operation lasts (a small file opens or saves at once, with no flicker),
 // shows the percentage when the backend gives a total, and its Cancel stops the operation: the project and

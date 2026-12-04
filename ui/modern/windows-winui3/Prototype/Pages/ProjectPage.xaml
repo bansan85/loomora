@@ -91,11 +91,6 @@
                             AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
                             ToolTipService.ToolTip="Open project (Ctrl+O)"
                             AutomationProperties.AutomationId="project.open-project-button" />
-                    <Button x:Name="ValidateButton" Content="Validate a file…" Tag="window" Click="ValidateFile_Click"
-                            AutomationProperties.Name="Validate a file"
-                            AutomationProperties.HelpText="Checks a project file and shows its report without opening it."
-                            ToolTipService.ToolTip="Validate a file"
-                            AutomationProperties.AutomationId="project.validate-file-button" />
                 </StackPanel>
 
                 <StackPanel x:Name="RecentSection" Spacing="8">
@@ -123,7 +118,7 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Report of the last Open or Validate a file: hidden until one has run. Errors, warnings and notes come from the backend report. -->
+            <!-- Report of the last Open: hidden until one has run. Errors, warnings and notes come from the backend report. -->
             <Border x:Name="ReportPanel" Visibility="Collapsed" Padding="16" CornerRadius="4"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
@@ -161,8 +156,9 @@
                 </StackPanel>
             </Border>
 
-            <!-- Current project: Save writes back to its file; Save as… chooses another file for the project; Export… writes a copy with the options below. -->
-            <StackPanel Spacing="12">
+            <!-- Current project, with its Results and Export options: shown only once a project is opened or created (RefreshProjectState).
+                 Save writes back to its file; Save as… chooses another file for the project; Export… writes a copy with the options below. -->
+            <StackPanel x:Name="CurrentSection" Spacing="12" Visibility="Collapsed">
                 <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
                 <TextBox x:Name="TitleBox" Header="Project title" AutomationProperties.Name="Project title"

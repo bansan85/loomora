@@ -61,7 +61,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 | InfoBar `UnsavedBar` | `project.unsaved-changes-notice` | Group | Unsaved changes notice |
 | Button "New project" | `project.new-project-button` | Button | New project |
 | Button "Open project" | `project.open-project-button` | Button | Open project |
-| Button `ValidateButton` | `project.validate-file-button` | Button | Validate a file |
 | InfoBar `ReadOnlyBar` | `project.read-only-notice` | Group | Read-only notice |
 | TextBlock `ReportSource` | `project.report-source-text` | Text | text shown (what the report is about and how it ended; announced politely) |
 | ListView `RecentList` | `project.recent-list` | List | Recent projects |
@@ -574,7 +573,7 @@ Source: `ui/modern/windows-winui3/Session/DependentsDialog.cs`. The ContentDialo
 
 ## Progress dialog (`progress.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml.cs`. The ContentDialog shown while an Open or a Validate a file lasts more than 400 ms (a quick one shows none). Its Cancel button is a part of the dialog template, named when the dialog opens; it stops the operation and the project is left as it was. Escape closes the dialog like Cancel. The bar is determinate when the backend gives a total.
+Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml.cs`. The ContentDialog shown while an Open lasts more than 400 ms (a quick one shows none). Its Cancel button is a part of the dialog template, named when the dialog opens; it stops the operation and the project is left as it was. Escape closes the dialog like Cancel. The bar is determinate when the backend gives a total.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|

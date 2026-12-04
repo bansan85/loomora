@@ -168,11 +168,6 @@ internal static unsafe partial class Native
         internal uint Flags, Reserved;
     }
 
-    [LibraryImport(Library, EntryPoint = "loomora_validate_path")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
-    internal static partial int ValidatePath([MarshalAs(UnmanagedType.LPUTF8Str)] string path, nint progress,
-                                             nint user, out nint report);
-
     [LibraryImport(Library, EntryPoint = "loomora_project_open_memory")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial int ProjectOpenMemory(byte* data, nuint length, nint progress, nint user,

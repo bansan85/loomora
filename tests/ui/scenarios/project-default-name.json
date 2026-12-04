@@ -1,0 +1,15 @@
+{
+  "name": "project-default-name",
+  "description": "A new project is named Project title: the Project title box shows that name after New project, and the summary of the project names it the same way.",
+  "assumptions": [
+    "no fixture: the project is created by New project and nothing is saved",
+    "the default name is the text of the Project title box for a new project (ProjectCommands.NewProjectTitle), the name the project has until the person types another one",
+    "the summary text of the Current project section reads the title of the project (ProjectState.Title) in quotes"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"invoke": "project.new-project-button"},
+    {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
+    {"expect": "project.summary-text", "contains": "Project \"Project title\"", "timeout_ms": 10000}
+  ]
+}
