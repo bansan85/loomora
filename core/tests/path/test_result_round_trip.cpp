@@ -68,7 +68,7 @@ std::string request_json(const path_reference::Ids &ids, unsigned line_count) {
            ",\"image\":" + path_reference::uint_text(ids.image) + ",\"spools\":[" +
            path_reference::uint_text(ids.spool) + "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" +
            path_reference::uint_text(line_count) +
-           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"transparency\":0.6,\"string_diameter_mm\":0.2,"
+           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,"
            "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\","
            "\"start_nail\":null}";
 }

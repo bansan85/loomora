@@ -46,7 +46,7 @@ std::string request_json(const fx::Ids &ids, unsigned line_count) {
     return "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +
            ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(ids.spool) +
            "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" + fx::uint_text(line_count) +
-           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"transparency\":0.6,\"string_diameter_mm\":0.2,"
+           ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,"
            "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\",\"strategy\":\"sequential\","
            "\"start_nail\":null}";
 }

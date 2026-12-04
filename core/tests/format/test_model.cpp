@@ -314,7 +314,7 @@ TEST_CASE("model: spool rules", "[model]") {
     Spool s = spool();
     s.opacity = 0;
     CHECK(check(s) == "schema.value");
-    s.opacity = 0.0005; // below the floor of 0.001 (the default transparency of the Compute path)
+    s.opacity = 0.0005; // below the floor of 0.001 (the opacity the Compute path takes from the spool)
     CHECK(check(s) == "schema.value");
     s.opacity = 0.001;
     CHECK(check(s) == "");
