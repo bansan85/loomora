@@ -130,14 +130,10 @@ def scrambled(kind, item):
     return "%s scrambled %s" % (kind, item["case"])
 
 
-def select_by_name(listing):
-    """The way a list row opens its editor: set on the list selects the row whose name is the value."""
-    return lambda item, name: [{"set": listing, "value": name}]
-
-
 def open_from_row_menu(prefix, noun):
-    """The way a row of the Nail layouts or Spools list opens its editor: its "..." button (the identifier of the item is in
-    the id of the button, so the name does not matter) and the Edit item of its menu. `noun` is "layout" or "spool"."""
+    """The way a row of the Nail layouts, Spools or Supports list opens its editor: its "..." button (the identifier of the
+    item is in the id of the button, so the name does not matter) and the Edit item of its menu. `noun` is "layout",
+    "spool" or "support"."""
     return lambda item, name: [{"invoke": "%s.%s%d-actions-button" % (prefix, noun, file_id(item["id"]))},
                                {"invoke": "%s.edit-menu-item" % prefix}]
 
@@ -169,11 +165,12 @@ def part_supports(values):
 
     def restore(item):
         return [(c["id"], c["value"]) for c in item["controls"]] if item["shape_typed"] else []
-    steps += edit_items("Support", select_by_name(f["list"]), f["name-box"], "supports.save-support-button", f["items"], scramble,
+    steps += edit_items("Support", open_from_row_menu("supports", "support"), f["name-box"], "supports.save-support-button", f["items"], scramble,
                         restore)
     steps += save_and_restart() + open_matrix() + [{"go": "shell.nav-supports"}]
     for item in f["items"]:
-        steps += [{"set": f["list"], "value": item["name"]}, {"expect": f["name-box"], "value": item["name"]}]
+        steps += open_from_row_menu("supports", "support")(item, item["name"])
+        steps += [{"expect": f["name-box"], "value": item["name"]}]
         steps += [{"expect": c["id"], "value": c["value"]} for c in item["controls"]]
         steps += [{"invoke": "supports.back-to-the-supports-button"}]
     steps += [{"expect_file": MATRIX, "check": "matrix:frames", "case": "matrix"}]
@@ -332,7 +329,7 @@ ASSUMPTIONS = [
     "parts 3 to 6 open the matrix project instead of building one through the controls: the editor never allocates the identifiers 0 and 4294967295 that the matrix holds (cases min and max), and the matrix projects written by --build hold 4294967294 in place of 4294967295 (the result menu id of the largest result is project.result4294967294-actions-button); the controls refuse the smallest and largest values of the format (a shape width under 10 mm, a spool diameter under 0.1 mm); the fields no control reaches are listed with their reason in the fields member of the values file and are checked kept by expect_file",
     "an item is edited only when the change removes no result (data-model.md of spec 002, Which changes count): the outline of heart and star supports that no layout uses, the names of supports, layouts and spools, the available length of the typical spool and the diameter and length of the spools that no result selects; a support, layout or spool geometry change that results depend on is the scenario dependents",
     "the controls are first set to values that differ from the matrix (a scrambled name, other sizes), the item is saved, then selected again by its scrambled name and set to the matrix values: a control that is not wired to its field leaves the scrambled value and fails the comparison with the matrix",
-    "set on a list id selects the row whose name is the value, and a selected row of the Supports list opens its editor; a row of the Nail layouts and Spools lists does not: its editor is opened with the \"...\" button of the row (layouts.layout<N>-actions-button, spools.spool<N>-actions-button, N the identifier of the item) and layouts.edit-menu-item or spools.edit-menu-item; the Save button of an editor stores the item in the session and shows the list again; the Back button is invoked only after a read",
+    "set on a list id selects the row whose name is the value and opens nothing; the editor of a row of the Supports, Nail layouts and Spools lists is opened with the \"...\" button of the row (supports.support<N>-actions-button, layouts.layout<N>-actions-button, spools.spool<N>-actions-button, N the identifier of the item) and supports.edit-menu-item, layouts.edit-menu-item or spools.edit-menu-item; the Save button of an editor stores the item in the session and shows the list again; the Back button is invoked only after a read",
     "the star of the matrix (5 points, 300 x 300 mm, inner radius 40 % of the outer radius) is typed as such; the file stores the parameters the application writes (shape, width_mm, height_mm and, for the star, points and inner_percent: no outer or inner diameter) and the polyline the backend shape module resolves from them (192 points for the heart, 10 for the star), compared with the independent values of the matrix",
     "a spool length is typed in metres; the name '  padded  text  ' keeps its leading and trailing spaces in the controls of the editors",
     "no dialog is expected from the editors: no step edits a field that removes a result, so an unexpected dependents dialog leaves the next step on a blocked page and fails it",
