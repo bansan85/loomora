@@ -198,7 +198,7 @@ public sealed partial class NailPicture : UserControl
     {
         Windows.UI.Color text = Application.Current.Resources["TextFillColorSecondaryBrush"] is SolidColorBrush brush
             ? brush.Color
-            : Windows.UI.Colors.Gray;
+            : Microsoft.UI.Colors.Gray;
         return Windows.UI.Color.FromArgb(255,
             Over(text.R, fill.R, text.A), Over(text.G, fill.G, text.A), Over(text.B, fill.B, text.A));
     }

@@ -53,7 +53,7 @@ public sealed partial class LayoutStage : UserControl
     private bool _readOnly;
 
     // The colour of the support area (SetSupportColour); white until the page sets the colour of the support.
-    private Windows.UI.Color _fill = Windows.UI.Colors.White;
+    private Windows.UI.Color _fill = Microsoft.UI.Colors.White;
 
     // The handles grabbed by the press that started a resize, and the half extent of the shape in mm at that press.
     private OutlineHandles.Grab _grab;
@@ -162,7 +162,7 @@ public sealed partial class LayoutStage : UserControl
     // The page background of the theme, the colour the handles are stroked with (SupportStore.LineOn keeps it only when it reads on
     // the fill).
     private static Windows.UI.Color PageBackground() =>
-        Application.Current.Resources["ApplicationPageBackgroundThemeBrush"] is SolidColorBrush brush ? brush.Color : Windows.UI.Colors.White;
+        Application.Current.Resources["ApplicationPageBackgroundThemeBrush"] is SolidColorBrush brush ? brush.Color : Microsoft.UI.Colors.White;
 
     // Goes back to the view that fits the whole support (the page does it when it opens another editor).
     public void ResetView() => _view.Reset();
