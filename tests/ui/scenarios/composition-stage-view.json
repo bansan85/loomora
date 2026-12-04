@@ -19,7 +19,6 @@
     {"expect": "project.title-box", "value": "heart", "timeout_ms": 10000},
 
     {"go": "shell.nav-composition"},
-    {"set": "composition.support-combo", "value": "Support"},
     {"set": "composition.layout-combo", "value": "Nails"},
     {"expect": "composition.stage-zoom-text", "value": "100 %", "timeout_ms": 10000},
 

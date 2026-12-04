@@ -1,5 +1,5 @@
 // The Composition page (spec 007, iteration 5: T019 to T025, with T030, T033, T038 to T040 in the partial files). It holds
-// the choices of a composition (support, nail layout, position, image, geometry, adjustments), its save, reopen, rename and
+// the choices of a composition (nail layout, position, image, geometry, adjustments), its save, reopen, rename and
 // delete. The stage (JobStage in LayoutMode) draws the support, the nails and the picture. No rule of the composition is
 // written here: the position is checked by loomora_composition_fit_check and the saved values by loomora_jobs_validate, both
 // through JobsEntry; the nails come from LayoutStore. The position is in CompositionPage.Position.cs, the geometry, the
@@ -21,20 +21,18 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class CompositionPage : Page
 {
     private const string NoProjectReason = "There is no project. Create or open a project first.";
-    private const string ChooseSupport = "Choose a support to start.";
-    private const string NoSupport = "This project has no support yet. Add one on the Supports page.";
-    private const string ChooseLayout = "Choose a nail layout for this support.";
-    private const string NoLayoutForSupport = "This support has no nail layout yet. Add one on the Nail layouts page.";
+    private const string ChooseLayout = "Choose a nail layout to start.";
+    private const string NoLayout = "This project has no nail layout yet. Add one on the Nail layouts page.";
     private const string NoImage = "Import an image on the Images page first.";
     private const string ChooseImage = "Choose an image for this composition.";
     private const string NameRequired = "Type a name for the composition. A name is required.";
-    private const string ChooseFirst = "Choose the support, the nail layout and the image first.";
+    private const string ChooseFirst = "Choose the nail layout and the image first.";
     private const string ChooseLayoutFirst = "Choose a nail layout first.";
     private const string ChooseImageFirst = "Choose an image first.";
     private const string Saved = "Composition saved";
     private const string Renamed = "Composition renamed";
     private const string Deleted = "Composition deleted";
-    private const string NewName = "New composition";
+    private const string NewName = "Composition";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -151,7 +149,6 @@ public sealed partial class CompositionPage : Page
             compositions = JobsEntry.Compositions(Session).ToList();
         }
 
-        uint? support = reload ? null : FrameChosen?.Id;
         uint? layout = reload ? null : LayoutChosen?.Id;
         uint? image = reload ? null : ImageChosen?.Id;
         uint? open = reload ? null : _open?.Id;
@@ -166,9 +163,8 @@ public sealed partial class CompositionPage : Page
         _compositions = compositions;
         Quietly(() =>
         {
-            SupportBox.ItemsSource = frames;
-            SupportBox.SelectedItem = frames.FirstOrDefault(frame => frame.Id == support);
-            FillLayouts(layout);
+            LayoutBox.ItemsSource = layouts;
+            LayoutBox.SelectedItem = layouts.FirstOrDefault(item => item.Id == layout);
             ImageBox.ItemsSource = images;
             ImageBox.SelectedItem = images.FirstOrDefault(item => item.Id == image);
             _open = open is uint id ? compositions.FirstOrDefault(composition => composition.Id == id) : null;
@@ -187,18 +183,10 @@ public sealed partial class CompositionPage : Page
         ApplyState();
     }
 
-    // The layouts of the chosen support; the one with the id `keep` stays chosen when it is among them.
-    private void FillLayouts(uint? keep)
-    {
-        uint? support = FrameChosen?.Id;
-        List<LayoutInfo> own = support == null ? new List<LayoutInfo>() : _layouts.Where(layout => layout.Frame == support).ToList();
-        LayoutBox.ItemsSource = own;
-        LayoutBox.SelectedItem = own.FirstOrDefault(layout => layout.Id == keep);
-    }
-
-    private FrameInfo? FrameChosen => SupportBox.SelectedItem as FrameInfo;
-
+    // The nail layout chosen; the composition's support is the support of this layout.
     private LayoutInfo? LayoutChosen => LayoutBox.SelectedItem as LayoutInfo;
+
+    private FrameInfo? FrameChosen => LayoutChosen is LayoutInfo layout ? _frames.FirstOrDefault(frame => frame.Id == layout.Frame) : null;
 
     private ImageItem? ImageChosen => ImageBox.SelectedItem as ImageItem;
 
@@ -230,8 +218,6 @@ public sealed partial class CompositionPage : Page
     // The name of what a composition names that the project no longer holds: "" when all of it is there.
     private string MissingOf(CompositionParams composition)
     {
-        if (!_frames.Any(frame => frame.Id == composition.Frame))
-            return "support";
         if (!_layouts.Any(layout => layout.Id == composition.Layout && layout.Frame == composition.Frame))
             return "nail layout";
         if (!_images.Any(item => item.Id == composition.Image))
@@ -245,8 +231,7 @@ public sealed partial class CompositionPage : Page
         _open = composition;
         Quietly(() =>
         {
-            SupportBox.SelectedItem = _frames.FirstOrDefault(frame => frame.Id == composition.Frame);
-            FillLayouts(composition.Layout);
+            LayoutBox.SelectedItem = _layouts.FirstOrDefault(layout => layout.Id == composition.Layout);
             ImageBox.SelectedItem = _images.FirstOrDefault(item => item.Id == composition.Image);
             NameBox.Text = composition.Name;
             LayoutInfo? placed = _layouts.FirstOrDefault(layout => layout.Id == composition.Layout);
@@ -280,6 +265,8 @@ public sealed partial class CompositionPage : Page
         SupportOutlineMm zone = await CompositionStage.ReadZoneAsync(Session, frame, layout.Id);
         if (ticket != _shapesTicket)
             return;
+        _offset = (layout.Offset.X, layout.Offset.Y);
+        ShowOffset();
         Stage.SetLayoutZone(zone);
         if (nails == null)
         {
@@ -292,21 +279,17 @@ public sealed partial class CompositionPage : Page
         Stage.SetLayoutShapes(CompositionStage.OutlineOf(frame), nails);
         _shown = (layout.Id, layout.NailCount);
         if (centre)
-            MoveToCentre();
-        else
-            ShowOffset();
+            await CentreAsync();
     }
 
-    // Removes the layout from the stage: its nails go and the position goes back to the centre. The outline of the chosen
-    // support stays (the stage shows the support before a layout is chosen); with no support, the stage is empty.
+    // Removes the layout from the stage: its support and its nails go, and the position goes back to the centre.
     private void ClearLayout()
     {
         _shapesTicket++;
         _shown = null;
         _offset = (0, 0);
         ShowOffset();
-        var none = new SupportOutlineMm(Array.Empty<(double X, double Y)>());
-        Stage.SetLayoutShapes(FrameChosen is FrameInfo frame ? CompositionStage.OutlineOf(frame) : none, Array.Empty<LayoutNailMm>());
+        Stage.SetLayoutShapes(new SupportOutlineMm(Array.Empty<(double X, double Y)>()), Array.Empty<LayoutNailMm>());
         Stage.SetLayoutZone(null);
     }
 
@@ -341,16 +324,6 @@ public sealed partial class CompositionPage : Page
     }
 
     // ---- the choices (user) ----
-
-    private void SupportBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading)
-            return;
-        _status = string.Empty;
-        Quietly(() => FillLayouts(null));
-        ClearLayout();
-        ApplyState();
-    }
 
     private async void LayoutBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -493,7 +466,7 @@ public sealed partial class CompositionPage : Page
         Quietly(() => NameBox.Text = FreeName());
     }
 
-    // The name a new composition starts with: "New composition", or else the first of "New composition 2", "New composition 3"...
+    // The name a new composition starts with: "Composition", or else the first of "Composition 2", "Composition 3"...
     // that no composition of the project has. The backend refuses two compositions of one name (jobs.cpp, check_compositions).
     private string FreeName()
     {
@@ -544,15 +517,13 @@ public sealed partial class CompositionPage : Page
 
     private void ApplyState()
     {
-        FrameInfo? frame = FrameChosen;
         LayoutInfo? layout = LayoutChosen;
         ImageItem? image = ImageChosen;
         string name = NameBox.Text.Trim();
-        bool complete = frame != null && layout != null && image != null;
+        bool complete = layout != null && image != null;
         bool editable = (Session.HasProject ? Session.ReadOnlyReason : NoProjectReason) == null;
 
-        Enable(SupportBox, _frames.Count > 0, NoSupport);
-        Enable(LayoutBox, frame != null, ChooseSupport);
+        Enable(LayoutBox, _layouts.Count > 0, NoLayout);
         Enable(XBox, layout != null, ChooseLayoutFirst);
         Enable(YBox, layout != null, ChooseLayoutFirst);
         Enable(ImageBox, layout != null && _images.Length > 0, layout == null ? ChooseLayoutFirst : NoImage);
@@ -584,11 +555,8 @@ public sealed partial class CompositionPage : Page
     {
         if (!Session.HasProject)
             return NoProjectReason;
-        FrameInfo? frame = FrameChosen;
-        if (frame == null)
-            return _frames.Count == 0 ? NoSupport : ChooseSupport;
         if (LayoutChosen == null)
-            return _layouts.Any(layout => layout.Frame == frame.Id) ? ChooseLayout : NoLayoutForSupport;
+            return _layouts.Count == 0 ? NoLayout : ChooseLayout;
         if (_images.Length == 0)
             return NoImage;
         if (ImageChosen == null)
@@ -598,7 +566,6 @@ public sealed partial class CompositionPage : Page
 
     private string IncompleteText(string missing) => missing switch
     {
-        "support" => "This composition is missing its support. Choose a support to use it.",
         "nail layout" => "This composition is missing its nail layout. Choose a nail layout to use it.",
         _ => "This composition is missing its image. Choose an image to use it.",
     };

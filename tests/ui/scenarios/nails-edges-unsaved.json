@@ -4,7 +4,7 @@
   "assumptions": [
     "tests/ui/fixtures/path/path-unsaved.loomora is saved with no compute.json and holds: one 2D support named Circle 200, one nail layout named Ring with 16 nails on the support, one image named Photo and one spool. It is written by tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes).",
     "pictures/exif-orientation-6.jpg is imported on the Images page: the image is added to the editor in this session, so it is not in the saved file; the detection gives it the type Solid shapes (the summary images-edit expects for it), which is what the edge placement needs (GreyReason)",
-    "the composition Test is created with composition.save-button on the support Circle 200, the layout Ring and the imported picture (named after its file, exif-orientation-6): it is staged in the editor only, so the project stays unsaved",
+    "the composition Test is created with composition.save-button on the layout Ring (its support is Circle 200) and the imported picture (named after its file, exif-orientation-6): it is staged in the editor only, so the project stays unsaved",
     "ComputeNailsPage.CheckPlacement asks the backend (loomora_placement_validate) about the editor, with the picture read through ImageEditPipeline.LuminanceAsync from the source the session keeps for an image added in this session (ProjectSession.StageImageSource); the page does not save the project before the check",
     "nails.generate-nails-button is read as enabled without a run: the scenario does not start the placement, and the project is left dirty and not saved; no close, so no prompt"
   ],
@@ -23,7 +23,6 @@
 
     {"go": "shell.nav-composition"},
     {"set": "composition.name-box", "value": "Test"},
-    {"set": "composition.support-combo", "value": "Circle 200"},
     {"set": "composition.layout-combo", "value": "Ring"},
     {"set": "composition.image-combo", "value": "exif-orientation-6", "timeout_ms": 10000},
     {"invoke": "composition.save-button", "timeout_ms": 10000},

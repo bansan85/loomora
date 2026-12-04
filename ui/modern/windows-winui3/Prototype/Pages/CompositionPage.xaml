@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- The Composition tab (spec 007, iteration 5; contracts/ui-composition.md). The rail of the six numbered sections comes
+    <!-- The Composition tab (spec 007, iteration 5; contracts/ui-composition.md). The rail of the numbered sections comes
          first in the markup, so the Tab order follows the steps (FR-038); the list of the compositions and the stage follow.
          Wide (the page is 960 px or more): the rail is beside the stage. Narrow: the stage is full width, the list and then the rail
          go under it (FR-040). The width is the page's, not the window's: the navigation pane takes 240 px of the window. The state
@@ -25,26 +25,13 @@
             <StackPanel x:Name="Rail" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Spacing="24">
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="1 Support" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
-                    <ComboBox x:Name="SupportBox" PlaceholderText="Choose a support" HorizontalAlignment="Stretch"
-                              SelectionChanged="SupportBox_SelectionChanged"
-                              AutomationProperties.Name="Support"
-                              AutomationProperties.AutomationId="composition.support-combo" />
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Text="2 Nail layout" Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="1 Nail layout" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <ComboBox x:Name="LayoutBox" PlaceholderText="Choose a nail layout" HorizontalAlignment="Stretch"
                               IsEnabled="False" SelectionChanged="LayoutBox_SelectionChanged"
                               AutomationProperties.Name="Nail layout"
                               AutomationProperties.AutomationId="composition.layout-combo" />
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Text="3 Position" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
+                    <!-- The position of the layout on its support, in mm: the offset stored with the layout, as the Nail layouts page shows it. -->
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <NumberBox x:Name="XBox" Header="x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                    IsEnabled="False" ValueChanged="XBox_ValueChanged"
@@ -58,7 +45,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="4 Image" Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="2 Image" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <ComboBox x:Name="ImageBox" PlaceholderText="Choose an image" HorizontalAlignment="Stretch"
                               IsEnabled="False" SelectionChanged="ImageBox_SelectionChanged"
@@ -66,48 +53,58 @@
                               AutomationProperties.AutomationId="composition.image-combo" />
                     <!-- The position of the picture in mm from the centre of its crop frame, as the layout's x and y. -->
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <NumberBox x:Name="ImageXBox" Header="Picture x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                        <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                    IsEnabled="False" ValueChanged="ImageX_ValueChanged"
-                                   AutomationProperties.Name="Picture x in millimetres"
+                                   AutomationProperties.Name="Image x in millimetres"
                                    AutomationProperties.AutomationId="composition.image-x-box" />
-                        <NumberBox x:Name="ImageYBox" Header="Picture y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                        <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                    IsEnabled="False" ValueChanged="ImageY_ValueChanged"
-                                   AutomationProperties.Name="Picture y in millimetres"
+                                   AutomationProperties.Name="Image y in millimetres"
                                    AutomationProperties.AutomationId="composition.image-y-box" />
                     </StackPanel>
+                    <!-- The orientation of the picture: the quarter turns and the mirrors, as icon buttons on one row. The left turn is the
+                         right one mirrored. -->
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="RotateLeftButton" Content="Rotate left" IsEnabled="False" Click="RotateLeft_Click"
+                        <Button x:Name="RotateLeftButton" IsEnabled="False" Click="RotateLeft_Click"
+                                ToolTipService.ToolTip="Rotate left"
                                 AutomationProperties.Name="Rotate left"
-                                AutomationProperties.AutomationId="composition.rotate-left-button" />
-                        <Button x:Name="RotateRightButton" Content="Rotate right" IsEnabled="False" Click="RotateRight_Click"
+                                AutomationProperties.AutomationId="composition.rotate-left-button">
+                            <FontIcon Glyph="&#xE7AD;" RenderTransformOrigin="0.5,0.5">
+                                <FontIcon.RenderTransform>
+                                    <ScaleTransform ScaleX="-1" />
+                                </FontIcon.RenderTransform>
+                            </FontIcon>
+                        </Button>
+                        <Button x:Name="RotateRightButton" IsEnabled="False" Click="RotateRight_Click"
+                                ToolTipService.ToolTip="Rotate right"
                                 AutomationProperties.Name="Rotate right"
-                                AutomationProperties.AutomationId="composition.rotate-right-button" />
+                                AutomationProperties.AutomationId="composition.rotate-right-button">
+                            <FontIcon Glyph="&#xE7AD;" />
+                        </Button>
+                        <ToggleButton x:Name="MirrorHorizontalButton" IsEnabled="False" Click="Mirror_Click"
+                                      ToolTipService.ToolTip="Mirror horizontal"
+                                      AutomationProperties.Name="Mirror horizontal"
+                                      AutomationProperties.AutomationId="composition.mirror-horizontal-button">
+                            <FontIcon Glyph="&#xE8AB;" />
+                        </ToggleButton>
+                        <ToggleButton x:Name="MirrorVerticalButton" IsEnabled="False" Click="Mirror_Click"
+                                      ToolTipService.ToolTip="Mirror vertical"
+                                      AutomationProperties.Name="Mirror vertical"
+                                      AutomationProperties.AutomationId="composition.mirror-vertical-button">
+                            <FontIcon Glyph="&#xE8CB;" />
+                        </ToggleButton>
                     </StackPanel>
                     <Slider x:Name="RotationSlider" Header="Rotation (degrees)" IsEnabled="False"
                             ValueChanged="RotationSlider_ValueChanged"
                             AutomationProperties.Name="Rotation"
                             AutomationProperties.AutomationId="composition.rotation-slider" />
-                    <CheckBox x:Name="MirrorCheck" Content="Mirror horizontal" IsEnabled="False" Click="Mirror_Click"
-                              AutomationProperties.Name="Mirror horizontal"
-                              AutomationProperties.AutomationId="composition.mirror-check" />
-                    <CheckBox x:Name="MirrorVerticalCheck" Content="Mirror vertical" IsEnabled="False" Click="Mirror_Click"
-                              AutomationProperties.Name="Mirror vertical"
-                              AutomationProperties.AutomationId="composition.mirror-vertical-check" />
                     <local:SizeSlider x:Name="ZoomSlider" Header="Size" IsEnabled="False" ValueChanged="ZoomSlider_ValueChanged"
                             AutomationProperties.Name="Size"
                             AutomationProperties.AutomationId="composition.zoom-slider" />
-                    <ComboBox x:Name="CentringBox" Header="Centring" HorizontalAlignment="Stretch" IsEnabled="False"
-                              SelectionChanged="CentringBox_SelectionChanged"
-                              AutomationProperties.Name="Centring"
-                              AutomationProperties.AutomationId="composition.centring-combo">
-                        <ComboBoxItem Content="Centre on the subject" Tag="subject" />
-                        <ComboBoxItem Content="Centre on the frame" Tag="frame" />
-                        <ComboBoxItem Content="Manual" Tag="manual" />
-                    </ComboBox>
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="5 Adjustments" Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="3 Adjustments" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <Slider x:Name="BrightnessSlider" Header="Brightness" IsEnabled="False" ValueChanged="Adjustment_ValueChanged"
                             AutomationProperties.Name="Brightness"
@@ -134,7 +131,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Text="6 Save" Style="{ThemeResource SubtitleTextBlockStyle}"
+                    <TextBlock Text="4 Save" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
                     <TextBox x:Name="NameBox" Header="Name" PlaceholderText="Name of the composition" IsEnabled="False"
                              TextChanged="NameBox_TextChanged"
