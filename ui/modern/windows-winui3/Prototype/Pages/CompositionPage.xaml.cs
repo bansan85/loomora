@@ -218,8 +218,6 @@ public sealed partial class CompositionPage : Page
     // The name of what a composition names that the project no longer holds: "" when all of it is there.
     private string MissingOf(CompositionParams composition)
     {
-        if (!_frames.Any(frame => frame.Id == composition.Frame))
-            return "support";
         if (!_layouts.Any(layout => layout.Id == composition.Layout && layout.Frame == composition.Frame))
             return "nail layout";
         if (!_images.Any(item => item.Id == composition.Image))
@@ -568,7 +566,6 @@ public sealed partial class CompositionPage : Page
 
     private string IncompleteText(string missing) => missing switch
     {
-        "support" => "This composition is missing its support. Choose a support to use it.",
         "nail layout" => "This composition is missing its nail layout. Choose a nail layout to use it.",
         _ => "This composition is missing its image. Choose an image to use it.",
     };
