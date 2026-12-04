@@ -17,7 +17,7 @@
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
 
     {"go": "shell.nav-supports"},
-    {"set": "supports.support-list", "value": "Square 50"},
+    {"invoke": "supports.support1-actions-button"}, {"invoke": "supports.edit-menu-item"},
     {"expect": "supports.stage-zoom-text", "value": "100 %", "timeout_ms": 10000},
 
     {"invoke": "supports.zoom-in-button"},
@@ -30,7 +30,7 @@
     {"expect": "supports.stage-zoom-text", "value": "80 %"},
 
     {"invoke": "supports.back-to-the-supports-button"},
-    {"set": "supports.support-list", "value": "Square 50"},
+    {"invoke": "supports.support1-actions-button"}, {"invoke": "supports.edit-menu-item"},
     {"expect": "supports.stage-zoom-text", "value": "100 %", "timeout_ms": 10000}
   ]
 }

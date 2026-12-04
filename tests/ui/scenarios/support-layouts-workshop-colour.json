@@ -19,7 +19,7 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"go": "shell.nav-supports"},
     {"expect_list": "supports.support-list", "rows": [["Circle 200"]]},
-    {"set": "supports.support-list", "value": "Circle 200"},
+    {"invoke": "supports.support1-actions-button"}, {"invoke": "supports.edit-menu-item"},
     {"wait": 1000},
     {"set": "supports.colour-box", "value": "#1E90FF"},
     {"expect": "supports.colour-swatch", "contains": "#1e90ff"},

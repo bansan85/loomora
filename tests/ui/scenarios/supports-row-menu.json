@@ -1,0 +1,206 @@
+{
+  "name": "supports-row-menu",
+  "description": "A click on a row of the Supports list does nothing: the editor of a support is opened with Edit in the menu of its row (the \"...\" button), and the support is removed with Remove in the same menu, as the Images and Nail layouts pages do. The \"...\" button of a 3D row is disabled with the reason of support.3d as help text. Selecting the row (the only thing the runner can do in place of a click) opens nothing. Remove of a support that no result depends on takes it out at once; Remove of Square 50, which a layout and a result depend on, asks through the dependents dialog, and Cancel leaves the list unchanged. The project is not saved.",
+  "assumptions": [
+    "fixture refgen/multi.loomora (title Several items; frames Square 50 (identifier 1), Wide 60 (identifier 2) and the 3D frame Cube 100 (identifier 3), named Cube 100, 3D, planned in the list): its row menu button is disabled with the reason of support.3d; it is opened first, then refgen/basic.loomora, which is not modified so that no prompt appears",
+    "fixture refgen/basic.loomora (title Living room; one frame Square 50 (identifier 1), the layout Circle 200 on it and the result Portrait on circle that uses the layout): Remove of Square 50 asks through the dependents dialog (Session/DependentsDialog.cs), which names Portrait on circle",
+    "the \"...\" button of the row of support N is supports.support<N>-actions-button (SupportItem.ActionsId); its menu holds supports.edit-menu-item and supports.remove-menu-item, created in code (SupportsPage.xaml.cs, ShowMenu)",
+    "set on supports.support-list selects the row and opens nothing (the row has no click handler): supports.name-box is absent afterwards",
+    "Add support with the 2D item opens an editor on Rectangle 200 mm (name Rectangle 200 mm); Add to project (supports.save-support-button) adds it after Square 50 with the next identifier, 2, so its row menu is supports.support2-actions-button",
+    "the Remove of the support with identifier 2 has no dependents, so no dialog is shown; the project is left modified in memory and not saved, so the scenario ends without a prompt"
+  ],
+  "files": [
+    "refgen/multi.loomora",
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "pick": "refgen/multi.loomora"
+    },
+    {
+      "invoke": "project.open-project-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "project.title-box",
+      "value": "Several items",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-supports"
+    },
+    {
+      "expect_list": "supports.support-list",
+      "rows": [
+        [
+          "Square 50"
+        ],
+        [
+          "Wide 60"
+        ],
+        [
+          "Cube 100",
+          "3D, planned"
+        ]
+      ]
+    },
+    {
+      "expect_disabled": "supports.support3-actions-button",
+      "reason": "3D supports are planned and not available in this version."
+    },
+    {
+      "expect_enabled": "supports.support2-actions-button"
+    },
+    {
+      "set": "supports.support-list",
+      "value": "Wide 60"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "expect_absent": "supports.name-box"
+    },
+    {
+      "invoke": "supports.support2-actions-button"
+    },
+    {
+      "invoke": "supports.edit-menu-item"
+    },
+    {
+      "expect": "supports.name-box",
+      "value": "Wide 60",
+      "timeout_ms": 10000
+    },
+    {
+      "invoke": "supports.back-to-the-supports-button"
+    },
+    {
+      "expect_list": "supports.support-list",
+      "rows": [
+        [
+          "Square 50"
+        ],
+        [
+          "Wide 60"
+        ],
+        [
+          "Cube 100",
+          "3D, planned"
+        ]
+      ]
+    },
+    {
+      "go": "shell.nav-project"
+    },
+    {
+      "pick": "refgen/basic.loomora"
+    },
+    {
+      "invoke": "project.open-project-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect": "project.title-box",
+      "value": "Living room",
+      "timeout_ms": 10000
+    },
+    {
+      "go": "shell.nav-supports"
+    },
+    {
+      "expect_enabled": "supports.support1-actions-button"
+    },
+    {
+      "set": "supports.support-list",
+      "value": "Square 50"
+    },
+    {
+      "wait": 500
+    },
+    {
+      "expect_absent": "supports.name-box"
+    },
+    {
+      "invoke": "supports.support1-actions-button"
+    },
+    {
+      "invoke": "supports.edit-menu-item"
+    },
+    {
+      "expect": "supports.name-box",
+      "value": "Square 50",
+      "timeout_ms": 10000
+    },
+    {
+      "invoke": "supports.back-to-the-supports-button"
+    },
+    {
+      "invoke": "supports.add-support-menu-button"
+    },
+    {
+      "invoke": "supports.2d-menu-item"
+    },
+    {
+      "expect": "supports.name-box",
+      "value": "Rectangle 200 mm",
+      "timeout_ms": 10000
+    },
+    {
+      "invoke": "supports.save-support-button",
+      "timeout_ms": 10000
+    },
+    {
+      "expect_list": "supports.support-list",
+      "rows": [
+        [
+          "Square 50"
+        ],
+        [
+          "Rectangle 200 mm"
+        ]
+      ],
+      "timeout_ms": 10000
+    },
+    {
+      "invoke": "supports.support2-actions-button"
+    },
+    {
+      "invoke": "supports.remove-menu-item"
+    },
+    {
+      "expect_list": "supports.support-list",
+      "rows": [
+        [
+          "Square 50"
+        ]
+      ],
+      "timeout_ms": 10000
+    },
+    {
+      "invoke": "supports.support1-actions-button"
+    },
+    {
+      "invoke": "supports.remove-menu-item"
+    },
+    {
+      "expect": "dependents.results-list",
+      "contains": "\"Portrait on circle\"",
+      "timeout_ms": 10000
+    },
+    {
+      "invoke": "dependents.cancel-button"
+    },
+    {
+      "expect_list": "supports.support-list",
+      "rows": [
+        [
+          "Square 50"
+        ]
+      ]
+    }
+  ]
+}
