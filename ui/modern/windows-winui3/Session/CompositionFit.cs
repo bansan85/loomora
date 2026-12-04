@@ -1,6 +1,6 @@
 // The containment check of a composition (loomora_composition_fit_check, contracts/c-api.md section 1, spec 007 D6).
-// Every rule is the backend's: this file passes the ids and the offset to it and reads its answer,
-// the page holds no rule.
+// Every rule is the backend's: this file passes the ids to it and reads its answer, the page holds no rule.
+// The offset checked is the one stored with the layout (loomora_editor_layout_set_offset), not a parameter.
 using System;
 using System.Text;
 
@@ -15,16 +15,16 @@ internal static unsafe class CompositionFitBackend
     private const int FieldCapacity = 128;
     private const int MessageCapacity = 512;
 
-    // Checks the layout of `frame` against its support, shifted by the offset (millimetres), without changing
+    // Checks the layout of `frame` against its support, shifted by the offset stored with the layout, without changing
     // the editor.
-    internal static CompositionFitAnswer Check(nint editor, uint frame, uint layout, double offsetXMm, double offsetYMm)
+    internal static CompositionFitAnswer Check(nint editor, uint frame, uint layout)
     {
         var field = new byte[FieldCapacity];
         var message = new byte[MessageCapacity];
         int code;
         fixed (byte* fieldPointer = field)
         fixed (byte* messagePointer = message)
-            code = Native.CompositionFitCheck(editor, frame, layout, offsetXMm, offsetYMm,
+            code = Native.CompositionFitCheck(editor, frame, layout,
                                               fieldPointer, (nuint)field.Length, messagePointer, (nuint)message.Length);
         if (code == 0)
             return new CompositionFitAnswer(true, string.Empty, string.Empty);

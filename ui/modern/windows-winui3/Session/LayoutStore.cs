@@ -71,6 +71,9 @@ internal sealed class LayoutInfo : System.ComponentModel.INotifyPropertyChanged
     public long NailCount { get; }
     public string Json { get; }
 
+    // The offset of the layout on its support, in mm (X to the right, Y down), as layout.json stores it: 0 and 0 when absent.
+    public CompositionPoint Offset { get; init; } = new CompositionPoint(0, 0);
+
     // The outline of its support and its nails in a 32 px square, for a combo box: the nails are set when they are read.
     public Microsoft.UI.Xaml.Media.Geometry? Thumbnail { get; init; }
 
@@ -190,10 +193,13 @@ internal sealed class LayoutStore
                     ? n.GetString() ?? string.Empty : string.Empty;
                 uint frame = root.TryGetProperty("frame", out JsonElement f) && f.TryGetUInt32(out uint value) ? value : 0;
                 long count = root.TryGetProperty("nail_count", out JsonElement c) && c.TryGetInt64(out long total) ? total : 0;
+                double x = root.TryGetProperty("x_mm", out JsonElement xe) && xe.TryGetDouble(out double xMm) ? xMm : 0;
+                double y = root.TryGetProperty("y_mm", out JsonElement ye) && ye.TryGetDouble(out double yMm) ? yMm : 0;
                 FrameInfo? support = frames.Find(frame);
                 layouts.Add(new LayoutInfo(id, name, frame, support == null || support.Is3D, count, json)
                 {
                     Thumbnail = support == null ? null : Prototype.LayoutDrawing.Outline(support, 32),
+                    Offset = new CompositionPoint(x, y),
                 });
             }
             catch (JsonException)

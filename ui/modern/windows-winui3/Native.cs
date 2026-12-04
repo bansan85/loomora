@@ -526,12 +526,12 @@ internal static unsafe partial class Native
     internal static partial int PlacementValidate(nint editor, LoomoraPlacementInput* input, byte* field, nuint fieldCap,
                                                   byte* message, nuint messageCap);
 
-    // The containment of a layout of `frame` on its support, shifted by the composition offset in millimetres
+    // The containment of a layout of `frame` on its support, shifted by the offset stored with the layout
     // (loomora_composition.h, spec 007): 0 when every nail lies inside the support, otherwise the code, with the refused
     // member in field and the English reason in message (both NUL-terminated). Does not change the editor.
     [LibraryImport(Library, EntryPoint = "loomora_composition_fit_check")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
-    internal static partial int CompositionFitCheck(nint editor, uint frame, uint layout, double offsetXMm, double offsetYMm,
+    internal static partial int CompositionFitCheck(nint editor, uint frame, uint layout,
                                                     byte* field, nuint fieldCap, byte* message, nuint messageCap);
 
     // loomora_point (loomora_placement.h): millimetres, frame convention.
