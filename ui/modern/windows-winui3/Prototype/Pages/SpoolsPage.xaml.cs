@@ -307,7 +307,7 @@ public sealed partial class SpoolsPage : Page
                          "Type a name for the colour, then save the spool again.");
             return;
         }
-        // A value out of range is not saved: the box shows the previous valid value again (as the compute transparency).
+        // A value out of range is not saved: the box shows the previous valid value again.
         if (!OpacityAllowed(OpacityBox.Value))
         {
             OpacityBox.Value = _loadedOpacity;
