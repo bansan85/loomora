@@ -15,11 +15,10 @@
   ],
   "steps": [
     {"go": "shell.nav-project"},
-    {"invoke": "project.save-as-options-section"},
-    {"go": "shell.nav-project"},
     {"pick": "matrix/matrix.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"invoke": "project.save-as-options-section"},
     {"set": "project.full-profile-radio", "value": true},
     {"set": "project.all-results-radio", "value": true},
     {"pick": "export-full-all.loomora"},
