@@ -28,7 +28,6 @@
 
     {"go": "shell.nav-composition"},
     {"set": "composition.name-box", "value": "Test"},
-    {"set": "composition.support-combo", "value": "Circle 200"},
     {"set": "composition.layout-combo", "value": "Ring"},
     {"set": "composition.image-combo", "value": "Photo"},
     {"invoke": "composition.save-button", "timeout_ms": 10000},
