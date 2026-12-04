@@ -71,6 +71,9 @@ internal sealed class LayoutInfo : System.ComponentModel.INotifyPropertyChanged
     public long NailCount { get; }
     public string Json { get; }
 
+    // The name of the support the layout belongs to ("unknown" when the project has no such support).
+    public string SupportName { get; init; } = string.Empty;
+
     // The offset of the layout on its support, in mm (X to the right, Y down), as layout.json stores it: 0 and 0 when absent.
     public CompositionPoint Offset { get; init; } = new CompositionPoint(0, 0);
 
@@ -199,6 +202,7 @@ internal sealed class LayoutStore
                 layouts.Add(new LayoutInfo(id, name, frame, support == null || support.Is3D, count, json)
                 {
                     Thumbnail = support == null ? null : Prototype.LayoutDrawing.Outline(support, 32),
+                    SupportName = support?.Name ?? "unknown",
                     Offset = new CompositionPoint(x, y),
                 });
             }

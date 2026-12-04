@@ -1064,7 +1064,8 @@ internal sealed class LayoutListRow : System.ComponentModel.INotifyPropertyChang
 
     public string Name => Info.Name;
 
-    public string Summary => Info.Is3D ? "3D, planned" : string.Empty;
+    // The support the layout belongs to, then whether that support is 3D (planned, read-only).
+    public string Summary => "Support: " + Info.SupportName + (Info.Is3D ? ", 3D, planned" : string.Empty);
 
     public Geometry? Thumbnail { get; }
 
