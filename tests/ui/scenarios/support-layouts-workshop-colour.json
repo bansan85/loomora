@@ -27,6 +27,7 @@
     {"expect_list": "supports.support-list", "rows": [["Circle 200"]]},
 
     {"go": "shell.nav-composition"},
+    {"invoke": "composition.add-button", "timeout_ms": 10000},
     {"set": "composition.name-box", "value": "Test"},
     {"set": "composition.layout-combo", "value": "Ring"},
     {"set": "composition.image-combo", "value": "Photo"},
