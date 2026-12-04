@@ -123,6 +123,19 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 
 The former `images.edit-cancel-button` (the Cancel button of the edit dialog) is replaced by the Back button.
 
+## Composition (`composition.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/CompositionPage.xaml` and `CompositionPage.List.cs` (the list and its row menu). The Composition tab has two views: the list of the compositions, which it shows first, and the editor of one composition, which replaces the list: Edit… in the menu of a row, or +. Back returns to the list without saving; Save keeps the editor open. The sections and the stage of the editor keep their ids (the Job stage section below).
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| ListView `CompositionList` | `composition.list` | List | Compositions (a click on a row does nothing: Edit and Remove are in the menu of the row) |
+| Button "..." of a row | `composition.composition<N>-actions-button` | Button | Edit or remove <name of the composition> (`<N>` is the identifier of the composition; disabled with the reason as help text when the project is light) |
+| MenuFlyoutItem "Edit…" (row menu, created in code) | `composition.edit-menu-item` | MenuItem | Edit (opens the editor of the composition) |
+| MenuFlyoutItem "Remove" (row menu, created in code) | `composition.remove-menu-item` | MenuItem | Remove (removes the composition; the dependents dialog asks first when results were computed from it) |
+| Button "+" | `composition.add-button` | Button | Add composition (opens the editor on a new composition, named with the first free default name) |
+| Button "Back to the compositions" | `composition.back-to-the-compositions-button` | Button | Back to the compositions (leaves the editor without saving it) |
+
 ## Job stage (`imgedit.`)
 
 Source: `ui/modern/windows-winui3/Prototype/JobStage.xaml` (the picture stage and its rail, hosted by the Composition and Compute pages; the ids keep the `imgedit.` prefix they had in the image editor window, which no longer exists: the Images page edits in the page itself, see above).

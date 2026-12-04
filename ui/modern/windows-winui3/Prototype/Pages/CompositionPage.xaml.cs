@@ -3,7 +3,8 @@
 // delete. The stage (JobStage in LayoutMode) draws the support, the nails and the picture. No rule of the composition is
 // written here: the position is checked by loomora_composition_fit_check and the saved values by loomora_jobs_validate, both
 // through JobsEntry; the nails come from LayoutStore. The position is in CompositionPage.Position.cs, the geometry, the
-// adjustments and their conversions in CompositionPage.Geometry.cs.
+// adjustments and their conversions in CompositionPage.Geometry.cs, the list of the compositions and its row menu in
+// CompositionPage.List.cs.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,7 +32,6 @@ public sealed partial class CompositionPage : Page
     private const string ChooseImageFirst = "Choose an image first.";
     private const string Saved = "Composition saved";
     private const string Renamed = "Composition renamed";
-    private const string Deleted = "Composition deleted";
     private const string NewName = "Composition";
 
     private static ProjectSession Session => ProjectState.Session;
@@ -62,7 +62,7 @@ public sealed partial class CompositionPage : Page
     private int _shapesTicket;
     private int _pictureTicket;
 
-    // The rail is beside the stage from this page width (px); under it, the three blocks are one under the other.
+    // The rail is beside the stage from this page width (px); under it, the stage and the rail are one under the other.
     private const double TwoColumnsMinWidth = 960;
 
     private void ApplyLayout(double width)
@@ -71,12 +71,9 @@ public sealed partial class CompositionPage : Page
         RailColumn.Width = twoColumns ? new GridLength(320) : new GridLength(0);
         PageGrid.ColumnSpacing = twoColumns ? 24 : 0;
         Grid.SetColumnSpan(StageHost, twoColumns ? 1 : 2);
-        Grid.SetColumnSpan(ListPanel, twoColumns ? 1 : 2);
-        Grid.SetRow(ListPanel, 1);
         Grid.SetColumn(Rail, twoColumns ? 1 : 0);
         Grid.SetColumnSpan(Rail, twoColumns ? 1 : 2);
-        Grid.SetRow(Rail, twoColumns ? 0 : 2);
-        Grid.SetRowSpan(Rail, twoColumns ? 2 : 1);
+        Grid.SetRow(Rail, twoColumns ? 0 : 1);
     }
 
     public CompositionPage()
@@ -173,6 +170,9 @@ public sealed partial class CompositionPage : Page
                 ShowNewForm();
             ShowCompositions();
         });
+        // The editor closes when the project is replaced or closed, or when the composition it opens is gone.
+        if (_editorOpen && (reload || !Session.HasProject || (open != null && _open == null)))
+            ShowList();
         if (LayoutChosen is LayoutInfo chosen && (_shown == null || _shown.Value.Layout != chosen.Id ||
                                                   _shown.Value.Count != chosen.NailCount))
             await ShowLayoutAsync(centre: false);
@@ -186,32 +186,7 @@ public sealed partial class CompositionPage : Page
 
     private ImageItem? ImageChosen => ImageBox.SelectedItem as ImageItem;
 
-    // ---- the list of the compositions ----
-
-    // A row of the list: the composition, and what is missing from the project for it ("" when nothing is).
-    private sealed record CompositionRow(CompositionParams Composition, string Missing)
-    {
-        public override string ToString() => Composition.Name + (Missing.Length == 0 ? string.Empty : " (incomplete)");
-    }
-
-    private void ShowCompositions()
-    {
-        uint? open = _open?.Id;
-        List<CompositionRow> rows = _compositions.Select(composition => new CompositionRow(composition, MissingOf(composition)))
-            .ToList();
-        CompositionList.ItemsSource = rows;
-        CompositionList.SelectedItem = rows.FirstOrDefault(row => row.Composition.Id == open);
-        CompositionEmptyText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private async void CompositionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || CompositionList.SelectedItem is not CompositionRow row)
-            return;
-        await OpenAsync(row.Composition);
-    }
-
-    // The name of what a composition names that the project no longer holds: "" when all of it is there.
+    // What the project no longer holds for a composition: "nail layout" or "image", "" when all of it is there.
     private string MissingOf(CompositionParams composition)
     {
         if (!_layouts.Any(layout => layout.Id == composition.Layout && layout.Frame == composition.Frame))
@@ -221,10 +196,12 @@ public sealed partial class CompositionPage : Page
         return string.Empty;
     }
 
-    // Reopens a composition (FR-019): its support, layout, position, picture, geometry and adjustments, and its name.
+    // Opens a composition in the editor, from Edit… of its row (FR-019): its support, layout, position, picture, geometry
+    // and adjustments, and its name.
     private async Task OpenAsync(CompositionParams composition)
     {
         _open = composition;
+        ShowEditor();
         Quietly(() =>
         {
             LayoutBox.SelectedItem = _layouts.FirstOrDefault(layout => layout.Id == composition.Layout);
@@ -433,17 +410,18 @@ public sealed partial class CompositionPage : Page
             await RemoveAsync(_open);
     }
 
-    // Removes a composition and the results computed from it, after the confirmation of those results. The outcome goes to
-    // the state line; the form is then for a new composition.
+    // Removes a composition and the results computed from it, after the confirmation of those results (FR-031). A refused or
+    // failed removal is reported by a notice, as the list and the editor both show it. The editor closes when its composition
+    // is gone (RefreshAsync).
     private async Task RemoveAsync(CompositionParams composition)
     {
         if (composition.Id is not uint id)
             return;
+        string operation = "Removing the composition \"" + composition.Name + "\"";
         // A composition a job names is refused before anything is asked (JobsEntry.InJobReason).
         if (JobsEntry.InJobReasonFor(Session, id) is string inJob)
         {
-            _status = inJob;
-            ApplyState();
+            Notice.Error(operation, inJob, "The composition was not changed.", "Try again once the job no longer uses it.");
             return;
         }
         // The results computed from it are listed first (FR-031): "Delete results" deletes them with the composition.
@@ -458,15 +436,14 @@ public sealed partial class CompositionPage : Page
         (SessionResult result, string? problem) = await JobsEntry.DeleteCompositionAsync(Session, id);
         if (!result.Succeeded)
         {
-            _status = problem ?? result.Reason;
-            ApplyState();
+            Notice.Error(operation, problem ?? result.Reason, result.Unchanged, "Try again once the cause is fixed.");
             return;
         }
         string? failure = results.Count > 0 ? await RemoveResultsAsync(results) : null;
-        _open = null;
-        _status = failure ?? Deleted;
+        if (failure != null)
+            Notice.Error("Removing the results of the composition \"" + composition.Name + "\"", failure,
+                "The composition is removed.", "Delete the remaining results from the Project page.");
         await RefreshAsync();
-        Quietly(ShowNewForm);
     }
 
     // The form of a new composition: its name is the free default, no adjustment is set and no layout is on the stage.
@@ -475,6 +452,7 @@ public sealed partial class CompositionPage : Page
         NameBox.Text = FreeName();
         StartAdjustments(null);
         ClearLayout();
+        Stage.ClearPicture();
     }
 
     // The name a new composition starts with: "Composition", or else the first of "Composition 2", "Composition 3"...
@@ -541,9 +519,10 @@ public sealed partial class CompositionPage : Page
         ApplyPictureState(image != null);
         Enable(NameBox, image != null, ChooseImageFirst);
         Enable(SaveButton, complete && name.Length > 0, name.Length == 0 ? NameRequired : ChooseFirst);
-        Enable(RenameButton, _open != null && name.Length > 0 && name != _open?.Name, "Choose a composition in the list and type a new name.");
+        Enable(RenameButton, _open != null && name.Length > 0 && name != _open?.Name, "Type a new name for a saved composition.");
         string? inJob = _open?.Id is uint openId ? JobsEntry.InJobReasonFor(Session, openId) : null;
-        Enable(DeleteButton, _open != null && inJob == null, inJob ?? "Choose a composition in the list first.");
+        Enable(DeleteButton, _open != null && inJob == null, inJob ?? "Only a saved composition can be deleted.");
+        Enable(AddButton, true, string.Empty);
         CompositionList.IsEnabled = Session.HasProject;
         Stage.IsEnabled = editable && layout != null;
 
