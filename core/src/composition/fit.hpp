@@ -1,5 +1,5 @@
-// Containment of the nails of a layout on the outline of its support, shifted by the composition
-// offset (spec 007, T027; contracts/c-api.md, section 1; research D1 and D6). Internal header,
+// Containment of the nails of a layout on the outline of its support, shifted by an offset
+// (spec 007, T027; contracts/c-api.md, section 1; research D1 and D6). Internal header,
 // never installed.
 #ifndef LOOMORA_COMPOSITION_FIT_HPP
 #define LOOMORA_COMPOSITION_FIT_HPP

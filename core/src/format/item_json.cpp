@@ -243,6 +243,8 @@ std::string layout_json(const model::Layout &l) {
     w.field_string("name", l.name);
     w.field_uint("frame", l.frame);
     w.field_uint("nail_count", l.nail_count);
+    w.field_number("x_mm", l.x_mm);
+    w.field_number("y_mm", l.y_mm);
     w.end_object();
     return out;
 }
@@ -462,6 +464,10 @@ void parse_layout_json(const std::string &text, model::Layout &out) {
         l.name = f.string("name", model::kMaxNameBytes);
         if (f.has("frame")) // 0 when absent: the editor compares it with the layout's frame on a replace
             l.frame = f.u32("frame");
+        if (f.has("x_mm"))
+            l.x_mm = f.number("x_mm");
+        if (f.has("y_mm"))
+            l.y_mm = f.number("y_mm");
         out = l;
     });
 }

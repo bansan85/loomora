@@ -207,6 +207,9 @@ class ProjectEditor {
     std::uint32_t add_layout(std::uint32_t frame, const model::Layout &layout, const model::NailTable &nails);
     // Sets (`label` not null) or removes (null) the label of nail `nail_id` of a layout.
     void layout_set_label(std::uint32_t layout, std::uint32_t nail_id, const std::string *label);
+    // Sets the offset of a layout in mm (X to the right, Y down). NOT_FOUND for an unknown layout;
+    // LOOMORA_ERR_INVALID_ITEM when x_mm or y_mm is not finite, the message of the error names the field.
+    void layout_set_offset(std::uint32_t layout, double x_mm, double y_mm);
     // `source` is required (a full project keeps the source picture), `target` is optional,
     // `thumbnail` is required. Metadata is stripped from every picture; the thumbnail must be a PNG
     // within 256 x 256 px and 64 KiB.

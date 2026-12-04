@@ -10,19 +10,19 @@
 extern "C" {
 #endif
 
-/* Containment of a layout on its support, shifted by the composition offset (offset in millimetres,
-   origin at the centre of the support, the layout nails stored relative to that centre).
-   Returns 0 when every nail of the layout, shifted by (offset_x_mm, offset_y_mm), has its centre inside
-   the outline of the frame, or at most the tolerance of the nails-within-frame rule beyond it.
+/* Containment of a layout on its support, shifted by the offset stored with the layout (x_mm, y_mm, set with
+   loomora_editor_layout_set_offset; in millimetres, origin at the centre of the support, the layout nails stored
+   relative to that centre).
+   Returns 0 when every nail of the layout, shifted by that offset, has its centre inside the outline of the frame,
+   or at most the tolerance of the nails-within-frame rule beyond it.
    On a refusal, field and message receive a NUL-terminated text truncated to the caps:
    - LOOMORA_ERR_INVALID_ITEM and field "offset", message "offset: nail <id> would leave the support.",
      when a nail would leave the support;
    - LOOMORA_ERR_INVALID_ITEM with field "frame" or "layout", when frame or layout does not exist or
      does not belong to frame.
-   Returns LOOMORA_ERR_INVALID for a NULL editor or a non-finite offset. Does not change the editor. */
+   Returns LOOMORA_ERR_INVALID for a NULL editor. Does not change the editor. */
 LOOMORA_API int32_t loomora_composition_fit_check(const loomora_editor *e, uint32_t frame, uint32_t layout,
-                                                  double offset_x_mm, double offset_y_mm, char *field,
-                                                  size_t field_cap, char *message, size_t message_cap);
+                                                  char *field, size_t field_cap, char *message, size_t message_cap);
 
 #ifdef __cplusplus
 }

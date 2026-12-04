@@ -344,7 +344,7 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
             return parsed;
 
         // The picture of the job as the checks give it (check.hpp): the request's ids, or the
-        // composition's with its offset (research D8). The preview uses the same nails as the job.
+        // composition's (research D8). The preview uses the same nails as the job.
         loomora::path::Checked checked;
         const int32_t checked_rc = loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
         if (checked_rc != 0)
