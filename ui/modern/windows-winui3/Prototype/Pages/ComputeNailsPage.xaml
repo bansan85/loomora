@@ -174,7 +174,7 @@
                     </StackPanel>
 
                     <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               Text="The nails replace those of the nail layout of the composition. Its number of nails, its zone and its minimum distance are set on the Nail layouts page."
+                               Text="The nails replace those of the nail layout of the composition. Its maximum number of nails, its zone and its minimum distance are set on the Nail layouts page."
                                AutomationProperties.Name="Where the generated nails go"
                                AutomationProperties.AutomationId="nails.replace-text" />
 

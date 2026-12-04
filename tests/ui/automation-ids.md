@@ -211,8 +211,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
 | NumberBox `OffsetXBox` | `layouts.offset-x-number` | Spinner/Edit | x (mm): the position of the layout on its support, x to the right; stored with the layout after the check, the stored position is shown when a value is refused; disabled for a new layout |
 | NumberBox `OffsetYBox` | `layouts.offset-y-number` | Spinner/Edit | y (mm): the position of the layout on its support, y downwards; as x (mm) |
-| Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
-| NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Number of nails |
+| Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Maximum number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
+| NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Maximum number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
 | TextBox "Minimum distance (mm)" | `layouts.minimum-distance-box` | Edit | Minimum distance (mm) |
 | TextBlock `NoNailsText` | `layouts.no-nails-text` | Text | No nails yet. Add a nail, or import a table. |

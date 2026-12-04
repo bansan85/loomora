@@ -71,7 +71,7 @@ public sealed partial class LayoutsPage : Page
     private (double X, double Y) _storedOffset;
     private bool _syncingOffset;
 
-    // The Number of nails slider: a logarithmic scale from 5 to 100,000 nails. Its handle holds log10 of the number, so an equal
+    // The Maximum number of nails slider: a logarithmic scale from 5 to 100,000 nails. Its handle holds log10 of the number, so an equal
     // move of the handle is an equal ratio; the number it gives is a whole number, which the field beside it shows.
     private const int MinSliderNails = 5;
     private const int MaxSliderNails = 100000;
@@ -508,7 +508,7 @@ public sealed partial class LayoutsPage : Page
         _ = FillAlongContourAsync();
     }
 
-    // The thumb tooltip of the Number of nails slider: the whole number of nails the handle gives.
+    // The thumb tooltip of the Maximum number of nails slider: the whole number of nails the handle gives.
     private sealed class NailCountTooltipConverter : Microsoft.UI.Xaml.Data.IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, string language) =>
