@@ -29,10 +29,10 @@
   ],
   "steps": [
     {"go": "shell.nav-project"},
+    {"invoke": "project.new-project-button"},
     {"invoke": "project.save-as-options-section"},
     {"set": "project.full-profile-radio", "value": true},
     {"set": "project.all-results-radio", "value": true},
-    {"invoke": "project.new-project-button"},
     {"set": "project.title-box", "value": "Living room"},
     {"pick": "project-typical.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},

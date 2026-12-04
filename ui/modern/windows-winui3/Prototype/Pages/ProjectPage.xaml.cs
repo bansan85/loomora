@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
-using Loomora.WinUI.Services;
 using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -43,7 +41,6 @@ public sealed partial class ProjectPage : Page
     private const string ExportHelp = "Writes a copy of the saved project to a file of your choice, with the options above.";
     private const string FullDisabledHelp = "A light project has no sources or processing data, so it can only be " +
                                             "exported with the light profile.";
-    private const string ValidateHelp = "Checks a project file and shows its report without opening it.";
     private const string SaveHelp = "Writes the changes to the project file; asks for a file name the first time.";
 
     // The title typed in the box reaches the session one change at a time: the latest text waits while one
@@ -51,8 +48,6 @@ public sealed partial class ProjectPage : Page
     private bool _syncing;
     private bool _titleWorking;
     private string? _pendingTitle;
-
-    private bool _validating;
 
     // Export options: the profile the person chose (a light project always exports as light), whether only the
     // checked results are exported, and the rows of the result list with the results the person checked.
@@ -134,13 +129,10 @@ public sealed partial class ProjectPage : Page
         ReadOnlyBar.Message = readOnlyReason == null ? string.Empty : readOnlyReason +
             " You can look at it and use it, but not change it. Use Export to make a copy.";
 
-        // Validate a file touches no project, but waits for the running operation (one dialog at a time).
-        bool validateFree = !Session.IsBusy && !_validating;
-        ValidateButton.IsEnabled = validateFree;
-        AutomationProperties.SetHelpText(ValidateButton, validateFree ? ValidateHelp : "Another operation is in progress.");
-
-        // The recent projects are the way in while no project is open: once one is opened or created, the list goes.
+        // The recent projects are the way in while no project is open: once one is opened or created, the list goes,
+        // and the Current project section (with Results and Export) comes.
         RecentSection.Visibility = Session.HasProject ? Visibility.Collapsed : Visibility.Visible;
+        CurrentSection.Visibility = Session.HasProject ? Visibility.Visible : Visibility.Collapsed;
 
         string? saveReason = ProjectCommands.SaveDisabledReason();
         SaveButton.IsEnabled = saveReason == null;
@@ -406,41 +398,7 @@ public sealed partial class ProjectPage : Page
         await ProjectCommands.OpenAsync();
     }
 
-    // ---- Validate a file ----
-
-    // Picks a file and checks it with the backend (loomora_validate_path): the report is shown in the page and
-    // announced; the file is not opened and the current project is untouched.
-    private async void ValidateFile_Click(object sender, RoutedEventArgs e)
-    {
-        if (_validating || Session.IsBusy)
-            return;
-        _validating = true;
-        RefreshProjectState();
-        try
-        {
-            nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
-            string? path = await Pickers.PickOpenFileAsync(handle, new[] { ".loomora" });
-            if (path == null)
-                return;
-            string name = "\"" + Path.GetFileName(path) + "\"";
-            SessionResult result = await Session.ValidateAsync(path);
-            if (result.Cancelled)
-                ShellWindow.Current?.Notify("Validation of " + name + " cancelled. The file was not changed. " +
-                                            "Validate it again when you are ready.");
-            else if (result.Code == ProjectSession.ErrRefused)
-                Notice.Error("Validation of " + name, result.Reason, result.Unchanged,
-                             "Wait for the other operation to finish, then try again.");
-            else if (Session.LastReport != null)
-                ShellWindow.Current?.Notify(ReportSummary(Session.LastReport));
-        }
-        finally
-        {
-            _validating = false;
-            RefreshProjectState();
-        }
-    }
-
-    // ---- the report of the last Open or Validate ----
+    // ---- the report of the last Open ----
 
     private void Session_ReportChanged(object? sender, EventArgs e) => ShowReport();
 
@@ -485,11 +443,6 @@ public sealed partial class ProjectPage : Page
         string counts = errors == 0 && !report.Succeeded
             ? "a problem was found"
             : (errors == 0 ? "no error" : Count(errors, "error")) + ", " + Count(warnings, "warning");
-        if (report.IsValidation)
-            return report.Succeeded
-                ? "Validation of " + name + ": " + counts + ". The file was not opened."
-                : "Validation of " + name + " found a problem: " + Sentence(report.Reason) +
-                  " The file was not opened.";
         return report.Succeeded
             ? "Opened " + name + ": " + counts + "."
             : "Open of " + name + " failed: " + Sentence(report.Reason) + " The current project is unchanged.";
