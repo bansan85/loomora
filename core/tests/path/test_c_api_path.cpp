@@ -3,8 +3,7 @@
 //
 // The expected values are those of the contract text, of research D8, D10, D14 and D15, and of data-model.md (the
 // stop conditions, the memory estimate, the request table), not of an implementation. Where a value is derived from
-// one of these texts, the check says which one. Fails until T053 (the functions are declared in loomora_path.h but
-// not yet implemented, so the link fails).
+// one of these texts, the check says which one.
 #include <catch2/catch.hpp>
 
 #include <rapidjson/document.h>
@@ -512,8 +511,7 @@ TEST_CASE("result_json: levels false, length_mm rounded up, the name checked", "
 
 // ---- composition (spec 007, T050; contracts/c-api.md section 2, research D5 and D8, compute-json.md) ----
 // The compositions are the top-level members compositions and next_composition_id of compute.json, written here
-// through the public editor and validation calls. A request names one by "composition". Fails until the request and
-// the job read the composition members (T051 to T053).
+// through the public editor and validation calls. A request names one by "composition".
 
 namespace {
 
@@ -781,7 +779,7 @@ TEST_CASE("composition target: a free crop of any proportions is accepted and th
     loomora_project_close(project);
 }
 
-TEST_CASE("composition offset: an offset that moves a nail out of the support is refused", "[path][composition]") {
+TEST_CASE("layout offset: an offset that moves a nail out of the support is refused", "[path][composition]") {
     fstest::ScratchDir dir("path-composition-offset");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
@@ -810,7 +808,7 @@ TEST_CASE("composition offset: an offset that moves a nail out of the support is
     loomora_project_close(inside);
 }
 
-TEST_CASE("composition offset: a nail whose centre lies on the edge of the support is accepted", "[path][composition]") {
+TEST_CASE("layout offset: a nail whose centre lies on the edge of the support is accepted", "[path][composition]") {
     fstest::ScratchDir dir("path-composition-edge");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
@@ -832,7 +830,7 @@ TEST_CASE("composition offset: a nail whose centre lies on the edge of the suppo
     loomora_project_close(project);
 }
 
-TEST_CASE("composition offset: the position of the layout is used when the composition has no offset",
+TEST_CASE("layout offset: the position of the layout is used when the composition has no offset",
           "[path][composition]") {
     fstest::ScratchDir dir("path-composition-layout-offset");
     loomora_editor *editor = nullptr;
@@ -862,7 +860,7 @@ TEST_CASE("composition offset: the position of the layout is used when the compo
     loomora_project_close(project);
 }
 
-TEST_CASE("composition offset: an offset member written by an older build is never read", "[path][composition]") {
+TEST_CASE("composition: an offset member written by an older build is never read", "[path][composition]") {
     fstest::ScratchDir dir("path-composition-legacy-offset");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
@@ -894,7 +892,7 @@ TEST_CASE("composition offset: an offset member written by an older build is nev
     loomora_project_close(project);
 }
 
-TEST_CASE("result_json: the composition snapshot is unchanged after a later composition edit", "[path][composition]") {
+TEST_CASE("result_json: the composition snapshot is unchanged after a later layout edit", "[path][composition]") {
     fstest::ScratchDir dir("path-composition-snapshot");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
