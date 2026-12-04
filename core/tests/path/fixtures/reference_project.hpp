@@ -194,7 +194,7 @@ inline std::string spool_json() {
 // the 512 px of the picture, at least 16 px.
 inline std::string composition_json(const Ids &ids) {
     return "{\"name\":\"Test\",\"frame\":" + uint_text(ids.frame) + ",\"layout\":" + uint_text(ids.layout) +
-           ",\"image\":" + uint_text(ids.image) + ",\"offset\":{\"x\":0,\"y\":0},"
+           ",\"image\":" + uint_text(ids.image) + ","
            "\"geometry\":{\"rotation\":0,\"flip_horizontal\":false,\"flip_vertical\":false,\"zoom\":100,"
            "\"pan\":{\"x\":0,\"y\":0},\"crop\":{\"left\":0,\"top\":0,\"width\":1,\"height\":1},"
            "\"fit\":\"circular\",\"centring\":\"frame\"},"

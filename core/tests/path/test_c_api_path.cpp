@@ -517,17 +517,15 @@ TEST_CASE("result_json: levels false, length_mm rounded up, the name checked", "
 
 namespace {
 
-// One composition object (compute-json.md) on the support, layout and picture of `ids`: the offset
-// (x, y) in mm, and the brightness adjustment. The geometry is the whole picture, unrotated and
-// unzoomed. The name is made of the offset and the brightness, so that two compositions of one
+// One composition object (compute-json.md) on the support, layout and picture of `ids`, with the brightness
+// adjustment. The geometry is the whole picture, unrotated and unzoomed. The position is not a member of the
+// composition: it is the offset of the layout. The name is made of the brightness, so that two compositions of one
 // project have distinct names (FR-018).
-std::string composition_object(const path_reference::Ids &ids, double x, double y, int brightness) {
-    const std::string name = "Reference composition " + path_reference::num_text(x) + " " +
-                             path_reference::num_text(y) + " " + std::to_string(brightness);
+std::string composition_object(const path_reference::Ids &ids, int brightness) {
+    const std::string name = "Reference composition " + std::to_string(brightness);
     return "{\"name\":\"" + name + "\",\"frame\":" + path_reference::uint_text(ids.frame) +
            ",\"layout\":" + path_reference::uint_text(ids.layout) +
-           ",\"offset\":{\"x\":" + path_reference::num_text(x) + ",\"y\":" + path_reference::num_text(y) +
-           "},\"image\":" + path_reference::uint_text(ids.image) +
+           ",\"image\":" + path_reference::uint_text(ids.image) +
            ",\"geometry\":{\"rotation\":0.0,\"flip_horizontal\":false,\"flip_vertical\":false,\"zoom\":100.0,"
            "\"pan\":{\"x\":0.0,\"y\":0.0},\"crop\":{\"left\":0.0,\"top\":0.0,\"width\":1.0,\"height\":1.0},"
            "\"fit\":\"rectangular\",\"centring\":\"frame\"},\"adjustments\":{\"brightness\":" +
@@ -674,7 +672,7 @@ TEST_CASE("composition request: the composition alone gives the job of its suppo
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0.0, 0.0, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("composition.loomora"), &project));
     loomora_editor_close(editor);
@@ -706,7 +704,7 @@ TEST_CASE("composition request: a frame, layout or picture that disagrees with t
     // A second set of items (a frame, a layout, a picture, a spool): each one exists, but is not the composition's.
     path_reference::Ids other;
     REQUIRE(path_reference::add_items(editor, path_reference::kSmallNailCount, &other) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0.0, 0.0, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("disagree.loomora"), &project));
     loomora_editor_close(editor);
@@ -735,7 +733,7 @@ TEST_CASE("composition request: the adjustments of the composition are applied t
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0.0, 0.0, 60)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 60)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("adjustments.loomora"), &project));
     loomora_editor_close(editor);
@@ -760,7 +758,7 @@ TEST_CASE("composition target: a free crop of any proportions is accepted and th
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0.0, 0.0, 0)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("proportions.loomora"), &project));
     loomora_editor_close(editor);
@@ -788,23 +786,28 @@ TEST_CASE("composition offset: an offset that moves a nail out of the support is
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    // Composition 1 moves the layout by 5 mm (nails stay inside the 250 mm support); composition 2 by 15 mm (the
-    // nail at 0 degrees, 240 mm from the centre, would be at 255 mm and leave the support).
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 5.0, 0.0, 0),
-                                                     composition_object(ids, 15.0, 0.0, 0)})) == 0);
-    loomora_project *project = nullptr;
-    REQUIRE(save_and_open(editor, dir.file("offset.loomora"), &project));
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
+    // The layout moves by 5 mm (nails stay inside the 250 mm support); moved by 15 mm, the nail at 0 degrees, 240 mm
+    // from the centre, would be at 255 mm and leave the support. A layout has one offset, so each one is a project.
+    REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 5.0, 0.0) == 0);
+    loomora_project *inside = nullptr;
+    REQUIRE(save_and_open(editor, dir.file("offset-inside.loomora"), &inside));
+    REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 15.0, 0.0) == 0);
+    loomora_project *outside = nullptr;
+    REQUIRE(save_and_open(editor, dir.file("offset-outside.loomora"), &outside));
     loomora_editor_close(editor);
 
     std::string message;
-    CHECK(validate_of(project, composition_request(ids, "", 1, 10), &message) == 0);
-    CHECK(validate_of(project, composition_request(ids, "", 2, 10), &message) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(validate_of(inside, composition_request(ids, "", 1, 10), &message) == 0);
+    CHECK(validate_of(outside, composition_request(ids, "", 1, 10), &message) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(message.compare(0, 8, "offset: ") == 0);
     loomora_path_job *job = nullptr;
-    CHECK(create_job_of(project, composition_request(ids, "", 2, 10), &job) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(create_job_of(outside, composition_request(ids, "", 1, 10), &job) == LOOMORA_ERR_INVALID_ITEM);
     CHECK(job == nullptr);
 
     loomora_path_job_free(job);
-    loomora_project_close(project);
+    loomora_project_close(outside);
+    loomora_project_close(inside);
 }
 
 TEST_CASE("composition offset: a nail whose centre lies on the edge of the support is accepted", "[path][composition]") {
@@ -812,9 +815,10 @@ TEST_CASE("composition offset: a nail whose centre lies on the edge of the suppo
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    // Composition 1 moves the layout by 10 mm: the nail at 0 degrees, 240 mm from the centre, has its centre on the
-    // 250 mm edge and its disc crosses it. A layout of the size of its support is placed like that at offset zero.
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 10.0, 0.0, 0)})) == 0);
+    // The layout moves by 10 mm: the nail at 0 degrees, 240 mm from the centre, has its centre on the 250 mm edge and
+    // its disc crosses it. A layout of the size of its support is placed like that at offset zero.
+    REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 10.0, 0.0) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
     loomora_project *project = nullptr;
     REQUIRE(save_and_open(editor, dir.file("edge.loomora"), &project));
     loomora_editor_close(editor);
@@ -828,12 +832,75 @@ TEST_CASE("composition offset: a nail whose centre lies on the edge of the suppo
     loomora_project_close(project);
 }
 
+TEST_CASE("composition offset: the position of the layout is used when the composition has no offset",
+          "[path][composition]") {
+    fstest::ScratchDir dir("path-composition-layout-offset");
+    loomora_editor *editor = nullptr;
+    path_reference::Ids ids;
+    REQUIRE(new_editor(&editor, &ids) == 0);
+    REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 10.0, 0.0) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
+    loomora_project *project = nullptr;
+    REQUIRE(save_and_open(editor, dir.file("layout-offset.loomora"), &project));
+    loomora_editor_close(editor);
+
+    // The composition has no offset member: the job takes the position of its layout, x_mm 10 and y_mm 0.
+    std::string message;
+    CHECK(validate_of(project, composition_request(ids, "", 1, 10), &message) == 0);
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job_of(project, composition_request(ids, "", 1, 10), &job) == 0);
+    REQUIRE(job != nullptr);
+    run_to_end(job);
+    rapidjson::Document doc;
+    doc.Parse(result_text(job, kName, path_reference::kCreatedAt).c_str());
+    REQUIRE_FALSE(doc.HasParseError());
+    REQUIRE(doc.HasMember("composition"));
+    CHECK(std::fabs(doc["composition"]["offset"]["x"].GetDouble() - 10.0) < 1e-9);
+    CHECK(std::fabs(doc["composition"]["offset"]["y"].GetDouble()) < 1e-9);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("composition offset: an offset member written by an older build is never read", "[path][composition]") {
+    fstest::ScratchDir dir("path-composition-legacy-offset");
+    loomora_editor *editor = nullptr;
+    path_reference::Ids ids;
+    REQUIRE(new_editor(&editor, &ids) == 0);
+    // An older file: the composition carries the member offset (15, 0), an unknown member that is kept and never
+    // read. The layout has no offset, so the nail at 0 degrees stays on the 250 mm support; read as an offset, the
+    // 15 mm would move it out.
+    std::string legacy = composition_object(ids, 0);
+    legacy.insert(legacy.find("\"geometry\":"), "\"offset\":{\"x\":15,\"y\":0},");
+    REQUIRE(store_compute(editor, compute_with(ids, {legacy})) == 0);
+    loomora_project *project = nullptr;
+    REQUIRE(save_and_open(editor, dir.file("legacy-offset.loomora"), &project));
+    loomora_editor_close(editor);
+
+    std::string message;
+    CHECK(validate_of(project, composition_request(ids, "", 1, 10), &message) == 0);
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job_of(project, composition_request(ids, "", 1, 10), &job) == 0);
+    REQUIRE(job != nullptr);
+    run_to_end(job);
+    rapidjson::Document doc;
+    doc.Parse(result_text(job, kName, path_reference::kCreatedAt).c_str());
+    REQUIRE_FALSE(doc.HasParseError());
+    REQUIRE(doc.HasMember("composition"));
+    CHECK(std::fabs(doc["composition"]["offset"]["x"].GetDouble()) < 1e-9);
+    CHECK(std::fabs(doc["composition"]["offset"]["y"].GetDouble()) < 1e-9);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
 TEST_CASE("result_json: the composition snapshot is unchanged after a later composition edit", "[path][composition]") {
     fstest::ScratchDir dir("path-composition-snapshot");
     loomora_editor *editor = nullptr;
     path_reference::Ids ids;
     REQUIRE(new_editor(&editor, &ids) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 2.0, -1.0, 10)})) == 0);
+    REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 2.0, -1.0) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 10)})) == 0);
     loomora_project *first = nullptr;
     REQUIRE(save_and_open(editor, dir.file("first.loomora"), &first));
 
@@ -855,8 +922,10 @@ TEST_CASE("result_json: the composition snapshot is unchanged after a later comp
     CHECK(snapshot["adjustments"]["brightness"].GetInt() == 10);
     CHECK(snapshot.HasMember("geometry"));
 
-    // A later edit of the composition (other offset and brightness): the result of the job does not change.
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 7.0, 3.0, 30)})) == 0);
+    // A later edit of the layout (other position) and of the composition (other brightness): the result of the job
+    // does not change.
+    REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 7.0, 3.0) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 30)})) == 0);
     CHECK(result_text(job, kName, path_reference::kCreatedAt) == before);
 
     // A job computed after the edit carries the edited values.
