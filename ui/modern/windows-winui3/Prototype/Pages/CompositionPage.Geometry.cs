@@ -44,8 +44,8 @@ public sealed partial class CompositionPage
         Enable(RotateLeftButton, picture, ChooseImageFirst);
         Enable(RotateRightButton, picture, ChooseImageFirst);
         Enable(RotationSlider, picture, ChooseImageFirst);
-        Enable(MirrorCheck, picture, ChooseImageFirst);
-        Enable(MirrorVerticalCheck, picture, ChooseImageFirst);
+        Enable(MirrorHorizontalButton, picture, ChooseImageFirst);
+        Enable(MirrorVerticalButton, picture, ChooseImageFirst);
         Enable(ZoomSlider, picture, ChooseImageFirst);
         Enable(ImageXBox, picture, ChooseImageFirst);
         Enable(ImageYBox, picture, ChooseImageFirst);
@@ -74,8 +74,8 @@ public sealed partial class CompositionPage
         {
             RotationSlider.Value = geometry.Rotation;
             ZoomSlider.Value = SizeScale.ToSlider(geometry.ZoomPercent);
-            MirrorCheck.IsChecked = geometry.FlipHorizontal;
-            MirrorVerticalCheck.IsChecked = geometry.FlipVertical;
+            MirrorHorizontalButton.IsChecked = geometry.FlipHorizontal;
+            MirrorVerticalButton.IsChecked = geometry.FlipVertical;
             SelectTag(CentringBox, geometry.Centring);
             (double offsetX, double offsetY) = Stage.PictureOffsetMm;
             ImageXBox.Value = offsetX;
@@ -121,8 +121,8 @@ public sealed partial class CompositionPage
     private void Mirror_Click(object sender, RoutedEventArgs e) =>
         ChangeGeometry(geometry => geometry with
         {
-            FlipHorizontal = MirrorCheck.IsChecked == true,
-            FlipVertical = MirrorVerticalCheck.IsChecked == true,
+            FlipHorizontal = MirrorHorizontalButton.IsChecked == true,
+            FlipVertical = MirrorVerticalButton.IsChecked == true,
         });
 
     // The size of the picture: the stage scales the picture around the crop frame, which keeps its place (JobStage.SetZoom).
