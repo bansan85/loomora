@@ -32,7 +32,7 @@
 
     {"go": "shell.nav-supports"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
-    {"set": "supports.support-list", "value": "Square 50"},
+    {"invoke": "supports.support1-actions-button"}, {"invoke": "supports.edit-menu-item"},
     {"wait": 1000},
     {"set": "supports.colour-box", "value": "#1E90FF"},
     {"expect": "supports.colour-swatch", "contains": "#1e90ff"},

@@ -17,7 +17,7 @@
 
     {"go": "shell.nav-supports"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
-    {"set": "supports.support-list", "value": "Square 50"},
+    {"invoke": "supports.support1-actions-button"}, {"invoke": "supports.edit-menu-item"},
     {"wait": 1000},
     {"expect_named": "supports.support-preview-canvas"},
     {"expect": "supports.name-box", "value": "Square 50", "timeout_ms": 10000},
