@@ -224,6 +224,10 @@ public sealed partial class ComputeNailsPage : Page
     private LayoutInfo? LayoutOf(CompositionParams composition) =>
         _layouts.FirstOrDefault(layout => layout.Id == composition.Layout && layout.Frame == composition.Frame);
 
+    // The offset of the layout of a composition: the composition stores none.
+    private CompositionPoint OffsetOf(CompositionParams composition) =>
+        LayoutOf(composition)?.Offset ?? new CompositionPoint(0, 0);
+
     private ImageItem? ImageOf(CompositionParams composition) => _images.FirstOrDefault(image => image.Id == composition.Image);
 
     // What a composition is missing from the project ("support", "nail layout" or "image"), or null when all of it is there.
@@ -748,8 +752,8 @@ public sealed partial class ComputeNailsPage : Page
         PlacementPicture? picture = await PictureOfAsync(composition, parameters);
         if (ticket != _checkTicket || _run != null)
             return;
-        string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), composition.Offset);
-        PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture, composition.Offset);
+        string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), OffsetOf(composition));
+        PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture, OffsetOf(composition));
         PlacementAnswer answer = PlacementBackend.Validate(Session.EditorHandle, request);
         ShowCheck(answer.Passed, answer.Message, answer.Field);
     }
@@ -882,9 +886,9 @@ public sealed partial class ComputeNailsPage : Page
                 return;
             ComputeNailsParams parameters = await CurrentParametersAsync(composition, layout);
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
-            string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), composition.Offset);
+            string json = PlacementBackend.WithOffset(JobsEntry.PlacementJson(parameters, nailParams, hasPicture: true), OffsetOf(composition));
             PlacementPicture? picture = await PictureOfAsync(composition, parameters);
-            PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture, composition.Offset);
+            PlacementRequest request = RequestOf(frame, parameters, nailParams, json, picture, OffsetOf(composition));
 
             PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, ShowRunProgress, source.Token);
             if (outcome.Succeeded)
