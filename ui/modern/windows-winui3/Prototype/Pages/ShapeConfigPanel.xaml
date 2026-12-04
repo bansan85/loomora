@@ -8,9 +8,8 @@
     <!-- The shape fields of a support, copied from the 2D editor of the supports page. Only the fields of the chosen
          shape show. The text below them gives the values the shape is drawn with, from the sizes above. -->
     <StackPanel Spacing="24">
-        <ComboBox x:Name="ShapeBox" Header="Shape" SelectedIndex="0" MinWidth="240"
+        <ComboBox x:Name="ShapeBox" SelectedIndex="0" MinWidth="240"
                   HorizontalAlignment="Left" SelectionChanged="Shape_SelectionChanged"
-                  AutomationProperties.Name="Shape"
                   AutomationProperties.AutomationId="shape.shape-combo">
             <ComboBoxItem Content="Circle" />
             <ComboBoxItem Content="Ellipse" />

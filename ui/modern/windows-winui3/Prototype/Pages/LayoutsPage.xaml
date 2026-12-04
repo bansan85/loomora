@@ -158,7 +158,7 @@
                                   AutomationProperties.AutomationId="layouts.frame-combo" />
 
                         <!-- The shape: the zone the nails of the layout must lie in. Stored with the layout, checked on save and kept by Generate nails; it starts as the shape of the support. The handles of the stage write its width and height here. -->
-                        <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True"
+                        <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True" ShapeHeader="Initial shape"
                                                 AutomationProperties.AutomationId="layouts.nail-shape-panel" AutomationProperties.Name="Nail shape" />
 
                         <!-- The position of the layout on its support, in mm from the centre: x to the right, y down. It is stored with the

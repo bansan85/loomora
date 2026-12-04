@@ -528,7 +528,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape |
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page, Initial shape on the Nail layouts page (the header of the box, set by the page) |
 | TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | Free silhouette hint |
 | NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm) |
 | NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm) |
