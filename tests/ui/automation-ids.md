@@ -214,7 +214,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
-| Expander "Advanced options" | `layouts.advanced-options-section` | Group | Advanced options |
 | TextBox "Minimum distance (mm)" | `layouts.minimum-distance-box` | Edit | Minimum distance (mm) |
 | TextBlock `NoNailsText` | `layouts.no-nails-text` | Text | No nails yet. Add a nail, or import a table. |
 | ListView `NailTable` | `layouts.nail-table-list` | List | Nails of the layout |

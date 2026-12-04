@@ -195,22 +195,19 @@
                                        AutomationProperties.AutomationId="layouts.nail-count-number" />
                         </Grid>
 
-                        <NumberBox x:Name="NailDiameterBox" Header="Nail diameter (mm)" Value="1.2"
-                                   SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                   ValueChanged="NailDiameterBox_ValueChanged"
-                                   AutomationProperties.Name="Nail diameter (mm)"
-                                   AutomationProperties.HelpText="One diameter for all the nails of the layout. Its diameter is used by the drilling and the strings."
-                                   AutomationProperties.AutomationId="layouts.nail-diameter-number" />
-
-                        <Expander Header="Advanced options" IsExpanded="True" HorizontalAlignment="Stretch" AutomationProperties.Name="Advanced options"
-                            AutomationProperties.AutomationId="layouts.advanced-options-section">
-                            <StackPanel Spacing="20">
-                                <TextBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Text="2" Width="160" HorizontalAlignment="Left"
-                                         AutomationProperties.Name="Minimum distance (mm)"
-                                         AutomationProperties.HelpText="Smallest distance allowed between two nails."
-                                         AutomationProperties.AutomationId="layouts.minimum-distance-box" />
-                            </StackPanel>
-                        </Expander>
+                        <!-- The nail diameter and the minimum distance between two nails, on one row. -->
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <NumberBox x:Name="NailDiameterBox" Header="Nail diameter (mm)" Value="1.2"
+                                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                       ValueChanged="NailDiameterBox_ValueChanged"
+                                       AutomationProperties.Name="Nail diameter (mm)"
+                                       AutomationProperties.HelpText="One diameter for all the nails of the layout. Its diameter is used by the drilling and the strings."
+                                       AutomationProperties.AutomationId="layouts.nail-diameter-number" />
+                            <TextBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Text="2" Width="160" HorizontalAlignment="Left"
+                                     AutomationProperties.Name="Minimum distance (mm)"
+                                     AutomationProperties.HelpText="Smallest distance allowed between two nails."
+                                     AutomationProperties.AutomationId="layouts.minimum-distance-box" />
+                        </StackPanel>
 
                         <StackPanel Spacing="8">
                             <TextBlock Text="Nails of the layout" Style="{ThemeResource SubtitleTextBlockStyle}"
