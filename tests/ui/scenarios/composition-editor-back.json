@@ -1,0 +1,33 @@
+{
+  "name": "composition-editor-back",
+  "description": "Back leaves the editor of a composition without saving it: the list shows the composition as it is stored, and Edit… opens it again with its stored name, so the name typed in the editor is not kept.",
+  "assumptions": [
+    "fixture composition/heart.loomora holds one composition, Composition (identifier 1)",
+    "the name box is written with set and read back with expect (the text the page sets with NameBox.Text)",
+    "the project is left unchanged and not saved; no close, so no prompt"
+  ],
+  "files": [
+    "composition/heart.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "composition/heart.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "heart", "timeout_ms": 10000},
+
+    {"go": "shell.nav-composition"},
+    {"invoke": "composition.composition1-actions-button", "timeout_ms": 10000},
+    {"invoke": "composition.edit-menu-item"},
+    {"expect": "composition.name-box", "value": "Composition", "timeout_ms": 10000},
+    {"set": "composition.name-box", "value": "Renamed"},
+    {"expect": "composition.name-box", "value": "Renamed"},
+    {"invoke": "composition.back-to-the-compositions-button"},
+    {"expect_list": "composition.list", "rows": [["Composition"]]},
+
+    {"invoke": "composition.composition1-actions-button"},
+    {"invoke": "composition.edit-menu-item"},
+    {"expect": "composition.name-box", "value": "Composition", "timeout_ms": 10000},
+    {"invoke": "composition.back-to-the-compositions-button"},
+    {"expect_list": "composition.list", "rows": [["Composition"]]}
+  ]
+}
