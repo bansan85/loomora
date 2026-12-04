@@ -29,7 +29,7 @@
     {"go": "shell.nav-spools"},
     {"expect_list": "spools.spool-list", "rows": [["Cotton thread", "#336699, 0.3 mm, 200 m"]], "timeout_ms": 10000},
     {"go": "shell.nav-layouts"},
-    {"expect_list": "layouts.layout-list", "rows": [["Grid of 100000 nails"]]},
+    {"expect_list": "layouts.layout-list", "rows": [["Grid of 100000 nails", "Support: Large frame"]]},
     {"invoke": "layouts.layout1-actions-button"},
     {"invoke": "layouts.edit-menu-item", "timeout_ms": 30000},
     {"expect": "layouts.name-box", "value": "Grid of 100000 nails", "timeout_ms": 30000},

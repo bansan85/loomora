@@ -566,7 +566,7 @@ public sealed partial class ComputeNailsPage : Page
     // The parameters as the controls hold them now. The page holds no rule: the backend checks them (the save, and
     // loomora_placement_validate). The seed is drawn once, the first time it is needed.
     // The nails of a run replace those of the chosen layout: its name is the computed name, and the number of nails it
-    // allows (its "Number of nails", set on the Nail layouts page) is the count. A layout that has no maximum asks for as
+    // allows (its "Maximum number of nails", set on the Nail layouts page) is the count. A layout that has no maximum asks for as
     // many nails as it holds, or the default of 200 when it holds fewer than the least a run can place. The support, the
     // layout and the image are those of the composition (FR-022).
     private async Task<ComputeNailsParams> CurrentParametersAsync(CompositionParams composition, LayoutInfo layout)

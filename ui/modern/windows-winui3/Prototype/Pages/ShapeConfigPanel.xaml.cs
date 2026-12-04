@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -13,6 +14,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
 {
     private const string FreeSilhouette = "Free silhouette";
     private const double DefaultSize = 200;
+    private string _shapeHeader = "Shape";
 
     // Exponent m: its spin step is the SmallChange of the field (0.1), redone in decimal (see SpinStep).
     private readonly SpinStep _exponentStep = new SpinStep(0.1m, 1);
@@ -26,7 +28,21 @@ internal sealed partial class ShapeConfigPanel : UserControl
     public ShapeConfigPanel()
     {
         InitializeComponent();
+        ApplyShapeHeader();
         Refresh();
+    }
+
+    // The header of the shape box, which is also its accessible name. The page that hosts the panel sets it: "Initial shape" on
+    // the Nail layouts page, "Shape" otherwise.
+    public string ShapeHeader
+    {
+        get => _shapeHeader;
+        set
+        {
+            _shapeHeader = value;
+            if (ShapeBox != null)
+                ApplyShapeHeader();
+        }
     }
 
     // Raised whenever a field changes (not while SetSpec fills them: then once, at the end).
@@ -119,6 +135,12 @@ internal sealed partial class ShapeConfigPanel : UserControl
     // crescent moon): the drawing does not change when only the longer side does.
     public static bool UsesShorterSide(string shape) =>
         shape is "Circle" or "Square" or "Regular polygon" or "Star" or "Crescent moon";
+
+    private void ApplyShapeHeader()
+    {
+        ShapeBox.Header = _shapeHeader;
+        AutomationProperties.SetName(ShapeBox, _shapeHeader);
+    }
 
     private void Shape_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
