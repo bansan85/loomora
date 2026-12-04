@@ -44,7 +44,7 @@ public sealed partial class SupportStage : UserControl
     private SupportOutlineMm? _support;
 
     // The colour of the support area (SetSupportColour); white until the page sets the colour of the support.
-    private Windows.UI.Color _fill = Windows.UI.Colors.White;
+    private Windows.UI.Color _fill = Microsoft.UI.Colors.White;
     private IReadOnlyList<StageZone> _zones = Array.Empty<StageZone>();
     private double _scale = 1;
     private double _centreX;

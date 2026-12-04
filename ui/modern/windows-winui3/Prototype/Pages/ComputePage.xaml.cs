@@ -993,7 +993,7 @@ public sealed partial class ComputePage : Page
     }
 
     // The path of the job as the stage draws it: its nails, the colour and the opacity of its spool, the transparency of the job, and its
-    // level and canvas as the job's progress reports them. Until a canvas is known, the string diameter of the page gives the canvas.
+    // level and canvas as the job's progress reports them. Until a canvas is known, the diameter of its spool gives the canvas.
     private PathView PathViewOf(PathComputationSession job, IReadOnlyList<(double X, double Y)> nails)
     {
         uint? spoolId = job.JobSpool;
@@ -1002,7 +1002,7 @@ public sealed partial class ComputePage : Page
         if (job.CanvasWidth > 0 && job.CanvasHeight > 0)
             canvas = (job.CanvasWidth, job.CanvasHeight);
         return new PathView(nails, spool?.Colour, PathComputationSession.OpacityOf(spool), job.JobTransparency,
-                            StringDiameterBox.Value, (int)job.Level, canvas);
+                            spool?.DiameterMm ?? 0, (int)job.Level, canvas);
     }
 
     // The layer runs over the lines of the path shown: its maximum is their number. A new path (none shown before, or another
