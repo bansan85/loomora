@@ -242,7 +242,8 @@ TEST_CASE("basic round trip: every field is read back", "[format][roundtrip]") {
                "\"background\":\"#ffffff\",\"outline\":{\"type\":\"rectangle\",\"params\":{\"width_mm\":500,"
                "\"height_mm\":500},\"polyline\":[[-250,-250],[250,-250],[250,250],[-250,250]]},\"exclusions\":[],"
                "\"surface\":\"plane\"}");
-    check_item(p, LOOMORA_KIND_LAYOUT, 1, "{\"id\":1,\"name\":\"Circle 200\",\"frame\":1,\"nail_count\":200}");
+    check_item(p, LOOMORA_KIND_LAYOUT, 1,
+               "{\"id\":1,\"name\":\"Circle 200\",\"frame\":1,\"nail_count\":200,\"x_mm\":0,\"y_mm\":0}");
     check_item(p, LOOMORA_KIND_IMAGE, 1,
                "{\"id\":1,\"name\":\"Portrait\",\"color_mode\":\"bw\",\"shape\":\"circle\",\"width_px\":8,"
                "\"height_px\":8,\"source\":{\"entry\":\"images/1/source.png\",\"format\":\"png\",\"size\":140},"
