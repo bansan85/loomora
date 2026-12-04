@@ -1,6 +1,7 @@
 // The containment check of a composition (loomora_composition_fit_check, contracts/c-api.md section 1, spec 007 D6).
 // Every rule is the backend's: this file passes the ids to it and reads its answer, the page holds no rule.
-// The offset checked is the one stored with the layout (loomora_editor_layout_set_offset), not a parameter.
+// Check tests the offset stored with the layout; CheckAt tests a candidate offset by storing it for the check (the layout's
+// offset is set with loomora_editor_layout_set_offset).
 using System;
 using System.Globalization;
 using System.Text;
