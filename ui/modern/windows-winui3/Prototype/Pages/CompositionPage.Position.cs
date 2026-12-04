@@ -15,6 +15,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 public sealed partial class CompositionPage
 {
     private const string NotChecked = "The position cannot be checked yet. Choose the nail layout again.";
+    private const string NotStored = "A position other than the stored one cannot be checked yet.";
 
     // The move to the centre: the number of steps and the time of each one (about 0.2 s), and the easing of the steps.
     private const int AnimationSteps = 12;
@@ -77,7 +78,8 @@ public sealed partial class CompositionPage
 
     // The check of a position, as the boxes and the stage ask for it: the backend's answer for the chosen layout at (x, y), in
     // mm. It is a native call of about a millisecond, made synchronously; the editor was opened when the layout was chosen
-    // (ShowLayoutAsync), so the call never waits on the UI thread. A position the project cannot check is refused.
+    // (ShowLayoutAsync), so the call never waits on the UI thread. A position the project cannot check is refused. The backend
+    // checks only the offset stored with the layout: any other position is refused until it can be stored and checked.
     private CompositionFitAnswer CheckPosition(double x, double y)
     {
         FrameInfo? frame = FrameChosen;
@@ -86,7 +88,9 @@ public sealed partial class CompositionPage
             return new CompositionFitAnswer(true, string.Empty, string.Empty);
         if (Session.EditorHandle == 0)
             return new CompositionFitAnswer(false, string.Empty, NotChecked);
-        return JobsEntry.CheckFitAsync(Session, frame.Id, layout.Id, x, y).GetAwaiter().GetResult();
+        if (x != layout.Offset.X || y != layout.Offset.Y)
+            return new CompositionFitAnswer(false, string.Empty, NotStored);
+        return JobsEntry.CheckFitAsync(Session, frame.Id, layout.Id).GetAwaiter().GetResult();
     }
 
     // The stage refused a drag (or a key) that would leave a nail outside the support: the layout keeps its last valid position.

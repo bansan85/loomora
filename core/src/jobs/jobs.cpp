@@ -415,7 +415,7 @@ std::uint64_t uint64_at(const Value &v, const std::string &path, std::uint64_t l
     return v.GetUint64();
 }
 
-// A closed object {x, y} of finite numbers: the offset of a composition, the pan of its geometry.
+// A closed object {x, y} of finite numbers: the pan of the geometry of a composition.
 void check_xy(const Value &v, const std::string &path) {
     static const char *const names[] = {"x", "y", nullptr};
     object_at(v, path);
@@ -545,8 +545,6 @@ void check_composition(const Value &c, const std::string &path, const ItemIds &i
     const std::uint32_t frame = reference_at(c, "frame", path);
     const std::uint32_t layout = reference_at(c, "layout", path);
     const std::uint32_t image = reference_at(c, "image", path);
-    if (const Value *offset = find(c, "offset"))
-        check_xy(*offset, join(path, "offset"));
     check_geometry(required(c, "geometry", path), join(path, "geometry"));
     check_composition_adjustments(required(c, "adjustments", path), join(path, "adjustments"));
     const bool frame_known = check_frame(frame, join(path, "frame"), items, missing);

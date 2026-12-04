@@ -1,12 +1,11 @@
 // C API of the composition (spec 007, T028; contracts/c-api.md, section 1):
 // loomora_composition_fit_check, the containment of a layout's nails on the outline of its support,
-// shifted by the composition offset. A thin layer over composition/fit.cpp: the frame and the
+// shifted by the offset of the layout. A thin layer over composition/fit.cpp: the frame and the
 // layout are looked up here on the editor, the rule is in fit.cpp. A try / catch wraps the call, so
 // no exception crosses a function declared here; no C++ type appears in a signature.
 #include "../include/loomora.h"
 #include "../include/loomora_composition.h"
 
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -49,10 +48,9 @@ int32_t refuse_item(const char *field, const char *why, char *out_field, size_t 
 
 extern "C" {
 
-int32_t loomora_composition_fit_check(const loomora_editor *e, uint32_t frame, uint32_t layout,
-                                      double offset_x_mm, double offset_y_mm, char *field,
+int32_t loomora_composition_fit_check(const loomora_editor *e, uint32_t frame, uint32_t layout, char *field,
                                       size_t field_cap, char *message, size_t message_cap) {
-    if (e == NULL || !std::isfinite(offset_x_mm) || !std::isfinite(offset_y_mm))
+    if (e == NULL)
         return LOOMORA_ERR_INVALID;
     try {
         const std::map<uint32_t, loomora::format::StagedFrame> &frames = e->editor.frames();
@@ -78,8 +76,9 @@ int32_t loomora_composition_fit_check(const loomora_editor *e, uint32_t frame, u
 
         const loomora::format::model::NailTable &nails = e->editor.layout_nails(layout);
         const double tolerance = loomora::format::limits().nail_in_frame_tolerance_mm;
-        const size_t first = loomora::composition::first_nail_outside(
-            support.outline.polyline, nails, offset_x_mm, offset_y_mm, tolerance);
+        const loomora::format::model::Layout &placed = lit->second.layout;
+        const size_t first = loomora::composition::first_nail_outside(support.outline.polyline, nails, placed.x_mm,
+                                                                      placed.y_mm, tolerance);
         if (first == nails.size())
             return 0;
         copy_text(field, field_cap, "offset");

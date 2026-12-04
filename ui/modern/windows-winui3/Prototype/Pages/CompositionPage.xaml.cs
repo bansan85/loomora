@@ -249,7 +249,8 @@ public sealed partial class CompositionPage : Page
             FillLayouts(composition.Layout);
             ImageBox.SelectedItem = _images.FirstOrDefault(item => item.Id == composition.Image);
             NameBox.Text = composition.Name;
-            _offset = (composition.Offset.X, composition.Offset.Y);
+            LayoutInfo? placed = _layouts.FirstOrDefault(layout => layout.Id == composition.Layout);
+            _offset = placed == null ? (0.0, 0.0) : (placed.Offset.X, placed.Offset.Y);
             ShowOffset();
         });
         _status = MissingText(composition);
@@ -390,7 +391,6 @@ public sealed partial class CompositionPage : Page
             ApplyState();
             return;
         }
-        (double x, double y) = _offset;
         SessionResult ensured = await Session.EnsureEditorAsync();
         if (!ensured.Succeeded)
         {
@@ -398,7 +398,7 @@ public sealed partial class CompositionPage : Page
             ApplyState();
             return;
         }
-        CompositionFitAnswer fit = await JobsEntry.CheckFitAsync(Session, frame.Id, layout.Id, x, y);
+        CompositionFitAnswer fit = await JobsEntry.CheckFitAsync(Session, frame.Id, layout.Id);
         if (!fit.Fits)
         {
             _status = fit.Message + " It is not saved.";
@@ -412,7 +412,7 @@ public sealed partial class CompositionPage : Page
             return;
         }
         uint? id = _open != null && string.Equals(_open.Name, name, StringComparison.Ordinal) ? _open.Id : null;
-        var composition = new CompositionParams(id, name, frame.Id, layout.Id, image.Id, new CompositionPoint(x, y),
+        var composition = new CompositionParams(id, name, frame.Id, layout.Id, image.Id,
             ToStored(stage, canvas.Value, Stage.PictureBox), CurrentAdjustments());
         // FR-031: the results computed from this composition are listed first; nothing is deleted before "Delete results".
         IReadOnlyList<ResultRecord> results = id is uint known

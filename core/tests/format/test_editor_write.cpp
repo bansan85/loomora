@@ -8,17 +8,20 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "../../include/loomora.h"
+#include "../../src/c_api_project_editor_handle.hpp"
 #include "../../src/c_api_project_handles.hpp"
 #include "../basic_project.hpp"
 #include "format/codec/nails_codec.hpp"
 #include "format/codec/sequence_codec.hpp"
 #include "format/io/memory_io.hpp"
 #include "format/json/json_in.hpp"
+#include "format/report.hpp"
 #include "format/sha256.hpp"
 #include "format/zip/zip_reader.hpp"
 #include "fs_test_util.hpp"
@@ -172,7 +175,8 @@ TEST_CASE("basic project: entries, order and manifest", "[format][editor]") {
     CHECK(f.find(", ") == std::string::npos);
     CHECK(f.find(": ") == std::string::npos);
     const Bytes layout = a.read("frames/1/layouts/1/layout.json");
-    CHECK(std::string(layout.begin(), layout.end()) == "{\"id\":1,\"name\":\"Circle 200\",\"frame\":1,\"nail_count\":200}");
+    CHECK(std::string(layout.begin(), layout.end()) ==
+          "{\"id\":1,\"name\":\"Circle 200\",\"frame\":1,\"nail_count\":200,\"x_mm\":0,\"y_mm\":0}");
     const Bytes image = a.read("images/1/image.json");
     CHECK(std::string(image.begin(), image.end()).find("\"source\":{\"entry\":\"images/1/source.png\",\"format\":\"png\",\"size\":") !=
           std::string::npos);
@@ -416,4 +420,128 @@ TEST_CASE("the editor creation arguments are checked", "[format][editor]") {
     CHECK(m.string("project_id", 64) == "01020304-0506-4708-890a-0b0c0d0e0f10");
     loomora_editor_close(e);
     loomora_editor_close(nullptr);
+}
+
+// ---- the offset of a layout: x_mm and y_mm, finite, 0 and 0 by default ------------------------------------------
+
+namespace {
+
+// An archive of `e` opened with the reader; the bytes stay alive as long as the object (the reader keeps them).
+class Reopened {
+  public:
+    explicit Reopened(loomora_editor *e) : bytes_(save_memory(e)), project_(nullptr) {
+        loomora_report *report = nullptr;
+        REQUIRE(loomora_project_open_memory(&bytes_[0], bytes_.size(), nullptr, nullptr, &project_, &report) == 0);
+        if (report != nullptr)
+            loomora_report_free(report);
+    }
+    ~Reopened() {
+        if (project_ != nullptr)
+            loomora_project_close(project_);
+    }
+    loomora_project *project() const { return project_; }
+
+  private:
+    Reopened(const Reopened &);
+    Reopened &operator=(const Reopened &);
+    Bytes bytes_;
+    loomora_project *project_;
+};
+
+// The item JSON of layout `id` as the reader gives it.
+std::string layout_item_json(loomora_project *p, uint32_t id) {
+    std::vector<char> buf(65536);
+    const int64_t n = loomora_project_item_json(p, LOOMORA_KIND_LAYOUT, id, reinterpret_cast<uint8_t *>(&buf[0]),
+                                                buf.size());
+    REQUIRE(n > 0);
+    return std::string(buf.begin(), buf.begin() + n);
+}
+
+// Checks that the item JSON `text` of a layout holds the offset (x, y) in mm.
+void expect_offset(const std::string &text, double x, double y) {
+    json::Document doc;
+    json::parse_document(text.data(), text.size(), doc, "layout.json");
+    json::Fields f(doc, "layout.json", "");
+    CHECK(f.number("x_mm") == x);
+    CHECK(f.number("y_mm") == y);
+}
+
+} // namespace
+
+TEST_CASE("a layout has the offset 0,0 by default", "[format][editor][layout]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t frame = 0, layout = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+    const Reopened r(e);
+    loomora_editor_close(e);
+    expect_offset(layout_item_json(r.project(), layout), 0.0, 0.0);
+}
+
+TEST_CASE("the offset of a layout is saved and read back", "[format][editor][layout]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t frame = 0, layout = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+    REQUIRE(loomora_editor_layout_set_offset(e, layout, 12.5, -3.25) == 0);
+    const Reopened r(e);
+    loomora_editor_close(e);
+    expect_offset(layout_item_json(r.project(), layout), 12.5, -3.25);
+}
+
+TEST_CASE("a layout added with an offset keeps it", "[format][editor][layout]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t frame = 0, unused = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &unused) == 0);
+    loomora_nail nail = loomora_nail();
+    nail.id = 1;
+    nail.kind = 1;
+    nail.diameter = 2;
+    uint32_t layout = 0;
+    REQUIRE(loomora_editor_add_layout(e, frame, "{\"name\":\"Shifted\",\"x_mm\":7,\"y_mm\":-2}", &nail, 1, &layout) == 0);
+    const Reopened r(e);
+    loomora_editor_close(e);
+    expect_offset(layout_item_json(r.project(), layout), 7.0, -2.0);
+}
+
+TEST_CASE("replacing a layout by JSON sets its offset", "[format][editor][layout]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t frame = 0, layout = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+    REQUIRE(loomora_editor_replace_item(e, LOOMORA_KIND_LAYOUT, layout, "{\"name\":\"Moved\",\"x_mm\":5,\"y_mm\":6}", 0) ==
+            0);
+    const Reopened r(e);
+    loomora_editor_close(e);
+    expect_offset(layout_item_json(r.project(), layout), 5.0, 6.0);
+}
+
+TEST_CASE("a layout offset that is not finite is refused and changes nothing", "[format][editor][layout]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t frame = 0, layout = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const double inf = std::numeric_limits<double>::infinity();
+    CHECK(loomora_editor_layout_set_offset(e, layout, nan, 0.0) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_layout_set_offset(e, layout, 0.0, inf) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_layout_set_offset(e, layout, -inf, 0.0) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_editor_layout_set_offset(e, 999, 1.0, 1.0) == LOOMORA_ERR_NOT_FOUND);
+    // The error of the core names the field.
+    try {
+        e->editor.layout_set_offset(layout, nan, 0.0);
+        FAIL("a NaN x_mm must be refused");
+    } catch (const loomora::format::FormatError &err) {
+        CHECK(std::string(err.what()).find("x_mm") != std::string::npos);
+    }
+    try {
+        e->editor.layout_set_offset(layout, 0.0, inf);
+        FAIL("an infinite y_mm must be refused");
+    } catch (const loomora::format::FormatError &err) {
+        CHECK(std::string(err.what()).find("y_mm") != std::string::npos);
+    }
+    const Reopened r(e);
+    loomora_editor_close(e);
+    expect_offset(layout_item_json(r.project(), layout), 0.0, 0.0);
 }
