@@ -1050,3 +1050,38 @@ TEST_CASE("path job: a transparency member of the request is not read", "[path]"
     loomora_path_job_free(plain);
     loomora_project_close(project);
 }
+
+TEST_CASE("the error counts only the pixels inside the nail outline: a white picture inside the nails stops at once", "[path]") {
+    // The frame is 500 mm square and the nails lie on a 200 mm circle, so the corners of the frame cannot be reached.
+    // The picture is white, with black corners only: no string is needed inside the nails, and the corners must not
+    // count in the error.
+    fstest::ScratchDir dir("path-api-outline");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+
+    std::vector<std::uint8_t> target(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 255);
+    const double half = kTargetSide / 2.0;
+    for (std::uint32_t y = 0; y < kTargetSide; ++y)
+        for (std::uint32_t x = 0; x < kTargetSide; ++x) {
+            const double dx = x + 0.5 - half, dy = y + 0.5 - half;
+            if (std::fabs(dx) > 0.4 * kTargetSide && std::fabs(dy) > 0.4 * kTargetSide) {
+                const std::size_t i = (static_cast<std::size_t>(y) * kTargetSide + x) * 4u;
+                target[i] = target[i + 1] = target[i + 2] = 0;
+            }
+        }
+
+    std::string text = request_json(ids, 1000);
+    const std::string threshold = "\"error_threshold_pct\":0";
+    text.replace(text.find(threshold), threshold.size(), "\"error_threshold_pct\":1");
+    loomora_path_job *job = nullptr;
+    REQUIRE(loomora_path_job_create(project, text.c_str(), &target[0], kTargetSide, kTargetSide, kAvailableBytes,
+                                    &job) == 0);
+    run_to_end(job);
+
+    const loomora_path_progress p = progress_of(job);
+    CHECK(p.stop_reason == 3u); // error_threshold: the error inside the nails is already below 1 %
+    CHECK(p.lines == 0u);
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
