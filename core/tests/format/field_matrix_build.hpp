@@ -272,6 +272,10 @@ class Builder {
         REQUIRE(loomora_editor_add_layout(e_, ids_.get(LOOMORA_KIND_FRAME, doc["frame"].GetUint()), json.c_str(),
                                           ns.nails.empty() ? nullptr : &ns.nails[0], ns.nails.size(), &id) == 0);
         ids_.kind[LOOMORA_KIND_LAYOUT][matrix_id] = id;
+        // The offset is not a member of the add call: it is set after it (0 and 0 when the entry has none).
+        const double x_mm = doc.HasMember("x_mm") ? doc["x_mm"].GetDouble() : 0.0;
+        const double y_mm = doc.HasMember("y_mm") ? doc["y_mm"].GetDouble() : 0.0;
+        REQUIRE(loomora_editor_layout_set_offset(e_, id, x_mm, y_mm) == 0);
         for (std::size_t i = 0; i < ns.labels.size(); ++i)
             REQUIRE(loomora_editor_layout_set_label(e_, id, ns.labels[i].first, ns.labels[i].second.c_str()) == 0);
         return id;
