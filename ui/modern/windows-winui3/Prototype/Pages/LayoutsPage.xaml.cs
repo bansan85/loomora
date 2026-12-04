@@ -131,9 +131,9 @@ public sealed partial class LayoutsPage : Page
 
     private void ProjectState_Changed(object? sender, EventArgs e) => OnSessionChanged();
 
-    // The session changed: the list is read again when the project, its read-only state, its handles or the identifiers
-    // of its layouts and supports changed, or when the nails of a layout changed (a nails run stores them). The editor
-    // of a change made here reads the list itself.
+    // The session changed: the list is read again when the project, its read-only state, its handles, the identifiers of
+    // its layouts or the stored content of its supports changed, or when the nails of a layout changed (a nails run stores
+    // them). The editor of a change made here reads the list itself.
     private void OnSessionChanged()
     {
         if (_busy)
@@ -144,10 +144,13 @@ public sealed partial class LayoutsPage : Page
             ApplyState();
     }
 
+    // What the rows show, as a key: the read-only state, the handles, the identifiers of the layouts and of the supports,
+    // and the supports as stored (a rename or a new outline changes their rows).
     private string ListKey() =>
         Session.HasProject
             ? Session.IsReadOnly + "|" + Session.HandleGeneration + "|" + string.Join(",", Session.Items(Native.KindLayout)) +
-              "|" + string.Join(",", Session.Items(Native.KindFrame))
+              "|" + string.Join(",", Session.Items(Native.KindFrame)) +
+              "|" + string.Join("\n", _store.Frames().Select(frame => frame.Json))
             : string.Empty;
 
     // Reads the supports and the layouts of the project again and shows them. An editor whose layout is gone, or
