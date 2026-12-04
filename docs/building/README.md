@@ -6,10 +6,10 @@ Commands start with `PS>` on the Windows host and `wsl$` inside WSL.
 
 ## Fetch the submodules
 
-Building the product never needs `docs/implementation/`. To work on the implementation or to run `tools/validate_records.py`, fetch both submodules:
+The build fetches the missing submodules itself (`docs/implementation/` excepted, see below), since building the product never needs it. To work on the implementation or to run `tools/validate_records.py`, fetch the docs submodule:
 
 ```
-git submodule update --init
+git -c protocol.file.allow=always submodule update --init docs/implementation
 ```
 
 ## Prerequisites
