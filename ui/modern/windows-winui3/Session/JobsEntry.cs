@@ -56,8 +56,8 @@ internal sealed record ComputePathParams(
         42, false);
 }
 
-// A point of a composition: the offset in millimetres (origin at the centre of the support, Y up), or the pan as
-// fractions of the picture (data-model.md, compute-json.md).
+// A point: the offset of a layout in millimetres (LayoutInfo.Offset, origin at the centre of the support), or the pan
+// of a composition as fractions of the picture (data-model.md, compute-json.md).
 internal sealed record CompositionPoint(double X, double Y);
 
 // The crop of a composition: left and top from 0 to 1, width and height above 0, as fractions of the picture
@@ -79,7 +79,7 @@ internal sealed record CompositionAdjustments(
 // A composition of the project (compute.json compositions.<id>, spec 007). Id is null for a composition not saved
 // yet: the project gives it the next identifier. Frame, Layout and Image name items of the project.
 internal sealed record CompositionParams(
-    uint? Id, string Name, uint Frame, uint Layout, uint Image, CompositionPoint Offset, CompositionGeometry Geometry,
+    uint? Id, string Name, uint Frame, uint Layout, uint Image, CompositionGeometry Geometry,
     CompositionAdjustments Adjustments)
 {
     // The combo items of the pages show the name of a composition (the other items of the pages do too).
@@ -446,16 +446,15 @@ internal static class JobsEntry
             SetOrRemove(path, "composition", composition is uint id ? JsonValue.Create(id) : null);
         });
 
-    // The containment of a layout of `frame` on its support, shifted by the offset in millimetres
+    // The containment of a layout of `frame` on its support, shifted by the offset stored with the layout
     // (loomora_composition_fit_check, spec 007 D6): the backend's answer, nothing is stored. The editor is
     // created first when needed; the answer names the refused member (offset, frame or layout) with its message.
-    public static async Task<CompositionFitAnswer> CheckFitAsync(ProjectSession session, uint frame, uint layout,
-                                                                 double offsetXMm, double offsetYMm)
+    public static async Task<CompositionFitAnswer> CheckFitAsync(ProjectSession session, uint frame, uint layout)
     {
         SessionResult ensured = await session.EnsureEditorAsync();
         if (!ensured.Succeeded)
             return new CompositionFitAnswer(false, string.Empty, ensured.Reason);
-        return CompositionFitBackend.Check(session.EditorHandle, frame, layout, offsetXMm, offsetYMm);
+        return CompositionFitBackend.Check(session.EditorHandle, frame, layout);
     }
 
     // The reason a composition cannot be deleted, shown by the page and enforced by DeleteCompositionAsync: a job
@@ -671,7 +670,7 @@ internal static class JobsEntry
         if (Token(composition, "name") is not string name || Id(composition, "frame") is not uint frame ||
             Id(composition, "layout") is not uint layout || Id(composition, "image") is not uint image)
             return null;
-        return new CompositionParams(id, name, frame, layout, image, ReadPoint(Child(composition, "offset")),
+        return new CompositionParams(id, name, frame, layout, image,
             ReadGeometry(Child(composition, "geometry")), ReadAdjustments(Child(composition, "adjustments")));
     }
 
@@ -701,7 +700,6 @@ internal static class JobsEntry
         entry["name"] = c.Name;
         entry["frame"] = c.Frame;
         entry["layout"] = c.Layout;
-        entry["offset"] = FillPoint(c.Offset);
         entry["image"] = c.Image;
         CompositionGeometry g = c.Geometry;
         entry["geometry"] = new JsonObject
