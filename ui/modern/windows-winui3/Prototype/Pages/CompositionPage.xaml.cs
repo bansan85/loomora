@@ -267,6 +267,8 @@ public sealed partial class CompositionPage : Page
         SupportOutlineMm zone = await CompositionStage.ReadZoneAsync(Session, frame, layout.Id);
         if (ticket != _shapesTicket)
             return;
+        _offset = (layout.Offset.X, layout.Offset.Y);
+        ShowOffset();
         Stage.SetLayoutZone(zone);
         if (nails == null)
         {
@@ -279,9 +281,7 @@ public sealed partial class CompositionPage : Page
         Stage.SetLayoutShapes(CompositionStage.OutlineOf(frame), nails);
         _shown = (layout.Id, layout.NailCount);
         if (centre)
-            MoveToCentre();
-        else
-            ShowOffset();
+            await CentreAsync();
     }
 
     // Removes the layout from the stage: its support and its nails go, and the position goes back to the centre.
