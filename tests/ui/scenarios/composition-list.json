@@ -1,0 +1,35 @@
+{
+  "name": "composition-list",
+  "description": "The Composition tab opens on the list of its compositions, not on the editor. Each row shows the name of its composition, and its \"...\" button opens a menu with Edit… and Remove. Edit… opens the editor on the composition of the row, + opens the editor on a new composition, and Back returns to the list.",
+  "assumptions": [
+    "fixture composition/heart.loomora holds one composition, Composition (identifier 1); the first free default name of a new composition is Composition 2 (scenario composition-default-name)",
+    "the \"...\" button of the row of the composition of identifier N is composition.composition<N>-actions-button; its menu holds composition.edit-menu-item and composition.remove-menu-item, created in code while the menu is open",
+    "the editor is collapsed while the list is shown, so composition.name-box is absent from the tree until Edit… or + is chosen",
+    "the rows are read by their names (expect_list): a complete composition has no suffix",
+    "the project is left unchanged and not saved; no close, so no prompt"
+  ],
+  "files": [
+    "composition/heart.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "composition/heart.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "heart", "timeout_ms": 10000},
+
+    {"go": "shell.nav-composition"},
+    {"expect_list": "composition.list", "rows": [["Composition"]], "timeout_ms": 10000},
+    {"expect_absent": "composition.name-box"},
+
+    {"invoke": "composition.composition1-actions-button"},
+    {"invoke": "composition.edit-menu-item"},
+    {"expect": "composition.name-box", "value": "Composition", "timeout_ms": 10000},
+    {"invoke": "composition.back-to-the-compositions-button"},
+    {"expect_list": "composition.list", "rows": [["Composition"]]},
+
+    {"invoke": "composition.add-button"},
+    {"expect": "composition.name-box", "value": "Composition 2", "timeout_ms": 10000},
+    {"invoke": "composition.back-to-the-compositions-button"},
+    {"expect_list": "composition.list", "rows": [["Composition"]]}
+  ]
+}
