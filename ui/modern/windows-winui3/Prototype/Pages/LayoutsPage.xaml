@@ -158,8 +158,23 @@
                                   AutomationProperties.AutomationId="layouts.frame-combo" />
 
                         <!-- The shape: the zone the nails of the layout must lie in. Stored with the layout, checked on save and kept by Generate nails; it starts as the shape of the support. The handles of the stage write its width and height here. -->
-                        <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True"
+                        <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True" ShapeHeader="Initial shape"
                                                 AutomationProperties.AutomationId="layouts.nail-shape-panel" AutomationProperties.Name="Nail shape" />
+
+                        <!-- The position of the layout on its support, in mm from the centre: x to the right, y down. It is stored with the
+                             layout (the same as a drag of the stage, LayoutsPage.xaml.cs, ApplyOffset). -->
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <NumberBox x:Name="OffsetXBox" Header="x (mm)" Value="0" SpinButtonPlacementMode="Compact" Width="160"
+                                       ValueChanged="OffsetBox_ValueChanged"
+                                       AutomationProperties.Name="x (mm)"
+                                       AutomationProperties.HelpText="The position of the layout on its support, x to the right."
+                                       AutomationProperties.AutomationId="layouts.offset-x-number" />
+                            <NumberBox x:Name="OffsetYBox" Header="y (mm)" Value="0" SpinButtonPlacementMode="Compact" Width="160"
+                                       ValueChanged="OffsetBox_ValueChanged"
+                                       AutomationProperties.Name="y (mm)"
+                                       AutomationProperties.HelpText="The position of the layout on its support, y downwards."
+                                       AutomationProperties.AutomationId="layouts.offset-y-number" />
+                        </StackPanel>
 
                         <!-- The number of nails the layout allows: the slider goes from 5 to 100,000 nails on a logarithmic scale (its handle
                              holds log10 of the number, LayoutsPage.xaml.cs); the field beside it gives the exact number, and 0 is no maximum. -->
@@ -168,34 +183,31 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Slider x:Name="NailCountSlider" Header="Number of nails" StepFrequency="0.001" SmallChange="0.01" LargeChange="0.1"
+                            <Slider x:Name="NailCountSlider" Header="Maximum number of nails" StepFrequency="0.001" SmallChange="0.01" LargeChange="0.1"
                                     ValueChanged="NailCountSlider_ValueChanged"
-                                    AutomationProperties.Name="Number of nails (slider)"
+                                    AutomationProperties.Name="Maximum number of nails (slider)"
                                     AutomationProperties.HelpText="From 5 to 100,000 nails, on a logarithmic scale. The field beside it gives the exact number."
                                     AutomationProperties.AutomationId="layouts.nail-count-slider" />
                             <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="0" Minimum="0" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="150" ValueChanged="NailCountBox_ValueChanged"
-                                       AutomationProperties.Name="Number of nails"
+                                       AutomationProperties.Name="Maximum number of nails"
                                        AutomationProperties.HelpText="The most nails the layout allows; 0 for no limit."
                                        AutomationProperties.AutomationId="layouts.nail-count-number" />
                         </Grid>
 
-                        <NumberBox x:Name="NailDiameterBox" Header="Nail diameter (mm)" Value="1.2"
-                                   SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                                   ValueChanged="NailDiameterBox_ValueChanged"
-                                   AutomationProperties.Name="Nail diameter (mm)"
-                                   AutomationProperties.HelpText="One diameter for all the nails of the layout. Its diameter is used by the drilling and the strings."
-                                   AutomationProperties.AutomationId="layouts.nail-diameter-number" />
-
-                        <Expander Header="Advanced options" IsExpanded="True" HorizontalAlignment="Stretch" AutomationProperties.Name="Advanced options"
-                            AutomationProperties.AutomationId="layouts.advanced-options-section">
-                            <StackPanel Spacing="20">
-                                <TextBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Text="2" Width="160" HorizontalAlignment="Left"
-                                         AutomationProperties.Name="Minimum distance (mm)"
-                                         AutomationProperties.HelpText="Smallest distance allowed between two nails."
-                                         AutomationProperties.AutomationId="layouts.minimum-distance-box" />
-                            </StackPanel>
-                        </Expander>
+                        <!-- The nail diameter and the minimum distance between two nails, on one row. -->
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <NumberBox x:Name="NailDiameterBox" Header="Nail diameter (mm)" Value="1.2"
+                                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                                       ValueChanged="NailDiameterBox_ValueChanged"
+                                       AutomationProperties.Name="Nail diameter (mm)"
+                                       AutomationProperties.HelpText="One diameter for all the nails of the layout. Its diameter is used by the drilling and the strings."
+                                       AutomationProperties.AutomationId="layouts.nail-diameter-number" />
+                            <TextBox x:Name="MinDistanceBox" Header="Minimum distance (mm)" Text="2" Width="160" HorizontalAlignment="Left"
+                                     AutomationProperties.Name="Minimum distance (mm)"
+                                     AutomationProperties.HelpText="Smallest distance allowed between two nails."
+                                     AutomationProperties.AutomationId="layouts.minimum-distance-box" />
+                        </StackPanel>
 
                         <StackPanel Spacing="8">
                             <TextBlock Text="Nails of the layout" Style="{ThemeResource SubtitleTextBlockStyle}"

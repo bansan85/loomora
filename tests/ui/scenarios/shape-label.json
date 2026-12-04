@@ -1,0 +1,38 @@
+{
+  "name": "shape-label",
+  "description": "The shape box of the shape panel is labelled by the page that hosts the panel: \"Initial shape\" on the Nail layouts page (the zone the nails of a layout must lie in, layouts.nail-shape-panel) and \"Shape\" on the Supports page (supports.support-shape-panel). The label is the header of the box and its accessible name (ShapeConfigPanel.ShapeHeader). This scenario opens the editor of a new layout and the editor of a new support, reads the shape each one opens on, checks that the panel of each editor names its controls, and leaves both without saving. The two labels themselves cannot be read by a step yet (see the assumptions).",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50 (500 mm square), one layout Circle 200 on it",
+    "the editor of a new layout opens on the circle inscribed in its support, so shape.shape-combo reads Circle (LayoutsPage.ShowZone); the editor of a new support opens on a Rectangle (scenario supports-default-name)",
+    "expect_named checks that each control of the panel has an accessible name, not which name: the texts 'Initial shape' (header and accessible name of shape.shape-combo on the Nail layouts page) and 'Shape' (the same on the Supports page) are not checked by this scenario",
+    "MISSING STEP, not added (UiTest/ScenarioRunner.cs has no step that reads a header or an exact accessible name): {\"expect_header\": \"shape.shape-combo\", \"value\": \"Initial shape\"} in the Nail layouts editor and {\"expect_header\": \"shape.shape-combo\", \"value\": \"Shape\"} in the Supports editor; once the runner has the step, these two lines go after the expect steps below",
+    "the project is left unchanged and not saved; both editors are closed with Back without saving, so no prompt"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-layouts"},
+    {"invoke": "layouts.add-layout-menu-button"},
+    {"invoke": "layouts.layout-menu-item", "timeout_ms": 15000},
+    {"expect": "shape.shape-combo", "value": "Circle", "timeout_ms": 10000},
+    {"expect_named": "layouts.nail-shape-panel"},
+    {"invoke": "layouts.back-to-the-nail-layouts-button"},
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]},
+
+    {"go": "shell.nav-supports"},
+    {"invoke": "supports.add-support-menu-button"},
+    {"invoke": "supports.2d-menu-item"},
+    {"expect": "shape.shape-combo", "value": "Rectangle", "timeout_ms": 10000},
+    {"expect_named": "supports.support-shape-panel"},
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
+
+    {"expect_file": "refgen/basic.loomora", "check": "same-bytes"}
+  ]
+}

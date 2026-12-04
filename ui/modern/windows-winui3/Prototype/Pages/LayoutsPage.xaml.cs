@@ -38,6 +38,8 @@ public sealed partial class LayoutsPage : Page
     private const string EditMenuId = "layouts.edit-menu-item";
     private const string DeleteMenuId = "layouts.delete-menu-item";
     private const string CountHelp = "The most nails the layout allows; 0 for no limit.";
+    private const string OffsetHelp = "The position of the layout on its support, in mm from the centre: x to the right, y downwards. " +
+                                      "A position that leaves a nail outside the support is refused.";
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -64,7 +66,12 @@ public sealed partial class LayoutsPage : Page
     private double[]? _zonePolyline;
     private bool _syncingMax;
 
-    // The Number of nails slider: a logarithmic scale from 5 to 100,000 nails. Its handle holds log10 of the number, so an equal
+    // The offset of the open layout as the project stores it (the last position stored and checked), and the guard of the two
+    // offset fields, which are written when the offset is shown.
+    private (double X, double Y) _storedOffset;
+    private bool _syncingOffset;
+
+    // The Maximum number of nails slider: a logarithmic scale from 5 to 100,000 nails. Its handle holds log10 of the number, so an equal
     // move of the handle is an equal ratio; the number it gives is a whole number, which the field beside it shows.
     private const int MinSliderNails = 5;
     private const int MaxSliderNails = 100000;
@@ -102,12 +109,11 @@ public sealed partial class LayoutsPage : Page
         NameBox.TextChanged += NameBox_TextChanged;
         LayoutPreview.ShapeResizeStarted += Preview_ShapeResizeStarted;
         LayoutPreview.ShapeResized += Preview_ShapeResized;
-        // A drag of the layout is checked by the containment check of the composition (CheckPosition) and refused with its reason. The
-        // offset of the layout is not stored: a nail layout has no record for it (its zone has no position), so the stage's
-        // LayoutOffsetCommitted is not subscribed. The stage holds the offset while the editor is open; it is reset when a layout or
-        // a support is opened.
+        // A position of the layout (a drag, or a value typed in the offset fields) is stored and checked by CheckPosition, and a
+        // refused one is reported with its reason. A committed drag shows its offset in the fields.
         LayoutPreview.FitCheck = CheckPosition;
         LayoutPreview.MoveRefused += Preview_MoveRefused;
+        LayoutPreview.LayoutOffsetCommitted += Preview_LayoutOffsetCommitted;
 
         // The page is cached by its frame: it listens to the project state only while it is shown.
         Loaded += (sender, e) =>
@@ -125,9 +131,9 @@ public sealed partial class LayoutsPage : Page
 
     private void ProjectState_Changed(object? sender, EventArgs e) => OnSessionChanged();
 
-    // The session changed: the list is read again when the project, its read-only state, its handles or the identifiers
-    // of its layouts and supports changed, or when the nails of a layout changed (a nails run stores them). The editor
-    // of a change made here reads the list itself.
+    // The session changed: the list is read again when the project, its read-only state, its handles, the identifiers of
+    // its layouts or the stored content of its supports changed, or when the nails of a layout changed (a nails run stores
+    // them). The editor of a change made here reads the list itself.
     private void OnSessionChanged()
     {
         if (_busy)
@@ -138,10 +144,13 @@ public sealed partial class LayoutsPage : Page
             ApplyState();
     }
 
+    // What the rows show, as a key: the read-only state, the handles, the identifiers of the layouts and of the supports,
+    // and the supports as stored (a rename or a new outline changes their rows).
     private string ListKey() =>
         Session.HasProject
             ? Session.IsReadOnly + "|" + Session.HandleGeneration + "|" + string.Join(",", Session.Items(Native.KindLayout)) +
-              "|" + string.Join(",", Session.Items(Native.KindFrame))
+              "|" + string.Join(",", Session.Items(Native.KindFrame)) +
+              "|" + string.Join("\n", _store.Frames().Select(frame => frame.Json))
             : string.Empty;
 
     // Reads the supports and the layouts of the project again and shows them. An editor whose layout is gone, or
@@ -203,6 +212,10 @@ public sealed partial class LayoutsPage : Page
         ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
 
         LayoutPreview.ReadOnly = reason != null;
+
+        // The position of the layout: stored with the layout, so a new one (not in the project yet) has none to edit.
+        ReadOnly.Apply(OffsetXBox, Session, _editing == null ? NotCheckedNew : OffsetHelp, _editing != null);
+        ReadOnly.Apply(OffsetYBox, Session, _editing == null ? NotCheckedNew : OffsetHelp, _editing != null);
 
         // The limits of the layout: its zone and the number of nails it allows.
         ReadOnly.Apply(NailShapePanel, Session, ZoneHelp);
@@ -308,7 +321,8 @@ public sealed partial class LayoutsPage : Page
         NailTable.ItemsSource = null;
         NoNailsText.Visibility = Visibility.Collapsed;
         LayoutPreview.ResetView();
-        LayoutPreview.LayoutOffsetMm = (0, 0);
+        _storedOffset = layout == null ? (0, 0) : _store.OffsetOf(layout.Id);
+        ShowOffset(_storedOffset);
         RedrawPreview();
         ShowEditor();
         ApplyState();
@@ -497,7 +511,7 @@ public sealed partial class LayoutsPage : Page
         _ = FillAlongContourAsync();
     }
 
-    // The thumb tooltip of the Number of nails slider: the whole number of nails the handle gives.
+    // The thumb tooltip of the Maximum number of nails slider: the whole number of nails the handle gives.
     private sealed class NailCountTooltipConverter : Microsoft.UI.Xaml.Data.IValueConverter
     {
         public object Convert(object value, Type targetType, object parameter, string language) =>
@@ -626,14 +640,14 @@ public sealed partial class LayoutsPage : Page
         NailShapePanel.SetSize(Math.Round(_resizeStart.WidthMm * factorX, 1), Math.Round(_resizeStart.HeightMm * factorY, 1));
     }
 
-    // The message of a position the layout cannot take: the check of the composition is asked for a saved layout only, with the
-    // editor open (the stage refuses a move until then, with this text).
+    // The message of a position the layout cannot take: a new layout has no stored position, and the editor must be open to store one.
     private const string NotCheckedNew = "The position of a new layout cannot be checked: save the layout, then move it.";
     private const string NotCheckedYet = "The position cannot be checked yet. Open the layout again.";
-    private const string NotCheckedMoved = "A position other than the stored one cannot be checked yet.";
 
-    // The check of a position of the layout, as the stage asks for it, in mm from the centre of the support: the containment of the
-    // saved layout on its support, shifted by the offset, by the backend (the same check as the Composition tab). Nothing is stored.
+    // The check of a position of the layout, in mm from the centre of the support, as the stage and the offset fields ask for it.
+    // The backend checks only the offset stored with the layout, so the position is stored first, then checked by the containment
+    // check of the composition (the same check as the Composition tab). A position that does not fit, or cannot be stored, is
+    // refused and the stored position is kept: the stage keeps its last valid position too.
     private CompositionFitAnswer CheckPosition(double x, double y)
     {
         LayoutInfo? layout = _editing;
@@ -641,18 +655,78 @@ public sealed partial class LayoutsPage : Page
             return new CompositionFitAnswer(false, string.Empty, NotCheckedNew);
         if (Session.EditorHandle == 0)
             return new CompositionFitAnswer(false, string.Empty, NotCheckedYet);
-        // The backend checks only the offset stored with the layout: any other position is refused until it can be stored and checked.
-        if (x != layout.Offset.X || y != layout.Offset.Y)
-            return new CompositionFitAnswer(false, string.Empty, NotCheckedMoved);
-        return JobsEntry.CheckFitAsync(Session, layout.Frame, layout.Id).GetAwaiter().GetResult();
+        (double X, double Y) candidate = (x, y);
+        if (candidate != _storedOffset && StoreOffset(layout.Id, candidate) is { } refusal)
+            return new CompositionFitAnswer(false, string.Empty, refusal);
+        CompositionFitAnswer answer = JobsEntry.CheckFitAsync(Session, layout.Frame, layout.Id).GetAwaiter().GetResult();
+        if (answer.Fits)
+        {
+            _storedOffset = candidate;
+            return answer;
+        }
+        string? restored = StoreOffset(layout.Id, _storedOffset);
+        return restored == null ? answer : new CompositionFitAnswer(false, string.Empty, restored);
     }
 
-    // The stage refused a move: the status line says why, and the layout keeps its last valid position.
-    private void Preview_MoveRefused(object? sender, string message)
+    // Stores an offset of the layout: the reason when the session refuses it, null when it is stored.
+    private string? StoreOffset(uint layout, (double X, double Y) offset)
     {
-        (double x, double y) = LayoutPreview.LayoutOffsetMm;
-        ShowStatus(InfoBarSeverity.Warning, "Move refused. " + message.Trim() + " The layout stays at x " +
+        try
+        {
+            _store.SetOffset(layout, offset.X, offset.Y);
+            return null;
+        }
+        catch (InvalidOperationException e)
+        {
+            return e.Message;
+        }
+    }
+
+    // The stage refused a move: the status line says why, and the layout keeps its stored position.
+    private void Preview_MoveRefused(object? sender, string message) => RefuseMove(message.Trim());
+
+    // A drag ended: its offset is stored and checked (ApplyOffset), and the fields show the result.
+    private void Preview_LayoutOffsetCommitted(object? sender, (double X, double Y) offset) => ApplyOffset(offset);
+
+    // A value typed in one of the offset fields is stored and checked as a drag is. A NaN (an empty field) is not a position yet.
+    private void OffsetBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_syncingOffset || _editing == null || double.IsNaN(OffsetXBox.Value) || double.IsNaN(OffsetYBox.Value))
+            return;
+        ApplyOffset((OffsetXBox.Value, OffsetYBox.Value));
+    }
+
+    // Stores and checks a position of the layout (CheckPosition), then shows the stored position: a refused one leaves it as it
+    // was and says why, and an accepted one clears the outcome line of an earlier refusal.
+    private void ApplyOffset((double X, double Y) offset)
+    {
+        CompositionFitAnswer answer = CheckPosition(offset.X, offset.Y);
+        ShowOffset(_storedOffset);
+        if (!answer.Fits)
+        {
+            RefuseMove(answer.Message.Length > 0 ? answer.Message : "The position does not fit the support.");
+            return;
+        }
+        if (StatusBar.Tag as string == "outcome")
+            StatusBar.IsOpen = false;
+    }
+
+    // The outcome line of a refused position: the reason, and the position the layout keeps.
+    private void RefuseMove(string reason)
+    {
+        (double x, double y) = _storedOffset;
+        ShowStatus(InfoBarSeverity.Warning, "Move refused. " + reason + " The layout stays at x " +
             x.ToString("0.0", CultureInfo.InvariantCulture) + " mm, y " + y.ToString("0.0", CultureInfo.InvariantCulture) + " mm.", false);
+    }
+
+    // Shows an offset in the two fields and on the stage. The stage's setter only moves the drawing: nothing is checked or stored.
+    private void ShowOffset((double X, double Y) offset)
+    {
+        _syncingOffset = true;
+        OffsetXBox.Value = offset.X;
+        OffsetYBox.Value = offset.Y;
+        _syncingOffset = false;
+        LayoutPreview.LayoutOffsetMm = offset;
     }
 
     // The zone changed: the name follows it while it can, the preview draws the new shape, and the nails of a new layout follow it.
@@ -1064,7 +1138,8 @@ internal sealed class LayoutListRow : System.ComponentModel.INotifyPropertyChang
 
     public string Name => Info.Name;
 
-    public string Summary => Info.Is3D ? "3D, planned" : string.Empty;
+    // The support the layout belongs to, then whether that support is 3D (planned, read-only).
+    public string Summary => "Support: " + Info.SupportName + (Info.Is3D ? ", 3D, planned" : string.Empty);
 
     public Geometry? Thumbnail { get; }
 
