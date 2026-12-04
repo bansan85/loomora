@@ -1,0 +1,42 @@
+{
+  "name": "recent-open-report",
+  "description": "Selecting a Recent projects item opens the file like Open does, and the report of the Project page is the one of that open: the warnings of a file with a warning, None for a file without one. The file is not written.",
+  "assumptions": [
+    "the fixtures are written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): refgen/basic.loomora (title Living room, no warning) and corpus/warning-warn.nail_distance.loomora (one warning, code warn.nail_distance)",
+    "Open and a Recent projects item run the same file check: Session.OpenAsync, then loomora_project_open_path, which validates the file as loomora_validate_path does (core/src/c_api_project_read.cpp, open_path_impl), so the report of the open is the report of the check",
+    "the Recent projects list is shown only with no project open, so the list is read and selected after a restart; a restart starts a fresh session on the same application data folder, keeps the list and clears the report",
+    "the rows are the file names without their extension (RecentRow.Title), most recent first, the order the settings scenario reads; an item is recent once its file has opened",
+    "the warning file is opened from the work directory first, then the basic file: the report shown after each Open, then after each Recent item, is the one of the file that was opened",
+    "same-bytes: a Recent item opens the file without writing it"
+  ],
+  "files": [
+    "refgen/basic.loomora",
+    "corpus/warning-warn.nail_distance.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "corpus/warning-warn.nail_distance.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.warnings-list", "contains": "warn.nail_distance", "timeout_ms": 10000},
+    {"expect": "project.errors-none-text", "value": "None"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"expect": "project.warnings-none-text", "value": "None"},
+
+    {"restart": true},
+    {"go": "shell.nav-project"},
+    {"expect_list": "project.recent-list", "rows": [["basic"], ["warning-warn.nail_distance"]]},
+    {"set": "project.recent-list", "value": "warning-warn.nail_distance"},
+    {"expect": "project.warnings-list", "contains": "warn.nail_distance", "timeout_ms": 10000},
+    {"expect": "project.errors-none-text", "value": "None"},
+    {"expect_file": "corpus/warning-warn.nail_distance.loomora", "check": "same-bytes"},
+
+    {"restart": true},
+    {"go": "shell.nav-project"},
+    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance"], ["basic"]]},
+    {"set": "project.recent-list", "value": "basic"},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"expect": "project.warnings-none-text", "value": "None"}
+  ]
+}
