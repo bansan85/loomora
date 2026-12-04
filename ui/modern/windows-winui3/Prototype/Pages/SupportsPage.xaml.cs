@@ -350,8 +350,7 @@ public sealed partial class SupportsPage : Page
         ShellWindow.Current?.Notify("\"" + name + "\" saved in the project. Save the project to write the file.");
     }
 
-    // Removes the support being edited, after a confirmation, with the layouts and the results that depend on it
-    // once the dependents dialog is confirmed.
+    // Removes the support being edited, after a confirmation (the Remove button of the editor).
     private async void RemoveSupport_Click(object sender, RoutedEventArgs e)
     {
         SupportItem? support = _editing;
@@ -359,8 +358,14 @@ public sealed partial class SupportsPage : Page
             return;
         bool accepted = await Notice.ConfirmAsync(XamlRoot, "Remove support?",
             "The support \"" + support.Name + "\" and its exclusion zones are removed from the project.", "Remove");
-        if (!accepted)
-            return;
+        if (accepted)
+            await RemoveAsync(support);
+    }
+
+    // Removes the support through the session, with the layouts and the results that depend on it once the dependents
+    // dialog is confirmed, then shows the list. The caller has checked that nothing else runs.
+    private async Task RemoveAsync(SupportItem support)
+    {
         _working = true;
         try
         {
