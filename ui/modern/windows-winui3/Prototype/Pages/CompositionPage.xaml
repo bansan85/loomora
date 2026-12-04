@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Loomora.WinUI.Prototype">
 
-    <!-- The Composition tab (spec 007, iteration 5; contracts/ui-composition.md). The rail of the six numbered sections comes
+    <!-- The Composition tab (spec 007, iteration 5; contracts/ui-composition.md). The rail of the numbered sections comes
          first in the markup, so the Tab order follows the steps (FR-038); the list of the compositions and the stage follow.
          Wide (the page is 960 px or more): the rail is beside the stage. Narrow: the stage is full width, the list and then the rail
          go under it (FR-040). The width is the page's, not the window's: the navigation pane takes 240 px of the window. The state
@@ -23,15 +23,6 @@
             </Grid.RowDefinitions>
             <!-- The rail: the status line, then the six numbered sections. -->
             <StackPanel x:Name="Rail" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Spacing="24">
-
-                <StackPanel Spacing="8">
-                    <TextBlock Text="1 Support" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
-                    <ComboBox x:Name="SupportBox" PlaceholderText="Choose a support" HorizontalAlignment="Stretch"
-                              SelectionChanged="SupportBox_SelectionChanged"
-                              AutomationProperties.Name="Support"
-                              AutomationProperties.AutomationId="composition.support-combo" />
-                </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Text="2 Nail layout" Style="{ThemeResource SubtitleTextBlockStyle}"
