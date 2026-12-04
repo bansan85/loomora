@@ -630,6 +630,7 @@ public sealed partial class LayoutsPage : Page
     // editor open (the stage refuses a move until then, with this text).
     private const string NotCheckedNew = "The position of a new layout cannot be checked: save the layout, then move it.";
     private const string NotCheckedYet = "The position cannot be checked yet. Open the layout again.";
+    private const string NotCheckedMoved = "A position other than the stored one cannot be checked yet.";
 
     // The check of a position of the layout, as the stage asks for it, in mm from the centre of the support: the containment of the
     // saved layout on its support, shifted by the offset, by the backend (the same check as the Composition tab). Nothing is stored.
@@ -640,7 +641,10 @@ public sealed partial class LayoutsPage : Page
             return new CompositionFitAnswer(false, string.Empty, NotCheckedNew);
         if (Session.EditorHandle == 0)
             return new CompositionFitAnswer(false, string.Empty, NotCheckedYet);
-        return JobsEntry.CheckFitAsync(Session, layout.Frame, layout.Id, x, y).GetAwaiter().GetResult();
+        // The backend checks only the offset stored with the layout: any other position is refused until it can be stored and checked.
+        if (x != layout.Offset.X || y != layout.Offset.Y)
+            return new CompositionFitAnswer(false, string.Empty, NotCheckedMoved);
+        return JobsEntry.CheckFitAsync(Session, layout.Frame, layout.Id).GetAwaiter().GetResult();
     }
 
     // The stage refused a move: the status line says why, and the layout keeps its last valid position.

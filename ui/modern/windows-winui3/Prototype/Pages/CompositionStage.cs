@@ -34,7 +34,7 @@ internal static class CompositionStage
         stage.SetLayoutZone(zone);
         if (stored == null)
             return;
-        stage.LayoutOffsetMm = (stored.Offset.X, stored.Offset.Y);
+        stage.LayoutOffsetMm = (layout.Offset.X, layout.Offset.Y);
         if (image == null)
         {
             stage.ClearPicture();
