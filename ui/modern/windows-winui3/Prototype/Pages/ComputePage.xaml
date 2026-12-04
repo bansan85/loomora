@@ -394,7 +394,7 @@
                                AutomationProperties.Name="Value not saved" AutomationProperties.LiveSetting="Assertive"
                                AutomationProperties.AutomationId="compute.problem-text" />
                     <TextBlock x:Name="NotSavedText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the transparency, the resolution and the engine."
+                               Text="Saved in the project: the picture type, the composition, the spools, the name of the result, the fill pattern and its parameters, the algorithm and its parameters, the seed, the comparison of the weaving orders, the number of lines, the maximum string length, the error threshold, the start nail, the resolution and the engine."
                                AutomationProperties.Name="What is saved"
                                AutomationProperties.AutomationId="compute.not-saved-text" />
                     <TextBlock x:Name="NailsText" Style="{StaticResource Hint}" TextWrapping="Wrap"
@@ -443,11 +443,6 @@
                               AutomationProperties.Name="Quality and engine"
                               AutomationProperties.AutomationId="compute.quality-and-engine-section">
                         <StackPanel Spacing="20">
-                            <NumberBox x:Name="TransparencyBox" Header="Transparency" Value="1" Maximum="1" SmallChange="0.05"
-                                       SpinButtonPlacementMode="Compact" ValueChanged="SavedNumber_ValueChanged"
-                                       AutomationProperties.Name="Transparency"
-                                       AutomationProperties.HelpText="How much of the picture one string covers, above 0 and up to 1."
-                                       AutomationProperties.AutomationId="compute.transparency-number" />
                             <TextBlock x:Name="StringDiameterText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
                                        Text="Choose a spool: the string diameter comes from it." AutomationProperties.LiveSetting="Polite"
                                        AutomationProperties.Name="String diameter"
