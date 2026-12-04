@@ -19,7 +19,7 @@
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
 
     {"go": "shell.nav-layouts"},
-    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]},
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]},
     {"set": "layouts.layout-list", "value": "Circle 200"},
     {"wait": 500},
     {"expect_absent": "layouts.name-box"},
@@ -30,12 +30,12 @@
     {"set": "shape.width-number", "value": 90},
     {"expect": "layouts.name-box", "value": "Circle 200"},
     {"invoke": "layouts.back-to-the-nail-layouts-button"},
-    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]},
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]},
 
     {"invoke": "layouts.layout1-actions-button"},
     {"invoke": "layouts.delete-menu-item"},
     {"expect": "dependents.results-list", "contains": "\"Portrait on circle\""},
     {"invoke": "dependents.cancel-button"},
-    {"expect_list": "layouts.layout-list", "rows": [["Circle 200"]]}
+    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]}
   ]
 }

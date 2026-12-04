@@ -7,7 +7,7 @@
     "the project is dirty after the parameters are set (each change is saved in the project as it is made), so the close shows the unsaved-changes prompt; the armed answer Discard ends the process without a save. A Save here would be a different scenario",
     "close passes only when the process exits within its timeout (20 s): a run that holds the window open fails it",
     "restart starts a fresh process; it does not reopen the last project, so the file is picked and opened again (as in nails-reopen)",
-    "same-bytes checks that the project file was not written at all, by the run or by the close; validate checks that it is still a valid project. The one layout is read from the Nail layouts page (expect_list, one row Circle 5 mm): a new layout would add a row",
+    "same-bytes checks that the project file was not written at all, by the run or by the close; validate checks that it is still a valid project. The one layout is read from the Nail layouts page (expect_list, one row Circle 5 mm with its support Circle 200): a new layout would add a row",
     "not checked: that the process was still computing when it got the close; the nails of a stopped run in memory (no step reads them)"
   ],
   "files": [
@@ -117,7 +117,8 @@
       "expect_list": "layouts.layout-list",
       "rows": [
         [
-          "Circle 5 mm"
+          "Circle 5 mm",
+          "Support: Circle 200"
         ]
       ]
     },
