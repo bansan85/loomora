@@ -161,8 +161,9 @@
                 </StackPanel>
             </Border>
 
-            <!-- Current project: Save writes back to its file; Save as… chooses another file for the project; Export… writes a copy with the options below. -->
-            <StackPanel Spacing="12">
+            <!-- Current project, with its Results and Export options: shown only once a project is opened or created (RefreshProjectState).
+                 Save writes back to its file; Save as… chooses another file for the project; Export… writes a copy with the options below. -->
+            <StackPanel x:Name="CurrentSection" Spacing="12" Visibility="Collapsed">
                 <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
                 <TextBox x:Name="TitleBox" Header="Project title" AutomationProperties.Name="Project title"
