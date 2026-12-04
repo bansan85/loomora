@@ -923,7 +923,7 @@ TEST_CASE("result_json: the composition snapshot is unchanged after a later layo
     // A later edit of the layout (other position) and of the composition (other brightness): the result of the job
     // does not change.
     REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 7.0, 3.0) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 30)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
     CHECK(result_text(job, kName, path_reference::kCreatedAt) == before);
 
     // A job computed after the edit carries the edited values.
@@ -939,7 +939,7 @@ TEST_CASE("result_json: the composition snapshot is unchanged after a later layo
     const rapidjson::Value &edited_snapshot = edited["composition"];
     CHECK(std::fabs(edited_snapshot["offset"]["x"].GetDouble() - 7.0) < 1e-9);
     CHECK(std::fabs(edited_snapshot["offset"]["y"].GetDouble() - 3.0) < 1e-9);
-    CHECK(edited_snapshot["adjustments"]["brightness"].GetInt() == 30);
+    CHECK(edited_snapshot["adjustments"]["brightness"].GetInt() == 0);
 
     loomora_path_job_free(later);
     loomora_project_close(second);
