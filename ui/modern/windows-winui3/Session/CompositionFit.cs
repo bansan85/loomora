@@ -2,6 +2,7 @@
 // Every rule is the backend's: this file passes the ids to it and reads its answer, the page holds no rule.
 // The offset checked is the one stored with the layout (loomora_editor_layout_set_offset), not a parameter.
 using System;
+using System.Globalization;
 using System.Text;
 
 namespace Loomora.WinUI.Session;
@@ -31,6 +32,29 @@ internal static unsafe class CompositionFitBackend
         string reason = Decode(message);
         return new CompositionFitAnswer(false, Decode(field),
                                         reason.Length > 0 ? reason : ProjectSession.CodeText(code));
+    }
+
+    // Checks the layout of `frame` at `candidate` (mm), the offset the layout holds being `stored`. The backend checks only the
+    // offset stored with the layout, so the candidate is stored for the check and `stored` put back at once: on return the
+    // editor holds `stored` again, and nothing is recorded (the project does not become unsaved). A candidate the backend
+    // refuses (not finite, unknown layout) is a refusal; a failure to put `stored` back stops the program.
+    internal static CompositionFitAnswer CheckAt(nint editor, uint frame, uint layout, (double X, double Y) stored,
+                                                 (double X, double Y) candidate)
+    {
+        int rc = Native.EditorLayoutSetOffset(editor, layout, candidate.X, candidate.Y);
+        if (rc != 0)
+            return new CompositionFitAnswer(false, "offset", ProjectSession.CodeText(rc));
+        try
+        {
+            return Check(editor, frame, layout);
+        }
+        finally
+        {
+            int restored = Native.EditorLayoutSetOffset(editor, layout, stored.X, stored.Y);
+            if (restored != 0)
+                throw new InvalidOperationException("The stored offset of layout " + layout.ToString(CultureInfo.InvariantCulture)
+                                                    + " could not be put back: " + ProjectSession.CodeText(restored));
+        }
     }
 
     // The text of a NUL-terminated UTF-8 buffer.
