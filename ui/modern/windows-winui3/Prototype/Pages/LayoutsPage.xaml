@@ -183,14 +183,14 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Slider x:Name="NailCountSlider" Header="Number of nails" StepFrequency="0.001" SmallChange="0.01" LargeChange="0.1"
+                            <Slider x:Name="NailCountSlider" Header="Maximum number of nails" StepFrequency="0.001" SmallChange="0.01" LargeChange="0.1"
                                     ValueChanged="NailCountSlider_ValueChanged"
-                                    AutomationProperties.Name="Number of nails (slider)"
+                                    AutomationProperties.Name="Maximum number of nails (slider)"
                                     AutomationProperties.HelpText="From 5 to 100,000 nails, on a logarithmic scale. The field beside it gives the exact number."
                                     AutomationProperties.AutomationId="layouts.nail-count-slider" />
                             <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="0" Minimum="0" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="150" ValueChanged="NailCountBox_ValueChanged"
-                                       AutomationProperties.Name="Number of nails"
+                                       AutomationProperties.Name="Maximum number of nails"
                                        AutomationProperties.HelpText="The most nails the layout allows; 0 for no limit."
                                        AutomationProperties.AutomationId="layouts.nail-count-number" />
                         </Grid>
