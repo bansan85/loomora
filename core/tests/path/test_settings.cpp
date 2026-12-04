@@ -26,7 +26,7 @@ const std::uint64_t kLowBytes = 32ull * 1024ull * 1024ull; // the standard canva
 // The keys of the settings object (research D14), in the order of the research.
 const char *const kSettingsKeys[] = {
     "algorithm",        "algorithm_version", "mode",         "engine",         "resolution",    "resolution_used",
-    "pixels_per_string", "transparency",     "contrast",    "string_diameter_mm", "line_limit", "max_length_m",
+    "pixels_per_string", "opacity",          "contrast",    "string_diameter_mm", "line_limit", "max_length_m",
     "error_threshold_pct", "min_step_mm",    "start_nail",  "start_rotation", "seed",          "stop_reason",
     "lines",            "length_mm",         "initial_error", "final_error",  "clipper2_commit", "backend_version"};
 
@@ -51,7 +51,7 @@ std::string request_json(const fx::Ids &ids, uint32_t lines) {
            ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(ids.spool) + "]," +
            "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"auto\"," +
            "\"line_count\":" + fx::uint_text(lines) + ",\"max_length_m\":300,\"error_threshold_pct\":0," +
-           "\"transparency\":0.6,\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\"," +
+           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\"," +
            "\"start_nail\":null}";
 }
 
