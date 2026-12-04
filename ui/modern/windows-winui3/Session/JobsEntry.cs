@@ -41,14 +41,14 @@ internal sealed record MetaheuristicParams(string Variant, int Iterations);
 // empty when none is; ResultName is null when the name is empty (absent in the file).
 internal sealed record ComputePathParams(
     string Mode, string Algorithm, string FillPattern, double MaxLengthM, double ErrorThresholdPct, uint? StartNail,
-    int LineCount, double Transparency, string Resolution, string Engine,
+    int LineCount, string Resolution, string Engine,
     string Strategy, uint? Frame, uint? Layout, uint? Image, uint[]? Spools, string? ResultName,
     HatchingParams Hatching, PolygonalParams Polygonal, LeastSquaresParams LeastSquares,
     MetaheuristicParams Metaheuristic, uint Seed, bool CompareStrategies)
 {
     // The values of a project that never saved the Compute path page (the defaults of the page, ADR 0028).
     public static ComputePathParams Default { get; } = new ComputePathParams(
-        JobsEntry.ModePhoto, JobsEntry.Greedy, JobsEntry.NoFillPattern, 300, 1, null, 3000, 1,
+        JobsEntry.ModePhoto, JobsEntry.Greedy, JobsEntry.NoFillPattern, 300, 1, null, 3000,
         JobsEntry.StandardResolution, JobsEntry.AutoEngine, JobsEntry.Sequential,
         null, null, null, null, null,
         new HatchingParams(45, 5), new PolygonalParams(JobsEntry.SquaresShape, 10),
@@ -187,7 +187,7 @@ internal static class JobsEntry
             mode, algorithm ?? defaults.Algorithm, Token(path, "fill_pattern") ?? defaults.FillPattern,
             Number(path, "max_length_m") ?? defaults.MaxLengthM,
             Number(path, "error_threshold_pct") ?? defaults.ErrorThresholdPct, start,
-            (int?)Number(path, "line_count") ?? defaults.LineCount, Number(path, "transparency") ?? defaults.Transparency,
+            (int?)Number(path, "line_count") ?? defaults.LineCount,
             Token(path, "resolution") ?? defaults.Resolution, Token(path, "engine") ?? defaults.Engine,
             Token(path, "strategy") ?? defaults.Strategy,
             Id(path, "frame"), Id(path, "layout"), Id(path, "image"), Ids(path["spools"]), Token(path, "result_name"),
@@ -603,7 +603,7 @@ internal static class JobsEntry
         path["error_threshold_pct"] = p.ErrorThresholdPct;
         path["start_nail"] = p.StartNail.HasValue ? JsonValue.Create(p.StartNail.Value) : null;
         path["line_count"] = p.LineCount;
-        path["transparency"] = p.Transparency;
+        path.Remove("transparency"); // Drops the former transparency member of compute_path.
         path["resolution"] = p.Resolution;
         path["engine"] = p.Engine;
         path["strategy"] = p.Strategy;

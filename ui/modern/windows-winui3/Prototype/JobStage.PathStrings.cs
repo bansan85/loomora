@@ -1,7 +1,7 @@
 // The strings of a computed path on the stage (the Compute path preview): one segment per pair of consecutive nails the path visits,
 // in the order of its steps. JobStage.xaml.cs draws the support, the nails and the picture; this part adds the strings above the
 // nails, in the same frame: mm from the centre of the support, moved by the layout offset, as the nails are (ApplyLayoutOffset).
-// The strings take the colour of the job's spool, drawn with the job's transparency (else the spool's opacity), and the layer shows
+// The strings take the colour of the job's spool, drawn with the spool's opacity, and the layer shows
 // the first lines of the path. Each segment is its own element, so the strokes of overlapping segments add up as the layers of the
 // core's preview do: with a stroke opacity a, k overlapping strings let through (1 - a) to the power k.
 using System;
@@ -17,14 +17,12 @@ using Windows.UI;
 namespace Loomora.WinUI.Prototype;
 
 // What the stage draws of a computed path: its nails in the order of its steps (mm from the centre of the support), the colour
-// and the opacity of its spool (a null colour is the fallback red), the job's transparency (null: the spool's opacity), the
-// string diameter in mm and the resolution level (ImageEditPipeline.Resolution*), and the canvas of the job in pixels when the
-// job has one (null: the canvas is computed from the frame).
+// and the opacity of its spool (a null colour is the fallback red), the string diameter in mm, the resolution level
+// (ImageEditPipeline.Resolution*), and the canvas of the job in pixels when the job has one (null: computed from the frame).
 internal sealed record PathView(
     IReadOnlyList<(double X, double Y)> Nails,
     string? SpoolColour,
     double? SpoolOpacity,
-    double? Transparency,
     double DiameterMm,
     int Level,
     (uint Width, uint Height)? Canvas);
@@ -39,7 +37,7 @@ public sealed partial class JobStage
     // The container of the strings (the path strings of the view) and its segments: one Line each, in the container.
     private Canvas? _strings;
     private readonly List<Line> _segments = new List<Line>();
-    // The stroke of the segments: the spool's colour, with the opacity of the job. It is made again for each new path.
+    // The stroke of the segments: the spool's colour, with the opacity of the spool. It is made again for each new path.
     private SolidColorBrush? _stroke;
     private PathView? _path;
 
@@ -155,12 +153,11 @@ public sealed partial class JobStage
     }
 
     // The colour, the opacity and the text of the colour of the strings: the spool's colour (the fallback red when it is not
-    // known), and the opacity of the job's transparency, else the spool's, else opaque, clamped to 0 to 1.
+    // known), and the spool's opacity, else opaque, clamped to 0 to 1.
     private static (Color Colour, double Opacity, string Hex) StringLook(PathView path)
     {
         Color? colour = ColourOf(path.SpoolColour);
-        double? opacity = path.Transparency ?? path.SpoolOpacity;
-        double alpha = opacity is { } value && double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 1;
+        double alpha = path.SpoolOpacity is { } value && double.IsFinite(value) ? Math.Clamp(value, 0, 1) : 1;
         if (colour is { } known)
             return (known, alpha, path.SpoolColour!);
         return (FallbackStringColor, alpha, FallbackStringHex);
