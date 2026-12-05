@@ -101,9 +101,6 @@
                             <MenuFlyoutItem x:Name="LayoutMenuItem" Text="Layout" AutomationProperties.Name="Layout"
                                             Click="AddLayout_Click"
                                             AutomationProperties.AutomationId="layouts.layout-menu-item" />
-                            <MenuFlyoutItem x:Name="ImportTableMenuItem" Text="Import table…" AutomationProperties.Name="Import table"
-                                            Click="ImportTable_Click"
-                                            AutomationProperties.AutomationId="layouts.import-table-menu-item" />
                         </MenuFlyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
@@ -157,6 +154,17 @@
                         <!-- The shape: the zone the nails of the layout must lie in. Stored with the layout, checked on save and kept by Generate nails; it starts as the shape of the support. The handles of the stage write its width and height here. -->
                         <local:ShapeConfigPanel x:Name="NailShapePanel" ShowSize="True" ShapeHeader="Initial shape"
                                                 AutomationProperties.AutomationId="layouts.nail-shape-panel" AutomationProperties.Name="Nail shape" />
+
+                        <!-- The nails of a CSV coordinates shape come from a table file: the import adds them as a new layout of this
+                             support. Shown for that shape only (ShowCsvRow). -->
+                        <StackPanel x:Name="CsvRow" Spacing="8" Visibility="Collapsed">
+                            <Button x:Name="ChooseCsvButton" Content="Choose CSV file…" Tag="window" Click="ChooseCsv_Click"
+                                    HorizontalAlignment="Left" AutomationProperties.Name="Choose CSV file"
+                                    AutomationProperties.AutomationId="layouts.choose-csv-file-button" />
+                            <TextBlock Text="Nails come from a table file (CSV, TSV, JSON, SVG or DXF). They are added as a new layout of this support."
+                                       Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="layouts.csv-hint-text" />
+                        </StackPanel>
 
                         <!-- The position of the layout on its support, in mm from the centre: x to the right, y down. It is stored with the
                              layout (the same as a drag of the stage, LayoutsPage.xaml.cs, ApplyOffset). -->

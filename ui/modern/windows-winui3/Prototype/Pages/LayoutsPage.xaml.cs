@@ -38,6 +38,8 @@ public sealed partial class LayoutsPage : Page
     private const string EditMenuId = "layouts.edit-menu-item";
     private const string DeleteMenuId = "layouts.delete-menu-item";
     private const string CountHelp = "The most nails the layout allows; 0 for no limit.";
+    private const string CsvShape = "CSV coordinates";
+    private const string CsvHelp = "Adds the nails of a table file as a new layout of this support.";
     private const string OffsetHelp = "The position of the layout on its support, in mm from the centre: x to the right, y downwards. " +
                                       "A position that leaves a nail outside the support is refused.";
 
@@ -197,7 +199,7 @@ public sealed partial class LayoutsPage : Page
         string? addReason = !hasProject ? NoProjectReason : reason ?? (hasFrame ? null : NoSupportReason);
         AddLayoutButton.IsEnabled = addReason == null;
         AutomationProperties.SetHelpText(AddLayoutButton, addReason ?? "Adds a layout, or imports one from a nail table.");
-        foreach (MenuFlyoutItem item in new[] { LayoutMenuItem, ImportTableMenuItem })
+        foreach (MenuFlyoutItem item in new[] { LayoutMenuItem })
         {
             item.IsEnabled = addReason == null;
             AutomationProperties.SetHelpText(item, addReason ?? string.Empty);
@@ -210,6 +212,7 @@ public sealed partial class LayoutsPage : Page
         ReadOnly.Apply(AddNailButton, Session);
         ReadOnly.Apply(SaveButton, Session);
         ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
+        ShowCsvRow();
 
         LayoutPreview.ReadOnly = reason != null;
 
@@ -235,6 +238,13 @@ public sealed partial class LayoutsPage : Page
             ShowStatus(InfoBarSeverity.Informational, NoSupportReason);
         else if (StatusBar.Severity == InfoBarSeverity.Informational && StatusBar.Tag as string == "state")
             StatusBar.IsOpen = false;
+    }
+
+    // The table import is offered for a CSV coordinates shape only; a light project cannot run it.
+    private void ShowCsvRow()
+    {
+        CsvRow.Visibility = NailShapePanel.Shape == CsvShape ? Visibility.Visible : Visibility.Collapsed;
+        ReadOnly.Apply(ChooseCsvButton, Session, CsvHelp);
     }
 
     private void ShowStatus(InfoBarSeverity severity, string message, bool state = true)
@@ -730,6 +740,7 @@ public sealed partial class LayoutsPage : Page
     {
         if (_nameFollowsShape && NameBox.Text != NailShapePanel.Spec.Description)
             SetName(NailShapePanel.Spec.Description);
+        ShowCsvRow();
         RedrawPreview();
         _ = FillAlongContourAsync();
     }
@@ -845,12 +856,17 @@ public sealed partial class LayoutsPage : Page
 
     // ---- import ----
 
-    private void ImportTable_Click(object sender, RoutedEventArgs e) => _ = ImportAsync();
+    // The table import of the editor: the support of the layout is the one chosen in the dialog.
+    private void ChooseCsv_Click(object sender, RoutedEventArgs e)
+    {
+        if (CurrentFrame() is { } support)
+            _ = ImportAsync(support);
+    }
 
-    // Picks a nail table (CSV, TSV, JSON, SVG or DXF), checks it and adds its nails as a new layout of the chosen support.
-    // The dialog stays open on an error and lists every error with its line and its reason: nothing is imported unless
-    // the whole file is valid.
-    private async Task ImportAsync()
+    // Picks a nail table (CSV, TSV, JSON, SVG or DXF), checks it and adds its nails as a new layout of the support given,
+    // selected in the dialog. The dialog stays open on an error and lists every error with its line and its reason: nothing
+    // is imported unless the whole file is valid.
+    private async Task ImportAsync(FrameInfo support)
     {
         List<FrameInfo> supports = _frames.Where(frame => !frame.Is3D).ToList();
         if (_busy || supports.Count == 0 || Session.IsReadOnly)
@@ -858,7 +874,7 @@ public sealed partial class LayoutsPage : Page
         _busy = true;
         try
         {
-            ComboBox frameBox = new ComboBox { Header = "Support", MinWidth = 240, ItemsSource = supports, SelectedIndex = 0 };
+            ComboBox frameBox = new ComboBox { Header = "Support", MinWidth = 240, ItemsSource = supports, SelectedItem = supports.Find(frame => frame.Id == support.Id) };
             AutomationProperties.SetName(frameBox, "Support of the imported layout");
             AutomationProperties.SetAutomationId(frameBox, "layouts.import-frame-combo");
             TextBlock fileText = new TextBlock { Text = NoFile };
@@ -1001,6 +1017,7 @@ public sealed partial class LayoutsPage : Page
                 " into the new layout \"" + name + "\"" +
                 (warnings == 0 ? "." : " with " + warnings + (warnings == 1 ? " warning: " : " warnings: ") +
                  string.Join(" ", imported.Issues.Where(issue => !issue.IsError).Take(3).Select(issue => issue.Message)));
+            ShowList();
             Reload();
             ShowStatus(InfoBarSeverity.Success, message, false);
             ShellWindow.Current?.Notify(message);
