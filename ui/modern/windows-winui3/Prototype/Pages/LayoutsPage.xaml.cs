@@ -218,8 +218,6 @@ public sealed partial class LayoutsPage : Page
             ShowStatus(InfoBarSeverity.Informational, NoProjectReason);
         else if (reason != null)
             ShowStatus(InfoBarSeverity.Informational, reason + " You can look at its layouts, but not change them.");
-        else if (!hasFrame)
-            ShowStatus(InfoBarSeverity.Informational, NoSupportReason);
         else if (StatusBar.Severity == InfoBarSeverity.Informational && StatusBar.Tag as string == "state")
             StatusBar.IsOpen = false;
     }
