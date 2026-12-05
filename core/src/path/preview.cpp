@@ -94,17 +94,19 @@ PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side) {
     const std::uint32_t limit = max_side < 1 ? 1u : max_side;
     const double box_w = 2.0 * input.half_width_mm;
     const double box_h = 2.0 * input.half_height_mm;
+    if (box_w >= box_h)
+        return make_preview_at(input, limit, other_side(static_cast<double>(limit) * box_h / box_w));
+    return make_preview_at(input, other_side(static_cast<double>(limit) * box_w / box_h), limit);
+}
 
+PreviewImage make_preview_at(const PreviewInput &input, std::uint32_t width, std::uint32_t height) {
     PreviewImage out;
-    if (box_w >= box_h) {
-        out.width = limit;
-        out.height = other_side(static_cast<double>(limit) * box_h / box_w);
-    } else {
-        out.height = limit;
-        out.width = other_side(static_cast<double>(limit) * box_w / box_h);
-    }
+    out.width = width < 1 ? 1u : width;
+    out.height = height < 1 ? 1u : height;
     const std::int64_t w = out.width;
     const std::int64_t h = out.height;
+    const double box_w = 2.0 * input.half_width_mm;
+    const double box_h = 2.0 * input.half_height_mm;
     const double scale_x = static_cast<double>(w) / box_w;
     const double scale_y = static_cast<double>(h) / box_h;
 

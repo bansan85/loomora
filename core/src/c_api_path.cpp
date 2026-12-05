@@ -476,6 +476,20 @@ int64_t loomora_path_job_thumbnail_png(const loomora_path_job *job, uint8_t *buf
     }
 }
 
+int64_t loomora_path_job_canvas_png(const loomora_path_job *job, uint8_t *buf, size_t cap) {
+    if (job == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        const loomora::path::JobProgress p = job->job->progress();
+        const loomora::path::PreviewImage image =
+            loomora::path::make_preview_at(preview_input(*job), p.canvas_w, p.canvas_h);
+        const std::vector<std::uint8_t> png = loomora::path::encode_png_rgba(image);
+        return give_bytes(png.data(), png.size(), buf, cap);
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
 int64_t loomora_path_job_settings(const loomora_path_job *job, char *buf, size_t cap) {
     if (job == nullptr)
         return LOOMORA_ERR_INVALID;

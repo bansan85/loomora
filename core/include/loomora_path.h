@@ -52,6 +52,9 @@ LOOMORA_API int64_t loomora_path_job_preview(const loomora_path_job *job, uint32
                                              uint8_t *rgba, size_t cap, uint32_t *w, uint32_t *h);
 LOOMORA_API int64_t loomora_path_job_thumbnail_png(const loomora_path_job *job, uint8_t *buf,
                                                    size_t cap);
+/* The drawing at the computation size: the canvas of the job at its resolution level (canvas_w by canvas_h pixels,
+   1, 2 or 0.5 px per string), as a PNG. Size query with buf NULL, as loomora_path_job_thumbnail_png. */
+LOOMORA_API int64_t loomora_path_job_canvas_png(const loomora_path_job *job, uint8_t *buf, size_t cap);
 LOOMORA_API int64_t loomora_path_job_settings(const loomora_path_job *job, char *buf, size_t cap);
 LOOMORA_API int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *name,
                                                  const char *created_at, char *buf, size_t cap,

@@ -56,6 +56,10 @@ struct PreviewImage {
 // white support gives 112. Pixels no segment crosses take the support colour.
 PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side);
 
+// The drawing with exactly `width` by `height` pixels (a zero is taken as 1), the frame box filling it and the same layer
+// model as make_preview. The job uses it for its computation size: its canvas at the resolution level.
+PreviewImage make_preview_at(const PreviewInput &input, std::uint32_t width, std::uint32_t height);
+
 } // namespace path
 } // namespace loomora
 
