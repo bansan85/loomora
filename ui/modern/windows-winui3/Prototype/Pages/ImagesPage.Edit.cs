@@ -1,11 +1,11 @@
-// The editor of a picture of the Images page. The Edit item of the "…" menu of a row (a click on the row does nothing)
-// replaces the list with the editor, in the page itself (as the Supports page does): the name, the picture, its type
-// and its mode. The person renames the image, changes the type or the mode, or replaces the picture with another file
-// (Replace image: the new picture is decoded and detected at once, and its detected type and mode fill the two fields,
-// which can still be changed). Save stores what changed and goes back to the list: the replacement goes through
-// loomora_editor_replace_image, a new name or colour mode through loomora_editor_replace_item, both through the
-// dependents dialog (a new name never asks; results that use the picture are removed after the person confirms a new
-// colour mode or picture); the type and the mode go to compute.json (ADR 0025). Back changes nothing.
+// The editor of a picture of the Images page. A click on a row, or the Edit item of its "…" menu, replaces the list with
+// the editor, in the page itself (as the Supports page does): the name, the picture, its type. The person renames the
+// image, changes the type, or replaces the picture with another file (Replace image: the new picture is decoded and
+// detected at once; its detected type fills the type field, and its detected mode is stored with it). Save stores what
+// changed and goes back to the list: the replacement goes through loomora_editor_replace_image, a new name or colour
+// mode through loomora_editor_replace_item, both through the dependents dialog (a new name never asks; results that use
+// the picture are removed after the person confirms a new colour mode or picture); the type goes to compute.json
+// (ADR 0025), and the mode only with a replacement. Back changes nothing.
 using System;
 using System.Linq;
 using System.Text;
@@ -26,9 +26,16 @@ public sealed partial class ImagesPage
     // The limit of the core for the name of an item (kMaxNameBytes, core/src/format/model/common.hpp), in UTF-8 bytes.
     private const int MaxNameBytes = 256;
 
-    // What the person chose in the editor: the name (trimmed, never empty), the type and the mode, and the picture
-    // that replaces the current one (null when the picture stays).
-    private sealed record EditChoice(string Name, int Type, int Mode, DecodedPicture? Replacement, string? ReplacementFile);
+    // Segoe Fluent Icons glyphs of the picture types: stacked shapes, and a photograph.
+    private const string SolidShapesGlyph = "\uE81E";
+    private const string PhotographGlyph = "\uE91B";
+
+    // The picture chosen with Replace image: the decoded picture, its file name, and the mode detected for it.
+    private sealed record ChosenPicture(DecodedPicture Picture, string FileName, int Mode);
+
+    // What the person chose in the editor: the name (trimmed, never empty), the type, and the picture that replaces
+    // the current one (null when the picture stays).
+    private sealed record EditChoice(string Name, int Type, ChosenPicture? Replacement);
 
     // The image the editor shows: what the project held for it when the editor was opened (the name and size, the type
     // and the mode), and the project it belongs to.
@@ -37,10 +44,9 @@ public sealed partial class ImagesPage
     // The image being edited; null while the list is shown.
     private EditedImage? _edited;
 
-    // The replacement chosen with Replace image (null when the picture stays), the reason the last one was refused, and
+    // The picture chosen with Replace image (null when the picture stays), the reason the last one was refused, and
     // whether the picker is open.
-    private DecodedPicture? _replacement;
-    private string? _replacementFile;
+    private ChosenPicture? _replacement;
     private string? _replaceProblem;
     private bool _choosing;
 
@@ -59,10 +65,30 @@ public sealed partial class ImagesPage
 
     private void InitializeEditor()
     {
-        EditTypeBox.Items.Add(new ComboBoxItem { Content = "Solid shapes", Tag = TypeSolidShapes });
-        EditTypeBox.Items.Add(new ComboBoxItem { Content = "Photograph", Tag = TypePhotograph });
-        EditModeBox.Items.Add(new ComboBoxItem { Content = "Gray levels", Tag = ModeGray });
-        EditModeBox.Items.Add(new ComboBoxItem { Content = "Colour", Tag = ModeColor });
+        EditTypeBox.Items.Add(TypeItem("Solid shapes", SolidShapesGlyph, TypeSolidShapes));
+        EditTypeBox.Items.Add(TypeItem("Photograph", PhotographGlyph, TypePhotograph));
+    }
+
+    // A picture type of the list: a pictogram before its text. The automation name is the text, so a test finds the
+    // item by it; the tag is the type.
+    private static ComboBoxItem TypeItem(string text, string glyph, int type)
+    {
+        var item = new ComboBoxItem
+        {
+            Tag = type,
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children =
+                {
+                    new FontIcon { Glyph = glyph, FontSize = 16 },
+                    new TextBlock { Text = text },
+                },
+            },
+        };
+        AutomationProperties.SetName(item, text);
+        return item;
     }
 
     // ---- the two views ----
@@ -90,14 +116,11 @@ public sealed partial class ImagesPage
         (int Type, int Mode) current = CurrentChoice(jobs, facts);
         _edited = new EditedImage(facts, current, ProjectKey());
         _replacement = null;
-        _replacementFile = null;
         _replaceProblem = null;
         _choosing = false;
-        EditorTitle.Text = "Edit \"" + facts.Name + "\"";
         EditNameBox.Text = facts.Name;
         EditImageText.Text = facts.Name;
         EditTypeBox.SelectedIndex = current.Type == TypeSolidShapes ? 0 : 1;
-        EditModeBox.SelectedIndex = current.Mode == ModeGray ? 0 : 1;
         ApplyEditorState();
         ListScroll.Visibility = Visibility.Collapsed;
         EditorScroll.Visibility = Visibility.Visible;
@@ -108,7 +131,6 @@ public sealed partial class ImagesPage
     {
         _edited = null;
         _replacement = null;
-        _replacementFile = null;
         _replaceProblem = null;
         EditorScroll.Visibility = Visibility.Collapsed;
         ListScroll.Visibility = Visibility.Visible;
@@ -138,7 +160,6 @@ public sealed partial class ImagesPage
         EditProblemText.Text = nameProblem ?? _replaceProblem ?? string.Empty;
         EditNameBox.IsEnabled = reason == null;
         EditTypeBox.IsEnabled = reason == null;
-        EditModeBox.IsEnabled = reason == null;
         EditReplaceButton.IsEnabled = reason == null && !_choosing;
         EditSaveButton.IsEnabled = reason == null && nameProblem == null && !_choosing;
         AutomationProperties.SetHelpText(EditSaveButton, reason ?? string.Empty);
@@ -171,11 +192,9 @@ public sealed partial class ImagesPage
                 (int Type, int Mode) detected = await Pictures.DetectAsync(picture.Image);
                 if (!ReferenceEquals(_edited, edited))
                     return;
-                _replacement = picture;
-                _replacementFile = file;
+                _replacement = new ChosenPicture(picture, file, detected.Mode);
                 EditImageText.Text = edited.Facts.Name + " (replaced by " + file + ")";
                 EditTypeBox.SelectedIndex = detected.Type == TypeSolidShapes ? 0 : 1;
-                EditModeBox.SelectedIndex = detected.Mode == ModeGray ? 0 : 1;
                 _replaceProblem = null;
             }
             catch (PictureException ex)
@@ -199,8 +218,7 @@ public sealed partial class ImagesPage
         EditedImage? edited = _edited;
         if (edited == null || _choosing || Blocked() != null)
             return;
-        var choice = new EditChoice(EditNameBox.Text.Trim(), TagOf(EditTypeBox), TagOf(EditModeBox), _replacement,
-                                    _replacementFile);
+        var choice = new EditChoice(EditNameBox.Text.Trim(), TagOf(EditTypeBox), _replacement);
         _working = true;
         Refresh(null);
         bool leave = false;
@@ -220,19 +238,21 @@ public sealed partial class ImagesPage
     private static int TagOf(ComboBox box) => (int)((ComboBoxItem)box.SelectedItem).Tag;
 
     // Stores what the person changed. True when the editor can close (done, nothing to change, or the picture is
-    // changed and only its type and mode failed, which is reported); false when nothing was changed, so that the person
-    // can correct the choice and save again.
+    // changed and only its compute.json entry failed, which is reported); false when nothing was changed, so that the
+    // person can correct the choice and save again.
     private async Task<bool> SaveEditAsync(EditedImage edited, EditChoice choice)
     {
         ImageFacts facts = edited.Facts;
         string operation = "Edit of \"" + facts.Name + "\"";
         bool renamed = choice.Name != facts.Name;
-        if (choice.Replacement == null && (choice.Type, choice.Mode) == edited.Current && !renamed)
+        if (choice.Replacement == null && choice.Type == edited.Current.Type && !renamed)
             return true;
 
-        // From here on the image is known by its new name: the item the core stores carries it.
+        // From here on the image is known by its new name: the item the core stores carries it. The mode is the detected
+        // one of a replacement, else the one the project holds.
         ImageFacts target = facts with { Name = choice.Name };
-        string colorMode = ColorModeOf((choice.Type, choice.Mode));
+        int mode = choice.Replacement?.Mode ?? edited.Current.Mode;
+        string colorMode = ColorModeOf((choice.Type, mode));
         if (choice.Replacement != null || colorMode != facts.ColorMode || renamed)
         {
             SessionResult changed;
@@ -276,7 +296,7 @@ public sealed partial class ImagesPage
                                                          string description)
     {
         uint id = facts.Id;
-        DecodedPicture? picture = choice.Replacement;
+        DecodedPicture? picture = choice.Replacement?.Picture;
         if (picture == null)
         {
             if (facts.Width <= 0 || facts.Height <= 0)
@@ -305,19 +325,20 @@ public sealed partial class ImagesPage
             Native.KindImage, id, DependentsChange.Change, description);
     }
 
-    // Keeps the type and the mode in compute.json, read again now: the picture change above has pruned nothing, but
-    // the entry is the one the project holds after it.
+    // Keeps the type in compute.json, read again now: the picture change above has pruned nothing, but the entry is the
+    // one the project holds after it. The mode is written only for a replaced picture (its detected mode); otherwise the
+    // mode the project holds stays as it is.
     private async Task StoreChoiceAsync(ImageFacts facts, EditChoice choice, string operation)
     {
         JsonObject? jobs = JobsBase(out string? problem);
         if (jobs == null)
         {
             Notice.Error(operation, problem ?? "The compute parameters cannot be read.",
-                "The picture is changed; its type and mode are not.", "Fix the project file, then edit again.");
+                "The picture is changed; its compute parameters are not.", "Fix the project file, then edit again.");
             return;
         }
         string type = TypeToken(choice.Type);
-        string mode = ModeToken(choice.Mode);
+        string? mode = choice.Replacement == null ? null : ModeToken(choice.Replacement.Mode);
         JsonObject next = Pruned(jobs, Session.Items(Native.KindImage));
         SetAdjustments(next, facts.Id, type, mode);
         if (next.ToJsonString() != jobs.ToJsonString())
@@ -325,13 +346,13 @@ public sealed partial class ImagesPage
             SessionResult stored = await StoreJobsAsync(next);
             if (!stored.Succeeded)
             {
-                Notice.Error(operation, stored.Reason, "The picture is changed; its type and mode are not.",
+                Notice.Error(operation, stored.Reason, "The picture is changed; its compute parameters are not.",
                     "Try again.");
                 return;
             }
         }
-        string what = choice.ReplacementFile == null ? "is" : "now uses \"" + choice.ReplacementFile + "\" and is";
-        ShellWindow.Current?.Notify("\"" + facts.Name + "\" " + what + " " + TypeText(type) + ", " + ModeText(mode)
+        string what = choice.Replacement == null ? "is" : "now uses \"" + choice.Replacement.FileName + "\" and is";
+        ShellWindow.Current?.Notify("\"" + facts.Name + "\" " + what + " " + TypeText(type)
                                     + ". Save the project to keep it.");
     }
 

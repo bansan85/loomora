@@ -1,10 +1,10 @@
 // The Images page (spec 004, T060), bound to the session. Import takes a PNG, JPEG or WebP picture (the picker
 // answer, then Services/Pictures.cs decodes it) and adds the picture with loomora_editor_add_image: the source
 // bytes, the upright PNG as target and the 256 px PNG thumbnail. It asks nothing: the type and the mode are the ones
-// loomora_image_detect gives. The Edit item of the "…" menu of a row (a click on the row does nothing) opens the editor
-// in the page (ImagesPage.Edit.cs), where the person changes the name, the type, the mode or the picture. The type and the mode
-// are stored in compute.json (ADR 0025, the images section). The Remove item of the menu asks through the dependents
-// dialog. Every change goes through
+// loomora_image_detect gives. A click on a row, or the Edit item of its "…" menu, opens the editor in the page
+// (ImagesPage.Edit.cs), where the person changes the name, the type or the picture. The type and the mode are stored
+// in compute.json (ADR 0025, the images section); the mode is the detected one, the editor never changes it. The Remove
+// item of the menu asks through the dependents dialog. Every change goes through
 // ProjectSession.EditAsync or EditWithDependentsAsync; with no project, or a light one, the editing controls are
 // disabled with the reason as their help text.
 using System;
@@ -22,6 +22,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -70,7 +71,7 @@ public sealed partial class ImagesPage : Page
     private const int ModeColor = 2;
 
     private const string ImportHelp =
-        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; use the … button of its row to change them.";
+        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; click its row to change the type.";
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Images).
     private const string EditMenuId = "images.edit-menu-item";
@@ -118,7 +119,7 @@ public sealed partial class ImagesPage : Page
         CloseEditorIfGone();
     }
 
-    // The pictures of the project in the order of the session, each with the type and mode saved for it.
+    // The pictures of the project in the order of the session, each with the type saved for it.
     internal static ImageItem[] Rows()
     {
         if (!Session.HasProject)
@@ -132,16 +133,13 @@ public sealed partial class ImagesPage : Page
         }).ToArray();
     }
 
-    // "Photograph, Gray levels, 2400 × 3000 px": the type and the mode saved for the picture, then its size.
+    // "Photograph, 2400 × 3000 px": the type saved for the picture, then its size.
     private static string Summary(JsonObject? jobs, ImageFacts facts)
     {
         var parts = new List<string>();
         string? type = Token(jobs, facts.Id, "type");
-        string? mode = Token(jobs, facts.Id, "mode");
         if (type != null)
             parts.Add(TypeText(type));
-        if (mode != null)
-            parts.Add(ModeText(mode));
         if (facts.Width > 0 && facts.Height > 0)
             parts.Add(facts.Width.ToString(CultureInfo.InvariantCulture) + " × "
                       + facts.Height.ToString(CultureInfo.InvariantCulture) + " px");
@@ -173,6 +171,16 @@ public sealed partial class ImagesPage : Page
     {
         if (sender is FrameworkElement { DataContext: ImageItem image } anchor)
             ShowMenu(anchor, image);
+    }
+
+    // Keeps a tap on the "…" button from reaching the row (ItemClick), so that the button does not open the editor.
+    private void ImageActions_Tapped(object sender, TappedRoutedEventArgs e) => e.Handled = true;
+
+    // A click on a row opens its editor, as Edit… does (OpenEditor checks Blocked).
+    private void ImageList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is ImageItem image)
+            OpenEditor(image);
     }
 
     // Opens the menu of a row: Edit… and Remove. Nothing is shown while the row's button is disabled.
@@ -314,8 +322,8 @@ public sealed partial class ImagesPage : Page
             Notice.Error(operation, stored.Reason, NothingImported, "Try again, or check the project file.");
             return null;
         }
-        ShellWindow.Current?.Notify("\"" + name + "\" is in the project as " + TypeText(type) + ", "
-                                    + ModeText(mode) + ". Save the project to keep it. Use the … button of its row to change them.");
+        ShellWindow.Current?.Notify("\"" + name + "\" is in the project as " + TypeText(type)
+                                    + ". Save the project to keep it. Click its row to change the type.");
         return id;
     }
 
@@ -455,9 +463,10 @@ public sealed partial class ImagesPage : Page
         return next;
     }
 
-    // Sets the type and the mode of a picture in a copy of the jobs entry (its images section is created when it does
-    // not exist yet). The other members of the picture's entry, brightness or contrast for example, are kept.
-    private static void SetAdjustments(JsonObject jobs, uint picture, string type, string mode)
+    // Sets the type of a picture in a copy of the jobs entry, and its mode when one is given (its images section is
+    // created when it does not exist yet). The other members of the picture's entry, brightness or contrast for example,
+    // are kept.
+    private static void SetAdjustments(JsonObject jobs, uint picture, string type, string? mode)
     {
         JsonObject images = jobs["images"] as JsonObject ?? new JsonObject();
         jobs["images"] = images;
@@ -466,7 +475,8 @@ public sealed partial class ImagesPage : Page
         JsonObject adjustments = entry["adjustments"] as JsonObject ?? new JsonObject();
         entry["adjustments"] = adjustments;
         adjustments["type"] = type;
-        adjustments["mode"] = mode;
+        if (mode != null)
+            adjustments["mode"] = mode;
     }
 
     // The value of one adjustment of a picture in the jobs entry, or null when it is not saved.
@@ -488,8 +498,6 @@ public sealed partial class ImagesPage : Page
     private static string ModeToken(int mode) => mode == ModeGray ? "gray" : "color";
 
     private static string TypeText(string token) => token == "solid_shapes" ? "Solid shapes" : "Photograph";
-
-    private static string ModeText(string token) => token == "gray" ? "Gray levels" : "Colour";
 
     // ---- reading the pictures ----
 
