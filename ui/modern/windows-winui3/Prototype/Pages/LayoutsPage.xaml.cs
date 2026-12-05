@@ -322,7 +322,7 @@ public sealed partial class LayoutsPage : Page
         // An existing layout shows the defaults until its parameters are read (off the UI thread, see LoadAsync).
         ShowParams(new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false));
         SetName(layout?.Name ?? NailShapePanel.Spec.Description);
-        SaveButton.Content = layout == null ? "Add to project" : "Save";
+        ShowSaveLabel(adding: layout == null);
         NailTable.ItemsSource = null;
         NoNailsText.Visibility = Visibility.Collapsed;
         LayoutPreview.ResetView();
@@ -345,6 +345,14 @@ public sealed partial class LayoutsPage : Page
         {
             _loading = LoadAsync(layout, token);
         }
+    }
+
+    // The save button of a new layout adds it: it shows + with the name and the tooltip Add layout. An existing layout shows Save.
+    private void ShowSaveLabel(bool adding)
+    {
+        SaveButton.Content = adding ? "+" : "Save";
+        AutomationProperties.SetName(SaveButton, adding ? "Add layout" : "Save layout");
+        ToolTipService.SetToolTip(SaveButton, adding ? "Add layout" : null);
     }
 
     private void ShowParams(LayoutParams shown)

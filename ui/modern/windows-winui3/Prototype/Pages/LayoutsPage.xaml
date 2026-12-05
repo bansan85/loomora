@@ -239,7 +239,7 @@
                                     AutomationProperties.AutomationId="layouts.add-nail-button" />
                         </StackPanel>
                         <!-- Adds a new layout to the project, or saves the changes of an existing one. -->
-                        <Button x:Name="SaveButton" Content="Add to project" Tag="window" Style="{StaticResource AccentButtonStyle}"
+                        <Button x:Name="SaveButton" Content="Save" Tag="window" Style="{StaticResource AccentButtonStyle}"
                                 Click="SaveLayout_Click" HorizontalAlignment="Left"
                                 AutomationProperties.Name="Save layout"
                                 AutomationProperties.AutomationId="layouts.save-layout-button" />
