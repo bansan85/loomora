@@ -99,29 +99,37 @@ internal static class Notice
         return text.ToString();
     }
 
-    // Shows the outcome of a save or Save as in the notice bar of the shell (shell.notice-bar): a
-    // failure as one error message, a cancellation as a plain notice (it is not an error), a success
-    // with its warnings. `path` is the file that was written; its name is part of every failure
-    // message, so the person sees which file the message is about. Returns the message shown.
-    public static string Save(SessionResult result, string? path)
+    // Shows the outcome of a save or Save as in the notice bar of the shell (shell.notice-bar): a failure as one error
+    // message, a cancellation as a plain notice (it is not an error), and a success with warnings as their count and
+    // text, in the words of the Open notice. A successful save without warnings shows nothing. `path` is the file that
+    // was written; its name is part of every message, so the person sees which file the message is about.
+    public static void Save(SessionResult result, string? path)
     {
-        string text = SaveText(result, path);
-        ShellWindow.Current?.Notify(text);
-        return text;
+        if (!result.Succeeded)
+        {
+            ShellWindow.Current?.Notify(SaveText(result, path));
+            return;
+        }
+        List<SessionIssue> warnings = result.Issues.Where(issue => !issue.IsError).ToList();
+        if (warnings.Count > 0)
+            ShellWindow.Current?.Notify(WarningsText(warnings, path));
     }
 
-    public static string SaveText(SessionResult result, string? path)
+    // The text of a failed or cancelled save (Save only shows those).
+    private static string SaveText(SessionResult result, string? path)
     {
         string name = string.IsNullOrEmpty(path) ? "the project" : "\"" + System.IO.Path.GetFileName(path) + "\"";
         if (result.Cancelled)
             return "Save of " + name + " cancelled. " + result.Unchanged + " Save again when you are ready.";
-        if (!result.Succeeded)
-            return ErrorText("Save of " + name, result.Reason, result.Unchanged, SaveNextStep(result.Code));
-        List<SessionIssue> warnings = result.Issues.Where(issue => !issue.IsError).ToList();
-        if (warnings.Count == 0)
-            return "Project saved to " + name + ".";
+        return ErrorText("Save of " + name, result.Reason, result.Unchanged, SaveNextStep(result.Code));
+    }
+
+    // The text of a successful save with warnings: the count, then up to three of the messages, as the Open notice gives it.
+    private static string WarningsText(IReadOnlyList<SessionIssue> warnings, string? path)
+    {
         const int Shown = 3;
-        var text = new StringBuilder("Project saved to ").Append(name).Append(" with ")
+        string subject = string.IsNullOrEmpty(path) ? "The project" : "Project \"" + System.IO.Path.GetFileName(path) + "\"";
+        var text = new StringBuilder(subject).Append(" saved with ")
             .Append(warnings.Count.ToString(CultureInfo.InvariantCulture))
             .Append(warnings.Count == 1 ? " warning: " : " warnings: ");
         for (int i = 0; i < warnings.Count && i < Shown; i++)
@@ -134,8 +142,7 @@ internal static class Notice
                 text.Append('.');
         }
         if (warnings.Count > Shown)
-            text.Append(" And ").Append((warnings.Count - Shown).ToString(CultureInfo.InvariantCulture))
-                .Append(" more.");
+            text.Append(" And ").Append((warnings.Count - Shown).ToString(CultureInfo.InvariantCulture)).Append(" more.");
         return text.ToString();
     }
 

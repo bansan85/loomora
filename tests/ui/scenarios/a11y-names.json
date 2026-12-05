@@ -27,15 +27,11 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect_announced": "project.report-source-text"},
 
-    {"invoke": "project.save-as-options-section"},
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "project.new-project-button"},
     {"expect_live": "shell.notice-bar", "setting": "polite"},
-    {"expect_live": "project.unsaved-changes-notice", "setting": "polite"},
     {"expect_live": "project.read-only-notice", "setting": "polite"},
-    {"expect_live": "project.missing-recent-notice", "setting": "assertive"},
     {"expect_live": "project.report-source-text", "setting": "polite"},
-    {"expect_live": "project.saved-notice", "setting": "polite"},
 
     {"go": "shell.nav-images"},
     {"expect_named": "window"},
@@ -109,8 +105,6 @@
     {"set": "project.title-box", "value": "Living room, renamed"},
     {"pick": "a11y-saved.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},
-    {"expect_announced": "project.saved-notice"},
-    {"set": "project.title-box", "value": "Living room, renamed again"},
-    {"expect_announced": "project.unsaved-changes-notice"}
+    {"set": "project.title-box", "value": "Living room, renamed again"}
   ]
 }

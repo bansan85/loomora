@@ -1847,7 +1847,7 @@ UI_RULES = [
     ("spool.domain", "unreachable", "no control"),
     ("spool.diameter_mm", "typed", "spools.diameter-number"),
     ("spool.available_length_mm", "typed", "spools.length-number (in metres)"),
-    ("result.name", "typed", "the Rename item of the menu of a result row (project.result<N>-actions-button)"),
+    ("result.name", "typed", "the Rename item of the menu of a result row (transfer.result<N>-actions-button)"),
     ("result.id", "derived", "allocated by the editor"),
     ("result.*", "unreachable", "produced by Compute path (blocked: T083, T086, T087), not typed"),
     ("jobs.compute_path.*", "blocked", "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"),
@@ -2037,7 +2037,7 @@ def build_values(model, fields):
     for e in model.results:
         rows.append(OrderedDict([("id", e["id"]), ("name", e["doc"]["name"]), ("steps", e["doc"]["steps"]),
                                  ("spools", len(e["doc"]["spools"])), ("three_d", e["case"].startswith("view-"))]))
-    out["results"] = OrderedDict([("list", "project.results-list"), ("all", [e["id"] for e in model.results]),
+    out["results"] = OrderedDict([("list", "transfer.results-list"), ("all", [e["id"] for e in model.results]),
                                   ("rows", rows),
                                   ("renamed", results),
                                   ("deleted", OrderedDict([("case", UI_RESULT_DELETED), ("id", deleted["id"]),

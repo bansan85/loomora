@@ -72,7 +72,7 @@
     {"pick": "errors/readonly.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Reference", "timeout_ms": 10000},
-    {"expect": "project.errors-none-text", "value": "None"},
+    {"expect_absent": "project.errors-list"},
     {"expect_file": "errors/readonly.loomora", "check": "same-bytes"},
     {"set": "project.title-box", "value": "Edited copy"},
     {"expect_disabled": "project.save-button", "reason": "This file is read-only. Use Save as to keep your changes in another file"},

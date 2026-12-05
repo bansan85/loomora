@@ -302,12 +302,12 @@ internal sealed partial class ProjectSession : IDisposable
             RecentThumbnails.Write(path, FirstImageThumbnail());
             RecordRecent(path, Title);
             SessionResult opened = SessionResult.Ok(outcome.Issues);
-            Report(path, opened, new[]
-            {
-                IsLight ? "Profile: light. " + CodeText(Native.ErrReadOnlyProject)
-                        : "Profile: full, it can be edited.",
-                IsFileReadOnly ? "The file is read-only: " + FileReadOnlyReason : "The file can be saved in place.",
-            });
+            var notes = new List<string>();
+            if (IsLight)
+                notes.Add("Profile: light. " + CodeText(Native.ErrReadOnlyProject));
+            if (IsFileReadOnly)
+                notes.Add("The file is read-only: " + FileReadOnlyReason);
+            Report(path, opened, notes);
             return opened;
         }
         finally

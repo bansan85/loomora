@@ -15,6 +15,39 @@
                 </StackPanel>
             </StackPanel>
         </DataTemplate>
+
+        <!-- One line of the export report: a warning. -->
+        <DataTemplate x:Key="ReportItemTemplate">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        </DataTemplate>
+
+        <!-- A result of the project (moved from the Project page): its thumbnail (48 px), its name and facts, and the menu that renames
+             or deletes it. -->
+        <DataTemplate x:Key="ResultRowTemplate">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{Binding Facts}" Style="{StaticResource Hint}" />
+                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" Visibility="{Binding SummaryVisibility}" />
+                </StackPanel>
+                <Button Grid.Column="2" Tag="window" Click="ResultActions_Click" VerticalAlignment="Center"
+                        IsEnabled="{Binding CanEdit}"
+                        ToolTipService.ToolTip="{Binding EditHelp}"
+                        AutomationProperties.Name="{Binding ActionsName}"
+                        AutomationProperties.HelpText="{Binding EditHelp}"
+                        AutomationProperties.AutomationId="{Binding ActionsId}">
+                    <SymbolIcon Symbol="More" />
+                </Button>
+            </Grid>
+        </DataTemplate>
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -94,6 +127,70 @@
                     <ProgressBar Minimum="0" Maximum="100" Value="0"
                                  AutomationProperties.Name="Bluetooth transfer progress"
                                  AutomationProperties.AutomationId="transfer.bluetooth-transfer-progress" />
+                </StackPanel>
+            </Expander>
+
+            <!-- Results and export options, moved from the Project page: an export writes a copy of the saved project with a profile and
+                 a subset of results (Session.ExportAsync). Save on the Project page always writes the full project with all results. -->
+            <StackPanel Spacing="16">
+                <TextBlock Text="Results" Style="{ThemeResource SubtitleTextBlockStyle}"
+                           AutomationProperties.HeadingLevel="Level2" />
+                <ListView x:Name="ExportResultsList" SelectionMode="None" ItemTemplate="{StaticResource ResultRowTemplate}"
+                          AutomationProperties.Name="Results of the project"
+                          AutomationProperties.AutomationId="transfer.results-list">
+                    <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
+                </ListView>
+            </StackPanel>
+
+            <Expander Header="Export options" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Export options"
+                      AutomationProperties.AutomationId="transfer.export-options-section">
+                <StackPanel Spacing="28">
+                    <RadioButtons x:Name="ExportProfileGroup" Header="Profile" SelectedIndex="0"
+                                  AutomationProperties.Name="Save as profile"
+                                  AutomationProperties.AutomationId="transfer.export-profile-group">
+                        <RadioButton x:Name="ExportFullRadio" Content="Full: everything, editable" Checked="FullProfile_Checked"
+                                     AutomationProperties.Name="Full profile"
+                                     AutomationProperties.AutomationId="transfer.full-profile-radio" />
+                        <RadioButton x:Name="ExportLightRadio" Content="Light: read-only, for phones and small devices" Checked="LightProfile_Checked"
+                                     AutomationProperties.Name="Light profile"
+                                     AutomationProperties.AutomationId="transfer.light-profile-radio" />
+                    </RadioButtons>
+
+                    <StackPanel Spacing="12">
+                        <RadioButtons Header="Results" SelectedIndex="0"
+                                      AutomationProperties.Name="Results to save"
+                                      AutomationProperties.AutomationId="transfer.results-to-save-group">
+                            <RadioButton Content="All results" Checked="AllResults_Checked"
+                                AutomationProperties.AutomationId="transfer.all-results-radio" AutomationProperties.Name="All results" />
+                            <RadioButton Content="Selected results" Checked="SelectedResults_Checked"
+                                AutomationProperties.AutomationId="transfer.selected-results-radio" AutomationProperties.Name="Selected results" />
+                        </RadioButtons>
+                        <!-- One check box per result of the open project (transfer.result<N>-check, N the result id); filled by the page. -->
+                        <StackPanel x:Name="ExportResultRows" Spacing="4" Visibility="Collapsed" />
+                        <TextBlock x:Name="ExportNoResultsText" Visibility="Collapsed" Style="{StaticResource Hint}"
+                                   Text="The project has no result to export."
+                                   AutomationProperties.AutomationId="transfer.no-results-text" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="8">
+                        <Button x:Name="ExportButton" Content="Export…" Tag="window" Click="Export_Click"
+                                AutomationProperties.Name="Export"
+                                AutomationProperties.AutomationId="transfer.export-button" />
+                        <TextBlock x:Name="ExportHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="transfer.export-hint-text" />
+                    </StackPanel>
+
+                    <!-- The report of the last export: where it went and with what, and its warnings (ShowExportReport). -->
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="ExportReportText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="transfer.export-report-text" />
+                        <TextBlock x:Name="ExportWarningsHeading" Text="Warnings" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                   AutomationProperties.HeadingLevel="Level3" Visibility="Collapsed" />
+                        <ItemsControl x:Name="ExportWarningsList" ItemTemplate="{StaticResource ReportItemTemplate}" Visibility="Collapsed"
+                                      AutomationProperties.AutomationId="transfer.export-warnings-list" AutomationProperties.Name="Export warnings" />
+                    </StackPanel>
                 </StackPanel>
             </Expander>
         </StackPanel>

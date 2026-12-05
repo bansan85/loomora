@@ -73,10 +73,6 @@ def part_project(values):
     for case, title in values["project"]["titles"].items():
         name = "project-%s.loomora" % case
         steps += [{"go": "shell.nav-project"}] if first else []
-        if first:
-            steps += [{"invoke": "project.save-as-options-section"},
-                      {"set": "project.full-profile-radio", "value": True},
-                      {"set": "project.all-results-radio", "value": True}]
         first = False
         steps += [{"invoke": "project.new-project-button"},
                   {"set": values["project"]["title-box"], "value": title},
@@ -251,7 +247,7 @@ def rename(res, names, rid, new_name):
     """Rename through the menu of the row; the list is read until it shows the new name, which is also what lets
     the next menu open on the row the list rebuilt."""
     names[rid] = new_name
-    return [{"invoke": "project.result%d-actions-button" % file_id(rid)},
+    return [{"invoke": "transfer.result%d-actions-button" % file_id(rid)},
             {"invoke": "result-menu.rename-menu-item"},
             {"set": "result-menu.new-name-box", "value": new_name},
             {"answer": "Rename"},
@@ -263,13 +259,13 @@ def part_results(values):
     res = values["results"]
     steps = open_matrix()
     names = {}
-    steps += [{"go": "shell.nav-project"}, {"expect_list": res["list"], "rows": result_rows(res, names),
+    steps += [{"go": "shell.nav-transfer"}, {"expect_list": res["list"], "rows": result_rows(res, names),
                                              "timeout_ms": OPEN_MS}]
     for item in res["renamed"]:
         steps += rename(res, names, item["id"], "Result scrambled %s" % item["case"])
         steps += rename(res, names, item["id"], item["name"])
     deleted = res["deleted"]
-    steps += [{"invoke": "project.result%d-actions-button" % file_id(deleted["id"])},
+    steps += [{"invoke": "transfer.result%d-actions-button" % file_id(deleted["id"])},
               {"invoke": "result-menu.delete-menu-item"}, {"answer": "Delete"},
               {"expect_list": res["list"], "rows": result_rows(res, names, deleted["id"]), "timeout_ms": OPEN_MS}]
     steps += save_and_restart() + open_matrix()
@@ -326,7 +322,7 @@ DESCRIPTION = (
 ASSUMPTIONS = [
     "pick paths are relative to the work directory, which is created empty per run",
     "case on expect_file names the variant of the field matrix the produced file is compared with; matrix:project compares the entries of the project kind only (mimetype and manifest.json, without the members that summarize the other entries); ignore lists the fields the application sets on its own and the Project page does not edit (the identifier, the two dates, the generator, the extensions), so the title is what is compared",
-    "parts 3 to 6 open the matrix project instead of building one through the controls: the editor never allocates the identifiers 0 and 4294967295 that the matrix holds (cases min and max), and the matrix projects written by --build hold 4294967294 in place of 4294967295 (the result menu id of the largest result is project.result4294967294-actions-button); the controls refuse the smallest and largest values of the format (a shape width under 10 mm, a spool diameter under 0.1 mm); the fields no control reaches are listed with their reason in the fields member of the values file and are checked kept by expect_file",
+    "parts 3 to 6 open the matrix project instead of building one through the controls: the editor never allocates the identifiers 0 and 4294967295 that the matrix holds (cases min and max), and the matrix projects written by --build hold 4294967294 in place of 4294967295 (the result menu id of the largest result is transfer.result4294967294-actions-button); the controls refuse the smallest and largest values of the format (a shape width under 10 mm, a spool diameter under 0.1 mm); the fields no control reaches are listed with their reason in the fields member of the values file and are checked kept by expect_file",
     "an item is edited only when the change removes no result (data-model.md of spec 002, Which changes count): the outline of heart and star supports that no layout uses, the names of supports, layouts and spools, the available length of the typical spool and the diameter and length of the spools that no result selects; a support, layout or spool geometry change that results depend on is the scenario dependents",
     "the controls are first set to values that differ from the matrix (a scrambled name, other sizes), the item is saved, then selected again by its scrambled name and set to the matrix values: a control that is not wired to its field leaves the scrambled value and fails the comparison with the matrix",
     "set on a list id selects the row whose name is the value and opens nothing; the editor of a row of the Supports, Nail layouts and Spools lists is opened with the \"...\" button of the row (supports.support<N>-actions-button, layouts.layout<N>-actions-button, spools.spool<N>-actions-button, N the identifier of the item) and supports.edit-menu-item, layouts.edit-menu-item or spools.edit-menu-item; the Save button of an editor stores the item in the session and shows the list again; the Back button is invoked only after a read",

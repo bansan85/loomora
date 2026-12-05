@@ -1290,10 +1290,13 @@ def rows(items, details=None):
     return [[x, d] if d else [x] for x, d in zip(items, details)]
 
 
-def expected_pages(path, exp):
+def expected_pages(path, exp, clean=False):
+    """The steps that open a file and read its pages. clean: the file has no error and no warning, so no report is shown."""
     steps = open_steps(path)
     steps.append({"expect": "project.title-box", "value": exp["title"], "timeout_ms": OPEN_MS})
-    steps.append({"expect": "project.errors-none-text", "value": "None"})
+    steps.append({"expect_absent": "project.errors-list"})
+    if clean:
+        steps.append({"expect_absent": "project.report-panel"})
     frame_rows = [[name, DETAIL_3D] if is_3d else [name] for name, is_3d in exp["frames"]]
     workshop = [(r[0], facts) for r, facts in zip(exp["results"], exp["result_facts"]) if not r[1]]
     steps += [{"go": "shell.nav-images"},
@@ -1323,7 +1326,7 @@ def gen_open_valid(cases):
         exp = REFGEN[name]
         if name == "basic":  # the composed file (add_basic_composition) holds the picture type of its Portrait
             exp = dict(exp, image_details=[BASIC_PICTURE_TEXT + ", " + d for d in exp["image_details"]])
-        steps += expected_pages(path, exp)
+        steps += expected_pages(path, exp, clean=name == "basic")
         count += 1
     for c in cases:
         if c.kind not in ("valid", "warning"):
@@ -1333,7 +1336,8 @@ def gen_open_valid(cases):
             raise Fail("corpus file %s is a warning file without a warning code" % c.filename)
         path = "corpus/" + c.filename
         files.append(path)
-        steps += expected_pages(path, describe(c.build()))
+        exp = describe(c.build())
+        steps += expected_pages(path, exp, clean=c.kind == "valid" and exp["editable"])
         if c.kind == "warning":
             steps.append({"go": "shell.nav-project"})
             steps.append({"expect": "project.warnings-list", "contains": meta["code"]})
@@ -1342,7 +1346,7 @@ def gen_open_valid(cases):
     assumptions = [
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
         "every file is opened with Open on the Project page; a file that was not edited is not unsaved, so no prompt appears between two files",
-        "the report area of the Project page is shown after every open, with None under a heading that has no issue; a warning-only file lists its code in project.warnings-list and project.errors-none-text stays None",
+        "the report of the Project page is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",
         "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'; Nail layouts: 'Support: <name>', with ', 3D, planned' on a 3D support), each read from the file itself by tools/gen_ui_scenarios.py",
         "the report area is read on the Project page, so a step goes back to it after the pages are read",
         "the Supports and Nail layouts lists show every item, a 3D one read-only; the Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",

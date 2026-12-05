@@ -1,0 +1,23 @@
+{
+  "name": "save-warnings-notice",
+  "description": "A successful Save as of a project with warnings shows one notice in the notice bar with the count of warnings and their text, in the words of the Open notice. A save with no warning shows no notice: the scenario cannot check that, see the assumptions.",
+  "assumptions": [
+    "the file corpus/warning-warn.nail_distance.loomora (one warning, code warn.nail_distance) is written by python tools/gen_ui_scenarios.py --fixtures (not committed); it is opened and copied with Save as, so the fixture itself is not written",
+    "the save result carries the warnings of the write (Session/ProjectSession.cs SaveAsync, Prototype/Notice.cs Save): not verified, the backend may report no warning on a save; if it reports none, this scenario fails on its notice step",
+    "the notice text is Project \"<file name>\" saved with 1 warning: followed by the warning message; the step reads its first words",
+    "no notice is asserted for a save without warnings: the runner has no check for a closed notice bar (an InfoBar stays in the tree when it is closed), so that silence is not covered"
+  ],
+  "files": [
+    "corpus/warning-warn.nail_distance.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "corpus/warning-warn.nail_distance.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.warnings-list", "contains": "warn.nail_distance", "timeout_ms": 10000},
+    {"pick": "warned-copy.loomora"},
+    {"invoke": "project.save-as-button", "timeout_ms": 10000},
+    {"expect": "shell.notice-bar", "contains": "saved with 1 warning", "timeout_ms": 10000},
+    {"expect_file": "warned-copy.loomora", "check": "validate"}
+  ]
+}

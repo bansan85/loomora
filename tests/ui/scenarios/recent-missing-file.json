@@ -1,0 +1,43 @@
+{
+  "name": "recent-missing-file",
+  "description": "A Recent projects entry whose file is missing is not shown, and it is shown again once the file exists again. Its entry is kept in the list meanwhile.",
+  "assumptions": [
+    "the fixtures are written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): refgen/basic.loomora (title Living room) and refgen/multi.loomora (title Several items)",
+    "the Recent projects list is shown only with no project open, and it is rebuilt when the page is shown, so each check follows a restart",
+    "delete removes refgen/multi.loomora from the work directory; the file is written again by Save as, the only way a scenario writes a file at a path it deleted",
+    "the entry itself is not read: no check reads settings.json of the application data folder. Save as records the project again, so the last check shows that the row comes back when its file exists; it does not prove that the entry was kept while the file was missing",
+    "the rows are the file names without their extension, most recent first"
+  ],
+  "files": [
+    "refgen/basic.loomora",
+    "refgen/multi.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"pick": "refgen/multi.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+
+    {"restart": true},
+    {"go": "shell.nav-project"},
+    {"expect_list": "project.recent-list", "rows": [["multi"], ["basic"]]},
+
+    {"delete": "refgen/multi.loomora"},
+    {"restart": true},
+    {"go": "shell.nav-project"},
+    {"expect_list": "project.recent-list", "rows": [["basic"]]},
+
+    {"invoke": "project.new-project-button"},
+    {"set": "project.title-box", "value": "Restored"},
+    {"pick": "refgen/multi.loomora"},
+    {"invoke": "project.save-as-button", "timeout_ms": 10000},
+    {"expect_file": "refgen/multi.loomora", "check": "validate"},
+
+    {"restart": true},
+    {"go": "shell.nav-project"},
+    {"expect_list": "project.recent-list", "rows": [["multi"], ["basic"]]}
+  ]
+}

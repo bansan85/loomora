@@ -143,10 +143,10 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    // Window title: "* Title — Loomora" while the project has unsaved changes, "Title — Loomora" otherwise.
+    // Window title: the title of the project, then the application name.
     private void UpdateTitle()
     {
-        Title = (ProjectState.IsDirty ? "* " : "") + ProjectState.Title + " — Loomora";
+        Title = ProjectState.Title + " — Loomora";
     }
 
     // The path viewer over the window (a click on the drawing of the Compute path).
