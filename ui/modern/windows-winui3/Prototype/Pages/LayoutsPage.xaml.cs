@@ -198,12 +198,7 @@ public sealed partial class LayoutsPage : Page
 
         string? addReason = !hasProject ? NoProjectReason : reason ?? (hasFrame ? null : NoSupportReason);
         AddLayoutButton.IsEnabled = addReason == null;
-        AutomationProperties.SetHelpText(AddLayoutButton, addReason ?? "Adds a layout, or imports one from a nail table.");
-        foreach (MenuFlyoutItem item in new[] { LayoutMenuItem })
-        {
-            item.IsEnabled = addReason == null;
-            AutomationProperties.SetHelpText(item, addReason ?? string.Empty);
-        }
+        AutomationProperties.SetHelpText(AddLayoutButton, addReason ?? "Adds a layout.");
 
         // The editor.
         ReadOnly.Apply(NameBox, Session);

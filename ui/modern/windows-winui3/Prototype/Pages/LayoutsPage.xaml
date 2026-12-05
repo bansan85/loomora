@@ -91,19 +91,11 @@
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
 
-                <DropDownButton x:Name="AddLayoutButton" Content="+" Style="{StaticResource AccentButtonStyle}"
-                                HorizontalAlignment="Left"
-                                AutomationProperties.Name="Add layout"
-                                ToolTipService.ToolTip="Add layout"
-                                AutomationProperties.AutomationId="layouts.add-layout-menu-button">
-                    <DropDownButton.Flyout>
-                        <MenuFlyout>
-                            <MenuFlyoutItem x:Name="LayoutMenuItem" Text="Layout" AutomationProperties.Name="Layout"
-                                            Click="AddLayout_Click"
-                                            AutomationProperties.AutomationId="layouts.layout-menu-item" />
-                        </MenuFlyout>
-                    </DropDownButton.Flyout>
-                </DropDownButton>
+                <Button x:Name="AddLayoutButton" Content="+" Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Left" Click="AddLayout_Click"
+                        AutomationProperties.Name="Add layout"
+                        ToolTipService.ToolTip="Add layout"
+                        AutomationProperties.AutomationId="layouts.add-layout-button" />
             </StackPanel>
         </ScrollViewer>
 
