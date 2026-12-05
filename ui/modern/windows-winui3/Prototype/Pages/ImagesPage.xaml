@@ -41,7 +41,7 @@
          replaces it (ImagesPage.Edit.cs), with its Back button on top, as for the supports. -->
     <Grid>
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="24,8,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <StackPanel Spacing="4">
                     <TextBlock Text="Import the pictures the project uses, which never leave this device."
                                Style="{StaticResource Lead}" />

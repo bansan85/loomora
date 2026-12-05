@@ -61,7 +61,7 @@
         <!-- The list of supports. The "…" button of a row opens its menu (Edit and Remove); Add support asks for the kind and
              opens an empty editor. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="ListPanel" Padding="24,8,24,24" Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel x:Name="ListPanel" Padding="24" Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="The nails sit on a support, and a project holds several."
                            Style="{StaticResource Lead}" />
 

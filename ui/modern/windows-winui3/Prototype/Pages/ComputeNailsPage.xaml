@@ -6,7 +6,7 @@
     xmlns:proto="using:Loomora.WinUI.Prototype">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24,8,24,24" Spacing="16">
+        <StackPanel Padding="24" Spacing="16">
             <StackPanel Spacing="4" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="Place the nails of a nail layout on its support: choose the composition, then where the nails go."
                            Style="{StaticResource Lead}" />

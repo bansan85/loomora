@@ -46,7 +46,7 @@
     <Grid x:Name="PageRoot" SizeChanged="PageRoot_SizeChanged">
         <!-- The list of layouts. A row has a "..." menu (Edit and Delete); + opens an empty editor. A click on a row does nothing. -->
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="ListPanel" Padding="24,8,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel x:Name="ListPanel" Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="A nail layout is the set of nails placed on a nail path of a support."
                            Style="{StaticResource Lead}" />
 

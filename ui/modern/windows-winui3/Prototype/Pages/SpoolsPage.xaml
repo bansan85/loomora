@@ -58,7 +58,7 @@
         </Grid>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="24,16,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
 
                 <!-- The list of spools. A row has a "..." menu (Edit and Delete); Add spool opens an empty editor. A click on a row does nothing. -->
                 <StackPanel x:Name="ListPanel" Spacing="24">
