@@ -158,7 +158,7 @@ internal static class Notice
             case Native.ErrTooLargeForPlatform:
                 return "Close other applications or remove some content, then save again.";
             case Native.ErrReadOnlyProject:
-                return "Use Export to make a copy; a light project cannot be saved as a full project.";
+                return "Use Export to make a copy, because a light project cannot be saved as a full project.";
             case ProjectSession.ErrRefused:
                 return "Wait for the other operation to finish, then save again.";
             default:

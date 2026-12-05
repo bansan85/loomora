@@ -159,7 +159,7 @@
                             <NumberBox x:Name="NailCountBox" Grid.Column="1" Header="Value" Value="0" Minimum="0" Maximum="100000"
                                        SpinButtonPlacementMode="Compact" Width="150" ValueChanged="NailCountBox_ValueChanged"
                                        AutomationProperties.Name="Maximum number of nails"
-                                       AutomationProperties.HelpText="The most nails the layout allows; 0 for no limit."
+                                       AutomationProperties.HelpText="The most nails the layout allows, or 0 for no limit."
                                        AutomationProperties.AutomationId="layouts.nail-count-number" />
                         </Grid>
 

@@ -123,7 +123,7 @@
                         <!-- Shown for Sobel only: the two thresholds are disabled and keep their values (contracts/ui-generate-nails.md). -->
                         <TextBlock x:Name="SobelReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="480"
                                    HorizontalAlignment="Left" Visibility="Collapsed"
-                                   Text="Low and high thresholds apply to Canny only; Sobel keeps their values."
+                                   Text="Low and high thresholds apply to Canny only, and Sobel keeps their values."
                                    AutomationProperties.AutomationId="nails.sobel-threshold-reason" />
                         <!-- Shown for Photograph pictures only: the grey level that turns the picture into black and white, whose
                              outline gives the nails that the singular points do not fill. Its first value is the automatic one. -->

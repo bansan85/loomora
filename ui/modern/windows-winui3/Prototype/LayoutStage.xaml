@@ -23,7 +23,7 @@
                  AutomationProperties.Name="Support outline, solid line" />
         <Polygon x:Name="ShapeOutline" IsHitTestVisible="False"
                  AutomationProperties.AutomationId="layouts.shape-outline"
-                 AutomationProperties.Name="Shape of the layout, dashed line; a drag inside it moves the layout" />
+                 AutomationProperties.Name="Shape of the layout, dashed line, and a drag inside it moves the layout" />
         <Path x:Name="NailsPath" IsHitTestVisible="False"
               AutomationProperties.AutomationId="layouts.nails-dots"
               AutomationProperties.Name="Nails of the layout, dots" />

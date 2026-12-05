@@ -334,7 +334,7 @@ public sealed partial class ImagesPage
         if (jobs == null)
         {
             Notice.Error(operation, problem ?? "The compute parameters cannot be read.",
-                "The picture is changed; its compute parameters are not.", "Fix the project file, then edit again.");
+                "The picture is changed, but its compute parameters are not.", "Fix the project file, then edit again.");
             return;
         }
         string type = TypeToken(choice.Type);
@@ -346,7 +346,7 @@ public sealed partial class ImagesPage
             SessionResult stored = await StoreJobsAsync(next);
             if (!stored.Succeeded)
             {
-                Notice.Error(operation, stored.Reason, "The picture is changed; its compute parameters are not.",
+                Notice.Error(operation, stored.Reason, "The picture is changed, but its compute parameters are not.",
                     "Try again.");
                 return;
             }

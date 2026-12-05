@@ -59,7 +59,7 @@ public sealed partial class ComputeNailsPage : Page
     private const int FallbackThreshold = 128;
 
     private const string NoProjectReason = "There is no project. Create or open a project first.";
-    private const string SobelReason = "Low and high thresholds apply to Canny only; Sobel keeps their values.";
+    private const string SobelReason = "Low and high thresholds apply to Canny only, and Sobel keeps their values.";
     private const string StopText = "Stop";
     private const string GenerateText = "Generate nails";
 

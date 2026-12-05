@@ -71,7 +71,7 @@ public sealed partial class ImagesPage : Page
     private const int ModeColor = 2;
 
     private const string ImportHelp =
-        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; click its row to change the type.";
+        "Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it, and you click its row to change the type.";
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Images).
     private const string EditMenuId = "images.edit-menu-item";

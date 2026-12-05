@@ -37,7 +37,7 @@ public sealed partial class LayoutsPage : Page
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Nail layouts).
     private const string EditMenuId = "layouts.edit-menu-item";
     private const string DeleteMenuId = "layouts.delete-menu-item";
-    private const string CountHelp = "The most nails the layout allows; 0 for no limit.";
+    private const string CountHelp = "The most nails the layout allows, or 0 for no limit.";
     private const string CsvShape = "CSV coordinates";
     private const string CsvHelp = "Adds the nails of a table file as a new layout of this support.";
     private const string OffsetHelp = "The position of the layout on its support, in mm from the centre: x to the right, y downwards. " +
