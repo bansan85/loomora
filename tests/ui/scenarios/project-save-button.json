@@ -1,17 +1,16 @@
 {
   "name": "project-save-button",
-  "description": "The Save button of the Project page is shown only for a project that has a file: absent for a new project, and present once Save as gives the project its file. Its disabled reasons stay as they were.",
+  "description": "The Save button of the Project page is always shown. It is disabled for a project that has no file (a new project), with the reason that Save as gives the project its file, and it is enabled once Save as has given the project its file and the project has a change.",
   "assumptions": [
     "no fixture: the project is created by New project; the file is written by Save as in the work directory, which is empty at the start of the run",
-    "Save as makes the written file the file of the project (Session.Path), so the Save button is shown from then on",
-    "a new project has no file, so project.save-button is absent: the expect_absent step relies on the runner leaving a collapsed control out of its lookup (not verified: the same question as the imgedit precedent in compute-preview-result-view.json)",
+    "Save as makes the written file the file of the project (Session.Path), so the Save button is enabled from then on once the project has a change",
     "after Save as the project has no change, so Save is disabled with the reason There are no changes to save.; a change of the title enables it"
   ],
   "steps": [
     {"go": "shell.nav-project"},
     {"invoke": "project.new-project-button"},
     {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
-    {"expect_absent": "project.save-button"},
+    {"expect_disabled": "project.save-button", "reason": "This project has no file yet. Use Save as first.", "timeout_ms": 10000},
 
     {"set": "project.title-box", "value": "Saved later"},
     {"pick": "saved-later.loomora"},
