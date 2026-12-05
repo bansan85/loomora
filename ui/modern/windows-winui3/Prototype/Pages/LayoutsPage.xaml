@@ -76,7 +76,7 @@
         <!-- The list of layouts. A row has a "..." menu (Edit and Delete); + opens an empty editor. A click on a row does nothing. -->
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24,8,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                <TextBlock Text="A nail layout is the set of nails placed on a nail path, the shape of the layout. A project holds several; the support is chosen when the paths are computed."
+                <TextBlock Text="A nail layout is the set of nails placed on a nail path of a support."
                            Style="{StaticResource Lead}" />
 
                 <!-- Says why the list is empty or read-only, and the outcome of an import. -->
