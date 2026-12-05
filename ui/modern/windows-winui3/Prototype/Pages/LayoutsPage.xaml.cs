@@ -769,7 +769,7 @@ public sealed partial class LayoutsPage : Page
 
     // ---- import ----
 
-    // The table import of the editor: the support of the layout is the one chosen in the dialog.
+    // The table import from the editor: the dialog starts on the support of the editor.
     private void ChooseCsv_Click(object sender, RoutedEventArgs e)
     {
         if (CurrentFrame() is { } support)
