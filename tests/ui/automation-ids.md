@@ -61,10 +61,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 | Button "New project" (icon only) | `project.new-project-button` | Button | New project |
 | Button "Open project" (icon only) | `project.open-project-button` | Button | Open project |
 | InfoBar `ReadOnlyBar` | `project.read-only-notice` | Group | Read-only notice |
-| TextBlock `ReportSource` | `project.report-source-text` | Text | text shown when an Open fails and when an export is made (what it is about and how it ended; announced politely); hidden after a successful Open |
+| TextBlock `ReportSource` | `project.report-source-text` | Text | text shown when an Open fails (what the report is about and how it ended; announced politely); hidden after a successful Open |
 | Border `ReportPanel` | `project.report-panel` | Group | Validation report (added; shown only when the report has an error, a warning or the light profile) |
 | ListView `RecentList` | `project.recent-list` | List | Recent projects (only the entries whose file exists; a row is its file name without the extension) |
-| Button in each row (a Cancel icon, no id: found by its name) | none | Button | `Remove <title> from the recent list` (added; at the right of the row, shown while the pointer is over the row or the row has keyboard focus, hidden otherwise; its tooltip is Remove from the list) |
+| Button in each row (a Cancel icon) | `project.recent<N>-remove-button`, N the row index, the first row is 1 | Button | Remove <title> from the recent list (added; at the right of the row, shown while the pointer is over the row or the button has keyboard focus, hidden otherwise; its tooltip is Remove from the list) |
 | ItemsControl `ErrorsList` | `project.errors-list` | List | Validation errors (added; shown only with an error) |
 | ItemsControl `WarningsList` | `project.warnings-list` | List | Validation warnings (added; shown only with a warning) |
 | ItemsControl `NotesList` | `project.notes-list` | List | Validation notes (added; shown only with a note) |
@@ -72,19 +72,6 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 | TextBox `TitleBox` | `project.title-box` | Edit | Project title |
 | Button "Save" | `project.save-button` | Button | Save (shown only for a project that has a file) |
 | Button "Save as" | `project.save-as-button` | Button | Save as |
-| Expander "Export options" | `project.save-as-options-section` | Group | Export options (the id keeps its first name) |
-| RadioButtons "Save as profile" | `project.save-as-profile-group` | Group | Save as profile |
-| RadioButton "Full profile" | `project.full-profile-radio` | RadioButton | Full profile |
-| RadioButton "Light profile" | `project.light-profile-radio` | RadioButton | Light profile |
-| RadioButtons "Results to save" | `project.results-to-save-group` | Group | Results to save |
-| RadioButton "All results" | `project.all-results-radio` | RadioButton | All results (added) |
-| RadioButton "Selected results" | `project.selected-results-radio` | RadioButton | Selected results (added) |
-| TextBlock `NoResultsText` | `project.no-results-text` | Text | The project has no result to export. (shown with Selected results when the project has none) |
-| CheckBox (one per result, built by the page) | `project.result<N>-check`, N the result id as the matrix names it (`project.result1-check`, `project.result7-check`) | CheckBox | Include Result <N> (shown with Selected results; its content is "Result <N>: <M> lines") |
-| ListView `ResultsList` | `project.results-list` | List | Results of the project (one row per result: thumbnail, name, facts; a result on a 3D frame carries "3D, planned") |
-| Button (one per row, in the template) | `project.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (opens Rename and Delete; disabled with the reason as help text for a light project and for a result on a 3D frame) |
-| Button `ExportButton` | `project.export-button` | Button | Export (disabled, with the reason as help text, while the project has no saved file, has unsaved changes or the session is busy) |
-| TextBlock `ExportHint` | `project.export-hint-text` | Text | the reason Export is disabled (empty when it can run) |
 
 ## Images (`images.`)
 
@@ -503,6 +490,24 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/TransferPage.xaml`.
 | ListView `BluetoothList` | `transfer.bluetooth-list` | List | Bluetooth devices |
 | Button `SendButton` | `transfer.send-selected-results-button` | Button | Send selected results |
 | ProgressBar "Bluetooth transfer progress" | `transfer.bluetooth-transfer-progress` | ProgressBar | Bluetooth transfer progress |
+| Expander "Export options" (moved from the Project page) | `transfer.export-options-section` | Group | Export options |
+| RadioButtons "Save as profile" (moved) | `transfer.export-profile-group` | Group | Save as profile |
+| RadioButton "Full profile" (moved) | `transfer.full-profile-radio` | RadioButton | Full profile |
+| RadioButton "Light profile" (moved) | `transfer.light-profile-radio` | RadioButton | Light profile |
+| RadioButtons "Results to save" (moved) | `transfer.results-to-save-group` | Group | Results to save |
+| RadioButton "All results" (moved) | `transfer.all-results-radio` | RadioButton | All results |
+| RadioButton "Selected results" (moved) | `transfer.selected-results-radio` | RadioButton | Selected results |
+| ListView (moved, "Results of the project") | `transfer.results-list` | List | Results of the project (one row per result, as on the Project page before the move) |
+| Button in each row (moved) | `transfer.result<N>-actions-button`, N the result id | Button | Rename or delete <name> |
+| CheckBox (one per result, built by the page) | `transfer.result<N>-check`, N the result id | CheckBox | Include Result <N> (shown with Selected results) |
+| TextBlock (moved) | `transfer.no-results-text` | Text | The project has no result to export. |
+| Button "Export…" (moved) | `transfer.export-button` | Button | Export (disabled, with the reason as help text, while the project has no saved file, has unsaved changes or the session is busy) |
+| TextBlock (moved) | `transfer.export-hint-text` | Text | the reason Export is disabled (empty when it can run) |
+| TextBlock (new) | `transfer.export-report-text` | Text | the report of the last export: where it went and with what (announced politely) |
+| ItemsControl (new) | `transfer.export-warnings-list` | List | Export warnings (added; shown only with a warning) |
+
+The Results and Export options moved here from the Project page. The Transfer item is not available in this version, so these controls cannot be reached yet.
+Overlap, not merged: the "Export profile" group (`transfer.profile-group`) and the "Results to send" list (`transfer.result-list`) are the controls of this page that already existed; the moved "Save as profile" group and "Results of the project" list are next to them.
 
 ## Settings (`settings.`)
 
@@ -554,7 +559,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 
 ## Result menu and rename dialog (`result-menu.`)
 
-Source: `ui/modern/windows-winui3/Prototype/ResultRowSource.cs` (the menu a result row opens with its `project.result<N>-actions-button` or `workshop.result<N>-actions-button`) and `WorkshopDialogs.cs` (the rename dialog). Created in code: the menu items exist while the menu is open, the box while the rename dialog is open. A test sets the box first, then answers the dialog with `answer` "Rename".
+Source: `ui/modern/windows-winui3/Prototype/ResultRowSource.cs` (the menu a result row opens with its `transfer.result<N>-actions-button` (Transfer) or `workshop.result<N>-actions-button`) and `WorkshopDialogs.cs` (the rename dialog). Created in code: the menu items exist while the menu is open, the box while the rename dialog is open. A test sets the box first, then answers the dialog with `answer` "Rename".
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|

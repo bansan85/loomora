@@ -41,7 +41,6 @@
     {"go": "shell.nav-project"},
     {"pick": "layouts-support-rename.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},
-    {"expect_absent": "project.saved-notice", "timeout_ms": 1000},
     {"expect_file": "layouts-support-rename.loomora", "check": "validate"}
   ]
 }

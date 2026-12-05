@@ -366,7 +366,7 @@
     }
   },
   "results": {
-    "list": "project.results-list",
+    "list": "transfer.results-list",
     "all": [
       1,
       0,
@@ -1081,7 +1081,7 @@
     },
     "result.name": {
       "class": "typed",
-      "detail": "the Rename item of the menu of a result row (project.result<N>-actions-button)"
+      "detail": "the Rename item of the menu of a result row (transfer.result<N>-actions-button)"
     },
     "result.created_at": {
       "class": "unreachable",

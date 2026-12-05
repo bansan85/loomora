@@ -27,7 +27,6 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect_announced": "project.report-source-text"},
 
-    {"invoke": "project.save-as-options-section"},
     {"expect_named": "window"},
     {"expect_tab_order": "shell.content-frame", "first": "project.new-project-button"},
     {"expect_live": "shell.notice-bar", "setting": "polite"},

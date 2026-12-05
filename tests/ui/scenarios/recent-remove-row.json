@@ -5,7 +5,7 @@
     "the fixtures are written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): refgen/basic.loomora (title Living room) and corpus/warning-warn.nail_distance.loomora (one warning)",
     "the Recent projects list is shown only with no project open, so it is read and used after a restart (a restart keeps the list)",
     "the rows are the file names without their extension, most recent first: after the two opens, warning-warn.nail_distance is first and basic second",
-    "each row has a cross button, named Remove <title> from the recent list and without an automation id (ProjectPage.xaml); invoke_named finds a control by its accessible name, the step the runner needs for this button (not implemented yet in UiTest/ScenarioRunner.cs)",
+    "each row has a cross button with the id project.recent<N>-remove-button, N the row index among the rows shown (the first row is 1): after the two opens the warning file is row 1 and basic row 2",
     "the list is still shown after the removal, which shows that no project was opened by the click: a click on a row opens its project and hides the list",
     "validate: the removed file is read back by the backend, so the file was not deleted",
     "Recents.Remove writes the thumbnail cache of the row too (the application data folder), not the project file"
@@ -26,14 +26,14 @@
     {"restart": true},
     {"go": "shell.nav-project"},
     {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance"], ["basic"]]},
-    {"invoke_named": "Remove basic from the recent list", "timeout_ms": 10000},
+    {"invoke": "project.recent2-remove-button", "timeout_ms": 10000},
     {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance"]]},
     {"expect_file": "refgen/basic.loomora", "check": "validate"},
 
     {"restart": true},
     {"go": "shell.nav-project"},
     {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance"]]},
-    {"invoke_named": "Remove warning-warn.nail_distance from the recent list", "timeout_ms": 10000},
+    {"invoke": "project.recent1-remove-button", "timeout_ms": 10000},
     {"expect_list": "project.recent-list", "rows": []},
     {"expect_file": "corpus/warning-warn.nail_distance.loomora", "check": "validate"},
 
