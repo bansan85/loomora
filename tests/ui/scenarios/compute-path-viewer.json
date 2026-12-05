@@ -6,7 +6,7 @@
     "the popup is compute.path-viewer, placed in the shell window over the navigation and the content, with a 3 by 3 star grid (5, 90, 5 in each direction), so its size is 90 % of the window and it is centred. Its size and position are not checked here: the runner has no step that reads a bounding rectangle yet (ui-test-mode contract and UiTest/ScenarioRunner.cs, not done).",
     "the drawing is the image compute.path-viewer-image, the PNG of CanvasPngAsync (loomora_path_job_canvas_png); its automation name reads Path drawing at computation size, W x H px. Reading the name needs the GetName fallback in UiTest/Peers.cs (not done).",
     "the click is the tap verb on compute.path-preview: the runner has no tap step yet (contract and UiTest/ScenarioRunner.cs, not done). The tap is at the centre of the picture area (JobStage.PictureStageBounds).",
-    "the pointer cursor (a hand, the clickable cursor, as the picture area is clickable) and the panning by moving the pointer towards an edge of the popup are not checked: the runner reads no cursor shape and has no pointer move step.",
+    "the pointer cursor (a hand, the clickable cursor, as the picture area is clickable) and the panning (the part of the drawing at the centre of the popup follows the pointer's position across it) are not checked: the runner reads no cursor shape and has no pointer move step.",
     "the lower and higher levels (2 px: 5000 by 5000 px; 0.5 px: 1250 by 1250 px) are not covered by this file: each needs its own run of the job; not verified."
   ],
   "files": [

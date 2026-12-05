@@ -48,11 +48,10 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- The drawing at one pixel per canvas pixel, the scroll viewer moved by the pointer near its edges (Pan_Tick). -->
+                <!-- The drawing at one pixel per canvas pixel; the pointer's position across the popup picks the part shown (Scroller_PointerMoved). -->
                 <ScrollViewer x:Name="Scroller" Grid.Row="1" ZoomMode="Disabled"
                               HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
-                              PointerEntered="Scroller_PointerEntered" PointerMoved="Scroller_PointerMoved"
-                              PointerExited="Scroller_PointerExited">
+                              PointerMoved="Scroller_PointerMoved">
                     <Image x:Name="Picture" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
                            ImageOpened="Picture_ImageOpened" ImageFailed="Picture_ImageFailed"
                            SizeChanged="Picture_SizeChanged"
