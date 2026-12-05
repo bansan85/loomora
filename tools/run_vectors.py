@@ -2346,11 +2346,11 @@ class IOSSimulatorLauncher(Launcher):
     out/ios-modern/iphonesimulator/Loomora.app (or --exe) is installed in prepare() on the simulator
     --udid (or $LOOMORA_SIM_UDID, or the only booted one); this tool never boots or erases it. A run
     launches the bundle with `simctl launch --stdout=<file> --stderr=<file> --terminate-running-process
-    <udid> <bundle id> -probe -probe_input <text>` (an argument list, no shell): the UI exits by itself
-    after 2 seconds and its NSLog line comes back in the stderr file, prefixed by NSLog's date and
-    process (no console relay, which blocks the app on a long line, see run()); the record is cut out
-    of it. When the files hold none, `simctl spawn <udid> log
-    show` of the last minute is read instead. The raw output of every run goes to the evidence
+    <udid> <bundle id> -probe -probe_input <text> -probe_out <file>` (an argument list, no shell): the UI
+    writes its record to the -probe_out file, exactly, and exits by itself after 2 seconds. The record
+    is also looked for in the stdout and stderr files. When no file holds it once the UI has exited,
+    `simctl spawn <udid> log show` of the last minute is read instead: that copy is escaped and cut
+    when long, so it is only a fallback. The raw output of every run goes to the evidence
     (suffix console.txt). Runs are serial. The field limit counts Unicode scalars."""
 
     max_jobs = 1
@@ -2450,9 +2450,11 @@ class IOSSimulatorLauncher(Launcher):
         folder = tempfile.mkdtemp(prefix="loomora-simctl-")
         stdout_path = os.path.join(folder, "stdout.txt")
         stderr_path = os.path.join(folder, "stderr.txt")
+        record_path = os.path.join(folder, "record.txt")
         try:
             cmd = ["launch", "--stdout=" + stdout_path, "--stderr=" + stderr_path,
-                   "--terminate-running-process", self.udid, self.bundle_id, "-probe", "-probe_input", text]
+                   "--terminate-running-process", self.udid, self.bundle_id, "-probe", "-probe_input", text,
+                   "-probe_out", record_path]
             hung = None
             try:
                 code, out, err = self._simctl(*cmd, timeout=timeout)
@@ -2462,15 +2464,16 @@ class IOSSimulatorLauncher(Launcher):
                 return RunResult(code, "", err.strip()[-300:], time.time() - start,
                                  "simctl launch failed (exit %s): %s" % (code, _simctl_text(out, err)))
             pid = _launched_pid(out)
-            while hung is None and not (self._complete_line(stdout_path) or self._complete_line(stderr_path)):
+            paths = (stdout_path, stderr_path, record_path)
+            while hung is None and not any(self._complete_line(path) for path in paths):
                 if not self._running(pid):  # exited without a line in the files: the log is read below
                     break
                 if time.time() - start > timeout:
                     hung = "no complete line in the output files: %s" % _clip(
-                        (self._text(stdout_path) + self._text(stderr_path)).strip().replace("\n", " | "), 300)
+                        "".join(self._text(path) for path in paths).strip().replace("\n", " | "), 300)
                     break
                 time.sleep(0.2)
-            written = self._text(stdout_path) + "\n" + self._text(stderr_path)
+            written = "\n".join(self._text(path) for path in paths)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
         if hung is not None:
