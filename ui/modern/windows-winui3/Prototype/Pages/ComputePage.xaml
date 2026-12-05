@@ -24,7 +24,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
-                <TextBlock Text="A job uses a composition of the project (its picture, its support and its nail layout) and the spools. It generates the string path. Start computation runs it, and Save computation keeps the result in the project."
+                <TextBlock Text="A job generates the string path from a composition of the project (its picture, its support and its nail layout) and the spools, then Start computation runs it and Save computation keeps the result in the project."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 

@@ -62,7 +62,7 @@
              opens an empty editor. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24,8,24,24" Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
-                <TextBlock Text="The nails sit on a support; a project holds several."
+                <TextBlock Text="The nails sit on a support, and a project holds several."
                            Style="{StaticResource Lead}" />
 
                 <!-- 3D is planned: its item is disabled, with the reason as its help text. -->
