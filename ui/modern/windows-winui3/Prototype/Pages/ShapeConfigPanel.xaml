@@ -105,6 +105,15 @@
                        SpinButtonPlacementMode="Compact" Width="160"
                        ValueChanged="Size_ValueChanged" AutomationProperties.Name="Height (mm)"
                        AutomationProperties.AutomationId="shape.height-number" />
+            <!-- The one size of a single-size shape: the width and the height are both this value. -->
+            <NumberBox x:Name="DiameterBox" Header="Diameter (mm)" Value="200" Minimum="10" Maximum="2000"
+                       SpinButtonPlacementMode="Compact" Width="160"
+                       ValueChanged="SingleSize_ValueChanged" AutomationProperties.Name="Diameter (mm)"
+                       AutomationProperties.AutomationId="shape.diameter-number" />
+            <NumberBox x:Name="SideBox" Header="Side (mm)" Value="200" Minimum="10" Maximum="2000"
+                       SpinButtonPlacementMode="Compact" Width="160"
+                       ValueChanged="SingleSize_ValueChanged" AutomationProperties.Name="Side (mm)"
+                       AutomationProperties.AutomationId="shape.side-number" />
         </StackPanel>
 
         <StackPanel Spacing="16">
