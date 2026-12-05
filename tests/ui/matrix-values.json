@@ -903,6 +903,14 @@
       "class": "read",
       "detail": "layouts.preview-hint-text"
     },
+    "layout.x_mm": {
+      "class": "unreachable",
+      "detail": "the offset fields are checked against the support before they are stored: scenario layouts-offset-fields types other positions"
+    },
+    "layout.y_mm": {
+      "class": "unreachable",
+      "detail": "the offset fields are checked against the support before they are stored: scenario layouts-offset-fields types other positions"
+    },
     "nail.id": {
       "class": "unreachable",
       "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
@@ -1428,10 +1436,6 @@
       "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.line_count": {
-      "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
-    },
-    "jobs.compute_path.transparency": {
       "class": "blocked",
       "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
