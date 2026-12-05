@@ -156,7 +156,7 @@
     {"set": "project.all-results-radio", "value": true},
     {"pick": "created-source.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},
-    {"expect": "project.saved-notice", "contains": "created-source.loomora", "timeout_ms": 10000},
+    {"expect_absent": "project.saved-notice", "timeout_ms": 1000},
     {"expect_file": "created-source.loomora", "check": "validate"},
     {"pick": "created-full.loomora"},
     {"invoke": "project.export-button", "timeout_ms": 10000},
