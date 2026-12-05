@@ -149,6 +149,9 @@ public sealed partial class ShellWindow : Window
         Title = (ProjectState.IsDirty ? "* " : "") + ProjectState.Title + " — Loomora";
     }
 
+    // The path viewer over the window (a click on the drawing of the Compute path).
+    internal PathViewer Viewer => PathViewerPanel;
+
     public void Notify(string message)
     {
         NoticeBar.Message = message;

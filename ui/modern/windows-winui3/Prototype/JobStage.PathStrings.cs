@@ -3,7 +3,8 @@
 // nails, in the same frame: mm from the centre of the support, moved by the layout offset, as the nails are (ApplyLayoutOffset).
 // The strings take the colour of the job's spool, drawn with the spool's opacity, and the layer shows
 // the first lines of the path. Each segment is its own element, so the strokes of overlapping segments add up as the layers of the
-// core's preview do: with a stroke opacity a, k overlapping strings let through (1 - a) to the power k.
+// core's preview do: with a stroke opacity a, k overlapping strings let through (1 - a) to the power k. Zoomed out, a stage pixel
+// stacks more strings than a canvas pixel, so the stroke opacity is reduced with the view (ReducedOpacity).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -42,7 +43,7 @@ public sealed partial class JobStage
     private PathView? _path;
 
     // True on the Compute path with a path shown (SetPath): the normal view is the result, the support fill with the strings over it,
-    // and the picture is drawn only in the high-resolution view. Without a path (the Composition tab, the nails preview) it is drawn.
+    // and the picture is not drawn. Without a path (the Composition tab, the nails preview) it is drawn.
     private bool ResultShown => _layoutMode && _path != null;
 
     // The number of lines the strings show, from the first one (the layer); null shows all of them.
@@ -55,11 +56,6 @@ public sealed partial class JobStage
     {
         EnsureStrings();
         _path = path is { Nails.Count: >= 2 } ? path : null;
-        if (_path == null)
-            _detailOn = false;
-        // The high-resolution view follows the job: it is rebuilt for the new path (see RefreshDetail).
-        if (_detailOn)
-            RefreshDetail();
         Render();
         // Render draws the strings in the layout mode only; their own drawing is also made here, so that a removed path clears them.
         RenderStrings();
@@ -112,6 +108,33 @@ public sealed partial class JobStage
         _strings.Visibility = _layoutMode && shown > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    // The opacity of a string at the current view (ReducedOpacity): the job's canvas over the stage, in pixels per millimetre.
+    private double ViewOpacity(double opacity) => ReducedOpacity(opacity, CanvasPixelsPerMm(), MmScale);
+
+    // The canvas of the job in pixels per millimetre: the pixels per string of its resolution level over the string's diameter.
+    // Zero without a path or a diameter, which leaves the opacity unchanged.
+    private double CanvasPixelsPerMm() =>
+        _path is { DiameterMm: > 0 } path ? PixelsPerString(path.Level) / path.DiameterMm : 0;
+
+    // The canvas pixels per string diameter of each resolution level (core/src/path/canvas.hpp): standard 1, high quality 2, low memory 0.5.
+    private static double PixelsPerString(int level) => level switch
+    {
+        1 => 2.0,
+        2 => 0.5,
+        _ => 1.0,
+    };
+
+    // The opacity of a string drawn on a stage where a pixel is `canvasPixelsPerMm / stagePixelsPerMm` canvas pixels across (the ratio).
+    // Each canvas pixel is one layer of string: a stage pixel crossed by strings stacks about `ratio` times more of them, so each layer
+    // is lowered to keep the transmittance of the canvas, (1 - a) ^ ratio = 1 - a'. A ratio of one or less, or an unknown scale, keeps the opacity.
+    internal static double ReducedOpacity(double opacity, double canvasPixelsPerMm, double stagePixelsPerMm)
+    {
+        if (!(canvasPixelsPerMm > 0) || !(stagePixelsPerMm > 0))
+            return opacity;
+        double ratio = canvasPixelsPerMm / stagePixelsPerMm;
+        return ratio <= 1 ? opacity : 1 - Math.Pow(1 - opacity, 1 / ratio);
+    }
+
     // Lays the segments out on the stage: one Line per segment, from a nail to the next one, moved by the layout offset as the nails
     // are. The lines are kept while the path and the placement do not change, so a drag or a change of the layer does not lay them out again.
     private void LaySegments(Color colour, double opacity, int total)
@@ -122,8 +145,10 @@ public sealed partial class JobStage
         if (_laidOut is { } laid && ReferenceEquals(laid.Path, _path) && laid.OffsetX == offsetX && laid.OffsetY == offsetY
             && laid.Scale == MmScale && laid.CentreX == CentreX && laid.CentreY == CentreY)
             return;
-        if (_laidOut is not { } previous || !ReferenceEquals(previous.Path, _path))
-            _stroke = new SolidColorBrush(colour) { Opacity = opacity };
+        if (_laidOut is not { } previous || !ReferenceEquals(previous.Path, _path) || _stroke == null)
+            _stroke = new SolidColorBrush(colour);
+        // The opacity depends on the view as well as on the path: a zoom out stacks more strings on each stage pixel.
+        _stroke.Opacity = ViewOpacity(opacity);
         // The segments: the missing ones are added to the container, the extra ones are removed.
         while (_segments.Count < total)
         {

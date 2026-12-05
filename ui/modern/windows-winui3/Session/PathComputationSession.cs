@@ -210,6 +210,20 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // there is no job or it cannot be drawn. Runs on a worker thread; the caller refreshes the picture.
     public Task<RgbaImage?> PreviewAsync(uint maxSide) => Task.Run(() => ReadPreview(maxSide));
 
+    // The drawing at the computation size as a PNG (loomora_path_job_canvas_png): the canvas of the job at its resolution level,
+    // 0.5, 1 or 2 px per string. Null when there is no job or it cannot be drawn. Runs on a worker thread.
+    public Task<byte[]?> CanvasPngAsync() => Task.Run(ReadCanvasPng);
+
+    private unsafe byte[]? ReadCanvasPng()
+    {
+        lock (_gate)
+        {
+            if (_job == 0)
+                return null;
+            return ReadBytes((buffer, capacity) => Native.PathJobCanvasPng(_job, buffer, capacity));
+        }
+    }
+
     // Stop (spec 006 T069, FR-007): the run ends after the line being drawn, within one line (SC-006). The lines drawn stay:
     // the job is stopped and can be saved. Nothing happens when no run is in progress.
     public void Stop()

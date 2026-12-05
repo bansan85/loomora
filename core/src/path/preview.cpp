@@ -1,7 +1,10 @@
 // Path computation, preview (spec 006): see preview.hpp.
 #include "path/preview.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 
 #include "path/geometry.hpp"
 
@@ -49,10 +52,15 @@ template <class Plot> void draw_line(std::int64_t x0, std::int64_t y0, std::int6
     }
 }
 
-// The channel of a pixel crossed by `layers` layers of string over the support channel `background`: each layer keeps
-// (1 - alpha) of what lies below.
-std::uint8_t layered_channel(std::uint32_t layers, double alpha, std::uint8_t background, std::uint8_t spool) {
-    const double transmit = std::pow(1.0 - alpha, static_cast<double>(layers));
+// The transmittance of a canvas pixel crossed by `layers` layers of string: each layer keeps (1 - alpha) of what lies below.
+double transmittance(std::uint32_t layers, double alpha) {
+    return layers == 0 ? 1.0 : std::pow(1.0 - alpha, static_cast<double>(layers));
+}
+
+// The channel of a colour that transmits `transmit` of the support: background * transmit + spool * (1 - transmit), rounded
+// half up. The channel is linear in the transmittance, so the mean of the channels of pixels is the channel of their mean
+// transmittance.
+std::uint8_t channel_of(double transmit, std::uint8_t background, std::uint8_t spool) {
     const double v = static_cast<double>(background) * transmit + static_cast<double>(spool) * (1.0 - transmit);
     return static_cast<std::uint8_t>(std::floor(v + 0.5));
 }
@@ -88,27 +96,12 @@ Segment string_between(const PreviewVisit &from, const PreviewVisit &to, double 
     return s;
 }
 
-} // namespace
-
-PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side) {
-    const std::uint32_t limit = max_side < 1 ? 1u : max_side;
-    const double box_w = 2.0 * input.half_width_mm;
-    const double box_h = 2.0 * input.half_height_mm;
-
-    PreviewImage out;
-    if (box_w >= box_h) {
-        out.width = limit;
-        out.height = other_side(static_cast<double>(limit) * box_h / box_w);
-    } else {
-        out.height = limit;
-        out.width = other_side(static_cast<double>(limit) * box_w / box_h);
-    }
-    const std::int64_t w = out.width;
-    const std::int64_t h = out.height;
-    const double scale_x = static_cast<double>(w) / box_w;
-    const double scale_y = static_cast<double>(h) / box_h;
-
-    // Layers per pixel: one for each string segment that crosses it.
+// The layers of each pixel of a width by height grid over the frame box: one for each string segment that crosses it.
+std::vector<std::uint32_t> layers_of(const PreviewInput &input, std::uint32_t width, std::uint32_t height) {
+    const std::int64_t w = width;
+    const std::int64_t h = height;
+    const double scale_x = static_cast<double>(w) / (2.0 * input.half_width_mm);
+    const double scale_y = static_cast<double>(h) / (2.0 * input.half_height_mm);
     std::vector<std::uint32_t> layers(static_cast<std::size_t>(w * h), 0u);
     for (std::size_t i = 1; i < input.visits.size(); ++i) {
         const Segment s = string_between(input.visits[i - 1], input.visits[i], input.string_diameter_mm);
@@ -118,18 +111,62 @@ PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side) {
         const std::int64_t y1 = pixel_of(input.half_height_mm - s.by, scale_y, h);
         draw_line(x0, y0, x1, y1, [&](std::int64_t x, std::int64_t y) { ++layers[static_cast<std::size_t>(y * w + x)]; });
     }
+    return layers;
+}
 
-    // Every pixel starts from the support colour, opaque; a crossed one is layered over it.
-    out.rgba.assign(static_cast<std::size_t>(w * h) * 4u, 255);
-    for (std::size_t p = 0; p < layers.size(); ++p) {
-        for (int c = 0; c < 3; ++c) {
-            const std::size_t at = p * 4 + static_cast<std::size_t>(c);
-            out.rgba[at] = layers[p] == 0 ? input.background_rgb[c]
-                                          : layered_channel(layers[p], input.alpha, input.background_rgb[c],
-                                                            input.spool_rgb[c]);
+// The drawing of a grid of grid_w by grid_h pixels, at out_w by out_h pixels: each output pixel is the mean transmittance of the
+// grid pixels it covers, and is the grid pixel itself when the sizes are equal. The grid is at least as large as the output.
+PreviewImage mean_drawing(const PreviewInput &input, std::uint32_t grid_w, std::uint32_t grid_h, std::uint32_t out_w,
+                          std::uint32_t out_h) {
+    const std::vector<std::uint32_t> layers = layers_of(input, grid_w, grid_h);
+    PreviewImage out;
+    out.width = out_w;
+    out.height = out_h;
+    out.rgba.assign(static_cast<std::size_t>(out_w) * out_h * 4u, 255);
+    for (std::uint64_t oy = 0; oy < out_h; ++oy) {
+        const std::uint64_t y0 = oy * grid_h / out_h;
+        const std::uint64_t y1 = (oy + 1) * grid_h / out_h;
+        for (std::uint64_t ox = 0; ox < out_w; ++ox) {
+            const std::uint64_t x0 = ox * grid_w / out_w;
+            const std::uint64_t x1 = (ox + 1) * grid_w / out_w;
+            double sum = 0.0;
+            for (std::uint64_t y = y0; y < y1; ++y)
+                for (std::uint64_t x = x0; x < x1; ++x)
+                    sum += transmittance(layers[static_cast<std::size_t>(y * grid_w + x)], input.alpha);
+            const double mean = sum / static_cast<double>((x1 - x0) * (y1 - y0));
+            const std::size_t at = (static_cast<std::size_t>(oy) * out_w + static_cast<std::size_t>(ox)) * 4u;
+            for (int c = 0; c < 3; ++c)
+                out.rgba[at + static_cast<std::size_t>(c)] = channel_of(mean, input.background_rgb[c], input.spool_rgb[c]);
         }
     }
     return out;
+}
+
+} // namespace
+
+PreviewImage make_preview(const PreviewInput &input, std::uint32_t max_side) {
+    const std::uint32_t limit = max_side < 1 ? 1u : max_side;
+    const double box_w = 2.0 * input.half_width_mm;
+    const double box_h = 2.0 * input.half_height_mm;
+    std::uint32_t out_w = 0;
+    std::uint32_t out_h = 0;
+    if (box_w >= box_h) {
+        out_w = limit;
+        out_h = other_side(static_cast<double>(limit) * box_h / box_w);
+    } else {
+        out_h = limit;
+        out_w = other_side(static_cast<double>(limit) * box_w / box_h);
+    }
+    // The job's canvas is the grid the strings are drawn on: a smaller drawing is the mean of the canvas pixels it covers.
+    const std::uint32_t grid_w = std::max(out_w, input.canvas_width);
+    const std::uint32_t grid_h = std::max(out_h, input.canvas_height);
+    return mean_drawing(input, grid_w, grid_h, out_w, out_h);
+}
+
+PreviewImage make_preview_at(const PreviewInput &input, std::uint32_t width, std::uint32_t height) {
+    const std::uint32_t w = width < 1 ? 1u : width;
+    const std::uint32_t h = height < 1 ? 1u : height;
+    return mean_drawing(input, w, h, w, h);
 }
 
 } // namespace path

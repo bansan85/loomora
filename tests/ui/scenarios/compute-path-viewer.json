@@ -1,0 +1,30 @@
+{
+  "name": "compute-path-viewer",
+  "description": "Compute path preview: a click on the path drawing opens a popup inside the window, 90 % of the window's width and height and centred on it, showing the drawing of the path at its computation size (the canvas of the job at its resolution level, 1 px per canvas pixel). The close button hides it. The fixture's canvas is 2500 by 2500 px (standard, 1 px per string).",
+  "assumptions": [
+    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json: its frame is Circle 500 (500 mm), its string diameter is 0.2 mm and its resolution is standard, so the canvas is 2500 by 2500 px (500 mm / 0.2 mm).",
+    "the popup is compute.path-viewer, placed in the shell window over the navigation and the content, with a 3 by 3 star grid (5, 90, 5 in each direction), so its size is 90 % of the window and it is centred. Its size and position are not checked here: the runner has no step that reads a bounding rectangle yet (ui-test-mode contract and UiTest/ScenarioRunner.cs, not done).",
+    "the drawing is the image compute.path-viewer-image, the PNG of CanvasPngAsync (loomora_path_job_canvas_png); its automation name reads Path drawing at computation size, W x H px. Reading the name needs the GetName fallback in UiTest/Peers.cs (not done).",
+    "the click is the tap verb on compute.path-preview: the runner has no tap step yet (contract and UiTest/ScenarioRunner.cs, not done). The tap is at the centre of the picture area (JobStage.PictureStageBounds).",
+    "the pointer cursor (a hand, the clickable cursor, as the picture area is clickable) and the panning (the part of the drawing at the centre of the popup follows the pointer's position across it) are not checked: the runner reads no cursor shape and has no pointer move step.",
+    "the lower and higher levels (2 px: 5000 by 5000 px; 0.5 px: 1250 by 1250 px) are not covered by this file: each needs its own run of the job; not verified."
+  ],
+  "files": [
+    "path-reference.loomora"
+  ],
+  "steps": [
+    {"go": "shell.nav-project"},
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"set": "compute.result-name-box", "value": "Viewer test"},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"expect_absent": "compute.path-viewer"},
+    {"tap": "compute.path-preview", "timeout_ms": 10000},
+    {"expect": "compute.path-viewer", "timeout_ms": 10000},
+    {"expect": "compute.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
+    {"invoke": "compute.path-viewer-close-button", "timeout_ms": 10000},
+    {"expect_absent": "compute.path-viewer"}
+  ]
+}

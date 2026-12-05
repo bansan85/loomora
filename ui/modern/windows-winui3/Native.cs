@@ -792,6 +792,10 @@ internal static unsafe partial class Native
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long PathJobThumbnailPng(nint job, byte* buffer, nuint capacity);
 
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_canvas_png")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobCanvasPng(nint job, byte* buffer, nuint capacity);
+
     [LibraryImport(Library, EntryPoint = "loomora_path_job_settings")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
     internal static partial long PathJobSettings(nint job, byte* buffer, nuint capacity);

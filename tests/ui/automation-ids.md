@@ -335,7 +335,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | Button `StopButton` | `compute.stop-button` | Button | Stop (disabled: the name ends with the reason of `compute.ready-text`) |
 | Button `SaveResultButton` | `compute.save-result-button` | Button | Save computation (the name stays fixed; when disabled, the reason is in `compute.ready-text` and in the button help text) |
 | TextBlock `SourceText` | `compute.source-text` | Text | text shown |
-| JobStage `PathStage` | `compute.path-preview` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job) |
+| JobStage `PathStage` | `compute.path-preview` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job); a click on the drawing of the path opens the path viewer, once the job is finished |
+| Grid `PathViewer` (overlay of the shell window) | `compute.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred; shown by a click on the path preview, hidden by its close button |
+| Image `PathViewerImage` (in the viewer) | `compute.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
+| Button `PathViewerCloseButton` (in the viewer) | `compute.path-viewer-close-button` | Button | Close the path viewer |
+| Button `PathViewerDownloadButton` (in the viewer) | `compute.path-viewer-download-button` | Button | Save the drawing at its computation size as a PNG |
 | Slider `LayerSlider` | `compute.layer-slider` | Slider | Layer |
 | TextBlock `LayerText` | `compute.layer-text` | Text | text shown |
 | ProgressBar `ComputeProgress` | `compute.compute-progress` | ProgressBar | Computation progress |
