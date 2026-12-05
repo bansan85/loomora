@@ -173,7 +173,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | ComboBox `ZoneSupportBox` | `supports.zone-support-combo` | ComboBox | Zone support |
 | NumberBox `ZoneXBox` | `supports.zone-x-number` | Spinner/Edit | Zone X (mm) |
 | NumberBox `ZoneYBox` | `supports.zone-y-number` | Spinner/Edit | Zone Y (mm) |
-| Button `SaveButton` | `supports.save-support-button` | Button | Add support, shown as + (a new support); Save support, shown as Save changes (an existing one) |
+| Button `SaveButton` | `supports.save-support-button` | Button | Add support (a new support) or Save support (an existing one), both shown as OK |
 | Button `RemoveButton` | `supports.remove-support-button` | Button | Remove support |
 
 ## Nail layouts (`layouts.`)
@@ -210,7 +210,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Maximum number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
 | TextBox "Minimum distance (mm)" | `layouts.minimum-distance-box` | Edit | Minimum distance (mm) |
-| Button `SaveButton` | `layouts.save-layout-button` | Button | Add layout, with the content "+", for a new layout; Save layout, with the content "Save", for an existing one |
+| Button `SaveButton` | `layouts.save-layout-button` | Button | Add layout for a new layout, Save layout for an existing one, both with the content "OK" |
 
 The import dialog of "Import table" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). Choose CSV file opens it with the support of the layout chosen. The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
 
@@ -245,7 +245,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
 | NumberBox `OpacityBox` | `spools.opacity-number` | Spinner/Edit | Opacity |
-| Button `SaveButton` ("Save spool"; "+" with tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
+| Button `SaveButton` ("OK"; tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
 
 ## Network (`network.`)
 

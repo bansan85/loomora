@@ -240,7 +240,6 @@ public sealed partial class SupportsPage : Page
         LoadZone(SelectedZone());
         bool adding = support == null;
         RemoveButton.Visibility = Show(!adding);
-        SaveButton.Content = adding ? "+" : "Save changes";
         AutomationProperties.SetName(SaveButton, adding ? "Add support" : "Save support");
         ToolTipService.SetToolTip(SaveButton, adding ? "Add support" : null);
         _loadedSignature = Signature();

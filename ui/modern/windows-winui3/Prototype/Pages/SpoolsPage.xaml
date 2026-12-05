@@ -129,7 +129,7 @@
                                    AutomationProperties.AutomationId="spools.opacity-number" />
                     </StackPanel>
 
-                    <Button x:Name="SaveButton" Content="Save spool" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                    <Button x:Name="SaveButton" Content="OK" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             Click="SaveSpool_Click" AutomationProperties.Name="Save spool" HorizontalAlignment="Left"
                             AutomationProperties.AutomationId="spools.save-spool-button" />
                 </StackPanel>

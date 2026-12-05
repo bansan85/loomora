@@ -227,7 +227,6 @@ public sealed partial class SpoolsPage : Page
         _loadedDiameter = DiameterBox.Value;
         _loadedLength = LengthBox.Value;
         bool adding = spool == null;
-        SaveButton.Content = adding ? "+" : "Save spool";
         AutomationProperties.SetName(SaveButton, adding ? "Add spool" : "Save spool");
         ToolTipService.SetToolTip(SaveButton, adding ? "Add spool" : null);
         ShowEditor();

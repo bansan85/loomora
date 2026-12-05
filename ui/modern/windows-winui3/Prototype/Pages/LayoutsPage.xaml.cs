@@ -331,10 +331,9 @@ public sealed partial class LayoutsPage : Page
         }
     }
 
-    // The save button of a new layout adds it: it shows + with the name and the tooltip Add layout. An existing layout shows Save.
+    // The save button of a new layout adds it: it has the name and the tooltip Add layout. An existing layout has the name Save layout.
     private void ShowSaveLabel(bool adding)
     {
-        SaveButton.Content = adding ? "+" : "Save";
         AutomationProperties.SetName(SaveButton, adding ? "Add layout" : "Save layout");
         ToolTipService.SetToolTip(SaveButton, adding ? "Add layout" : null);
     }
