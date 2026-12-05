@@ -1,5 +1,5 @@
-// Probe mode of the iOS Modern UI (ui-contract.md): launch arguments -probe and
-// -probe_input <utf8>, and the project modes -validate_project <path> and -roundtrip_project <path>
+// Probe mode of the iOS Modern UI (ui-contract.md): launch arguments -probe, -probe_input <utf8>
+// and -probe_out <path> (the record is also written to that file), and the project modes -validate_project <path> and -roundtrip_project <path>
 // (Native.projectProbe, see Probe.projectOptions). The probe line is built by the backend (loomora_probe_record); this file
 // only measures, converts and writes it, through NSLog. The app exits 2 seconds after the first
 // display.
@@ -26,6 +26,19 @@ enum Probe {
             return index + 1 < arguments.count ? arguments[index + 1] : ""
         }
         return UserDefaults.standard.string(forKey: "probe_input")
+    }()
+
+    // The file the probe record is also written to, given with -probe_out <path>, only honoured in
+    // probe mode. The host reads it: the output of NSLog does not reach the files of `simctl launch`.
+    static let outputPath: String? = {
+        if !enabled {
+            return nil
+        }
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-probe_out"), index + 1 < arguments.count else {
+            return nil
+        }
+        return arguments[index + 1]
     }()
 
     // The project mode given as launch argument and its path. The argument list is read directly
@@ -106,6 +119,14 @@ enum Probe {
             return 1
         }
         NSLog("%@", record)
+        if let path = outputPath {
+            do {
+                try (record + "\n").write(toFile: path, atomically: true, encoding: .utf8)
+            } catch {
+                NSLog("loomora: cannot write the probe record to %@: %@", path, error.localizedDescription)
+                return 1
+            }
+        }
         return 0
     }
 

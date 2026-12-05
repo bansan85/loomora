@@ -511,7 +511,9 @@ def step_diff(ctx):
 def step_vectors_selftest(ctx):
     log = ctx.log("run_vectors_selftest")
     rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "run_vectors.py", "--self-test"])
-    ctx.ok("run_vectors_selftest") if rc == 0 else ctx.fail("run_vectors_selftest", "self-test status %d" % rc, log)
+    if rc == 0:  # the iOS launcher's reports (tools/test_run_vectors_ios.py)
+        rc, _ = run_logged(log, [sys.executable, ROOT / "tools" / "test_run_vectors_ios.py"])
+    ctx.ok("run_vectors_selftest") if rc == 0 else ctx.fail("run_vectors_selftest", "status %d" % rc, log)
 
 
 def host_platform_id():
@@ -1118,6 +1120,7 @@ CHANGE_MAP = (
     ("tools/validate_records.py", ("records",)),
     ("tools/diff_verdicts.py", ("diff-verdicts",)),
     ("tools/run_vectors.py", ("run-vectors-selftest", "run-vectors-legacy", "ui-project")),
+    ("tools/test_run_vectors_ios.py", ("run-vectors-selftest",)),
     ("tools/run_ui_tests.py", ("ui-test-usual-project-timing",)),
     ("tools/gen_roundtrip_scenario.py", ("ui-test-roundtrip-matrix",)),
     ("docs/implementation*", ("records", "diff-verdicts")),  # the submodule pointer and its files
