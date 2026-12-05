@@ -214,7 +214,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // 0.5, 1 or 2 px per string. Null when there is no job or it cannot be drawn. Runs on a worker thread.
     public Task<byte[]?> CanvasPngAsync() => Task.Run(ReadCanvasPng);
 
-    private byte[]? ReadCanvasPng()
+    private unsafe byte[]? ReadCanvasPng()
     {
         lock (_gate)
         {
