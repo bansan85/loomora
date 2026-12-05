@@ -231,9 +231,11 @@ bool painted_near(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h,
     return false;
 }
 
-// Checks an RGBA8 drawing of the segments (millimetres) of size w x h: on white, the strings in the spool colour.
-void check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h,
-                   const std::vector<Segment> &segments) {
+// Checks an RGBA8 drawing of the segments (millimetres) of size w x h: on white, the strings in the spool colour. A painted
+// pixel's brightest channel is at most `lightest` (one layer of string at full resolution, white for an averaged drawing).
+// Returns true when a painted pixel is one layer of string (kOneLayer).
+bool check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h,
+                   const std::vector<Segment> &segments, int lightest) {
     REQUIRE(rgba.size() == static_cast<std::size_t>(w) * h * 4);
     std::vector<Segment> px(segments.size());
     for (std::size_t k = 0; k < segments.size(); ++k) {
@@ -267,7 +269,7 @@ void check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h
             ++painted;
             if (p[0] != p[1] || p[1] != p[2])
                 ++colour_violations; // the spool is grey
-            if (p[0] < kSpoolGrey - 1 || p[0] > kOneLayer + 2)
+            if (p[0] < kSpoolGrey - 1 || p[0] > lightest)
                 ++colour_violations;
             if (p[0] >= kOneLayer - 2 && p[0] <= kOneLayer + 2)
                 one_layer = true;
@@ -277,7 +279,6 @@ void check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h
     CHECK(far_violations == 0);
     CHECK(colour_violations == 0);
     REQUIRE(painted > 0);
-    REQUIRE(one_layer);
     // Every segment is drawn: a painted pixel lies at its middle.
     for (std::size_t k = 0; k < px.size(); ++k) {
         Pt mid;
@@ -286,6 +287,7 @@ void check_drawing(const std::vector<std::uint8_t> &rgba, uint32_t w, uint32_t h
         INFO("segment " << k);
         REQUIRE(painted_near(rgba, w, h, mid, kMidPx));
     }
+    return one_layer;
 }
 
 // The PNG of the thumbnail, decoded: the chunks, the IDAT inflated with zlib, the filters undone, RGBA8 output.
@@ -437,7 +439,7 @@ TEST_CASE("path preview: a three-step sequence is drawn on white in the spool co
     REQUIRE(h > 0);
     REQUIRE(std::max(w, h) <= 256);
     REQUIRE(w == h); // the frame bounding box is square
-    check_drawing(rgba, w, h, segments);
+    check_drawing(rgba, w, h, segments, 255); // averaged over the canvas: lighter than one layer
 
     loomora_path_job_free(job);
     loomora_project_close(project);
@@ -493,7 +495,7 @@ TEST_CASE("path thumbnail: a PNG of at most 64 KiB whose IDAT inflates to the dr
     REQUIRE(decoded.width == 256);
     const std::vector<loomora_step> steps = steps_of(job);
     REQUIRE(steps.size() == 3);
-    check_drawing(decoded.rgba, decoded.width, decoded.height, segments_of(steps, ids.nails));
+    check_drawing(decoded.rgba, decoded.width, decoded.height, segments_of(steps, ids.nails), 255);
 
     loomora_path_job_free(job);
     loomora_project_close(project);
@@ -749,8 +751,96 @@ TEST_CASE("real size PNG: the strings drawn on the canvas of the job, on white i
     REQUIRE(decoded.height == 2500);
     const std::vector<loomora_step> steps = steps_of(job);
     REQUIRE(steps.size() == 3);
-    check_drawing(decoded.rgba, decoded.width, decoded.height, segments_of(steps, ids.nails));
+    // At full resolution a string is one layer: the brightest painted pixel is kOneLayer.
+    REQUIRE(check_drawing(decoded.rgba, decoded.width, decoded.height, segments_of(steps, ids.nails), kOneLayer + 2));
 
     loomora_path_job_free(job);
     loomora_project_close(project);
+}
+
+namespace {
+
+// Two nails at (-50, 0) and (50, 0) mm, both clockwise, joined by one string (alpha 0.6, white support, 500 mm frame).
+loomora::path::PreviewInput two_nail_input() {
+    loomora::path::PreviewVisit a;
+    a.nail = loomora::path::PreviewPoint{-50.0, 0.0, 1.0};
+    a.rotation = loomora::path::kClockwise;
+    loomora::path::PreviewVisit b = a;
+    b.nail = loomora::path::PreviewPoint{50.0, 0.0, 1.0};
+    loomora::path::PreviewInput in;
+    in.visits.push_back(a);
+    in.visits.push_back(b);
+    in.string_diameter_mm = 0.2;
+    in.half_width_mm = 250.0;
+    in.half_height_mm = 250.0;
+    in.spool_rgb[0] = in.spool_rgb[1] = in.spool_rgb[2] = 16;
+    in.background_rgb[0] = in.background_rgb[1] = in.background_rgb[2] = 255;
+    in.alpha = 0.6;
+    return in;
+}
+
+// The mean of one channel over the side x side block of pixels whose top left corner is (x0, y0).
+double block_mean(const loomora::path::PreviewImage &img, std::uint32_t x0, std::uint32_t y0, std::uint32_t side,
+                  std::uint32_t channel) {
+    double sum = 0.0;
+    for (std::uint32_t y = y0; y < y0 + side; ++y)
+        for (std::uint32_t x = x0; x < x0 + side; ++x)
+            sum += img.rgba[(static_cast<std::size_t>(y) * img.width + x) * 4 + channel];
+    return sum / (static_cast<double>(side) * side);
+}
+
+} // namespace
+
+TEST_CASE("preview: a thumbnail is the mean of the drawing on its canvas, block by block", "[path]") {
+    loomora::path::PreviewInput in = two_nail_input();
+    in.canvas_width = 512;
+    in.canvas_height = 512;
+    const loomora::path::PreviewImage full = loomora::path::make_preview_at(in, 512, 512);
+    const loomora::path::PreviewImage thumb = loomora::path::make_preview(in, 128);
+    REQUIRE(thumb.width == 128);
+    REQUIRE(thumb.height == 128);
+    // A thumbnail pixel covers a 4 by 4 block of the canvas. The colour is linear in the transmittance, so the mean of the
+    // canvas colours is the colour of the thumbnail, up to the rounding of each pixel (at most one level).
+    for (std::uint32_t y = 0; y < 128; ++y) {
+        for (std::uint32_t x = 0; x < 128; ++x) {
+            for (std::uint32_t c = 0; c < 3; ++c) {
+                INFO("pixel " << x << ", " << y << ", channel " << c);
+                const double mean = block_mean(full, 4 * x, 4 * y, 4, c);
+                CHECK(std::abs(static_cast<double>(thumb.rgba[(static_cast<std::size_t>(y) * 128 + x) * 4 + c]) - mean) <= 1.0);
+            }
+        }
+    }
+}
+
+TEST_CASE("preview: a dense thumbnail keeps the mean of its drawing, not the stacked layers", "[path]") {
+    loomora::path::PreviewInput in = noisy_input();
+    in.canvas_width = 512;
+    in.canvas_height = 512;
+    const loomora::path::PreviewImage full = loomora::path::make_preview_at(in, 512, 512);
+    const loomora::path::PreviewImage thumb = loomora::path::make_preview(in, 64);
+    REQUIRE(thumb.width == 64);
+    REQUIRE(thumb.height == 64);
+    // The mean over the colour channels (alpha excluded): the 8 by 8 blocks cover the whole canvas, so the means are equal.
+    double full_sum = 0.0;
+    double thumb_sum = 0.0;
+    for (std::size_t i = 0; i < full.rgba.size(); ++i)
+        if (i % 4 != 3)
+            full_sum += full.rgba[i];
+    for (std::size_t i = 0; i < thumb.rgba.size(); ++i)
+        if (i % 4 != 3)
+            thumb_sum += thumb.rgba[i];
+    const double full_mean = full_sum / (512.0 * 512.0 * 3.0);
+    const double thumb_mean = thumb_sum / (64.0 * 64.0 * 3.0);
+    INFO("full mean " << full_mean << ", thumbnail mean " << thumb_mean);
+    CHECK(std::abs(full_mean - thumb_mean) <= 1.0);
+}
+
+TEST_CASE("preview: a drawing at its own canvas size, or with no canvas, is not averaged", "[path]") {
+    loomora::path::PreviewInput in = two_nail_input();
+    const loomora::path::PreviewImage at = loomora::path::make_preview_at(in, 256, 256);
+    // No canvas given (zero): the drawing is made at its own size.
+    CHECK(loomora::path::make_preview(in, 256).rgba == at.rgba);
+    in.canvas_width = 256;
+    in.canvas_height = 256;
+    CHECK(loomora::path::make_preview(in, 256).rgba == at.rgba);
 }
