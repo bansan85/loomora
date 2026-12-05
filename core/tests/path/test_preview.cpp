@@ -641,3 +641,116 @@ TEST_CASE("path thumbnail: a drawing whose 256 px PNG exceeds 64 KiB falls back 
     REQUIRE(width == height);
     REQUIRE((width == 128 || width == 64));
 }
+
+namespace {
+
+// The request of create_job with the resolution level given by its name ("standard", "high_quality", "low_memory").
+std::string request_json_at(const fx::Ids &ids, std::uint32_t lines, const std::string &resolution) {
+    const std::string standard = "\"resolution\":\"standard\"";
+    std::string json = request_json(ids, lines);
+    const std::size_t at = json.find(standard);
+    REQUIRE(at != std::string::npos);
+    json.replace(at, standard.size(), "\"resolution\":\"" + resolution + "\"");
+    return json;
+}
+
+loomora_path_job *create_job_at(const loomora_project *project, const fx::Ids &ids, std::uint32_t lines,
+                                const std::string &resolution, const std::vector<std::uint8_t> &target) {
+    const std::string json = request_json_at(ids, lines, resolution);
+    loomora_path_job *job = nullptr;
+    const int32_t rc = loomora_path_job_create(project, json.c_str(), &target[0], 64, 64, kAvailableBytes, &job);
+    REQUIRE(rc == 0);
+    REQUIRE(job != nullptr);
+    return job;
+}
+
+// The real-size PNG: the size query (NULL buffer), then the PNG into a buffer of the size needed. A second call gives
+// the same bytes.
+std::vector<std::uint8_t> real_size_of(const loomora_path_job *job) {
+    const int64_t needed = loomora_path_job_canvas_png(job, nullptr, 0);
+    REQUIRE(needed > 0);
+    std::vector<std::uint8_t> png(static_cast<std::size_t>(needed));
+    REQUIRE(loomora_path_job_canvas_png(job, &png[0], png.size()) == needed);
+    std::vector<std::uint8_t> again(static_cast<std::size_t>(needed));
+    REQUIRE(loomora_path_job_canvas_png(job, &again[0], again.size()) == needed);
+    REQUIRE(again == png);
+    return png;
+}
+
+loomora_path_progress progress_of(const loomora_path_job *job) {
+    loomora_path_progress p;
+    std::memset(&p, 0, sizeof p);
+    REQUIRE(loomora_path_job_progress(job, &p) == 0);
+    return p;
+}
+
+} // namespace
+
+TEST_CASE("real size PNG: a NULL job is refused", "[path]") {
+    CHECK(loomora_path_job_canvas_png(nullptr, nullptr, 0) == LOOMORA_ERR_INVALID);
+}
+
+TEST_CASE("real size PNG: the size query, the capacity and the determinism", "[path]") {
+    fx::Ids ids = fx::Ids();
+    loomora_project *project = open_reference(&ids);
+    loomora_path_job *job = create_job_at(project, ids, kThreeSteps, "standard", gradient_pixels());
+    REQUIRE(loomora_path_job_advance(job, kThreeSteps, nullptr, nullptr) == 0);
+
+    const std::vector<std::uint8_t> png = real_size_of(job);
+
+    // A buffer one byte short returns LOOMORA_ERR_CAPACITY.
+    std::vector<std::uint8_t> short_buffer(png.size() - 1);
+    REQUIRE(loomora_path_job_canvas_png(job, &short_buffer[0], short_buffer.size()) == LOOMORA_ERR_CAPACITY);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
+TEST_CASE("real size PNG: the canvas of the job at each level, 1, 2 and 0.5 px per string", "[path]") {
+    struct Case {
+        const char *resolution;
+        uint32_t level;
+        uint32_t side;
+    };
+    // The reference frame is a 500 mm circle and its strings are 0.2 mm: 2500 px at 1 px per string (requirements
+    // §6.1), 5000 px at 2 px per string and 1250 px at 0.5 px per string.
+    const Case cases[] = {{"standard", 0, 2500}, {"high_quality", 1, 5000}, {"low_memory", 2, 1250}};
+    for (const Case &c : cases) {
+        INFO("resolution " << c.resolution);
+        fx::Ids ids = fx::Ids();
+        loomora_project *project = open_reference(&ids);
+        loomora_path_job *job = create_job_at(project, ids, kThreeSteps, c.resolution, gradient_pixels());
+        REQUIRE(loomora_path_job_advance(job, kThreeSteps, nullptr, nullptr) == 0);
+
+        const loomora_path_progress p = progress_of(job);
+        REQUIRE(p.level == c.level);
+        REQUIRE(p.canvas_w == c.side);
+        REQUIRE(p.canvas_h == c.side);
+
+        // The IHDR chunk: the width and the height are the canvas of the job, big-endian after the chunk header.
+        const std::vector<std::uint8_t> png = real_size_of(job);
+        REQUIRE(png.size() >= 24);
+        REQUIRE(be32(&png[16]) == c.side);
+        REQUIRE(be32(&png[20]) == c.side);
+
+        loomora_path_job_free(job);
+        loomora_project_close(project);
+    }
+}
+
+TEST_CASE("real size PNG: the strings drawn on the canvas of the job, on white in the spool colour", "[path]") {
+    fx::Ids ids = fx::Ids();
+    loomora_project *project = open_reference(&ids);
+    loomora_path_job *job = create_job(project, ids, kThreeSteps, gradient_pixels());
+    REQUIRE(loomora_path_job_advance(job, kThreeSteps, nullptr, nullptr) == 0);
+
+    const Png decoded = decode_png(real_size_of(job));
+    REQUIRE(decoded.width == 2500);
+    REQUIRE(decoded.height == 2500);
+    const std::vector<loomora_step> steps = steps_of(job);
+    REQUIRE(steps.size() == 3);
+    check_drawing(decoded.rgba, decoded.width, decoded.height, segments_of(steps, ids.nails));
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
