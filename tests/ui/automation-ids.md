@@ -21,7 +21,7 @@ Not covered by this list, on purpose:
 
 Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.read-only-notice`, `project.report-source-text`, `layouts.status-bar`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
 
-The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the nail table reads `Nail <id>` (`NailEditRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
+The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
 
 The accessible name is the text the control already shows when no explicit `AutomationProperties.Name` was needed. Where a control had none, it was added (marked "added" below). Texts read back by a test have no name of their own: their text is their name. A control of a feature listed in `Session/Unavailable.cs` is shown disabled, with the reason of the feature as its help text and appended to its name (for example "Connect. Remote computation is not available in this version."); the names of the tables below are the names before that suffix.
 
@@ -188,10 +188,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Button "..." of a row | `layouts.layout<N>-actions-button` | Button | Edit or delete <name of the layout> (`<N>` is the identifier of the layout; opens the menu below; disabled with the reason as help text when the project is light, the layout is on a 3D support or an operation is running) |
 | MenuFlyoutItem "Edit..." (row menu, created in code) | `layouts.edit-menu-item` | MenuItem | Edit (opens the editor of the layout) |
 | MenuFlyoutItem "Delete" (row menu, created in code) | `layouts.delete-menu-item` | MenuItem | Delete (removes the layout; the dependents dialog asks first when results were computed from it) |
-| DropDownButton "Add layout" | `layouts.add-layout-menu-button` | Button | Add layout |
-| MenuFlyoutItem "Layout" | `layouts.layout-menu-item` | MenuItem | Layout |
-| MenuFlyoutItem "Import table" | `layouts.import-table-menu-item` | MenuItem | Import table |
-| MenuFlyoutItem "Import vector image" | `layouts.import-vector-image-menu-item` | MenuItem | Import vector image |
+| Button "+" (tooltip Add layout) | `layouts.add-layout-button` | Button | Add layout (opens the editor of a new layout; disabled, with the reason as help text, with no project, in a light project or with no 2D support) |
 | TextBox `NameBox` | `layouts.name-box` | Edit | Layout name (a new layout starts with the description of its shape, `ShapeSpec.Description`, e.g. `Circle 500 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | LayoutStage `LayoutPreview` (canvas) | `layouts.layout-preview-canvas` | Image | Layout preview, the shape can be resized with its handles, the view can be zoomed and moved (the support, the shape of the layout and its nails on millimetre rulers, as the support editor draws its stage; a wide page, from 960 px, puts it beside the options, a narrow one above them; the mouse wheel zooms around the pointer, a drag of the empty stage moves the view, `StageView`) |
@@ -205,23 +202,22 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Path (in the stage) | `layouts.shape-handles` | Image | Shape handles: eight squares on the corners and the middle of the edges of the shape of the layout; dragging one resizes the shape about the centre of the support and writes its width and height in the shape fields at once (`shape.width-number`, `shape.height-number`; a single-size shape writes its one field, `shape.diameter-number` or `shape.side-number`), and a change of the fields redraws the shape. Not shown for a read-only (light) project. The shape has no position of its own (it is stored centred on the support), so it cannot be moved |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
+| Button "Choose CSV file…" (under the shape panel, shown only for the shape CSV coordinates) | `layouts.choose-csv-file-button` | Button | Choose CSV file (runs the table import with the support of this layout chosen; the nails of the file become a new layout of that support, and the editor closes; disabled, with the reason as help text, in a light project) |
+| TextBlock (under the button) | `layouts.csv-hint-text` | Text | Nails come from a table file (CSV, TSV, JSON, SVG or DXF). They are added as a new layout of this support. |
 | NumberBox `OffsetXBox` | `layouts.offset-x-number` | Spinner/Edit | x (mm): the position of the layout on its support, x to the right; stored with the layout after the check, the stored position is shown when a value is refused; disabled for a new layout |
 | NumberBox `OffsetYBox` | `layouts.offset-y-number` | Spinner/Edit | y (mm): the position of the layout on its support, y downwards; as x (mm) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Maximum number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Maximum number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
 | TextBox "Minimum distance (mm)" | `layouts.minimum-distance-box` | Edit | Minimum distance (mm) |
-| TextBlock `NoNailsText` | `layouts.no-nails-text` | Text | No nails yet. Add a nail, or import a table. |
-| ListView `NailTable` | `layouts.nail-table-list` | List | Nails of the layout |
-| Button "Add nail" | `layouts.add-nail-button` | Button | Add nail |
-| Button `SaveButton` | `layouts.save-layout-button` | Button | Save layout |
+| Button `SaveButton` | `layouts.save-layout-button` | Button | Add layout, with the content "+", for a new layout; Save layout, with the content "Save", for an existing one |
 
-The import dialog of "Import table" and "Import vector image" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
+The import dialog of "Import table" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). Choose CSV file opens it with the support of the layout chosen. The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ComboBox | `layouts.import-frame-combo` | ComboBox | Support of the imported layout |
-| Button "Choose table file" / "Choose vector file" | `layouts.import-file-button` | Button | Choose table file |
+| Button "Choose table file…" | `layouts.import-file-button` | Button | Choose table file |
 | TextBlock | `layouts.import-file-text` | Text | name of the picked file, or No file chosen |
 | TextBlock | `layouts.import-summary-text` | Text | text shown |
 | StackPanel of the errors | `layouts.import-issues-list` | Group | Errors of the file |
