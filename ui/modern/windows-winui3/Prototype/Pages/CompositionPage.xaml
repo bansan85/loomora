@@ -37,10 +37,8 @@
         <!-- The list: a row shows the name of its composition, and its "..." menu holds Edit… and Remove. + adds a composition. -->
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24" Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
-                <TextBlock Text="Compositions" Style="{ThemeResource SubtitleTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level2" />
-                <TextBlock x:Name="CompositionEmptyText" Text="No composition yet. Add one with +, choose its parts, name it and save."
-                           Style="{StaticResource Hint}" TextWrapping="Wrap" />
+                <TextBlock Text="A composition combines a picture with a nail layout of a support, and a project holds several."
+                           Style="{StaticResource Lead}" />
                 <ListView x:Name="CompositionList" SelectionMode="Single" MaxHeight="240"
                           ItemTemplate="{StaticResource CompositionItemTemplate}"
                           AutomationProperties.Name="Compositions"

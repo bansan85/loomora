@@ -25,7 +25,6 @@ public sealed partial class CompositionPage
         CompositionList.ItemsSource = _compositions
             .Select(composition => new CompositionRow(composition, Session.ReadOnlyReason))
             .ToList();
-        CompositionEmptyText.Visibility = _compositions.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void CompositionActions_Click(object sender, RoutedEventArgs e)
