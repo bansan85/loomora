@@ -62,11 +62,12 @@
              opens an empty editor. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24,8,24,24" Spacing="16" MaxWidth="720" HorizontalAlignment="Left">
-                <TextBlock Text="The nails sit on a support. A project holds several supports: flat (2D) ones now, 3D ones in a later version."
+                <TextBlock Text="The nails sit on a support; a project holds several."
                            Style="{StaticResource Lead}" />
 
                 <!-- 3D is planned: its item is disabled, with the reason as its help text. -->
-                <DropDownButton x:Name="AddSupportButton" Content="Add support" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                <DropDownButton x:Name="AddSupportButton" Content="+" ToolTipService.ToolTip="Add support"
+                                Style="{StaticResource AccentButtonStyle}" Tag="window"
                                 HorizontalAlignment="Left"
                                 AutomationProperties.Name="Add support"
                                 AutomationProperties.AutomationId="supports.add-support-menu-button">
