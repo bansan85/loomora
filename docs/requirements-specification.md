@@ -376,10 +376,10 @@ Priorities: the complete feature is **[P2]**, after the MVP. However, the **data
 
 ### 4.1 Import **[P0]**
 
-- The images page only imports images and lists the images of the project. It edits nothing.
+- The images page imports images and lists them. Its editor changes the name, the type and the picture of one image; the row menu removes it.
 - Import of PNG, JPG, WebP (other formats if possible).
 - Before the definitive import, a dedicated window offers a minimal edit: rotation by quarter turns, mirror (horizontal and vertical), zoom and a free or square crop, with a reset. Cancelling the window imports nothing; confirming adds the edited image to the project. The imported image is the edited one; no later edit changes it.
-- **Image type detection** (100% opaque black/white flat areas vs. photo with shades) at import, to suggest the suitable computation mode (§5), which the user can change in the computation.
+- **Image type detection** (100% opaque black/white flat areas vs. photo with shades) at import, to suggest the type and the suitable computation mode (§5). The images page changes the type only; the mode is the one detected at import, or the one detected for a replaced picture.
 - Images never leave the device by default (§13).
 
 ### 4.2 Editing for a job **[P0]**
