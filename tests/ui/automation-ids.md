@@ -235,12 +235,13 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
-| TextBlock `EditorTitle` | `spools.editor-title-text` | Text | text shown |
+| TextBlock `EditorTitle` | `spools.editor-title-text` | Text | name of the spool being edited; empty for a new spool |
+| TextBlock (lead text of the list) | `spools.lead-text` | Text | text shown |
 | ListView `SpoolList` | `spools.spool-list` | List | Spools (a click on a row does nothing: Edit and Delete are in the menu of the row) |
 | Button "..." of a row | `spools.spool<N>-actions-button` | Button | Edit or delete <name of the spool> (`<N>` is the identifier of the spool; opens the menu below; disabled with the reason as help text when the project is light or an operation is running) |
 | MenuFlyoutItem "Edit..." (row menu, created in code) | `spools.edit-menu-item` | MenuItem | Edit (opens the editor of the spool) |
 | MenuFlyoutItem "Delete" (row menu, created in code) | `spools.delete-menu-item` | MenuItem | Delete (removes the spool; the dependents dialog asks first when results were computed with it) |
-| Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
+| Button "+" (tooltip "Add spool") | `spools.add-spool-button` | Button | Add spool |
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
@@ -248,7 +249,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
 | NumberBox `OpacityBox` | `spools.opacity-number` | Spinner/Edit | Opacity |
-| Button `SaveButton` | `spools.save-spool-button` | Button | Save spool |
+| Button `SaveButton` ("Save spool"; "+" with tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
 
 ## Network (`network.`)
 
