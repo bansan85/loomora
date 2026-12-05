@@ -2377,6 +2377,19 @@ class IOSSimulatorLauncher(Launcher):
         res = subprocess.run(["pgrep", "-x", APPLE_PROCESS], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         return len(res.stdout.split())
 
+    @staticmethod
+    def _running(pid):
+        """Whether the host process `pid` still exists; True when pid is None (not known)."""
+        if pid is None:
+            return True
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:  # exists, owned by another user
+            return True
+        return True
+
     def prepare(self):
         import plistlib
         if sys.platform != "darwin":
@@ -2428,10 +2441,11 @@ class IOSSimulatorLauncher(Launcher):
         bytes, each escaped as six characters twice in the record) never came out, the app staying
         blocked in that writev (CI runs 46400553749, 46421917230 and 46461612066: the two vectors of
         two-byte characters hung, and the next one then found no line on the console). A write to a
-        file does not block. Without --console simctl returns once the app is started, so the
-        complete line is waited for in the files, up to `timeout` seconds in all. A launch that simctl
-        refuses (non-zero status) fails at once; a timeout reports simctl's status and output and
-        whether the UI process is still alive."""
+        file does not block. Without --console simctl returns once the app is started, so the complete
+        line is waited for in the files while the UI runs (up to `timeout` seconds in all); once the UI
+        has exited without one, the unified log of the run is read. A launch that simctl refuses
+        (non-zero status) fails at once; a timeout reports simctl's status and output and whether the
+        UI process is still alive."""
         start = time.time()
         folder = tempfile.mkdtemp(prefix="loomora-simctl-")
         stdout_path = os.path.join(folder, "stdout.txt")
@@ -2447,7 +2461,10 @@ class IOSSimulatorLauncher(Launcher):
             if code:  # simctl refused the launch: no app to wait for
                 return RunResult(code, "", err.strip()[-300:], time.time() - start,
                                  "simctl launch failed (exit %s): %s" % (code, _simctl_text(out, err)))
+            pid = _launched_pid(out)
             while hung is None and not (self._complete_line(stdout_path) or self._complete_line(stderr_path)):
+                if not self._running(pid):  # exited without a line in the files: the log is read below
+                    break
                 if time.time() - start > timeout:
                     hung = "no complete line in the output files: %s" % _clip(
                         (self._text(stdout_path) + self._text(stderr_path)).strip().replace("\n", " | "), 300)
@@ -2670,6 +2687,12 @@ def _partial_output(exc):
             text = data.decode("utf-8", "replace") if isinstance(data, bytes) else str(data)
             parts.append("%s %r" % (name, text[:400]))
     return "; ".join(parts) or "no output"
+
+
+def _launched_pid(out):
+    """The process id that `simctl launch` prints after "<bundle id>: "; None when it prints none."""
+    tail = out.strip().rpartition(":")[2].strip()
+    return int(tail) if tail.isdigit() else None
 
 
 def _simctl_text(out, err):
