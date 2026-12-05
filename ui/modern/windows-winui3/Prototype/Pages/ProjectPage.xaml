@@ -43,11 +43,17 @@
             </Grid>
         </DataTemplate>
 
-        <!-- Recent project (RecentRow): a 48 px thumbnail (its first image, the placeholder when it has none) and its title; its path is the tooltip. -->
+        <!-- Recent project (RecentRow): a 48 px thumbnail (its first image, the placeholder when it has none) and its title; its path
+             is the tooltip. The cross button at the right removes the entry from the list, never the file. -->
         <DataTemplate x:Key="RecentItemTemplate">
-            <!-- The row shows the title; the path of the file is its tooltip, so a row is one text. -->
-            <StackPanel Orientation="Horizontal" Spacing="12" Background="Transparent" ToolTipService.ToolTip="{Binding Path}"
-                        AutomationProperties.HelpText="{Binding Path}">
+            <Grid ColumnSpacing="12" Background="Transparent" ToolTipService.ToolTip="{Binding Path}"
+                  AutomationProperties.HelpText="{Binding Path}"
+                  PointerEntered="RecentRow_PointerEntered" PointerExited="RecentRow_PointerExited">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                     <Grid>
                         <FontIcon Glyph="&#xE8B9;" FontSize="20" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -55,21 +61,23 @@
                         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
                     </Grid>
                 </Border>
-                <StackPanel VerticalAlignment="Center" Spacing="2">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                 </StackPanel>
-            </StackPanel>
+                <!-- Opacity, not Collapsed, hides it, so the keyboard still reaches it. Shown on pointer over or keyboard focus. -->
+                <Button x:Name="RemoveButton" Grid.Column="2" Opacity="0" VerticalAlignment="Center" Tag="window"
+                        Click="RecentRemove_Click" GotFocus="RecentRemove_GotFocus" LostFocus="RecentRemove_LostFocus"
+                        ToolTipService.ToolTip="Remove from the list"
+                        AutomationProperties.Name="{Binding RemoveName}">
+                    <SymbolIcon Symbol="Cancel" />
+                </Button>
+            </Grid>
         </DataTemplate>
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="32" MaxWidth="720" HorizontalAlignment="Left">
             <TextBlock Text="Start a new project, or open one you saved." Style="{StaticResource Lead}" />
-
-            <InfoBar x:Name="UnsavedBar" Severity="Warning" IsOpen="False" IsClosable="False"
-                     Message="Unsaved changes"
-                     AutomationProperties.Name="Unsaved changes notice" AutomationProperties.LiveSetting="Polite"
-                     AutomationProperties.AutomationId="project.unsaved-changes-notice" />
 
             <InfoBar x:Name="ReadOnlyBar" Severity="Informational" IsOpen="False" IsClosable="False"
                      Title="Read-only project"
@@ -79,34 +87,27 @@
             <!-- Start: a new project, or a project file from this device or received from another one. -->
             <StackPanel Spacing="16">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="New project" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                    <Button Style="{StaticResource AccentButtonStyle}" Tag="window"
                             Click="NewProject_Click"
                             AutomationProperties.Name="New project"
                             AutomationProperties.AcceleratorKey="Ctrl+N"
                             ToolTipService.ToolTip="New project (Ctrl+N)"
-                            AutomationProperties.AutomationId="project.new-project-button" />
-                    <Button Content="Open project…" Tag="window" Click="OpenProject_Click"
+                            AutomationProperties.AutomationId="project.new-project-button">
+                        <SymbolIcon Symbol="Add" />
+                    </Button>
+                    <Button Tag="window" Click="OpenProject_Click"
                             AutomationProperties.Name="Open project"
                             AutomationProperties.AcceleratorKey="Ctrl+O"
                             AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
                             ToolTipService.ToolTip="Open project (Ctrl+O)"
-                            AutomationProperties.AutomationId="project.open-project-button" />
+                            AutomationProperties.AutomationId="project.open-project-button">
+                        <SymbolIcon Symbol="OpenFile" />
+                    </Button>
                 </StackPanel>
 
                 <StackPanel x:Name="RecentSection" Spacing="8">
                     <TextBlock Text="Recent projects" Style="{ThemeResource BodyStrongTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <!-- Shown when a recent project was clicked and its file is not there: the removal is offered here. -->
-                    <InfoBar x:Name="MissingRecentBar" Severity="Warning" IsOpen="False" IsClosable="True"
-                             AutomationProperties.Name="Missing recent project notice" AutomationProperties.LiveSetting="Assertive"
-                             AutomationProperties.AutomationId="project.missing-recent-notice">
-                        <InfoBar.ActionButton>
-                            <Button x:Name="RemoveRecentButton" Content="Remove from list" Tag="window"
-                                    Click="RemoveRecent_Click"
-                                    AutomationProperties.Name="Remove from list"
-                                    AutomationProperties.AutomationId="project.remove-from-list-button" />
-                        </InfoBar.ActionButton>
-                    </InfoBar>
                     <ListView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
                               ItemClick="RecentList_ItemClick"
                               ItemTemplate="{StaticResource RecentItemTemplate}"
@@ -118,37 +119,33 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Report of the last Open: hidden until one has run. Errors, warnings and notes come from the backend report. -->
+            <!-- Report of the last Open: shown only with an error, a warning or the light profile (ShowReport). Each section (its
+                 heading and its list) is shown only with an item. Errors, warnings and notes come from the backend report. -->
             <Border x:Name="ReportPanel" Visibility="Collapsed" Padding="16" CornerRadius="4"
                     Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
-                    AutomationProperties.Name="Validation report">
+                    AutomationProperties.Name="Validation report"
+                    AutomationProperties.AutomationId="project.report-panel">
                 <StackPanel Spacing="12">
                     <TextBlock x:Name="ReportTitle" Text="Validation report" Style="{ThemeResource SubtitleTextBlockStyle}"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock x:Name="ReportSource" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                    <TextBlock x:Name="ReportSource" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
                                AutomationProperties.AutomationId="project.report-source-text" />
 
-                    <TextBlock Text="Errors" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level3" />
-                    <ItemsControl x:Name="ErrorsList" ItemTemplate="{StaticResource ReportItemTemplate}"
+                    <TextBlock x:Name="ErrorsHeading" Text="Errors" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level3" Visibility="Collapsed" />
+                    <ItemsControl x:Name="ErrorsList" ItemTemplate="{StaticResource ReportItemTemplate}" Visibility="Collapsed"
                         AutomationProperties.AutomationId="project.errors-list" AutomationProperties.Name="Validation errors" />
-                    <TextBlock x:Name="ErrorsNone" Text="None" Style="{StaticResource Lead}"
-                        AutomationProperties.AutomationId="project.errors-none-text" />
 
-                    <TextBlock Text="Warnings" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level3" />
-                    <ItemsControl x:Name="WarningsList" ItemTemplate="{StaticResource ReportItemTemplate}"
+                    <TextBlock x:Name="WarningsHeading" Text="Warnings" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level3" Visibility="Collapsed" />
+                    <ItemsControl x:Name="WarningsList" ItemTemplate="{StaticResource ReportItemTemplate}" Visibility="Collapsed"
                         AutomationProperties.AutomationId="project.warnings-list" AutomationProperties.Name="Validation warnings" />
-                    <TextBlock x:Name="WarningsNone" Text="None" Style="{StaticResource Lead}"
-                        AutomationProperties.AutomationId="project.warnings-none-text" />
 
-                    <TextBlock Text="Notes" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level3" />
-                    <ItemsControl x:Name="NotesList" ItemTemplate="{StaticResource ReportItemTemplate}"
+                    <TextBlock x:Name="NotesHeading" Text="Notes" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               AutomationProperties.HeadingLevel="Level3" Visibility="Collapsed" />
+                    <ItemsControl x:Name="NotesList" ItemTemplate="{StaticResource ReportItemTemplate}" Visibility="Collapsed"
                         AutomationProperties.AutomationId="project.notes-list" AutomationProperties.Name="Validation notes" />
-                    <TextBlock x:Name="NotesNone" Text="None" Style="{StaticResource Lead}"
-                        AutomationProperties.AutomationId="project.notes-none-text" />
 
                     <Button Content="Close report" Tag="window" Click="CloseReport_Click"
                             HorizontalAlignment="Left" AutomationProperties.Name="Close report"
@@ -157,16 +154,14 @@
             </Border>
 
             <!-- Current project, with its Results and Export options: shown only once a project is opened or created (RefreshProjectState).
-                 Save writes back to its file; Save as… chooses another file for the project; Export… writes a copy with the options below. -->
+                 Save writes back to its file (shown once the project has one); Save as… chooses another file for the project; Export…
+                 writes a copy with the options below. -->
             <StackPanel x:Name="CurrentSection" Spacing="12" Visibility="Collapsed">
                 <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
-                <TextBox x:Name="TitleBox" Header="Project title" AutomationProperties.Name="Project title"
+                <TextBox x:Name="TitleBox" AutomationProperties.Name="Project title"
                          MaxWidth="480" HorizontalAlignment="Left" TextChanged="TitleBox_TextChanged"
                          AutomationProperties.AutomationId="project.title-box" />
-                <TextBlock x:Name="SummaryText" Style="{ThemeResource BodyTextBlockStyle}"
-                           TextWrapping="Wrap"
-                           AutomationProperties.AutomationId="project.summary-text" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button x:Name="SaveButton" Content="Save" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             Click="Save_Click"
@@ -179,10 +174,6 @@
                             AutomationProperties.HelpText="Saves the project to a file of your choice, which becomes its file."
                             AutomationProperties.AutomationId="project.save-as-button" />
                 </StackPanel>
-                <InfoBar x:Name="SavedBar" Severity="Informational" IsOpen="False" IsClosable="True"
-                         Message="Project saved"
-                         AutomationProperties.Name="Saved notice" AutomationProperties.LiveSetting="Polite"
-                         AutomationProperties.AutomationId="project.saved-notice" />
 
                 <!-- The results of the project: a row shows its thumbnail, name and facts; its menu renames or deletes it. -->
                 <StackPanel Spacing="8">

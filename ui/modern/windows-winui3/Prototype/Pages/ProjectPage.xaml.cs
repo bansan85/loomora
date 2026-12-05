@@ -6,6 +6,7 @@ using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
@@ -29,6 +30,12 @@ internal sealed class RecentRow
     public string Path => Entry.Path;
 
     public string Title => System.IO.Path.GetFileNameWithoutExtension(Entry.Path);
+
+    // The accessible name of the row's cross button.
+    public string RemoveName => "Remove " + Title + " from the recent list";
+
+    // Whether the pointer is over the row (set by the page): its cross button is then shown.
+    public bool PointerOver { get; set; }
 
     public ImageSource? Thumbnail => _png == null ? null : _thumbnail ??= PngSource.FromPng(_png);
 
@@ -60,9 +67,6 @@ public sealed partial class ProjectPage : Page
     private string? _rowsProject;
 
     private static ProjectSession Session => ProjectState.Session;
-
-    // The recent project whose file was not found when it was clicked: the notice offers to remove it from the list.
-    private string? _missingRecent;
 
     // The report the page shows: a report that replaced it while the page was hidden is shown when the page is shown again.
     private SessionReport? _shownReport;
@@ -105,22 +109,11 @@ public sealed partial class ProjectPage : Page
         RefreshProjectState();
     }
 
-    // The number of items of a kind in the open project; 0 when there is none.
-    private int ItemCount(int kind) => Session.HasProject ? Session.Items(kind).Count : 0;
-
-    // Shows the title and the counts in the summary, the unsaved changes notice while the project is dirty,
-    // and the state of the controls: the title and Save are disabled for a light (read-only) project, and
-    // Save also when there is nothing to save, each with the reason as help text.
+    // Shows the title and the state of the controls: the title and Save are disabled for a light (read-only) project, and
+    // Save also when there is nothing to save, each with the reason as help text. Save is shown only for a project that has
+    // a file: Save as gives a new project its file.
     private void RefreshProjectState()
     {
-        SummaryText.Text = "Project \"" + ProjectState.Title + "\" holds " + Count(ItemCount(Native.KindImage), "image") + ", "
-            + Count(ItemCount(Native.KindFrame), "support") + ", " + Count(ItemCount(Native.KindLayout), "nail layout")
-            + ", " + Count(ItemCount(Native.KindSpool), "spool") + " and "
-            + Count(ItemCount(Native.KindResult), "result") + ".";
-        UnsavedBar.IsOpen = ProjectState.IsDirty;
-        if (Session.IsDirty)
-            SavedBar.IsOpen = false;
-
         if (!_titleWorking)
             ShowTitle(Session.HasProject ? Session.Title : ProjectCommands.NewProjectTitle);
         // Editing controls honour the read-only state through Session/ReadOnly.cs (disabled, reason as help).
@@ -134,6 +127,7 @@ public sealed partial class ProjectPage : Page
         RecentSection.Visibility = Session.HasProject ? Visibility.Collapsed : Visibility.Visible;
         CurrentSection.Visibility = Session.HasProject ? Visibility.Visible : Visibility.Collapsed;
 
+        SaveButton.Visibility = VisibilityOf(Session.Path != null);
         string? saveReason = ProjectCommands.SaveDisabledReason();
         SaveButton.IsEnabled = saveReason == null;
         AutomationProperties.SetHelpText(SaveButton, saveReason ?? SaveHelp);
@@ -305,9 +299,10 @@ public sealed partial class ProjectPage : Page
         ReportSource.Text = "Export to \"" + Path.GetFileName(run.Path) + "\" with the " +
                             (run.Profile == ExportProfile.Light ? "light" : "full") + " profile and " +
                             Count(run.ResultCount, "result") + ": no error, " + Count(warnings.Count, "warning") + ".";
-        FillList(ErrorsList, ErrorsNone, new List<string>());
-        FillList(WarningsList, WarningsNone, warnings);
-        FillList(NotesList, NotesNone, new List<string>());
+        ReportSource.Visibility = Visibility.Visible;
+        FillSection(ErrorsHeading, ErrorsList, new List<string>());
+        FillSection(WarningsHeading, WarningsList, warnings);
+        FillSection(NotesHeading, NotesList, new List<string>());
         ReportPanel.Visibility = Visibility.Visible;
         ReportPanel.StartBringIntoView();
     }
@@ -388,6 +383,8 @@ public sealed partial class ProjectPage : Page
         return number + " " + noun + (number == 1 ? "" : "s");
     }
 
+    private static Visibility VisibilityOf(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+
     private async void NewProject_Click(object sender, RoutedEventArgs e)
     {
         await ProjectCommands.NewAsync();
@@ -402,8 +399,9 @@ public sealed partial class ProjectPage : Page
 
     private void Session_ReportChanged(object? sender, EventArgs e) => ShowReport();
 
-    // Fills the report area from the session report: errors, warnings and notes, each "None" when empty.
-    // A failure with no error line in the backend report shows its reason as the error.
+    // Fills the report area from the session report. The panel is shown only when the report has an error or a warning, or
+    // the project is light (its note says so); a clean full file shows none. A failed open is always shown: its error is the
+    // reason when the backend lists no error. The summary line is shown for a failed open only.
     private void ShowReport()
     {
         SessionReport? report = Session.LastReport;
@@ -418,12 +416,15 @@ public sealed partial class ProjectPage : Page
         if (!report.Succeeded && errors.Count == 0 && report.Reason.Length > 0)
             errors.Add(report.Reason);
         List<string> warnings = report.Issues.Where(issue => !issue.IsError).Select(IssueText).ToList();
-        ReportSource.Text = ReportSummary(report);
-        FillList(ErrorsList, ErrorsNone, errors);
-        FillList(WarningsList, WarningsNone, warnings);
-        FillList(NotesList, NotesNone, report.Notes.ToList());
-        ReportPanel.Visibility = Visibility.Visible;
-        ReportPanel.StartBringIntoView();
+        ReportSource.Text = report.Succeeded ? string.Empty : FailureText(report);
+        ReportSource.Visibility = VisibilityOf(!report.Succeeded);
+        FillSection(ErrorsHeading, ErrorsList, errors);
+        FillSection(WarningsHeading, WarningsList, warnings);
+        FillSection(NotesHeading, NotesList, report.Notes.ToList());
+        bool shown = !report.Succeeded || errors.Count > 0 || warnings.Count > 0 || Session.IsLight;
+        ReportPanel.Visibility = VisibilityOf(shown);
+        if (shown)
+            ReportPanel.StartBringIntoView();
     }
 
     private static string IssueText(SessionIssue issue)
@@ -434,18 +435,11 @@ public sealed partial class ProjectPage : Page
         return issue.Entry.Length > 0 ? text + " (" + issue.Entry + ")" : text;
     }
 
-    // One sentence about the file the report is about: what was done and how it ended.
-    private static string ReportSummary(SessionReport report)
+    // The sentence of a failed Open: the file, the reason, and that the current project is unchanged.
+    private static string FailureText(SessionReport report)
     {
         string name = "\"" + Path.GetFileName(report.Path) + "\"";
-        int errors = report.Issues.Count(issue => issue.IsError);
-        int warnings = report.Issues.Count - errors;
-        string counts = errors == 0 && !report.Succeeded
-            ? "a problem was found"
-            : (errors == 0 ? "no error" : Count(errors, "error")) + ", " + Count(warnings, "warning");
-        return report.Succeeded
-            ? "Opened " + name + ": " + counts + "."
-            : "Open of " + name + " failed: " + Sentence(report.Reason) + " The current project is unchanged.";
+        return "Open of " + name + " failed: " + Sentence(report.Reason) + " The current project is unchanged.";
     }
 
     private static string Sentence(string text)
@@ -454,10 +448,13 @@ public sealed partial class ProjectPage : Page
         return trimmed.Length == 0 || trimmed[trimmed.Length - 1] == '.' ? trimmed : trimmed + ".";
     }
 
-    private static void FillList(ItemsControl list, TextBlock none, IReadOnlyList<string> items)
+    // Fills one section of the report: its heading and its list are shown only when there is an item.
+    private static void FillSection(TextBlock heading, ItemsControl list, IReadOnlyList<string> items)
     {
         list.ItemsSource = items;
-        none.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Visibility visibility = VisibilityOf(items.Count > 0);
+        heading.Visibility = visibility;
+        list.Visibility = visibility;
     }
 
     private void CloseReport_Click(object sender, RoutedEventArgs e)
@@ -469,58 +466,74 @@ public sealed partial class ProjectPage : Page
 
     private void RecentProjects_Changed(object? sender, EventArgs e) => RefreshRecents();
 
-    // One row per recent project (Session/Recents.cs), the most recent first. The list is a ListView with SelectionMode
+    // One row per recent project whose file exists (Session/Recents.cs), the most recent first. A project whose file is missing
+    // keeps its entry in the list and gets its row back once the file exists again. The list is a ListView with SelectionMode
     // None and ItemClick: no row is ever selected, so a click is the one action on a row, and ItemClick is the event that
-    // carries the clicked entry (SelectionChanged would need a selection). A new list is set at each change, so the
-    // ListView shows it.
+    // carries the clicked entry (SelectionChanged would need a selection). A new list is set at each change, so the ListView
+    // shows it.
     private void RefreshRecents()
     {
-        RecentList.ItemsSource = Session.RecentProjects.Entries.Select(entry => new RecentRow(entry)).ToList();
+        RecentList.ItemsSource = Session.RecentProjects.Entries
+            .Where(entry => File.Exists(entry.Path))
+            .Select(entry => new RecentRow(entry))
+            .ToList();
     }
 
-    // A click opens the project through the Open command (the unsaved prompt first). A file that is not there is not
-    // opened: the notice says so and offers to remove the entry from the list.
+    // A click opens the project through the Open command (the unsaved prompt first). A file that has gone since the list
+    // was built is reported by the Open command.
     private async void RecentList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is not RecentRow { Entry: RecentEntry entry })
-            return;
-        if (!File.Exists(entry.Path))
+        if (e.ClickedItem is RecentRow { Entry: RecentEntry entry })
+            await ProjectCommands.OpenRecentAsync(entry.Path);
+    }
+
+    // The cross button of a row is shown while the pointer is over the row or the button has the keyboard focus. It is hidden
+    // with Opacity, not Collapsed, so the keyboard still reaches it. The button is found by its name in the row's template.
+    private void RecentRow_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: RecentRow row } && RemoveButtonOf(sender) is Button button)
         {
-            ShowMissingRecent(entry.Path);
-            return;
+            row.PointerOver = true;
+            button.Opacity = 1;
         }
-        HideMissingRecent();
-        await ProjectCommands.OpenRecentAsync(entry.Path);
     }
 
-    private void ShowMissingRecent(string path)
+    private void RecentRow_PointerExited(object sender, PointerRoutedEventArgs e)
     {
-        _missingRecent = path;
-        MissingRecentBar.Message = "The file was not found: " + path + ". Remove it from the list, or choose another file.";
-        MissingRecentBar.IsOpen = true;
+        if (sender is FrameworkElement { DataContext: RecentRow row } && RemoveButtonOf(sender) is Button button)
+        {
+            row.PointerOver = false;
+            button.Opacity = button.FocusState == FocusState.Unfocused ? 0 : 1;
+        }
     }
 
-    private void HideMissingRecent()
+    private void RecentRemove_GotFocus(object sender, RoutedEventArgs e)
     {
-        _missingRecent = null;
-        MissingRecentBar.IsOpen = false;
+        if (sender is Button button)
+            button.Opacity = 1;
     }
 
-    // Removes the missing project from the recent list and writes the list (settings.json, never the project file).
-    private void RemoveRecent_Click(object sender, RoutedEventArgs e)
+    private void RecentRemove_LostFocus(object sender, RoutedEventArgs e)
     {
-        string? path = _missingRecent;
-        if (path == null)
+        if (sender is Button { DataContext: RecentRow { PointerOver: false } } button)
+            button.Opacity = 0;
+    }
+
+    private static Button? RemoveButtonOf(object row) => (row as FrameworkElement)?.FindName("RemoveButton") as Button;
+
+    // Removes a recent project from the list and writes the list (settings.json, never the project file).
+    private void RecentRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: RecentRow row })
             return;
-        Session.RecentProjects.Remove(path);
-        HideMissingRecent();
+        Session.RecentProjects.Remove(row.Path);
         try
         {
             Session.RecentProjects.Save();
         }
         catch (Exception failure) when (failure is IOException || failure is UnauthorizedAccessException)
         {
-            Notice.Error("Removal of \"" + Path.GetFileName(path) + "\" from the recent list",
+            Notice.Error("Removal of \"" + Path.GetFileName(row.Path) + "\" from the recent list",
                          "The recent list could not be written to the data folder.",
                          "The project file was not changed.",
                          "Check that the data folder can be written. The list is written again with the next change.");
@@ -529,21 +542,12 @@ public sealed partial class ProjectPage : Page
 
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
-        ShowSaved(await ProjectCommands.SaveAsync());
+        await ProjectCommands.SaveAsync();
     }
 
     private async void SaveAs_Click(object sender, RoutedEventArgs e)
     {
-        ShowSaved(await ProjectCommands.SaveAsAsync());
-    }
-
-    // A successful save also shows in the page; a failure is only in the notice bar of the shell.
-    private void ShowSaved(SessionResult? result)
-    {
-        if (result == null || !result.Succeeded)
-            return;
-        SavedBar.Message = Notice.SaveText(result, Session.Path);
-        SavedBar.IsOpen = true;
+        await ProjectCommands.SaveAsAsync();
     }
 
     private void AllResults_Checked(object sender, RoutedEventArgs e)

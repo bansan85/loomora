@@ -2,9 +2,6 @@
 // Nothing here reads, writes or sends anything. The error message pattern of FR-037 (reason, what
 // stayed unchanged, next step, announced politely) is the one helper Error below.
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -99,44 +96,23 @@ internal static class Notice
         return text.ToString();
     }
 
-    // Shows the outcome of a save or Save as in the notice bar of the shell (shell.notice-bar): a
-    // failure as one error message, a cancellation as a plain notice (it is not an error), a success
-    // with its warnings. `path` is the file that was written; its name is part of every failure
-    // message, so the person sees which file the message is about. Returns the message shown.
-    public static string Save(SessionResult result, string? path)
+    // Shows the outcome of a save or Save as in the notice bar of the shell (shell.notice-bar): a failure as one error
+    // message, a cancellation as a plain notice (it is not an error). A successful save shows nothing. `path` is the
+    // file that was written; its name is part of every message, so the person sees which file the message is about.
+    public static void Save(SessionResult result, string? path)
     {
-        string text = SaveText(result, path);
-        ShellWindow.Current?.Notify(text);
-        return text;
+        if (result.Succeeded)
+            return;
+        ShellWindow.Current?.Notify(SaveText(result, path));
     }
 
-    public static string SaveText(SessionResult result, string? path)
+    // The text of a failed or cancelled save (Save only shows those).
+    private static string SaveText(SessionResult result, string? path)
     {
         string name = string.IsNullOrEmpty(path) ? "the project" : "\"" + System.IO.Path.GetFileName(path) + "\"";
         if (result.Cancelled)
             return "Save of " + name + " cancelled. " + result.Unchanged + " Save again when you are ready.";
-        if (!result.Succeeded)
-            return ErrorText("Save of " + name, result.Reason, result.Unchanged, SaveNextStep(result.Code));
-        List<SessionIssue> warnings = result.Issues.Where(issue => !issue.IsError).ToList();
-        if (warnings.Count == 0)
-            return "Project saved to " + name + ".";
-        const int Shown = 3;
-        var text = new StringBuilder("Project saved to ").Append(name).Append(" with ")
-            .Append(warnings.Count.ToString(CultureInfo.InvariantCulture))
-            .Append(warnings.Count == 1 ? " warning: " : " warnings: ");
-        for (int i = 0; i < warnings.Count && i < Shown; i++)
-        {
-            if (i > 0)
-                text.Append(' ');
-            string message = warnings[i].Message.Trim();
-            text.Append(message);
-            if (message.Length == 0 || message[message.Length - 1] != '.')
-                text.Append('.');
-        }
-        if (warnings.Count > Shown)
-            text.Append(" And ").Append((warnings.Count - Shown).ToString(CultureInfo.InvariantCulture))
-                .Append(" more.");
-        return text.ToString();
+        return ErrorText("Save of " + name, result.Reason, result.Unchanged, SaveNextStep(result.Code));
     }
 
     // The next step after a failed save, by cause.
