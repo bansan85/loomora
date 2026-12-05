@@ -37,35 +37,6 @@
                 </Button>
             </Grid>
         </DataTemplate>
-
-        <!-- One nail of the table: every value is editable. Columns match the header above the table. -->
-        <DataTemplate x:Key="NailRowTemplate">
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="44" />
-                    <ColumnDefinition Width="96" />
-                    <ColumnDefinition Width="96" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Grid.Column="0" Text="{Binding IdText}" VerticalAlignment="Center" />
-                <NumberBox Grid.Column="1" Value="{Binding X, Mode=TwoWay}" SpinButtonPlacementMode="Hidden"
-                           IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail X (mm)"
-                           AutomationProperties.HelpText="{Binding EditHelp}" />
-                <NumberBox Grid.Column="2" Value="{Binding Y, Mode=TwoWay}" SpinButtonPlacementMode="Hidden"
-                           IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail Y (mm)"
-                           AutomationProperties.HelpText="{Binding EditHelp}" />
-                <TextBox Grid.Column="3" Text="{Binding Label, Mode=TwoWay}" PlaceholderText="Label"
-                         IsEnabled="{Binding IsEditable}" AutomationProperties.Name="Nail label"
-                         AutomationProperties.HelpText="{Binding EditHelp}" />
-                <Button Grid.Column="4" Tag="window" Click="RemoveNail_Click"
-                        IsEnabled="{Binding IsEditable}" ToolTipService.ToolTip="Remove nail"
-                        AutomationProperties.Name="Remove nail"
-                        AutomationProperties.HelpText="{Binding EditHelp}">
-                    <SymbolIcon Symbol="Delete" />
-                </Button>
-            </Grid>
-        </DataTemplate>
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). The list is one column. The editor has the stage (the support, the
@@ -206,38 +177,6 @@
                                      AutomationProperties.AutomationId="layouts.minimum-distance-box" />
                         </StackPanel>
 
-                        <StackPanel Spacing="8">
-                            <TextBlock Text="Nails of the layout" Style="{ThemeResource SubtitleTextBlockStyle}"
-                                       AutomationProperties.HeadingLevel="Level2" />
-                            <TextBlock Text="Edit the positions and the labels. Positions are in mm from the centre of the support, x to the right and y downwards."
-                                       Style="{StaticResource Hint}" TextWrapping="Wrap" />
-                            <TextBlock x:Name="NoNailsText" Text="No nails yet. Add a nail, or import a table."
-                                       Style="{StaticResource Hint}" Margin="0,8,0,0"
-                                       AutomationProperties.AutomationId="layouts.no-nails-text" />
-
-                            <Grid ColumnSpacing="8" Margin="0,8,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="44" />
-                                    <ColumnDefinition Width="96" />
-                                    <ColumnDefinition Width="96" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Column="0" Text="Id" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Grid.Column="1" Text="X (mm)" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Grid.Column="2" Text="Y (mm)" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Grid.Column="3" Text="Label" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                            </Grid>
-                            <ListView x:Name="NailTable" SelectionMode="None" MaxHeight="360"
-                                      ItemTemplate="{StaticResource NailRowTemplate}"
-                                      AutomationProperties.Name="Nails of the layout"
-                                      AutomationProperties.AutomationId="layouts.nail-table-list">
-                                <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
-                            </ListView>
-                            <Button x:Name="AddNailButton" Content="Add nail" Tag="window" Click="AddNail_Click" HorizontalAlignment="Left"
-                                    AutomationProperties.Name="Add nail"
-                                    AutomationProperties.AutomationId="layouts.add-nail-button" />
-                        </StackPanel>
                         <!-- Adds a new layout to the project, or saves the changes of an existing one. -->
                         <Button x:Name="SaveButton" Content="Save" Tag="window" Style="{StaticResource AccentButtonStyle}"
                                 Click="SaveLayout_Click" HorizontalAlignment="Left"
