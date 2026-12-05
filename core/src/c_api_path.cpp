@@ -92,8 +92,8 @@ std::vector<loomora::path::JobStep> all_steps(const loomora::path::Job &job) {
     return steps;
 }
 
-// The input of the drawing: the nail and the rotation of each step, in order, the string diameter, the frame box, the
-// spool colour, the support colour and the opacity.
+// The input of the drawing: the nail and the rotation of each step, in order, the string diameter, the frame box, the canvas
+// of the job, the spool colour, the support colour and the opacity.
 loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     loomora::path::PreviewInput in;
     const std::vector<loomora::path::JobStep> steps = all_steps(*h.job);
@@ -110,6 +110,9 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     in.string_diameter_mm = h.job->source().string_diameter_mm;
     in.half_width_mm = h.frame_half_width_mm;
     in.half_height_mm = h.frame_half_height_mm;
+    const loomora::path::JobProgress progress = h.job->progress();
+    in.canvas_width = progress.canvas_w;
+    in.canvas_height = progress.canvas_h;
     std::memcpy(in.spool_rgb, h.spool_rgb, sizeof in.spool_rgb);
     std::memcpy(in.background_rgb, h.background_rgb, sizeof in.background_rgb);
     in.alpha = h.opacity;
