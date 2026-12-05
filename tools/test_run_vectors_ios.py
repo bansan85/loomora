@@ -1,8 +1,8 @@
 #!/usr/bin/env python
-"""Tests of the iOS simulator launcher of tools/run_vectors.py: the probe line of a UI that exits
-without writing it to the output files is read from the unified log; a launch that simctl refuses,
-and a UI still running at the timeout, are reported with simctl's status and output and the state
-of the UI process.
+"""Tests of the iOS simulator launcher of tools/run_vectors.py: the probe record the UI writes to its
+output file (-probe_out) is returned unchanged; a UI that exits without a record in the files gets
+its line from the unified log; a launch that simctl refuses, and a UI still running at the timeout,
+are reported with simctl's status and output and the state of the UI process.
 
 Run:  python tools/test_run_vectors_ios.py
 Standard library only. No simulator and no build: simctl and the process checks are replaced on the
@@ -22,22 +22,27 @@ UDID = "8670E6AF-5319-4748-8377-A0562972F623"
 BUNDLE_ID = "fr.bansan.loomora.probe.modern"
 PID = 6285
 LAUNCH_STDOUT = "%s: %d\n" % (BUNDLE_ID, PID)  # what simctl launch prints
-RECORD = ('2026-12-05 00:17:16.585 Df Loomora[5419:58d7] {"schema":1,"platform_id":"ios-26.5-arm64-simulator",'
-          '"ui_variant":"modern","input":"Coucou","message":"Bonjour Coucou","greeting_matches":true}')
+# A record with a quote, a backslash and an escaped non-ASCII character, as the UI writes it.
+PROBE_RECORD = (r'{"schema":1,"platform_id":"ios-26.5-arm64-simulator","ui_variant":"modern",'
+                r'"input":"a \"b\" \\ c é","message":"Bonjour a \"b\" \\ c é","greeting_matches":true}')
+LOG_RECORD = ('2026-12-05 00:17:16.585 Df Loomora[5419:58d7] {"schema":1,"platform_id":"ios-26.5-arm64-simulator",'
+              '"ui_variant":"modern","input":"Coucou","message":"Bonjour Coucou","greeting_matches":true}')
 
 
 class FakeSimulatorLauncher(run_vectors.IOSSimulatorLauncher):
     """A launcher whose simctl answers `launch_reply` (status, stdout, stderr) to `launch` and
-    `log_text` to `spawn` (the unified log), and which writes no output file. `running`: whether the
-    launched process still exists; `alive`: the number of UI processes the process check finds."""
+    `log_text` to `spawn` (the unified log). `probe_record`, when given, is what the UI writes to the
+    -probe_out file of the launch. `running`: whether the launched process still exists; `alive`: the
+    number of UI processes the process check finds."""
 
-    def __init__(self, launch_reply, running, alive, log_text=""):
+    def __init__(self, launch_reply, running, alive, log_text="", probe_record=None):
         run_vectors.IOSSimulatorLauncher.__init__(self, argparse.Namespace(exe=None, udid=UDID))
         self.bundle_id = BUNDLE_ID
         self.launch_reply = launch_reply
         self.running = running
         self.alive = alive
         self.log_text = log_text
+        self.probe_record = probe_record
         self.commands = []
         self.checked_pids = []
         self.hangs = ["diagnostics already taken"]  # the hang report is not under test here
@@ -45,6 +50,10 @@ class FakeSimulatorLauncher(run_vectors.IOSSimulatorLauncher):
     def _simctl(self, *cmd, **kwargs):
         self.commands.append(cmd[0])
         if cmd[0] == "launch":
+            if self.probe_record is not None:
+                path = cmd[cmd.index("-probe_out") + 1]
+                with open(path, "w") as f:
+                    f.write(self.probe_record + "\n")
             return self.launch_reply
         if cmd[0] == "spawn":
             return 0, self.log_text, ""
@@ -59,6 +68,13 @@ class FakeSimulatorLauncher(run_vectors.IOSSimulatorLauncher):
 
 
 class IOSLaunchReportTest(unittest.TestCase):
+
+    def test_probe_record_in_the_output_file_is_returned_unchanged(self):
+        launcher = FakeSimulatorLauncher((0, LAUNCH_STDOUT, ""), running=False, alive=0, probe_record=PROBE_RECORD)
+        result = launcher.run("a \"b\" \\ c é", timeout=5)
+        self.assertIsNone(result.error)
+        self.assertEqual(result.stdout, PROBE_RECORD + "\n")
+        self.assertEqual(launcher.commands, ["launch", "terminate"], "the file holds the line: no log read")
 
     def test_launch_refused_by_simctl_reports_status_and_stderr(self):
         launcher = FakeSimulatorLauncher(
@@ -81,8 +97,8 @@ class IOSLaunchReportTest(unittest.TestCase):
         self.assertEqual(set(launcher.checked_pids), {PID}, "the wait follows the launched process")
         self.assertEqual(launcher.commands[-1], "terminate")
 
-    def test_ui_exited_without_file_line_reads_its_line_from_the_log(self):
-        launcher = FakeSimulatorLauncher((0, LAUNCH_STDOUT, ""), running=False, alive=0, log_text=RECORD)
+    def test_ui_exited_without_a_record_in_the_files_reads_its_line_from_the_log(self):
+        launcher = FakeSimulatorLauncher((0, LAUNCH_STDOUT, ""), running=False, alive=0, log_text=LOG_RECORD)
         result = launcher.run("Coucou", timeout=5)
         self.assertIsNone(result.error)
         self.assertIn('"message":"Bonjour Coucou"', result.stdout)
