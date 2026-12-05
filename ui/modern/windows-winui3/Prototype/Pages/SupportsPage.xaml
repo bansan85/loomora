@@ -139,16 +139,22 @@
                                  AutomationProperties.Name="Support name"
                                  AutomationProperties.AutomationId="supports.name-box" />
 
-                        <!-- The colour of the support: #rrggbb typed in the box; the swatch shows the last valid colour (the box keeps the text
-                             as typed, and a refused text is named in the problem bar). The swatch's name is the colour. -->
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <TextBox x:Name="ColourBox" Header="Colour (#rrggbb)" Width="200"
-                                     AutomationProperties.Name="Support colour"
-                                     AutomationProperties.HelpText="The colour of the support in the project and in its previews: a # sign, then six hexadecimal digits, for example #1e90ff."
-                                     AutomationProperties.AutomationId="supports.colour-box" />
-                            <Border x:Name="ColourSwatch" Width="32" Height="32" CornerRadius="4" BorderThickness="1"
-                                    VerticalAlignment="Bottom" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
-                                    AutomationProperties.AutomationId="supports.colour-swatch" />
+                        <!-- The colour of the support, as on the Spools page: the button opens the colour picker, and shows the swatch
+                             and the hex text of the colour. -->
+                        <StackPanel Spacing="4" HorizontalAlignment="Left">
+                            <TextBlock Text="Colour" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <Button x:Name="ColourButton" Tag="window" Click="Colour_Click" MinWidth="200"
+                                    HorizontalContentAlignment="Left"
+                                    AutomationProperties.Name="Colour"
+                                    AutomationProperties.HelpText="Opens the colour picker. The support takes the colour you confirm."
+                                    AutomationProperties.AutomationId="supports.colour-button">
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Border x:Name="ColourSwatch" Width="24" Height="24" CornerRadius="4"
+                                            BorderThickness="1" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                                    <TextBlock x:Name="ColourHex" VerticalAlignment="Center"
+                                               AutomationProperties.AutomationId="supports.colour-hex-text" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
 
                         <InfoBar x:Name="PlannedBar" Severity="Informational" IsClosable="False" IsOpen="False"

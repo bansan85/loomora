@@ -19,10 +19,8 @@ internal static unsafe class SupportStore
 {
     private const int ErrCapacity = -2; // LOOMORA_ERR_CAPACITY
     private const string FreeSilhouette = "CSV coordinates";
-    // The colour of a new support, and the message of a colour the editor refuses: the form it accepts.
+    // The colour of a new support.
     public const string DefaultBackground = "#ffffff";
-    public const string ColourFormMessage = "The colour must be written #rrggbb: a # sign, then six hexadecimal digits (0 to 9, "
-        + "a to f), for example #1e90ff. The previous colour is kept.";
 
     // The names of the shapes of the panel and the "shape" tokens of the shape module.
     private static readonly (string Name, string Token)[] Shapes =
