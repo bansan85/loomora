@@ -75,29 +75,27 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 
 ## Images (`images.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import image button is above the list; each row ends with a "…" button that opens the row menu (Edit and Remove).
+Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import button (shown as "+") is above the list. A click on a row opens its editor; each row also ends with a "…" button that opens the row menu (Edit and Remove).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "Import image" | `images.import-image-button` | Button | Import image |
-| ListView `ImageList` | `images.image-list` | List | Images of the project |
+| Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image |
+| ListView `ImageList` | `images.image-list` | List | Images of the project (a click on a row opens its editor, as Edit… does; a set with the name of a row clicks that row) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
-| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; it is the only way: a click on the row does nothing) |
+| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; a click on the row does the same, a click on the "…" button does not) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by the Edit item of the row menu; Save stores the changes and shows the list again, Back shows it without storing anything.
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu; Save stores the changes and shows the list again, Back shows it without storing anything. The editor has no title and no mode.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
-| TextBlock `EditorTitle` | `images.editor-title-text` | Text | text shown (`Edit "<name of the image>"`) |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
 | TextBlock (the picture) | `images.edit-image-text` | Text | Image (the name of the picture, or the file name of the replacement once one is chosen) |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
-| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type |
-| ComboBox (mode) | `images.edit-mode-combo` | ComboBox | Mode |
+| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows a pictogram) |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
 | Button "Save" | `images.edit-save-button` | Button | Save |
 

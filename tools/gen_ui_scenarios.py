@@ -251,7 +251,7 @@ def describe(data):
         return hits[0]
 
     if "compute.json" in names:
-        raise Fail("a fixture with a compute.json entry: the Images page adds its type and mode to the row, describe() does not know them")
+        raise Fail("a fixture with a compute.json entry: the Images page adds its type to the row, describe() does not know them")
     frames = []
     frame_names, frame_3d = {}, {}
     for i in order.get("frames", []):
