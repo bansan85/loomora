@@ -129,7 +129,7 @@ internal static class ProjectCommands
         if (warnings == 0)
             return text + ".";
         return text + ", with " + warnings.ToString(CultureInfo.InvariantCulture) +
-               (warnings == 1 ? " warning" : " warnings") + " (listed in the report on the Project page).";
+               (warnings == 1 ? " warning" : " warnings") + " (listed on the Transfer page).";
     }
 
     // The next step after a failed or refused export, by cause (also used by the path export page).

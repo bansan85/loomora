@@ -16,33 +16,6 @@
             <TextBlock Text="{Binding}" TextWrapping="Wrap" />
         </DataTemplate>
 
-        <!-- A result: its thumbnail (48 px), its name and facts, and the menu that renames or deletes it. -->
-        <DataTemplate x:Key="ResultRowTemplate">
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Border Width="48" Height="48" CornerRadius="4" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                    <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
-                </Border>
-                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <TextBlock Text="{Binding Facts}" Style="{StaticResource Hint}" />
-                    <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" Visibility="{Binding SummaryVisibility}" />
-                </StackPanel>
-                <Button Grid.Column="2" Tag="window" Click="ResultActions_Click" VerticalAlignment="Center"
-                        IsEnabled="{Binding CanEdit}"
-                        ToolTipService.ToolTip="{Binding EditHelp}"
-                        AutomationProperties.Name="{Binding ActionsName}"
-                        AutomationProperties.HelpText="{Binding EditHelp}"
-                        AutomationProperties.AutomationId="{Binding ActionsId}">
-                    <SymbolIcon Symbol="More" />
-                </Button>
-            </Grid>
-        </DataTemplate>
-
         <!-- Recent project (RecentRow): a 48 px thumbnail (its first image, the placeholder when it has none) and its title; its path
              is the tooltip. The cross button at the right removes the entry from the list, never the file. -->
         <DataTemplate x:Key="RecentItemTemplate">
@@ -68,7 +41,8 @@
                 <Button x:Name="RemoveButton" Grid.Column="2" Opacity="0" VerticalAlignment="Center" Tag="window"
                         Click="RecentRemove_Click" GotFocus="RecentRemove_GotFocus" LostFocus="RecentRemove_LostFocus"
                         ToolTipService.ToolTip="Remove from the list"
-                        AutomationProperties.Name="{Binding RemoveName}">
+                        AutomationProperties.Name="{Binding RemoveName}"
+                        AutomationProperties.AutomationId="{Binding RemoveId}">
                     <SymbolIcon Symbol="Cancel" />
                 </Button>
             </Grid>
@@ -153,9 +127,8 @@
                 </StackPanel>
             </Border>
 
-            <!-- Current project, with its Results and Export options: shown only once a project is opened or created (RefreshProjectState).
-                 Save writes back to its file (shown once the project has one); Save as… chooses another file for the project; Export…
-                 writes a copy with the options below. -->
+            <!-- Current project: shown only once a project is opened or created (RefreshProjectState). Save writes back to its file,
+                 shown once the project has one; Save as… chooses another file for the project. -->
             <StackPanel x:Name="CurrentSection" Spacing="12" Visibility="Collapsed">
                 <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />
@@ -174,59 +147,6 @@
                             AutomationProperties.HelpText="Saves the project to a file of your choice, which becomes its file."
                             AutomationProperties.AutomationId="project.save-as-button" />
                 </StackPanel>
-
-                <!-- The results of the project: a row shows its thumbnail, name and facts; its menu renames or deletes it. -->
-                <StackPanel Spacing="8">
-                    <TextBlock Text="Results" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
-                    <ListView x:Name="ResultsList" SelectionMode="None" ItemTemplate="{StaticResource ResultRowTemplate}"
-                              AutomationProperties.Name="Results of the project"
-                              AutomationProperties.AutomationId="project.results-list">
-                        <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
-                    </ListView>
-                </StackPanel>
-
-                <!-- Export: a copy of the saved project with a profile and a subset of results (Session.ExportAsync). -->
-                <Expander Header="Export options" HorizontalAlignment="Stretch"
-                          AutomationProperties.Name="Export options"
-                          AutomationProperties.AutomationId="project.save-as-options-section">
-                    <StackPanel Spacing="28">
-                        <RadioButtons x:Name="ProfileGroup" Header="Profile" SelectedIndex="0"
-                                      AutomationProperties.Name="Save as profile"
-                                      AutomationProperties.AutomationId="project.save-as-profile-group">
-                            <RadioButton x:Name="FullRadio" Content="Full: everything, editable" Checked="FullProfile_Checked"
-                                         AutomationProperties.Name="Full profile"
-                                         AutomationProperties.AutomationId="project.full-profile-radio" />
-                            <RadioButton x:Name="LightRadio" Content="Light: read-only, for phones and small devices" Checked="LightProfile_Checked"
-                                         AutomationProperties.Name="Light profile"
-                                         AutomationProperties.AutomationId="project.light-profile-radio" />
-                        </RadioButtons>
-
-                        <StackPanel Spacing="12">
-                            <RadioButtons Header="Results" SelectedIndex="0"
-                                          AutomationProperties.Name="Results to save"
-                                          AutomationProperties.AutomationId="project.results-to-save-group">
-                                <RadioButton Content="All results" Checked="AllResults_Checked"
-                                    AutomationProperties.AutomationId="project.all-results-radio" AutomationProperties.Name="All results" />
-                                <RadioButton Content="Selected results" Checked="SelectedResults_Checked"
-                                    AutomationProperties.AutomationId="project.selected-results-radio" AutomationProperties.Name="Selected results" />
-                            </RadioButtons>
-                            <!-- One check box per result of the open project (project.result<N>-check, N the result id); filled by the page. -->
-                            <StackPanel x:Name="ResultRows" Spacing="4" Visibility="Collapsed" />
-                            <TextBlock x:Name="NoResultsText" Visibility="Collapsed" Style="{StaticResource Lead}"
-                                       Text="The project has no result to export."
-                                       AutomationProperties.AutomationId="project.no-results-text" />
-                        </StackPanel>
-
-                        <StackPanel Spacing="8">
-                            <Button x:Name="ExportButton" Content="Export…" Tag="window" Click="Export_Click"
-                                    AutomationProperties.Name="Export"
-                                    AutomationProperties.AutomationId="project.export-button" />
-                            <TextBlock x:Name="ExportHint" Style="{StaticResource Lead}"
-                                       AutomationProperties.AutomationId="project.export-hint-text" />
-                        </StackPanel>
-                    </StackPanel>
-                </Expander>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

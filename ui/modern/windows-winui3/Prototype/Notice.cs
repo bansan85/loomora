@@ -2,6 +2,9 @@
 // Nothing here reads, writes or sends anything. The error message pattern of FR-037 (reason, what
 // stayed unchanged, next step, announced politely) is the one helper Error below.
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -97,13 +100,19 @@ internal static class Notice
     }
 
     // Shows the outcome of a save or Save as in the notice bar of the shell (shell.notice-bar): a failure as one error
-    // message, a cancellation as a plain notice (it is not an error). A successful save shows nothing. `path` is the
-    // file that was written; its name is part of every message, so the person sees which file the message is about.
+    // message, a cancellation as a plain notice (it is not an error), and a success with warnings as their count and
+    // text, in the words of the Open notice. A successful save without warnings shows nothing. `path` is the file that
+    // was written; its name is part of every message, so the person sees which file the message is about.
     public static void Save(SessionResult result, string? path)
     {
-        if (result.Succeeded)
+        if (!result.Succeeded)
+        {
+            ShellWindow.Current?.Notify(SaveText(result, path));
             return;
-        ShellWindow.Current?.Notify(SaveText(result, path));
+        }
+        List<SessionIssue> warnings = result.Issues.Where(issue => !issue.IsError).ToList();
+        if (warnings.Count > 0)
+            ShellWindow.Current?.Notify(WarningsText(warnings, path));
     }
 
     // The text of a failed or cancelled save (Save only shows those).
@@ -113,6 +122,28 @@ internal static class Notice
         if (result.Cancelled)
             return "Save of " + name + " cancelled. " + result.Unchanged + " Save again when you are ready.";
         return ErrorText("Save of " + name, result.Reason, result.Unchanged, SaveNextStep(result.Code));
+    }
+
+    // The text of a successful save with warnings: the count, then up to three of the messages, as the Open notice gives it.
+    private static string WarningsText(IReadOnlyList<SessionIssue> warnings, string? path)
+    {
+        const int Shown = 3;
+        string subject = string.IsNullOrEmpty(path) ? "The project" : "Project \"" + System.IO.Path.GetFileName(path) + "\"";
+        var text = new StringBuilder(subject).Append(" saved with ")
+            .Append(warnings.Count.ToString(CultureInfo.InvariantCulture))
+            .Append(warnings.Count == 1 ? " warning: " : " warnings: ");
+        for (int i = 0; i < warnings.Count && i < Shown; i++)
+        {
+            if (i > 0)
+                text.Append(' ');
+            string message = warnings[i].Message.Trim();
+            text.Append(message);
+            if (message.Length == 0 || message[message.Length - 1] != '.')
+                text.Append('.');
+        }
+        if (warnings.Count > Shown)
+            text.Append(" And ").Append((warnings.Count - Shown).ToString(CultureInfo.InvariantCulture)).Append(" more.");
+        return text.ToString();
     }
 
     // The next step after a failed save, by cause.
