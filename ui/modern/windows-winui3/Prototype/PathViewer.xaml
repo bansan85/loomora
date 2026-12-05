@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Loomora.WinUI.Prototype.PathViewer"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Visibility="Collapsed"
+    KeyDown="Root_KeyDown"
+    AutomationProperties.AutomationId="compute.path-viewer"
+    AutomationProperties.Name="Path viewer">
+
+    <!-- The 5 / 90 / 5 star grid centres the panel at 90 % of the window in both directions. The scrim outside the panel closes
+         the viewer; a tap inside the panel does not (Panel_Tapped). -->
+    <Grid x:Name="Scrim" Background="#66000000" Tapped="Scrim_Tapped">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="5*" />
+            <ColumnDefinition Width="90*" />
+            <ColumnDefinition Width="5*" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="5*" />
+            <RowDefinition Height="90*" />
+            <RowDefinition Height="5*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Column="1" Grid.Row="1" Padding="16" CornerRadius="8" BorderThickness="1"
+                Background="{ThemeResource ApplicationPageBackgroundThemeBrush}"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Tapped="Panel_Tapped">
+            <Grid RowSpacing="12">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Path drawing at computation size" Style="{ThemeResource SubtitleTextBlockStyle}"
+                               VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="DownloadButton" Content="Download at computation size" Click="Download_Click"
+                                AutomationProperties.AutomationId="compute.path-viewer-download-button"
+                                AutomationProperties.Name="Download at computation size" />
+                        <Button x:Name="CloseButton" Content="Close" Click="Close_Click"
+                                AutomationProperties.AutomationId="compute.path-viewer-close-button"
+                                AutomationProperties.Name="Close" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- The drawing at one pixel per canvas pixel, the scroll viewer moved by the pointer near its edges (Pan_Tick). -->
+                <ScrollViewer x:Name="Scroller" Grid.Row="1" ZoomMode="Disabled"
+                              HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                              PointerEntered="Scroller_PointerEntered" PointerMoved="Scroller_PointerMoved"
+                              PointerExited="Scroller_PointerExited">
+                    <Image x:Name="Picture" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           ImageOpened="Picture_ImageOpened" ImageFailed="Picture_ImageFailed"
+                           SizeChanged="Picture_SizeChanged"
+                           AutomationProperties.AutomationId="compute.path-viewer-image" />
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

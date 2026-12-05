@@ -11,6 +11,7 @@
 // read-only (Session/ReadOnly.cs).
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.ComponentModel;
@@ -117,6 +118,7 @@ public sealed partial class ComputePage : Page
         PathStage.LayoutMode = true;
         PathStage.ReadOnly = true;
         PathStage.StoredOf = (geometry, canvas) => CompositionPage.ToStored(geometry, canvas, PathStage.PictureBox);
+        PathStage.PathOpened += PathStage_PathOpened;
         Loaded += (sender, e) =>
         {
             ProjectState.Changed -= ProjectState_Changed;
@@ -963,6 +965,8 @@ public sealed partial class ComputePage : Page
         try
         {
             PathComputationSession job = PathComputationSession.Shared;
+            // A click on the drawing opens the viewer only once the job is finished: the drawing at computation size is the whole path.
+            PathStage.CanOpenPath = job.IsDone;
             CompositionParams? composition = SelectedComposition;
             uint[]? visited = await job.StepNailsAsync();
             LayoutInfo? layout = composition == null ? null : LayoutOf(composition);
@@ -985,6 +989,38 @@ public sealed partial class ComputePage : Page
                 _previewAgain = false;
                 _ = RefreshPreviewAsync();
             }
+        }
+    }
+
+    // A click on the drawing of the path opens the path viewer: the drawing at the computation size (its PNG, from the job), over the
+    // window. The download of the viewer saves that PNG. A finished job only (CanOpenPath).
+    private async void PathStage_PathOpened(object? sender, EventArgs e)
+    {
+        byte[]? png = await PathComputationSession.Shared.CanvasPngAsync();
+        if (png == null)
+        {
+            ShellWindow.Current?.Notify("The drawing at computation size could not be made.");
+            return;
+        }
+        ShellWindow.Current?.Viewer.Show(png, () => SavePathPngAsync(png));
+    }
+
+    // Saves the drawing at the computation size as a PNG, at the path the user picks.
+    private async Task SavePathPngAsync(byte[] png)
+    {
+        nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
+        string? path = await Pickers.PickSaveFileAsync(handle, UnsavedPrompt.SuggestedFileName(ResultNameBox.Text) + "-path",
+                                                       "PNG image", ".png");
+        if (path == null)
+            return; // a cancelled picker is not an error
+        try
+        {
+            await File.WriteAllBytesAsync(path, png);
+            ShellWindow.Current?.Notify("The drawing at computation size is saved: " + path);
+        }
+        catch (IOException e)
+        {
+            ShellWindow.Current?.Notify("The drawing could not be saved to " + path + ": " + e.Message);
         }
     }
 

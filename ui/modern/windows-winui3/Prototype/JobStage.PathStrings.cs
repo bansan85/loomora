@@ -42,7 +42,7 @@ public sealed partial class JobStage
     private PathView? _path;
 
     // True on the Compute path with a path shown (SetPath): the normal view is the result, the support fill with the strings over it,
-    // and the picture is drawn only in the high-resolution view. Without a path (the Composition tab, the nails preview) it is drawn.
+    // and the picture is not drawn. Without a path (the Composition tab, the nails preview) it is drawn.
     private bool ResultShown => _layoutMode && _path != null;
 
     // The number of lines the strings show, from the first one (the layer); null shows all of them.
@@ -55,11 +55,6 @@ public sealed partial class JobStage
     {
         EnsureStrings();
         _path = path is { Nails.Count: >= 2 } ? path : null;
-        if (_path == null)
-            _detailOn = false;
-        // The high-resolution view follows the job: it is rebuilt for the new path (see RefreshDetail).
-        if (_detailOn)
-            RefreshDetail();
         Render();
         // Render draws the strings in the layout mode only; their own drawing is also made here, so that a removed path clears them.
         RenderStrings();
