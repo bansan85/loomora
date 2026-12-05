@@ -29,13 +29,16 @@ internal static class ProjectCommands
 
     private static ProjectSession Session => ProjectState.Session;
 
-    // Why Save does nothing now; null when it can run. Save is for a project that has changes and can be
-    // edited: a light project is read-only, and a project with no change has nothing to write.
+    // Why Save does nothing now; null when it can run. Save is for a project that has changes and a file, and can be
+    // edited: a light project is read-only, a project with no file has nothing to write to (Save as gives it one), and
+    // a project with no change has nothing to write.
     public static string? SaveDisabledReason()
     {
         ProjectSession session = Session;
         if (!session.HasProject)
             return "There is no project to save. Create or open a project first.";
+        if (session.Path == null)
+            return "This project has no file yet. Use Save as first.";
         if (session.IsReadOnly)
             return session.ReadOnlyReason;
         if (session.IsFileReadOnly)
@@ -245,7 +248,7 @@ internal static class ProjectCommands
         }
     }
 
-    // Save: to the file of the project; for a project with no file yet, the Save as picker. Returns the
+    // Save: to the file of the project (SaveDisabledReason refuses a project with no file). Returns the
     // result of the save when one ran (the caller may show it), null when nothing was done.
     public static async Task<SessionResult?> SaveAsync()
     {
@@ -260,7 +263,7 @@ internal static class ProjectCommands
         running = true;
         try
         {
-            return Session.Path == null ? await SaveToPickedPathAsync() : await SaveToAsync(null);
+            return await SaveToAsync(null);
         }
         finally
         {

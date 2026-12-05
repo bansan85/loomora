@@ -58,8 +58,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "New project" (icon only) | `project.new-project-button` | Button | New project |
-| Button "Open project" (icon only) | `project.open-project-button` | Button | Open project |
+| Button "New" | `project.new-project-button` | Button | New project |
+| Button "Open..." | `project.open-project-button` | Button | Open project |
 | InfoBar `ReadOnlyBar` | `project.read-only-notice` | Group | Read-only notice |
 | TextBlock `ReportSource` | `project.report-source-text` | Text | text shown when an Open fails (what the report is about and how it ended; announced politely); hidden after a successful Open |
 | Border `ReportPanel` | `project.report-panel` | Group | Validation report (added; shown only when the report has an error, a warning or the light profile) |
@@ -69,8 +69,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
 | ItemsControl `WarningsList` | `project.warnings-list` | List | Validation warnings (added; shown only with a warning) |
 | ItemsControl `NotesList` | `project.notes-list` | List | Validation notes (added; shown only with a note) |
 | Button "Close report" | `project.close-report-button` | Button | Close report |
-| TextBox `TitleBox` | `project.title-box` | Edit | Project title |
-| Button "Save" | `project.save-button` | Button | Save (shown only for a project that has a file) |
+| TextBox `TitleBox` (label "Nom") | `project.title-box` | Edit | Nom |
+| Button "Save" | `project.save-button` | Button | Save (disabled, with its reason, while the project has no file or no change) |
 | Button "Save as" | `project.save-as-button` | Button | Save as |
 
 ## Images (`images.`)

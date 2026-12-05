@@ -6,11 +6,6 @@
     AutomationProperties.Name="Project page">
 
     <Page.Resources>
-        <Style x:Key="Lead" TargetType="TextBlock" BasedOn="{StaticResource BodyTextBlockStyle}">
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-
         <!-- One line of the validation report. -->
         <DataTemplate x:Key="ReportItemTemplate">
             <TextBlock Text="{Binding}" TextWrapping="Wrap" />
@@ -51,8 +46,6 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="32" MaxWidth="720" HorizontalAlignment="Left">
-            <TextBlock Text="Start a new project, or open one you saved." Style="{StaticResource Lead}" />
-
             <InfoBar x:Name="ReadOnlyBar" Severity="Informational" IsOpen="False" IsClosable="False"
                      Title="Read-only project"
                      AutomationProperties.Name="Read-only notice" AutomationProperties.LiveSetting="Polite"
@@ -61,27 +54,21 @@
             <!-- Start: a new project, or a project file from this device or received from another one. -->
             <StackPanel Spacing="16">
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Style="{StaticResource AccentButtonStyle}" Tag="window"
+                    <Button Content="New" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             Click="NewProject_Click"
                             AutomationProperties.Name="New project"
                             AutomationProperties.AcceleratorKey="Ctrl+N"
                             ToolTipService.ToolTip="New project (Ctrl+N)"
-                            AutomationProperties.AutomationId="project.new-project-button">
-                        <SymbolIcon Symbol="Add" />
-                    </Button>
-                    <Button Tag="window" Click="OpenProject_Click"
+                            AutomationProperties.AutomationId="project.new-project-button" />
+                    <Button Content="Open..." Tag="window" Click="OpenProject_Click"
                             AutomationProperties.Name="Open project"
                             AutomationProperties.AcceleratorKey="Ctrl+O"
                             AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
                             ToolTipService.ToolTip="Open project (Ctrl+O)"
-                            AutomationProperties.AutomationId="project.open-project-button">
-                        <SymbolIcon Symbol="OpenFile" />
-                    </Button>
+                            AutomationProperties.AutomationId="project.open-project-button" />
                 </StackPanel>
 
                 <StackPanel x:Name="RecentSection" Spacing="8">
-                    <TextBlock Text="Recent projects" Style="{ThemeResource BodyStrongTextBlockStyle}"
-                               AutomationProperties.HeadingLevel="Level2" />
                     <ListView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
                               ItemClick="RecentList_ItemClick"
                               ItemTemplate="{StaticResource RecentItemTemplate}"
@@ -127,12 +114,11 @@
                 </StackPanel>
             </Border>
 
-            <!-- Current project: shown only once a project is opened or created (RefreshProjectState). Save writes back to its file,
-                 shown once the project has one; Save as… chooses another file for the project. -->
+            <!-- Project section: shown only once a project is opened or created (RefreshProjectState). Save writes back to its file;
+                 it is disabled while the project has no file. Save as… chooses another file for the project. -->
             <StackPanel x:Name="CurrentSection" Spacing="12" Visibility="Collapsed">
-                <TextBlock Text="Current project" Style="{ThemeResource SubtitleTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level2" />
-                <TextBox x:Name="TitleBox" AutomationProperties.Name="Project title"
+                <TextBlock Text="Nom" Style="{ThemeResource BodyTextBlockStyle}" />
+                <TextBox x:Name="TitleBox" AutomationProperties.Name="Nom"
                          MaxWidth="480" HorizontalAlignment="Left" TextChanged="TitleBox_TextChanged"
                          AutomationProperties.AutomationId="project.title-box" />
                 <StackPanel Orientation="Horizontal" Spacing="8">

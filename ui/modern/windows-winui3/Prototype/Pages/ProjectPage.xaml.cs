@@ -52,7 +52,7 @@ internal sealed class RecentRow
 public sealed partial class ProjectPage : Page
 {
     private const string SaveAsHelp = "Saves the project to a file of your choice, which becomes its file.";
-    private const string SaveHelp = "Writes the changes to the project file; asks for a file name the first time.";
+    private const string SaveHelp = "Writes the changes to the project file.";
 
     // The title typed in the box reaches the session one change at a time: the latest text waits while one
     // is being applied (the first edit of an opened project creates its editor on a worker thread).
@@ -101,8 +101,8 @@ public sealed partial class ProjectPage : Page
     }
 
     // Shows the title and the state of the controls: the title and Save are disabled for a light (read-only) project, and
-    // Save also when there is nothing to save, each with the reason as help text. Save is shown only for a project that has
-    // a file: Save as gives a new project its file.
+    // Save also when there is nothing to save or no file yet (Save as gives a new project its file), each with the reason
+    // as help text.
     private void RefreshProjectState()
     {
         if (!_titleWorking)
@@ -114,11 +114,10 @@ public sealed partial class ProjectPage : Page
             " You can look at it and use it, but not change it. Use Export to make a copy.";
 
         // The recent projects are the way in while no project is open: once one is opened or created, the list goes,
-        // and the Current project section comes.
+        // and the project section comes.
         RecentSection.Visibility = Session.HasProject ? Visibility.Collapsed : Visibility.Visible;
         CurrentSection.Visibility = Session.HasProject ? Visibility.Visible : Visibility.Collapsed;
 
-        SaveButton.Visibility = VisibilityOf(Session.Path != null);
         string? saveReason = ProjectCommands.SaveDisabledReason();
         SaveButton.IsEnabled = saveReason == null;
         AutomationProperties.SetHelpText(SaveButton, saveReason ?? SaveHelp);
