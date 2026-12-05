@@ -22,7 +22,7 @@ public sealed partial class SupportsPage : Page
     // The page is two columns (stage and options) from this width (px); under it, one under the other.
     private const double TwoColumnsMinWidth = 960;
     private const double StackedStageHeight = 360;
-    private const string FreeSilhouette = "Free silhouette";
+    private const string FreeSilhouette = "CSV coordinates";
     private const string NoFileChosen = "No file chosen";
     private const string BusyReason = "Another operation is in progress.";
     private const string RemoveHelp = "Removes the support from the project. The dependents dialog asks first when results or layouts use it.";
@@ -69,8 +69,8 @@ public sealed partial class SupportsPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
-        // Reading an SVG file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
-        Unavailable.Apply(ChooseSvgButton, "support.svg");
+        // Reading a CSV file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
+        Unavailable.Apply(ChooseCsvButton, "support.csv");
         // A 3D support is planned: the 3D item of Add support is shown disabled, with the reason as its help text.
         Unavailable.Apply(Add3DMenuItem, "support.3d");
         SupportList.ItemsSource = _supports;
@@ -416,7 +416,7 @@ public sealed partial class SupportsPage : Page
 
     // ---- the shape and its preview ----
 
-    // The shape panel raises SpecChanged for each change of its fields: the preview and the SVG row follow it.
+    // The shape panel raises SpecChanged for each change of its fields: the preview and the CSV row follow it.
     private void Shape_SpecChanged(object? sender, EventArgs e)
     {
         RefreshShape();
@@ -457,7 +457,7 @@ public sealed partial class SupportsPage : Page
         NameBox.Text = name;
     }
 
-    // The shape changed: the name follows it while it can, then the SVG row and the preview are drawn again.
+    // The shape changed: the name follows it while it can, then the CSV row and the preview are drawn again.
     private void RefreshShape()
     {
         if (SupportShape != null && NameBox != null && _nameFollowsShape && NameBox.Text != SupportShape.Spec.Description)
@@ -465,22 +465,22 @@ public sealed partial class SupportsPage : Page
         RedrawShape();
     }
 
-    // Shows the SVG row for a free silhouette, and redraws the preview, from the shape panel.
+    // Shows the CSV row for CSV coordinates, and redraws the preview, from the shape panel.
     private void RedrawShape()
     {
-        if (SupportShape == null || FreeSvgPanel == null || SvgNameText == null || SupportPreview == null || ProblemBar == null)
+        if (SupportShape == null || FreeCsvPanel == null || CsvNameText == null || SupportPreview == null || ProblemBar == null)
             return;
         ShapeSpec spec = SupportShape.Spec;
-        FreeSvgPanel.Visibility = Show(spec.Shape == FreeSilhouette);
-        SvgNameText.Text = _polyline == null ? NoFileChosen : "Outline kept from the project (" + _polyline.Length / 2 + " points)";
+        FreeCsvPanel.Visibility = Show(spec.Shape == FreeSilhouette);
+        CsvNameText.Text = _polyline == null ? NoFileChosen : "Outline kept from the project (" + _polyline.Length / 2 + " points)";
         RedrawPreview(spec);
     }
 
-    // Reading an SVG file is not part of this version: a free silhouette keeps the polyline of the project file.
-    private void ChooseSvg_Click(object sender, RoutedEventArgs e)
+    // Reading a CSV file is not part of this version: CSV coordinates keep the polyline of the project file.
+    private void ChooseCsv_Click(object sender, RoutedEventArgs e)
     {
-        Notice.Error("Choosing an SVG file", "Reading an SVG file is not available in this version.",
-                     "The outline is unchanged.", "A free silhouette keeps the outline stored in the project file.");
+        Notice.Error("Choosing a CSV file", "CSV coordinates supports are not available in this version.",
+                     "The outline is unchanged.", "CSV coordinates keep the outline stored in the project file.");
     }
 
     // Draws the outline of the support, as the shape module resolves it, and its exclusion zones, on the stage. A value the module

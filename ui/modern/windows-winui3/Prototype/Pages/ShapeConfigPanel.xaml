@@ -83,17 +83,17 @@
                     <TextBlock Text="Crescent moon" VerticalAlignment="Center" />
                 </StackPanel>
             </ComboBoxItem>
-            <ComboBoxItem Tag="Free silhouette" AutomationProperties.Name="Free silhouette">
+            <ComboBoxItem Tag="CSV coordinates" AutomationProperties.Name="CSV coordinates">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Path Style="{StaticResource ShapeIcon}" Data="M 2.5,12.5 L 3,6 L 7,3 L 11,6 L 13.5,4.5 L 13.5,12.5 Z" />
-                    <TextBlock Text="Free silhouette" VerticalAlignment="Center" />
+                    <TextBlock Text="CSV coordinates" VerticalAlignment="Center" />
                 </StackPanel>
             </ComboBoxItem>
         </ComboBox>
 
         <TextBlock x:Name="FreeShapeHint" Visibility="Collapsed" Style="{StaticResource Hint}"
-                   Text="Import an SVG file in the page that uses this panel." TextWrapping="Wrap"
-                   AutomationProperties.Name="Free silhouette hint"
+                   Text="Coordinates come from a CSV file (x, y in mm)." TextWrapping="Wrap"
+                   AutomationProperties.Name="CSV coordinates hint"
                    AutomationProperties.AutomationId="shape.free-shape-hint-text" />
 
         <StackPanel x:Name="SizePanel" Orientation="Horizontal" Spacing="16">

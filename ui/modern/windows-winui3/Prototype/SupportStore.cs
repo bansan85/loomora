@@ -18,7 +18,7 @@ namespace Loomora.WinUI.Prototype;
 internal static unsafe class SupportStore
 {
     private const int ErrCapacity = -2; // LOOMORA_ERR_CAPACITY
-    private const string FreeSilhouette = "Free silhouette";
+    private const string FreeSilhouette = "CSV coordinates";
     // The colour of a new support, and the message of a colour the editor refuses: the form it accepts.
     public const string DefaultBackground = "#ffffff";
     public const string ColourFormMessage = "The colour must be written #rrggbb: a # sign, then six hexadecimal digits (0 to 9, "

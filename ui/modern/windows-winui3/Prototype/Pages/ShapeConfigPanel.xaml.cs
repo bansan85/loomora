@@ -12,7 +12,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 // 2D editor of the supports page; the values are read through Spec and set through SetSpec.
 internal sealed partial class ShapeConfigPanel : UserControl
 {
-    private const string FreeSilhouette = "Free silhouette";
+    private const string FreeSilhouette = "CSV coordinates";
     private const double DefaultSize = 200;
     private string _shapeHeader = "Shape";
 
@@ -327,7 +327,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
                 return "Outer radius " + Mm(side / 2) + ", inner circle radius " + Mm(side / 2 * d.CrescentPercent / 100)
                     + ", centre moved " + Mm(side / 2 * d.OffsetPercent / 100) + " from the outer centre.";
             case FreeSilhouette:
-                return "No detail: the outline is a polyline in mm, scaled when both sizes are given.";
+                return "No detail: the outline is a polyline in mm read from a CSV file, scaled when both sizes are given.";
             default:
                 return string.Empty;
         }

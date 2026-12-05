@@ -119,7 +119,7 @@
                 <Grid x:Name="StageHost" Grid.Row="1" Grid.Column="0" MinHeight="260">
                     <proto:SupportStage x:Name="SupportPreview" />
                     <TextBlock x:Name="FreeShapeText" Visibility="Collapsed" Style="{StaticResource Hint}"
-                               Text="No preview for a free silhouette: it is imported from an SVG file."
+                               Text="No preview for CSV coordinates: the outline comes from a CSV file."
                                TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="320"
                                IsHitTestVisible="False"
                                AutomationProperties.AutomationId="supports.free-shape-text" />
@@ -159,15 +159,15 @@
                             <pages:ShapeConfigPanel x:Name="SupportShape"
                                 AutomationProperties.AutomationId="supports.support-shape-panel" AutomationProperties.Name="Support shape" />
 
-                            <!-- A free silhouette takes its outline from an SVG file. This version reads no file: the
-                                 picker only says so (ChooseSvg_Click), and the outline stays the one of the project. -->
-                            <StackPanel x:Name="FreeSvgPanel" Spacing="8" Visibility="Collapsed">
-                                <Button x:Name="ChooseSvgButton" Content="Choose SVG file…" Tag="window" Click="ChooseSvg_Click"
-                                        HorizontalAlignment="Left" AutomationProperties.Name="Choose SVG file"
-                                        AutomationProperties.AutomationId="supports.choose-svg-file-button" />
-                                <TextBlock x:Name="SvgNameText" Text="No file chosen" Style="{StaticResource Hint}"
-                                           AutomationProperties.Name="Chosen SVG file"
-                                           AutomationProperties.AutomationId="supports.svg-name-text" />
+                            <!-- CSV coordinates take their outline from a CSV file. This version reads no file: the
+                                 picker only says so (ChooseCsv_Click), and the outline stays the one of the project. -->
+                            <StackPanel x:Name="FreeCsvPanel" Spacing="8" Visibility="Collapsed">
+                                <Button x:Name="ChooseCsvButton" Content="Choose CSV file…" Tag="window" Click="ChooseCsv_Click"
+                                        HorizontalAlignment="Left" AutomationProperties.Name="Choose CSV file"
+                                        AutomationProperties.AutomationId="supports.choose-csv-file-button" />
+                                <TextBlock x:Name="CsvNameText" Text="No file chosen" Style="{StaticResource Hint}"
+                                           AutomationProperties.Name="Chosen CSV file"
+                                           AutomationProperties.AutomationId="supports.csv-name-text" />
                             </StackPanel>
                         </StackPanel>
 
