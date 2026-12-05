@@ -197,7 +197,7 @@ public sealed partial class LayoutsPage : Page
         string? addReason = !hasProject ? NoProjectReason : reason ?? (hasFrame ? null : NoSupportReason);
         AddLayoutButton.IsEnabled = addReason == null;
         AutomationProperties.SetHelpText(AddLayoutButton, addReason ?? "Adds a layout, or imports one from a nail table.");
-        foreach (MenuFlyoutItem item in new[] { LayoutMenuItem, ImportTableMenuItem, ImportVectorMenuItem })
+        foreach (MenuFlyoutItem item in new[] { LayoutMenuItem, ImportTableMenuItem })
         {
             item.IsEnabled = addReason == null;
             AutomationProperties.SetHelpText(item, addReason ?? string.Empty);
@@ -845,14 +845,12 @@ public sealed partial class LayoutsPage : Page
 
     // ---- import ----
 
-    private void ImportTable_Click(object sender, RoutedEventArgs e) => _ = ImportAsync(false);
+    private void ImportTable_Click(object sender, RoutedEventArgs e) => _ = ImportAsync();
 
-    private void ImportVector_Click(object sender, RoutedEventArgs e) => _ = ImportAsync(true);
-
-    // Picks a nail table (CSV, TSV, JSON, SVG or DXF; a vector image is an SVG or a DXF), checks it and adds its
-    // nails as a new layout of the chosen support. The dialog stays open on an error and lists every error with its
-    // line and its reason: nothing is imported unless the whole file is valid.
-    private async Task ImportAsync(bool vector)
+    // Picks a nail table (CSV, TSV, JSON, SVG or DXF), checks it and adds its nails as a new layout of the chosen support.
+    // The dialog stays open on an error and lists every error with its line and its reason: nothing is imported unless
+    // the whole file is valid.
+    private async Task ImportAsync()
     {
         List<FrameInfo> supports = _frames.Where(frame => !frame.Is3D).ToList();
         if (_busy || supports.Count == 0 || Session.IsReadOnly)
@@ -865,7 +863,7 @@ public sealed partial class LayoutsPage : Page
             AutomationProperties.SetAutomationId(frameBox, "layouts.import-frame-combo");
             TextBlock fileText = new TextBlock { Text = NoFile };
             AutomationProperties.SetAutomationId(fileText, "layouts.import-file-text");
-            string chooseText = vector ? "Choose vector file…" : "Choose table file…";
+            const string chooseText = "Choose table file…";
             Button choose = new Button { Content = chooseText };
             AutomationProperties.SetName(choose, chooseText);
             AutomationProperties.SetAutomationId(choose, "layouts.import-file-button");
@@ -879,7 +877,7 @@ public sealed partial class LayoutsPage : Page
             choose.Click += async (s, a) =>
             {
                 nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
-                string[] types = vector ? new[] { ".svg", ".dxf" } : new[] { ".csv", ".tsv", ".json", ".svg", ".dxf" };
+                string[] types = { ".csv", ".tsv", ".json", ".svg", ".dxf" };
                 string? picked = await Pickers.PickOpenFileAsync(handle, types);
                 if (picked == null)
                     return;
@@ -892,9 +890,7 @@ public sealed partial class LayoutsPage : Page
             StackPanel content = new StackPanel { Spacing = 16 };
             content.Children.Add(new TextBlock
             {
-                Text = vector
-                    ? "Each circle of an SVG file or point of a DXF file becomes a nail. Units are millimetres."
-                    : "A CSV or TSV table needs a header with x and y (id, label, diameter and kind are optional). JSON, SVG and DXF files are read too. Units are millimetres.",
+                Text = "A CSV or TSV table needs a header with x and y (id, label, diameter and kind are optional). JSON, SVG and DXF files are read too. Units are millimetres.",
                 TextWrapping = TextWrapping.Wrap,
                 Opacity = 0.7,
             });
@@ -909,7 +905,7 @@ public sealed partial class LayoutsPage : Page
             ContentDialog dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = vector ? "Import vector image" : "Import table",
+                Title = "Import table",
                 Content = content,
                 PrimaryButtonText = "Import",
                 CloseButtonText = "Cancel",

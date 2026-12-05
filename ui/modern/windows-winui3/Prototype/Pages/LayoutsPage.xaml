@@ -104,9 +104,6 @@
                             <MenuFlyoutItem x:Name="ImportTableMenuItem" Text="Import table…" AutomationProperties.Name="Import table"
                                             Click="ImportTable_Click"
                                             AutomationProperties.AutomationId="layouts.import-table-menu-item" />
-                            <MenuFlyoutItem x:Name="ImportVectorMenuItem" Text="Import vector image…" AutomationProperties.Name="Import vector image"
-                                            Click="ImportVector_Click"
-                                            AutomationProperties.AutomationId="layouts.import-vector-image-menu-item" />
                         </MenuFlyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
