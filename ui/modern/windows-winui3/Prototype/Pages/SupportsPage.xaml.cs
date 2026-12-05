@@ -237,8 +237,11 @@ public sealed partial class SupportsPage : Page
         }
         ZoneList.SelectedIndex = _zones.Count > 0 ? 0 : -1;
         LoadZone(SelectedZone());
-        RemoveButton.Visibility = Show(support != null);
-        SaveButton.Content = support == null ? "Add to project" : "Save changes";
+        bool adding = support == null;
+        RemoveButton.Visibility = Show(!adding);
+        SaveButton.Content = adding ? "+" : "Save changes";
+        AutomationProperties.SetName(SaveButton, adding ? "Add support" : "Save support");
+        ToolTipService.SetToolTip(SaveButton, adding ? "Add support" : null);
         _loadedSignature = Signature();
         RefreshShape();
         ShowEditor();
