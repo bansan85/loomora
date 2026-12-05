@@ -188,9 +188,10 @@ internal sealed partial class ShapeConfigPanel : UserControl
             && DetailsHint != null && FreeShapeHint != null;
     }
 
+    // The English name of the selected shape: the Tag of its item.
     private string CurrentShape()
     {
-        return (ShapeBox.SelectedItem as ComboBoxItem)?.Content as string ?? "Circle";
+        return (ShapeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Circle";
     }
 
     private ShapeDetails CurrentDetails()
