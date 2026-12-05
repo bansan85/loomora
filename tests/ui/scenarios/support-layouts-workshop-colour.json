@@ -1,12 +1,12 @@
 {
   "name": "support-layouts-workshop-colour",
-  "description": "The pictures of the Workshop fill the area of the support with the colour the support editor saved, as the nail layout editor does. The whole picture and the picture zoomed on the current nail both show it: the outline of each support is named \"Support outline, solid line, fill #rrggbb\", the only way UI Automation sees the fill. The colour is set before any result is computed from the support, so no dependents dialog asks. The project is saved in memory, not on disk.",
+  "description": "The pictures of the Workshop fill the area of the support with the colour of the support, as the nail layout editor does. The whole picture and the picture zoomed on the current nail both show it: the outline of each support is named \"Support outline, solid line, fill #rrggbb\", the only way UI Automation sees the fill. The support keeps its default colour: the colour picker is not driven by the runner, so a colour other than #ffffff is not covered by this scenario. The project is saved in memory, not on disk.",
   "assumptions": [
     "fixture tests/ui/fixtures/path/path-unsaved.loomora (written by tools/gen_ui_scenarios.py --fixtures, path_unsaved_bytes), as in workshop-unsaved: one 2D support Circle 200 without a colour (so #ffffff), one nail layout Ring, one image Photo and one spool",
-    "the colour is set in the support editor before the composition: supports.support-list opens Circle 200 (the row is checked first), supports.colour-box takes #1E90FF, and supports.save-support-button saves it and returns to the list; the stored colour is lower case",
+    "the support is checked in its editor before the composition: supports.support-list opens Circle 200 (the row is checked first), supports.colour-hex-text reads #ffffff, and Back leaves the editor without a save",
     "the composition, the computation and the save of the result are the steps of workshop-unsaved (the project stays unsaved and the result is read from the editor)",
     "workshop.result1-start-button opens the player: WorkshopPage.LoadPicturesAsync gives each NailPicture (workshop.whole-picture, workshop.zoom-picture) the colour of its support as read by LayoutStore.Frames (FrameInfo.Background), #ffffff when absent",
-    "the outline of each picture (NailPicture.Render, a Polygon) is named \"Support outline, solid line, fill #1e90ff\" and has the automation id of its picture followed by .support-outline: workshop.whole-picture.support-outline and workshop.zoom-picture.support-outline (both to be listed in tests/ui/automation-ids.md with this change; the two pictures share one page, so each id is its own)",
+    "the outline of each picture (NailPicture.Render, a Polygon) is named \"Support outline, solid line, fill #ffffff\" and has the automation id of its picture followed by .support-outline: workshop.whole-picture.support-outline and workshop.zoom-picture.support-outline (both to be listed in tests/ui/automation-ids.md with this change; the two pictures share one page, so each id is its own)",
     "the black or white outline of the nail dots (NailPicture.NailDots, a Path with no name for its stroke) is not checked here: the runner reads the name, the value or the text of a control, never the stroke of a path",
     "the project is left unsaved; no close, so no prompt"
   ],
@@ -21,9 +21,8 @@
     {"expect_list": "supports.support-list", "rows": [["Circle 200"]]},
     {"invoke": "supports.support1-actions-button"}, {"invoke": "supports.edit-menu-item"},
     {"wait": 1000},
-    {"set": "supports.colour-box", "value": "#1E90FF"},
-    {"expect": "supports.colour-swatch", "contains": "#1e90ff"},
-    {"invoke": "supports.save-support-button"},
+    {"expect": "supports.colour-hex-text", "value": "#ffffff"},
+    {"invoke": "supports.back-to-the-supports-button"},
     {"expect_list": "supports.support-list", "rows": [["Circle 200"]]},
 
     {"go": "shell.nav-composition"},
@@ -44,7 +43,7 @@
     {"expect": "workshop.result1-start-button", "contains": "New path", "timeout_ms": 10000},
     {"invoke": "workshop.result1-start-button", "timeout_ms": 10000},
     {"expect": "workshop.path-title-text", "contains": "New path", "timeout_ms": 10000},
-    {"expect": "workshop.whole-picture.support-outline", "contains": "fill #1e90ff", "timeout_ms": 10000},
-    {"expect": "workshop.zoom-picture.support-outline", "contains": "fill #1e90ff", "timeout_ms": 10000}
+    {"expect": "workshop.whole-picture.support-outline", "contains": "fill #ffffff", "timeout_ms": 10000},
+    {"expect": "workshop.zoom-picture.support-outline", "contains": "fill #ffffff", "timeout_ms": 10000}
   ]
 }

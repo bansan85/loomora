@@ -118,8 +118,7 @@ def scramble_shape(item):
     kind = item["controls"][0]["value"]
     if kind == "Heart":
         return [("shape.shape-combo", "Rectangle"), ("shape.width-number", 111), ("shape.height-number", 77)]
-    return [("shape.shape-combo", "Regular polygon"), ("shape.sides-number", 7), ("shape.width-number", 111),
-            ("shape.height-number", 77)]
+    return [("shape.shape-combo", "Regular polygon"), ("shape.sides-number", 7), ("shape.diameter-number", 111)]
 
 
 def scrambled(kind, item):
