@@ -209,11 +209,12 @@ public sealed partial class SpoolsPage : Page
 
     // ---- the editor of one spool ----
 
-    // Fills the editor with the spool, or with a new opaque 0.3 mm spool.
+    // Fills the editor with the spool, or with a new opaque 0.3 mm spool. A new spool has no title, and its save
+    // button is the "+" button named Add spool.
     private void OpenEditor(SpoolItem? spool)
     {
         _editingId = spool?.Id;
-        EditorTitle.Text = spool?.Name ?? "New spool";
+        EditorTitle.Text = spool?.Name ?? string.Empty;
         NameBox.Text = spool?.Name ?? "New spool";
         SetColour(spool?.Record.Colour ?? DefaultHex);
         _colourChanged = false;
@@ -225,7 +226,10 @@ public sealed partial class SpoolsPage : Page
         _loadedOpacity = OpacityBox.Value;
         _loadedDiameter = DiameterBox.Value;
         _loadedLength = LengthBox.Value;
-        SaveButton.Content = spool == null ? "Add spool" : "Save spool";
+        bool adding = spool == null;
+        SaveButton.Content = adding ? "+" : "Save spool";
+        AutomationProperties.SetName(SaveButton, adding ? "Add spool" : "Save spool");
+        ToolTipService.SetToolTip(SaveButton, adding ? "Add spool" : null);
         ShowEditor();
     }
 
@@ -262,35 +266,14 @@ public sealed partial class SpoolsPage : Page
         ColourHex.Text = hex;
     }
 
-    // Opens the colour picker: spectrum, HEX and RGB inputs, no alpha. OK sets the colour of the spool.
+    // Opens the colour picker. The colour the person confirms becomes the colour of the spool.
     private async void Colour_Click(object sender, RoutedEventArgs e)
     {
-        ColorPicker picker = new ColorPicker
-        {
-            Color = FromHex(_hex),
-            IsColorSpectrumVisible = true,
-            IsColorSliderVisible = true,
-            IsColorPreviewVisible = true,
-            IsColorChannelTextInputVisible = true,
-            IsHexInputVisible = true,
-            IsAlphaEnabled = false,
-            IsAlphaSliderVisible = false,
-            IsAlphaTextInputVisible = false,
-        };
-        ContentDialog dialog = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = "Colour",
-            Content = picker,
-            PrimaryButtonText = "OK",
-            CloseButtonText = "Cancel",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-        {
-            SetColour(ToHex(picker.Color));
-            _colourChanged = true;
-        }
+        string? hex = await ColourDialog.PickAsync(XamlRoot, _hex);
+        if (hex == null)
+            return;
+        SetColour(hex);
+        _colourChanged = true;
     }
 
     // Saves the editor into the project: a new spool is added, an existing one is replaced by the same spool
@@ -416,28 +399,12 @@ public sealed partial class SpoolsPage : Page
         }
     }
 
-    // ---- errors and colours ----
+    // ---- errors ----
 
     // The message of a refused change (reason, what stayed as it was, next step), unless the person cancelled it.
     private static void Failed(string operation, SessionResult result, string nextStep)
     {
         if (!result.Cancelled)
             Notice.Error(operation, result.Reason, result.Unchanged, nextStep);
-    }
-
-    private static string ToHex(Windows.UI.Color color) => "#" + color.R.ToString("X2") + color.G.ToString("X2") + color.B.ToString("X2");
-
-    // "#RRGGBB" to an opaque colour; grey when it cannot be read.
-    private static Windows.UI.Color FromHex(string hex)
-    {
-        try
-        {
-            int value = Convert.ToInt32(hex.TrimStart('#'), 16);
-            return Windows.UI.Color.FromArgb(255, (byte)(value >> 16), (byte)(value >> 8), (byte)value);
-        }
-        catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is ArgumentException)
-        {
-            return Windows.UI.Color.FromArgb(255, 128, 128, 128);
-        }
     }
 }

@@ -62,8 +62,9 @@
 
                 <!-- The list of spools. A row has a "..." menu (Edit and Delete); Add spool opens an empty editor. A click on a row does nothing. -->
                 <StackPanel x:Name="ListPanel" Spacing="24">
-                    <TextBlock Text="The spools are the strings that weave the pictures. A project holds several; a computation uses the ones you select."
-                               Style="{StaticResource Lead}" />
+                    <TextBlock Text="The spools are the strings that weave the pictures."
+                               Style="{StaticResource Lead}"
+                               AutomationProperties.AutomationId="spools.lead-text" />
 
                     <ListView x:Name="SpoolList" SelectionMode="Single"
                               ItemTemplate="{StaticResource SpoolItemTemplate}"
@@ -73,8 +74,9 @@
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
 
-                    <Button x:Name="AddSpoolButton" Content="Add spool" Style="{StaticResource AccentButtonStyle}" Tag="window"
-                            HorizontalAlignment="Left" Click="AddSpool_Click" AutomationProperties.Name="Add spool"
+                    <Button x:Name="AddSpoolButton" Content="+" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                            HorizontalAlignment="Left" Click="AddSpool_Click" ToolTipService.ToolTip="Add spool"
+                            AutomationProperties.Name="Add spool"
                             AutomationProperties.AutomationId="spools.add-spool-button" />
                 </StackPanel>
 
