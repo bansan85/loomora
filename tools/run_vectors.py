@@ -2244,6 +2244,23 @@ def apple_hang_diagnostics(label, relay=False):
     return "\n".join(out)
 
 
+def apple_crash_reports(since, lines=40):
+    """The newest crash report of the UI written after `since` (epoch seconds): its file name and its
+    first lines. macOS and the simulator write them under ~/Library/Logs/DiagnosticReports; a line
+    saying so when there is none, or when the folder cannot be read."""
+    folder = os.path.join(os.path.expanduser("~"), "Library", "Logs", "DiagnosticReports")
+    try:
+        names = [os.path.join(folder, name) for name in os.listdir(folder) if name.startswith(APPLE_PROCESS)]
+        fresh = sorted((p for p in names if os.path.getmtime(p) >= since), key=os.path.getmtime)
+        if not fresh:
+            return ["crash reports of %s since the launch: none" % APPLE_PROCESS]
+        with open(fresh[-1], "rb") as f:
+            text = f.read().decode("utf-8", "replace").splitlines()[:lines]
+    except OSError as e:
+        return ["crash reports of %s: cannot read %s (%s)" % (APPLE_PROCESS, folder, e)]
+    return ["crash report %s:" % fresh[-1]] + [row[:300] for row in text]
+
+
 class MacOSModernLauncher(Launcher):
     """The macOS UI (Modern: SwiftUI, out/macos-modern/Loomora.app of `python tools/build.py macos
     modern`; Legacy: AppKit, out/macos-legacy/Loomora.app, an x86_64 binary that needs Rosetta 2 on
@@ -2355,6 +2372,11 @@ class IOSSimulatorLauncher(Launcher):
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
         return res.returncode, res.stdout.decode("utf-8", "replace"), res.stderr.decode("utf-8", "replace")
 
+    def _alive(self):
+        """The number of processes named like the UI on the host (the simulator runs the app as one)."""
+        res = subprocess.run(["pgrep", "-x", APPLE_PROCESS], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        return len(res.stdout.split())
+
     def prepare(self):
         import plistlib
         if sys.platform != "darwin":
@@ -2407,7 +2429,9 @@ class IOSSimulatorLauncher(Launcher):
         blocked in that writev (CI runs 46400553749, 46421917230 and 46461612066: the two vectors of
         two-byte characters hung, and the next one then found no line on the console). A write to a
         file does not block. Without --console simctl returns once the app is started, so the
-        complete line is waited for in the files, up to `timeout` seconds in all."""
+        complete line is waited for in the files, up to `timeout` seconds in all. A launch that simctl
+        refuses (non-zero status) fails at once; a timeout reports simctl's status and output and
+        whether the UI process is still alive."""
         start = time.time()
         folder = tempfile.mkdtemp(prefix="loomora-simctl-")
         stdout_path = os.path.join(folder, "stdout.txt")
@@ -2419,7 +2443,10 @@ class IOSSimulatorLauncher(Launcher):
             try:
                 code, out, err = self._simctl(*cmd, timeout=timeout)
             except subprocess.TimeoutExpired as exc:
-                code, out, err, hung = None, "", "", _partial_output(exc)
+                code, out, err, hung = None, "", "", "simctl launch did not return (%s)" % _partial_output(exc)
+            if code:  # simctl refused the launch: no app to wait for
+                return RunResult(code, "", err.strip()[-300:], time.time() - start,
+                                 "simctl launch failed (exit %s): %s" % (code, _simctl_text(out, err)))
             while hung is None and not (self._complete_line(stdout_path) or self._complete_line(stderr_path)):
                 if time.time() - start > timeout:
                     hung = "no complete line in the output files: %s" % _clip(
@@ -2431,12 +2458,18 @@ class IOSSimulatorLauncher(Launcher):
             shutil.rmtree(folder, ignore_errors=True)
         if hung is not None:
             if not self.hangs:  # the first hang only: the next ones are the same
-                self.hangs.append(apple_hang_diagnostics("iOS simulator, input %s" % _clip(text, 40), relay=True))
-                print(self.hangs[-1], file=sys.stderr, flush=True)
+                report = "\n".join([apple_hang_diagnostics("iOS simulator, input %s" % _clip(text, 40), relay=True)]
+                                   + apple_crash_reports(start))
+                self.hangs.append(report)
+                print(report, file=sys.stderr, flush=True)
+            alive = self._alive()
             self._simctl("terminate", self.udid, self.bundle_id)
-            return RunResult(None, "", "", time.time() - start,
-                             "the UI did not write its line within %s s (it should exit by itself after 2 s); %s"
-                             % (timeout, hung))
+            parts = ["the UI did not write its line within %s s (it should exit by itself after 2 s)" % timeout]
+            if code is not None:
+                parts.append("simctl launch exit %s, %s" % (code, _simctl_text(out, err)))
+            parts.append("UI process alive: %s" % ("yes" if alive else "no"))
+            parts.append(hung)
+            return RunResult(None, "", "", time.time() - start, "; ".join(parts))
         raw = out + ("\n" if out and not out.endswith("\n") else "") + err + written
         line = apple_probe_line(raw)
         source = "output files"
@@ -2637,6 +2670,12 @@ def _partial_output(exc):
             text = data.decode("utf-8", "replace") if isinstance(data, bytes) else str(data)
             parts.append("%s %r" % (name, text[:400]))
     return "; ".join(parts) or "no output"
+
+
+def _simctl_text(out, err):
+    """The stdout and stderr of a simctl call on one line each, clipped (diagnostic only)."""
+    return "stdout %r, stderr %r" % (_clip(out.strip().replace("\n", " | "), 200),
+                                     _clip(err.strip().replace("\n", " | "), 200))
 
 
 def _clip(value, limit=80):
