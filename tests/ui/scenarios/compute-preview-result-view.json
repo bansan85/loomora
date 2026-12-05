@@ -1,11 +1,11 @@
 {
   "name": "compute-preview-result-view",
-  "description": "Compute path preview, result view: the normal view shows the result of the job, the support fill as the background (the paper) with the strings drawn over it, and no picture (the picture is not drawn in the normal view). A tap inside the picture area shows the high-resolution view, the picture over the support with the strings over it; a second tap returns to the normal view.",
+  "description": "Compute path preview, result view: the normal view shows the result of the job, the support fill as the background (the paper) with the strings drawn over it, and no picture (the picture is not drawn in the normal view). A click on the drawing opens the path viewer over the window, and its close button returns to the normal view, with the same strings.",
   "assumptions": [
-    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json, as in compute-preview-zoom-resolution.json: a finished run holds 3000 lines, the canvas is 2500 by 2500 px, and the centre of the stage is the centre of the picture at the base view.",
+    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json, as in compute-path-viewer.json: a finished run holds 3000 lines, the canvas is 2500 by 2500 px, and the centre of the stage is the centre of the picture at the base view.",
     "the support fill is the stage's SupportFill, a Path with the automation id imgedit.support-fill (added to JobStage.xaml; id to add to tests/ui/automation-ids.md). Its colour is the support's background, given by the page through JobStage.SetSupportColour; that call is not made on this branch (the fill is white by default), so this file checks the presence of the fill only, through its name, and not its colour (to add once the page gives the support's background).",
-    "the picture is imgedit.preview-image, inside the Picture border: the border is collapsed in the normal view and in the high-resolution view, so expect_absent expects the runner not to find the picture there (not verified: whether the runner's tree leaves out a collapsed element, ui-test-mode.md).",
-    "the high-resolution view is compute.detail-image (id to add to tests/ui/automation-ids.md, shared with compute-preview-zoom-resolution.json); its automation name reads High-resolution view, W x H px. The taps are the tap verb of compute-preview-zoom-resolution.json, which the runner has not got yet.",
+    "the picture is imgedit.preview-image, inside the Picture border: the border is collapsed in the normal view, so expect_absent expects the runner not to find the picture there (not verified: whether the runner's tree leaves out a collapsed element, ui-test-mode.md).",
+    "the viewer is compute.path-viewer, opened by the tap verb on compute.path-preview (compute-path-viewer.json); the runner has no tap step yet.",
     "the strings are compute.path-strings, read through their name (lines shown N), as in compute-preview-layer.json: the runner needs the GetName fallback in UiTest/Peers.cs, not done.",
     "the layer slider is set to 3000 (the lines of the fixture), a value above the number of steps, which shows every line, as in compute-preview-colour.json.",
     "the run is short and finishes (progress phase Finished); the 60 s timeout covers a slow machine."
@@ -25,13 +25,12 @@
     {"expect": "imgedit.support-fill", "contains": "Support fill", "timeout_ms": 10000},
     {"expect": "compute.path-strings", "contains": "lines shown 3000", "timeout_ms": 10000},
     {"expect_absent": "imgedit.preview-image"},
-    {"expect_absent": "compute.detail-image"},
+    {"expect_absent": "compute.path-viewer"},
     {"tap": "compute.path-preview", "timeout_ms": 10000},
-    {"expect": "compute.detail-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
-    {"expect": "compute.path-strings", "contains": "lines shown 3000", "timeout_ms": 10000},
-    {"expect_absent": "imgedit.preview-image"},
-    {"tap": "compute.path-preview", "timeout_ms": 10000},
-    {"expect_absent": "compute.detail-image"},
+    {"expect": "compute.path-viewer", "timeout_ms": 10000},
+    {"expect": "compute.path-viewer-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
+    {"invoke": "compute.path-viewer-close-button", "timeout_ms": 10000},
+    {"expect_absent": "compute.path-viewer"},
     {"expect": "compute.path-strings", "contains": "lines shown 3000", "timeout_ms": 10000},
     {"expect_absent": "imgedit.preview-image"}
   ]
