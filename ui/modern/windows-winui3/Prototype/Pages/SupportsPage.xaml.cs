@@ -145,6 +145,7 @@ public sealed partial class SupportsPage : Page
         SupportList.AllowDrop = reason == null;
         ZoneList.CanReorderItems = reason == null;
         ZoneList.AllowDrop = reason == null;
+        ReadOnlyBar.Visibility = reason != null ? Visibility.Visible : Visibility.Collapsed;
         ReadOnlyBar.IsOpen = reason != null;
         ReadOnlyBar.Message = reason == null ? string.Empty : reason + " The supports can be read, not changed.";
     }
