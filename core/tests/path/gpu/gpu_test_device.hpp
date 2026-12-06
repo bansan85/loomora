@@ -116,8 +116,9 @@ class WarpTestDevice {
 
 inline WarpTestDevice::WarpTestDevice()
     : loader_(system_loader_table()), runtime_(loader_, system_clock()) {
-    // The report of the hardware adapter is not used: the tests run on WARP. The call is the
-    // precondition of create_device, and it compiles the production kernels.
+    // The report of the hardware adapter is not used: the tests run on WARP. The first use of the
+    // runtime reads the capability, and create_device does so itself. The call below reads the
+    // hardware capability, which compiles the production kernels.
     runtime_.capability();
     device_ = runtime_.create_device(AdapterKind::kSoftware);
 }
