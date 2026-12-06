@@ -50,6 +50,8 @@ const char *const kEntry = "vectors-006.json";
 const double kPi = 3.14159265358979323846;
 const std::uint64_t kRandomSeed = 20261206;
 const std::size_t kRandomProjects = 24;
+const std::uint64_t kLevelSeed = 20261207;
+const std::size_t kProjectsPerLevel = 4;
 const std::int64_t kPixelUm = 200; // string diameter 0.2 mm, one pixel per string
 
 // ---- JSON of the vectors (as test_greedy_vectors.cpp) -------------------------------------------------------------
@@ -267,15 +269,27 @@ private:
     std::uint64_t state_;
 };
 
+// The name of a resolution level in the project names of the battery.
+const char *level_name(path::Resolution level) {
+    if (level == path::kHighQuality)
+        return "high_quality";
+    if (level == path::kLowMemory)
+        return "low_memory";
+    return "standard";
+}
+
 // A random small instance: a circular frame that fills the canvas, nails on a circle of 0.8 frame radius, a random
-// luma per pixel, a random transparency, start nail, string budget and line limit.
-Project random_project(std::size_t index, Random &rng) {
+// luma per pixel, a random transparency, start nail, string budget and line limit. The canvas is the one of the
+// resolution level (canvas_size), so its pixel size differs from the string diameter for high_quality and low_memory.
+Project random_project(std::size_t index, path::Resolution level, Random &rng) {
     Project p;
-    p.name = "random-" + std::to_string(index);
+    p.name = std::string("random-") + level_name(level) + "-" + std::to_string(index);
     p.nails = static_cast<std::size_t>(rng.between(6, 40));
-    const std::int64_t nx = static_cast<std::int64_t>(rng.between(32, 160));
-    const std::int64_t ny = static_cast<std::int64_t>(rng.between(32, 160));
-    const std::int64_t half_w = nx * kPixelUm / 2, half_h = ny * kPixelUm / 2;
+    const std::int64_t frame_nx = static_cast<std::int64_t>(rng.between(32, 160));
+    const std::int64_t frame_ny = static_cast<std::int64_t>(rng.between(32, 160));
+    const std::int64_t half_w = frame_nx * kPixelUm / 2, half_h = frame_ny * kPixelUm / 2;
+    const path::CanvasSize canvas = path::canvas_size(2 * half_w, 2 * half_h, kPixelUm, level);
+    const std::int64_t nx = canvas.nx, ny = canvas.ny;
     const std::int64_t frame_r = std::min(half_w, half_h);
     const std::int64_t nail_r = frame_r * 4 / 5;
     const double spacing = 2.0 * kPi * static_cast<double>(nail_r) / static_cast<double>(p.nails);
@@ -300,8 +314,7 @@ Project random_project(std::size_t index, Random &rng) {
     const path::AdmissibilityInput table_in = {{outline, path::Region()}, nails, kPixelUm, kPixelUm};
     p.table = build_table(table_in);
 
-    const path::Grid grid = {-half_w, -half_h, kPixelUm, static_cast<std::uint32_t>(nx),
-                             static_cast<std::uint32_t>(ny)};
+    const path::Grid grid = {-half_w, -half_h, canvas.pixel_um, canvas.nx, canvas.ny};
     const std::vector<bool> mask = path::region_mask(path::allowed_region(outline, path::Region()), grid);
     const double alpha = static_cast<double>(rng.between(5, 50)) / 100.0;
     const std::vector<std::int64_t> layers = path::luma_layers_q8(alpha, false);
@@ -318,7 +331,7 @@ Project random_project(std::size_t index, Random &rng) {
     p.max_lines = static_cast<std::size_t>(rng.between(20, 80));
     p.input.canvas.width = nx;
     p.input.canvas.height = ny;
-    p.input.canvas.pixel_um = kPixelUm;
+    p.input.canvas.pixel_um = canvas.pixel_um;
     p.input.canvas.origin_x = -half_w;
     p.input.canvas.origin_y = -half_h;
     p.input.canvas.residual = residual;
@@ -562,8 +575,24 @@ TEST_CASE("engine comparison: random small instances on both engines (US4, fixed
 
     std::vector<std::string> lines;
     for (std::size_t i = 0; i < kRandomProjects; ++i) {
-        const Project p = random_project(i, rng);
+        const Project p = random_project(i, path::kStandard, rng);
         compare_project(p, runtime, &lines);
     }
     CHECK(lines.size() == kRandomProjects);
+}
+
+TEST_CASE("engine comparison: the three resolution levels on both engines (US4, FR-015)", "[gpu-compare]") {
+    gpu::GpuRuntime runtime(gpu::system_loader_table(), gpu::system_clock());
+    prepare_gpu(runtime);
+    Random rng(kLevelSeed);
+    const path::Resolution levels[] = {path::kStandard, path::kHighQuality, path::kLowMemory};
+
+    std::vector<std::string> lines;
+    for (const path::Resolution level : levels) {
+        for (std::size_t i = 0; i < kProjectsPerLevel; ++i) {
+            const Project p = random_project(i, level, rng);
+            compare_project(p, runtime, &lines);
+        }
+    }
+    CHECK(lines.size() == 3 * kProjectsPerLevel);
 }
