@@ -8,6 +8,7 @@
 
 #include <rapidjson/document.h>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -23,6 +24,16 @@ namespace {
 const std::uint32_t kTargetSide = 512; // the target raster of the reference project
 const std::uint64_t kAvailableBytes =
     1024ull * 1024ull * 1024ull; // the standard level fits (research D9)
+
+// The admissibility table of a job is built in blocks of this many nail pairs, one block per
+// advance call (core/src/path/job.cpp). The blocks of a project of `nails` nails, plus a margin.
+const std::uint64_t kPrepareChunkPairs = 4096;
+const std::uint64_t kPrepareMarginCalls = 4;
+
+std::uint64_t prepare_call_bound(std::uint64_t nails) {
+    const std::uint64_t pairs = nails * (nails - 1u) / 2u;
+    return (pairs + kPrepareChunkPairs - 1u) / kPrepareChunkPairs + kPrepareMarginCalls;
+}
 
 // The engine members of a request: engine, and gpu_adapter when adapter is not null (else the
 // member is absent).
@@ -86,10 +97,11 @@ std::string request_json(const path_reference::Ids &ids, unsigned line_count,
 
 // Builds the reference project with `nails` nails, saves it to `path` and opens it read-only.
 bool open_reference(const std::string &path, std::uint32_t nails, path_reference::Ids *ids,
-                    loomora_project **project) {
+                    loomora_project **project, double frame_side_mm = 500.0) {
     *project = nullptr;
     loomora_editor *editor = nullptr;
-    if (path_reference::build_reference_project(&editor, nails, ids) != 0)
+    if (path_reference::build_reference_project(&editor, nails, ids, "Path reference", false,
+                                                frame_side_mm) != 0)
         return false;
     const int32_t saved = path_reference::save_project(editor, path.c_str());
     loomora_editor_close(editor);
@@ -389,8 +401,9 @@ TEST_CASE("settings: a GPU job records engine gpu, engine_requested gpu and the 
     rapidjson::Document engine;
     engine_of(job, &engine);
     CHECK_FALSE(std::string(settings["gpu_adapter"].GetString()).empty());
-    CHECK(std::string(settings["gpu_adapter"].GetString()) ==
-          std::string(engine["adapter"].GetString()));
+    CHECK(std::string(settings["gpu_adapter"].GetString()) == "software");
+    CHECK_FALSE(std::string(engine["adapter"].GetString()).empty());
+    CHECK(std::string(engine["adapter"].GetString()) != "software");
 
     loomora_path_job_free(job);
     loomora_project_close(project);
@@ -411,7 +424,17 @@ TEST_CASE(
     // (spec 009, FR-006).
     Probe probe;
     probe.stop_at = 500;
-    CHECK(loomora_path_job_advance(job, 1000, probe_progress, &probe) == LOOMORA_ERR_CANCELLED);
+    // The first calls build the admissibility table, one block each. The call that completes it
+    // draws the lines and reaches the stop.
+    const std::uint64_t bound = prepare_call_bound(path_reference::kReferenceNailCount);
+    int32_t result = 0;
+    std::uint64_t calls = 0;
+    while (result == 0 && calls < bound) {
+        result = loomora_path_job_advance(job, 1000, probe_progress, &probe);
+        ++calls;
+    }
+    REQUIRE(result != 0); // the prepare phase ended within the bound
+    CHECK(result == LOOMORA_ERR_CANCELLED);
     REQUIRE_FALSE(probe.done.empty());
 
     loomora_path_progress progress;
@@ -509,6 +532,74 @@ TEST_CASE("validate: engine gpu follows the cached report, accepted when usable 
         CHECK(rc == LOOMORA_ERR_INVALID_ITEM);
         CHECK(std::string(msg) == "engine: " + std::string(report["reason"].GetString()));
     }
+
+    loomora_project_close(project);
+}
+
+TEST_CASE("validate: a gpu request is refused at the level of the request, not the lowest level",
+          "[path][gpu-c-api]") {
+    rapidjson::Document report;
+    parse_object(gpu_info_text(0), &report);
+    if (!report_is_usable(report)) {
+        WARN("the GPU is not usable on this machine: no fit to refuse");
+        return;
+    }
+    // A standard canvas just above the single-buffer limit of the report (4 bytes per pixel, research D10): the
+    // lowest level fits it.
+    const double max_pixels =
+        static_cast<double>(report["max_buffer_mb"].GetUint64()) * 1024.0 * 1024.0 / 4.0;
+    const double side_px = std::ceil(std::sqrt(max_pixels)) + 50.0;
+    const double frame_side_mm = side_px / 5.0;
+
+    fstest::ScratchDir dir("gpu-api-validate-level");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project, frame_side_mm));
+
+    char msg[512];
+    std::memset(msg, 0, sizeof msg);
+    const std::uint64_t plenty = 1ull << 40;
+    CHECK(loomora_path_validate(project, request_json(ids, 10, kGpuHardware).c_str(), plenty, msg,
+                                sizeof msg) == LOOMORA_ERR_NO_MEMORY);
+    CHECK(std::string(msg) == "engine: This computation is larger than the GPU engine can handle.");
+
+    loomora_project_close(project);
+}
+
+TEST_CASE("validate: a gpu request is checked at the level that the memory leaves to the job",
+          "[path][gpu-c-api]") {
+    rapidjson::Document report;
+    parse_object(gpu_info_text(0), &report);
+    if (!report_is_usable(report)) {
+        WARN("the GPU is not usable on this machine: no fit to check");
+        return;
+    }
+    // The same project as above: the standard canvas is just above the single-buffer limit of the GPU, the lowest level
+    // fits it.
+    const double max_pixels =
+        static_cast<double>(report["max_buffer_mb"].GetUint64()) * 1024.0 * 1024.0 / 4.0;
+    const double side_px = std::ceil(std::sqrt(max_pixels)) + 50.0;
+
+    fstest::ScratchDir dir("gpu-api-validate-memory-level");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project, side_px / 5.0));
+
+    const std::string request = request_json(ids, 10, kGpuHardware);
+    // The memory of the lowest level only: the job runs there (research D9), where the GPU fits.
+    const int64_t lowest_bytes = loomora_path_canvas_bytes(project, request.c_str(), 2);
+    REQUIRE(lowest_bytes > 0);
+    char msg[512];
+    std::memset(msg, 0, sizeof msg);
+    CHECK(loomora_path_validate(project, request.c_str(), static_cast<std::uint64_t>(lowest_bytes), msg,
+                                sizeof msg) == 0);
+
+    // With a large budget the job runs at the standard level, which the GPU refuses.
+    CHECK(loomora_path_validate(project, request.c_str(), 1ull << 40, msg, sizeof msg) ==
+          LOOMORA_ERR_NO_MEMORY);
+    CHECK(std::string(msg) == "engine: This computation is larger than the GPU engine can handle.");
 
     loomora_project_close(project);
 }

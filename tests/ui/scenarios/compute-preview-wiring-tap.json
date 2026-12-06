@@ -5,7 +5,7 @@
     "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json, as in compute-path-viewer.json: the canvas is 2500 by 2500 px and the centre of the stage is the centre of the picture at the base view.",
     "the corner of the stage is outside the picture at the base view: the picture is the size of the support at the centre of the stage, and the stage is larger than the support.",
     "the viewer is compute.path-viewer (see compute-path-viewer.json); it is hidden before the first tap and after the close button.",
-    "the runner has no tap step with an offset yet: the corner tap uses an \"at\" field (fractions of the element's width and height) that the tap step of compute-path-viewer.json must support, in the contract (ui-test-mode) and UiTest/ScenarioRunner.cs; not done.",
+    "the corner tap uses the \"at\" field of the tap step (fractions of the stage's width and height, UiTest/ScenarioRunner.cs TapAsync); without it the tap is at the centre.",
     "the picture is not drawn in the normal view (compute-preview-result-view.json), but its area is still the tap target: the taps of this file are the same with the picture hidden, as the area is the one of the picture (JobStage.PictureStageBounds)."
   ],
   "files": [

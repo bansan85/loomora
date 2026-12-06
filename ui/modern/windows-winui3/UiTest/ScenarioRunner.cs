@@ -30,6 +30,7 @@ namespace Loomora.WinUI.UiTest;
 internal sealed partial class ScenarioRunner
 {
     internal const int DefaultTimeoutMs = 5000;
+    private const int WindowReadyTimeoutMs = 10000;
     internal const int CloseTimeoutMs = 10000;
     private const int AnswerSettleMs = 2000;
 
@@ -43,7 +44,7 @@ internal sealed partial class ScenarioRunner
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_enabled", "expect_absent", "expect_list",
         "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
         "timer", "timer_stop", "heartbeat", "second_window", "expect_progress", "delete", "expect_first_window_theme",
-        "expect_named", "expect_live", "expect_announced", "expect_tab_order"
+        "expect_named", "expect_live", "expect_announced", "expect_tab_order", "tap"
     };
 
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
@@ -118,6 +119,12 @@ internal sealed partial class ScenarioRunner
                 error = "\"files\" must be an array";
                 return null;
             }
+            string? seamError = GpuReportSeam.Validate(root);
+            if (seamError != null)
+            {
+                error = seamError;
+                return null;
+            }
             string name = Path.GetFileNameWithoutExtension(path);
             if (root.TryGetProperty("name", out JsonElement nameElement) &&
                 nameElement.ValueKind == JsonValueKind.String && nameElement.GetString()!.Length != 0)
@@ -168,7 +175,9 @@ internal sealed partial class ScenarioRunner
     internal async Task RunAsync()
     {
         _ = MonitorDialogsAsync();
+        await WaitForWindowReadyAsync();
         await StartLiveEventsIfNeededAsync();
+        GpuReportSeam.InstallIfAsked(_document.RootElement);
         int index = 0;
         foreach (JsonElement step in _document.RootElement.GetProperty("steps").EnumerateArray())
         {
@@ -177,6 +186,17 @@ internal sealed partial class ScenarioRunner
                 continue;
             await RunStepAsync(step, index);
         }
+    }
+
+    // The commands of the title bar need the XAML root of the window: a command that runs before the window is
+    // loaded returns without doing anything. The first step waits for the root (a person cannot press a button
+    // of a window that is not shown yet).
+    private async Task WaitForWindowReadyAsync()
+    {
+        DateTime end = DateTime.UtcNow.AddMilliseconds(WindowReadyTimeoutMs);
+        while (!(_window.Content is FrameworkElement { IsLoaded: true, XamlRoot: not null }) && DateTime.UtcNow < end)
+            await Task.Delay(20);
+        await IdleAsync();
     }
 
     // The answers and picks that nothing used, as FAIL lines (end of the segment, window closed).
@@ -219,6 +239,9 @@ internal sealed partial class ScenarioRunner
                     break;
                 case "expect_tab_order":
                     await ExpectTabOrderAsync(step, label, timeout);
+                    break;
+                case "tap":
+                    await TapAsync(step, label, timeout);
                     break;
                 case "go":
                     await GoAsync(step, label, timeout);
@@ -568,6 +591,11 @@ internal sealed partial class ScenarioRunner
     private async Task ExpectAsync(JsonElement step, string label, int timeout)
     {
         string id = step.GetProperty("expect").GetString()!;
+        if (!step.TryGetProperty("value", out _) && !step.TryGetProperty("contains", out _))
+        {
+            await ExpectShownAsync(id, label, timeout);
+            return;
+        }
         bool contains = false;
         JsonElement wanted;
         if (step.TryGetProperty("contains", out JsonElement flag) && flag.ValueKind == JsonValueKind.String)
@@ -599,6 +627,45 @@ internal sealed partial class ScenarioRunner
         else
             _lines.FailExpected(Name, label, id, (contains ? "text containing " : "") + Quote(expected),
                                 Quote(read));
+    }
+
+    // `expect` without `value` or `contains`: the control is there and shown (not collapsed) within the timeout.
+    private async Task ExpectShownAsync(string id, string label, int timeout)
+    {
+        FrameworkElement? element = await FindAsync(id, timeout, shownOnly: true);
+        if (element == null)
+            NotFound(label, id, timeout);
+        else
+            _lines.Pass(Name, label, id + " is shown");
+    }
+
+    // `{"tap": "<id>"[, "at": {"x": fx, "y": fy}]}`: a tap on a stage at a point given as fractions of its width and height
+    // (the centre when `at` is absent). The pointer cannot be sent to a window that may not be in front, so the step gives the
+    // point to the handler the stage's own Tapped event calls (as `drop` calls the drop handler when no OLE target is reachable).
+    private async Task TapAsync(JsonElement step, string label, int timeout)
+    {
+        string id = step.GetProperty("tap").GetString()!;
+        FrameworkElement? element = await FindAsync(id, timeout, shownOnly: true);
+        if (element == null)
+        {
+            NotFound(label, id, timeout);
+            return;
+        }
+        if (element is not JobStage stage)
+        {
+            _lines.FailExpected(Name, label, id, "a stage", element.GetType().Name);
+            return;
+        }
+        double x = 0.5;
+        double y = 0.5;
+        if (step.TryGetProperty("at", out JsonElement at))
+        {
+            x = at.GetProperty("x").GetDouble();
+            y = at.GetProperty("y").GetDouble();
+        }
+        stage.TapAt(x, y);
+        _lines.Pass(Name, label, "tapped " + id + " at " + x.ToString(CultureInfo.InvariantCulture) + ", "
+                                 + y.ToString(CultureInfo.InvariantCulture));
     }
 
     private static bool Matches(string read, string expected, bool contains) =>
@@ -740,9 +807,15 @@ internal sealed partial class ScenarioRunner
             _lines.FailExpected(Name, label, id, "enabled", "disabled");
             return;
         }
-        // The optional "help" is a part of the help text the enabled control must have (its mode: Save or Save as).
+        // The optional "help" is a part of the help text the enabled control must have (its mode: Save or Save as). It is
+        // read again until the timeout ends, because the help text follows the end of the action that changes it (a save).
         string help = step.TryGetProperty("help", out JsonElement helpElement) ? helpElement.GetString() ?? string.Empty : string.Empty;
         string read = Peers.HelpText(element);
+        while (help.Length != 0 && !read.Contains(help, StringComparison.Ordinal) && DateTime.UtcNow < end)
+        {
+            await Task.Delay(50);
+            read = Peers.HelpText(element);
+        }
         if (help.Length == 0 || read.Contains(help, StringComparison.Ordinal))
             _lines.Pass(Name, label, id + " is enabled");
         else
@@ -750,11 +823,12 @@ internal sealed partial class ScenarioRunner
     }
 
     // Not found within the timeout: the mirror of expect_enabled (no reason and no invoke here). The control is looked
-    // up until the timeout ends, so a control a page removes a moment after a change has the time to go.
+    // up until the timeout ends, so a control that appears a moment after a change is caught. A collapsed control is
+    // absent, as it is for a UI Automation client.
     private async Task ExpectAbsentAsync(JsonElement step, string label, int timeout)
     {
         string id = step.GetProperty("expect_absent").GetString()!;
-        FrameworkElement? element = await FindAsync(id, timeout);
+        FrameworkElement? element = await FindAsync(id, timeout, shownOnly: true);
         if (element == null)
             _lines.Pass(Name, label, id + " is absent");
         else
@@ -769,8 +843,9 @@ internal sealed partial class ScenarioRunner
 
     private static string Quote(string text) => "\"" + text + "\"";
 
-    // The control with this id, looked up again until it exists or the timeout ends.
-    private async Task<FrameworkElement?> FindAsync(string id, int timeoutMs)
+    // The control with this id, looked up again until it exists or the timeout ends. With `shownOnly`, a control that is
+    // collapsed (itself or an ancestor) does not count as found.
+    private async Task<FrameworkElement?> FindAsync(string id, int timeoutMs, bool shownOnly = false)
     {
         DateTime end = DateTime.UtcNow.AddMilliseconds(timeoutMs);
         while (true)
@@ -778,7 +853,7 @@ internal sealed partial class ScenarioRunner
             if (_window.Content is DependencyObject root)
             {
                 FrameworkElement? found = Peers.Find(root, id);
-                if (found != null)
+                if (found != null && (!shownOnly || Peers.IsShown(found)))
                     return found;
                 // The items of a menu and the controls of a dialog live in an open popup, outside the tree of the page.
                 if (_window.Content.XamlRoot is XamlRoot xamlRoot)
@@ -786,7 +861,7 @@ internal sealed partial class ScenarioRunner
                     foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
                     {
                         found = popup.Child == null ? null : Peers.Find(popup.Child, id);
-                        if (found != null)
+                        if (found != null && (!shownOnly || Peers.IsShown(found)))
                             return found;
                     }
                 }

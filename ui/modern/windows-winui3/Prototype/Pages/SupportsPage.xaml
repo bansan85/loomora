@@ -52,9 +52,10 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- A light project is read-only: every editing control is disabled, with this reason as help text. -->
+        <!-- A light project is read-only: every editing control is disabled, with this reason as help text. The bar stays in the
+             tree while it is closed (a collapsed bar is no live region for a screen reader), with no margin so that it takes no room. -->
         <InfoBar x:Name="ReadOnlyBar" Grid.Row="0" Severity="Informational" IsClosable="False" IsOpen="False"
-                 Visibility="Collapsed" Margin="24,8,24,0" MaxWidth="720" HorizontalAlignment="Left"
+                 Margin="0" MaxWidth="720" HorizontalAlignment="Left"
                  AutomationProperties.Name="Read-only notice" AutomationProperties.LiveSetting="Polite"
                  AutomationProperties.AutomationId="supports.read-only-notice" />
 

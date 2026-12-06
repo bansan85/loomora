@@ -1358,9 +1358,15 @@ public sealed partial class JobStage : UserControl
 
     // A click on the drawing of the Compute path (its area in the stage) raises PathOpened when the job is finished (CanOpenPath).
     // A click elsewhere on the stage does nothing, and so does a click without a path, so the Composition tab is not affected.
-    private void Stage_Tapped(object sender, TappedRoutedEventArgs e)
+    private void Stage_Tapped(object sender, TappedRoutedEventArgs e) => OpenPathAt(e.GetPosition(Stage));
+
+    // The tap of the UI test runner: a point of the stage given as fractions of its width and height, handled as a click there.
+    internal void TapAt(double fractionX, double fractionY) =>
+        OpenPathAt(new Point(Stage.ActualWidth * fractionX, Stage.ActualHeight * fractionY));
+
+    private void OpenPathAt(Point p)
     {
-        if (CanOpenPath && PathAt(e.GetPosition(Stage)))
+        if (CanOpenPath && PathAt(p))
             PathOpened?.Invoke(this, EventArgs.Empty);
     }
 

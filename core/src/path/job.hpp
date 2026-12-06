@@ -65,6 +65,7 @@ struct JobEngine {
     Engine requested;          // the engine of the request: auto, cpu or gpu
     EngineUsed used;           // the engine that runs the job
     std::string adapter;       // name of the adapter when used is the GPU, else empty
+    GpuAdapter adapter_kind;   // gpu_adapter of the request: hardware or software
     std::string reason;        // one line: why this engine was used
     std::uint64_t elapsed_ms;  // preparation and run time, summed over the advance calls that run (0 at creation)
     std::uint64_t batches;     // number of CPU and GPU exchanges during the run: 0 on the CPU, 1 per GPU batch
@@ -116,6 +117,13 @@ public:
 
     // Estimate in bytes of a computation with a canvas of nx by ny pixels and nails nails (data-model "Memory estimate").
     static std::uint64_t estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint64_t nails);
+
+    // The resolution level a job runs at (research D9): the highest level, not above `requested`, whose canvas of a
+    // frame of width_um by height_um micrometres and a string of e_um micrometres fits `available` bytes with nails
+    // nails (estimate_bytes). Returns false when no level fits. Otherwise fills *level (the Resolution value) and *size
+    // (its canvas). create and the GPU check of the C API use it, so both size the request alike.
+    static bool choose_level(Resolution requested, std::int64_t width_um, std::int64_t height_um, std::int64_t e_um,
+                             std::uint64_t nails, std::uint64_t available, std::uint32_t *level, CanvasSize *size);
 
 private:
     Job();

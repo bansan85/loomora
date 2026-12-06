@@ -5,6 +5,7 @@
     "tests/ui/fixtures/path/path-unsaved.loomora holds one spool, Cotton thread, of 0.3 mm (the typical spool of tools/gen_field_matrix.py), and no compute.json. It is written by tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes), the same fixture as compute-path-unsaved.",
     "the project has no compute.json, so the page starts with every spool chosen (JobsEntry.Default holds Spools null, and ComputePage.ShowParameters runs when the project is loaded): the line shows the diameter of Cotton thread without any step on the spool list",
     "the line is updated by ComputePage.UpdateJob, which runs on the spool selection (SpoolPicker_SelectionChanged) and on the load; its diameter uses the format of the Spools page (\"0.0##\" mm), so 0.3 is shown as 0.3 mm",
+    "the Quality and engine expander is collapsed by default, so its content is not in the tree until it is opened: invoke on its section id opens it, as in compute-engine-auto-cpu.json",
     "the case with no spool chosen (the hint Choose a spool: the string diameter comes from it.) is not checked here: the fixture has one spool, chosen when the page opens, and the runner has no step that clears a multiple selection"
   ],
   "files": [
@@ -15,6 +16,7 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
 
     {"go": "shell.nav-compute"},
+    {"invoke": "compute.quality-and-engine-section"},
     {"expect_absent": "compute.string-diameter-number"},
     {"expect": "compute.string-diameter-text", "value": "Cotton thread: 0.3 mm", "timeout_ms": 10000}
   ]

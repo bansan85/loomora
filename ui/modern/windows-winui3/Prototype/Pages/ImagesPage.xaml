@@ -91,7 +91,6 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="EditImageText" TextWrapping="Wrap" VerticalAlignment="Center"
-                               AutomationProperties.Name="Image"
                                AutomationProperties.AutomationId="images.edit-image-text" />
                     <Button x:Name="EditReplaceButton" Grid.Column="1" Content="Replace image…" Tag="window"
                             Click="EditReplace_Click"

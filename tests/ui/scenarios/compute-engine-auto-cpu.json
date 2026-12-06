@@ -1,9 +1,10 @@
 {
   "name": "compute-engine-auto-cpu",
   "description": "Compute path engine control on Auto with no usable GPU (spec 009, US2, Auto on the CPU): the text before the run is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and the reason.",
+  "gpu_report": "unusable",
   "assumptions": [
-    "the test machine has no hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, as in compute-engine-gpu-unusable. On another machine the first expect fails: the wrong state is reported, never skipped.",
-    "the reason is the report's reason of this machine and is not known to this tool: each expect reads the fixed part of the text with contains.",
+    "the scenario key gpu_report is unusable, as in compute-engine-gpu-unusable: the test runner replaces the report that the page reads by an unusable one before the first step (test-only seam), whatever the machine has.",
+    "the reason is the report's reason and is not known to this tool: each expect reads the fixed part of the text with contains.",
     "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, the time by engine_time_text, the reason is not checked."
   ],
   "files": [

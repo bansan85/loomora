@@ -14,7 +14,6 @@
 #include <cstring>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <new>
 #include <stdexcept>
 #include <string>
@@ -39,6 +38,19 @@
 #include "path/png.hpp"
 #include "path/preview.hpp"
 #include "path/request.hpp"
+
+// windows.h follows the project headers, as in gpu_runtime.cpp. NOMINMAX keeps min and max out of the file.
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <mutex>
+#endif
 
 // The handle of a job: the job, and what the C layer keeps of the request and of the project (copied at create).
 struct loomora_path_job {
@@ -95,20 +107,71 @@ const char *used_engine_name(loomora::path::EngineUsed used) {
     return used == loomora::path::kEngineUsedGpu ? "gpu" : "cpu";
 }
 
+// The adapter kind of a GPU run: "hardware" or "software" (gpu_adapter in the request).
+const char *gpu_adapter_name(loomora::path::GpuAdapter adapter) {
+    return adapter == loomora::path::kGpuAdapterSoftware ? "software" : "hardware";
+}
+
+// The lock of the report cache: a critical section on Windows, because <mutex> does not compile on the MinGW-w64 win32
+// model below Vista (the Windows 2000 floor). A std::mutex elsewhere.
+#if defined(_WIN32)
+class ReportLock {
+public:
+    ReportLock() { InitializeCriticalSection(&section_); }
+    ~ReportLock() { DeleteCriticalSection(&section_); }
+    ReportLock(const ReportLock &) = delete;
+    ReportLock &operator=(const ReportLock &) = delete;
+
+    // Holds the lock until the guard is destroyed.
+    class Guard {
+    public:
+        explicit Guard(const ReportLock &lock) : section_(&lock.section_) { EnterCriticalSection(section_); }
+        ~Guard() { LeaveCriticalSection(section_); }
+        Guard(const Guard &) = delete;
+        Guard &operator=(const Guard &) = delete;
+
+    private:
+        CRITICAL_SECTION *section_;
+    };
+
+private:
+    mutable CRITICAL_SECTION section_;
+};
+#else
+class ReportLock {
+public:
+    // Holds the lock until the guard is destroyed.
+    class Guard {
+    public:
+        explicit Guard(const ReportLock &lock) : guard_(lock.mutex_) {}
+
+    private:
+        std::lock_guard<std::mutex> guard_;
+    };
+
+private:
+    mutable std::mutex mutex_;
+};
+#endif
+
 // The capability reports read by loomora_path_gpu_info, one per adapter kind. validate and job create read them and
 // never start the runtime (contract, Request). GpuRuntime does not offer a read of its cache, so the C layer keeps
 // these copies. A kind stays unknown until gpu_info stores its report, and gpu_info reads the hardware adapter only.
 class KnownReport {
 public:
+    KnownReport() = default;
+    KnownReport(const KnownReport &) = delete;
+    KnownReport &operator=(const KnownReport &) = delete;
+
     void store(loomora::path::gpu::AdapterKind kind, const loomora::path::gpu::CapabilityReport &report) {
-        std::lock_guard<std::mutex> lock(mutex_);
+        ReportLock::Guard lock(mutex_);
         reports_[slot_of(kind)] = report;
         known_[slot_of(kind)] = true;
     }
 
     // Copies the stored report of kind into *out. Returns false when no report of kind was stored yet.
     bool load(loomora::path::gpu::AdapterKind kind, loomora::path::gpu::CapabilityReport *out) const {
-        std::lock_guard<std::mutex> lock(mutex_);
+        ReportLock::Guard lock(mutex_);
         const std::size_t slot = slot_of(kind);
         if (known_[slot])
             *out = reports_[slot];
@@ -121,7 +184,7 @@ private:
         return kind == loomora::path::gpu::AdapterKind::kSoftware ? 1 : 0;
     }
 
-    mutable std::mutex mutex_;
+    mutable ReportLock mutex_;
     bool known_[2] = {false, false};
     loomora::path::gpu::CapabilityReport reports_[2];
 };
@@ -199,7 +262,7 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
 }
 
 // The engine members of the settings object (contract, Result settings): engine used, engine requested, and the adapter
-// name only when the GPU ran. The light copy keeps no settings object, so these members exist in the full profile only.
+// kind only when the GPU ran. The light copy keeps no settings object, so these members exist in the full profile only.
 template <typename Writer>
 void write_engine_members(Writer &w, const loomora::path::JobEngine &engine) {
     w.Key("engine");
@@ -208,7 +271,7 @@ void write_engine_members(Writer &w, const loomora::path::JobEngine &engine) {
     w.String(requested_engine_name(engine.requested));
     if (engine.used == loomora::path::kEngineUsedGpu) {
         w.Key("gpu_adapter");
-        w.String(engine.adapter.c_str());
+        w.String(gpu_adapter_name(engine.adapter_kind));
     }
 }
 
@@ -351,13 +414,21 @@ int32_t picture_ids_of(const loomora::format::ProjectReader &reader,
     return 0;
 }
 
-// The size of the computation of the request at one resolution level: the canvas pixels (canvas_size, research D9),
-// the nail count of the layout, the line limit and the string layers K = max_layers_q8(opacity) + 1 (data-model,
-// Memory estimate). The frame and the layout are the ids of the job (picture_ids_of). Unknown items are
+// What the size of the computation of a request depends on, apart from the resolution level: the frame in micrometres,
+// the string diameter in micrometres, the nail count of the layout, and the string layers K = max_layers_q8(opacity) + 1
+// (data-model, Memory estimate).
+struct JobGeometry {
+    std::int64_t width_um;
+    std::int64_t height_um;
+    std::int64_t e_um;
+    std::uint64_t nails;
+    std::uint64_t layers;
+};
+
+// The geometry of the job of `rq`. The frame and the layout are the ids of the job (picture_ids_of). Unknown items are
 // LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is LOOMORA_ERR_INVALID_ITEM.
-int32_t job_size_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
-                    std::uint32_t frame_id, std::uint32_t layout_id, int32_t level,
-                    loomora::path::gpu::JobSize *size) {
+int32_t job_geometry_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
+                        std::uint32_t frame_id, std::uint32_t layout_id, JobGeometry *geometry) {
     const loomora::format::FrameRecord *frame = reader.frame(frame_id);
     const loomora::format::LayoutRecord *layout = reader.layout(layout_id);
     const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
@@ -367,44 +438,72 @@ int32_t job_size_of(const loomora::format::ProjectReader &reader, const loomora:
         return LOOMORA_ERR_NOT_FOUND;
     if (frame->frame.kind != loomora::format::model::kFrame2D)
         return LOOMORA_ERR_INVALID_ITEM;
-    const double diameter_mm = spool->spool.diameter_mm;
-    const std::int64_t e_um = loomora::path::mm_to_um(diameter_mm);
-    if (e_um < 1)
+    geometry->e_um = loomora::path::mm_to_um(spool->spool.diameter_mm);
+    if (geometry->e_um < 1)
         return LOOMORA_ERR_INVALID_ITEM;
     loomora::format::model::NailTable nails;
     reader.load_nails(layout_id, nails);
+    geometry->width_um = loomora::path::mm_to_um(frame->frame.width_mm);
+    geometry->height_um = loomora::path::mm_to_um(frame->frame.height_mm);
+    geometry->nails = nails.size();
+    geometry->layers = static_cast<std::uint64_t>(loomora::path::max_layers_q8(spool->spool.opacity)) + 1u;
+    return 0;
+}
+
+// The size of the computation of the request on `canvas` (canvas_size, research D9): the canvas pixels, the nail count,
+// the line limit and the string layers.
+loomora::path::gpu::JobSize job_size_on(const JobGeometry &geometry, const loomora::path::Request &rq,
+                                        const loomora::path::CanvasSize &canvas) {
+    loomora::path::gpu::JobSize size;
+    size.width = canvas.nx;
+    size.height = canvas.ny;
+    size.nails = geometry.nails;
+    size.lines = rq.line_count;
+    size.layers = geometry.layers;
+    return size;
+}
+
+// The size of the computation of the request at one resolution level. Errors are those of job_geometry_of.
+int32_t job_size_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
+                    std::uint32_t frame_id, std::uint32_t layout_id, int32_t level,
+                    loomora::path::gpu::JobSize *size) {
+    JobGeometry geometry;
+    const int32_t rc = job_geometry_of(reader, rq, frame_id, layout_id, &geometry);
+    if (rc != 0)
+        return rc;
     const loomora::path::CanvasSize canvas =
-        loomora::path::canvas_size(loomora::path::mm_to_um(frame->frame.width_mm),
-                                   loomora::path::mm_to_um(frame->frame.height_mm), e_um,
+        loomora::path::canvas_size(geometry.width_um, geometry.height_um, geometry.e_um,
                                    static_cast<loomora::path::Resolution>(level));
-    size->width = canvas.nx;
-    size->height = canvas.ny;
-    size->nails = nails.size();
-    size->lines = rq.line_count;
-    size->layers = static_cast<std::uint64_t>(loomora::path::max_layers_q8(spool->spool.opacity)) + 1u;
+    *size = job_size_on(geometry, rq, canvas);
     return 0;
 }
 
 // The GPU refusal of a request (contract, Request), with the cached report. A request that does not name the GPU, and a
 // request whose report is not cached yet, is accepted. A refusal writes "engine: <reason>" to msg and returns
-// LOOMORA_ERR_INVALID_ITEM (report unusable) or LOOMORA_ERR_NO_MEMORY (memory or size). The size is taken at the lowest
-// level, the smallest canvas, so a refusal holds for every level. Job creation checks the level it uses.
+// LOOMORA_ERR_INVALID_ITEM (report unusable) or LOOMORA_ERR_NO_MEMORY (memory or size). The size is taken at the level
+// the job runs at for available_bytes (Job::choose_level). When no level fits the memory, the request is accepted here:
+// the memory check refuses it.
 int32_t check_gpu_request(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
-                          std::uint32_t frame_id, std::uint32_t layout_id, char *msg, std::size_t cap) {
+                          std::uint32_t frame_id, std::uint32_t layout_id, uint64_t available_bytes, char *msg,
+                          std::size_t cap) {
     if (rq.engine != loomora::path::kEngineGpu)
         return 0;
     loomora::path::gpu::CapabilityReport report;
     if (!known_report().load(adapter_kind_of(rq.gpu_adapter), &report))
         return 0;
-    const int32_t lowest_level = 2;
-    loomora::path::gpu::JobSize size;
-    const int32_t size_rc = job_size_of(reader, rq, frame_id, layout_id, lowest_level, &size);
-    if (size_rc != 0)
-        return size_rc;
+    JobGeometry geometry;
+    const int32_t geometry_rc = job_geometry_of(reader, rq, frame_id, layout_id, &geometry);
+    if (geometry_rc != 0)
+        return geometry_rc;
+    std::uint32_t level = 0;
+    loomora::path::CanvasSize canvas = loomora::path::CanvasSize();
+    if (!loomora::path::Job::choose_level(rq.resolution, geometry.width_um, geometry.height_um, geometry.e_um,
+                                          geometry.nails, available_bytes, &level, &canvas))
+        return 0;
     loomora::path::gpu::EngineQuery query;
     query.requested = rq.engine;
     query.report = report;
-    query.size = size;
+    query.size = job_size_on(geometry, rq, canvas);
     query.auto_min_nails = 0;
     const loomora::path::gpu::EngineChoice choice = loomora::path::gpu::choose_engine(query);
     if (choice.refusal == loomora::path::gpu::Refusal::kNone)
@@ -468,7 +567,8 @@ int32_t loomora_path_validate(const loomora_project *p, const char *request_json
         const int32_t checked_rc = loomora::path::check_project(*p->reader, rq, &checked, msg, cap);
         if (checked_rc != 0)
             return checked_rc;
-        const int32_t gpu_rc = check_gpu_request(*p->reader, rq, checked.frame, checked.layout, msg, cap);
+        const int32_t gpu_rc =
+            check_gpu_request(*p->reader, rq, checked.frame, checked.layout, available_bytes, msg, cap);
         if (gpu_rc != 0)
             return gpu_rc;
         const int64_t need = canvas_bytes_of(*p->reader, rq, checked.frame, checked.layout, 2);
@@ -505,7 +605,8 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         const int32_t checked_rc = loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
         if (checked_rc != 0)
             return checked_rc;
-        const int32_t gpu_rc = check_gpu_request(reader, rq, checked.frame, checked.layout, msg, sizeof msg);
+        const int32_t gpu_rc =
+            check_gpu_request(reader, rq, checked.frame, checked.layout, available_bytes, msg, sizeof msg);
         if (gpu_rc != 0)
             return gpu_rc;
 

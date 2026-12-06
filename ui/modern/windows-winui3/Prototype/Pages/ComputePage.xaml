@@ -466,7 +466,7 @@
                                 <ComboBoxItem x:Name="GpuEngineItem" Content="GPU" />
                             </ComboBox>
                             <TextBlock x:Name="EngineText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
-                                       AutomationProperties.Name="Engine used" AutomationProperties.LiveSetting="Polite"
+                                       AutomationProperties.LiveSetting="Polite"
                                        AutomationProperties.AutomationId="compute.engine-text" />
                         </StackPanel>
                     </Expander>

@@ -5,6 +5,7 @@
     "no fixture: the project is created by New project; the files are written in the work directory, which is empty at the start of the run",
     "the Save button is the main part of a split button, the ⋯ part next to it is Save as (project.save-as-button); both live in the title bar of the window, so they are reachable from every page",
     "a new project has no file, so Save opens the file picker (the picker is armed by pick); a project with no change gets the help text 'Save as' wording (the substring 'like Save as') and opens the picker too",
+    "a command is ignored while another one runs: the help text of Save says 'like Save as' once the save has ended (nothing is left to save), so the step that reads it waits for the end of the save before Save as is invoked",
     "a pick that is not used would be a failure of the next step: the saved-later-copy.loomora file exists only when Save opened the picker"
   ],
   "steps": [
@@ -25,6 +26,7 @@
     {"set": "project.title-box", "value": "Saved later again"},
     {"expect_enabled": "project.save-button", "timeout_ms": 10000},
     {"invoke": "project.save-button", "timeout_ms": 10000},
+    {"expect_enabled": "project.save-button", "help": "like Save as", "timeout_ms": 10000},
     {"expect_file": "saved-later-copy.loomora", "check": "validate"},
     {"pick": "saved-as.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},

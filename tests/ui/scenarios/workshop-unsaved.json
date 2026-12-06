@@ -25,16 +25,16 @@
       "timeout_ms": 10000
     },
     {
-      "set": "composition.name-box",
-      "value": "Test"
-    },
-    {
       "set": "composition.layout-combo",
       "value": "Ring"
     },
     {
       "set": "composition.image-combo",
       "value": "Photo"
+    },
+    {
+      "set": "composition.name-box",
+      "value": "Test"
     },
     {
       "invoke": "composition.save-button",

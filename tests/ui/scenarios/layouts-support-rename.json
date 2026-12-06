@@ -5,7 +5,7 @@
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50, one layout Circle 200 (identifier 1) on it",
     "the Nail layouts page is cached by its frame and listens to the project state only while it is shown (LayoutsPage constructor, Loaded and Unloaded): the first visit caches its rows, the renames happen while it is not shown",
     "a rename of a support only changes its name: it removes nothing, so the save shows no dependents dialog (dependents.json expects the same for a rename)",
-    "the support is renamed through the name box of its editor (supports.name-box) and saved with supports.save-support-button, which shows the list again",
+    "the editor of the support (identifier 1) is opened with Edit in the menu of its row (supports.support1-actions-button, then supports.edit-menu-item): the support is renamed through its name box (supports.name-box) and saved with supports.save-support-button, which shows the list again",
     "the project is saved with Save as to layouts-support-rename.loomora and checked with the backend (check validate)"
   ],
   "files": [
@@ -20,7 +20,9 @@
     {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]},
 
     {"go": "shell.nav-supports"},
-    {"set": "supports.support-list", "value": "Square 50"},
+    {"expect_enabled": "supports.support1-actions-button"},
+    {"invoke": "supports.support1-actions-button"},
+    {"invoke": "supports.edit-menu-item"},
     {"set": "supports.name-box", "value": "Square 50 renamed"},
     {"invoke": "supports.save-support-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50 renamed"]]},
@@ -29,7 +31,9 @@
     {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50 renamed"]]},
 
     {"go": "shell.nav-supports"},
-    {"set": "supports.support-list", "value": "Square 50 renamed"},
+    {"expect_enabled": "supports.support1-actions-button"},
+    {"invoke": "supports.support1-actions-button"},
+    {"invoke": "supports.edit-menu-item"},
     {"set": "supports.name-box", "value": "Square 50 again"},
     {"invoke": "supports.save-support-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50 again"]]},

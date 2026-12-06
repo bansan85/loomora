@@ -41,6 +41,18 @@ internal static class Peers
         return null;
     }
 
+    // True when the element and each of its ancestors is Visible: a collapsed element stays in the visual tree but is
+    // not in the UI Automation tree.
+    internal static bool IsShown(FrameworkElement element)
+    {
+        for (DependencyObject? node = element; node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed })
+                return false;
+        }
+        return true;
+    }
+
     // Every element that has an automation id, in tree order (for the a11y-names scenario).
     internal static void CollectWithIds(DependencyObject root, List<FrameworkElement> into)
     {
@@ -113,6 +125,11 @@ internal static class Peers
         AutomationPeer peer = EnabledPeer(element);
         if (Pattern<IInvokeProvider>(peer, PatternInterface.Invoke) is { } provider)
         {
+            // A button that holds a menu (Button.Flyout) has no pointer to light dismiss its menu here, so an open one stays open:
+            // it is closed first, and the invoke opens it again with its current items, as a person's click outside then on
+            // the button does.
+            if (Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse) is { ExpandCollapseState: ExpandCollapseState.Expanded } menu)
+                menu.Collapse();
             provider.Invoke();
             return;
         }
@@ -276,6 +293,11 @@ internal static class Peers
     {
         if (element is InfoBar)
             return string.Join(" ", Texts(element)); // the Message (and Title) the bar shows
+        // The choice of a combo box whose items are drawn (a pictogram and a text) is read by the accessible name of the item,
+        // the name `SelectByNameAsync` chooses it by: the value peer of such a box has no text to give.
+        if (element is ComboBox { SelectedItem: ComboBoxItem chosen } &&
+            AutomationProperties.GetName(chosen) is { Length: > 0 } chosenName)
+            return chosenName;
         AutomationPeer peer = PeerOf(element);
         if (UsesUiaValue(element))
             return await UiaClient.ReadAsync(AutomationProperties.GetAutomationId(element));

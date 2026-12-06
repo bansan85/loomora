@@ -102,6 +102,17 @@ int32_t create_job(const loomora_project *project, const path_reference::Ids &id
                                    kTargetSide, kAvailableBytes, job);
 }
 
+// Creates a job of `line_count` lines like create_job, on the CPU engine: the CPU run is tested whatever Auto takes.
+int32_t create_cpu_job(const loomora_project *project, const path_reference::Ids &ids, unsigned line_count,
+                       loomora_path_job **job) {
+    std::string request = request_json(ids, line_count);
+    const std::string from = "\"engine\":\"auto\"";
+    request.replace(request.find(from), from.size(), "\"engine\":\"cpu\"");
+    const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
+    return loomora_path_job_create(project, request.c_str(), &target[0], kTargetSide, kTargetSide, kAvailableBytes,
+                                   job);
+}
+
 loomora_path_progress progress_of(const loomora_path_job *job) {
     loomora_path_progress p;
     std::memset(&p, 0, sizeof p);
@@ -133,6 +144,21 @@ std::string result_text(const loomora_path_job *job, const char *name, const cha
     REQUIRE(loomora_path_job_result_json(job, name, created_at, &buf[0], buf.size(), nullptr, 0) == n);
     REQUIRE(buf[static_cast<std::size_t>(n)] == '\0');
     return std::string(&buf[0], static_cast<std::size_t>(n));
+}
+
+// True when loomora_path_gpu_info reports the hardware GPU usable: the adapter that Auto reads by default.
+bool gpu_report_usable() {
+    const int64_t n = loomora_path_gpu_info(0, nullptr, 0);
+    REQUIRE(n > 0);
+    std::vector<char> buf(static_cast<std::size_t>(n) + 1u);
+    REQUIRE(loomora_path_gpu_info(0, &buf[0], buf.size()) == n);
+    REQUIRE(buf[static_cast<std::size_t>(n)] == '\0');
+    rapidjson::Document report;
+    report.Parse(&buf[0]);
+    REQUIRE_FALSE(report.HasParseError());
+    REQUIRE(report.IsObject());
+    REQUIRE(report["usable"].IsBool());
+    return report["usable"].GetBool();
 }
 
 } // namespace
@@ -231,7 +257,7 @@ TEST_CASE("advance runs at most max_lines lines, then the line limit finishes th
     loomora_project *project = nullptr;
     REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    REQUIRE(create_cpu_job(project, ids, 10, &job) == 0);
 
     CallLog log;
     REQUIRE(loomora_path_job_advance(job, 3, record_progress, &log) == 0);
@@ -272,7 +298,7 @@ TEST_CASE("a cancelled advance returns LOOMORA_ERR_CANCELLED and keeps the lines
     loomora_project *project = nullptr;
     REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    REQUIRE(create_cpu_job(project, ids, 10, &job) == 0);
 
     CallLog log;
     log.cancel_at = 3; // the callback returns non-zero after the third line
@@ -424,7 +450,8 @@ TEST_CASE("settings: every key of research D14, seed null, a NUL-terminated size
     CHECK(std::string(doc["algorithm"].GetString()) == "greedy-line-search");
     CHECK(doc["algorithm_version"].GetInt() == 1);
     CHECK(std::string(doc["mode"].GetString()) == "photo");
-    CHECK(std::string(doc["engine"].GetString()) == "cpu"); // engine auto runs on the CPU (D15), recorded as cpu (D14)
+    // Auto takes the GPU when the capability report says it is usable, and the CPU otherwise (spec 009, FR-004).
+    CHECK(std::string(doc["engine"].GetString()) == (gpu_report_usable() ? "gpu" : "cpu"));
     CHECK(std::string(doc["resolution"].GetString()) == "standard");
     CHECK(std::fabs(doc["opacity"].GetDouble() - 0.6) < 1e-9);
     CHECK(std::fabs(doc["string_diameter_mm"].GetDouble() - 0.2) < 1e-9);

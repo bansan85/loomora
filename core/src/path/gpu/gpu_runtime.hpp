@@ -9,7 +9,9 @@
 // Windows SDK, and a test replaces the whole loader with fakes (research D12, layer 9). Thread use:
 // capability(), refresh_capability(), create_device(), kernels() and compile_error() may be called
 // from any thread, and the runtime serialises them. compile_kernel() reads only the loader table,
-// so it needs no lock. The loader table and the clock are fixed at construction.
+// so it needs no lock. The loader table and the clock are fixed at construction. The first call of
+// capability() or create_device() for an adapter kind runs the check of that kind, and each call of
+// refresh_capability() runs it again, so no call needs an earlier capability() call.
 #ifndef LOOMORA_PATH_GPU_GPU_RUNTIME_HPP
 #define LOOMORA_PATH_GPU_GPU_RUNTIME_HPP
 
@@ -184,11 +186,11 @@ class GpuRuntime {
     // the new report.
     CapabilityReport refresh_capability(AdapterKind kind = AdapterKind::kHardware);
 
-    // Creates a Direct3D 12 device on the adapter of kind, at feature level 11_0 or above. Pre:
-    // capability(kind) ran at least once. Post: live_gpu_objects() is one more than before. Throws
-    // GpuError with the reason of the cached report of kind when that report is not usable, with
-    // the reason of research D8 when the kernels are missing or no adapter of kind exists, and with
-    // the HRESULT when the device cannot be created. Thread-safe.
+    // Creates a Direct3D 12 device on the adapter of kind, at feature level 11_0 or above. The
+    // first call for a kind runs its check, as capability() does. Post: live_gpu_objects() is one
+    // more than before. Throws GpuError with the reason of the cached report of kind when that
+    // report is not usable, with the reason of research D8 when the kernels are missing or no
+    // adapter of kind exists, and with the HRESULT when the device cannot be created. Thread-safe.
     std::unique_ptr<D3D12Device> create_device(AdapterKind kind);
 
     // Returns the compiled kernels of the last check. The list is empty when no check ran, or when

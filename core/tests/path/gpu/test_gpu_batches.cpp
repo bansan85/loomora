@@ -34,6 +34,9 @@ const std::int64_t kNailRadius = 1000;
 const std::int64_t kMinStep = 3000;
 const std::int64_t kDiscRadius = 12000;
 const std::int64_t kDiscLayers = 8 * 256;
+// Layers of the runs that must draw sixty lines: the search stops for lack of gain after 40 lines
+// on kDiscLayers.
+const std::int64_t kLongRunLayers = 24 * 256;
 const std::size_t kNails = 12;
 const double kTransparency = 0.1;
 const std::int64_t kLongBudget = 10000000; // micrometres: no length limit in these tests
@@ -230,7 +233,7 @@ TEST_CASE("GPU batch: batches are at most a tenth of the lines on a fast clock",
     ScriptedClock clock = clock_of(0);
     std::unique_ptr<gpu::GpuRuntime> runtime = make_runtime(seam_of(clock));
     const Scene scene = make_scene();
-    const path::GreedyInput input = make_input(scene, kDiscLayers);
+    const path::GreedyInput input = make_input(scene, kLongRunLayers);
     gpu::GpuSearch search(input, gpu::AdapterKind::kSoftware, *runtime);
     REQUIRE(search.run(60, nullptr, nullptr) == path::kStopLineLimit);
     REQUIRE(search.lines() == 60);
@@ -244,7 +247,7 @@ TEST_CASE("GPU batch: each batch is sized from the time of the batch before", "[
     ScriptedClock clock = clock_of(50);
     std::unique_ptr<gpu::GpuRuntime> runtime = make_runtime(seam_of(clock));
     const Scene scene = make_scene();
-    const path::GreedyInput input = make_input(scene, kDiscLayers);
+    const path::GreedyInput input = make_input(scene, kLongRunLayers);
     gpu::GpuSearch search(input, gpu::AdapterKind::kSoftware, *runtime);
     LineLog log;
     REQUIRE(search.run(60, log_lines, &log) == path::kStopLineLimit);

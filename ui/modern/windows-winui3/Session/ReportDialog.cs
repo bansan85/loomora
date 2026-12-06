@@ -32,6 +32,9 @@ internal static class ReportDialog
     // A ContentDialog cannot be shown twice at once.
     private static bool open;
 
+    // How long after the popup opens the report text is announced.
+    private static readonly TimeSpan AnnounceAfter = TimeSpan.FromMilliseconds(300);
+
     // The tries to show the popup while another dialog is closing, and the wait between two.
     private const int ShowAttempts = 10;
     private static readonly TimeSpan RetryAfter = TimeSpan.FromMilliseconds(150);
@@ -45,25 +48,33 @@ internal static class ReportDialog
         open = true;
         try
         {
-            // Another dialog can still be closing (the progress of the Open that made the report): a refusal before the popup
-            // opened is tried again a few times, then the report stays reachable from the title bar.
+            // Another dialog can still be closing (the progress of the Open that made the report, or the previous popup): a
+            // popup that was refused, or that returned without ever opening, is tried again a few times, then the report stays
+            // reachable from the title bar.
             for (int attempt = 0; attempt < ShowAttempts; attempt++)
             {
                 ContentDialog dialog = new ContentDialog { XamlRoot = root };
-                dialog.Content = BuildContent(report, content, dialog.Hide);
+                dialog.Content = BuildContent(report, content, dialog.Hide, out TextBlock source);
                 bool opened = false;
-                dialog.Opened += (sender, args) => opened = true;
+                // The text is set before the popup opens, so no change of it is seen: it is announced once the popup is open
+                // and its elements are known to UI Automation.
+                dialog.Opened += async (sender, args) =>
+                {
+                    opened = true;
+                    await Task.Delay(AnnounceAfter);
+                    LiveRegions.Announce(source);
+                };
                 try
                 {
                     await dialog.ShowAsync();
-                    return;
                 }
                 catch (Exception failure) when (failure is COMException || failure is InvalidOperationException)
                 {
-                    if (opened)
-                        return;
-                    await Task.Delay(RetryAfter);
+                    // refused: tried again below unless the popup had opened
                 }
+                if (opened)
+                    return;
+                await Task.Delay(RetryAfter);
             }
         }
         finally
@@ -72,7 +83,8 @@ internal static class ReportDialog
         }
     }
 
-    private static FrameworkElement BuildContent(SessionReport report, ReportContent content, Action hide)
+    private static FrameworkElement BuildContent(SessionReport report, ReportContent content, Action hide,
+                                                 out TextBlock source)
     {
         Button copy = IconButton("project.copy-report-button", "Copy report", "Copy the report to the clipboard", Symbol.Copy);
         Button export = IconButton("project.export-report-button", "Export report", "Save the report to a text file", Symbol.Download);
@@ -93,7 +105,7 @@ internal static class ReportDialog
         Grid.SetColumn(icons, 1);
 
         StackPanel body = new StackPanel { Spacing = 12 };
-        TextBlock source = new TextBlock { Text = content.Source, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        source = new TextBlock { Text = content.Source, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetAutomationId(source, "project.report-source-text");
         AutomationProperties.SetLiveSetting(source, AutomationLiveSetting.Polite);
         source.Visibility = content.Source.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

@@ -22,7 +22,7 @@
     {"wait": 1000},
     {"expect": "layouts.frame-combo", "value": "Square 50"},
     {"expect_disabled": "layouts.frame-combo", "reason": "The support of a layout is chosen when it is added and does not change."},
-    {"expect": "layouts.save-layout-button", "value": "Save"},
+    {"expect": "layouts.save-layout-button", "value": "Save layout"},
 
     {"invoke": "layouts.back-to-the-nail-layouts-button"},
     {"invoke": "layouts.add-layout-button", "timeout_ms": 15000},

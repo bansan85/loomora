@@ -93,7 +93,6 @@
 
         <TextBlock x:Name="FreeShapeHint" Visibility="Collapsed" Style="{StaticResource Hint}"
                    Text="Coordinates come from a CSV file (x, y in mm)." TextWrapping="Wrap"
-                   AutomationProperties.Name="CSV coordinates hint"
                    AutomationProperties.AutomationId="shape.free-shape-hint-text" />
 
         <StackPanel x:Name="SizePanel" Orientation="Horizontal" Spacing="16">
@@ -156,7 +155,6 @@
                        ValueChanged="Exponent_ValueChanged" AutomationProperties.Name="Exponent m"
                        AutomationProperties.AutomationId="shape.exponent-number" />
             <TextBlock x:Name="DetailsHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                       AutomationProperties.Name="Shape details"
                        AutomationProperties.AutomationId="shape.details-hint-text" />
         </StackPanel>
     </StackPanel>

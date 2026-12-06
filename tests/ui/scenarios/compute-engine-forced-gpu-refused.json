@@ -2,8 +2,8 @@
   "name": "compute-engine-forced-gpu-refused",
   "description": "Compute path engine control with GPU forced on a project that the GPU does not fit (spec 009, contracts/ui-compute-path-engine.md, Failure at Start): the refusal shows under the engine control, Start stays enabled, and CPU runs.",
   "assumptions": [
-    "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (memory budget or single buffer limit, data-model.md) and not the capability.",
-    "tests/ui/fixtures/path/path-gpu-refused.loomora is a project the GPU does not fit. No writer of this tool produces it yet (open point): the pick step fails with a FAIL line until the file exists.",
+    "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (memory budget or single buffer limit, data-model.md) and not the capability. The refusal needs the memory budget of the development PC (about 9.2 GB available): with less, the job runs at a lower level that the GPU fits. The scenario is run on that PC.",
+    "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): a 2320 mm support with a 0.1 mm string and the composition Test gives a standard canvas of 23,200 px per side (538,240,000 px), above the 536,870,912 px that the largest GPU buffer holds (2048 MB at 4 bytes per pixel), so every usable adapter refuses it.",
     "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown in compute.engine-text, the live region under the control."
   ],
   "files": [

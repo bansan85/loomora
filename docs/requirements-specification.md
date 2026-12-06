@@ -48,7 +48,7 @@ Loomora automatically turns a digital image (photo, logo, illustration, silhouet
 | Linux | x86_64 + AArch64 (AArch64 outside the probe scope) | The C++11 compiler and CMake of the target machine: binaries are built on the machine that runs them (ADR 0007) | **Legacy UI (Xlib)**: any distribution with a C++11 compiler, CMake and the libX11 development files; the lowest userland tried is CentOS 5.11 (manylinux1 image, glibc 2.5). **Modern UI (gtkmm)**: GTK 3.10 API as the floor (§2.2.1). Plain executables: no AppImage, no Flatpak |
 | Android | armeabi (ARMv5TE), ARMv7, ARM64, x86, x86_64 | Legacy UI: NDK r15c driven by a CMake toolchain file (ADR 0016); Modern UI: a current NDK with the Android Gradle plugin | **Legacy UI: minSdk = API 9 (Android 2.3)**, built for API 9 and run on API 16 (ADR 0016); **Modern UI: minSdk = API 24 (Android 7.0)**, native Kotlin UI (the pinned Compose and AndroidX libraries need API 23, spike S8); targetSdk according to the Google Play requirement at the time of publication (§2.2) |
 | iOS / iPadOS | ARM64 | To be chosen (spikes S2 and S7 open) | **iOS 15.0 minimum**, with functional restrictions if an API is missing (the spec 001 target iOS 5 is untried: no trial yet); native SwiftUI UI (§2.2) |
-| Web (PWA) **[P2, in scope]** | WebAssembly; JavaScript for the browsers without WebAssembly | Emscripten 7.0.0 (WebAssembly path); Emscripten 1.39.20 fastcomp (JavaScript path, ADR 0017) | Chrome, Safari, Firefox with WebAssembly: dedicated TypeScript web UI (Modern), bound to the WebAssembly engine; Legacy page in ECMAScript 3 JavaScript, down to Firefox 10.0 on Windows 2000 through the JavaScript path; Internet Explorer up to 9 is dropped; Safari is covered by inference (ADR 0017); WebGPU if available, otherwise CPU engine; engine in Web Workers; OPFS / IndexedDB storage; no embedded server and no BLE on Safari (the browser is a client of a Loomora server) |
+| Web (PWA) **[P2, in scope]** | WebAssembly; JavaScript for the browsers without WebAssembly | Emscripten 7.0.0 (WebAssembly path); Emscripten 1.39.20 fastcomp (JavaScript path, ADR 0017) | Chrome, Safari, Firefox with WebAssembly: dedicated TypeScript web UI (Modern), bound to the WebAssembly engine; Legacy page in ECMAScript 3 JavaScript, down to Firefox 10.0 on Windows 2000 through the JavaScript path; Internet Explorer up to 9 is dropped; Safari is covered by inference (ADR 0017); CPU engine only, no GPU engine (§2.3); engine in Web Workers; OPFS / IndexedDB storage; no embedded server and no BLE on Safari (the browser is a client of a Loomora server) |
 
 Guiding principle: target the oldest devices accepted by the stores. **It is acceptable to disable features** on those devices (§2.3) rather than raise the floor.
 
@@ -194,27 +194,25 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 **Spool opacity postponed on the Linux, Android and Legacy UIs**: the opacity of a spool (§9.1, from 0.001 to 1) is set on the Spools page of the Windows Modern UI (WinUI 3) only, and is not yet editable on those interfaces; postponed, phase to be set by the owner.
 
 ### 2.4 Compute engines: CPU and GPU **[P0]**
-Two interchangeable implementations behind a single interface, with automatic selection at startup according to the detected capabilities (the user can force an engine).
+Two engines behind one computation interface. The user chooses Auto, CPU or GPU. Auto uses the GPU when a usable GPU is detected and the computation fits in its memory, and the CPU otherwise. A forced GPU is refused, with its reason, when the GPU cannot run the computation. The GPU engine follows the owner decisions of 2026-12-06 (spec 009, ADR 0041).
 
-```
-                 ┌──────────────────────┐
-                 │   Compute controller  │
-                 └──────────┬───────────┘
-              ┌─────────────┴─────────────┐
-              ▼                           ▼
-     [ CPU backend ]              [ GPU backend ]
-     rayon + SIMD                 wgpu + WGSL
-     guaranteed fallback          compute shaders
+```mermaid
+flowchart TD
+    J[Path computation job] --> E{Engine chosen}
+    E -->|CPU| C["CPU engine: reference and fallback"]
+    E -->|"Auto or GPU"| U{"GPU usable and memory enough"}
+    U -->|yes| G["GPU engine: Direct3D 12, HLSL shader model 5.1"]
+    U -->|"no, Auto"| C
+    U -->|"no, GPU"| R[Refused with the reason]
+    G --> L["Whole line loop on the GPU, one exchange per batch"]
 ```
 
-- **CPU backend** (universal, mandatory everywhere): `rayon` parallelization of the evaluation of candidate segments; portable SIMD (NEON on ARM64, SSE2/AVX on x86_64).
-- **GPU backend**: `wgpu`, WGSL shaders written once, translated to DirectX 12 (Windows x64 and ARM64), Metal (macOS, iOS), Vulkan (Linux, modern Android), OpenGL ES 3.x (Android fallback floor). The error matrix is a texture in VRAM; the error reduction of each segment is evaluated in parallel.
-- Both backends must produce equivalent results (non-regression tests comparing CPU and GPU), except the GPU engine of spec 009, see the owner decisions of 2026-12-06 below.
+- **CPU engine** (universal, mandatory everywhere, the reference and the fallback): `rayon` parallelization of the evaluation of candidate segments. Portable SIMD (NEON on ARM64, SSE2/AVX on x86_64).
+- **GPU engine** (Windows Modern UI on Windows 10 and 11 only, §2.3): Direct3D 12 with HLSL compute shaders. The whole iterative loop runs on the GPU, geometry and string budget included, and the preparation stays on the CPU. The CPU exchanges with the GPU once per batch of lines, for progress and Stop, and does not wait for the GPU line by line.
+- **Run-time loading**: `d3d12.dll`, `dxgi.dll` and `d3dcompiler_47.dll` are loaded at run time from the Windows system folder. A missing DLL, adapter or Direct3D 12 device makes the GPU unusable, with a reason, and the CPU engine runs the computation.
+- **Results**: the GPU results may differ from the CPU results. They are reviewed after the run.
+- **Tests**: the test battery compares the two engines on a common corpus, reports the differences, and checks every GPU result against the admissibility rules.
 - **No saving of the computation state**: if interrupted, the computation is restarted. Only the weaving progress is persistent (§10.2).
-- **Owner decisions of 2026-12-06 (spec 009, ADR 0041)**:
-  - The GPU engine runs the whole iterative loop on the GPU, geometry and string budget included. The preparation stays on the CPU, and the CPU does not wait for the GPU line by line.
-  - The GPU results may differ from the CPU results. They are reviewed after the run. The CPU engine stays the reference.
-  - The GPU engine is Direct3D 12 with HLSL compute shaders, on Windows 10 and 11 only. The wgpu and WGSL back end described above is not built by spec 009.
 
 ---
 

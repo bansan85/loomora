@@ -137,7 +137,7 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 |---------|----|------|-----------------|
 | Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
-| TextBlock (the picture) | `images.edit-image-text` | Text | Image (the name of the picture, or the file name of the replacement once one is chosen) |
+| TextBlock (the picture) | `images.edit-image-text` | Text | text shown (the name of the picture, or the file name of the replacement once one is chosen) |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
 | ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows a pictogram) |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
@@ -157,6 +157,32 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/CompositionPage.xaml` and `Com
 | MenuFlyoutItem "Remove" (row menu, created in code) | `composition.remove-menu-item` | MenuItem | Remove (removes the composition; the dependents dialog asks first when results were computed from it) |
 | Button "+" | `composition.add-button` | Button | Add composition (opens the editor on a new composition, named with the first free default name) |
 | Button "Back to the compositions" | `composition.back-to-the-compositions-button` | Button | Back to the compositions (leaves the editor without saving it) |
+| StackPanel `Rail` | `composition.rail-panel` | Group | Composition steps (the six numbered sections of the editor, in Tab order) |
+| ComboBox `LayoutBox` | `composition.layout-combo` | ComboBox | Nail layout |
+| NumberBox `XBox` | `composition.x-box` | NumberBox | x in millimetres (the offset of the chosen layout) |
+| NumberBox `YBox` | `composition.y-box` | NumberBox | y in millimetres (the offset of the chosen layout) |
+| ComboBox `ImageBox` | `composition.image-combo` | ComboBox | Image |
+| NumberBox `ImageXBox` | `composition.image-x-box` | NumberBox | Image x in millimetres |
+| NumberBox `ImageYBox` | `composition.image-y-box` | NumberBox | Image y in millimetres |
+| Button `RotateLeftButton` | `composition.rotate-left-button` | Button | Rotate left |
+| Button `RotateRightButton` | `composition.rotate-right-button` | Button | Rotate right |
+| ToggleButton `MirrorHorizontalButton` | `composition.mirror-horizontal-button` | Button | Mirror horizontal |
+| ToggleButton `MirrorVerticalButton` | `composition.mirror-vertical-button` | Button | Mirror vertical |
+| Slider `RotationSlider` | `composition.rotation-slider` | Slider | Rotation |
+| SizeSlider `ZoomSlider` | `composition.zoom-slider` | Slider | Size |
+| Slider `BrightnessSlider` | `composition.adjust-brightness-slider` | Slider | Brightness |
+| Slider `ContrastSlider` | `composition.adjust-contrast-slider` | Slider | Contrast |
+| Slider `GammaSlider` | `composition.adjust-gamma-slider` | Slider | Gamma |
+| Slider `BlurSlider` | `composition.adjust-blur-slider` | Slider | Blur |
+| Slider `ThresholdSlider` | `composition.adjust-threshold-slider` | Slider | Threshold (off until the slider is moved) |
+| CheckBox `GrayscaleCheck` | `composition.adjust-grayscale-check` | CheckBox | Grayscale |
+| CheckBox `InvertCheck` | `composition.adjust-invert-check` | CheckBox | Invert |
+| TextBox `NameBox` | `composition.name-box` | TextBox | Composition name |
+| Button `SaveButton` | `composition.save-button` | Button | Save composition |
+| TextBlock `StatusText` | `composition.status-text` | Text | the result of the last action, or the next step (live region) |
+| Button `RenameButton` | `composition.rename-button` | Button | Rename composition |
+| Button `DeleteButton` | `composition.delete-button` | Button | Delete composition |
+| TextBlock `EmptyText` | `composition.empty-text` | Text | what to choose first while no layout is chosen |
 
 ## Job stage (`imgedit.`)
 
@@ -404,7 +430,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox `ContrastBox` | `compute.contrast-number` | Spinner/Edit | Contrast |
 | ComboBox `ResolutionBox` | `compute.resolution-combo` | ComboBox | Resolution |
 | ComboBox `EngineBox` | `compute.engine-combo` | ComboBox | Engine |
-| TextBlock `EngineText` | `compute.engine-text` | Text | Engine used |
+| TextBlock `EngineText` | `compute.engine-text` | Text | The engine line it shows (its text is its accessible name) |
 
 ## Workshop (`workshop.`)
 
@@ -588,7 +614,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page, Initial shape on the Nail layouts page (the header of the box, set by the page). Each item shows a pictogram and its shape name, which is the accessible name of the item |
-| TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | CSV coordinates hint |
+| TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
 | NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `DiameterBox` | `shape.diameter-number` | Spinner/Edit | Diameter (mm): Circle, Regular polygon, Star, Crescent moon (one size: the width and the height) |
@@ -602,7 +628,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
-| TextBlock `DetailsHint` | `shape.details-hint-text` | Text | Shape details |
+| TextBlock `DetailsHint` | `shape.details-hint-text` | Text | text shown (the values of the chosen shape) |
 
 ## Result menu and rename dialog (`result-menu.`)
 
