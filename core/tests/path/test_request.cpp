@@ -216,12 +216,58 @@ TEST_CASE("path request: resolution is standard, high_quality or low_memory", "[
     accepted(request("\"resolution\":\"low_memory\""));
 }
 
-TEST_CASE("path request: engine gpu is refused", "[path]") {
-    // data-model.md, request table, field engine: Type "`auto`, `cpu`, `gpu`", Default "auto", Rule "`gpu` refused:
-    // field `engine`".
-    refused(request("\"engine\":\"gpu\""), "engine");
+TEST_CASE("path request: engine gpu is accepted", "[path]") {
+    // contracts/c-api-path-gpu.md, Request table: `engine` is `auto`, `cpu` or `gpu`. The parser reads "gpu" as the
+    // GPU engine. The capability check is done by loomora_path_validate and loomora_path_job_create, not here.
+    lp::Request r = {};
+    std::string message;
+    REQUIRE(parse(request("\"engine\":\"gpu\""), r, message) == 0);
+    REQUIRE(r.engine == lp::kEngineGpu);
     accepted(request("\"engine\":\"auto\""));
     accepted(request("\"engine\":\"cpu\""));
+}
+
+TEST_CASE("path request: an engine other than auto, cpu or gpu is refused", "[path]") {
+    // contracts/c-api-path-gpu.md, Request table: `engine` with another value is refused with the message
+    // `engine: must be auto, cpu or gpu`.
+    const std::string message = refused(request("\"engine\":\"other\""), "engine");
+    REQUIRE(message == "engine: must be auto, cpu or gpu");
+}
+
+TEST_CASE("path request: gpu_adapter is hardware when absent", "[path]") {
+    // contracts/c-api-path-gpu.md, Request table: `gpu_adapter` is optional, `hardware` (default) or
+    // `software` (WARP, for tests).
+    lp::Request r = {};
+    std::string message;
+    REQUIRE(parse(request_spools("[4]"), r, message) == 0);
+    REQUIRE(r.gpu_adapter == lp::kGpuAdapterHardware);
+}
+
+TEST_CASE("path request: gpu_adapter is hardware or software", "[path]") {
+    // contracts/c-api-path-gpu.md, Request table: `gpu_adapter` with another value is refused with the message
+    // `gpu_adapter: must be hardware or software`.
+    SECTION("hardware is accepted") {
+        lp::Request r = {};
+        std::string message;
+        REQUIRE(parse(request("\"gpu_adapter\":\"hardware\""), r, message) == 0);
+        REQUIRE(r.gpu_adapter == lp::kGpuAdapterHardware);
+    }
+    SECTION("software is accepted") {
+        lp::Request r = {};
+        std::string message;
+        REQUIRE(parse(request("\"gpu_adapter\":\"software\""), r, message) == 0);
+        REQUIRE(r.gpu_adapter == lp::kGpuAdapterSoftware);
+    }
+    SECTION("another word is refused") {
+        const std::string message = refused(request("\"gpu_adapter\":\"warp\""), "gpu_adapter");
+        REQUIRE(message == "gpu_adapter: must be hardware or software");
+    }
+    SECTION("an empty text is refused") {
+        refused(request("\"gpu_adapter\":\"\""), "gpu_adapter");
+    }
+    SECTION("a number is refused") {
+        refused(request("\"gpu_adapter\":1"), "gpu_adapter");
+    }
 }
 
 TEST_CASE("path request: strategy interleaved is refused", "[path]") {
