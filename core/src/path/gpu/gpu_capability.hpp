@@ -10,6 +10,8 @@
 #include <stdexcept>
 #include <string>
 
+#include "internal/decimal.hpp"
+
 namespace loomora {
 namespace path {
 namespace gpu {
@@ -105,9 +107,9 @@ inline std::string capability_report_json(const CapabilityReport &report) {
     json += report.software ? "true" : "false";
     json += ",\"feature_level\":";
     detail::append_json_string(&json, report.feature_level);
-    json += ",\"dedicated_mb\":" + std::to_string(report.dedicated_mb);
-    json += ",\"budget_mb\":" + std::to_string(report.budget_mb);
-    json += ",\"max_buffer_mb\":" + std::to_string(report.max_buffer_mb);
+    json += ",\"dedicated_mb\":" + internal::decimal(report.dedicated_mb);
+    json += ",\"budget_mb\":" + internal::decimal(report.budget_mb);
+    json += ",\"max_buffer_mb\":" + internal::decimal(report.max_buffer_mb);
     json += ",\"reason\":";
     detail::append_json_string(&json, report.reason);
     json += "}";

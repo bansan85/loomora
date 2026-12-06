@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <string>
 
+#include "internal/decimal.hpp"
+
 namespace loomora {
 namespace path {
 namespace gpu {
@@ -46,8 +48,8 @@ bool pixels_fit(std::uint64_t width, std::uint64_t height, std::uint64_t max_pix
 // "Not enough video memory: needs N MB, M MB free." with N rounded up to whole megabytes (research D8).
 std::string memory_reason(std::uint64_t needed_bytes, std::uint64_t budget_mb) {
     const std::uint64_t needed_mb = (needed_bytes + kMiB - 1) / kMiB;
-    return "Not enough video memory: needs " + std::to_string(needed_mb) + " MB, " + std::to_string(budget_mb) +
-           " MB free.";
+    return "Not enough video memory: needs " + internal::decimal(needed_mb) + " MB, " +
+           internal::decimal(budget_mb) + " MB free.";
 }
 
 // Fit checks of the GPU, in the order of research D10: the usable report, the single-buffer limits, then the memory
