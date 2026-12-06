@@ -25,7 +25,7 @@ const std::uint64_t kLowBytes = 32ull * 1024ull * 1024ull; // the standard canva
 
 // The keys of the settings object (research D14), in the order of the research.
 const char *const kSettingsKeys[] = {
-    "algorithm",        "algorithm_version", "mode",         "engine",         "resolution",    "resolution_used",
+    "algorithm",        "algorithm_version", "mode",         "engine", "engine_requested", "resolution",    "resolution_used",
     "pixels_per_string", "opacity",          "contrast",    "string_diameter_mm", "line_limit", "max_length_m",
     "error_threshold_pct", "min_step_mm",    "start_nail",  "start_rotation", "seed",          "stop_reason",
     "lines",            "length_mm",         "initial_error", "final_error",  "clipper2_commit", "backend_version"};
