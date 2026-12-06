@@ -38,6 +38,16 @@ const double kStopLimitMs = 1000.0;   // Stop takes effect within one second (SC
 const double kSpeedTarget = 5.0;      // first target of SC-001, printed only
 const uint32_t kStopReasonUser = 5;   // stop_reason of a Stop (loomora_path.h)
 
+// The admissibility table of a job is built in blocks of kPrepareChunkPairs nail pairs, one block per
+// advance call (core/src/path/job.cpp). The call bound of a project of `nails` nails, plus a margin.
+const std::uint64_t kPrepareChunkPairs = 4096;
+const std::uint64_t kPrepareMarginCalls = 4;
+
+std::uint64_t prepare_call_bound(std::uint64_t nails) {
+    const std::uint64_t pairs = nails * (nails - 1u) / 2u;
+    return (pairs + kPrepareChunkPairs - 1u) / kPrepareChunkPairs + kPrepareMarginCalls;
+}
+
 // The gradient of the reference target as RGBA8, top row first (fixture, make_gradient_png).
 std::vector<std::uint8_t> gradient_rgba(std::uint32_t w, std::uint32_t h) {
     std::vector<std::uint8_t> px(static_cast<std::size_t>(w) * h * 4u);
@@ -147,13 +157,21 @@ Outcome run_to_limit(loomora_project *project, const std::string &request,
                                     kAvailableBytes, &job) == 0);
     JobHandle handle(job);
     const Clock::time_point from = Clock::now();
-    REQUIRE(loomora_path_job_advance(job, 100000, keep_going, nullptr) == 0);
+    // The first calls build the admissibility table, one block each. The call that completes it
+    // draws the lines up to the limit.
+    const std::uint64_t bound = prepare_call_bound(fx::kReferenceNailCount);
+    loomora_path_progress progress;
+    std::memset(&progress, 0, sizeof progress);
+    std::uint64_t calls = 0;
+    do {
+        REQUIRE(loomora_path_job_advance(job, 100000, keep_going, nullptr) == 0);
+        REQUIRE(loomora_path_job_progress(job, &progress) == 0);
+        ++calls;
+    } while (progress.phase == 0u && calls < bound);
+    REQUIRE(progress.phase != 0u); // the prepare phase ended within the bound
     Outcome out;
     out.ms = ms_between(from, Clock::now());
 
-    loomora_path_progress progress;
-    std::memset(&progress, 0, sizeof progress);
-    REQUIRE(loomora_path_job_progress(job, &progress) == 0);
     out.lines = progress.lines;
     out.error_percent = progress.error_percent;
     out.stop_reason = progress.stop_reason;
@@ -299,6 +317,19 @@ TEST_CASE("Stop on the hardware GPU ends within one second after about 500 lines
                                     &target[0], kTargetSide, kTargetSide, kAvailableBytes,
                                     &job) == 0);
     JobHandle handle(job);
+
+    // The first calls build the admissibility table, one block each. The call that completes it
+    // draws one line, so the timed call below draws the lines and the watcher stops it.
+    const std::uint64_t bound = prepare_call_bound(fx::kReferenceNailCount);
+    loomora_path_progress prep;
+    std::memset(&prep, 0, sizeof prep);
+    std::uint64_t calls = 0;
+    do {
+        REQUIRE(loomora_path_job_advance(job, 1, keep_going, nullptr) == 0);
+        REQUIRE(loomora_path_job_progress(job, &prep) == 0);
+        ++calls;
+    } while (prep.phase == 0u && calls < bound);
+    REQUIRE(prep.phase != 0u); // the prepare phase ended within the bound
 
     StopWatch watch;
     Watcher watcher(&watch);
