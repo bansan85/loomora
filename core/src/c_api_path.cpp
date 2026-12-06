@@ -31,6 +31,7 @@
 #include "path/canvas.hpp"
 #include "path/check.hpp"
 #include "path/geometry.hpp"
+#include "path/gpu/engine_choice.hpp"
 #include "path/job.hpp"
 #include "path/png.hpp"
 #include "path/preview.hpp"
@@ -238,15 +239,13 @@ int32_t picture_ids_of(const loomora::format::ProjectReader &reader,
     return 0;
 }
 
-// The canvas bytes of the request at one resolution level (contracts/c-api-path.md, Estimate): the
-// frame box and the string diameter (the diameter of the spool, research D15) give the canvas size
-// (canvas_size, research D9), the layout gives the nail count, and Job::estimate_bytes gives the
-// bytes. The frame and the layout are the ids of the job (picture_ids_of). Unknown items are
-// LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is
-// LOOMORA_ERR_INVALID_ITEM.
-int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
-                        const loomora::path::Request &rq, std::uint32_t frame_id,
-                        std::uint32_t layout_id, int32_t level) {
+// The size of the computation of the request at one resolution level: the canvas pixels (canvas_size, research D9),
+// the nail count of the layout, the line limit and the string layers K = max_layers_q8(opacity) + 1 (data-model,
+// Memory estimate). The frame and the layout are the ids of the job (picture_ids_of). Unknown items are
+// LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is LOOMORA_ERR_INVALID_ITEM.
+int32_t job_size_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
+                    std::uint32_t frame_id, std::uint32_t layout_id, int32_t level,
+                    loomora::path::gpu::JobSize *size) {
     const loomora::format::FrameRecord *frame = reader.frame(frame_id);
     const loomora::format::LayoutRecord *layout = reader.layout(layout_id);
     const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
@@ -262,11 +261,28 @@ int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
         return LOOMORA_ERR_INVALID_ITEM;
     loomora::format::model::NailTable nails;
     reader.load_nails(layout_id, nails);
-    const loomora::path::CanvasSize size =
+    const loomora::path::CanvasSize canvas =
         loomora::path::canvas_size(loomora::path::mm_to_um(frame->frame.width_mm),
                                    loomora::path::mm_to_um(frame->frame.height_mm), e_um,
                                    static_cast<loomora::path::Resolution>(level));
-    return static_cast<int64_t>(loomora::path::Job::estimate_bytes(size.nx, size.ny, nails.size()));
+    size->width = canvas.nx;
+    size->height = canvas.ny;
+    size->nails = nails.size();
+    size->lines = rq.line_count;
+    size->layers = static_cast<std::uint64_t>(loomora::path::max_layers_q8(spool->spool.opacity)) + 1u;
+    return 0;
+}
+
+// The canvas bytes of the request at one resolution level (contracts/c-api-path.md, Estimate): the size of the
+// computation (job_size_of) gives the bytes through Job::estimate_bytes. Errors are those of job_size_of.
+int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
+                        const loomora::path::Request &rq, std::uint32_t frame_id,
+                        std::uint32_t layout_id, int32_t level) {
+    loomora::path::gpu::JobSize size;
+    const int32_t rc = job_size_of(reader, rq, frame_id, layout_id, level, &size);
+    if (rc != 0)
+        return rc;
+    return static_cast<int64_t>(loomora::path::Job::estimate_bytes(size.width, size.height, size.nails));
 }
 
 } // namespace
