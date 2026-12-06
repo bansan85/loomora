@@ -54,10 +54,10 @@ internal sealed class GpuInfo : INotifyPropertyChanged
     // them. A library that cannot be loaded, or lacks an entry point, gives an answer that carries the error text.
     private static GpuAnswer ReadAnswer()
     {
-        if (!PathComputationSession.HasGpuFunctions)
-            return Unusable(NoGpuEngineReason);
         try
         {
+            if (!PathComputationSession.HasGpuFunctions)
+                return Unusable(NoGpuEngineReason);
             string? json = ReadReport();
             return json == null ? Unusable("The graphics card could not be checked.") : Parse(json);
         }
