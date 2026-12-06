@@ -521,7 +521,8 @@ GpuSearch::Impl::Batch GpuSearch::Impl::submit(std::size_t size) {
 
 // Draws lines in batches until max_lines lines are drawn or the run stops. The batch policy sizes each batch from the
 // last one. After each batch that drew lines the callback runs. A stop of the GPU state is final. A cancel is final
-// too, and it applies when the GPU state is not done (a done run keeps its own reason).
+// too, except that a done run keeps its own reason and a cancel on the batch that reaches max_lines gives way to the
+// line limit.
 StopReason GpuSearch::Impl::run(std::size_t max_lines, GreedyCallback callback, void *user) {
     if (stop != kStopNone)
         return stop;
@@ -542,7 +543,7 @@ StopReason GpuSearch::Impl::run(std::size_t max_lines, GreedyCallback callback, 
             stop = outcome.reason;
             return stop;
         }
-        if (cancelled) {
+        if (cancelled && lines < max_lines) {
             stop = kStopUser;
             return stop;
         }
