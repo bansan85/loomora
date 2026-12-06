@@ -203,6 +203,10 @@ struct GpuRuntime::Impl {
     // before it returns.
     CapabilityReport run_check(AdapterKind kind);
 
+    // Returns the report of kind, and runs the check first when kind has none yet. The caller holds
+    // mutex.
+    const CapabilityReport &report_of(AdapterKind kind);
+
     // Steps of the check. Each returns false with the cause of the failure.
     bool open_factory(UnusableCause *cause);
     bool open_adapter(AdapterKind kind, AdapterInfo *info, UnusableCause *cause);
@@ -263,6 +267,15 @@ CapabilityReport GpuRuntime::Impl::run_check(AdapterKind kind) {
         return unusable_report(cause);
     }
     return usable_report(info, level, budget_bytes);
+}
+
+const CapabilityReport &GpuRuntime::Impl::report_of(AdapterKind kind) {
+    const std::size_t slot = slot_of(kind);
+    if (!checked[slot]) {
+        reports[slot] = run_check(kind);
+        checked[slot] = true;
+    }
+    return reports[slot];
 }
 
 bool GpuRuntime::Impl::open_factory(UnusableCause *cause) {
@@ -390,12 +403,7 @@ GpuRuntime::~GpuRuntime() = default;
 
 CapabilityReport GpuRuntime::capability(AdapterKind kind) {
     std::lock_guard<std::mutex> guard(impl_->mutex);
-    const std::size_t slot = Impl::slot_of(kind);
-    if (!impl_->checked[slot]) {
-        impl_->reports[slot] = impl_->run_check(kind);
-        impl_->checked[slot] = true;
-    }
-    return impl_->reports[slot];
+    return impl_->report_of(kind);
 }
 
 CapabilityReport GpuRuntime::refresh_capability(AdapterKind kind) {
@@ -408,12 +416,7 @@ CapabilityReport GpuRuntime::refresh_capability(AdapterKind kind) {
 
 std::unique_ptr<D3D12Device> GpuRuntime::create_device(AdapterKind kind) {
     std::lock_guard<std::mutex> guard(impl_->mutex);
-    const std::size_t slot = Impl::slot_of(kind);
-    assert(impl_->checked[slot]);
-    if (!impl_->checked[slot]) {
-        throw GpuError("capability() must run for this adapter kind before create_device");
-    }
-    const CapabilityReport &report = impl_->reports[slot];
+    const CapabilityReport &report = impl_->report_of(kind);
     if (!report.usable) {
         throw GpuError(report.reason);
     }
