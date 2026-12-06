@@ -283,5 +283,24 @@ bool AdmissibilityTable::admissible(std::size_t i, Rotation ri, std::size_t j, R
     return impl_->bits[impl_->index(i, static_cast<std::size_t>(ri), j, static_cast<std::size_t>(rj))];
 }
 
+std::vector<std::uint32_t> AdmissibilityTable::export_bits() const {
+    // Read through admissible: the order of Impl::index differs from the GPU layout (research D15).
+    const std::size_t n = impl_->nails.size();
+    std::vector<std::uint32_t> words((4 * n * n + 31) / 32, 0u);
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t ri = 0; ri < 2; ++ri) {
+            for (std::size_t j = 0; j < n; ++j) {
+                for (std::size_t rj = 0; rj < 2; ++rj) {
+                    if (!admissible(i, static_cast<Rotation>(ri), j, static_cast<Rotation>(rj)))
+                        continue;
+                    const std::size_t bit = ((i * 2 + ri) * n + j) * 2 + rj;
+                    words[bit / 32] |= static_cast<std::uint32_t>(1) << (bit % 32);
+                }
+            }
+        }
+    }
+    return words;
+}
+
 } // namespace path
 } // namespace loomora

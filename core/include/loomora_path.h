@@ -2,7 +2,8 @@
    Included at the end of loomora.h, after loomora_project.h; do not include it first (it relies on
    LOOMORA_API and uint32_t defined there). Valid as C89 and C++98. LOOMORA_ABI_VERSION is unchanged:
    the functions are additive, and a caller checks loomora_path_api_version() before using them.
-   Contract: docs/implementation/specs/006-path-computation/contracts/c-api-path.md. */
+   Contract: docs/implementation/specs/006-path-computation/contracts/c-api-path.md. The GPU functions
+   (spec 009) are documented at their declarations, at the end of this file. */
 #ifndef LOOMORA_PATH_H
 #define LOOMORA_PATH_H
 
@@ -10,7 +11,7 @@
 extern "C" {
 #endif
 
-/* Version of the path computation API: 1. Never fails. */
+/* Version of the path computation API: 2. Never fails. */
 LOOMORA_API uint32_t loomora_path_api_version(void);
 
 /* Opaque handle of one computation (a job), freed with loomora_path_job_free. */
@@ -59,6 +60,20 @@ LOOMORA_API int64_t loomora_path_job_settings(const loomora_path_job *job, char 
 LOOMORA_API int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *name,
                                                  const char *created_at, char *buf, size_t cap,
                                                  char *msg, size_t msg_cap);
+
+/* GPU capability report (spec 009): a JSON object with the members usable, adapter, software, feature_level,
+   dedicated_mb, budget_mb, max_buffer_mb and reason. Writes it into buf (cap bytes, NUL-terminated) and returns
+   the byte length without the NUL, or LOOMORA_ERR_CAPACITY with the size needed (buf NULL gives the size). Never
+   fails otherwise: an unusable GPU is a normal answer ("usable": false, with "reason"). The first call may take
+   up to one second (device creation, shader compile): call it from a worker thread. Later calls return the cached
+   report. refresh non-zero discards the cache first. May be called from any thread. */
+LOOMORA_API int64_t loomora_path_gpu_info(int32_t refresh, char *buf, size_t cap);
+
+/* Engine information of a job (spec 009): a JSON object with the members requested ("auto", "cpu" or "gpu"),
+   used ("cpu" or "gpu"), adapter, reason, elapsed_ms and batches. Writes it into buf with the size rules of
+   loomora_path_gpu_info. Returns LOOMORA_ERR_INVALID for a NULL job. Valid from creation. elapsed_ms grows with
+   each advance call. */
+LOOMORA_API int64_t loomora_path_job_engine(const loomora_path_job *job, char *buf, size_t cap);
 
 #ifdef __cplusplus
 }

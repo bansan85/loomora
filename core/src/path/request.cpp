@@ -225,16 +225,24 @@ void read_request(const char *text, std::size_t len, Request &r) {
     else
         refuse("resolution", "must be standard, high_quality or low_memory");
 
-    // engine: gpu is refused (research D15); strategy: interleaved is refused.
+    // engine: auto, cpu or gpu. gpu_adapter: hardware or software. strategy: interleaved is refused.
     const std::string engine = word_of(root, "engine", "auto");
-    if (engine == "gpu")
-        refuse("engine", "gpu is refused, only auto and cpu are supported");
     if (engine == "auto")
         r.engine = kEngineAuto;
     else if (engine == "cpu")
         r.engine = kEngineCpu;
+    else if (engine == "gpu")
+        r.engine = kEngineGpu;
     else
-        refuse("engine", "must be auto or cpu");
+        refuse("engine", "must be auto, cpu or gpu");
+
+    const std::string gpu_adapter = word_of(root, "gpu_adapter", "hardware");
+    if (gpu_adapter == "hardware")
+        r.gpu_adapter = kGpuAdapterHardware;
+    else if (gpu_adapter == "software")
+        r.gpu_adapter = kGpuAdapterSoftware;
+    else
+        refuse("gpu_adapter", "must be hardware or software");
 
     const std::string strategy = word_of(root, "strategy", "sequential");
     if (strategy == "interleaved")
@@ -252,7 +260,8 @@ std::int32_t parse_request(const char *json_text, std::size_t len, Request *out,
     if (json_text == nullptr || out == nullptr)
         return LOOMORA_ERR_INVALID;
     try {
-        Request r = Request(); // value-initialised: every member zero (kStandard, kEngineAuto, kSequential are 0)
+        Request r = Request(); // value-initialised: every member zero (kStandard, kEngineAuto, kGpuAdapterHardware,
+                               // kSequential are 0)
         read_request(json_text, len, r);
         *out = r;
         return 0;

@@ -368,6 +368,29 @@ bool any_admitted(const AdmissibilityTable &table, std::size_t i, std::size_t j)
 
 Rotation flip(Rotation w) { return w == kClockwise ? kCounterClockwise : kClockwise; }
 
+// ---- GPU export: bit ((i * 2 + ri) * N + j) * 2 + rj, least significant bit first in each 32-bit word ----
+
+std::size_t gpu_bit(std::size_t n, std::size_t i, std::size_t ri, std::size_t j, std::size_t rj) {
+    return ((i * 2 + ri) * n + j) * 2 + rj;
+}
+
+bool word_bit(const std::vector<std::uint32_t> &words, std::size_t bit) {
+    return ((words[bit / 32] >> (bit % 32)) & 1u) != 0u;
+}
+
+// The number of words for the 4 N^2 bits, rounded up.
+std::size_t gpu_word_count(std::size_t n) { return (4 * n * n + 31) / 32; }
+
+// n nails of radius 1000 um on the x axis, 5000 um apart, in a large square outline. n may be 0 or 1.
+AdmissibilityInput row_layout(std::size_t n) {
+    AdmissibilityInput in;
+    in.region.outline = rectangle(-20000, -20000, 60000, 60000);
+    for (std::size_t k = 0; k < n; ++k) in.nails.push_back(nail(5000 * static_cast<std::int64_t>(k), 0, 1000));
+    in.string_diameter = 400;
+    in.min_step = 2000;
+    return in;
+}
+
 } // namespace
 
 TEST_CASE("admissibility: random small layouts match the brute-force reference", "[path][admissibility]") {
@@ -603,4 +626,75 @@ TEST_CASE("admissibility: no internal tangent when the centres are too close", "
     build_all(apart, 16);
     REQUIRE(apart.admissible(0, kClockwise, 1, kCounterClockwise));
     REQUIRE(apart.admissible(0, kCounterClockwise, 1, kClockwise));
+}
+
+TEST_CASE("admissibility export: each bit is admissible at its GPU index", "[path][admissibility][export]") {
+    std::mt19937 rng(kSeed + 4);
+    std::size_t admitted = 0;
+    for (int layout = 0; layout < 20; ++layout) {
+        const AdmissibilityInput in = random_layout(rng);
+        AdmissibilityTable table(in);
+        build_all(table, 16);
+        const std::size_t n = in.nails.size();
+        const std::vector<std::uint32_t> words = table.export_bits();
+        REQUIRE(words.size() == gpu_word_count(n));
+        for (std::size_t i = 0; i < n; ++i) {
+            for (std::size_t ri = 0; ri < 2; ++ri) {
+                for (std::size_t j = 0; j < n; ++j) {
+                    for (std::size_t rj = 0; rj < 2; ++rj) {
+                        const Rotation wi = static_cast<Rotation>(ri);
+                        const Rotation wj = static_cast<Rotation>(rj);
+                        const bool expected = table.admissible(i, wi, j, wj);
+                        INFO("layout " << layout << ", segment (" << i << ", " << ri << ") -> (" << j << ", " << rj
+                                       << ")");
+                        REQUIRE(word_bit(words, gpu_bit(n, i, ri, j, rj)) == expected);
+                        if (expected) ++admitted;
+                    }
+                }
+            }
+        }
+    }
+    // Some bits are set, so the comparison is not vacuous.
+    REQUIRE(admitted > 0);
+}
+
+TEST_CASE("admissibility export: the word count rounds 4 N^2 bits up", "[path][admissibility][export]") {
+    // N = 2 gives 16 bits and N = 3 gives 36 bits, neither a multiple of 32. N = 4 gives exactly 64 bits.
+    struct Case {
+        std::size_t nails;
+        std::size_t words;
+    };
+    const Case cases[] = {{0, 0}, {1, 1}, {2, 1}, {3, 2}, {4, 2}, {5, 4}};
+    for (std::size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); ++c) {
+        INFO("nails " << cases[c].nails);
+        AdmissibilityTable table(row_layout(cases[c].nails));
+        build_all(table, 16);
+        const std::vector<std::uint32_t> words = table.export_bits();
+        REQUIRE(words.size() == cases[c].words);
+        // The bits past 4 N^2 are not used and stay clear.
+        for (std::size_t bit = 4 * cases[c].nails * cases[c].nails; bit < 32 * words.size(); ++bit)
+            REQUIRE(!word_bit(words, bit));
+    }
+}
+
+TEST_CASE("admissibility export: export leaves the table and its build unchanged", "[path][admissibility][export]") {
+    std::mt19937 rng(kSeed + 5);
+    for (int layout = 0; layout < 10; ++layout) {
+        // Three to seven nails, so the build takes several steps of one pair each.
+        const AdmissibilityInput in = random_layout(rng);
+        AdmissibilityTable plain(in);
+        build_all(plain, 1);
+
+        AdmissibilityTable exported(in);
+        // The word count does not depend on the progress of the build.
+        REQUIRE(exported.export_bits().size() == plain.export_bits().size());
+        REQUIRE(!exported.build_step(1));
+        REQUIRE(!exported.complete());
+        // A second export in the middle of the build gives the same words.
+        const std::vector<std::uint32_t> middle = exported.export_bits();
+        REQUIRE(exported.export_bits() == middle);
+        // The build goes on from where it stopped and ends with the table of the plain build.
+        build_all(exported, 1);
+        REQUIRE(exported.export_bits() == plain.export_bits());
+    }
 }

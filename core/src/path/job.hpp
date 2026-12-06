@@ -2,7 +2,7 @@
 // request and the project it names, advanced by the caller a bounded number of lines per call, with the progress, the
 // steps and the result object (FR-001, FR-003, FR-004; research D2, D8, D9, D10, D11; data-model.md "Job"). The job
 // copies everything it reads from the project at creation, so closing the project does not affect it. A job is used
-// by one thread at a time.
+// by one thread at a time. It also reports the engine it runs on (spec 009, JobEngine).
 #ifndef LOOMORA_PATH_JOB_HPP
 #define LOOMORA_PATH_JOB_HPP
 
@@ -10,6 +10,9 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+
+#include "path/gpu/engine_choice.hpp"
+#include "path/request.hpp"
 
 namespace loomora {
 namespace format {
@@ -54,6 +57,16 @@ struct JobSource {
     double string_diameter_mm;   // the diameter used by the computation
 };
 
+// The engine information of a job (data-model "Computation run"). Set at creation, except elapsed_ms and batches.
+struct JobEngine {
+    Engine requested;          // the engine of the request: auto, cpu or gpu
+    EngineUsed used;           // the engine that runs the job
+    std::string adapter;       // name of the adapter when used is the GPU, else empty
+    std::string reason;        // one line: why this engine was used
+    std::uint64_t elapsed_ms;  // preparation and run time, summed over the advance calls
+    std::uint64_t batches;     // number of CPU and GPU exchanges during the run
+};
+
 class Job {
 public:
     // Creates a job from the request (`len` bytes of JSON, research D8) and the RGBA8 target (target_w by target_h
@@ -76,6 +89,10 @@ public:
 
     JobProgress progress() const;
     const JobSource &source() const;
+
+    // The engine information of the job, as a copy. Valid from creation and never fails. Between two calls only
+    // elapsed_ms and batches change, and only through advance.
+    JobEngine engine() const;
 
     // Number of step records: 0 with no line, else lines + 1.
     std::uint64_t step_count() const;
