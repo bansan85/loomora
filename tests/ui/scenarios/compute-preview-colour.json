@@ -7,7 +7,8 @@
     "the opacity 0.5 is saved in the spool editor (spools.opacity-number, spools.save-spool-button) and the project is not saved: the computation reads the project as it stands, unsaved changes included (PathComputationSession.StartAsync), and the stage reads the opacity of the spool when the run ends (ComputePage.PathViewOf)",
     "the job holds one spool only (core/src/path/request.cpp: the spools array has exactly one identifier), so every string of a job has the colour of that spool: PathComputationSession.JobSpool gives its identifier, the page reads its colour (SpoolItems.Read) and gives it to the stage (JobStage.SetPath).",
     "the strings are one Path of the stage whose automation id is compute.path-strings (new id, to add to tests/ui/automation-ids.md); its automation name carries the colour, the opacity and the number of lines shown. expect reads it only if the runner reads the name of an element without a value pattern: Peers.ReadAsync returns an empty text for a Path today, so UiTest/Peers.cs needs a fallback to GetName before this scenario can pass (not done, not verified).",
-    "the layer slider starts at 0, which shows no string; the block sets it to 3000 (the lines of the fixture), a value above the number of steps, which shows every line.",
+    "the layer slider starts at 0, which shows no string; the block sets it to 500, the number of lines of the run, which shows every line.",
+    "the page asks for 500 lines (compute.lines-number): the fixture's 3000 lines are never reached, the run stops at its maximum length of 300 m after 893 lines (see compute-preview-layer.json), and the slider's maximum is the number of lines of the path, so a value above it is refused by the slider's range.",
     "the run is short and finishes (progress phase Finished); the 60 s timeout covers a slow machine.",
     "the number of steps of the run is not asserted: it depends on the backend run (checked by tools/check_path_sequence.py)."
   ],
@@ -26,9 +27,10 @@
 
     {"go": "shell.nav-compute"},
     {"set": "compute.result-name-box", "value": "Colour test"},
+    {"set": "compute.lines-number", "value": 500},
     {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
     {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
-    {"set": "compute.layer-slider", "value": 3000},
+    {"set": "compute.layer-slider", "value": 500},
     {"expect": "compute.path-strings", "contains": "#101010", "timeout_ms": 10000},
     {"expect": "compute.path-strings", "contains": "opacity 0.5", "timeout_ms": 10000}
   ]

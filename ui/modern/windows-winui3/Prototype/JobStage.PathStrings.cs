@@ -104,8 +104,9 @@ public sealed partial class JobStage
         LaySegments(colour, opacity, total);
         for (int i = 0; i < _segments.Count; i++)
             _segments[i].Visibility = i < shown ? Visibility.Visible : Visibility.Collapsed;
-        // The strings are drawn on the Compute path only (the layout mode), and when a line is shown.
-        _strings.Visibility = _layoutMode && shown > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // The strings are drawn on the Compute path only (the layout mode). The container stays visible with no line shown (every
+        // segment is collapsed), so that its name still says "lines shown 0" to a UI Automation client.
+        _strings.Visibility = _layoutMode ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // The opacity of a string at the current view (ReducedOpacity): the job's canvas over the stage, in pixels per millimetre.
