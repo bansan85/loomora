@@ -1358,8 +1358,9 @@ def rows(items, details=None):
     return [[x, d] if d else [x] for x, d in zip(items, details)]
 
 
-def expected_pages(path, exp, clean=False):
-    """The steps that open a file and read its pages. clean: the file has no error and no warning, so no report is shown."""
+def expected_pages(path, exp, clean=False, close_report=False):
+    """The steps that open a file and read its pages. clean: the file has no error and no warning, so no report is shown.
+    close_report: the file shows the report popup (a light project), which is modal and is closed after the pages are read."""
     steps = open_steps(path)
     steps.append({"expect": "project.title-box", "value": exp["title"], "timeout_ms": OPEN_MS})
     steps.append({"expect_absent": "project.errors-list"})
@@ -1377,6 +1378,8 @@ def expected_pages(path, exp, clean=False):
               {"go": "shell.nav-workshop"},
               {"expect_list": "workshop.available-list", "rows": rows([n for n, _ in workshop], [f for _, f in workshop])},
               {"expect_file": path, "check": "same-bytes"}]
+    if close_report:
+        steps.append({"invoke": "project.close-report-button"})
     return steps
 
 
@@ -1394,7 +1397,7 @@ def gen_open_valid(cases):
         exp = REFGEN[name]
         if name == "basic":  # the composed file (add_basic_composition) holds the picture type of its Portrait
             exp = dict(exp, image_details=[BASIC_PICTURE_TEXT + ", " + d for d in exp["image_details"]])
-        steps += expected_pages(path, exp, clean=name == "basic")
+        steps += expected_pages(path, exp, clean=name == "basic", close_report=not exp["editable"])
         count += 1
     for c in cases:
         if c.kind not in ("valid", "warning"):
@@ -1405,7 +1408,8 @@ def gen_open_valid(cases):
         path = "corpus/" + c.filename
         files.append(path)
         exp = describe(c.build())
-        steps += expected_pages(path, exp, clean=c.kind == "valid" and exp["editable"])
+        steps += expected_pages(path, exp, clean=c.kind == "valid" and exp["editable"],
+                                close_report=c.kind == "valid" and not exp["editable"])
         if c.kind == "warning":
             steps.append({"expect": "project.warnings-list", "contains": meta["code"]})
             steps.append({"invoke": "project.close-report-button"})
