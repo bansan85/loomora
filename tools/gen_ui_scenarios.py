@@ -55,7 +55,11 @@ the metadata that must never reach a project file (FR-010). The JPEG is written 
 (a baseline encoder for flat 8 x 8 blocks) and checked by --check (structure, EXIF, decoded blocks), so that no
 binary is committed. --check-upright is the independent checker of the saved project: standard library only.
 
-Standard library only. Nothing generated is committed except the two scenario files.
+The compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
+reference of the time rule of the Compute path page (seconds with one decimal below one minute, else minutes and seconds):
+the page must give the same text, and check_engine_time (run by --check) tests the rule on its edge values.
+
+Standard library only. Nothing generated is committed except the scenario files.
 Exit status: 0 on success, 1 on a failed check, 2 on a usage error.
 """
 import argparse
@@ -148,6 +152,15 @@ PATH_FIXTURES = ("path-reference.loomora",)
 # check_path_unsaved(). The project is saved without compute.json: the path must read what the editor holds, not the file.
 PATH_UNSAVED_FIXTURES = ("path/path-unsaved.loomora",)
 PATH_UNSAVED_TITLE = "Path unsaved"
+
+# The engine scenarios of spec 009 (compute-engine-*.json). The first three open ENGINE_FIXTURE (the project of
+# compute-path). The fourth opens ENGINE_REFUSED_FIXTURE, a project the GPU does not fit: no writer produces it yet.
+ENGINE_FIXTURE = PATH_FIXTURES[0]
+ENGINE_REFUSED_FIXTURE = "path/path-gpu-refused.loomora"
+ENGINE_FIXTURES = (ENGINE_REFUSED_FIXTURE,)
+# Edge values of the time rule of the Compute path page: elapsed_ms, then the text the rule gives.
+ENGINE_TIME_CASES = ((0, "0.0 s"), (59940, "59.9 s"), (59999, "59.9 s"), (60000, "1 min 0 s"),
+                     (61500, "1 min 1 s"), (3600000, "60 min 0 s"))
 PATH_SUPPORT = "Circle 200"            # the support the scenario selects: the circle of CIRCLE_DIAMETER_MM
 PATH_LAYOUT = "Ring"                   # the layout the scenario selects: RING_NAILS nails on a ring, numbered from 1
 RING_NAILS = 16
@@ -1412,10 +1425,169 @@ def gen_roundtrip_matrix():
     return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps)
 
 
+# ---- the compute engine scenarios (spec 009, contracts/ui-compute-path-engine.md) ---------------
+def engine_time_text(elapsed_ms):
+    """The time after a run: seconds with one decimal below one minute ("59.9 s"), else minutes and seconds
+    ("1 min 1 s"). Digits past the shown ones are cut, not rounded. Raises ValueError unless elapsed_ms is a
+    whole, non-negative number of milliseconds."""
+    if type(elapsed_ms) is not int or elapsed_ms < 0:
+        raise ValueError("elapsed_ms must be a whole number of milliseconds, not %r" % (elapsed_ms,))
+    if elapsed_ms < 60000:
+        tenths = elapsed_ms // 100
+        return "%d.%d s" % (tenths // 10, tenths % 10)
+    minutes, seconds = divmod(elapsed_ms // 1000, 60)
+    return "%d min %d s" % (minutes, seconds)
+
+
+def engine_time_refused(value):
+    """True when engine_time_text refuses the value."""
+    try:
+        engine_time_text(value)
+    except ValueError:
+        return True
+    return False
+
+
+def check_engine_time():
+    """engine_time_text gives the expected text on every edge value and refuses a float, a negative and a bool.
+    Returns the number of edge values."""
+    for elapsed_ms, text in ENGINE_TIME_CASES:
+        got = engine_time_text(elapsed_ms)
+        if got != text:
+            raise Fail("engine_time_text(%d) is %r, expected %r" % (elapsed_ms, got, text))
+    for bad in (59.94, -1, True):
+        if not engine_time_refused(bad):
+            raise Fail("engine_time_text accepts %r" % (bad,))
+    return len(ENGINE_TIME_CASES)
+
+
+def engine_open_steps(path):
+    """The steps that open the project and show the engine control of the Compute path page."""
+    return [{"pick": path}, {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
+            {"go": "shell.nav-compute"}, {"invoke": "compute.quality-and-engine-section"}]
+
+
+def engine_gpu_usable():
+    description = ("Compute path engine control with a usable GPU (spec 009, US2): Auto chooses the GPU, the text before "
+                   "the run names it, GPU can be chosen, and the text after the run names the GPU and the time.")
+    assumptions = [
+        "the test machine has a hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, so the GPU item "
+        "is enabled. On another machine the first expect fails: the wrong state is reported, never skipped.",
+        "the page opens on Auto, so the text before the run is Engine: GPU (<adapter>). The adapter name is not known to "
+        "this tool: each expect checks the fixed part of the text with contains.",
+        "the first expect waits for the capability answer: Checking the graphics card... shows until it comes. The 10 s "
+        "timeout covers the shader compile (0.1 to 1 s).",
+        "contract ui-compute-path-engine.md adds no automation id for the items. The GPU item is checked by setting it: "
+        "the set must succeed and the text must then name the GPU.",
+        "after the run the text is Engine: GPU (<adapter>), <time>. The time is not known to this tool: the time rule "
+        "is checked by engine_time_text, not by this scenario.",
+        "Engine requested and Engine used in the parameters of the saved result are not checked: the parameters view has "
+        "no automation id yet (open point), so no step names it.",
+    ]
+    steps = engine_open_steps(ENGINE_FIXTURE) + [
+        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect": "compute.engine-combo", "value": "Auto"},
+        {"set": "compute.engine-combo", "value": "GPU"},
+        {"expect": "compute.engine-combo", "value": "GPU"},
+        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect_enabled": "compute.start-computation-button"},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect": "compute.engine-text", "contains": "), ", "timeout_ms": 10000},
+    ]
+    return "compute-engine-gpu-usable", description, assumptions, [ENGINE_FIXTURE], steps
+
+
+def engine_gpu_unusable():
+    description = ("Compute path engine control with no usable GPU (spec 009, US2): Auto falls back to the CPU and the text "
+                   "gives the reason, CPU can be chosen with its exact text, and the run goes on the CPU.")
+    assumptions = [
+        "the test machine has no hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable (for example a "
+        "virtual machine without one). On another machine the first expect fails: the wrong state is reported, never skipped.",
+        "the GPU item is disabled, with the reason of the report as its tooltip and as the text under the control. The "
+        "tooltip sits on the item and no step reads a combo item, so only the text is checked (open point).",
+        "the reason is the report's reason, one line. Its text is not known to this tool: the expect reads the fixed part "
+        "Engine: CPU. with contains.",
+        "after a run on the CPU chosen by hand the text is Engine: CPU, <time>. No reason follows, because CPU was not "
+        "chosen by Auto. The time is checked by engine_time_text, not by this scenario.",
+    ]
+    steps = engine_open_steps(ENGINE_FIXTURE) + [
+        {"expect": "compute.engine-combo", "value": "Auto"},
+        {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+        {"expect_enabled": "compute.start-computation-button"},
+        {"set": "compute.engine-combo", "value": "CPU"},
+        {"expect": "compute.engine-combo", "value": "CPU"},
+        {"expect": "compute.engine-text", "value": "Engine: CPU."},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
+    ]
+    return "compute-engine-gpu-unusable", description, assumptions, [ENGINE_FIXTURE], steps
+
+
+def engine_auto_cpu():
+    description = ("Compute path engine control on Auto with no usable GPU (spec 009, US2, Auto on the CPU): the text before "
+                   "the run is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and "
+                   "the reason.")
+    assumptions = [
+        "the test machine has no hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, as in "
+        "compute-engine-gpu-unusable. On another machine the first expect fails: the wrong state is reported, never skipped.",
+        "the reason is the report's reason of this machine and is not known to this tool: each expect reads the fixed "
+        "part of the text with contains.",
+        "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, "
+        "the time by engine_time_text, the reason is not checked.",
+    ]
+    steps = engine_open_steps(ENGINE_FIXTURE) + [
+        {"expect": "compute.engine-combo", "value": "Auto"},
+        {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
+    ]
+    return "compute-engine-auto-cpu", description, assumptions, [ENGINE_FIXTURE], steps
+
+
+def engine_forced_gpu_refused():
+    description = ("Compute path engine control with GPU forced on a project that the GPU does not fit (spec 009, "
+                   "contracts/ui-compute-path-engine.md, Failure at Start): the refusal shows under the engine control, "
+                   "Start stays enabled, and CPU runs.")
+    assumptions = [
+        "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (memory budget or "
+        "single buffer limit, data-model.md) and not the capability.",
+        "tests/ui/fixtures/path/path-gpu-refused.loomora is a project the GPU does not fit. No writer of this tool produces "
+        "it yet (open point): the pick step fails with a FAIL line until the file exists.",
+        "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown "
+        "in compute.engine-text, the live region under the control.",
+    ]
+    steps = engine_open_steps(ENGINE_REFUSED_FIXTURE) + [
+        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"set": "compute.engine-combo", "value": "GPU"},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.engine-text", "contains": "engine: ", "timeout_ms": 10000},
+        {"expect_enabled": "compute.start-computation-button"},
+        {"set": "compute.engine-combo", "value": "CPU"},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    ]
+    return "compute-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
+
+
+def gen_compute_engine():
+    """The four engine scenarios of spec 009, as {file name: (file count, text)}."""
+    out = {}
+    for name, description, assumptions, files, steps in (engine_gpu_usable(), engine_gpu_unusable(),
+                                                         engine_auto_cpu(), engine_forced_gpu_refused()):
+        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps))
+    return out
+
+
 def generate():
     cases = corpus_cases()
-    return {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
-            "roundtrip-matrix.json": gen_roundtrip_matrix()}
+    out = {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
+           "roundtrip-matrix.json": gen_roundtrip_matrix()}
+    out.update(gen_compute_engine())
+    return out
 
 
 # ---- commands --------------------------------------------------------------------------------------
@@ -1425,7 +1597,8 @@ def check_fixture_names(cases):
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
-             | set(NAILS_FIXTURES) | set(TABLE_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES))
+             | set(NAILS_FIXTURES) | set(TABLE_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
+             | set(ENGINE_FIXTURES))
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1435,7 +1608,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES and PATH_UNSAVED_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES, PATH_UNSAVED_FIXTURES and ENGINE_FIXTURES do not produce"
                            % (fname, path))
     return checked
 
@@ -1463,6 +1636,7 @@ def do_check():
           % (NAILS_FIXTURES[0], CIRCLE_FRAME, CIRCLE_LAYOUT, check_circle_outline(circle_outline_bytes())))
     print("ok %s holds the support %s, the layout %s of %d nails, the picture %s and one spool, and no compute.json"
           % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_PICTURE))
+    print("ok the time rule of the engine control gives the expected text on %d edge values" % check_engine_time())
 
 
 def do_write():
@@ -1576,8 +1750,9 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="gen_ui_scenarios.py",
-        description="Generator of the open scenarios (open-valid.json, open-invalid.json) of tests/ui/scenarios/ and of the fixtures "
-                    "they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. See the module docstring.")
+        description="Generator of the scenarios of tests/ui/scenarios/ (open-valid, open-invalid, roundtrip-matrix, "
+                    "compute-engine-*) and of the fixtures they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. "
+                    "See the module docstring.")
     parser.add_argument("--check", action="store_true", help="fail when a committed scenario differs from the generated one")
     parser.add_argument("--fixtures", nargs="?", const=FIXTURES, metavar="DIR",
                         help="write the fixtures into DIR (default tests/ui/fixtures)")

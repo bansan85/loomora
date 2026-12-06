@@ -12,6 +12,8 @@ files, manifests) for the greeting prefix and for code that could build the gree
     the greeting prefix lives only in core/src/greet.cpp (FR-009, FR-028).
   * a UI that has source files but never refers to the greeting call (loomora_greet, or greet as a whole word,
     in code, as through a bridge): it cannot obtain the greeting from the backend (FR-029).
+  * a UI whose code has the engine control (the automation id compute.engine-combo, spec 009) must hold each fixed
+    text of contracts/ui-compute-path-engine.md (ENGINE_TEXTS) in its code, not in a comment.
 
 Allowed, by decision of T108: the prefilled default "Coucou" (a UI may hold it, as a literal or as
 a resource string), and the words "Bonjour" / "hello" in comments (documentation of the contract,
@@ -54,6 +56,10 @@ SOURCE_EXT = C_EXT - {".rc", ".css"}  # files that can call the backend
 PREFIX = re.compile(r"bonjour|\bhello\b", re.I)
 # loomora_greet (C API, wasm), greet / Greet as a whole word (JNI, Kotlin, Swift, TypeScript wrappers)
 GREET_CALL = re.compile(r"(?<![A-Za-z0-9_])(?:loomora_greet|[Gg]reet)(?![A-Za-z0-9_])")
+# The engine control of the Compute path page (spec 009). A UI that has it must carry the fixed parts of its texts.
+ENGINE_CONTROL = "compute.engine-combo"
+ENGINE_TEXTS = ("Engine: GPU (", "Engine: CPU.", "Engine: CPU, ", "Checking the graphics card...",
+                "Engine requested", "Engine used")
 
 
 def style_of(path):
@@ -158,14 +164,15 @@ def line_of(text, offset):
 
 
 def scan_file(path, root):
-    """Returns (violations, comment_hits, calls_greet, is_source) for one file."""
+    """Returns (violations, comment_hits, calls_greet, is_source, code) for one file. `code` is the code without
+    comments, with adjacent literals joined."""
     style = style_of(path)
     if style is None:
-        return [], [], False, False
+        return [], [], False, False, ""
     try:
         text = path.read_bytes().decode("utf-8", errors="replace")
     except OSError:
-        return [], [], False, False
+        return [], [], False, False, ""
     # A UTF-16 .rc is read as UTF-8 text with NULs: drop them so that a literal is still found.
     text = text.replace("\x00", "")
     code = blank_comments(text, style)
@@ -181,7 +188,7 @@ def scan_file(path, root):
         line = line_of(text, m.start())
         if code[m.start():m.end()].strip() == "" and line not in seen:
             comment_hits.append("%s:%d: %r in a comment" % (rel, line, m.group(0)))
-    return violations, comment_hits, bool(GREET_CALL.search(code)), path.suffix.lower() in SOURCE_EXT
+    return violations, comment_hits, bool(GREET_CALL.search(code)), path.suffix.lower() in SOURCE_EXT, joined
 
 
 def ui_dirs(ui_root):
@@ -206,6 +213,14 @@ def files_of(directory):
                 yield p
 
 
+def engine_text_problems(label, code):
+    """Violations of a UI whose code has the engine control: each text of ENGINE_TEXTS must occur in `code`."""
+    if ENGINE_CONTROL not in code:
+        return []
+    return ["%s: the engine control has no %r in code (contracts/ui-compute-path-engine.md)" % (label, text)
+            for text in ENGINE_TEXTS if text not in code]
+
+
 def check(root, verbose=False, out=print):
     """Returns the list of violations; prints one line per UI."""
     root = Path(root)
@@ -215,17 +230,19 @@ def check(root, verbose=False, out=print):
         out("ui-logic: no UI under %s" % (root / "ui"))
         return problems
     for label, directory in uis:
-        v, comments, greet, nfiles, nsource = [], [], False, 0, 0
+        v, comments, greet, nfiles, nsource, code = [], [], False, 0, 0, []
         for f in files_of(directory):
-            fv, fc, fg, is_src = scan_file(f, root)
+            fv, fc, fg, is_src, fcode = scan_file(f, root)
             nfiles += style_of(f) is not None
             nsource += is_src
             v += fv
             comments += fc
             greet = greet or (fg and is_src)
+            code.append(fcode)
         if nsource and not greet:
             v.append("%s: has source files but no reference to the backend greeting call (loomora_greet "
                      "or greet) in code" % label)
+        v += engine_text_problems(label, "\n".join(code))
         problems += v
         out("%s %-26s %d file(s), %d source file(s), backend greeting call %s, %d comment mention(s)"
             % ("FAIL" if v else "OK  ", label, nfiles, nsource, "yes" if greet else "no", len(comments)))
@@ -239,6 +256,8 @@ def check(root, verbose=False, out=print):
 
 # ---- self-test ---------------------------------------------------------------------------------
 
+ENGINE_XAML = ('<ComboBox AutomationProperties.AutomationId="compute.engine-combo" />\n'
+               '<TextBlock Text="Engine requested" /><TextBlock Text="Engine used" />\n')
 SELFTEST_CASES = (
     # (name, files {relative path: text}, expected violations count)
     ("clean UI, Coucou default, comment mention allowed",
@@ -268,6 +287,26 @@ SELFTEST_CASES = (
       "ui/modern/p/README.md": "Bonjour hello\n"}, 0),
     ("empty platform directory (.gitkeep only) is not a UI",
      {"ui/modern/p/.gitkeep": ""}, 0),
+    ("engine control with every text of the contract",
+     {"ui/modern/w/Page.xaml": ENGINE_XAML,
+      "ui/modern/w/Page.cs": 'int n = loomora_greet(a, b, c, d);\nvar g = "Engine: GPU (" + adapter + ").";\n'
+                             'var c = "Engine: CPU. " + reason;\nvar d = "Engine: CPU, " + time;\n'
+                             'var w = "Checking the graphics card...";\n'}, 0),
+    ("engine texts split over adjacent literals are seen",
+     {"ui/modern/w/Page.xaml": ENGINE_XAML,
+      "ui/modern/w/Page.cs": 'int n = loomora_greet(a, b, c, d);\nvar g = "Engine: " "GPU (" + adapter;\n'
+                             'var c = "Engine: CPU.";\nvar d = "Engine: CPU, " + time;\n'
+                             'var w = "Checking the graphics card...";\n'}, 0),
+    ("engine control without the GPU text",
+     {"ui/modern/w/Page.xaml": ENGINE_XAML,
+      "ui/modern/w/Page.cs": 'int n = loomora_greet(a, b, c, d);\nvar c = "Engine: CPU. " + reason;\n'
+                             'var d = "Engine: CPU, " + time;\nvar w = "Checking the graphics card...";\n'}, 1),
+    ("engine texts only in a comment are not in the code",
+     {"ui/modern/w/Page.xaml": ENGINE_XAML,
+      "ui/modern/w/Page.cs": 'int n = loomora_greet(a, b, c, d);\n// "Engine: GPU (" "Engine: CPU." "Engine: CPU, "\n'
+                             '// "Checking the graphics card..."\nvar x = 1;\n'}, 4),
+    ("a UI without the engine control needs none of its texts",
+     {"ui/legacy/w/a.cpp": "int n = loomora_greet(a);\n"}, 0),
 )
 
 
