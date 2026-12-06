@@ -25,7 +25,7 @@ Sub-agents, each in its own git worktree created outside the repository, with `g
 | 4 US1 engine | T025-T037 | Sonnet | Kernels, `GpuSearch`, job, C API |
 | 5 US2 and US3, core | T038, T040, T045-T047, T049, T050 | Sonnet | Fallback paths, batch policy |
 | 5 US2 and US3, UI (parallel, own worktree) | T039, T041-T044, T048 | Sonnet | Compute path page, scenarios |
-| 6 US4 and closure | T051-T059 (Sonnet), T060-T065 (Haiku, then Claude) | mixed | Report, cross builds, merge only after approval |
+| 6 US4 and closure | T051-T059 (Sonnet), T060-T066 (Haiku, then Claude) | mixed | Report, cross builds, merge only after approval |
 
 ### Rules common to every sub-agent prompt (stated inline)
 
@@ -76,8 +76,8 @@ Sub-agents, each in its own git worktree created outside the repository, with `g
 
 - [ ] T012 [P] Write core/tests/path/gpu/test_gpu_engine_choice.cpp (compiled on every target): the resolution table of data-model.md (requested cpu, gpu, auto, against usable or not, fits or not), the refusal reasons of research D8 verbatim, the memory formula `gpu_bytes = 8 W H + 8 K + N^2 / 2 + 112 N + 4 (L + 1) + 1 MiB`, the limits of research D10 refused for the GPU (a canvas of more than `max_buffer_mb / 4` million pixels, more than `sqrt(2 max_buffer_mb)` thousand nails, so 33.5 million pixels and about 16,000 nails at 128 MB), and "Auto never refuses because of the GPU", and the "worth using" threshold if T008 sets one
 - [ ] T013 Implement core/src/path/gpu/engine_choice.hpp and core/src/path/gpu/engine_choice.cpp: a pure function from (engine requested, capability report, canvas size, nails, line limit, K) to (engine used, reason, refusal kind), compiled on every target, no I/O, with the "worth using" threshold if T008 sets one
-- [ ] T014 [P] Write core/tests/path/gpu/test_gpu_fallback.cpp with a fake loader and a fake clock: no `d3d12.dll`, no hardware adapter, Direct3D 12 device creation failing at feature level 11_0, no hardware adapter, device at feature level 10, `d3dcompiler_47.dll` missing, a kernel that does not compile, memory budget unreadable, each giving the reason of research D8 and `usable: false`, and the success case giving `usable: true` with the adapter name, `feature_level`, `dedicated_mb`, `budget_mb` and `max_buffer_mb` (128), with the cache and the refresh
-- [ ] T015 Implement core/src/path/gpu/gpu_runtime.hpp and core/src/path/gpu/gpu_runtime.cpp: the loader seam (the entry points `LoadLibrary`, `D3D12CreateDevice`, `CreateDXGIFactory`, `D3DCompile`, memory query), the clock seam, the capability report with the fields of data-model.md "GPU capability report", adapter choice (hardware by `DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE`, WARP only for `gpu_adapter: "software"`), a Direct3D 12 device at feature level 11_0 or above (else unusable), the kernel compile target `cs_5_1`, creation of the `D3D12Device`, `max_buffer_mb` from the dedicated memory, kernel compile with `D3DCOMPILE_IEEE_STRICTNESS`, cache with refresh, one lock, a counter of live GPU objects for the tests
+- [ ] T014 [P] Write core/tests/path/gpu/test_gpu_fallback.cpp with a fake loader and a fake clock. The fake loader records the flags of every library load, and a test checks that each of `d3d12.dll`, `dxgi.dll` and `d3dcompiler_47.dll` is loaded with `LOAD_LIBRARY_SEARCH_SYSTEM32` and by bare name only. Cases: no `d3d12.dll`, no hardware adapter, Direct3D 12 device creation failing at feature level 11_0, device at feature level 10, `d3dcompiler_47.dll` missing, a kernel that does not compile, memory budget unreadable, each giving the reason of research D8 and `usable: false`, and the success case giving `usable: true` with the adapter name, `feature_level`, `dedicated_mb`, `budget_mb` and `max_buffer_mb` (128), with the cache and the refresh
+- [ ] T015 Implement core/src/path/gpu/gpu_runtime.hpp and core/src/path/gpu/gpu_runtime.cpp: the loader seam (the entry points `LoadLibraryExW` called with `LOAD_LIBRARY_SEARCH_SYSTEM32` for `d3d12.dll`, `dxgi.dll` and `d3dcompiler_47.dll`, never a full path or a search of the executable folder, `D3D12CreateDevice`, `CreateDXGIFactory`, `D3DCompile`, memory query), the clock seam, the capability report with the fields of data-model.md "GPU capability report", adapter choice (hardware by `DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE`, WARP only for `gpu_adapter: "software"`), a Direct3D 12 device at feature level 11_0 or above (else unusable), the kernel compile target `cs_5_1`, creation of the `D3D12Device`, `max_buffer_mb` from the dedicated memory, kernel compile with `D3DCOMPILE_IEEE_STRICTNESS`, cache with refresh, one lock, a counter of live GPU objects for the tests
 - [ ] T016 [P] Update core/tests/path/test_request.cpp: the test "path request: engine gpu is refused" (line 219) becomes "engine gpu is accepted" and `engine: "other"` is refused with the message `engine: must be auto, cpu or gpu`. Add `gpu_adapter` tests: absent gives `hardware`, `"hardware"` and `"software"` accepted, anything else refused with field `gpu_adapter`. Report the modified test in the final report
 - [ ] T017 Update core/src/path/request.hpp and core/src/path/request.cpp: `Engine { kEngineAuto, kEngineCpu, kEngineGpu }`, the member `gpu_adapter` (`hardware` default, `software`), remove the `gpu` refusal at request.cpp:230, and update the comment of request.hpp:16
 - [ ] T018 [P] Write core/tests/path/gpu/test_gpu_device.cpp (tag `[gpu-device]`), on WARP with a small inline kernel compiled through the runtime: create buffers of each kind, upload, a dispatch, a UAV barrier between two dependent dispatches (the second reads what the first wrote), a batch of 1,000 dispatches, readback of a staging copy, and the live-object counter back to zero after release and after a creation that throws
@@ -201,7 +201,8 @@ Sub-agents, each in its own git worktree created outside the repository, with `g
 - [ ] T062 [P] Update core/README or the module header comments so each of `core/src/path/gpu/` states its role, what it offers and what it hides (general guidelines section 7), and document every public function of core/include/loomora_path.h that this feature added
 - [ ] T063 Run formatting on the new and changed C++ files with the project's formatter (`format-files` check of tools/verify.py, run only when the owner orders `python tools/verify.py --changed`)
 - [ ] T064 Final report: tasks done, tests written and not run, tests modified (T016, with the reason), deviations from the guidelines, issues found outside the scope, the list of unverified points
-- [ ] T065 Wait for the owner's explicit approval, then merge `feat/gpu-compute` into master with `git merge --no-ff`, move the docs submodule pointer, and remove the worktree following the project rule (submodules deinitialised first, no `--force`)
+- [ ] T065 After the owner has validated the implementation and before the merge, archive the spec as the project rule requires: a commit on the docs branch `feat/gpu-compute` that adds the whole `specs/009-gpu-path-computation/` folder as D:specs/009-gpu-path-computation/, then a commit in the main repository that removes `specs/009-gpu-path-computation/` and fixes every reference to it (tools, README, comments), the same as for specs 001 and 002
+- [ ] T066 Wait for the owner's explicit approval, then merge `feat/gpu-compute` into master with `git merge --no-ff`, move the docs submodule pointer, and remove the worktree following the project rule (submodules deinitialised first, no `--force`)
 
 ---
 
@@ -218,8 +219,8 @@ flowchart LR
     US4 --> P7[Phase 7 Closure]
 ```
 
-- T008 (spike result) gates T025 onward.
-- T010 and T011 (refactoring commits) come before every task that uses `LineSearch` or `greedy_internal.hpp`: T020 onward, T026, T034, T035.
+- T008 (spike result, including the "worth using" threshold) comes before T012, T013 and T025 onward. T009, T010, T011, T014, T015, T016 and T017 do not depend on it and may start with the spike.
+- T010 and T011 (refactoring commits) come before every task that uses `LineSearch` or `greedy_internal.hpp`: T026, T034, T035.
 - T013 before T035 and T040. T015 before T019, T021, T034. T019 (`D3D12Device`) before T021 and T034. T017 before T028, T035. T030 before T034.
 - T031, T032, T033 before T034. T034 before T035, T036.
 - UI tasks T041 to T044 need T036. T048, T055, T056 need T036 and T054.
@@ -231,7 +232,7 @@ flowchart LR
 - Phase 2: T009, T012, T014, T016, T020, T023 are test files in different files and run together. The implementation tasks follow their test.
 - US1: T025, T026, T027, T028, T029 together. T031, T032, T033 touch different shader files and run together.
 - US2: T038 and T039 together, T041 and T042 together.
-- The UI tasks (T041-T044, T046-T050 for the UI part, T052, T055-T057) can run in a separate worktree in parallel with the core tasks of the same iteration.
+- The UI tasks (T041-T044, T048, T052, T055-T057) can run in a separate worktree in parallel with the core tasks of the same iteration.
 
 ## Implementation strategy
 
