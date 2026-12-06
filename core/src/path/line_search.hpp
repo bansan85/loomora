@@ -1,6 +1,8 @@
 // Path computation, line search (spec 009, research D4): the records of the greedy string search,
-// its stop reasons and its callback. The CPU search (greedy.hpp) produces them, and the GPU search
-// will produce the same types, so a caller of one engine does not need the other.
+// its stop reasons and its callback. The CPU search (greedy.hpp) and the GPU search
+// (gpu/gpu_search.hpp) produce them, so a caller of one engine does not need the other.
+// Offers: the records, the stop reasons and the LineSearch interface. Hides: the engines, which a
+// caller reaches through a LineSearch pointer.
 #ifndef LOOMORA_PATH_LINE_SEARCH_HPP
 #define LOOMORA_PATH_LINE_SEARCH_HPP
 

@@ -325,10 +325,10 @@ struct Job::Impl {
     double error_percent;
     std::vector<JobStep> steps;
     std::string composition_snapshot; // the composition snapshot, empty without a composition
-    gpu::GpuRuntime *runtime;         // the GPU runtime of the job, null when it has none; the GPU search keeps it
+    gpu::GpuRuntime *runtime;         // the GPU runtime of the job, null when it has none. The GPU search keeps it
     gpu::AdapterKind adapter_kind;    // the adapter of the GPU search (the request's gpu_adapter)
     gpu::ClockSeam clock;             // times the advance calls
-    JobEngine engine;                 // the engine information; elapsed_ms and batches grow through advance
+    JobEngine engine;                 // the engine information. Its elapsed_ms and batches grow through advance
     const gpu::GpuSearch *gpu_search; // the search when the engine used is the GPU (owned by search), else null
 
     Impl()
