@@ -76,7 +76,7 @@ typedef std::uint32_t (*MaxFeatureLevelFn)(void *context, void *device);
 enum class BudgetStatus {
     kRead,        // the budget was read
     kNotOffered,  // the adapter has no DXGI 1.4 query, so the check takes half of the dedicated memory
-    kFailed       // the query is offered and fails, so the check fails
+    kFailed       // the query is offered and fails, so the check takes half of the dedicated memory
 };
 
 // Budget in bytes of the local video memory segment of an adapter (IDXGIAdapter3::QueryVideoMemoryInfo). A null entry
@@ -157,9 +157,11 @@ public:
     // dxgi.dll, and create the DXGI factory (kNoDriver when one fails). Load d3dcompiler_47.dll (kNoShaderCompiler).
     // Compile every kernel (kKernelCompileFailed). The kernels need no adapter, so they compile on a host without a
     // hardware GPU. Choose the adapter of kind (kNoDriver when none exists). Create a device at feature level 11_0 and
-    // read its highest feature level (kNoDirect3d12 when the device is not created or its level is below 11_0). Read the
-    // memory budget (kNoDriver when the query fails). The first failing step gives the report, and the later steps do
-    // not run. The report of each kind is cached on its own. The first call for a kind can take about one second.
+    // read its highest feature level (kNoDirect3d12 when the device is not created or its level is below 11_0). The
+    // first failing step gives the report, and the later steps do not run. Then read the memory budget (research D10):
+    // the DXGI budget, or half of the dedicated memory when the query is not offered or fails, so the budget never
+    // fails the check. The report of each kind is cached on its own. The first call for a kind can take about one
+    // second.
     // Thread-safe: a concurrent call waits for the first one.
     CapabilityReport capability(AdapterKind kind = AdapterKind::kHardware);
 

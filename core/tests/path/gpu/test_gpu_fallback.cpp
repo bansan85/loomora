@@ -389,13 +389,19 @@ TEST_CASE("a kernel that does not compile gives the kernel reason and its messag
     REQUIRE(fake.compiles.size() == 3);
 }
 
-TEST_CASE("a memory budget that cannot be read gives the driver reason", "[path][gpu]") {
+TEST_CASE("a memory budget that cannot be read takes half of the dedicated memory", "[path][gpu]") {
     FakeSystem fake = healthy_system();
+    // The fake still writes its 400 MB budget: the failed query must not use that value.
     fake.budget_status = gpu::BudgetStatus::kFailed;
     gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
     const gpu::CapabilityReport report = runtime.capability();
-    REQUIRE_FALSE(report.usable);
-    REQUIRE(report.reason == kNoDriverReason);
+    REQUIRE(report.usable);
+    REQUIRE(report.reason.empty());
+    REQUIRE(report.dedicated_mb == 512);
+    REQUIRE(report.budget_mb == 256);
+    REQUIRE(runtime.live_gpu_objects() == 0);
+    REQUIRE(fake.live.size() == 1);
+    REQUIRE(fake.bad_releases == 0);
 }
 
 TEST_CASE("a memory budget that is not offered takes half of the dedicated memory", "[path][gpu]") {
@@ -507,9 +513,6 @@ TEST_CASE("a failed check releases the adapter and the device it created", "[pat
     }
     SECTION("the kernel does not compile") {
         fake.failing_kernel = "apply";
-    }
-    SECTION("the budget cannot be read") {
-        fake.budget_status = gpu::BudgetStatus::kFailed;
     }
     gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
     REQUIRE_FALSE(runtime.capability().usable);

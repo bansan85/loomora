@@ -178,7 +178,8 @@ struct GpuRuntime::Impl {
     bool probe_device(std::uint32_t *level, UnusableCause *cause);
     bool load_compiler(UnusableCause *cause);
     bool compile_kernels(UnusableCause *cause);
-    bool read_budget(const AdapterInfo &info, std::uint64_t *budget_bytes, UnusableCause *cause);
+    // Returns the memory budget of the adapter in bytes (research D10). It never fails.
+    std::uint64_t read_budget(const AdapterInfo &info);
 
     // Returns the first adapter of kind in the order of research D9, with its description in info, or null when there is
     // none. The caller owns the returned object. The other adapters are released.
@@ -220,12 +221,12 @@ CapabilityReport GpuRuntime::Impl::run_check(AdapterKind kind) {
     UnusableCause cause = UnusableCause::kNoDriver;
     AdapterInfo info;
     std::uint32_t level = 0;
-    std::uint64_t budget_bytes = 0;
     // The kernels come before the adapter steps: they need no adapter, and the software engine needs them on a host
     // without a hardware GPU.
     const bool passed = open_factory(&cause) && load_compiler(&cause) && compile_kernels(&cause) &&
-                        open_adapter(kind, &info, &cause) && probe_device(&level, &cause) &&
-                        read_budget(info, &budget_bytes, &cause);
+                        open_adapter(kind, &info, &cause) && probe_device(&level, &cause);
+    // The budget query needs the adapter, so it runs before the adapter is released.
+    const std::uint64_t budget_bytes = passed ? read_budget(info) : 0;
     adapter.reset();
     if (!passed) {
         return unusable_report(cause);
@@ -313,18 +314,16 @@ bool GpuRuntime::Impl::compile_kernels(UnusableCause *cause) {
     return true;
 }
 
-bool GpuRuntime::Impl::read_budget(const AdapterInfo &info, std::uint64_t *budget_bytes, UnusableCause *cause) {
+std::uint64_t GpuRuntime::Impl::read_budget(const AdapterInfo &info) {
+    std::uint64_t budget_bytes = 0;
     const BudgetStatus status = loader.query_video_memory_budget == nullptr
                                     ? BudgetStatus::kNotOffered
-                                    : loader.query_video_memory_budget(loader.context, adapter.get(), budget_bytes);
-    if (status == BudgetStatus::kFailed) {
-        *cause = UnusableCause::kNoDriver;
-        return false;
+                                    : loader.query_video_memory_budget(loader.context, adapter.get(), &budget_bytes);
+    // Half of the dedicated memory when the query is not offered or fails (research D10).
+    if (status == BudgetStatus::kRead) {
+        return budget_bytes;
     }
-    if (status == BudgetStatus::kNotOffered) {
-        *budget_bytes = info.dedicated_bytes / 2;
-    }
-    return true;
+    return info.dedicated_bytes / 2;
 }
 
 void *GpuRuntime::Impl::choose_adapter(AdapterKind kind, AdapterInfo *info) {
