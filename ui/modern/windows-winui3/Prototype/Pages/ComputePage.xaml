@@ -445,7 +445,6 @@
                         <StackPanel Spacing="20">
                             <TextBlock x:Name="StringDiameterText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
                                        Text="Choose a spool: the string diameter comes from it." AutomationProperties.LiveSetting="Polite"
-                                       AutomationProperties.Name="String diameter"
                                        AutomationProperties.HelpText="The diameter of each chosen spool, which the computation uses."
                                        AutomationProperties.AutomationId="compute.string-diameter-text" />
                             <ComboBox x:Name="ResolutionBox" Header="Resolution" HorizontalAlignment="Stretch"
