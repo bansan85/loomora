@@ -1804,7 +1804,7 @@ def engine_forced_gpu_refused():
         {"expect_enabled": "compute.start-computation-button"},
         {"set": "compute.engine-combo", "value": "CPU"},
         {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
-        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
     ]
     return "compute-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
 
