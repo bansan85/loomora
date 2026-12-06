@@ -73,15 +73,15 @@ Fit gpu_fit(const EngineQuery &query) {
 }
 
 EngineChoice cpu_choice(const std::string &reason) {
-    return EngineChoice{EngineUsed::kCpu, Refusal::kNone, reason};
+    return EngineChoice{kEngineUsedCpu, Refusal::kNone, reason};
 }
 
 EngineChoice gpu_choice() {
-    return EngineChoice{EngineUsed::kGpu, Refusal::kNone, kReasonGpuUsable};
+    return EngineChoice{kEngineUsedGpu, Refusal::kNone, kReasonGpuUsable};
 }
 
 EngineChoice refused_choice(const Fit &fit) {
-    return EngineChoice{EngineUsed::kCpu, fit.refusal, fit.reason};
+    return EngineChoice{kEngineUsedCpu, fit.refusal, fit.reason};
 }
 
 } // namespace
@@ -96,11 +96,11 @@ std::uint64_t gpu_bytes_of(const JobSize &size) {
 }
 
 EngineChoice choose_engine(const EngineQuery &query) {
-    if (query.requested == RequestedEngine::kCpu) {
+    if (query.requested == kEngineCpu) {
         return cpu_choice(kReasonCpuRequested);
     }
     const Fit fit = gpu_fit(query);
-    if (query.requested == RequestedEngine::kGpu) {
+    if (query.requested == kEngineGpu) {
         return fit.refusal == Refusal::kNone ? gpu_choice() : refused_choice(fit);
     }
     // Auto: the CPU takes every computation the GPU does not take, with the reason.
