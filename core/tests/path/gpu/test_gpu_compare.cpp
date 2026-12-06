@@ -648,6 +648,16 @@ const std::uint64_t kReferenceAvailable =
 const unsigned kReferenceLines =
     100; // the first lines of the reference computation, the same for both engines
 
+// The admissibility table of a job is built in blocks of this many nail pairs, one block per
+// advance call (core/src/path/job.cpp). The blocks of a project of `nails` nails, plus a margin.
+const std::uint64_t kPrepareChunkPairs = 4096;
+const std::uint64_t kPrepareMarginCalls = 4;
+
+std::uint64_t prepare_call_bound(std::uint64_t nails) {
+    const std::uint64_t pairs = nails * (nails - 1u) / 2u;
+    return (pairs + kPrepareChunkPairs - 1u) / kPrepareChunkPairs + kPrepareMarginCalls;
+}
+
 // Frees a job when it goes out of scope.
 struct JobGuard {
     loomora_path_job *job;
@@ -733,13 +743,21 @@ ReferenceRun run_reference(loomora_project *project, const fx::Ids &ids, const c
                                     &created) == 0);
     JobGuard guard(created);
     const Clock::time_point from = Clock::now();
-    REQUIRE(loomora_path_job_advance(created, 100000, keep_going, nullptr) == 0);
+    // The first calls build the admissibility table, one block each. The call that completes it
+    // draws the lines.
+    const std::uint64_t bound = prepare_call_bound(fx::kReferenceNailCount);
+    loomora_path_progress progress;
+    std::memset(&progress, 0, sizeof progress);
+    std::uint64_t calls = 0;
+    do {
+        REQUIRE(loomora_path_job_advance(created, 100000, keep_going, nullptr) == 0);
+        REQUIRE(loomora_path_job_progress(created, &progress) == 0);
+        ++calls;
+    } while (progress.phase == 0u && calls < bound);
+    REQUIRE(progress.phase != 0u); // the prepare phase ended within the bound
 
     ReferenceRun run;
     run.summary.ms = ms_between(from, Clock::now());
-    loomora_path_progress progress;
-    std::memset(&progress, 0, sizeof progress);
-    REQUIRE(loomora_path_job_progress(created, &progress) == 0);
     run.summary.lines = static_cast<std::size_t>(progress.lines);
     run.summary.stop = static_cast<path::StopReason>(progress.stop_reason);
     run.summary.length_um = progress.length_mm * 1000.0;
