@@ -1,8 +1,9 @@
-// GPU search batches (spec 009, research D6, FR-006, FR-017). The callback is called after each batch, and a non-zero
-// return stops the run after that batch. Stop keeps exactly the lines read back. A fast clock gives few batches. A
-// search freed while it runs, or a creation that throws, leaves no live GPU object. The tests run on the software
-// adapter (WARP) with a scripted clock, so the batch sizes are those of batch_policy.hpp and do not depend on the host.
-// They use GpuSearch and GpuRuntime through their public interfaces. Each test has its own runtime and search.
+// GPU search batches (spec 009, research D6, FR-006, FR-017). The callback is called after each
+// batch, and a non-zero return stops the run after that batch. Stop keeps exactly the lines read
+// back. A fast clock gives few batches. A search freed while it runs, or a creation that throws,
+// leaves no live GPU object. The tests run on the software adapter (WARP) with a scripted clock, so
+// the batch sizes are those of batch_policy.hpp and do not depend on the host. They use GpuSearch
+// and GpuRuntime through their public interfaces. Each test has its own runtime and search.
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -22,8 +23,9 @@ namespace {
 namespace gpu = loomora::path::gpu;
 namespace path = loomora::path;
 
-// Scene (micrometres): a square frame of kSide pixels, one pixel per string diameter, twelve nails on a ring around
-// the centre of the frame, every pixel masked. The target is kDiscLayers (Q8 units) inside a disc at the centre.
+// Scene (micrometres): a square frame of kSide pixels, one pixel per string diameter, twelve nails
+// on a ring around the centre of the frame, every pixel masked. The target is kDiscLayers (Q8
+// units) inside a disc at the centre.
 const std::int64_t kDiameter = 2000;
 const std::int64_t kSide = 24;
 const std::int64_t kFrame = kSide * kDiameter;
@@ -34,10 +36,10 @@ const std::int64_t kDiscRadius = 12000;
 const std::int64_t kDiscLayers = 8 * 256;
 const std::size_t kNails = 12;
 const double kTransparency = 0.1;
-const std::int64_t kLongBudget = 10000000;  // micrometres: no length limit in these tests
+const std::int64_t kLongBudget = 10000000; // micrometres: no length limit in these tests
 
-// Clock of the test: batch k takes durations[k] milliseconds, the last value repeats. The search reads the clock twice
-// per batch, at its start and at its end.
+// Clock of the test: batch k takes durations[k] milliseconds, the last value repeats. The search
+// reads the clock twice per batch, at its start and at its end.
 struct ScriptedClock {
     std::vector<std::uint64_t> durations;
     std::size_t reads;
@@ -70,17 +72,19 @@ gpu::ClockSeam seam_of(ScriptedClock &clock) {
     return seam;
 }
 
-// A runtime on the system libraries, with its kernels compiled (research D8). A missing kernel fails the test with the
-// reason of the report.
+// A runtime on the system libraries, with its kernels compiled (research D8). A missing kernel
+// fails the test with the reason of the report.
 std::unique_ptr<gpu::GpuRuntime> make_runtime(const gpu::ClockSeam &clock) {
-    std::unique_ptr<gpu::GpuRuntime> runtime(new gpu::GpuRuntime(gpu::system_loader_table(), clock));
+    std::unique_ptr<gpu::GpuRuntime> runtime(
+        new gpu::GpuRuntime(gpu::system_loader_table(), clock));
     const gpu::CapabilityReport report = runtime->capability();
     INFO("capability reason: " << report.reason);
     REQUIRE(!runtime->kernels().empty());
     return runtime;
 }
 
-// The admissibility table of the scene, built to the end. The search keeps a pointer to it, so the scene owns it.
+// The admissibility table of the scene, built to the end. The search keeps a pointer to it, so the
+// scene owns it.
 struct Scene {
     std::vector<path::NailGeometry> nails;
     std::unique_ptr<path::AdmissibilityTable> table;
@@ -100,8 +104,10 @@ Scene make_scene() {
     const double pi = 3.14159265358979323846;
     for (std::size_t k = 0; k < kNails; ++k) {
         const double angle = 2.0 * pi * static_cast<double>(k) / static_cast<double>(kNails);
-        const std::int64_t x = centre + static_cast<std::int64_t>(std::floor(kNailRing * std::cos(angle) + 0.5));
-        const std::int64_t y = centre + static_cast<std::int64_t>(std::floor(kNailRing * std::sin(angle) + 0.5));
+        const std::int64_t x =
+            centre + static_cast<std::int64_t>(std::floor(kNailRing * std::cos(angle) + 0.5));
+        const std::int64_t y =
+            centre + static_cast<std::int64_t>(std::floor(kNailRing * std::sin(angle) + 0.5));
         scene.nails.push_back(nail_at(x, y));
     }
     path::RegionGeometry region;
@@ -114,7 +120,8 @@ Scene make_scene() {
     return scene;
 }
 
-// The greedy input of the scene: target layers (Q8 units) inside the disc, no error threshold, the start at nail 0.
+// The greedy input of the scene: target layers (Q8 units) inside the disc, no error threshold, the
+// start at nail 0.
 path::GreedyInput make_input(const Scene &scene, std::int64_t layers) {
     path::GreedyInput input = path::GreedyInput();
     input.canvas = path::GreedyCanvas();
@@ -207,7 +214,8 @@ TEST_CASE("GPU batch: Stop leaves exactly the lines read back", "[path][gpu-batc
     CHECK(cancelled.lines() == 16);
 }
 
-TEST_CASE("GPU batch: batches are at most a tenth of the lines on a fast clock", "[path][gpu-batch]") {
+TEST_CASE("GPU batch: batches are at most a tenth of the lines on a fast clock",
+          "[path][gpu-batch]") {
     ScriptedClock clock = clock_of(0);
     std::unique_ptr<gpu::GpuRuntime> runtime = make_runtime(seam_of(clock));
     const Scene scene = make_scene();
@@ -218,12 +226,14 @@ TEST_CASE("GPU batch: batches are at most a tenth of the lines on a fast clock",
     CHECK(search.batches() * 10 <= search.lines());
 }
 
-TEST_CASE("GPU batch: a search freed while running leaves no live GPU object", "[path][gpu-batch]") {
+TEST_CASE("GPU batch: a search freed while running leaves no live GPU object",
+          "[path][gpu-batch]") {
     ScriptedClock clock = clock_of(0);
     std::unique_ptr<gpu::GpuRuntime> runtime = make_runtime(seam_of(clock));
     const Scene scene = make_scene();
     const path::GreedyInput input = make_input(scene, kDiscLayers);
-    std::unique_ptr<gpu::GpuSearch> search(new gpu::GpuSearch(input, gpu::AdapterKind::kSoftware, *runtime));
+    std::unique_ptr<gpu::GpuSearch> search(
+        new gpu::GpuSearch(input, gpu::AdapterKind::kSoftware, *runtime));
     REQUIRE(search->run(5, nullptr, nullptr) == path::kStopLineLimit);
     REQUIRE(runtime->live_gpu_objects() > 0);
     search.reset();
@@ -231,8 +241,8 @@ TEST_CASE("GPU batch: a search freed while running leaves no live GPU object", "
 }
 
 TEST_CASE("GPU batch: a creation that throws leaves no live GPU object", "[path][gpu-batch]") {
-    // Without the loader entry points no driver is found, so the capability report is unusable and the search cannot
-    // be created (research D8). The creation throws before any GPU object exists.
+    // Without the loader entry points no driver is found, so the capability report is unusable and
+    // the search cannot be created (research D8). The creation throws before any GPU object exists.
     ScriptedClock clock = clock_of(0);
     const gpu::GpuLoaderTable missing = {nullptr, nullptr, nullptr, nullptr, nullptr};
     std::unique_ptr<gpu::GpuRuntime> runtime(new gpu::GpuRuntime(missing, seam_of(clock)));

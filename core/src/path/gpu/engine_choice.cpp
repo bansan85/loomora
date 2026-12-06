@@ -1,4 +1,5 @@
-// Engine choice (engine_choice.hpp): the resolution table of data-model.md, with the fit checks of research D10.
+// Engine choice (engine_choice.hpp): the resolution table of data-model.md, with the fit checks of
+// research D10.
 #include "path/gpu/engine_choice.hpp"
 
 #include <cmath>
@@ -38,20 +39,22 @@ std::uint64_t integer_sqrt(std::uint64_t value) {
     return root;
 }
 
-// True when width x height pixels are at most max_pixels. Computed as a division, so it cannot overflow.
+// True when width x height pixels are at most max_pixels. Computed as a division, so it cannot
+// overflow.
 bool pixels_fit(std::uint64_t width, std::uint64_t height, std::uint64_t max_pixels) {
     return height == 0 || width <= max_pixels / height;
 }
 
-// "Not enough video memory: needs N MB, M MB free." with N rounded up to whole megabytes (research D8).
+// "Not enough video memory: needs N MB, M MB free." with N rounded up to whole megabytes (research
+// D8).
 std::string memory_reason(std::uint64_t needed_bytes, std::uint64_t budget_mb) {
     const std::uint64_t needed_mb = (needed_bytes + kMiB - 1) / kMiB;
-    return "Not enough video memory: needs " + std::to_string(needed_mb) + " MB, " + std::to_string(budget_mb) +
-           " MB free.";
+    return "Not enough video memory: needs " + std::to_string(needed_mb) + " MB, " +
+           std::to_string(budget_mb) + " MB free.";
 }
 
-// Fit checks of the GPU, in the order of research D10: the usable report, the single-buffer limits, then the memory
-// budget. A failed check gives the refusal kind and its reason of research D8.
+// Fit checks of the GPU, in the order of research D10: the usable report, the single-buffer limits,
+// then the memory budget. A failed check gives the refusal kind and its reason of research D8.
 Fit gpu_fit(const EngineQuery &query) {
     const CapabilityReport &report = query.report;
     if (!report.usable) {
@@ -59,9 +62,11 @@ Fit gpu_fit(const EngineQuery &query) {
     }
     const std::uint64_t max_buffer_bytes = report.max_buffer_mb * kMiB;
     const std::uint64_t max_pixels = max_buffer_bytes / kCanvasBytesPerPixel;
-    // The admissibility buffer of N nails holds N * N / 2 bytes, so N is limited by N * N <= 2 * max_buffer_bytes.
+    // The admissibility buffer of N nails holds N * N / 2 bytes, so N is limited by N * N <= 2 *
+    // max_buffer_bytes.
     const std::uint64_t max_nails = integer_sqrt(2 * max_buffer_bytes);
-    if (!pixels_fit(query.size.width, query.size.height, max_pixels) || query.size.nails > max_nails) {
+    if (!pixels_fit(query.size.width, query.size.height, max_pixels) ||
+        query.size.nails > max_nails) {
         return Fit{Refusal::kNoMemory, kReasonTooLarge};
     }
     const std::uint64_t needed_bytes = gpu_bytes_of(query.size);
@@ -76,9 +81,7 @@ EngineChoice cpu_choice(const std::string &reason) {
     return EngineChoice{kEngineUsedCpu, Refusal::kNone, reason};
 }
 
-EngineChoice gpu_choice() {
-    return EngineChoice{kEngineUsedGpu, Refusal::kNone, kReasonGpuUsable};
-}
+EngineChoice gpu_choice() { return EngineChoice{kEngineUsedGpu, Refusal::kNone, kReasonGpuUsable}; }
 
 EngineChoice refused_choice(const Fit &fit) {
     return EngineChoice{kEngineUsedCpu, fit.refusal, fit.reason};

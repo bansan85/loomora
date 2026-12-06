@@ -1,7 +1,8 @@
-// GPU capability report (spec 009, data-model.md "GPU capability report", research D8 and D10, contracts/c-api-path-gpu.md):
-// what the GPU engine found on this machine, the reason when the GPU cannot run, and the JSON of the report. Header
-// only: it holds no Direct3D type and no state, so the pure engine choice compiles on every target. The runtime fills
-// the report. This header offers the reason texts of research D8, the single-buffer limit and the JSON writer.
+// GPU capability report (spec 009, data-model.md "GPU capability report", research D8 and D10,
+// contracts/c-api-path-gpu.md): what the GPU engine found on this machine, the reason when the GPU
+// cannot run, and the JSON of the report. Header only: it holds no Direct3D type and no state, so
+// the pure engine choice compiles on every target. The runtime fills the report. This header offers
+// the reason texts of research D8, the single-buffer limit and the JSON writer.
 #ifndef LOOMORA_PATH_GPU_GPU_CAPABILITY_HPP
 #define LOOMORA_PATH_GPU_GPU_CAPABILITY_HPP
 
@@ -14,17 +15,18 @@ namespace loomora {
 namespace path {
 namespace gpu {
 
-// Failed step of the capability check. Each value has one reason of research D8, one line for the person.
+// Failed step of the capability check. Each value has one reason of research D8, one line for the
+// person.
 enum class UnusableCause {
-    kNoEngineInBuild,     // this build has no GPU engine
-    kNoDriver,            // d3d12.dll or dxgi.dll is missing, or no hardware adapter exists
-    kNoDirect3d12,        // no device at feature level 11_0 or above
-    kNoShaderCompiler,    // d3dcompiler_47.dll is missing
-    kKernelCompileFailed  // a kernel of this build does not compile
+    kNoEngineInBuild,    // this build has no GPU engine
+    kNoDriver,           // d3d12.dll or dxgi.dll is missing, or no hardware adapter exists
+    kNoDirect3d12,       // no device at feature level 11_0 or above
+    kNoShaderCompiler,   // d3dcompiler_47.dll is missing
+    kKernelCompileFailed // a kernel of this build does not compile
 };
 
-// Reason text of a cause. Pre: cause is one of the values above. Returns a string with static storage duration.
-// Never fails.
+// Reason text of a cause. Pre: cause is one of the values above. Returns a string with static
+// storage duration. Never fails.
 inline const char *unusable_reason(UnusableCause cause) {
     static const char *const kReasons[] = {
         "This build has no GPU engine.",
@@ -36,27 +38,28 @@ inline const char *unusable_reason(UnusableCause cause) {
     return kReasons[static_cast<std::size_t>(cause)];
 }
 
-// Failure of the GPU engine. what() is one line for the person (a reason of research D8), or a technical line that
-// carries the HRESULT in hexadecimal (LOOMORA_ERR_INTERNAL of the C API).
+// Failure of the GPU engine. what() is one line for the person (a reason of research D8), or a
+// technical line that carries the HRESULT in hexadecimal (LOOMORA_ERR_INTERNAL of the C API).
 class GpuError : public std::runtime_error {
-public:
+  public:
     using std::runtime_error::runtime_error;
 };
 
-// GPU capability report (data-model.md). usable is false exactly when reason is not empty. Every number is zero when
-// no adapter is found.
+// GPU capability report (data-model.md). usable is false exactly when reason is not empty. Every
+// number is zero when no adapter is found.
 struct CapabilityReport {
     bool usable = false;
-    std::string adapter;        // adapter name, UTF-8, empty when there is no adapter
-    bool software = false;      // true only for the WARP adapter
-    std::string feature_level;  // "11_0", "11_1", ... or empty
+    std::string adapter;       // adapter name, UTF-8, empty when there is no adapter
+    bool software = false;     // true only for the WARP adapter
+    std::string feature_level; // "11_0", "11_1", ... or empty
     std::uint64_t dedicated_mb = 0;
     std::uint64_t budget_mb = 0;     // memory the engine may use now (research D10)
     std::uint64_t max_buffer_mb = 0; // largest single buffer, see max_buffer_mb_for
-    std::string reason;         // one line of research D8, empty when usable
+    std::string reason;              // one line of research D8, empty when usable
 };
 
-// Largest single buffer of the GPU engine in MB: min(max(128, dedicated_mb / 4), 2048) (research D10). Never fails.
+// Largest single buffer of the GPU engine in MB: min(max(128, dedicated_mb / 4), 2048) (research
+// D10). Never fails.
 inline std::uint64_t max_buffer_mb_for(std::uint64_t dedicated_mb) {
     const std::uint64_t quarter = dedicated_mb / 4;
     const std::uint64_t at_least_128 = quarter > 128 ? quarter : 128;
@@ -72,8 +75,8 @@ inline CapabilityReport unusable_report(UnusableCause cause) {
 
 namespace detail {
 
-// Appends text to out as a JSON string with its quotes. Quotes, backslashes and control bytes are escaped. Other bytes,
-// the UTF-8 sequences included, are copied unchanged.
+// Appends text to out as a JSON string with its quotes. Quotes, backslashes and control bytes are
+// escaped. Other bytes, the UTF-8 sequences included, are copied unchanged.
 inline void append_json_string(std::string *out, const std::string &text) {
     static const char kHex[] = "0123456789abcdef";
     out->push_back('"');
@@ -95,7 +98,8 @@ inline void append_json_string(std::string *out, const std::string &text) {
 
 } // namespace detail
 
-// JSON object of the report, with the members in the order of contracts/c-api-path-gpu.md and no spaces. Never fails.
+// JSON object of the report, with the members in the order of contracts/c-api-path-gpu.md and no
+// spaces. Never fails.
 inline std::string capability_report_json(const CapabilityReport &report) {
     std::string json = "{\"usable\":";
     json += report.usable ? "true" : "false";

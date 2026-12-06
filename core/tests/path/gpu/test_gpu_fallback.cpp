@@ -1,7 +1,8 @@
-// Capability check of the GPU runtime against a fake loader and a fake clock (spec 009, research D1, D8, D9, D10 and
-// D12 layer 9). The fake loader stands for the system libraries. It records every library load and every COM object it
-// hands out, and each test sets the scenario that it needs. It loads no system library, and the fake clock returns the
-// time the test sets. The tests run on every host.
+// Capability check of the GPU runtime against a fake loader and a fake clock (spec 009, research
+// D1, D8, D9, D10 and D12 layer 9). The fake loader stands for the system libraries. It records
+// every library load and every COM object it hands out, and each test sets the scenario that it
+// needs. It loads no system library, and the fake clock returns the time the test sets. The tests
+// run on every host.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -18,8 +19,8 @@ namespace gpu = loomora::path::gpu;
 
 namespace {
 
-// Values of the Windows headers, written out: LOAD_LIBRARY_SEARCH_SYSTEM32 (libloaderapi.h), the feature levels
-// (d3dcommon.h), D3DCOMPILE_IEEE_STRICTNESS (d3dcompiler.h) and E_FAIL (winerror.h).
+// Values of the Windows headers, written out: LOAD_LIBRARY_SEARCH_SYSTEM32 (libloaderapi.h), the
+// feature levels (d3dcommon.h), D3DCOMPILE_IEEE_STRICTNESS (d3dcompiler.h) and E_FAIL (winerror.h).
 const std::uint32_t kLoadLibrarySearchSystem32 = 0x00000800;
 const std::uint32_t kFeatureLevel10 = 0xa000;
 const std::uint32_t kFeatureLevel11_0 = 0xb000;
@@ -30,7 +31,8 @@ const std::uint64_t kMiB = 1024 * 1024;
 
 // The reasons of research D8, as the report must carry them.
 const char kNoDriverReason[] = "No graphics driver found.";
-const char kNoDirect3d12Reason[] = "The graphics card does not support Direct3D 12 (feature level 11_0 needed).";
+const char kNoDirect3d12Reason[] =
+    "The graphics card does not support Direct3D 12 (feature level 11_0 needed).";
 const char kNoShaderCompilerReason[] = "The shader compiler is missing.";
 const char kKernelsReason[] = "The graphics kernels did not compile.";
 
@@ -58,9 +60,11 @@ struct CompileCall {
 // What a COM object of the fake stands for.
 enum class FakeKind { kFactory, kAdapter, kDevice };
 
-// Scenario, record and object table of one fake system. It is the context of every fake entry point and of the clock.
+// Scenario, record and object table of one fake system. It is the context of every fake entry point
+// and of the clock.
 struct FakeSystem {
-    // A COM object handed out by the fake. adapter is the index of the adapter, for an adapter object.
+    // A COM object handed out by the fake. adapter is the index of the adapter, for an adapter
+    // object.
     struct Object {
         FakeKind kind;
         std::size_t adapter;
@@ -85,7 +89,7 @@ struct FakeSystem {
     std::vector<std::string> device_adapters;
     std::vector<CompileCall> compiles;
     std::size_t bad_releases = 0;
-    std::map<std::uintptr_t, Object> live;  // objects not released yet, by handle
+    std::map<std::uintptr_t, Object> live; // objects not released yet, by handle
     std::uintptr_t next_handle = 1;
 
     void *make(FakeKind kind, std::size_t adapter) {
@@ -102,9 +106,7 @@ struct FakeSystem {
     }
 };
 
-FakeSystem &system_of(void *context) {
-    return *static_cast<FakeSystem *>(context);
-}
+FakeSystem &system_of(void *context) { return *static_cast<FakeSystem *>(context); }
 
 std::string narrow(const wchar_t *text) {
     std::string out;
@@ -118,7 +120,8 @@ void *fake_load_library(void *context, const wchar_t *name, std::uint32_t flags)
     FakeSystem &fake = system_of(context);
     const std::string file = narrow(name);
     fake.loads.push_back(LoadCall{file, flags});
-    const bool present = (file == "d3d12.dll" && fake.has_d3d12) || (file == "dxgi.dll" && fake.has_dxgi) ||
+    const bool present = (file == "d3d12.dll" && fake.has_d3d12) ||
+                         (file == "dxgi.dll" && fake.has_dxgi) ||
                          (file == "d3dcompiler_47.dll" && fake.has_d3dcompiler);
     if (!present) {
         return nullptr;
@@ -135,7 +138,8 @@ std::int32_t fake_create_dxgi_factory(void *context, void **factory) {
     return 0;
 }
 
-bool fake_enumerate_adapter(void *context, void *factory, std::uint32_t index, gpu::AdapterInfo *info) {
+bool fake_enumerate_adapter(void *context, void *factory, std::uint32_t index,
+                            gpu::AdapterInfo *info) {
     FakeSystem &fake = system_of(context);
     const FakeSystem::Object *object = fake.find(factory);
     if (object == nullptr || object->kind != FakeKind::kFactory || index >= fake.adapters.size()) {
@@ -149,7 +153,8 @@ bool fake_enumerate_adapter(void *context, void *factory, std::uint32_t index, g
     return true;
 }
 
-std::int32_t fake_create_device(void *context, void *adapter, std::uint32_t minimum_level, void **device) {
+std::int32_t fake_create_device(void *context, void *adapter, std::uint32_t minimum_level,
+                                void **device) {
     FakeSystem &fake = system_of(context);
     const FakeSystem::Object *object = fake.find(adapter);
     if (object == nullptr || object->kind != FakeKind::kAdapter) {
@@ -179,10 +184,11 @@ gpu::BudgetStatus fake_query_budget(void *context, void *, std::uint64_t *budget
     return fake.budget_status;
 }
 
-bool fake_d3d_compile(void *context, const gpu::ShaderSource &source, std::vector<unsigned char> *bytecode,
-                      std::string *messages) {
+bool fake_d3d_compile(void *context, const gpu::ShaderSource &source,
+                      std::vector<unsigned char> *bytecode, std::string *messages) {
     FakeSystem &fake = system_of(context);
-    fake.compiles.push_back(CompileCall{source.name, source.target, source.flags, source.text_size});
+    fake.compiles.push_back(
+        CompileCall{source.name, source.target, source.flags, source.text_size});
     if (fake.failing_kernel == source.name) {
         *messages = "error X3000: fake compile error";
         return false;
@@ -191,8 +197,8 @@ bool fake_d3d_compile(void *context, const gpu::ShaderSource &source, std::vecto
     return true;
 }
 
-std::int32_t fake_serialize_root_signature(void *, const void *, std::vector<unsigned char> *serialized,
-                                           std::string *) {
+std::int32_t fake_serialize_root_signature(void *, const void *,
+                                           std::vector<unsigned char> *serialized, std::string *) {
     *serialized = std::vector<unsigned char>{'R', 'S', '0', '1'};
     return 0;
 }
@@ -204,9 +210,7 @@ void fake_release(void *context, void *object) {
     }
 }
 
-std::uint64_t fake_now_ms(void *context) {
-    return system_of(context).now_ms;
-}
+std::uint64_t fake_now_ms(void *context) { return system_of(context).now_ms; }
 
 // The loader table of the fake system, with every entry point present.
 gpu::GpuLoaderTable fake_loader(FakeSystem &fake) {
@@ -231,7 +235,8 @@ gpu::ClockSeam fake_clock(FakeSystem &fake) {
     return clock;
 }
 
-// A system where every step passes: one hardware adapter with 512 MB of dedicated memory and a budget of 400 MB.
+// A system where every step passes: one hardware adapter with 512 MB of dedicated memory and a
+// budget of 400 MB.
 FakeSystem healthy_system() {
     FakeSystem fake;
     fake.adapters.push_back(FakeAdapter{"Fake Hardware GPU", false, 512 * kMiB});
@@ -249,7 +254,8 @@ std::size_t count_loads(const FakeSystem &fake, const std::string &name) {
     return count;
 }
 
-// Every library load of a check names a bare file name, with no folder, and asks for the system folder only (D1).
+// Every library load of a check names a bare file name, with no folder, and asks for the system
+// folder only (D1).
 void require_system_folder_loads(const FakeSystem &fake) {
     for (const LoadCall &load : fake.loads) {
         REQUIRE(load.name.find_first_of("\\/:") == std::string::npos);
@@ -307,7 +313,8 @@ TEST_CASE("the success case reports the adapter, the feature level and the memor
     REQUIRE(report.budget_mb == 400);
     REQUIRE(report.max_buffer_mb == 128);
     REQUIRE(gpu::capability_report_json(report) ==
-            "{\"usable\":true,\"adapter\":\"Fake Hardware GPU\",\"software\":false,\"feature_level\":\"11_1\","
+            "{\"usable\":true,\"adapter\":\"Fake Hardware "
+            "GPU\",\"software\":false,\"feature_level\":\"11_1\","
             "\"dedicated_mb\":512,\"budget_mb\":400,\"max_buffer_mb\":128,\"reason\":\"\"}");
     REQUIRE(fake.device_min_levels == std::vector<std::uint32_t>{kFeatureLevel11_0});
 }
@@ -336,7 +343,8 @@ TEST_CASE("no hardware adapter gives the driver reason, and WARP is never chosen
 
 TEST_CASE("the hardware adapter is chosen before the software adapter", "[path][gpu]") {
     FakeSystem fake = healthy_system();
-    fake.adapters.insert(fake.adapters.begin(), FakeAdapter{"Microsoft Basic Render Driver", true, 0});
+    fake.adapters.insert(fake.adapters.begin(),
+                         FakeAdapter{"Microsoft Basic Render Driver", true, 0});
     gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
     const gpu::CapabilityReport report = runtime.capability();
     REQUIRE(report.usable);
@@ -376,7 +384,8 @@ TEST_CASE("a missing d3dcompiler_47.dll gives the shader compiler reason", "[pat
     REQUIRE(fake.compiles.empty());
 }
 
-TEST_CASE("a kernel that does not compile gives the kernel reason and its messages", "[path][gpu]") {
+TEST_CASE("a kernel that does not compile gives the kernel reason and its messages",
+          "[path][gpu]") {
     FakeSystem fake = healthy_system();
     fake.failing_kernel = "gains";
     gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
@@ -508,12 +517,8 @@ TEST_CASE("the check releases every COM object except the factory it keeps", "[p
 
 TEST_CASE("a failed check releases the adapter and the device it created", "[path][gpu]") {
     FakeSystem fake = healthy_system();
-    SECTION("the device fails") {
-        fake.device_fails = true;
-    }
-    SECTION("the kernel does not compile") {
-        fake.failing_kernel = "apply";
-    }
+    SECTION("the device fails") { fake.device_fails = true; }
+    SECTION("the kernel does not compile") { fake.failing_kernel = "apply"; }
     gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
     REQUIRE_FALSE(runtime.capability().usable);
     REQUIRE(runtime.live_gpu_objects() == 0);
@@ -531,7 +536,8 @@ TEST_CASE("the runtime reads time through the injected clock", "[path][gpu]") {
     REQUIRE(clock.now_ms(clock.context) == 1500);
 }
 
-TEST_CASE("the kernels compile without a hardware adapter, for the software engine", "[path][gpu]") {
+TEST_CASE("the kernels compile without a hardware adapter, for the software engine",
+          "[path][gpu]") {
     FakeSystem fake = healthy_system();
     fake.adapters.clear();
     fake.adapters.push_back(FakeAdapter{"Microsoft Basic Render Driver", true, 0});
@@ -571,9 +577,11 @@ TEST_CASE("the software report is usable on WARP without a hardware GPU", "[path
     REQUIRE(fake.device_min_levels == std::vector<std::uint32_t>{kFeatureLevel11_0});
 }
 
-TEST_CASE("the software report takes WARP even when a hardware adapter comes first", "[path][gpu]") {
+TEST_CASE("the software report takes WARP even when a hardware adapter comes first",
+          "[path][gpu]") {
     FakeSystem fake = healthy_system();
-    fake.adapters.insert(fake.adapters.begin(), FakeAdapter{"Microsoft Basic Render Driver", true, 0});
+    fake.adapters.insert(fake.adapters.begin(),
+                         FakeAdapter{"Microsoft Basic Render Driver", true, 0});
     gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
     const gpu::CapabilityReport report = runtime.capability(gpu::AdapterKind::kSoftware);
     REQUIRE(report.usable);
@@ -593,12 +601,14 @@ TEST_CASE("the software report is unusable when no WARP adapter exists", "[path]
 
 TEST_CASE("the report of each adapter kind is cached on its own", "[path][gpu]") {
     FakeSystem fake = healthy_system();
-    fake.adapters.insert(fake.adapters.begin(), FakeAdapter{"Microsoft Basic Render Driver", true, 0});
+    fake.adapters.insert(fake.adapters.begin(),
+                         FakeAdapter{"Microsoft Basic Render Driver", true, 0});
     gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
 
     REQUIRE(runtime.capability().adapter == "Fake Hardware GPU");
     REQUIRE(fake.loads.size() == 3);
-    REQUIRE(runtime.capability(gpu::AdapterKind::kSoftware).adapter == "Microsoft Basic Render Driver");
+    REQUIRE(runtime.capability(gpu::AdapterKind::kSoftware).adapter ==
+            "Microsoft Basic Render Driver");
     REQUIRE(fake.loads.size() == 6);
 
     REQUIRE(runtime.capability().software == false);

@@ -1,9 +1,10 @@
-// The line search through its interface (spec 009, research D4): a GreedySearch used through a LineSearch pointer
-// draws the same lines as run_greedy on the reference vectors of core/tests/vectors-006.json (spec 006, ADR 0039).
-// The input of each case is built as in test_greedy_vectors.cpp, which keeps its own copy of the builder. The test
-// uses the public interface (run_greedy, GreedySearch, LineSearch) and checks the CPU helpers of greedy_internal.hpp
-// that the GPU tests compare with: the start error, the mask count and the layer table. CMake defines
-// LOOMORA_PATH_VECTORS_JSON.
+// The line search through its interface (spec 009, research D4): a GreedySearch used through a
+// LineSearch pointer draws the same lines as run_greedy on the reference vectors of
+// core/tests/vectors-006.json (spec 006, ADR 0039). The input of each case is built as in
+// test_greedy_vectors.cpp, which keeps its own copy of the builder. The test uses the public
+// interface (run_greedy, GreedySearch, LineSearch) and checks the CPU helpers of
+// greedy_internal.hpp that the GPU tests compare with: the start error, the mask count and the
+// layer table. CMake defines LOOMORA_PATH_VECTORS_JSON.
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -136,8 +137,8 @@ void check_same_records(const path::LineSearch &search, const path::GreedyResult
     CHECK(search.error_percent() == expected.error_percent);
 }
 
-// Builds the greedy input of one vectors case (the same canvas, table and nails as test_greedy_vectors.cpp) and
-// checks the search through its interface against run_greedy.
+// Builds the greedy input of one vectors case (the same canvas, table and nails as
+// test_greedy_vectors.cpp) and checks the search through its interface against run_greedy.
 void check_case(const Value &value) {
     const Fields c(value, kEntry, "case");
     INFO("case " << c.string("id", 64));
@@ -146,8 +147,8 @@ void check_case(const Value &value) {
                  target = in.object("target");
     const Fields exp = c.object("expected"), canvas = exp.object("canvas");
 
-    // Frame in micrometres. The canvas starts at the minimum corner of the bounding box, and its pixel is the string
-    // diameter.
+    // Frame in micrometres. The canvas starts at the minimum corner of the bounding box, and its
+    // pixel is the string diameter.
     const path::Polygon outline = polygon_of(frame.array("outline_mm"));
     path::Region exclusions;
     for (std::size_t i = 0; i < size_of(frame.array("exclusions_mm")); ++i)
@@ -174,7 +175,8 @@ void check_case(const Value &value) {
         nails.push_back(g);
     }
 
-    // The admissibility table and the mask. The table outlives the search, which keeps a pointer to it.
+    // The admissibility table and the mask. The table outlives the search, which keeps a pointer to
+    // it.
     const path::AdmissibilityInput table_in = {
         {outline, exclusions}, nails, e, um(layout.number("min_distance_mm"))};
     path::AdmissibilityTable table(table_in);
@@ -209,7 +211,8 @@ void check_case(const Value &value) {
         }
     }
 
-    // The request: start nail (layout index), string budget (micrometres), threshold and line limit.
+    // The request: start nail (layout index), string budget (micrometres), threshold and line
+    // limit.
     std::int64_t cap = round_half(req.number("max_length_m") * 1e6);
     if (!json::is_null(spool.get("available_length_mm")))
         cap = std::min(cap, um(spool.number("available_length_mm")));
@@ -226,8 +229,8 @@ void check_case(const Value &value) {
                                      cap,
                                      req.number("error_threshold_pct")};
 
-    // The CPU helpers that the GPU tests compare with (greedy_internal.hpp): the error with no layer placed, the
-    // count of masked pixels and the layer table.
+    // The CPU helpers that the GPU tests compare with (greedy_internal.hpp): the error with no
+    // layer placed, the count of masked pixels and the layer table.
     const path::detail::ErrorSum start_error = path::detail::initial_error_sum(input.canvas, alpha);
     CHECK(start_error.count == static_cast<std::uint64_t>(whole_of(canvas, "mask_pixels")));
     CHECK(path::detail::percent_q32(start_error.sum, start_error.count) ==
@@ -246,7 +249,8 @@ void check_case(const Value &value) {
     CHECK(stop == expected.stop);
     check_same_records(*search, expected);
 
-    // The same search through the interface in two calls: run(n) then run(max) draws the lines of one call.
+    // The same search through the interface in two calls: run(n) then run(max) draws the lines of
+    // one call.
     path::GreedySearch split(input);
     path::LineSearch &resumed = split;
     resumed.run(max_lines / 2, nullptr, nullptr);
@@ -257,7 +261,8 @@ void check_case(const Value &value) {
 
 } // namespace
 
-TEST_CASE("line search: GreedySearch through LineSearch matches run_greedy (spec 009, research D4)", "[path]") {
+TEST_CASE("line search: GreedySearch through LineSearch matches run_greedy (spec 009, research D4)",
+          "[path]") {
     const std::string text = read_text(LOOMORA_PATH_VECTORS_JSON);
     json::Document doc;
     json::parse_document(text.data(), text.size(), doc, kEntry);

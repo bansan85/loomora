@@ -1,10 +1,11 @@
-// Hardware check of the GPU engine (spec 009, SC-001, SC-004, SC-007, research D12 layer 11): the reference project
-// (circular frame, 250 nails, standard resolution, up to 3,000 lines) on the CPU and on the hardware adapter, through
-// the public C API only. The speed ratio (SC-001) is printed against its target and does not fail the test, because
-// the owner reads it before any tolerance is set. The waits of the CPU (SC-007) and the Stop latency (SC-004) are
-// checked, with the real clock. Without a usable hardware adapter the test prints "not run" with the reason and checks
-// nothing. Catch2 2.13 has no skip, so such a case has no assertion: it reports as passed unless the run uses -w
-// NoAssertions.
+// Hardware check of the GPU engine (spec 009, SC-001, SC-004, SC-007, research D12 layer 11): the
+// reference project (circular frame, 250 nails, standard resolution, up to 3,000 lines) on the CPU
+// and on the hardware adapter, through the public C API only. The speed ratio (SC-001) is printed
+// against its target and does not fail the test, because the owner reads it before any tolerance is
+// set. The waits of the CPU (SC-007) and the Stop latency (SC-004) are checked, with the real
+// clock. Without a usable hardware adapter the test prints "not run" with the reason and checks
+// nothing. Catch2 2.13 has no skip, so such a case has no assertion: it reports as passed unless
+// the run uses -w NoAssertions.
 #include <catch2/catch.hpp>
 
 #include <rapidjson/document.h>
@@ -29,12 +30,13 @@ namespace fx = path_reference;
 typedef std::chrono::steady_clock Clock;
 
 const uint32_t kTargetSide = 512;
-const uint64_t kAvailableBytes = 1024ull * 1024ull * 1024ull; // the standard level fits (spec 006 D9)
-const unsigned kLineLimit = 3000;                            // the reference computation (spec 009, SC-001)
-const uint64_t kStopAfterLines = 500;                        // the Stop of the latency test (SC-004)
-const double kStopLimitMs = 1000.0;                          // Stop takes effect within one second (SC-004)
-const double kSpeedTarget = 5.0;                             // first target of SC-001, printed only
-const uint32_t kStopReasonUser = 5;                          // stop_reason of a Stop (loomora_path.h)
+const uint64_t kAvailableBytes =
+    1024ull * 1024ull * 1024ull;      // the standard level fits (spec 006 D9)
+const unsigned kLineLimit = 3000;     // the reference computation (spec 009, SC-001)
+const uint64_t kStopAfterLines = 500; // the Stop of the latency test (SC-004)
+const double kStopLimitMs = 1000.0;   // Stop takes effect within one second (SC-004)
+const double kSpeedTarget = 5.0;      // first target of SC-001, printed only
+const uint32_t kStopReasonUser = 5;   // stop_reason of a Stop (loomora_path.h)
 
 // The gradient of the reference target as RGBA8, top row first (fixture, make_gradient_png).
 std::vector<std::uint8_t> gradient_rgba(std::uint32_t w, std::uint32_t h) {
@@ -50,15 +52,17 @@ std::vector<std::uint8_t> gradient_rgba(std::uint32_t w, std::uint32_t h) {
     return px;
 }
 
-// The compute_path request on the reference project. The GPU requests name the hardware adapter (the default).
+// The compute_path request on the reference project. The GPU requests name the hardware adapter
+// (the default).
 std::string request_json(const fx::Ids &ids, unsigned line_count, const char *engine) {
     const std::string adapter = std::string(engine) == "gpu" ? ",\"gpu_adapter\":\"hardware\"" : "";
     return "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +
            ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(ids.spool) +
-           "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" + fx::uint_text(line_count) +
+           "],\"mode\":\"photo\",\"algorithm\":\"greedy\",\"line_count\":" +
+           fx::uint_text(line_count) +
            ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2,"
-           "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"" + engine + "\"" + adapter +
-           ",\"strategy\":\"sequential\",\"start_nail\":null}";
+           "\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"" +
+           engine + "\"" + adapter + ",\"strategy\":\"sequential\",\"start_nail\":null}";
 }
 
 // The progress callback of a run that never stops.
@@ -93,12 +97,12 @@ double ms_between(Clock::time_point from, Clock::time_point to) {
 
 // Frees a project when the test ends, also when a check ends it early.
 class ProjectHandle {
-public:
+  public:
     explicit ProjectHandle(loomora_project *project) : project_(project) {}
     ~ProjectHandle() { loomora_project_close(project_); }
     loomora_project *get() const { return project_; }
 
-private:
+  private:
     ProjectHandle(const ProjectHandle &);
     ProjectHandle &operator=(const ProjectHandle &);
     loomora_project *project_;
@@ -106,17 +110,18 @@ private:
 
 // Frees a job when the test ends, also when a check ends it early.
 class JobHandle {
-public:
+  public:
     explicit JobHandle(loomora_path_job *job) : job_(job) {}
     ~JobHandle() { loomora_path_job_free(job_); }
 
-private:
+  private:
     JobHandle(const JobHandle &);
     JobHandle &operator=(const JobHandle &);
     loomora_path_job *job_;
 };
 
-// What a run to its line limit gave: the time of the advance calls, the progress and the engine of the job.
+// What a run to its line limit gave: the time of the advance calls, the progress and the engine of
+// the job.
 struct Outcome {
     double ms;
     uint64_t lines;
@@ -128,13 +133,15 @@ struct Outcome {
 
 // Prints one line per engine: time, lines and final error, with the stop reason.
 void print_outcome(const char *engine, const Outcome &out) {
-    std::printf("engine=%s used=%s time_ms=%.1f lines=%llu error=%.6f stop=%s batches=%llu\n", engine,
-                out.used.c_str(), out.ms, static_cast<unsigned long long>(out.lines), out.error_percent,
-                stop_text(out.stop_reason), static_cast<unsigned long long>(out.batches));
+    std::printf("engine=%s used=%s time_ms=%.1f lines=%llu error=%.6f stop=%s batches=%llu\n",
+                engine, out.used.c_str(), out.ms, static_cast<unsigned long long>(out.lines),
+                out.error_percent, stop_text(out.stop_reason),
+                static_cast<unsigned long long>(out.batches));
 }
 
 // Runs the job of the request to its line limit and reads its progress and engine answer.
-Outcome run_to_limit(loomora_project *project, const std::string &request, const std::vector<uint8_t> &target) {
+Outcome run_to_limit(loomora_project *project, const std::string &request,
+                     const std::vector<uint8_t> &target) {
     loomora_path_job *job = nullptr;
     REQUIRE(loomora_path_job_create(project, request.c_str(), &target[0], kTargetSide, kTargetSide,
                                     kAvailableBytes, &job) == 0);
@@ -176,7 +183,8 @@ loomora_project *open_reference(const fstest::ScratchDir &dir, fx::Ids *ids) {
     return project;
 }
 
-// True when the hardware adapter is usable. Otherwise prints why the hardware test does not run (the "not run" line).
+// True when the hardware adapter is usable. Otherwise prints why the hardware test does not run
+// (the "not run" line).
 bool hardware_usable() {
     std::vector<char> buf(4096);
     const int64_t size = loomora_path_gpu_info(0, &buf[0], buf.size());
@@ -195,9 +203,9 @@ bool hardware_usable() {
     return false;
 }
 
-// The watch of the Stop test. The progress callback stores the line count and reads the stop request. The watcher
-// thread sets the request once the run has drawn kStopAfterLines lines, so the request lands at a random point of a
-// batch, as a Stop of the person does.
+// The watch of the Stop test. The progress callback stores the line count and reads the stop
+// request. The watcher thread sets the request once the run has drawn kStopAfterLines lines, so the
+// request lands at a random point of a batch, as a Stop of the person does.
 struct StopWatch {
     StopWatch() : lines(0), stop(false), finished(false), requested(false) {}
     std::atomic<uint64_t> lines;    // the last line count of the progress callback
@@ -224,10 +232,10 @@ void watch_lines(StopWatch *watch) {
     }
 }
 
-// Runs watch_lines on its own thread. join() ends the thread, and the destructor joins it too, so no thread outlives
-// the test case.
+// Runs watch_lines on its own thread. join() ends the thread, and the destructor joins it too, so
+// no thread outlives the test case.
 class Watcher {
-public:
+  public:
     explicit Watcher(StopWatch *watch) : watch_(watch), thread_(watch_lines, watch) {}
     ~Watcher() { join(); }
     void join() {
@@ -236,7 +244,7 @@ public:
             thread_.join();
     }
 
-private:
+  private:
     Watcher(const Watcher &);
     Watcher &operator=(const Watcher &);
     StopWatch *watch_;
@@ -245,7 +253,8 @@ private:
 
 } // namespace
 
-TEST_CASE("reference project on the CPU and on the hardware adapter (SC-001, SC-007)", "[.gpu-hardware]") {
+TEST_CASE("reference project on the CPU and on the hardware adapter (SC-001, SC-007)",
+          "[.gpu-hardware]") {
     if (!hardware_usable())
         return;
     fstest::ScratchDir dir("gpu-hardware-run");
@@ -262,7 +271,8 @@ TEST_CASE("reference project on the CPU and on the hardware adapter (SC-001, SC-
 
     // The stop reasons are printed side by side. A difference is reported, not a failure.
     const bool same_stop = cpu.stop_reason == gpu.stop_reason;
-    std::printf("stop reasons: cpu %s, gpu %s%s\n", stop_text(cpu.stop_reason), stop_text(gpu.stop_reason),
+    std::printf("stop reasons: cpu %s, gpu %s%s\n", stop_text(cpu.stop_reason),
+                stop_text(gpu.stop_reason),
                 same_stop ? "" : " (different: reported, not a failure)");
 
     // SC-001: the ratio is printed against the target. It is not asserted, the owner decides on it.
@@ -275,7 +285,8 @@ TEST_CASE("reference project on the CPU and on the hardware adapter (SC-001, SC-
     CHECK(gpu.batches * 10u <= gpu.lines);
 }
 
-TEST_CASE("Stop on the hardware GPU ends within one second after about 500 lines (SC-004)", "[.gpu-hardware]") {
+TEST_CASE("Stop on the hardware GPU ends within one second after about 500 lines (SC-004)",
+          "[.gpu-hardware]") {
     if (!hardware_usable())
         return;
     fstest::ScratchDir dir("gpu-hardware-stop");
@@ -284,8 +295,9 @@ TEST_CASE("Stop on the hardware GPU ends within one second after about 500 lines
     const std::vector<uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
 
     loomora_path_job *job = nullptr;
-    REQUIRE(loomora_path_job_create(project.get(), request_json(ids, kLineLimit, "gpu").c_str(), &target[0],
-                                    kTargetSide, kTargetSide, kAvailableBytes, &job) == 0);
+    REQUIRE(loomora_path_job_create(project.get(), request_json(ids, kLineLimit, "gpu").c_str(),
+                                    &target[0], kTargetSide, kTargetSide, kAvailableBytes,
+                                    &job) == 0);
     JobHandle handle(job);
 
     StopWatch watch;
@@ -297,10 +309,12 @@ TEST_CASE("Stop on the hardware GPU ends within one second after about 500 lines
     CHECK(rc == LOOMORA_ERR_CANCELLED);
     REQUIRE(watch.requested); // the run reached kStopAfterLines before it ended
     const double latency = ms_between(watch.requested_at, ended);
-    std::printf("stop latency on the hardware GPU: %.1f ms (SC-004 limit %.0f ms)\n", latency, kStopLimitMs);
+    std::printf("stop latency on the hardware GPU: %.1f ms (SC-004 limit %.0f ms)\n", latency,
+                kStopLimitMs);
     CHECK(latency <= kStopLimitMs);
 
-    // The lines shown are the lines saved: the progress, the step count and the last progress report agree.
+    // The lines shown are the lines saved: the progress, the step count and the last progress
+    // report agree.
     loomora_path_progress progress;
     std::memset(&progress, 0, sizeof progress);
     REQUIRE(loomora_path_job_progress(job, &progress) == 0);
