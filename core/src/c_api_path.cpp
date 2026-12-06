@@ -107,6 +107,11 @@ const char *used_engine_name(loomora::path::EngineUsed used) {
     return used == loomora::path::kEngineUsedGpu ? "gpu" : "cpu";
 }
 
+// The adapter kind of a GPU run: "hardware" or "software" (gpu_adapter in the request).
+const char *gpu_adapter_name(loomora::path::GpuAdapter adapter) {
+    return adapter == loomora::path::kGpuAdapterSoftware ? "software" : "hardware";
+}
+
 // The lock of the report cache: a critical section on Windows, because <mutex> does not compile on the MinGW-w64 win32
 // model below Vista (the Windows 2000 floor). A std::mutex elsewhere.
 #if defined(_WIN32)
@@ -257,7 +262,7 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
 }
 
 // The engine members of the settings object (contract, Result settings): engine used, engine requested, and the adapter
-// name only when the GPU ran. The light copy keeps no settings object, so these members exist in the full profile only.
+// kind only when the GPU ran. The light copy keeps no settings object, so these members exist in the full profile only.
 template <typename Writer>
 void write_engine_members(Writer &w, const loomora::path::JobEngine &engine) {
     w.Key("engine");
@@ -266,7 +271,7 @@ void write_engine_members(Writer &w, const loomora::path::JobEngine &engine) {
     w.String(requested_engine_name(engine.requested));
     if (engine.used == loomora::path::kEngineUsedGpu) {
         w.Key("gpu_adapter");
-        w.String(engine.adapter.c_str());
+        w.String(gpu_adapter_name(engine.adapter_kind));
     }
 }
 
