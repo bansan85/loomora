@@ -137,7 +137,7 @@ The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that re
 |---------|----|------|-----------------|
 | Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
-| TextBlock (the picture) | `images.edit-image-text` | Text | Image (the name of the picture, or the file name of the replacement once one is chosen) |
+| TextBlock (the picture) | `images.edit-image-text` | Text | text shown (the name of the picture, or the file name of the replacement once one is chosen) |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
 | ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows a pictogram) |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
@@ -588,7 +588,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page, Initial shape on the Nail layouts page (the header of the box, set by the page). Each item shows a pictogram and its shape name, which is the accessible name of the item |
-| TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | CSV coordinates hint |
+| TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
 | NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |
 | NumberBox `DiameterBox` | `shape.diameter-number` | Spinner/Edit | Diameter (mm): Circle, Regular polygon, Star, Crescent moon (one size: the width and the height) |
@@ -602,7 +602,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
-| TextBlock `DetailsHint` | `shape.details-hint-text` | Text | Shape details |
+| TextBlock `DetailsHint` | `shape.details-hint-text` | Text | text shown (the values of the chosen shape) |
 
 ## Result menu and rename dialog (`result-menu.`)
 
