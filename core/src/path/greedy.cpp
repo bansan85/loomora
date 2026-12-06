@@ -510,6 +510,16 @@ std::uint64_t gap_q32(std::uint64_t coefficient, std::int64_t max_layers, std::i
     return t_target > t_placed ? t_target - t_placed : t_placed - t_target;
 }
 
+// The transmittance table of build_transmittance_table: one entry per layer count from 0 to max_layers.
+std::vector<std::uint64_t> build_transmittance_table(double transparency) {
+    const std::uint64_t coefficient = layer_coefficient_q32(layer_transparency_q32(transparency));
+    const std::int64_t max_layers = max_layers_q8(transparency);
+    std::vector<std::uint64_t> table(static_cast<std::size_t>(max_layers) + 1);
+    for (std::size_t k = 0; k < table.size(); ++k)
+        table[k] = transmittance_q32(coefficient, static_cast<std::int64_t>(k));
+    return table;
+}
+
 // The error sum with no layer placed: each masked pixel contributes |T_target - 1|, since its placed count is 0.
 ErrorSum initial_error_sum(const GreedyCanvas &canvas, double transparency) {
     const std::uint64_t coefficient = layer_coefficient_q32(layer_transparency_q32(transparency));

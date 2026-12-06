@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "path/geometry.hpp"
 #include "path/greedy.hpp"
@@ -77,6 +78,11 @@ std::uint64_t transmittance_q32(std::uint64_t coefficient, std::int64_t units);
 // |T_target - T_reached| in Q32 for a pixel whose target layer count is target (Q8, not clamped) and whose residual
 // is residual. Both counts are clamped to [0, max_layers] first (max_layers_q8). Pure.
 std::uint64_t gap_q32(std::uint64_t coefficient, std::int64_t max_layers, std::int64_t target, std::int64_t residual);
+
+// Transmittance table of the layer model at transparency a: entry k is transmittance_q32 of k layers (Q8 units), for
+// k from 0 to max_layers_q8(a). The table has max_layers_q8(a) + 1 entries, and entry 0 is 2^32 (no layer). The
+// transparency is clamped by layer_transparency, as in the search. Pure.
+std::vector<std::uint64_t> build_transmittance_table(double transparency);
 
 // The error sum of the canvas with no layer placed: its residual is the target, so each masked pixel contributes
 // gap_q32 of its target with itself (no layer placed, the placed count is 0). Returns the sum and the number of masked
