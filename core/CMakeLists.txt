@@ -212,6 +212,12 @@ endif()
 if(LOOMORA_GPU_ENGINE)
   target_compile_definitions(loomora PUBLIC LOOMORA_HAS_GPU_ENGINE=1)
 endif()
+# The test double of the Windows UI battery (python tools/build.py windows modern --ui-test-double): the GPU report
+# reads LOOMORA_TEST_GPU_REPORT (gpu_runtime.cpp). Off in every other build, which the configure step sets explicitly.
+option(LOOMORA_UI_TEST_DOUBLE "Build the test-double switches of the GPU report (test builds only)" OFF)
+if(LOOMORA_UI_TEST_DOUBLE)
+  target_compile_definitions(loomora PRIVATE LOOMORA_UI_TEST_DOUBLE=1)
+endif()
 
 # Shared library (loomora.dll for WinUI, libloomora.so / .dylib elsewhere). Only the loomora_*
 # functions marked LOOMORA_API are exported; tools/check_std.py verifies it.
@@ -228,6 +234,9 @@ if(LOOMORA_BUILD_SHARED)
   target_compile_definitions(loomora_shared PRIVATE LOOMORA_BUILD_SHARED_LIB)
   if(LOOMORA_GPU_ENGINE)
     target_compile_definitions(loomora_shared PRIVATE LOOMORA_HAS_GPU_ENGINE=1)
+  endif()
+  if(LOOMORA_UI_TEST_DOUBLE)
+    target_compile_definitions(loomora_shared PRIVATE LOOMORA_UI_TEST_DOUBLE=1)
   endif()
   target_compile_definitions(loomora_shared INTERFACE LOOMORA_USE_DLL)
   set_target_properties(loomora_shared PROPERTIES

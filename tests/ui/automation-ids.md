@@ -73,7 +73,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellTitleBar.xaml`. The title bar i
 
 ## Report popup (`project.`)
 
-Source: `ui/modern/windows-winui3/Session/ReportDialog.cs`. A modal ContentDialog opened after an Open that has an error, a warning or the light profile, and by `project.report-button`. Its buttons are in the popup, never in the title bar. The sections are present only when they have a line.
+Source: `ui/modern/windows-winui3/Session/ReportDialog.cs`. A modal ContentDialog opened after an Open that has an error, a warning or the light profile, and by `project.report-button`. Its buttons are in the popup, never in the title bar. The sections are present only when they have a line. A report that arrives while an earlier popup is open or closing is shown when that popup has closed.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -426,7 +426,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox `StartNailBox` | `compute.start-nail-number` | Spinner/Edit | Start nail |
 | CheckBox `CompareCheck` | `compute.compare-check` | CheckBox | Compare sequential and interleaved |
 | Expander "Quality and engine" | `compute.quality-and-engine-section` | Group | Quality and engine |
-| NumberBox `StringDiameterBox` | `compute.string-diameter-number` | Spinner/Edit | String diameter (mm) |
+| TextBlock `StringDiameterText` | `compute.string-diameter-text` | Text | The diameter of each chosen spool, as "name: diameter mm" (its text is its accessible name) |
 | NumberBox `ContrastBox` | `compute.contrast-number` | Spinner/Edit | Contrast |
 | ComboBox `ResolutionBox` | `compute.resolution-combo` | ComboBox | Resolution |
 | ComboBox `EngineBox` | `compute.engine-combo` | ComboBox | Engine |
