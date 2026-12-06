@@ -76,7 +76,9 @@
                     </Grid.RowDefinitions>
 
                     <!-- The rail: the status line, then the six numbered sections. -->
-                    <StackPanel x:Name="Rail" Grid.Row="0" Grid.Column="1" Spacing="24">
+                    <StackPanel x:Name="Rail" Grid.Row="0" Grid.Column="1" Spacing="24"
+                                AutomationProperties.Name="Composition steps"
+                                AutomationProperties.AutomationId="composition.rail-panel">
 
                         <StackPanel Spacing="8">
                             <TextBlock Text="1 Nail layout" Style="{ThemeResource SubtitleTextBlockStyle}"

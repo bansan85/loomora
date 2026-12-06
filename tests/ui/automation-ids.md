@@ -157,6 +157,32 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/CompositionPage.xaml` and `Com
 | MenuFlyoutItem "Remove" (row menu, created in code) | `composition.remove-menu-item` | MenuItem | Remove (removes the composition; the dependents dialog asks first when results were computed from it) |
 | Button "+" | `composition.add-button` | Button | Add composition (opens the editor on a new composition, named with the first free default name) |
 | Button "Back to the compositions" | `composition.back-to-the-compositions-button` | Button | Back to the compositions (leaves the editor without saving it) |
+| StackPanel `Rail` | `composition.rail-panel` | Group | Composition steps (the six numbered sections of the editor, in Tab order) |
+| ComboBox `LayoutBox` | `composition.layout-combo` | ComboBox | Nail layout |
+| NumberBox `XBox` | `composition.x-box` | NumberBox | x in millimetres (the offset of the chosen layout) |
+| NumberBox `YBox` | `composition.y-box` | NumberBox | y in millimetres (the offset of the chosen layout) |
+| ComboBox `ImageBox` | `composition.image-combo` | ComboBox | Image |
+| NumberBox `ImageXBox` | `composition.image-x-box` | NumberBox | Image x in millimetres |
+| NumberBox `ImageYBox` | `composition.image-y-box` | NumberBox | Image y in millimetres |
+| Button `RotateLeftButton` | `composition.rotate-left-button` | Button | Rotate left |
+| Button `RotateRightButton` | `composition.rotate-right-button` | Button | Rotate right |
+| ToggleButton `MirrorHorizontalButton` | `composition.mirror-horizontal-button` | Button | Mirror horizontal |
+| ToggleButton `MirrorVerticalButton` | `composition.mirror-vertical-button` | Button | Mirror vertical |
+| Slider `RotationSlider` | `composition.rotation-slider` | Slider | Rotation |
+| SizeSlider `ZoomSlider` | `composition.zoom-slider` | Slider | Size |
+| Slider `BrightnessSlider` | `composition.adjust-brightness-slider` | Slider | Brightness |
+| Slider `ContrastSlider` | `composition.adjust-contrast-slider` | Slider | Contrast |
+| Slider `GammaSlider` | `composition.adjust-gamma-slider` | Slider | Gamma |
+| Slider `BlurSlider` | `composition.adjust-blur-slider` | Slider | Blur |
+| Slider `ThresholdSlider` | `composition.adjust-threshold-slider` | Slider | Threshold (off until the slider is moved) |
+| CheckBox `GrayscaleCheck` | `composition.adjust-grayscale-check` | CheckBox | Grayscale |
+| CheckBox `InvertCheck` | `composition.adjust-invert-check` | CheckBox | Invert |
+| TextBox `NameBox` | `composition.name-box` | TextBox | Composition name |
+| Button `SaveButton` | `composition.save-button` | Button | Save composition |
+| TextBlock `StatusText` | `composition.status-text` | Text | the result of the last action, or the next step (live region) |
+| Button `RenameButton` | `composition.rename-button` | Button | Rename composition |
+| Button `DeleteButton` | `composition.delete-button` | Button | Delete composition |
+| TextBlock `EmptyText` | `composition.empty-text` | Text | what to choose first while no layout is chosen |
 
 ## Job stage (`imgedit.`)
 
