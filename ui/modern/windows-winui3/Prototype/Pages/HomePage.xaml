@@ -88,10 +88,9 @@
         <StackPanel Padding="24,8,24,32" Spacing="36" MaxWidth="960" HorizontalAlignment="Left">
 
             <!-- Start: a new project, or a project file from this device or received from another one. -->
-            <Grid ColumnSpacing="32">
+            <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="16" VerticalAlignment="Center">
                     <TextBlock Text="Start a project" Style="{ThemeResource TitleTextBlockStyle}"
@@ -130,7 +129,6 @@
                         </Button>
                     </StackPanel>
                 </StackPanel>
-                <Canvas x:Name="HeroArt" Grid.Column="1" VerticalAlignment="Center" />
             </Grid>
 
             <!-- Recent projects: the cards (or rows) of the projects whose file exists, the most recent first. -->
