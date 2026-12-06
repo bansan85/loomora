@@ -122,8 +122,6 @@
       ["Workshop: Voice mode", "Speech recognition is not available in this version."],
       ["Settings: Voice option", "Spoken narration is not available in this version."],
       ["Settings: Language option", "Only English is available in this version."],
-      ["Home: Start from a photo", "Starting from a photo is not available in this version."],
-      ["Home: Examples", "Examples are not available in this version."],
       ["Home: Quick tour", "The quick tour will come in a later version."],
       ["Home: Long tour", "The long tour will come in a later version."]
     ]},

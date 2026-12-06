@@ -11,40 +11,8 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
-        <!-- Recent project as a card (RecentRow): its first image (the placeholder when it has none), its title and when it was
-             opened; its path is the tooltip. The cross at the top right removes the entry from the list, never the file. -->
-        <DataTemplate x:Key="RecentCardTemplate">
-            <Grid Width="196" RowSpacing="8" Background="Transparent" ToolTipService.ToolTip="{Binding Path}"
-                  AutomationProperties.HelpText="{Binding Path}"
-                  PointerEntered="RecentRow_PointerEntered" PointerExited="RecentRow_PointerExited">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Border Height="120" CornerRadius="6" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
-                    <Grid>
-                        <FontIcon Glyph="&#xE8B9;" FontSize="32" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                  HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
-                        <!-- Opacity, not Collapsed, hides it, so the keyboard still reaches it. Shown on pointer over or keyboard focus. -->
-                        <Button x:Name="RemoveButton" Opacity="0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Tag="window"
-                                Click="RecentRemove_Click" GotFocus="RecentRemove_GotFocus" LostFocus="RecentRemove_LostFocus"
-                                ToolTipService.ToolTip="Remove from the list"
-                                AutomationProperties.Name="{Binding RemoveName}"
-                                AutomationProperties.AutomationId="{Binding RemoveId}">
-                            <SymbolIcon Symbol="Cancel" />
-                        </Button>
-                    </Grid>
-                </Border>
-                <StackPanel Grid.Row="1" Spacing="2">
-                    <TextBlock Text="{Binding Title}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding OpenedText}" Style="{ThemeResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
-            </Grid>
-        </DataTemplate>
-
-        <!-- The same recent project as a row: a 48 px thumbnail, its title and when it was opened. -->
+        <!-- A recent project as a row: a 48 px thumbnail, its title and when it was opened. Its path is the tooltip. The cross at
+             the right removes the entry from the list, never the file. -->
         <DataTemplate x:Key="RecentRowTemplate">
             <Grid ColumnSpacing="12" Background="Transparent" ToolTipService.ToolTip="{Binding Path}"
                   AutomationProperties.HelpText="{Binding Path}"
@@ -76,9 +44,6 @@
             </Grid>
         </DataTemplate>
 
-        <ItemsPanelTemplate x:Key="CardPanel">
-            <ItemsWrapGrid Orientation="Horizontal" />
-        </ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="RowPanel">
             <StackPanel Orientation="Vertical" />
         </ItemsPanelTemplate>
@@ -88,139 +53,98 @@
         <StackPanel Padding="24,8,24,32" Spacing="36" MaxWidth="960" HorizontalAlignment="Left">
 
             <!-- Start: a new project, or a project file from this device or received from another one. -->
-            <Grid>
+            <StackPanel Spacing="16">
+                <TextBlock Text="Create an empty project or open a file you saved." Style="{StaticResource Lead}"
+                           MaxWidth="460" HorizontalAlignment="Left" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Style="{StaticResource AccentButtonStyle}" Tag="window" Click="NewProject_Click"
+                            AutomationProperties.Name="New project"
+                            AutomationProperties.AcceleratorKey="Ctrl+N"
+                            ToolTipService.ToolTip="New project (Ctrl+N)"
+                            AutomationProperties.AutomationId="home.new-project-button">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <SymbolIcon Symbol="Add" />
+                            <TextBlock Text="New project" />
+                        </StackPanel>
+                    </Button>
+                    <Button Tag="window" Click="OpenProject_Click"
+                            AutomationProperties.Name="Open project"
+                            AutomationProperties.AcceleratorKey="Ctrl+O"
+                            AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
+                            ToolTipService.ToolTip="Open project (Ctrl+O)"
+                            AutomationProperties.AutomationId="home.open-project-button">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <SymbolIcon Symbol="OpenFile" />
+                            <TextBlock Text="Open…" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Recent projects and Learn. Learn is beside the recent projects on a wide page and under them on a narrow one
+                 (ApplyLayout sets the cells); the markup holds the narrow placement. -->
+            <Grid ColumnSpacing="36" RowSpacing="36">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Spacing="16" VerticalAlignment="Center">
-                    <TextBlock Text="Start a project" Style="{ThemeResource TitleTextBlockStyle}"
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Recent projects: the rows of the projects whose file exists, the most recent first. -->
+                <StackPanel x:Name="RecentPanel" Grid.ColumnSpan="2" Spacing="12">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Recent projects" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center"
+                                   AutomationProperties.HeadingLevel="Level2" />
+                        <TextBox x:Name="RecentFilterBox" Grid.Column="1" Width="200" PlaceholderText="Filter"
+                                 TextChanged="RecentFilter_TextChanged"
+                                 AutomationProperties.Name="Filter recent projects"
+                                 AutomationProperties.AutomationId="home.recent-filter-box" />
+                    </Grid>
+                    <TextBlock x:Name="NoRecentText" Style="{StaticResource Lead}"
+                               AutomationProperties.AutomationId="home.no-recent-text" />
+                    <GridView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
+                              ItemClick="RecentList_ItemClick"
+                              ItemTemplate="{StaticResource RecentRowTemplate}"
+                              ItemsPanel="{StaticResource RowPanel}"
+                              AutomationProperties.Name="Recent projects"
+                              AutomationProperties.HelpText="Select a project to open it."
+                              AutomationProperties.AutomationId="project.recent-list">
+                        <GridView.ItemContainerTransitions><TransitionCollection /></GridView.ItemContainerTransitions>
+                    </GridView>
+                </StackPanel>
+
+                <!-- Learn: four links. The tours are planned (disabled with their reason), Tips opens a dialog, Website the browser. -->
+                <StackPanel x:Name="LearnPanel" Grid.Row="1" Spacing="4">
+                    <TextBlock Text="Learn" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,0,0,8"
                                AutomationProperties.HeadingLevel="Level2" />
-                    <TextBlock Text="Create an empty project, open a file you saved, or begin with a photo."
-                               Style="{StaticResource Lead}" MaxWidth="460" HorizontalAlignment="Left" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Style="{StaticResource AccentButtonStyle}" Tag="window" Click="NewProject_Click"
-                                AutomationProperties.Name="New project"
-                                AutomationProperties.AcceleratorKey="Ctrl+N"
-                                ToolTipService.ToolTip="New project (Ctrl+N)"
-                                AutomationProperties.AutomationId="home.new-project-button">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <SymbolIcon Symbol="Add" />
-                                <TextBlock Text="New project" />
-                            </StackPanel>
-                        </Button>
-                        <Button Tag="window" Click="OpenProject_Click"
-                                AutomationProperties.Name="Open project"
-                                AutomationProperties.AcceleratorKey="Ctrl+O"
-                                AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
-                                ToolTipService.ToolTip="Open project (Ctrl+O)"
-                                AutomationProperties.AutomationId="home.open-project-button">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <SymbolIcon Symbol="OpenFile" />
-                                <TextBlock Text="Open…" />
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="FromPhotoButton" Tag="window"
-                                AutomationProperties.Name="From a photo"
-                                AutomationProperties.AutomationId="home.from-photo-button">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <SymbolIcon Symbol="Camera" />
-                                <TextBlock Text="From a photo" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
+                    <HyperlinkButton x:Name="QuickTourLink" Padding="0,4" Tag="window"
+                                     AutomationProperties.Name="Quick tour" AutomationProperties.AutomationId="home.quick-tour-link">
+                        <TextBlock Text="Quick tour" TextDecorations="Underline" />
+                    </HyperlinkButton>
+                    <HyperlinkButton x:Name="LongTourLink" Padding="0,4" Tag="window"
+                                     AutomationProperties.Name="Long tour" AutomationProperties.AutomationId="home.long-tour-link">
+                        <TextBlock Text="Long tour" TextDecorations="Underline" />
+                    </HyperlinkButton>
+                    <HyperlinkButton Padding="0,4" Tag="window" Click="Tips_Click"
+                                     AutomationProperties.Name="Tips" AutomationProperties.AutomationId="home.tips-link">
+                        <TextBlock Text="Tips" TextDecorations="Underline" />
+                    </HyperlinkButton>
+                    <HyperlinkButton Padding="0,4" Tag="window" NavigateUri="https://github.com/bansan85/loomora"
+                                     AutomationProperties.Name="Website"
+                                     AutomationProperties.HelpText="Opens https://github.com/bansan85/loomora in your browser."
+                                     ToolTipService.ToolTip="https://github.com/bansan85/loomora"
+                                     AutomationProperties.AutomationId="home.website-link">
+                        <TextBlock Text="Website" TextDecorations="Underline" />
+                    </HyperlinkButton>
                 </StackPanel>
             </Grid>
-
-            <!-- Recent projects: the cards (or rows) of the projects whose file exists, the most recent first. -->
-            <StackPanel Spacing="12">
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="Recent projects" Style="{ThemeResource SubtitleTextBlockStyle}" VerticalAlignment="Center"
-                               AutomationProperties.HeadingLevel="Level2" />
-                    <TextBox x:Name="RecentFilterBox" Grid.Column="1" Width="200" PlaceholderText="Filter"
-                             TextChanged="RecentFilter_TextChanged"
-                             AutomationProperties.Name="Filter recent projects"
-                             AutomationProperties.AutomationId="home.recent-filter-box" />
-                    <ToggleButton x:Name="ListViewToggle" Grid.Column="2" Tag="window" Click="ListViewToggle_Click"
-                                  AutomationProperties.Name="Show as a list"
-                                  ToolTipService.ToolTip="Show as a list"
-                                  AutomationProperties.AutomationId="home.list-view-toggle">
-                        <FontIcon Glyph="&#xE8FD;" FontSize="16" />
-                    </ToggleButton>
-                </Grid>
-                <TextBlock x:Name="NoRecentText" Style="{StaticResource Lead}"
-                           AutomationProperties.AutomationId="home.no-recent-text" />
-                <GridView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
-                          ItemClick="RecentList_ItemClick"
-                          ItemTemplate="{StaticResource RecentCardTemplate}"
-                          ItemsPanel="{StaticResource CardPanel}"
-                          AutomationProperties.Name="Recent projects"
-                          AutomationProperties.HelpText="Select a project to open it."
-                          AutomationProperties.AutomationId="project.recent-list">
-                    <GridView.ItemContainerTransitions><TransitionCollection /></GridView.ItemContainerTransitions>
-                </GridView>
-            </StackPanel>
-
-            <!-- Examples: planned, shown disabled with their reason. -->
-            <StackPanel Spacing="12">
-                <TextBlock Text="Examples" Style="{ThemeResource SubtitleTextBlockStyle}"
-                           AutomationProperties.HeadingLevel="Level2" />
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <Button x:Name="ExamplePortraitButton" Tag="window" Width="150" Height="96"
-                            AutomationProperties.Name="Portrait example"
-                            AutomationProperties.AutomationId="home.example-portrait-button">
-                        <StackPanel Spacing="6" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE77B;" FontSize="28" />
-                            <TextBlock Text="Portrait" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="ExampleLandscapeButton" Tag="window" Width="150" Height="96"
-                            AutomationProperties.Name="Landscape example"
-                            AutomationProperties.AutomationId="home.example-landscape-button">
-                        <StackPanel Spacing="6" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xEB9F;" FontSize="28" />
-                            <TextBlock Text="Landscape" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="ExampleLogoButton" Tag="window" Width="150" Height="96"
-                            AutomationProperties.Name="Logo example"
-                            AutomationProperties.AutomationId="home.example-logo-button">
-                        <StackPanel Spacing="6" HorizontalAlignment="Center">
-                            <FontIcon Glyph="&#xE734;" FontSize="28" />
-                            <TextBlock Text="Logo" HorizontalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </StackPanel>
-
-            <!-- Learn: four links. The tours are planned (disabled with their reason), Tips opens a dialog, Website the browser. -->
-            <StackPanel Spacing="4">
-                <TextBlock Text="Learn" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,0,0,8"
-                           AutomationProperties.HeadingLevel="Level2" />
-                <HyperlinkButton x:Name="QuickTourLink" Padding="0,4" Tag="window"
-                                 AutomationProperties.Name="Quick tour" AutomationProperties.AutomationId="home.quick-tour-link">
-                    <TextBlock Text="Quick tour" TextDecorations="Underline" />
-                </HyperlinkButton>
-                <HyperlinkButton x:Name="LongTourLink" Padding="0,4" Tag="window"
-                                 AutomationProperties.Name="Long tour" AutomationProperties.AutomationId="home.long-tour-link">
-                    <TextBlock Text="Long tour" TextDecorations="Underline" />
-                </HyperlinkButton>
-                <HyperlinkButton Padding="0,4" Tag="window" Click="Tips_Click"
-                                 AutomationProperties.Name="Tips" AutomationProperties.AutomationId="home.tips-link">
-                    <TextBlock Text="Tips" TextDecorations="Underline" />
-                </HyperlinkButton>
-                <HyperlinkButton Padding="0,4" Tag="window" NavigateUri="https://github.com/bansan85/loomora"
-                                 AutomationProperties.Name="Website"
-                                 AutomationProperties.HelpText="Opens https://github.com/bansan85/loomora in your browser."
-                                 ToolTipService.ToolTip="https://github.com/bansan85/loomora"
-                                 AutomationProperties.AutomationId="home.website-link">
-                    <TextBlock Text="Website" TextDecorations="Underline" />
-                </HyperlinkButton>
-            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </Page>

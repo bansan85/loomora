@@ -1,6 +1,6 @@
-// The Home page: the page of a window with no project. Start (New, Open, a photo), the recent projects with their filter, the
-// Examples and the Learn links. The page leaves the navigation once a project is open (ShellWindow): the title bar then holds
-// New, Open, Save and the title. Source: docs/requirements-specification.md (section 2.3 lists the stubs).
+// The Home page: the page of a window with no project. Start (New, Open), the recent projects as a list with their filter, and
+// the Learn links. The page leaves the navigation once a project is open (ShellWindow): the title bar then holds New, Open,
+// Save and the title. Source: docs/requirements-specification.md (section 2.3 lists the stubs).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -58,12 +58,12 @@ public sealed partial class HomePage : Page
 {
     private static ProjectSession Session => ProjectState.Session;
 
+    // The page is at least this wide (px) for the Learn links to sit beside the recent projects; narrower, they go under them.
+    private const double LearnBesideRecentMinWidth = 720;
+
     public HomePage()
     {
         InitializeComponent();
-        Unavailable.Apply(FromPhotoButton, "home.from-photo");
-        foreach (Button example in new[] { ExamplePortraitButton, ExampleLandscapeButton, ExampleLogoButton })
-            Unavailable.Apply(example, "home.examples");
         Unavailable.Apply(QuickTourLink, "home.quick-tour");
         Unavailable.Apply(LongTourLink, "home.long-tour");
         RefreshRecents();
@@ -72,10 +72,21 @@ public sealed partial class HomePage : Page
         {
             Session.RecentProjects.Changed -= RecentProjects_Changed;
             Session.RecentProjects.Changed += RecentProjects_Changed;
+            ApplyLayout(ActualWidth);
             RefreshRecents();
         };
         Unloaded += (sender, e) => Session.RecentProjects.Changed -= RecentProjects_Changed;
+        SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
         Notice.WireAll(this);
+    }
+
+    // Places the Learn links beside or under the recent projects (the grid of HomePage.xaml). The controls do not change.
+    private void ApplyLayout(double width)
+    {
+        bool beside = width >= LearnBesideRecentMinWidth;
+        Grid.SetColumn(RecentPanel, beside ? 1 : 0);
+        Grid.SetColumnSpan(RecentPanel, beside ? 1 : 2);
+        Grid.SetRow(LearnPanel, beside ? 0 : 1);
     }
 
     private async void NewProject_Click(object sender, RoutedEventArgs e) => await ProjectCommands.NewAsync();
@@ -89,16 +100,6 @@ public sealed partial class HomePage : Page
     private void RecentProjects_Changed(object? sender, EventArgs e) => RefreshRecents();
 
     private void RecentFilter_TextChanged(object sender, TextChangedEventArgs e) => RefreshRecents();
-
-    // The list as cards or as rows: the same rows, another template and panel.
-    private void ListViewToggle_Click(object sender, RoutedEventArgs e)
-    {
-        bool rows = ListViewToggle.IsChecked == true;
-        RecentList.ItemTemplate = (DataTemplate)Resources[rows ? "RecentRowTemplate" : "RecentCardTemplate"];
-        RecentList.ItemsPanel = (ItemsPanelTemplate)Resources[rows ? "RowPanel" : "CardPanel"];
-        // A new list is set so that the rows are made again with the new template.
-        RefreshRecents();
-    }
 
     // One row per recent project whose file exists (Session/Recents.cs) and whose title holds the filter, the most recent first.
     // A project whose file is missing keeps its entry in the list and gets its row back once the file exists again. The list
