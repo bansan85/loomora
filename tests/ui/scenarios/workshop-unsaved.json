@@ -11,9 +11,6 @@
   ],
   "steps": [
     {
-      "go": "shell.nav-project"
-    },
-    {
       "pick": "path/path-unsaved.loomora"
     },
     {

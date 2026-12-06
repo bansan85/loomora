@@ -15,9 +15,6 @@
   ],
   "steps": [
     {
-      "go": "shell.nav-project"
-    },
-    {
       "pick": "nails/circle-outline.loomora"
     },
     {
@@ -94,9 +91,6 @@
     },
     {
       "restart": true
-    },
-    {
-      "go": "shell.nav-project"
     },
     {
       "pick": "nails/circle-outline.loomora"

@@ -31,7 +31,7 @@ public sealed partial class LayoutsPage : Page
     private const double ThumbnailSize = 48;
     private const int PreviewDots = 2000;
     private const string NoFile = "No file chosen";
-    private const string NoProjectReason = "No project is open. Open or create one on the Project page.";
+    private const string NoProjectReason = "No project is open. Open or create one with the buttons of the title bar.";
     private const string NoSupportReason = "Add a support first: a layout belongs to a support.";
     private const string ZoneHelp = "The zone the nails of the layout must lie in. Generate nails keeps to it, and a nail outside it is refused.";
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Nail layouts).

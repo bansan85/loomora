@@ -14,7 +14,6 @@
     "path/path-unsaved.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "path/path-unsaved.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
 

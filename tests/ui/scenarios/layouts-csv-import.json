@@ -15,9 +15,6 @@
   ],
   "steps": [
     {
-      "go": "shell.nav-project"
-    },
-    {
       "pick": "refgen/basic.loomora"
     },
     {

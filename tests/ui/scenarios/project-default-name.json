@@ -6,7 +6,6 @@
     "the default name is the text of the Project title box for a new project (ProjectCommands.NewProjectTitle), the name the project has until the person types another one"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"invoke": "project.new-project-button"},
     {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000}
   ]

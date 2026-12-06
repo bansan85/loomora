@@ -217,7 +217,7 @@ internal sealed partial class ProjectSession : IDisposable
     public event EventHandler? ReportChanged;
 
     // The recent projects (Session/Recents.cs, settings.json): a successful Open and a successful Save as add the
-    // project to it. The Project page lists it and removes the entries of files that are gone.
+    // project to it. The Home page and the Open menu of the title bar list it, and the Home page removes the entries of files that are gone.
     public Recents RecentProjects { get; } = Recents.Load();
 
     // Asks the running operation to stop; the session is left as it was.

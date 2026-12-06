@@ -13,7 +13,6 @@
     "large/large-project.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"heartbeat": "start"},
     {"timer": "open"},
     {"pick": "large/large-project.loomora"},
@@ -38,7 +37,6 @@
     {"go": "shell.nav-workshop"},
     {"expect_list": "workshop.available-list", "rows": [["Result of 5000000 steps", "5000000 steps, 1 spool"]]},
     {"go": "shell.nav-path-export"},
-    {"go": "shell.nav-project"},
     {"expect_absent": "project.results-list", "timeout_ms": 1000},
     {"expect_disabled": "shell.nav-transfer", "reason": "Transfer to a phone or a machine is not available in this version."},
     {"expect_file": "large/large-project.loomora", "check": "same-bytes"},
@@ -48,7 +46,7 @@
     {"timer_stop": "first-edit"},
     {"timer": "save"},
     {"invoke": "project.save-button", "timeout_ms": 120000},
-    {"expect_disabled": "project.save-button", "timeout_ms": 120000},
+    {"expect_enabled": "project.save-button", "help": "like Save as", "timeout_ms": 120000},
     {"timer_stop": "save"},
     {"heartbeat": "check", "max_ms": 1000},
     {"expect_file": "large/large-project.loomora", "check": "validate"},

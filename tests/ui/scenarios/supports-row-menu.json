@@ -15,9 +15,6 @@
   ],
   "steps": [
     {
-      "go": "shell.nav-project"
-    },
-    {
       "pick": "refgen/multi.loomora"
     },
     {
@@ -92,9 +89,6 @@
           "3D, planned"
         ]
       ]
-    },
-    {
-      "go": "shell.nav-project"
     },
     {
       "pick": "refgen/basic.loomora"

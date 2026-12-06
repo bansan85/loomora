@@ -1,6 +1,6 @@
 {
   "name": "open-clean-report",
-  "description": "The validation report of the Project page is shown for a file with a warning and hidden again by the next Open of a clean file: a clean full file shows no report, no Errors list and no Warnings list.",
+  "description": "The validation report popup is shown for a file with a warning and absent again by the next Open of a clean file: a clean full file shows no report, no Errors list and no Warnings list.",
   "assumptions": [
     "the fixtures are written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): refgen/basic.loomora (title Living room, no error and no warning) and corpus/warning-warn.nail_distance.loomora (one warning, code warn.nail_distance)",
     "the report panel is Collapsed when it is hidden: project.report-panel is absent, and the same holds for its lists (Errors and Warnings) that the panel holds",
@@ -11,11 +11,11 @@
     "corpus/warning-warn.nail_distance.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "corpus/warning-warn.nail_distance.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.warnings-list", "contains": "warn.nail_distance", "timeout_ms": 10000},
     {"expect_absent": "project.errors-list"},
+    {"invoke": "project.close-report-button"},
 
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},

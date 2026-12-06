@@ -5,16 +5,13 @@
     "fixture composition/heart.loomora: the composition Composition uses the layout Nails, whose offset is 0 and 0 mm and whose nails all stay inside the 200 mm support when it moves by 0.1 mm in x (to check when the scenario is run)",
     "10000 mm in y is refused by the check, the nails would leave the support",
     "the composition is opened with Edit… in the menu of its row; the editor stays open when the Composition tab is shown again (the page is cached, as the Nail layouts page)",
-    "the project is unsaved after the stored move: the Save button of the Project page is enabled (ProjectPage.xaml, project.save-button)",
+    "the project is unsaved after the stored move: the Save button of the title bar is enabled (ShellTitleBar.xaml, project.save-button)",
     "the project is left unsaved; no close, so no prompt"
   ],
   "files": [
     "composition/heart.loomora"
   ],
   "steps": [
-    {
-      "go": "shell.nav-project"
-    },
     {
       "pick": "composition/heart.loomora"
     },
@@ -28,7 +25,8 @@
       "timeout_ms": 10000
     },
     {
-      "expect_disabled": "project.save-button"
+      "expect_enabled": "project.save-button",
+      "help": "like Save as"
     },
     {
       "go": "shell.nav-composition"
@@ -56,9 +54,6 @@
       "expect": "composition.x-box",
       "value": "0.1",
       "timeout_ms": 10000
-    },
-    {
-      "go": "shell.nav-project"
     },
     {
       "expect_enabled": "project.save-button",

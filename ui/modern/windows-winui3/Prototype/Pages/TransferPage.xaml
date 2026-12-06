@@ -131,7 +131,7 @@
             </Expander>
 
             <!-- Results and export options, moved from the Project page: an export writes a copy of the saved project with a profile and
-                 a subset of results (Session.ExportAsync). Save on the Project page always writes the full project with all results. -->
+                 a subset of results (Session.ExportAsync). Save in the title bar always writes the full project with all results. -->
             <StackPanel Spacing="16">
                 <TextBlock Text="Results" Style="{ThemeResource SubtitleTextBlockStyle}"
                            AutomationProperties.HeadingLevel="Level2" />

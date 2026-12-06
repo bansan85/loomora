@@ -8,7 +8,7 @@
     "a list is chosen with set on its id and the row name (the convention of export-profiles and roundtrip-matrix): the 3D row is named Cube 100, 3D, planned (ui/modern/windows-winui3/Prototype/Pages/SupportZones.cs, RowName)",
     "the weaving strategy option of the Compute path page is gone: the three checks that the Interleaved choice is disabled are now checks that the weaving strategy group is absent (same step numbers)",
     "the expanders that are collapsed by default (no IsExpanded in the XAML) are opened by invoke on their section id, the convention of the Export options section, now on the Transfer page (transfer.export-options-section): settings.workshop-section, workshop.mode-and-pace-section, compute.weaving-and-limits-section, compute.quality-and-engine-section; the Workshop expander is inside the player, which is shown only once a result is started (workshop.result1-start-button, the one result of the basic fixture), so that step comes first; each is invoked once per page visit, a restart or a new page visit collapses them again",
-    "settings.unavailable-features-list (a List, the eight rows of Settings > Features not available here, two cells per row: the location, then the reason, in the table order of Unavailable.cs). Used by the expect_list of the Settings part. The list is always shown on the Settings page (no expander), so no step opens a section for it",
+    "settings.unavailable-features-list (a List, the twelve rows of Settings > Features not available here, two cells per row: the location, then the reason, in the table order of Unavailable.cs). Used by the expect_list of the Settings part. The list is always shown on the Settings page (no expander), so no step opens a section for it",
     "Network: the remote choice and its four controls are disabled; the only choice left is This device. The Encryption control of T085 is network.remote-tls-toggle (header Encryption (TLS), accessible name Remote TLS, automation-ids.md)",
     "Compute path: Save computation of T087 is compute.save-result-button, named Save result in automation-ids.md; the same control is assumed. The parameters that have a member in compute_path (ADR 0026 and ADR 0028 point 2: picture type as mode, fill pattern, hatching angle and step, number of lines, resolution, engine) are saved in compute.json and must be the same after the restart. The hatching angle and step are the members compute_path.hatching.angle_deg and compute_path.hatching.step_mm (ADR 0028 point 2, present when the fill pattern is hatching): they belong to the solid shapes picture type, which this version disables (spec 006, FR-018), so their values are not checked here; only their absence in photograph mode is (steps 68, 70, 72 and 127 to 129, see the assumption on the fill pattern). The ids compute.maximum-string-length-number, compute.error-threshold-number and compute.start-nail-number are saved too and are covered by roundtrip-matrix (T096), not here",
     "Compute path: the fill pattern controls are shown for solid shapes only (the photograph shows the algorithm instead). Solid shapes is disabled in this version (spec 006, FR-018), so the fill pattern controls cannot be set: the three hatching controls are checked absent in photograph mode (expect_absent, steps 68, 70, 72 and 127 to 129), and steps 67, 69 and 71, the sets of these controls, are wait steps of 0 ms that keep the step numbers. The page opens on the picture type saved in compute_path.mode (photo or vector), else on the type saved for the image; the photograph is the default (ComputePage.xaml, SelectedIndex 1).",
@@ -27,7 +27,6 @@
     "path-reference.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/multi.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
@@ -46,7 +45,6 @@
     {"invoke": "supports.back-to-the-supports-button"},
     {"expect_disabled": "supports.support3-actions-button", "reason": "3D supports are planned and not available in this version."},
 
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -123,14 +121,16 @@
       ["Supports: Choose CSV file for the CSV coordinates shape", "CSV coordinates supports are not available in this version."],
       ["Workshop: Voice mode", "Speech recognition is not available in this version."],
       ["Settings: Voice option", "Spoken narration is not available in this version."],
-      ["Settings: Language option", "Only English is available in this version."]
+      ["Settings: Language option", "Only English is available in this version."],
+      ["Home: Start from a photo", "Starting from a photo is not available in this version."],
+      ["Home: Examples", "Examples are not available in this version."],
+      ["Home: Quick tour", "The quick tour will come in a later version."],
+      ["Home: Long tour", "The long tour will come in a later version."]
     ]},
 
-    {"go": "shell.nav-project"},
     {"set": "project.title-box", "value": "Living room saved"},
     {"invoke": "project.save-button", "timeout_ms": 10000},
     {"restart": true},
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room saved", "timeout_ms": 10000},
@@ -157,9 +157,7 @@
     {"expect": "compute.resolution-combo", "value": "2 px, high quality"},
     {"expect": "compute.engine-combo", "value": "CPU"},
 
-    {"go": "shell.nav-project"},
     {"expect_file": "refgen/basic.loomora", "check": "validate"},
-    {"go": "shell.nav-project"},
     {"pick": "path-reference.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"go": "shell.nav-compute"},

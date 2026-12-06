@@ -57,27 +57,24 @@ def file_id(item_id):
 
 # The steps that open the matrix project and read its title.
 def open_matrix():
-    return [{"go": "shell.nav-project"}, {"pick": MATRIX},
+    return [{"pick": MATRIX},
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
             {"expect": "project.title-box", "value": "Living room", "timeout_ms": OPEN_MS}]
 
 
 def save_and_restart():
-    return [{"go": "shell.nav-project"}, {"invoke": "project.save-button", "timeout_ms": OPEN_MS}, {"restart": True}]
+    return [{"invoke": "project.save-button", "timeout_ms": OPEN_MS}, {"restart": True}]
 
 
 def part_project(values):
     steps = []
     file_case = {"typical": "matrix"}
-    first = True
     for case, title in values["project"]["titles"].items():
         name = "project-%s.loomora" % case
-        steps += [{"go": "shell.nav-project"}] if first else []
-        first = False
         steps += [{"invoke": "project.new-project-button"},
                   {"set": values["project"]["title-box"], "value": title},
                   {"pick": name}, {"invoke": "project.save-as-button", "timeout_ms": OPEN_MS},
-                  {"restart": True}, {"go": "shell.nav-project"}, {"pick": name},
+                  {"restart": True}, {"pick": name},
                   {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
                   {"expect": "project.title-box", "value": title, "timeout_ms": OPEN_MS},
                   {"expect_file": name, "check": "matrix:project", "case": file_case.get(case, case),
@@ -90,15 +87,15 @@ def part_images(values):
     pictures = [(ORIENTATION_PICTURE, ORIENTATION_NAME)] + [(p["file"], p["name"]) for p in values["images"]["pictures"]]
     summary = "Solid shapes, 16 \u00d7 32 px"   # what the list shows for a picture: type, size
     rows = [[name, summary] for _, name in pictures]
-    steps = [{"go": "shell.nav-project"}, {"invoke": "project.new-project-button"},
+    steps = [{"invoke": "project.new-project-button"},
              {"set": "project.title-box", "value": "Pictures"}, {"go": "shell.nav-images"}]
     for k, (path, name) in enumerate(pictures):
         steps += [{"pick": path},
                   {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS},
                   {"expect_list": lst, "rows": [[n, summary] for _, n in pictures[:k + 1]]}]
-    steps += [{"go": "shell.nav-project"}, {"pick": "project-pictures.loomora"},
+    steps += [{"pick": "project-pictures.loomora"},
               {"invoke": "project.save-as-button", "timeout_ms": OPEN_MS}, {"restart": True},
-              {"go": "shell.nav-project"}, {"pick": "project-pictures.loomora"},
+              {"pick": "project-pictures.loomora"},
               {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
               {"expect": "project.title-box", "value": "Pictures", "timeout_ms": OPEN_MS},
               {"go": "shell.nav-images"}, {"expect_list": lst, "rows": rows}]

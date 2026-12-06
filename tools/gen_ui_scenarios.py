@@ -1281,8 +1281,7 @@ def dumps_scenario(name, description, assumptions, files, steps):
 
 
 def open_steps(path):
-    return [{"go": "shell.nav-project"},
-            {"pick": path},
+    return [{"pick": path},
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS}]
 
 
@@ -1342,16 +1341,15 @@ def gen_open_valid(cases):
         exp = describe(c.build())
         steps += expected_pages(path, exp, clean=c.kind == "valid" and exp["editable"])
         if c.kind == "warning":
-            steps.append({"go": "shell.nav-project"})
             steps.append({"expect": "project.warnings-list", "contains": meta["code"]})
             steps.append({"invoke": "project.close-report-button"})
         count += 1
     assumptions = [
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
-        "every file is opened with Open on the Project page; a file that was not edited is not unsaved, so no prompt appears between two files",
-        "the report of the Project page is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",
+        "every file is opened with Open in the title bar; a file that was not edited is not unsaved, so no prompt appears between two files",
+        "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",
         "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'; Nail layouts: 'Support: <name>', with ', 3D, planned' on a 3D support), each read from the file itself by tools/gen_ui_scenarios.py",
-        "the report area is read on the Project page, so a step goes back to it after the pages are read",
+        "the report popup is read when it opens and closed before the next step (it is modal)",
         "the Supports and Nail layouts lists show every item, a 3D one read-only; the Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",
         "same-bytes: opening a file leaves its bytes and modification time unchanged (FR-004)",
         "expected content of a corpus file is read from the file itself by tools/gen_ui_scenarios.py; the one of a refgen reference is its REFGEN table, checked against the real outputs by --refgen-dir",
@@ -1385,8 +1383,7 @@ def gen_open_invalid(cases):
                        % (c.filename, meta["code"], meta["severity"]))
         path = "corpus/" + c.filename
         files.append(path)
-        steps += [{"go": "shell.nav-project"},
-                  {"pick": path},
+        steps += [{"pick": path},
                   {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
                   {"expect": "project.errors-list", "contains": expected_code(meta), "timeout_ms": OPEN_MS},
                   {"expect": "project.title-box", "value": CURRENT_TITLE},

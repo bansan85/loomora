@@ -264,7 +264,7 @@ public sealed partial class TransferPage : Page
     // The report after a successful export: where it went and with what, and the backend warnings.
     private void ShowExportReport(ProjectCommands.ExportRun run)
     {
-        List<string> warnings = run.Result.Issues.Where(issue => !issue.IsError).Select(ProjectPage.IssueText).ToList();
+        List<string> warnings = run.Result.Issues.Where(issue => !issue.IsError).Select(ReportText.IssueText).ToList();
         ExportReportText.Text = "Export to \"" + Path.GetFileName(run.Path) + "\" with the " +
                                 (run.Profile == ExportProfile.Light ? "light" : "full") + " profile and " +
                                 Count(run.ResultCount, "result") + ": no error, " + Count(warnings.Count, "warning") + ".";

@@ -7,7 +7,7 @@
     "'no setting appears in any project file' is checked by expect_file with check no-settings (python tools/gen_ui_scenarios.py --check-no-settings: no root settings.json entry, no member named theme, winding, pace_beep, visual_pulse or recent in any JSON entry at any depth, no text pace_beep or visual_pulse in any entry; the settings.json that a result owns, results/<n>/settings.json, is not an application setting). Part 5 also keeps validate of the saved copy, same-bytes of the opened project and expect_no_file settings.json (the settings file lives in the application data folder, never in the work directory; the glob is exact on purpose: *settings* would also match settings-check.loomora).",
     "MISSING STEP (contract): 'Voice is not stored' has no check. expect_file reads the work directory only, not the settings.json of the application data folder. Proposed: a path relative to the application data folder.",
     "a recent project whose file is missing: the step delete removes refgen/multi.loomora from the work directory after the second restart of Part 3 (it fails when the file is not there) and a restart follows it: the recent list then shows basic only, since a recent project whose file is missing is not shown.",
-    "the Remove button of a recent row has the id project.recent<N>-remove-button, N the row index (ProjectPage.xaml); its removal is checked in recent-remove-row.json",
+    "the Remove button of a recent row has the id project.recent<N>-remove-button, N the row index (HomePage.xaml); its removal is checked in recent-remove-row.json",
     "project.recent-list rows: one text cell per row, the file name without its extension (RecentRow.Title, shown by RecentItemTemplate in ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml; the full path is its tooltip). Its ToString() is the same name, since set chooses the row by its name (the contract's rule for data items). The list is hidden while a project is open (the Project page shows it only with no project), so the rows are read after a restart. The order, most recent first, is an assumption: the spec does not state it.",
     "set on project.recent-list must open the row. The list has SelectionMode None with ItemClick, so T094 must make the choice by the runner raise the same path as a click (a selection peer, or the item click). The scenario uses set on the list id and the row name, the convention of export-profiles.",
     "the Workshop expander settings.workshop-section is collapsed by default (no IsExpanded in SettingsPage.xaml, line 58). It holds the winding, pace beep, visual pulse and voice controls, so it is invoked once per page visit, as disabled-features.json does.",
@@ -43,7 +43,6 @@
     {"expect": "settings.pace-beep-toggle", "value": true},
     {"expect": "settings.visual-pulse-on-each-step-toggle", "value": true},
 
-    {"go": "shell.nav-project"},
     {"pick": "refgen/multi.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
@@ -52,13 +51,11 @@
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
     {"restart": true},
     {"expect_first_window_theme": "Dark"},
-    {"go": "shell.nav-project"},
-    {"expect_list": "project.recent-list", "rows": [["basic"], ["multi"]]},
+    {"expect_list": "project.recent-list", "rows": [["basic", "Opened today"], ["multi", "Opened today"]]},
 
     {"delete": "refgen/multi.loomora"},
     {"restart": true},
-    {"go": "shell.nav-project"},
-    {"expect_list": "project.recent-list", "rows": [["basic"]]},
+    {"expect_list": "project.recent-list", "rows": [["basic", "Opened today"]]},
 
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
