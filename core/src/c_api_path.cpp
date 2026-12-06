@@ -95,29 +95,42 @@ const char *used_engine_name(loomora::path::EngineUsed used) {
     return used == loomora::path::kEngineUsedGpu ? "gpu" : "cpu";
 }
 
-// The capability report of the last loomora_path_gpu_info call. validate reads it and never creates a device (contract,
-// Request). GpuRuntime does not offer a read of its cache, so the C layer keeps this copy. Empty until that call.
+// The capability reports read by loomora_path_gpu_info, one per adapter kind. validate and job create read them and
+// never start the runtime (contract, Request). GpuRuntime does not offer a read of its cache, so the C layer keeps
+// these copies. A kind stays unknown until gpu_info stores its report, and gpu_info reads the hardware adapter only.
 class KnownReport {
 public:
-    void store(const loomora::path::gpu::CapabilityReport &report) {
+    void store(loomora::path::gpu::AdapterKind kind, const loomora::path::gpu::CapabilityReport &report) {
         std::lock_guard<std::mutex> lock(mutex_);
-        report_ = report;
-        known_ = true;
+        reports_[slot_of(kind)] = report;
+        known_[slot_of(kind)] = true;
     }
 
-    // Copies the stored report into *out. Returns false when no report was stored yet.
-    bool load(loomora::path::gpu::CapabilityReport *out) const {
+    // Copies the stored report of kind into *out. Returns false when no report of kind was stored yet.
+    bool load(loomora::path::gpu::AdapterKind kind, loomora::path::gpu::CapabilityReport *out) const {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (known_)
-            *out = report_;
-        return known_;
+        const std::size_t slot = slot_of(kind);
+        if (known_[slot])
+            *out = reports_[slot];
+        return known_[slot];
     }
 
 private:
+    // 0 for the hardware adapter, 1 for WARP.
+    static std::size_t slot_of(loomora::path::gpu::AdapterKind kind) {
+        return kind == loomora::path::gpu::AdapterKind::kSoftware ? 1 : 0;
+    }
+
     mutable std::mutex mutex_;
-    bool known_ = false;
-    loomora::path::gpu::CapabilityReport report_;
+    bool known_[2] = {false, false};
+    loomora::path::gpu::CapabilityReport reports_[2];
 };
+
+// The adapter kind named by the gpu_adapter member of a request.
+loomora::path::gpu::AdapterKind adapter_kind_of(loomora::path::GpuAdapter adapter) {
+    return adapter == loomora::path::kGpuAdapterSoftware ? loomora::path::gpu::AdapterKind::kSoftware
+                                                         : loomora::path::gpu::AdapterKind::kHardware;
+}
 
 KnownReport &known_report() {
     static KnownReport known;
@@ -381,7 +394,7 @@ int32_t check_gpu_request(const loomora::format::ProjectReader &reader, const lo
     if (rq.engine != loomora::path::kEngineGpu)
         return 0;
     loomora::path::gpu::CapabilityReport report;
-    if (!known_report().load(&report))
+    if (!known_report().load(adapter_kind_of(rq.gpu_adapter), &report))
         return 0;
     const int32_t lowest_level = 2;
     loomora::path::gpu::JobSize size;
@@ -672,9 +685,10 @@ int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *na
 int64_t loomora_path_gpu_info(int32_t refresh, char *buf, size_t cap) {
     try {
         loomora::path::gpu::GpuRuntime &runtime = gpu_runtime();
+        const loomora::path::gpu::AdapterKind kind = loomora::path::gpu::AdapterKind::kHardware;
         const loomora::path::gpu::CapabilityReport report =
-            refresh != 0 ? runtime.refresh_capability() : runtime.capability();
-        known_report().store(report);
+            refresh != 0 ? runtime.refresh_capability(kind) : runtime.capability(kind);
+        known_report().store(kind, report);
         return give_text(loomora::path::gpu::capability_report_json(report), buf, cap);
     } catch (...) {
         return loomora::format::code_of_current_exception();
