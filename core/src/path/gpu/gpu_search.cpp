@@ -56,8 +56,8 @@ const std::size_t kStagingBytes = kStateBytes + kMaxBatchLines * kWordBytes;
 // Constant word that the host sets for each batch: the absolute line limit of the batch (layout.hlsli, kArgBatchLines).
 const std::size_t kArgBatchLines = 7;
 
-// Buffers of one search. Each kernel binds its slots in the order of its register table (read-only t registers, then
-// the u registers), and the argument buffer last (the constant buffer b0).
+// Buffers of one search. A kernel reaches them through the registers of its table below. The argument buffer is not in
+// the tables: it is bound to b0 of every kernel.
 enum Slot {
     kSlotResidual,
     kSlotTargetMask,
@@ -84,27 +84,64 @@ enum IterationKernel {
     kIterCount
 };
 
-const Slot kBeginSlots[] = {kSlotState};
-const Slot kGeometrySlots[] = {kSlotNails, kSlotAdmissible, kSlotCandGeo, kSlotCandInfo, kSlotState};
-const Slot kGainsSlots[] = {kSlotTargetMask, kSlotCandGeo, kSlotCandInfo, kSlotResidual, kSlotCandGain, kSlotState};
-const Slot kSelectSlots[] = {kSlotCandInfo, kSlotCandGain, kSlotSteps, kSlotState};
-const Slot kApplySlots[] = {kSlotTargetMask, kSlotTransmit, kSlotCandGeo, kSlotResidual, kSlotState};
+// Read-only t register (kSrv) or writable u register (kUav) of a kernel: its number, the buffer bound to it and the
+// element size that the kernel declares (core/src/path/gpu/shaders/).
+enum class RegisterKind { kSrv, kUav };
 
-// A kernel of the iteration: its name in the compiled kernels (the shader file name without extension) and its slots.
+struct RegisterUse {
+    RegisterKind kind;
+    std::uint32_t number;
+    Slot buffer;
+    ElementBytes element;
+};
+
+const RegisterUse kBeginRegisters[] = {
+    {RegisterKind::kUav, 5, kSlotState, ElementBytes::k4},
+};
+const RegisterUse kGeometryRegisters[] = {
+    {RegisterKind::kSrv, 2, kSlotNails, ElementBytes::k16},
+    {RegisterKind::kSrv, 3, kSlotAdmissible, ElementBytes::k4},
+    {RegisterKind::kUav, 1, kSlotCandGeo, ElementBytes::k16},
+    {RegisterKind::kUav, 2, kSlotCandInfo, ElementBytes::k16},
+    {RegisterKind::kUav, 5, kSlotState, ElementBytes::k4},
+};
+const RegisterUse kGainsRegisters[] = {
+    {RegisterKind::kSrv, 0, kSlotTargetMask, ElementBytes::k4},
+    {RegisterKind::kSrv, 4, kSlotCandGeo, ElementBytes::k16},
+    {RegisterKind::kSrv, 5, kSlotCandInfo, ElementBytes::k16},
+    {RegisterKind::kUav, 0, kSlotResidual, ElementBytes::k4},
+    {RegisterKind::kUav, 3, kSlotCandGain, ElementBytes::k16},
+    {RegisterKind::kUav, 5, kSlotState, ElementBytes::k4},
+};
+const RegisterUse kSelectRegisters[] = {
+    {RegisterKind::kSrv, 5, kSlotCandInfo, ElementBytes::k16},
+    {RegisterKind::kSrv, 6, kSlotCandGain, ElementBytes::k16},
+    {RegisterKind::kUav, 4, kSlotSteps, ElementBytes::k4},
+    {RegisterKind::kUav, 5, kSlotState, ElementBytes::k4},
+};
+const RegisterUse kApplyRegisters[] = {
+    {RegisterKind::kSrv, 0, kSlotTargetMask, ElementBytes::k4},
+    {RegisterKind::kSrv, 1, kSlotTransmit, ElementBytes::k8},
+    {RegisterKind::kSrv, 4, kSlotCandGeo, ElementBytes::k16},
+    {RegisterKind::kUav, 0, kSlotResidual, ElementBytes::k4},
+    {RegisterKind::kUav, 5, kSlotState, ElementBytes::k4},
+};
+
+// A kernel of the iteration: its name in the compiled kernels (the shader file name without extension), its registers.
 struct KernelUse {
     const char *name;
-    const Slot *slots;
+    const RegisterUse *registers;
     std::size_t count;
 };
 
 const std::size_t kIterationSize = kIterCount;
 
 const KernelUse kIteration[kIterCount] = {
-    {"begin", kBeginSlots, sizeof kBeginSlots / sizeof kBeginSlots[0]},
-    {"geometry", kGeometrySlots, sizeof kGeometrySlots / sizeof kGeometrySlots[0]},
-    {"gains", kGainsSlots, sizeof kGainsSlots / sizeof kGainsSlots[0]},
-    {"select", kSelectSlots, sizeof kSelectSlots / sizeof kSelectSlots[0]},
-    {"apply", kApplySlots, sizeof kApplySlots / sizeof kApplySlots[0]},
+    {"begin", kBeginRegisters, sizeof kBeginRegisters / sizeof kBeginRegisters[0]},
+    {"geometry", kGeometryRegisters, sizeof kGeometryRegisters / sizeof kGeometryRegisters[0]},
+    {"gains", kGainsRegisters, sizeof kGainsRegisters / sizeof kGainsRegisters[0]},
+    {"select", kSelectRegisters, sizeof kSelectRegisters / sizeof kSelectRegisters[0]},
+    {"apply", kApplyRegisters, sizeof kApplyRegisters / sizeof kApplyRegisters[0]},
 };
 
 // Thread groups of a kernel for nail_count nails: begin and select and apply use one group, geometry runs 64 lanes per
@@ -123,6 +160,19 @@ std::uint32_t groups_of(IterationKernel kernel, std::size_t nail_count) {
 void require(bool ok, const char *what) {
     if (!ok)
         throw GpuError(std::string("GPU search input out of range: ") + what);
+}
+
+// Throws GpuError with the message of a failed device call. call names the call for the message.
+void check_device(const DeviceStatus &status, const char *call) {
+    if (!status.ok)
+        throw GpuError(std::string("GPU ") + call + " failed: " + status.message);
+}
+
+// Creates a buffer of kind and returns its id. Throws GpuError when the device refuses it.
+BufferId make_buffer(D3D12Device &device, std::size_t size_bytes, BufferKind kind) {
+    BufferId buffer = 0;
+    check_device(device.create_buffer(size_bytes, kind, &buffer), "create_buffer");
+    return buffer;
 }
 
 bool within_coordinate(std::int64_t value) { return value > -kCoordinateLimit && value < kCoordinateLimit; }
@@ -238,7 +288,7 @@ HostData prepare(const GreedyInput &input) {
 template <typename T>
 void upload_all(D3D12Device &device, BufferId buffer, const std::vector<T> &values) {
     if (!values.empty())
-        device.upload(buffer, 0, values.data(), values.size() * sizeof(T));
+        check_device(device.upload(buffer, 0, values.data(), values.size() * sizeof(T)), "upload");
 }
 
 // Steps word 0: the start nail with clockwise rotation.
@@ -315,7 +365,7 @@ GpuSearch::Impl::Impl(GreedyInput input, AdapterKind adapter, GpuRuntime &rt)
     create_buffers(host);
     build_iteration();
     upload_start(host);
-    device->submit_and_wait();
+    check_device(device->submit_and_wait(), "submit_and_wait");
 
     masked = host.masked;
     error_sum = host.error_sum;
@@ -339,40 +389,47 @@ void GpuSearch::Impl::register_kernels(const std::vector<KernelCode> &code) {
         }
         if (found == nullptr)
             throw GpuError(std::string("GPU kernel missing from the build: ") + kIteration[k].name);
-        kernels[k] = device->register_kernel(*found);
+        check_device(device->register_kernel(*found, &kernels[k]), "register_kernel");
     }
 }
 
 // Creates the buffers of data-model.md. The storage buffers are written by the upload of upload_start, the argument
 // buffer is written by each batch, and the staging buffer receives the readback.
 void GpuSearch::Impl::create_buffers(const HostData &host) {
+    D3D12Device &dev = *device;
     const std::size_t nails = nail_count;
     const std::size_t candidates = 2 * nails;
-    buffers[kSlotResidual] = device->create_buffer(host.residual.size() * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotTargetMask] = device->create_buffer(host.target_mask.size() * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotTransmit] = device->create_buffer(host.transmit.size() * sizeof(std::uint64_t), BufferKind::kStorage);
-    buffers[kSlotNails] = device->create_buffer(nails * 4 * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotAdmissible] = device->create_buffer(host.admissible.size() * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotCandGeo] = device->create_buffer(candidates * 4 * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotCandInfo] = device->create_buffer(candidates * 4 * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotCandGain] = device->create_buffer(candidates * 4 * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotSteps] = device->create_buffer((kMaxLines + 1) * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotState] = device->create_buffer(kStateBytes, BufferKind::kStorage);
-    buffers[kSlotArgs] = device->create_buffer(kArgBytes, BufferKind::kUpload);
-    buffers[kSlotStaging] = device->create_buffer(kStagingBytes, BufferKind::kReadback);
+    buffers[kSlotResidual] = make_buffer(dev, host.residual.size() * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotTargetMask] = make_buffer(dev, host.target_mask.size() * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotTransmit] = make_buffer(dev, host.transmit.size() * sizeof(std::uint64_t), BufferKind::kStorage);
+    buffers[kSlotNails] = make_buffer(dev, nails * 4 * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotAdmissible] = make_buffer(dev, host.admissible.size() * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotCandGeo] = make_buffer(dev, candidates * 4 * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotCandInfo] = make_buffer(dev, candidates * 4 * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotCandGain] = make_buffer(dev, candidates * 4 * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotSteps] = make_buffer(dev, (kMaxLines + 1) * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotState] = make_buffer(dev, kStateBytes, BufferKind::kStorage);
+    buffers[kSlotArgs] = make_buffer(dev, kArgBytes, BufferKind::kUpload);
+    buffers[kSlotStaging] = make_buffer(dev, kStagingBytes, BufferKind::kReadback);
 }
 
-// The dispatches of one line: each kernel with its groups and its bindings, every dispatch followed by a UAV barrier.
-// Every dispatch writes a buffer that a later one of the iteration, or of the next one, reads (research D6).
+// The dispatches of one line: each kernel with its groups, its srvs, its uavs and the argument buffer, followed by a UAV
+// barrier. Every dispatch writes a buffer that a later one of the iteration, or of the next one, reads (research D6).
 void GpuSearch::Impl::build_iteration() {
     iteration.clear();
     for (std::size_t k = 0; k < kIterationSize; ++k) {
         DispatchStep step = DispatchStep();
         step.kernel = kernels[k];
         step.groups = groups_of(static_cast<IterationKernel>(k), nail_count);
-        for (std::size_t s = 0; s < kIteration[k].count; ++s)
-            step.bindings.push_back(buffers[kIteration[k].slots[s]]);
-        step.bindings.push_back(buffers[kSlotArgs]);
+        for (std::size_t r = 0; r < kIteration[k].count; ++r) {
+            const RegisterUse &use = kIteration[k].registers[r];
+            const BufferBinding binding = {use.number, buffers[use.buffer], use.element};
+            if (use.kind == RegisterKind::kSrv)
+                step.srvs.push_back(binding);
+            else
+                step.uavs.push_back(binding);
+        }
+        step.constants = buffers[kSlotArgs];
         step.uav_barrier_after = true;
         iteration.push_back(step);
     }
@@ -387,9 +444,9 @@ void GpuSearch::Impl::upload_start(const HostData &host) {
     upload_all(dev, buffers[kSlotTransmit], host.transmit);
     upload_all(dev, buffers[kSlotNails], host.nail_records);
     upload_all(dev, buffers[kSlotAdmissible], host.admissible);
-    dev.upload(buffers[kSlotState], 0, host.state, kStateBytes);
+    check_device(dev.upload(buffers[kSlotState], 0, host.state, kStateBytes), "upload");
     const std::uint32_t start = start_record(static_cast<std::size_t>(host.state[kWordCurrentNail]));
-    dev.upload(buffers[kSlotSteps], 0, &start, kWordBytes);
+    check_device(dev.upload(buffers[kSlotSteps], 0, &start, kWordBytes), "upload");
 }
 
 std::uint64_t GpuSearch::Impl::read_clock() const {
@@ -402,13 +459,10 @@ std::uint64_t GpuSearch::Impl::read_clock() const {
 GpuSearch::Impl::Batch GpuSearch::Impl::submit(std::size_t size) {
     const std::size_t first = lines;
     args[kArgBatchLines] = static_cast<std::uint32_t>(first + size);
-    device->upload(buffers[kSlotArgs], 0, args, kArgBytes);
+    check_device(device->upload(buffers[kSlotArgs], 0, args, kArgBytes), "upload");
 
-    std::vector<DispatchStep> dispatches;
-    dispatches.reserve(iteration.size() * size);
     for (std::size_t line = 0; line < size; ++line)
-        dispatches.insert(dispatches.end(), iteration.begin(), iteration.end());
-    device->record_batch(dispatches);
+        check_device(device->record_batch(iteration), "record_batch");
 
     CopyRange state_copy = CopyRange();
     state_copy.source = buffers[kSlotState];
@@ -416,23 +470,23 @@ GpuSearch::Impl::Batch GpuSearch::Impl::submit(std::size_t size) {
     state_copy.target = buffers[kSlotStaging];
     state_copy.target_offset = 0;
     state_copy.bytes = kStateBytes;
-    device->record_copy(state_copy);
+    check_device(device->record_copy(state_copy), "record_copy");
     CopyRange steps_copy = CopyRange();
     steps_copy.source = buffers[kSlotSteps];
     steps_copy.source_offset = (first + 1) * kWordBytes;
     steps_copy.target = buffers[kSlotStaging];
     steps_copy.target_offset = kStateBytes;
     steps_copy.bytes = size * kWordBytes;
-    device->record_copy(steps_copy);
+    check_device(device->record_copy(steps_copy), "record_copy");
 
     const std::uint64_t started = read_clock();
-    device->submit_and_wait();
+    check_device(device->submit_and_wait(), "submit_and_wait");
     const std::uint64_t ended = read_clock();
     ++batches;
 
     const std::size_t bytes = kStateBytes + size * kWordBytes;
     std::vector<std::uint32_t> readback(bytes / kWordBytes);
-    device->download(buffers[kSlotStaging], 0, readback.data(), bytes);
+    check_device(device->download(buffers[kSlotStaging], 0, readback.data(), bytes), "download");
     const std::uint32_t *state = readback.data();
     const std::uint32_t *drawn = readback.data() + kStateWords;
 
@@ -467,7 +521,8 @@ GpuSearch::Impl::Batch GpuSearch::Impl::submit(std::size_t size) {
 
 // Draws lines in batches until max_lines lines are drawn or the run stops. The batch policy sizes each batch from the
 // last one. After each batch that drew lines the callback runs. A stop of the GPU state is final. A cancel is final
-// too, and it applies when the GPU state is not done (a done run keeps its own reason).
+// too, except that a done run keeps its own reason and a cancel on the batch that reaches max_lines gives way to the
+// line limit.
 StopReason GpuSearch::Impl::run(std::size_t max_lines, GreedyCallback callback, void *user) {
     if (stop != kStopNone)
         return stop;
@@ -488,7 +543,7 @@ StopReason GpuSearch::Impl::run(std::size_t max_lines, GreedyCallback callback, 
             stop = outcome.reason;
             return stop;
         }
-        if (cancelled) {
+        if (cancelled && lines < max_lines) {
             stop = kStopUser;
             return stop;
         }
