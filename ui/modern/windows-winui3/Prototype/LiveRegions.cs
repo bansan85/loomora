@@ -50,6 +50,9 @@ internal static class LiveRegions
             Watch(VisualTreeHelper.GetChild(root, i));
     }
 
+    // Tells the screen reader that the text of a live region shown with its text already set (a popup built at once) is there to read.
+    internal static void Announce(UIElement element) => Raise(element);
+
     // A text that is empty, or an info bar that is closed, has nothing to read.
     private static void Raise(UIElement element)
     {

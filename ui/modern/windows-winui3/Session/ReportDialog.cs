@@ -50,9 +50,14 @@ internal static class ReportDialog
             for (int attempt = 0; attempt < ShowAttempts; attempt++)
             {
                 ContentDialog dialog = new ContentDialog { XamlRoot = root };
-                dialog.Content = BuildContent(report, content, dialog.Hide);
+                dialog.Content = BuildContent(report, content, dialog.Hide, out TextBlock source);
                 bool opened = false;
-                dialog.Opened += (sender, args) => opened = true;
+                // The text is set before the popup opens, so no change of it is seen: it is announced once the popup is open.
+                dialog.Opened += (sender, args) =>
+                {
+                    opened = true;
+                    LiveRegions.Announce(source);
+                };
                 try
                 {
                     await dialog.ShowAsync();
@@ -72,7 +77,8 @@ internal static class ReportDialog
         }
     }
 
-    private static FrameworkElement BuildContent(SessionReport report, ReportContent content, Action hide)
+    private static FrameworkElement BuildContent(SessionReport report, ReportContent content, Action hide,
+                                                 out TextBlock source)
     {
         Button copy = IconButton("project.copy-report-button", "Copy report", "Copy the report to the clipboard", Symbol.Copy);
         Button export = IconButton("project.export-report-button", "Export report", "Save the report to a text file", Symbol.Download);
@@ -93,7 +99,7 @@ internal static class ReportDialog
         Grid.SetColumn(icons, 1);
 
         StackPanel body = new StackPanel { Spacing = 12 };
-        TextBlock source = new TextBlock { Text = content.Source, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        source = new TextBlock { Text = content.Source, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetAutomationId(source, "project.report-source-text");
         AutomationProperties.SetLiveSetting(source, AutomationLiveSetting.Polite);
         source.Visibility = content.Source.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

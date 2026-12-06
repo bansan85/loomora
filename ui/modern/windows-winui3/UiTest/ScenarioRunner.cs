@@ -30,6 +30,7 @@ namespace Loomora.WinUI.UiTest;
 internal sealed partial class ScenarioRunner
 {
     internal const int DefaultTimeoutMs = 5000;
+    private const int WindowReadyTimeoutMs = 10000;
     internal const int CloseTimeoutMs = 10000;
     private const int AnswerSettleMs = 2000;
 
@@ -168,6 +169,7 @@ internal sealed partial class ScenarioRunner
     internal async Task RunAsync()
     {
         _ = MonitorDialogsAsync();
+        await WaitForWindowReadyAsync();
         await StartLiveEventsIfNeededAsync();
         int index = 0;
         foreach (JsonElement step in _document.RootElement.GetProperty("steps").EnumerateArray())
@@ -177,6 +179,17 @@ internal sealed partial class ScenarioRunner
                 continue;
             await RunStepAsync(step, index);
         }
+    }
+
+    // The commands of the title bar need the XAML root of the window: a command that runs before the window is
+    // loaded returns without doing anything. The first step waits for the root (a person cannot press a button
+    // of a window that is not shown yet).
+    private async Task WaitForWindowReadyAsync()
+    {
+        DateTime end = DateTime.UtcNow.AddMilliseconds(WindowReadyTimeoutMs);
+        while (!(_window.Content is FrameworkElement { IsLoaded: true, XamlRoot: not null }) && DateTime.UtcNow < end)
+            await Task.Delay(20);
+        await IdleAsync();
     }
 
     // The answers and picks that nothing used, as FAIL lines (end of the segment, window closed).
@@ -740,9 +753,15 @@ internal sealed partial class ScenarioRunner
             _lines.FailExpected(Name, label, id, "enabled", "disabled");
             return;
         }
-        // The optional "help" is a part of the help text the enabled control must have (its mode: Save or Save as).
+        // The optional "help" is a part of the help text the enabled control must have (its mode: Save or Save as). It is
+        // read again until the timeout ends, because the help text follows the end of the action that changes it (a save).
         string help = step.TryGetProperty("help", out JsonElement helpElement) ? helpElement.GetString() ?? string.Empty : string.Empty;
         string read = Peers.HelpText(element);
+        while (help.Length != 0 && !read.Contains(help, StringComparison.Ordinal) && DateTime.UtcNow < end)
+        {
+            await Task.Delay(50);
+            read = Peers.HelpText(element);
+        }
         if (help.Length == 0 || read.Contains(help, StringComparison.Ordinal))
             _lines.Pass(Name, label, id + " is enabled");
         else
