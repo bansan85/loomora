@@ -165,6 +165,13 @@ PATH_FIXTURES = ("path-reference.loomora",)
 PATH_UNSAVED_FIXTURES = ("path/path-unsaved.loomora",)
 PATH_UNSAVED_TITLE = "Path unsaved"
 
+# The fixture of save-warnings-notice.json: written by warned_spools_bytes() into save/, checked by check_warned_spools().
+# The basic reference with SPOOLS_OVER_THRESHOLD spools: the format warns above 1,000 items per kind (requirements
+# specification, mandatory validation on import), on opening and on saving, so that Save as carries one warning.
+WARNED_SPOOLS_FIXTURES = ("save/spools-over-threshold.loomora",)
+WARN_ITEMS_PER_KIND = 1000
+SPOOLS_OVER_THRESHOLD = WARN_ITEMS_PER_KIND + 1
+
 # The engine scenarios of spec 009 (compute-engine-*.json). The first three open ENGINE_FIXTURE (the project of
 # compute-path). The fourth opens ENGINE_REFUSED_FIXTURE, a project the GPU refuses on every adapter: written by
 # path_project_bytes(ENGINE_REFUSED_SPEC), checked by check_engine_refused().
@@ -1428,6 +1435,36 @@ def check_engine_refused(data):
     return side
 
 
+def warned_spools_bytes():
+    """save/spools-over-threshold.loomora: the basic reference (tools/loomora_pyfmt.py) with SPOOLS_OVER_THRESHOLD spools, so
+    that the one warning of the file is the count of spools above the threshold."""
+    import loomora_pyfmt as pf
+    project = pf.basic_project()
+    project.set("spools.json", OrderedDict([("spools", [pf.spool(i, "Spool %d" % i)
+                                                         for i in range(1, SPOOLS_OVER_THRESHOLD + 1)])]))
+    return project.build()
+
+
+def check_warned_spools(data):
+    """save/spools-over-threshold.loomora read with tools/check_loomora.py: valid, with SPOOLS_OVER_THRESHOLD spools and one
+    issue, a warn.count. Returns the number of spools."""
+    import check_loomora as cl
+    report = cl.check_bytes(data, WARNED_SPOOLS_FIXTURES[0])
+    issues = [(i.severity, i.code) for i in report.issues]
+    if not report.valid or issues != [("warning", "warn.count")]:
+        raise Fail("%s: expected a valid project with the one warning warn.count, got %r" % (WARNED_SPOOLS_FIXTURES[0], issues))
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        spools = len(json.loads(z.read("spools.json").decode("utf-8"))["spools"])
+        counted = json.loads(z.read("manifest.json").decode("utf-8"))["counts"]["spools"]
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError) as e:
+        raise Fail("%s is not a readable project: %s" % (WARNED_SPOOLS_FIXTURES[0], e))
+    if spools != SPOOLS_OVER_THRESHOLD or counted != SPOOLS_OVER_THRESHOLD:
+        raise Fail("%s holds %d spools (manifest: %d), expected %d" % (WARNED_SPOOLS_FIXTURES[0], spools, counted,
+                                                                          SPOOLS_OVER_THRESHOLD))
+    return spools
+
+
 # ---- scenario text -------------------------------------------------------------------------------
 def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None):
     """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report."""
@@ -1763,7 +1800,7 @@ def check_fixture_names(cases):
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
              | set(NAILS_FIXTURES) | set(BASIC_SOLID_FIXTURES) | set(TABLE_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
-             | set(ENGINE_FIXTURES) | {COMMITTED_FIXTURE})
+             | set(WARNED_SPOOLS_FIXTURES) | set(ENGINE_FIXTURES) | {COMMITTED_FIXTURE})
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1773,7 +1810,7 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES, PATH_UNSAVED_FIXTURES, ENGINE_FIXTURES and COMMITTED_FIXTURE do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES, PATH_UNSAVED_FIXTURES, WARNED_SPOOLS_FIXTURES, ENGINE_FIXTURES and COMMITTED_FIXTURE do not produce"
                            % (fname, path))
     return checked
 
@@ -1818,6 +1855,8 @@ def do_check():
           % (NAILS_FIXTURES[0], CIRCLE_FRAME, CIRCLE_LAYOUT, check_circle_outline(circle_outline_bytes())))
     print("ok %s holds the support %s, the layout %s of %d nails, the picture %s and one spool, and no compute.json"
           % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_PICTURE))
+    print("ok %s holds %d spools, above the %d items per kind of the format: valid, with the one warning warn.count"
+          % (WARNED_SPOOLS_FIXTURES[0], check_warned_spools(warned_spools_bytes()), WARN_ITEMS_PER_KIND))
     side = check_engine_refused(path_project_bytes(ENGINE_REFUSED_SPEC))
     print("ok %s holds the support %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
           % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.string_mm, side, side, GPU_MAX_PIXELS))
@@ -1896,6 +1935,14 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         with open(path, "wb") as f:
             f.write(data)
     print("wrote %d unsaved path project into %s" % (len(PATH_UNSAVED_FIXTURES), os.path.join(outdir, "path")))
+    for rel in WARNED_SPOOLS_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = warned_spools_bytes()
+        check_warned_spools(data)
+        with open(path, "wb") as f:
+            f.write(data)
+    print("wrote %d project over the spool threshold into %s" % (len(WARNED_SPOOLS_FIXTURES), os.path.join(outdir, "save")))
     for rel in ENGINE_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
