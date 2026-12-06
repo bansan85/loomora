@@ -5,6 +5,7 @@
 // and shows a failure as a message with the reason, what stayed unchanged and the next step in the notice
 // bar (Prototype/Notice.cs). A failed or cancelled command leaves the previous project as it was.
 // Source: docs/implementation/specs/004-winui3-functional-ui/contracts/ui-session.md, "Session commands".
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
