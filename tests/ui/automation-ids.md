@@ -404,7 +404,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox `ContrastBox` | `compute.contrast-number` | Spinner/Edit | Contrast |
 | ComboBox `ResolutionBox` | `compute.resolution-combo` | ComboBox | Resolution |
 | ComboBox `EngineBox` | `compute.engine-combo` | ComboBox | Engine |
-| TextBlock `EngineText` | `compute.engine-text` | Text | Engine used |
+| TextBlock `EngineText` | `compute.engine-text` | Text | The engine line it shows (its text is its accessible name) |
 
 ## Workshop (`workshop.`)
 
