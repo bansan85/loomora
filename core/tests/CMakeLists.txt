@@ -167,12 +167,14 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # The GPU engine tests (spec 009, T001): path/gpu/test_gpu_*.cpp need Direct3D and are built only with
   # LOOMORA_GPU_ENGINE. path/gpu_pure/test_*.cpp are built on every target. path/gpu_off/test_*.cpp check
   # the build without the engine and are built only without it. spike_*.cpp files are not tests and are
-  # not globbed. An empty folder is an empty glob. Every test case is tagged [path] (the loomora_path test).
+  # not globbed. compare_report.cpp is the helper of test_gpu_compare.cpp, listed by name. An empty folder
+  # is an empty glob. Every test case is tagged [path] (the loomora_path test).
   file(GLOB LOOMORA_GPU_PURE_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/path/gpu_pure/test_*.cpp")
   set(LOOMORA_GPU_TESTS "")
   set(LOOMORA_GPU_OFF_TESTS "")
   if(LOOMORA_GPU_ENGINE)
     file(GLOB LOOMORA_GPU_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/path/gpu/test_gpu_*.cpp")
+    list(APPEND LOOMORA_GPU_TESTS "${CMAKE_CURRENT_SOURCE_DIR}/path/gpu/compare_report.cpp")
   else()
     file(GLOB LOOMORA_GPU_OFF_TESTS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/path/gpu_off/test_*.cpp")
   endif()
