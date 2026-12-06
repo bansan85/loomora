@@ -191,6 +191,12 @@ bool fake_d3d_compile(void *context, const gpu::ShaderSource &source, std::vecto
     return true;
 }
 
+std::int32_t fake_serialize_root_signature(void *, const void *, std::vector<unsigned char> *serialized,
+                                           std::string *) {
+    *serialized = std::vector<unsigned char>{'R', 'S', '0', '1'};
+    return 0;
+}
+
 void fake_release(void *context, void *object) {
     FakeSystem &fake = system_of(context);
     if (fake.live.erase(reinterpret_cast<std::uintptr_t>(object)) == 0) {
@@ -212,6 +218,7 @@ gpu::GpuLoaderTable fake_loader(FakeSystem &fake) {
     table.d3d12_create_device = &fake_create_device;
     table.max_feature_level = &fake_max_feature_level;
     table.query_video_memory_budget = &fake_query_budget;
+    table.d3d12_serialize_root_signature = &fake_serialize_root_signature;
     table.d3d_compile = &fake_d3d_compile;
     table.release = &fake_release;
     return table;
@@ -416,6 +423,11 @@ TEST_CASE("a missing entry point fails the step that needs it", "[path][gpu]") {
     }
     SECTION("no device creation entry point") {
         table.d3d12_create_device = nullptr;
+        gpu::GpuRuntime runtime(table, fake_clock(fake));
+        REQUIRE(runtime.capability().reason == kNoDirect3d12Reason);
+    }
+    SECTION("no root signature serializer") {
+        table.d3d12_serialize_root_signature = nullptr;
         gpu::GpuRuntime runtime(table, fake_clock(fake));
         REQUIRE(runtime.capability().reason == kNoDirect3d12Reason);
     }
