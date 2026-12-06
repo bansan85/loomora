@@ -753,9 +753,15 @@ internal sealed partial class ScenarioRunner
             _lines.FailExpected(Name, label, id, "enabled", "disabled");
             return;
         }
-        // The optional "help" is a part of the help text the enabled control must have (its mode: Save or Save as).
+        // The optional "help" is a part of the help text the enabled control must have (its mode: Save or Save as). It is
+        // read again until the timeout ends, because the help text follows the end of the action that changes it (a save).
         string help = step.TryGetProperty("help", out JsonElement helpElement) ? helpElement.GetString() ?? string.Empty : string.Empty;
         string read = Peers.HelpText(element);
+        while (help.Length != 0 && !read.Contains(help, StringComparison.Ordinal) && DateTime.UtcNow < end)
+        {
+            await Task.Delay(50);
+            read = Peers.HelpText(element);
+        }
         if (help.Length == 0 || read.Contains(help, StringComparison.Ordinal))
             _lines.Pass(Name, label, id + " is enabled");
         else
