@@ -24,6 +24,16 @@ const std::uint32_t kTargetSide = 512; // the target raster of the reference pro
 const std::uint64_t kAvailableBytes =
     1024ull * 1024ull * 1024ull; // the standard level fits (research D9)
 
+// The admissibility table of a job is built in blocks of this many nail pairs, one block per
+// advance call (core/src/path/job.cpp). The blocks of a project of `nails` nails, plus a margin.
+const std::uint64_t kPrepareChunkPairs = 4096;
+const std::uint64_t kPrepareMarginCalls = 4;
+
+std::uint64_t prepare_call_bound(std::uint64_t nails) {
+    const std::uint64_t pairs = nails * (nails - 1u) / 2u;
+    return (pairs + kPrepareChunkPairs - 1u) / kPrepareChunkPairs + kPrepareMarginCalls;
+}
+
 // The engine members of a request: engine, and gpu_adapter when adapter is not null (else the
 // member is absent).
 struct EngineRequest {
@@ -411,7 +421,17 @@ TEST_CASE(
     // (spec 009, FR-006).
     Probe probe;
     probe.stop_at = 500;
-    CHECK(loomora_path_job_advance(job, 1000, probe_progress, &probe) == LOOMORA_ERR_CANCELLED);
+    // The first calls build the admissibility table, one block each. The call that completes it
+    // draws the lines and reaches the stop.
+    const std::uint64_t bound = prepare_call_bound(path_reference::kReferenceNailCount);
+    int32_t result = 0;
+    std::uint64_t calls = 0;
+    while (result == 0 && calls < bound) {
+        result = loomora_path_job_advance(job, 1000, probe_progress, &probe);
+        ++calls;
+    }
+    REQUIRE(result != 0); // the prepare phase ended within the bound
+    CHECK(result == LOOMORA_ERR_CANCELLED);
     REQUIRE_FALSE(probe.done.empty());
 
     loomora_path_progress progress;
