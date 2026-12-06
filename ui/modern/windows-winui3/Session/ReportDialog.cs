@@ -32,6 +32,9 @@ internal static class ReportDialog
     // A ContentDialog cannot be shown twice at once.
     private static bool open;
 
+    // How long after the popup opens the report text is announced.
+    private static readonly TimeSpan AnnounceAfter = TimeSpan.FromMilliseconds(300);
+
     // The tries to show the popup while another dialog is closing, and the wait between two.
     private const int ShowAttempts = 10;
     private static readonly TimeSpan RetryAfter = TimeSpan.FromMilliseconds(150);
@@ -52,10 +55,12 @@ internal static class ReportDialog
                 ContentDialog dialog = new ContentDialog { XamlRoot = root };
                 dialog.Content = BuildContent(report, content, dialog.Hide, out TextBlock source);
                 bool opened = false;
-                // The text is set before the popup opens, so no change of it is seen: it is announced once the popup is open.
-                dialog.Opened += (sender, args) =>
+                // The text is set before the popup opens, so no change of it is seen: it is announced once the popup is open
+                // and its elements are known to UI Automation.
+                dialog.Opened += async (sender, args) =>
                 {
                     opened = true;
+                    await Task.Delay(AnnounceAfter);
                     LiveRegions.Announce(source);
                 };
                 try
