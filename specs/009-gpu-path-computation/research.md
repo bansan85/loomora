@@ -2,18 +2,24 @@
 
 Phase 0 output. Each decision names the requirement it answers and the alternative rejected. Items marked **OWNER** are defaults chosen here. The owner may change them before tasks are written. Spike S-G1 is measured before the work that depends on it starts.
 
-Owner decisions of 2026-12-06 that shape this document: the whole iterative loop runs on the GPU (geometry and string budget included), results may differ from the CPU and are reviewed afterwards, the CPU never waits for the GPU line by line, and the preparation stays on the CPU.
+Owner decisions of 2026-12-06 that shape this document: both Direct3D 12 and Direct3D 11 are supported and the right one is chosen at run time, the whole iterative loop runs on the GPU (geometry and string budget included), results may differ from the CPU and are reviewed afterwards, the CPU never waits for the GPU line by line, and the preparation stays on the CPU.
 
-## D1 - GPU API: Direct3D 11 compute shaders, loaded at run time
+## D1 - GPU API: Direct3D 12 and Direct3D 11 compute, chosen at run time
 
-- **Decision**: the GPU engine uses Direct3D 11 compute (feature level 11_0, HLSL shader model 5.0). `d3d11.dll`, `dxgi.dll` and `d3dcompiler_47.dll` are loaded with `LoadLibrary` and `GetProcAddress`. The library has no link-time dependency on them. The HLSL sources are embedded in the library as text and compiled at the first use of the engine (`D3DCompile`, flag `D3DCOMPILE_IEEE_STRICTNESS`), then cached for the life of the process.
+- **Decision** (owner, 2026-12-06): the GPU engine supports both Direct3D 12 and Direct3D 11 (feature level 11_0 or above, HLSL compute shaders). `d3d12.dll`, `d3d11.dll`, `dxgi.dll` and `d3dcompiler_47.dll` are loaded with `LoadLibrary` and `GetProcAddress`. The library has no link-time dependency on them. The HLSL sources are embedded in the library as text and compiled at the first use of the engine with `D3DCompile` (flag `D3DCOMPILE_IEEE_STRICTNESS`): target `cs_5_0` for Direct3D 11 and `cs_5_1` for Direct3D 12. The shader text is written once and is valid for both targets (explicit registers, no register spaces).
+- **Choice at run time**: the capability report tries Direct3D 12 first, then Direct3D 11, then reports "unusable" (CPU). A Direct3D 12 device that cannot be created at feature level 11_0, or whose pipeline creation fails, falls back to Direct3D 11. The order is a default: spike S-G1 measures both APIs, and if Direct3D 11 is faster on the reference computation the order is reversed (**OWNER**, decided after S-G1). The request member `gpu_api` (`auto` by default, `d3d12`, `d3d11`) forces one API for the tests, and is never offered by a UI.
+- **What is shared and what is not**:
+  - Shared: every HLSL kernel and include, the capability logic, the memory rules, `GpuSearch` (the batches, the state, the stop reasons), the whole job and C API.
+  - Per API (`GpuDevice`, D4): creation of buffers, upload, the recording of a batch of dispatches with the barriers between them, the readback, the release.
 - **Rationale**:
-  - The work is a few buffers and a handful of small kernels. Direct3D 11 needs no explicit synchronization, no descriptor heaps and no command allocators. Direct3D 12 adds about three times the code for no gain here.
-  - Every Windows 10 and 11 driver, on x64 and ARM64, offers a D3D11 device. The software device WARP gives a device on machines without a GPU, so the tests run on any host and on hosted CI runners (FR-015).
-  - Loading at run time makes "no usable GPU" a normal run-time answer (missing DLL, no device, old feature level, compile error). It is the run-time check that the project rule "Fallbacks" prescribes for one binary that serves many systems. The Windows 2000 build is unaffected.
+  - The work is a few buffers and a handful of small kernels. Direct3D 11 needs no explicit synchronization and covers every GPU that has any Direct3D driver. Direct3D 12 has a lower submission cost per dispatch (a batch is 5 dispatches per line) and is the current API on Windows 10 and 11, ARM64 included.
+  - Both have a software device, WARP, so every test runs on any host and on hosted CI runners (FR-015).
+  - Loading at run time makes "no usable GPU" and "no Direct3D 12" normal run-time answers. It is the run-time check that the project rule "Fallbacks" prescribes for one binary that serves many systems. The Windows 2000 build is unaffected.
   - No build-time shader compiler is needed (no `fxc.exe` or `dxc.exe`), so no generated binary is committed or required on the build host.
-- **Alternatives rejected**: Direct3D 12 (more code, no benefit, Int64 optional there too), Vulkan compute (needs a loader and a driver that are not guaranteed on Windows ARM64), OpenCL (not installed by default on Windows), wgpu and Dawn (wgpu is a Rust crate, the requirements name is historic, Dawn is C++17 and very large), CUDA (one vendor).
-- **Later platforms**: Metal, Vulkan and WebGPU are separate features. The seam for them is the `LineSearch` interface (D4).
+- **Cost of supporting both** (estimate, not measured): about 50 % more host code in the engine than Direct3D 11 alone, and a test matrix that runs once per API. The shaders are not duplicated.
+- **Shader model 6**: not used. `int64` and wave operations are optional hardware and need the DXC compiler, so they would add run-time fallbacks. They stay a later optimisation.
+- **Alternatives rejected**: Vulkan compute (needs a loader and a driver that are not guaranteed on Windows ARM64), OpenCL (not installed by default on Windows), wgpu and Dawn (wgpu is a Rust crate, the requirements name is historic, Dawn is C++17 and very large), CUDA (one vendor).
+- **Later platforms**: Metal, Vulkan and WebGPU are separate features. The seam for them is `GpuDevice` and `LineSearch` (D4).
 
 ## D2 - What moves to the GPU
 
@@ -35,6 +41,7 @@ Owner decisions of 2026-12-06 that shape this document: the whole iterative loop
 
 - **Decision**: introduce `LineSearch` (abstract) in `core/src/path/line_search.hpp` with the methods of today's `GreedySearch`: `run`, `steps`, `lines`, `length_um`, `error_percent`. `GreedySearch` (CPU) implements it with no change to its algorithm, `GpuSearch` is new. `Job` holds a `std::unique_ptr<LineSearch>` and a small factory chooses the engine (D8).
 - **Rationale**: two real implementations justify the interface (general guidelines, section 3). The GPU twin keeps the resumable `run(max_lines, callback)` contract, so Stop, progress and "advance N then N equals advance 2N" hold.
+- **Two device back ends**: `GpuDevice` (abstract, `core/src/path/gpu/gpu_device.hpp`) has two implementations, `GpuDeviceD3D11` and `GpuDeviceD3D12`. Two real implementations justify the interface. `GpuSearch` talks only to `GpuDevice`, so it is written once. The interface is small: create a buffer of a given size and kind, upload, download, record a batch (a list of dispatches with a UAV barrier after each one that a later one reads), submit and wait, release.
 - **Callback**: the CPU engine calls it after each line. The GPU engine calls it after each batch with the lines done, which is what FR-006 allows. A non-zero return stops after the current batch.
 
 ## D5 - 64-bit arithmetic on the GPU
@@ -76,20 +83,21 @@ Owner requirement: no GPU round trip per line (FR-006).
   - `cpu`: CPU engine.
   - `gpu`: GPU engine or a refusal with the reason (FR-009).
   - `auto`: GPU when the capability report says usable and the job fits, CPU otherwise.
-- **Capability report**: computed once per process, on the first call to `loomora_path_gpu_info` or the first job that asks for GPU or Auto. Steps: load the DLLs, pick the adapter (D9), create the device at feature level 11_0, compile the kernels, read the memory budget. Each failing step gives a short reason. The report is cached, with a refresh on request.
+  - The Direct3D API is not part of the engine choice: the capability report holds the API that will be used (D1).
+- **Capability report**: computed once per process, on the first call to `loomora_path_gpu_info` or the first job that asks for GPU or Auto. Steps: load the DLLs, pick the adapter (D9), create a Direct3D 12 device at feature level 11_0, and when that fails a Direct3D 11 device, compile the kernels for that API, read the memory budget. Each failing step gives a short reason. The report is cached, with a refresh on request.
 - **"Worth using" for Auto**: starts at "always GPU when usable". Spike S-G1 records the CPU and GPU times for 50, 250 and 1,000 nails on a small and a large canvas. A threshold is added only if the GPU is slower than the CPU somewhere that matters.
-- **Reasons shown to the person** (one line each): "No graphics driver found.", "The graphics card does not support Direct3D 11 compute (feature level 11_0 needed).", "The shader compiler is missing.", "Not enough video memory: needs N MB, N MB free.", "This computation is larger than the GPU engine can handle."
+- **Reasons shown to the person** (one line each): "No graphics driver found.", "The graphics card does not support Direct3D 12 or 11 compute (feature level 11_0 needed).", "The shader compiler is missing.", "Not enough video memory: needs N MB, N MB free.", "This computation is larger than the GPU engine can handle."
 
 ## D9 - Adapter choice and WARP
 
-- **Decision**: DXGI enumerates adapters. The engine uses the first hardware adapter ordered by `DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE` (factory 6) or by dedicated memory when factory 6 is absent. The Microsoft Basic Render Driver (WARP) is never chosen by Auto or by "GPU".
-- **Test hook**: the request member `gpu_adapter` is `"hardware"` (default) or `"software"`. `"software"` selects WARP. It exists for the tests and is never offered by a UI. It is a request parameter, not an environment variable (no hidden input).
+- **Decision**: DXGI enumerates adapters. The engine uses the first hardware adapter ordered by `DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE` (factory 6) or by dedicated memory when factory 6 is absent. The same adapter is used for both APIs. The Microsoft Basic Render Driver (WARP) is never chosen by Auto or by "GPU".
+- **Test hooks**: the request members `gpu_adapter` (`"hardware"` default, or `"software"` for WARP) and `gpu_api` (`"auto"` default, `"d3d12"`, `"d3d11"`) exist for the tests and are never offered by a UI. They are request parameters, not environment variables (no hidden input). WARP exists for both APIs on Windows 10 and 11.
 - **Not in this feature**: letting the person pick an adapter (spec Edge Cases).
 
 ## D10 - Memory and limits
 
 - **Decision**: GPU bytes = `8 x nx x ny` (residual and target_mask) + `8 x K` (transmittance table, `K = max_layers + 1`) + `N^2 / 2` (admissibility bits) + `112 x N` (nail records and per-candidate buffers) + `4 x (lines + 1)` (steps) + about 1 MB. The budget is `IDXGIAdapter3::QueryVideoMemoryInfo` (Budget) when available, else 50 % of the dedicated memory.
-- **Single buffer limit**: a D3D11 resource is guaranteed to hold 128 MB. Each canvas buffer holds 4 bytes per pixel, so a canvas of more than 33.5 million pixels, or more than about 16,000 nails (admissibility bits, 4 N^2 bits), is refused for the GPU with the reason of D8, and "Auto" uses the CPU.
+- **Single buffer limit**: a Direct3D 11 resource is guaranteed to hold 128 MB. The same limit applies to both APIs, so that the choice of API never changes which computations are accepted. Each canvas buffer holds 4 bytes per pixel, so a canvas of more than 33.5 million pixels, or more than about 16,000 nails (admissibility bits, 4 N^2 bits), is refused for the GPU with the reason of D8, and "Auto" uses the CPU.
 - **FR-009**: no lower resolution level is chosen because of GPU memory. The level is chosen by the host memory rule of spec 006 D9, whatever the engine.
 - **Residual range**: residual is in [-25,600,000, 1,418,000] (at most 100,000 lines take 256 units each, spec 006 bounds), so int32 is exact. The target layers fit in 24 bits (at most 1,418,000).
 
@@ -114,22 +122,25 @@ The coverage test uses a float pre-filter (a pixel clearly inside or outside the
   6. Batch invariance: `run(n)` then `run(m)` equals `run(m)`, and a run with batch size 1 equals a run with batch size 256.
   7. Determinism: two GPU runs of the same project give the same sequence.
   8. Comparison report: both engines on every vector and on random small instances. Not an assertion of equality: it writes the report of User Story 4 and fails only on a validity failure or a missing line in the report.
-  9. Fallbacks with a fake loader (an injectable table of the five entry points: `LoadLibrary`, `D3D11CreateDevice`, `CreateDXGIFactory`, `D3DCompile`, memory query) and a fake clock: no DLL, no device, feature level 10, compile error, memory too small, job too large.
+  9. Fallbacks with a fake loader (an injectable table of the entry points: `LoadLibrary`, `D3D12CreateDevice`, `D3D11CreateDevice`, `CreateDXGIFactory`, `D3DCompile`, memory query) and a fake clock: no DLL, no Direct3D 12 (falls back to Direct3D 11), no device at all, feature level 10, compile error, memory too small, job too large.
   10. C API: `gpu_info`, engine refusal and acceptance, `job_engine`, settings fields.
   11. Hardware (tagged): the reference computation on the hardware adapter: speed ratio (SC-001), number of CPU waits (SC-007), report. "Not run, no hardware adapter" is reported as such, never as a pass.
+- **Per API**: layers 1 to 7 and 11 run once for each API (Direct3D 12 and Direct3D 11). A twelfth layer checks that the two APIs give the same sequence on the same adapter: they run the same shaders, so equality is the expectation, and a difference is a defect reported to the owner.
 - **Host-independent**: layers 1 to 10 run on WARP, so they run on hosted runners.
 
 ## D13 - Fallback declaration and compile switch
 
 - **Decision**:
   - Compile switch `LOOMORA_HAS_GPU_ENGINE` (`core/src/internal/config.hpp`), set by CMake option `LOOMORA_GPU_ENGINE`. Default ON for MSVC on Windows x64 and ARM64 (the `host-msvc` and `host-msvc-arm64` presets), OFF for every other toolchain. Without it the engine files compile to nothing, `gpu_info` reports "usable": false with the reason "This build has no GPU engine.", and the request `engine: gpu` is refused.
-  - One entry in `docs/implementation/validation/fallbacks.json`, id `gpu-engine`, listing the platforms that take the CPU engine (all except `windows-11-x64` and `windows-arm64`, which take it only at run time when the capability report says unusable). The record names the run-time conditions of D8.
+  - Two entries in `docs/implementation/validation/fallbacks.json`:
+    - `gpu-engine`: the CPU engine, compile-time on every platform except `windows-11-x64` and `windows-arm64`, run-time on those two when the report says unusable (conditions of D8).
+    - `gpu-d3d11-api`: the Direct3D 11 back end, run-time on `windows-11-x64` and `windows-arm64` when no Direct3D 12 device is created at feature level 11_0.
 
 ## D14 - Result settings and API additions
 
 - **Decision** (details in `contracts/`):
-  - The settings object (spec 006 D14) keeps `engine` and now holds the engine used (`"cpu"` or `"gpu"`). It gains `engine_requested` and `gpu_adapter` (only when the GPU ran).
-  - `loomora_path_api_version()` becomes 2. New functions: `loomora_path_gpu_info`, `loomora_path_job_engine`. The request accepts `engine: "gpu"` and the optional `gpu_adapter`. The progress struct is unchanged.
+  - The settings object (spec 006 D14) keeps `engine` and now holds the engine used (`"cpu"` or `"gpu"`). It gains `engine_requested`, `gpu_adapter` and `gpu_api` (`"d3d12"` or `"d3d11"`, the last two only when the GPU ran).
+  - `loomora_path_api_version()` becomes 2. New functions: `loomora_path_gpu_info`, `loomora_path_job_engine`. The request accepts `engine: "gpu"` and the optional `gpu_adapter` and `gpu_api`. The progress struct is unchanged.
   - A project saved after a GPU run opens in an application without GPU support: `settings.json` is free-form (spec 002) and unknown members are ignored (FR-012).
 - **OWNER**: keeping `engine` as "the engine used" changes the meaning for readers that took it as "requested". No reader depends on it today (the writer always wrote `cpu`).
 
@@ -139,7 +150,7 @@ The coverage test uses a float pre-filter (a pixel clearly inside or outside the
 
 ## D16 - Build, CI and cross-target checks
 
-- **Decision**: the engine builds in the `host-msvc` and `host-msvc-arm64` presets only. `python tools/verify.py --changed` picks up the new tests once each file is added to the explicit list of `core/tests/CMakeLists.txt`. The cross builds (MinGW Windows 2000, Linux, Android, WebAssembly, Apple) must still configure and compile with the engine off. This is checked in the last step of the plan and reported.
+- **Decision**: the engine, with both back ends, builds in the `host-msvc` and `host-msvc-arm64` presets only. `python tools/verify.py --changed` picks up the new tests once each file is added to the explicit list of `core/tests/CMakeLists.txt`. The cross builds (MinGW Windows 2000, Linux, Android, WebAssembly, Apple) must still configure and compile with the engine off. This is checked in the last step of the plan and reported.
 - **ARM64**: `windows-arm64` is built and never run (platform record, verdict not tested). The GPU engine on ARM64 is built, and its tests are not run unless the owner gives a run target. This is reported as not verified.
 
 ## D17 - Risks
@@ -150,5 +161,6 @@ The coverage test uses a float pre-filter (a pixel clearly inside or outside the
 | Float geometry gives results that differ visibly from the CPU. | The comparison battery measures it from the first kernel on. The owner decides the tolerance afterwards (Clarifications). The geometry is kept as exact as D3 allows. |
 | A driver compiles the 128-bit emulation or the float code differently from WARP. | Arithmetic and geometry tests also run on the hardware adapter (D12 layer 11). |
 | `d3dcompiler_47.dll` absent on a minimal system. | Capability report says unusable, CPU is used. |
+| The two back ends behave differently (barriers, resource states, driver paths). | The same shaders and tests run on both. The cross-API sequence test (D12) and the per-API hardware tests catch a divergence. |
 | Shader compile time at first use (about 0.1 to 1 s). | Done once per process, in the capability report, off the UI thread, shown as "Checking the graphics card...". |
 | Per-line work grows with the nail count. | D6 "Scale". Auto threshold from S-G1 if needed. |

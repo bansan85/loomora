@@ -37,13 +37,14 @@ Computed once per process, cached, refreshable. Read by the UI through `loomora_
 | `usable` | bool | True only when every step below succeeded on a hardware adapter. |
 | `adapter` | text | Adapter name (UTF-8). Empty when no adapter. |
 | `software` | bool | True when the adapter is WARP. Only with `gpu_adapter: "software"`. |
+| `api` | text | `"d3d12"`, `"d3d11"` or empty. The Direct3D API the engine will use (research D1). |
 | `feature_level` | text | `"11_0"`, `"11_1"`, ... or empty. |
 | `dedicated_mb` | integer | Dedicated video memory of the adapter. |
 | `budget_mb` | integer | Memory the engine may use now (research D10). |
 | `max_buffer_mb` | integer | Largest single buffer, 128 at the lowest guaranteed limit. |
 | `reason` | text | Empty when usable, else one line of research D8. |
 
-Steps, in order, each with its own reason on failure: build has the engine, `d3d11.dll` and `dxgi.dll` load, a hardware adapter exists, a device at feature level 11_0 or above is created, `d3dcompiler_47.dll` loads, every kernel compiles, the memory budget is read.
+Steps, in order, each with its own reason on failure: build has the engine, `dxgi.dll` loads and a hardware adapter exists, a Direct3D 12 device at feature level 11_0 or above is created (else a Direct3D 11 device, else the report is unusable), `d3dcompiler_47.dll` loads, every kernel compiles for that API, the memory budget is read.
 
 ## GPU job state
 
@@ -125,6 +126,7 @@ Example: 5,000 by 5,000 canvas, 250 nails, transparency 0.001, 3,000 lines: 200 
 | `engine_requested` | enum | From the request. |
 | `engine_used` | enum | Resolved at job creation, never changes during the job. |
 | `adapter` | text | Adapter name when `engine_used` is `gpu`, else empty. |
+| `api` | text | `"d3d12"` or `"d3d11"` when `engine_used` is `gpu`, else empty. |
 | `elapsed_ms` | integer | Time of the preparation and the run, summed over the `advance` calls. Measured with the injected clock (research D6). |
 | `engine_reason` | text | Why this engine was used, one line (for "Auto": the capability reason when it chose the CPU, or "GPU usable" when it chose the GPU). |
 | `batches` | integer | Number of CPU and GPU exchanges during the run. Used by the test of SC-007. Not shown to the person, not stored in the project. |
@@ -136,6 +138,7 @@ Example: 5,000 by 5,000 canvas, 250 nails, transparency 0.001, 3,000 lines: 200 
 | `engine` | Engine used: `"cpu"` or `"gpu"` (was always `"cpu"`). |
 | `engine_requested` | `"auto"`, `"cpu"` or `"gpu"`. |
 | `gpu_adapter` | Adapter name. Present only when the GPU ran. |
+| `gpu_api` | `"d3d12"` or `"d3d11"`. Present only when the GPU ran. |
 
 A light copy keeps its current content (the writer drops `settings.json` there, spec 004).
 
@@ -147,5 +150,6 @@ One line per project: project name, canvas size, nails, then for each engine the
 
 - The engine requested is one of `auto`, `cpu`, `gpu`. Anything else is refused with `engine: must be auto, cpu or gpu`.
 - `gpu_adapter` is `hardware` or `software`. Anything else is refused. `software` selects WARP and is for the tests.
+- `gpu_api` is `auto`, `d3d12` or `d3d11`. Anything else is refused. A forced API that is not available refuses a forced GPU with the reason of the report. It is for the tests.
 - A job's resolution level is chosen by the host memory rule of spec 006, whatever the engine (research D10).
 - The 32-bit and 64-bit bounds above are asserted in the tests next to the CPU bounds of `test_greedy_layers.cpp`.

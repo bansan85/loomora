@@ -48,6 +48,7 @@ Spec 006 delivered the path computation on the CPU only: the "Engine" choice of 
 - Q: Must the computation survive the loss of the graphics processor during a run (driver reset, device removed)? → A: No. The case is improbable, so it is not a requirement of this feature. A failure at start is still handled (FR-008).
 - Q: Must the GPU engine give exactly the same sequence as the CPU engine? → A: No. The geometry and the string budget are computed on the GPU too, so results may differ. Differences are measured and reported to the owner, who decides afterwards whether a tolerance is needed.
 - Q: Which stages must run on the GPU? → A: Only the iterative computation of the path. The preparation stages may stay on the CPU.
+- Q: Which graphics technology? → A: Both Direct3D 12 and Direct3D 11 are supported. The application tries Direct3D 12 first, then Direct3D 11, and uses the CPU when neither works. The person does not choose.
 - Q: May the CPU exchange data with the GPU after each line? → A: No. The loop runs on the GPU. The CPU talks to it only once per batch of lines, for the progress and for Stop.
 
 ## User Scenarios & Testing *(mandatory)*
