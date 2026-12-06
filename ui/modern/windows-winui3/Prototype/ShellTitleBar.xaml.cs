@@ -13,7 +13,6 @@ using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
@@ -242,46 +241,10 @@ public sealed partial class ShellTitleBar : UserControl
         return new ImageIcon { Source = PngSource.FromPng(png), Width = 24, Height = 24 };
     }
 
-    // The mark: six nails on a circle, each thread joining a nail to the next one (a ring of six straight threads).
-    // Geometry from ui/assets/app-icon/mark.svg, scaled from its 256 px design. The thread takes the accent
-    // colour and the nails the text colour, both from the theme. The thread is at least 1 px so it stays visible.
+    // The application mark in the title bar, drawn by MarkDrawing at the size of the Logo canvas.
     private void DrawLogo()
     {
-        const int nailCount = 6;
-        const double design = 256;
-        double size = Logo.Width;
-        double centre = size / 2;
-        double radius = size * 84 / design;
-        double nailRadius = size * 13 / design;
-        double thickness = Math.Max(1, size * 9 / design);
-        Brush thread = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
-        Brush nail = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
-
-        Logo.Children.Clear();
-        AutomationProperties.SetAccessibilityView(Logo, AccessibilityView.Raw);
-        var nails = new Windows.Foundation.Point[nailCount];
-        for (int i = 0; i < nailCount; i++)
-        {
-            double angle = 2 * Math.PI * i / nailCount - Math.PI / 2;
-            nails[i] = new Windows.Foundation.Point(centre + radius * Math.Cos(angle), centre + radius * Math.Sin(angle));
-        }
-        for (int i = 0; i < nailCount; i++)
-        {
-            Windows.Foundation.Point from = nails[i];
-            Windows.Foundation.Point to = nails[(i + 1) % nailCount];
-            Logo.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
-            {
-                X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y,
-                Stroke = thread, StrokeThickness = thickness,
-            });
-        }
-        foreach (Windows.Foundation.Point at in nails)
-        {
-            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = nailRadius * 2, Height = nailRadius * 2, Fill = nail };
-            Canvas.SetLeft(dot, at.X - nailRadius);
-            Canvas.SetTop(dot, at.Y - nailRadius);
-            Logo.Children.Add(dot);
-        }
+        MarkDrawing.Fill(Logo, Logo.Width);
     }
 
     // The controls the pointer must reach in the bar: the rest of the bar drags the window.
