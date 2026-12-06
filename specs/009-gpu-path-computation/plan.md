@@ -37,11 +37,11 @@ The "GPU" choice of the Compute path page works end to end. A second engine, `Gp
 | I. Single backend in C++11 | The engine is C++11 code. The kernels are HLSL, a shader language mandated by requirements 2.4 ("compute shaders"), and they implement the greedy algorithm a second time. The CPU code stays the reference and the oracle of the tests. | **Exception, documented** (owner decision, 2026-12-06): principle I applies to the backend, and the HLSL kernels are the exception. ADR 0041 (T004) records it, with the simpler alternative rejected (CPU-only speed-up). No amendment of the constitution is needed. |
 | II. One boundary: the C API | Additive functions only, no C++ type or exception in the header, `LOOMORA_ABI_VERSION` unchanged. The UI only asks the backend and shows its answer (contracts/). The batch size is chosen by the backend. | Pass. |
 | III. Fallbacks per case | Run-time check for one binary on all Windows 10 and 11 systems. Compile switch `LOOMORA_HAS_GPU_ENGINE` for the targets that cannot have it. Declared in `fallbacks.json` (research D13). The CPU engine is used only where the GPU is unusable. | Pass. |
-| IV. Tests first | Every milestone starts with its tests (research D12). They are not run until the owner orders it. | Pass. |
+| IV. Tests first | Every milestone starts with its tests (research D12). They are written in iterations 1 and 2 and run in iterations 3 and 4 (owner instruction of 2026-12-06). | Pass. |
 | V. Sober evidence | One measurement record. Equivalence runs are not stored again. No screenshot. | Pass. |
 | VI. Git flow | Dedicated worktree and branch. No merge and no docs pointer move without the owner. | Pass. |
 | VII. Commits | English, Conventional Commits, title of at most 50 characters. | Pass. |
-| VIII. Implementation documentation | The decision to use Direct3D 12 needs an ADR (0041) in the docs submodule, on a docs branch, with the fallback entry and the measurement record. | Pending, tasks T-doc. |
+| VIII. Implementation documentation | The decision to use Direct3D 12 needs an ADR (0041) in the docs submodule, on a docs branch, with the fallback entry and the measurement record. | Pending, task T002. |
 | IX. Builds | Windows Modern is built with Visual Studio, which is where the engine builds. The cross builds are checked with the engine off. | Pass. |
 | X. Host tools | No new host tool. Python 3.8+ stays the only one. | Pass. |
 
@@ -106,20 +106,14 @@ tools/gen_ui_scenarios.py                  # four engine cases
 
 ## Order of work
 
-Each step starts with its tests.
+Four sequential iterations. Every task of an iteration runs in parallel with the others. The detail is in [tasks.md](tasks.md).
 
-1. **S-G1 spike** (gate): a minimal Direct3D 12 harness on the dev GPU, with the batch scheme of research D6 on synthetic data. Measures: time per line (five dispatches) at 50, 250, 1,000 and 4,000 nails on a 5,000 by 5,000 canvas, with and without the float pre-filter, and the overhead of a batch submission and readback. Gives the first estimate of SC-001 and SC-007 and the Auto threshold question (research D8). The result is added to research.md. If the projected speed-up is under 5 times, the remedies of research D17 come before M1.
-2. **M1, the engine behind the C API** (testable without the UI):
-   1. ADR 0041 and the `fallbacks.json` entry, on a docs branch.
-   2. `LineSearch` interface, `GreedySearch` implements it. The existing path tests must still pass unchanged.
-   3. `gpu_runtime`: DLL loading, adapter, API choice, capability report, fake loader and clock. Fallback tests first. Then `D3D12Device`, tested on WARP.
-   4. `int64.hlsli`, `covers.hlsli`, selftest kernel, arithmetic tests.
-   5. `gains` kernel against the CPU `gain_of`. `geometry` kernel against `make_candidate` and `step_length`.
-   6. `begin`, `select`, `apply` kernels, `GpuSearch` with batches on `D3D12Device`. Validity, stop, batch invariance, determinism and release tests.
-   7. Admissibility bit export. Request, job factory, C API additions, settings members. C API tests.
-   8. Comparison battery on the vectors and random instances. First report to the owner.
-3. **M2, UI and records**: engine control and texts on the Compute path page, UI scenarios, hardware tests, the measurement record for SC-001 and SC-007.
-4. **Closure**: the cross builds with the engine off (MinGW, Linux, Android, WebAssembly), `verify.py --changed`, report. Merge only after the owner validates.
+1. **Iteration 1, foundations and independent work** (T001-T011): the build switch and test layout, the documents (ADR 0041, fallback, requirements), the `LineSearch` interface and the exposed CPU functions, the request, the admissibility export, all the HLSL shaders, the C++ interface headers with the pure modules (capability, engine choice, state layout, batch policy), the job and C header declarations, and the UI (native layer, page, scenarios).
+2. **Iteration 2, implementations** (T012-T018): runtime and capability, `D3D12Device`, `GpuSearch`, the test harness and the arithmetic tests, the job integration, the C API and settings, the result, comparison and hardware tests and the spike harness. Tests are written first and compile against the headers of iteration 1.
+3. **Iteration 3, validation** (T019-T023): the test coverage check, the cross builds with the engine off, the spike S-G1 run, the UI checks and build, formatting. Nothing blocks anything else: the spike result is applied by the final task, not before.
+4. **Iteration 4, final** (T024): build and run every test of the application, fix what fails and repeat until all pass, apply the spike result (remedies of research D17, "worth using" threshold), write the measurement record, archive the spec, final report.
+
+Tests are written in iterations 1 and 2 and run in iterations 3 and 4 only (owner instruction of 2026-12-06). The merge into master and the docs pointer move stay with the owner's approval (project rule).
 
 ## Complexity Tracking
 

@@ -1,6 +1,6 @@
 # Quickstart: GPU Path Computation (spec 009)
 
-Validation guide. Tests are written first and are run only when the owner asks (project TDD rule). Commands below are what the owner runs, then. Paths are relative to the worktree `../loomora-gpu-compute`.
+Validation guide. Tests are written first (project TDD rule) and run in iterations 3 and 4 of tasks.md, the last one by task T024. The commands below are what those tasks run. Paths are relative to the worktree `../loomora-gpu-compute`.
 
 ## Prerequisites
 

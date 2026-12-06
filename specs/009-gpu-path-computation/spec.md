@@ -181,4 +181,4 @@ The page and the saved result say which engine computed the path. A comparison b
 - "Worth using" for "Auto" (Edge Cases) is a size threshold set by measurement in the plan. It starts at "always GPU when usable" if no useful threshold is found.
 - The preparation (admissibility, image adjustments, target, mask) and the nail positioning of spec 005 stay on the CPU.
 - The reference project, the comparison corpus and the reference test bench are supplied by the test battery of this feature. They are not part of the specification.
-- Development follows the project's TDD rule: tests are written first and are run only when the owner asks.
+- Development follows the project's TDD rule: tests are written first (iterations 1 and 2 of the tasks) and run in the last two iterations, by the owner's instruction of 2026-12-06.

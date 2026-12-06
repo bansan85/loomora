@@ -107,7 +107,7 @@ Owner requirement: no GPU round trip per line (FR-006).
 
 The coverage test uses a float pre-filter (a pixel clearly inside or outside the band by a margin is decided in float) and the exact 128-bit integer test only for the ambiguous pixels. This is an optimisation of the same exact predicate, kept only if S-G1 shows it helps.
 
-## D12 - Tests, written first, not run until the owner orders it
+## D12 - Tests, written first, run in the last two iterations
 
 - **References**: the CPU engine, its internals (`covers`, `make_candidate`, `step_length`, `gain_of`, `visit`) and `core/tests/vectors-006.json`.
 - **Layers**:
