@@ -206,8 +206,8 @@ private:
     std::vector<char> built_;
     std::uint64_t masked_;              // number of masked pixels: the error is their mean
     std::uint64_t diff_sum_;            // sum over the mask of |T_target - T_reached| in Q32, updated by
-                                        // subtract_layer. At most masked_ 2^32, below 2^63 for masked_ <= 2^31 (a canvas
-                                        // of 2^31 pixels)
+                                        // subtract_layer. At most masked_ 2^32, below 2^63 for masked_ <= 2^31
+                                        // (a canvas of 2^31 pixels)
     std::uint64_t threshold_;           // error_threshold_percent in Q32 percent, converted once
 
     // The state of the string: the current nail and rotation, the arrival normal angle of the last segment, the
@@ -405,7 +405,7 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
 namespace detail {
 
 // True when the centre lies within e / 2 of the segment (research D4). The end regions test the distance to an end
-// point; the middle tests the cross product against e times the segment length, squared in 128-bit products (Wide).
+// point. The middle tests the cross product against e times the segment length, squared in 128-bit products (Wide).
 bool covers_pixel(std::int64_t cx, std::int64_t cy, std::int64_t ax, std::int64_t ay, std::int64_t bx,
                   std::int64_t by, std::int64_t e) {
     const std::int64_t dx = bx - ax, dy = by - ay;

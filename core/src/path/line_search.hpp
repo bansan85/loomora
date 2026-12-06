@@ -34,8 +34,8 @@ enum StopReason {
     kStopUser
 };
 
-// Called after each line with the lines drawn and the line limit. A non-zero return cancels the run (stop user);
-// the lines drawn stay in the result.
+// Called after each line with the lines drawn and the line limit. A non-zero return cancels the run (stop user).
+// The lines drawn stay in the result.
 typedef int (*GreedyCallback)(void *user, std::size_t lines, std::size_t max_lines);
 
 // The greedy string search as its callers use it (spec 009, research D4): a resumable run that draws lines in calls,
