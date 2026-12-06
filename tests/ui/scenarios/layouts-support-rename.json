@@ -12,7 +12,6 @@
     "refgen/basic.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -38,7 +37,6 @@
     {"go": "shell.nav-layouts"},
     {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50 again"]]},
 
-    {"go": "shell.nav-project"},
     {"pick": "layouts-support-rename.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},
     {"expect_file": "layouts-support-rename.loomora", "check": "validate"}

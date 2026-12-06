@@ -14,7 +14,6 @@
     "pictures/Picture.jpg"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"invoke": "project.new-project-button"},
     {"set": "project.title-box", "value": "Pictures"},
     {"go": "shell.nav-images"},

@@ -13,7 +13,6 @@
     "refgen/multi.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -22,13 +21,11 @@
     {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
 
     {"restart": true},
-    {"go": "shell.nav-project"},
-    {"expect_list": "project.recent-list", "rows": [["multi"], ["basic"]]},
+    {"expect_list": "project.recent-list", "rows": [["multi", "Opened today"], ["basic", "Opened today"]]},
 
     {"delete": "refgen/multi.loomora"},
     {"restart": true},
-    {"go": "shell.nav-project"},
-    {"expect_list": "project.recent-list", "rows": [["basic"]]},
+    {"expect_list": "project.recent-list", "rows": [["basic", "Opened today"]]},
 
     {"invoke": "project.new-project-button"},
     {"set": "project.title-box", "value": "Restored"},
@@ -37,7 +34,6 @@
     {"expect_file": "refgen/multi.loomora", "check": "validate"},
 
     {"restart": true},
-    {"go": "shell.nav-project"},
-    {"expect_list": "project.recent-list", "rows": [["multi"], ["basic"]]}
+    {"expect_list": "project.recent-list", "rows": [["multi", "Opened today"], ["basic", "Opened today"]]}
   ]
 }

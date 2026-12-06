@@ -13,7 +13,6 @@
     "refgen/basic.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -29,11 +28,9 @@
     {"set": "nails.density-number", "value": 60},
     {"expect": "nails.density-number", "value": 60},
 
-    {"go": "shell.nav-project"},
     {"invoke": "project.save-button", "timeout_ms": 10000},
     {"restart": true},
 
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -45,7 +42,6 @@
     {"expect": "nails.density-method-combo", "value": "Poisson disk sampling"},
     {"expect": "nails.density-number", "value": 60},
 
-    {"go": "shell.nav-project"},
     {"expect_file": "refgen/basic.loomora", "check": "validate"}
   ]
 }

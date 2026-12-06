@@ -28,6 +28,10 @@ internal sealed class SettingsFile
 
     [JsonPropertyName("recent")]
     public List<RecentFileEntry>? Recent { get; set; }
+
+    // The index of the last tip the Tips dialog showed (Session/Tips.cs).
+    [JsonPropertyName("tip")]
+    public int? Tip { get; set; }
 }
 
 // The settings of the application: Load reads them at start, a setter changes one value in memory and raises Changed
@@ -53,13 +57,15 @@ internal sealed class Settings
     private string winding;
     private bool paceBeep;
     private bool visualPulse;
+    private int lastTip;
 
-    private Settings(string theme, string winding, bool paceBeep, bool visualPulse)
+    private Settings(string theme, string winding, bool paceBeep, bool visualPulse, int lastTip)
     {
         this.theme = theme;
         this.winding = winding;
         this.paceBeep = paceBeep;
         this.visualPulse = visualPulse;
+        this.lastTip = lastTip;
     }
 
     // Raised after a setter changed a value (not when it is set to the value it already has).
@@ -75,6 +81,9 @@ internal sealed class Settings
 
     public bool VisualPulse => visualPulse;
 
+    // The index of the last tip the Tips dialog showed; -1 when none was shown yet.
+    public int LastTip => lastTip;
+
     // The settings in use: loaded at the first call. Pages and windows read and change this one instance.
     public static Settings Current => current ??= Load();
 
@@ -86,7 +95,8 @@ internal sealed class Settings
             OrDefault(file.Theme, Themes, DefaultTheme),
             OrDefault(file.Winding, Windings, DefaultWinding),
             file.PaceBeep ?? false,
-            file.VisualPulse ?? false);
+            file.VisualPulse ?? false,
+            file.Tip is >= 0 ? file.Tip.Value : -1);
     }
 
     // Sets the theme. Throws ArgumentException for a value that is not a theme token.
@@ -125,7 +135,17 @@ internal sealed class Settings
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    // Writes the four values into settings.json and keeps its recent list. Throws IOException when the folder cannot
+    // Sets the index of the last tip shown. Throws ArgumentOutOfRangeException for a negative index.
+    public void SetLastTip(int value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
+        if (value == lastTip)
+            return;
+        lastTip = value;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // Writes the values into settings.json and keeps its recent list. Throws IOException when the folder cannot
     // be written.
     public void Save()
     {
@@ -134,6 +154,7 @@ internal sealed class Settings
         file.Winding = winding;
         file.PaceBeep = paceBeep;
         file.VisualPulse = visualPulse;
+        file.Tip = lastTip >= 0 ? lastTip : null;
         file.Recent ??= new List<RecentFileEntry>();
         AppData.WriteJsonAtomic(FileName, file);
     }
@@ -167,6 +188,7 @@ internal sealed class Settings
             AppData.Root = folder;
             CheckSettings(failures);
             CheckRecents(failures);
+            HomeRulesSelfTest.Run(failures);
         }
         catch (Exception exception)
         {
@@ -276,7 +298,7 @@ internal sealed class Settings
     }
 
     private static bool IsDefault(Settings value) =>
-        value.Theme == DefaultTheme && value.Winding == DefaultWinding && !value.PaceBeep && !value.VisualPulse;
+        value.Theme == DefaultTheme && value.Winding == DefaultWinding && !value.PaceBeep && !value.VisualPulse && value.LastTip == -1;
 
     private static int CountOf(IReadOnlyList<RecentEntry> list, string path)
     {
@@ -309,6 +331,9 @@ internal sealed class Settings
         if (!passed)
             failures.Add(check);
     }
+
+    // The same write for the checks of other files (HomeRulesSelfTest).
+    internal static void WriteRawForTest(string json) => WriteRaw(json);
 
     private static void WriteRaw(string json)
     {

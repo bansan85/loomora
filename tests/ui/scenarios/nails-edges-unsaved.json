@@ -13,7 +13,6 @@
     "pictures/exif-orientation-6.jpg"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "path/path-unsaved.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
 

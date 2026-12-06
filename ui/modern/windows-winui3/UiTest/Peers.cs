@@ -300,7 +300,7 @@ internal static class Peers
             }
             return string.Empty;
         }
-        // A list that selects nothing (an ItemsControl, such as the lists of the report of the Project page) is read
+        // A list that selects nothing (an ItemsControl, such as the lists of the report popup) is read
         // as the texts of its rows, one row per line (contracts/ui-test-mode.md: `contains` on a list id).
         if (element is ItemsControl rowList && element is not Microsoft.UI.Xaml.Controls.Primitives.Selector)
         {

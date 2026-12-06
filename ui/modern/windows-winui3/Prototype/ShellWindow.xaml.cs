@@ -49,10 +49,16 @@ public sealed partial class ShellWindow : Window
         SetUnavailableText();
         _ = LoadSpoolIconAsync();
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1180, 780));
-        // New, Open and Save are the commands of Session/ProjectCommands.cs, the same as the buttons of the Project page.
+        // The title bar holds the project commands: the window drags by its empty parts, and the caption buttons keep their room.
+        ExtendsContentIntoTitleBar = true;
+        SetTitleBar(ShellBar.DragBar);
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        ShellBar.Attach(AppWindow);
+        // New, Open, Save and Save as are the commands of Session/ProjectCommands.cs, the same as the buttons of the title bar.
         AddAccelerator(VirtualKey.N, () => _ = ProjectCommands.NewAsync());
         AddAccelerator(VirtualKey.O, () => _ = ProjectCommands.OpenAsync());
         AddAccelerator(VirtualKey.S, () => _ = ProjectCommands.SaveAsync());
+        AddAccelerator(VirtualKey.S, () => _ = ProjectCommands.SaveAsAsync(), VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift);
         // Print is the action of the Nail positioning page (the nail template on a local printer): Ctrl+P runs it
         // from any page, which then shows that page's template view.
         AddAccelerator(VirtualKey.P, () => _ = PrintAsync());
@@ -61,8 +67,13 @@ public sealed partial class ShellWindow : Window
         ContentFrame.Navigated += (sender, args) => LiveRegions.WatchWhenLoaded(args.Content);
         Nav.SelectedItem = ProjectItem;
         ProjectState.Changed += ProjectState_Changed;
+        ProjectState.Session.ReportChanged += Session_ReportChanged;
         // The project state is static: a project that finishes opening after the window closed must not set its title.
-        Closed += (sender, args) => ProjectState.Changed -= ProjectState_Changed;
+        Closed += (sender, args) =>
+        {
+            ProjectState.Changed -= ProjectState_Changed;
+            ProjectState.Session.ReportChanged -= Session_ReportChanged;
+        };
         AppWindow.Closing += AppWindow_Closing;
         UpdateTitle();
     }
@@ -98,6 +109,37 @@ public sealed partial class ShellWindow : Window
     private void ProjectState_Changed(object? sender, EventArgs e)
     {
         UpdateTitle();
+        UpdateHome();
+    }
+
+    // The Home page is the page of a window with no project: once a project is open or created the Home item leaves the
+    // navigation, and the Images page takes its place when Home was shown (another page stays where it is).
+    private void UpdateHome()
+    {
+        if (!ProjectState.Session.HasProject || !Nav.MenuItems.Contains(ProjectItem))
+            return;
+        if (_shownTag == "project")
+            ShowSection("images");
+        Nav.MenuItems.Remove(ProjectItem);
+    }
+
+    // A report that is worth a look (Session/ReportText.cs) opens its popup when the Open that made it is over. The popup is
+    // shown again by the warning icon of the title bar.
+    private async void Session_ReportChanged(object? sender, EventArgs e)
+    {
+        await ProjectState.Session.WaitIdleAsync();
+        await ShowReportAsync();
+    }
+
+    // Shows the popup of the last report, when there is one and it is worth showing. Does nothing otherwise.
+    internal async Task ShowReportAsync()
+    {
+        SessionReport? report = ProjectState.Session.LastReport;
+        if (report == null || RootGrid.XamlRoot == null)
+            return;
+        ReportContent content = ReportText.Build(report);
+        if (content.IsWorthShowing(ProjectState.Session.IsLight))
+            await ReportDialog.ShowAsync(RootGrid.XamlRoot, report, content);
     }
 
     // Closing the window is the quit of the application. With unsaved changes it asks first (Save, Discard,
@@ -208,12 +250,12 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    private void AddAccelerator(VirtualKey key, Action action)
+    private void AddAccelerator(VirtualKey key, Action action, VirtualKeyModifiers modifiers = VirtualKeyModifiers.Control)
     {
         KeyboardAccelerator accelerator = new KeyboardAccelerator
         {
             Key = key,
-            Modifiers = VirtualKeyModifiers.Control,
+            Modifiers = modifiers,
         };
         accelerator.Invoked += (sender, args) =>
         {
@@ -332,7 +374,7 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    // Puts the selection back on the section whose page is shown (Project before any page is shown).
+    // Puts the selection back on the section whose page is shown (Home before any page is shown, Images once Home has left).
     private void RestoreSelection()
     {
         NavigationViewItem? shown = null;
@@ -341,7 +383,7 @@ public sealed partial class ShellWindow : Window
         _restoringSelection = true;
         try
         {
-            Nav.SelectedItem = shown ?? ProjectItem;
+            Nav.SelectedItem = shown ?? (Nav.MenuItems.Contains(ProjectItem) ? ProjectItem : FindItem(Nav.MenuItems, "images"));
         }
         finally
         {

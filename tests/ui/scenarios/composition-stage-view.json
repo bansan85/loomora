@@ -13,7 +13,6 @@
     "composition/heart.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "composition/heart.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "heart", "timeout_ms": 10000},

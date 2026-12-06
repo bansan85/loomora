@@ -48,7 +48,7 @@ internal static class ProjectState
     }
 
     // Transitional: the check run by the window close (Prototype/ShellWindow.xaml.cs), the one caller left.
-    // The Project page and the shortcuts use Session/UnsavedPrompt.cs through Session/ProjectCommands.cs.
+    // The title bar, the Home page and the shortcuts use Session/UnsavedPrompt.cs through Session/ProjectCommands.cs.
     // It stays while pages that are not on the session (Images, Supports, Nail layouts, Spools, Compute
     // nails, Workshop) still set the prototype flag. For the real session, true only when Save succeeded
     // or Discard was chosen (a failed save or a Cancel stops the action and keeps the project). For the

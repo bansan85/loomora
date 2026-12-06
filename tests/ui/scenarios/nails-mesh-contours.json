@@ -7,7 +7,6 @@
   ],
   "files": ["nails/circle-outline.loomora"],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "nails/circle-outline.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
