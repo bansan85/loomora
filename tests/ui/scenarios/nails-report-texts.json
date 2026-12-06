@@ -2,9 +2,9 @@
   "name": "nails-report-texts",
   "description": "T071 of spec 005 (tasks.md), the report texts of contracts/ui-generate-nails.md (section Running, step 5): after a run that places fewer nails than requested, the page shows 'M of N nails created: <reason text>.' with the reason text of the report. One run per reason that the page can produce is made, and the sentence shown beside the button in nails.run-result-text is checked; the number of nails of each run is the Number of nails of the layout, set on the Nail layouts page before the run. The reasons the page cannot produce are listed in the assumptions, not faked.",
   "assumptions": [
-    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50 (500 mm square, no exclusion zone), layout Circle 200 on it, image Portrait (a photograph: it has edges and darkness). The composition Test is in this fixture too (compute.json, added by --fixtures: complete, default geometry). The Portrait picture is 64 x 64 px (core/tests/refgen.cpp kPortraitSide: a composition crops at least 16 px of its picture, core/src/jobs/jobs.cpp check_crop_in_picture)",
+    "fixture refgen/basic-solid.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Living room, frame Square 50 (500 mm square, no exclusion zone), layout Circle 200 on it, image Portrait (a photograph: it has edges and darkness) and image Portrait solid (the same pixels saved as solid shapes). The page greys the edge placement on a photograph and the density placement on solid shapes (ComputeNailsPage.GreyReason, f816efc), so the composition Test (image 1, a photograph) is chosen for the outline and density runs and the composition Test solid (image 2, solid shapes) for the edge run. Both are in this fixture (compute.json, added by --fixtures: complete, default geometry; python tools/gen_ui_scenarios.py, add_solid_picture). The Portrait picture is 64 x 64 px (core/tests/refgen.cpp kPortraitSide: a composition crops at least 16 px of its picture, core/src/jobs/jobs.cpp check_crop_in_picture)",
     "min_distance: an outline run asks 100,000 nails on the 2,000 mm outline of Square 50; a contour holds at most its length divided by the minimum distance, so fewer nails are placed, and outline.cpp gives kMinDistance. M is not fixed by the contract, so the check reads the sentence after it",
-    "outline fill (formerly no_edge): an edge run (Along the contour of the shape) with the Canny detector and both thresholds at 255 (the maximum; high is not below low) on the Portrait picture finds no edge corner. Since spec 008 (FR-007a: the nails missing from the singular points, including none, are spread along the outline of the shape, from the black-and-white threshold of a Photograph) the run places all the 200 nails on that outline, inside the zone of the layout (the shape of its support, as the layout stores none): there is no reason to report, and the page shows the plain sentence of a complete run. The run no longer places 0 nails with kNoEdge (no_edge), which no placement produces any more",
+    "outline fill (formerly no_edge): an edge run (Along the contour of the shape) with the Canny detector and both thresholds at 255 (the maximum; high is not below low) on the Portrait solid picture, which ignores them (spec 008 FR-011). Since spec 008 (FR-007a: the nails missing from the singular points, including none, are spread along the outline of the shape) the run places all the 200 nails on that outline, inside the zone of the layout (the shape of its support, as the layout stores none): there is no reason to report, and the page shows the plain sentence of a complete run. The run no longer places 0 nails with kNoEdge (no_edge), which no placement produces any more",
     "no_room: a density run with the interior zone asks 200 nails on Circle 200 whose minimum distance is set to 50 mm on the Nail layouts page and saved in the session (layouts.save-layout-button, not saved to the file): the frame then holds fewer nails than requested and the rejection method finds no room, which gives kNoRoom (density.cpp, placement.cpp). The count stays small on purpose: a density run with the interior fails with LOOMORA_ERR_INTERNAL ('The operation failed (error -4).') from 5,000 nails up on this fixture (measured with the same build; 200 and 1,000 nails place all their nails), so a density run of 100,000 nails is not used",
     "no_detail: not written. The reason is given when the picture is flat (its darkest and its lightest pixels are equal), at any density: a constant density field (density_field, T084 of spec 005). No fixture is flat, and the fixtures are not changed here",
     "the result text (nails.run-result-text) is collapsed while a run runs (ShowRunText), so an expect on it fails at once rather than waiting: each run is followed by a wait before its check, and a check that reads the text too early fails and shows what it read",
@@ -12,7 +12,7 @@
     "each run that places nails replaces the nails of the layout Circle 200 and keeps its name; a run that places none leaves the layout as it is. The Number of nails of the layout is the count of the run: 100000 for the first run, 200 for the others. The project is left dirty and not saved"
   ],
   "files": [
-    "refgen/basic.loomora"
+    "refgen/basic-solid.loomora"
   ],
   "steps": [
     {"pick": "refgen/basic.loomora"},
@@ -48,8 +48,8 @@
     {"wait": 1000},
 
     {"go": "shell.nav-compute-nails"},
-    {"set": "computenails.composition-combo", "value": "Test"},
-    {"expect": "computenails.composition-combo", "value": "Test"},
+    {"set": "computenails.composition-combo", "value": "Test solid"},
+    {"expect": "computenails.composition-combo", "value": "Test solid"},
     {"set": "nails.placement-edges-radio", "value": true},
     {"expect": "nails.placement-edges-radio", "value": true},
     {"set": "nails.edge-detector-combo", "value": "Canny"},

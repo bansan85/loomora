@@ -134,6 +134,7 @@ CIRCLE_NAIL_DIAMETER_MM = 2
 CIRCLE_PICTURE = "Portrait"            # one grey picture, 32 x 32 px: a composition crops at least 16 px (jobs.cpp)
 CIRCLE_PICTURE_PX = 32
 CIRCLE_COMPOSITION = "Test"            # complete: its support, its layout and the picture above
+CIRCLE_PICTURE_TYPE = "solid_shapes"   # saved type of the picture: edge and mesh placements need solid shapes (ComputeNailsPage.GreyReason)
 CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the project does not hold: incomplete (ADR 0035)
 
 # The composition of refgen/basic.loomora (scenarios nails-density-5000, nails-refused-values, nails-reopen and
@@ -145,6 +146,14 @@ REFGEN_BASIC = "refgen/basic.loomora"
 # import): a photograph, which the Images page shows before the size (ImagesPage.Summary, TypeText).
 BASIC_PICTURE_TYPE = "photograph"
 BASIC_PICTURE_TEXT = "Photograph"
+# refgen/basic-solid.loomora (scenarios nails-refused-values and nails-report-texts): the composed basic project with a second
+# picture and a second composition on it. The edge and mesh placements need a solid shapes picture and the density placement
+# needs a photograph (ComputeNailsPage.GreyReason), so the scenarios choose BASIC_COMPOSITION for density and SOLID_COMPOSITION
+# for edge and mesh. The other scenarios keep refgen/basic.loomora, whose Images page lists one picture.
+BASIC_SOLID_FIXTURES = ("refgen/basic-solid.loomora",)
+SOLID_PICTURE = "Portrait solid"       # image 2: the pixels of the Portrait, saved as solid shapes
+SOLID_PICTURE_TYPE = CIRCLE_PICTURE_TYPE
+SOLID_COMPOSITION = "Test solid"       # composition 2: the support, the layout and the image 2
 
 # The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
 # --path-fixture (built by CMake on the host: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
@@ -1044,6 +1053,92 @@ def add_basic_composition(data):
     return buf.getvalue()
 
 
+def add_solid_picture(data):
+    """refgen/basic-solid.loomora: the composed basic project (add_basic_composition) with the picture SOLID_PICTURE as
+    image 2 (the entries of the Portrait copied under images/2, its type SOLID_PICTURE_TYPE saved in compute.json) and the
+    composition SOLID_COMPOSITION on it (composition 2, the support and the layout of the composition BASIC_COMPOSITION).
+    The photograph entries are not changed. The manifest counts, next id, order and entries follow. Returns the new bytes."""
+    import gen_field_matrix as gfm
+    src = zipfile.ZipFile(io.BytesIO(data))
+    old = OrderedDict((info.filename, src.read(info.filename)) for info in src.infolist())
+    files = OrderedDict()
+    for name, content in old.items():
+        files[name] = content
+        if name == "images/1/thumb.png":
+            picture = json.loads(old["images/1/image.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
+            picture["id"] = 2
+            picture["name"] = SOLID_PICTURE
+            for key in ("source", "target", "thumbnail"):
+                picture[key]["entry"] = picture[key]["entry"].replace("images/1/", "images/2/")
+            files["images/2/image.json"] = gfm.canon(picture)
+            for part in ("source.png", "target.png", "thumb.png"):
+                files["images/2/" + part] = old["images/1/" + part]
+    if "images/2/image.json" not in files:
+        raise Fail("%s has no images/1/thumb.png to copy" % REFGEN_BASIC)
+    jobs = json.loads(old["compute.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
+    jobs["compositions"]["2"] = composition(SOLID_COMPOSITION, 1, 1, 2, "rectangular")
+    jobs["next_composition_id"] = 3
+    jobs["images"]["2"] = OrderedDict([("adjustments", OrderedDict([("type", SOLID_PICTURE_TYPE)]))])
+    files["compute.json"] = gfm.canon(jobs)
+    man = json.loads(old["manifest.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
+    man["counts"]["images"] = 2
+    man["next_id"]["image"] = 3
+    man["order"]["images"] = [1, 2]
+    entries = OrderedDict()
+    for name in man["entries"]:
+        entries[name] = man["entries"][name]
+        if name == "images/1/thumb.png":
+            for part in ("images/2/image.json", "images/2/source.png", "images/2/target.png", "images/2/thumb.png"):
+                entries[part] = None
+    for name in entries:
+        entries[name] = OrderedDict([("size", len(files[name])), ("sha256", gfm.sha256(files[name]))])
+    man["entries"] = entries
+    files["manifest.json"] = gfm.canon(man)
+    buf = io.BytesIO()
+    gfm.write_loomora(buf, OrderedDict((name, gfm.spec_bytes(content)) for name, content in files.items()))
+    return buf.getvalue()
+
+
+def check_solid_picture(data):
+    """refgen/basic-solid.loomora read with zipfile and json only: the checks of check_basic_composition (the photograph
+    composition and its entries), then the picture SOLID_PICTURE (image 2, its entries, the manifest counts) and the
+    composition SOLID_COMPOSITION of compute.json, with the picture types of the two pictures."""
+    label = BASIC_SOLID_FIXTURES[0]
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        if z.testzip() is not None:
+            raise Fail("%s: an entry fails its CRC-32" % label)
+
+        def j(name):
+            return json.loads(z.read(name).decode("utf-8"))
+        man = j("manifest.json")
+        names = set(z.namelist())
+        if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
+            raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
+        for name, entry in man["entries"].items():
+            content = z.read(name)
+            if entry["size"] != len(content) or entry["sha256"] != hashlib.sha256(content).hexdigest():
+                raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
+        if man["counts"]["images"] != 2 or man["order"]["images"] != [1, 2] or man["next_id"]["image"] != 3:
+            raise Fail("%s: the manifest holds %r images, order %r, next id %r" % (
+                label, man["counts"]["images"], man["order"]["images"], man["next_id"]["image"]))
+        first, second = j("images/1/image.json"), j("images/2/image.json")
+        if first["name"] != REFGEN["basic"]["images"][0] or second["name"] != SOLID_PICTURE or second["id"] != 2:
+            raise Fail("%s: the pictures are %r and %r" % (label, first["name"], second["name"]))
+        for part in ("source", "target", "thumbnail"):
+            if second[part]["entry"] not in names:
+                raise Fail("%s: the picture 2 names the missing entry %s" % (label, second[part]["entry"]))
+        jobs = j("compute.json")
+        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
+        if found != {"1": (BASIC_COMPOSITION, 1, 1, 1), "2": (SOLID_COMPOSITION, 1, 1, 2)} or jobs["next_composition_id"] != 3:
+            raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
+        types = {k: v["adjustments"]["type"] for k, v in jobs["images"].items()}
+        if types != {"1": BASIC_PICTURE_TYPE, "2": SOLID_PICTURE_TYPE}:
+            raise Fail("%s: the picture types are %r" % (label, types))
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+
+
 def check_basic_composition(data):
     """refgen/basic.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest's entries (size
     and SHA-256 of each), and the composition BASIC_COMPOSITION of compute.json with its complete geometry. It is complete
@@ -1134,6 +1229,7 @@ def circle_outline_bytes():
     jobs["compositions"] = OrderedDict([("1", circle_composition(CIRCLE_COMPOSITION, 1)),
                                         ("2", circle_composition(CIRCLE_INCOMPLETE, 2))])
     jobs["next_composition_id"] = 3   # greater than every key of compositions (data-model.md, rule 2)
+    jobs["images"] = OrderedDict([("1", OrderedDict([("adjustments", OrderedDict([("type", CIRCLE_PICTURE_TYPE)]))]))])
     entries = gfm.assemble(model, "typical", jobs)
     entries["manifest.json"]["json"]["title"] = CIRCLE_TITLE
     buf = io.BytesIO()
@@ -1181,6 +1277,8 @@ def check_circle_outline(data):
         want_compositions = {"1": (CIRCLE_COMPOSITION, 1, 1, 1), "2": (CIRCLE_INCOMPLETE, 1, 1, 2)}
         if found != want_compositions or jobs["next_composition_id"] != 3:
             raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
+        if jobs["images"] != {"1": {"adjustments": {"type": CIRCLE_PICTURE_TYPE}}}:
+            raise Fail("%s: the picture types are %r" % (label, jobs["images"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
     return len(pts)
@@ -1660,7 +1758,7 @@ def check_fixture_names(cases):
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
-             | set(NAILS_FIXTURES) | set(TABLE_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
+             | set(NAILS_FIXTURES) | set(BASIC_SOLID_FIXTURES) | set(TABLE_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
              | set(ENGINE_FIXTURES) | {COMMITTED_FIXTURE})
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
@@ -1824,6 +1922,13 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
             check_basic_composition(f.read())     # read back from the file
         print("added the composition %s to %s (complete: support, layout and picture of the project)"
               % (BASIC_COMPOSITION, REFGEN_BASIC))
+        solid_path = os.path.join(outdir, *BASIC_SOLID_FIXTURES[0].split("/"))
+        data = add_solid_picture(data)
+        check_solid_picture(data)
+        with open(solid_path, "wb") as f:
+            f.write(data)
+        print("wrote %s: %s with the picture %s and the composition %s"
+              % (BASIC_SOLID_FIXTURES[0], REFGEN_BASIC, SOLID_PICTURE, SOLID_COMPOSITION))
     else:
         print("no --refgen: the refgen/ fixtures of open-valid are not written")
     if path_exe:
