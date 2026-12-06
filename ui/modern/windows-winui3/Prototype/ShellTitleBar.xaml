@@ -51,10 +51,18 @@
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="12,0,0,0">
             <Button x:Name="NewButton" Style="{StaticResource TitleBarButtonStyle}" Click="New_Click"
-                    AutomationProperties.Name="New project" AutomationProperties.AcceleratorKey="Ctrl+N"
+                    Padding="8,0" AutomationProperties.Name="New project" AutomationProperties.AcceleratorKey="Ctrl+N"
                     ToolTipService.ToolTip="New project (Ctrl+N)"
                     AutomationProperties.AutomationId="project.new-project-button">
-                <SymbolIcon Symbol="Add" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <!-- A blank page with a plus: drawn, not a font glyph, so Windows 10 and 11 show the same icon. -->
+                    <Canvas Width="16" Height="16">
+                        <Path Data="M3.5,1.5 H10 L13.5,5 V14.5 H3.5 Z M10,1.5 V5 H13.5 M8.5,7.5 V12 M6.25,9.75 H10.75"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.2" StrokeLineJoin="Round" />
+                    </Canvas>
+                    <TextBlock Text="New project" VerticalAlignment="Center" />
+                </StackPanel>
             </Button>
 
             <StackPanel Orientation="Horizontal" Spacing="0">
@@ -63,7 +71,12 @@
                         AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
                         ToolTipService.ToolTip="Open project (Ctrl+O)"
                         AutomationProperties.AutomationId="project.open-project-button">
-                    <SymbolIcon Symbol="OpenFile" />
+                    <!-- An open folder, drawn like the New page: the same icon on Windows 10 and 11. -->
+                    <Canvas Width="16" Height="16">
+                        <Path Data="M1.5,13.5 V3 H6 L7.5,4.5 H13 V6.5 M1.5,13.5 L3.6,6.5 H15 L13,13.5 Z"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1.2" StrokeLineJoin="Round" />
+                    </Canvas>
                 </Button>
                 <Button x:Name="OpenRecentButton" Style="{StaticResource TitleBarSplitButtonStyle}"
                         AutomationProperties.Name="Recent projects"

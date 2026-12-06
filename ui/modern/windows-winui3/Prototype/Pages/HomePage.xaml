@@ -63,7 +63,11 @@
                             ToolTipService.ToolTip="New project (Ctrl+N)"
                             AutomationProperties.AutomationId="home.new-project-button">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <SymbolIcon Symbol="Add" />
+                            <Canvas Width="16" Height="16">
+                                <Path Data="M3.5,1.5 H10 L13.5,5 V14.5 H3.5 Z M10,1.5 V5 H13.5 M8.5,7.5 V12 M6.25,9.75 H10.75"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.2" StrokeLineJoin="Round" />
+                            </Canvas>
                             <TextBlock Text="New project" />
                         </StackPanel>
                     </Button>
@@ -74,7 +78,11 @@
                             ToolTipService.ToolTip="Open project (Ctrl+O)"
                             AutomationProperties.AutomationId="home.open-project-button">
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <SymbolIcon Symbol="OpenFile" />
+                            <Canvas Width="16" Height="16">
+                                <Path Data="M1.5,13.5 V3 H6 L7.5,4.5 H13 V6.5 M1.5,13.5 L3.6,6.5 H15 L13,13.5 Z"
+                                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                      StrokeThickness="1.2" StrokeLineJoin="Round" />
+                            </Canvas>
                             <TextBlock Text="Open…" />
                         </StackPanel>
                     </Button>
