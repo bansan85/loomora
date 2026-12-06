@@ -337,6 +337,7 @@ NOT_A_FALLBACK = OrderedDict([
     ("LOOMORA_NANOFLANN_DIR", "the directory of the nanoflann submodule (headers only), a path (a parent project that is not the repository root sets it)"),
     ("LOOMORA_PATH_VECTORS_JSON", "the path of vectors-006.json compiled into loomora_tests, a path (the Windows 2000 guest run sets it)"),
     ("LOOMORA_PATH_TEST_PROJECT", "the file name of the test project written in the build directory, a path with no platform choice"),
+    ("LOOMORA_GPU_SHADER_OUT", "the generated shader source file written by the build step of cmake/loomora_gpu_shaders.cmake, a path"),
     ("LOOMORA_EMSCRIPTEN_ROOT", "the directory of Emscripten, a path"),
     ("LOOMORA_BUILD_TESTS", "build option: which targets exist"),
     ("LOOMORA_BUILD_CATCH2_TESTS", "build option: which targets exist"),
