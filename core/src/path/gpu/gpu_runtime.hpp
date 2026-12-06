@@ -204,7 +204,7 @@ private:
 // The loader table of the system libraries. The entry points of d3d12.dll, dxgi.dll and d3dcompiler_47.dll are resolved
 // with GetProcAddress from modules that LoadLibraryExW loads from the system folder. The modules stay loaded for the life
 // of the process. An entry point that the system lacks is resolved as a failing call. In a build without the GPU engine
-// every entry point is null. Thread-safe.
+// every entry point is null, except release, which does nothing because that build creates no object. Thread-safe.
 GpuLoaderTable system_loader_table();
 
 // The clock of the system: a monotonic millisecond counter (std::chrono::steady_clock) with no context. Never fails.

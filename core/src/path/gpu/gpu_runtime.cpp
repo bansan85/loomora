@@ -784,8 +784,17 @@ std::size_t GpuRuntime::live_gpu_objects() const {
     return 0;
 }
 
+namespace {
+
+// The release entry of the disabled loader. This build creates no COM object, so nothing is ever released.
+void disabled_release(void *, void *) {}
+
+} // namespace
+
+// The loader table of a build without the GPU engine: every entry point is null except release, which does nothing.
 GpuLoaderTable system_loader_table() {
     GpuLoaderTable table = {};
+    table.release = &disabled_release;
     return table;
 }
 
