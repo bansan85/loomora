@@ -146,6 +146,21 @@ std::string result_text(const loomora_path_job *job, const char *name, const cha
     return std::string(&buf[0], static_cast<std::size_t>(n));
 }
 
+// True when loomora_path_gpu_info reports the hardware GPU usable: the adapter that Auto reads by default.
+bool gpu_report_usable() {
+    const int64_t n = loomora_path_gpu_info(0, nullptr, 0);
+    REQUIRE(n > 0);
+    std::vector<char> buf(static_cast<std::size_t>(n) + 1u);
+    REQUIRE(loomora_path_gpu_info(0, &buf[0], buf.size()) == n);
+    REQUIRE(buf[static_cast<std::size_t>(n)] == '\0');
+    rapidjson::Document report;
+    report.Parse(&buf[0]);
+    REQUIRE_FALSE(report.HasParseError());
+    REQUIRE(report.IsObject());
+    REQUIRE(report["usable"].IsBool());
+    return report["usable"].GetBool();
+}
+
 } // namespace
 
 TEST_CASE("the path API version is 2", "[path]") {
@@ -435,7 +450,8 @@ TEST_CASE("settings: every key of research D14, seed null, a NUL-terminated size
     CHECK(std::string(doc["algorithm"].GetString()) == "greedy-line-search");
     CHECK(doc["algorithm_version"].GetInt() == 1);
     CHECK(std::string(doc["mode"].GetString()) == "photo");
-    CHECK(std::string(doc["engine"].GetString()) == "cpu"); // engine auto runs on the CPU (D15), recorded as cpu (D14)
+    // Auto takes the GPU when the capability report says it is usable, and the CPU otherwise (spec 009, FR-004).
+    CHECK(std::string(doc["engine"].GetString()) == (gpu_report_usable() ? "gpu" : "cpu"));
     CHECK(std::string(doc["resolution"].GetString()) == "standard");
     CHECK(std::fabs(doc["opacity"].GetDouble() - 0.6) < 1e-9);
     CHECK(std::fabs(doc["string_diameter_mm"].GetDouble() - 0.2) < 1e-9);
