@@ -3,7 +3,7 @@
 // taken from its item JSON, the engine of each taken from its settings.json (spec 009), and whether it depends on a 3D
 // frame (such a result is listed read-only, marked "3D, planned", and is not offered to the workshop or the exports).
 // The rename keeps every member of the result but its name (loomora_editor_replace_item: a result's only change is its
-// name); the removal is loomora_editor_remove_item, asked through DependentsDialog by the page. Source: tasks.md T078,
+// name). The removal is loomora_editor_remove_item, asked through DependentsDialog by the page. Source: tasks.md T078,
 // contracts/ui-session.md (Pages, Workshop), contracts/ui-compute-path-engine.md (Saved result).
 using System;
 using System.Collections.Generic;

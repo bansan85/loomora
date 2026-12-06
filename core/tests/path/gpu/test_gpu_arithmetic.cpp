@@ -1,8 +1,9 @@
-// GPU arithmetic and kernel tests of the path computation (spec 009, T015, research D3, D5, D12 layers 1 to 3). On WARP,
-// through the runtime: the entry points of shaders/selftest.hlsl against 32-bit limb references, bit for bit, on edge
-// values and on a fixed pseudo-random set. The gains kernel is checked against segment_gain, and the geometry kernel
-// against candidate_geometry and step_length_um within 1 micrometre. The references are CPU code. The random values
-// come from placement::Prng with the fixed seed kSeed, so every run tests the same cases.
+// GPU arithmetic and kernel tests of the path computation (spec 009, T015, research D3, D5, D12
+// layers 1 to 3). On WARP, through the runtime: the entry points of shaders/selftest.hlsl against
+// 32-bit limb references, bit for bit, on edge values and on a fixed pseudo-random set. The gains
+// kernel is checked against segment_gain, and the geometry kernel against candidate_geometry and
+// step_length_um within 1 micrometre. The references are CPU code. The random values come from
+// placement::Prng with the fixed seed kSeed, so every run tests the same cases.
 #include <catch2/catch.hpp>
 
 #include <algorithm>
@@ -46,8 +47,8 @@ const std::int64_t kLayer = 256;
 // Largest string length of the geometry test (the budget word of GpuArgs), in micrometres.
 const std::uint64_t kMaxLength = std::uint64_t(1) << 40;
 
-// One case of the selftest kernels: eight words, read by the entry point as two uint4 (selftest.hlsl). An operand is a
-// word pair, low word first.
+// One case of the selftest kernels: eight words, read by the entry point as two uint4
+// (selftest.hlsl). An operand is a word pair, low word first.
 typedef std::array<std::uint32_t, 8> Case;
 
 // The first uint4 of the result of a case.
@@ -70,8 +71,8 @@ const std::uint64_t kEdge64[] = {
     0xFFFFFFFF00000000ULL, 0xFFFFFFFFFFFFFFFEULL, 0xFFFFFFFFFFFFFFFFULL, 0x0000FFFF0000FFFFULL};
 const std::size_t kEdge64Count = sizeof(kEdge64) / sizeof(kEdge64[0]);
 
-const std::uint32_t kEdge32[] = {0x0u,        0x1u,        0x2u,        0x3u,        0x7FFFu,
-                                 0x8000u,     0xFFFFu,     0x10000u,    0x7FFFFFFFu, 0x80000000u,
+const std::uint32_t kEdge32[] = {0x0u,        0x1u,        0x2u,       0x3u,        0x7FFFu,
+                                 0x8000u,     0xFFFFu,     0x10000u,   0x7FFFFFFFu, 0x80000000u,
                                  0x80000001u, 0xFFFFFFFEu, 0xFFFFFFFFu};
 const std::size_t kEdge32Count = sizeof(kEdge32) / sizeof(kEdge32[0]);
 
@@ -81,26 +82,30 @@ const std::uint32_t kDivisors[] = {0x1u,        0x2u,        0x3u,        0x1000
 const std::size_t kDivisorCount = sizeof(kDivisors) / sizeof(kDivisors[0]);
 
 // Shift counts. The kernel keeps the low six bits, so 64 and 65 act as 0 and 1.
-const std::uint32_t kShiftCounts[] = {0u,  1u,  2u,  31u, 32u,       33u,       63u,
-                                      64u, 65u, 96u, 127u, 0xFFFFFFFFu};
+const std::uint32_t kShiftCounts[] = {0u,  1u,  2u,  31u, 32u,  33u,
+                                      63u, 64u, 65u, 96u, 127u, 0xFFFFFFFFu};
 const std::size_t kShiftCount = sizeof(kShiftCounts) / sizeof(kShiftCounts[0]);
 
 // Low and high 32-bit words of a 64-bit value, and the 64-bit value of a word pair.
 std::uint32_t lo32(std::uint64_t value) { return static_cast<std::uint32_t>(value); }
 std::uint32_t hi32(std::uint64_t value) { return static_cast<std::uint32_t>(value >> 32); }
-std::uint64_t join64(std::uint32_t lo, std::uint32_t hi) { return (static_cast<std::uint64_t>(hi) << 32) | lo; }
+std::uint64_t join64(std::uint32_t lo, std::uint32_t hi) {
+    return (static_cast<std::uint64_t>(hi) << 32) | lo;
+}
 
 // The two's complement word of a signed value. The conversion is modular, so it is defined.
 std::uint32_t word_of(std::int64_t value) { return static_cast<std::uint32_t>(value); }
 
 // The signed 32-bit value of a word, without an implementation-defined conversion.
 std::int32_t signed32(std::uint32_t word) {
-    return word < 0x80000000u ? static_cast<std::int32_t>(word) : -static_cast<std::int32_t>(~word) - 1;
+    return word < 0x80000000u ? static_cast<std::int32_t>(word)
+                              : -static_cast<std::int32_t>(~word) - 1;
 }
 
 // The signed 64-bit value of a word pair, without an implementation-defined conversion.
 std::int64_t signed64(std::uint64_t value) {
-    return (value >> 63) != 0u ? -static_cast<std::int64_t>(~value) - 1 : static_cast<std::int64_t>(value);
+    return (value >> 63) != 0u ? -static_cast<std::int64_t>(~value) - 1
+                               : static_cast<std::int64_t>(value);
 }
 
 // Bit pattern of a float, for the state words that hold a float.
@@ -116,7 +121,8 @@ std::int64_t draw_range(pl::Prng &rng, std::int64_t lo, std::int64_t hi) {
     return lo + static_cast<std::int64_t>(rng.next_u64() % span);
 }
 
-// ---- 32-bit limb references (CPU) ----------------------------------------------------------------------------------
+// ---- 32-bit limb references (CPU)
+// ----------------------------------------------------------------------------------
 
 // Limbs of the case word pair that starts at word w.
 Limbs limbs_at(const Case &c, std::size_t w) {
@@ -142,7 +148,8 @@ Limbs ref_sub(Limbs a, Limbs b) {
 // Unsigned less than, comparing the high limb first.
 bool ref_lt_u(Limbs a, Limbs b) { return a.hi < b.hi || (a.hi == b.hi && a.lo < b.lo); }
 
-// Signed less than: flipping the sign bit of the high limbs turns the signed order into the unsigned one.
+// Signed less than: flipping the sign bit of the high limbs turns the signed order into the
+// unsigned one.
 bool ref_lt_s(Limbs a, Limbs b) {
     const std::uint32_t high_a = a.hi ^ 0x80000000u;
     const std::uint32_t high_b = b.hi ^ 0x80000000u;
@@ -184,8 +191,8 @@ Limbs ref_mul_u32(std::uint32_t a, std::uint32_t b) {
     return r;
 }
 
-// Product of two signed 32-bit values, exact in 64 bits: the magnitudes multiply, then the sign is applied in
-// unsigned arithmetic, which wraps.
+// Product of two signed 32-bit values, exact in 64 bits: the magnitudes multiply, then the sign is
+// applied in unsigned arithmetic, which wraps.
 Limbs ref_mul_s32(std::uint32_t a, std::uint32_t b) {
     const bool negative = (a >= 0x80000000u) != (b >= 0x80000000u);
     const std::uint32_t magnitude_a = a >= 0x80000000u ? 0u - a : a;
@@ -196,8 +203,8 @@ Limbs ref_mul_s32(std::uint32_t a, std::uint32_t b) {
     return r;
 }
 
-// Adds x at limb k of r, the carries running into the higher limbs. A product of two limbs at k and k + 1 is the only
-// use, so the carry out of limb 3 is zero and dropped.
+// Adds x at limb k of r, the carries running into the higher limbs. A product of two limbs at k and
+// k + 1 is the only use, so the carry out of limb 3 is zero and dropped.
 void add_shifted(U128 &r, std::size_t k, std::uint64_t x) {
     std::uint64_t carry = 0;
     for (std::size_t m = k; m < 4; ++m) {
@@ -213,7 +220,8 @@ void add_shifted(U128 &r, std::size_t k, std::uint64_t x) {
     }
 }
 
-// Product of two unsigned 64-bit values, exact in 128 bits: the four products of 32-bit limbs, each added at its place.
+// Product of two unsigned 64-bit values, exact in 128 bits: the four products of 32-bit limbs, each
+// added at its place.
 U128 ref_mul_u64(std::uint64_t a, std::uint64_t b) {
     const std::uint32_t limbs_a[2] = {lo32(a), hi32(a)};
     const std::uint32_t limbs_b[2] = {lo32(b), hi32(b)};
@@ -236,8 +244,9 @@ bool ref_le_u128(const U128 &a, const U128 &b) {
     return true;
 }
 
-// Quotient and remainder of a 64-bit value by a 32-bit one. The high limb divides first. Then the remainder of that
-// division and the low limb form a 64-bit value below d * 2^32, whose quotient fits 32 bits.
+// Quotient and remainder of a 64-bit value by a 32-bit one. The high limb divides first. Then the
+// remainder of that division and the low limb form a 64-bit value below d * 2^32, whose quotient
+// fits 32 bits.
 struct DivResult {
     Limbs quotient;
     std::uint32_t remainder;
@@ -252,8 +261,9 @@ DivResult ref_div(Limbs n, std::uint32_t d) {
     return r;
 }
 
-// The coverage test (covers_pixel, research D4) on the signed words of the case. The operands are 32-bit values, so
-// their products fit 64 bits. The 128-bit products of the middle case are built from 32-bit limbs.
+// The coverage test (covers_pixel, research D4) on the signed words of the case. The operands are
+// 32-bit values, so their products fit 64 bits. The 128-bit products of the middle case are built
+// from 32-bit limbs.
 bool ref_covers(const Case &c) {
     const std::int64_t cx = signed32(c[0]), cy = signed32(c[1]);
     const std::int64_t ax = signed32(c[2]), ay = signed32(c[3]);
@@ -272,12 +282,15 @@ bool ref_covers(const Case &c) {
         return qx * qx + qy * qy <= e2;
     }
     const std::int64_t cross = px * dy - py * dx;
-    const std::uint64_t magnitude = cross < 0 ? static_cast<std::uint64_t>(-cross) : static_cast<std::uint64_t>(cross);
-    return ref_le_u128(ref_mul_u64(magnitude, magnitude),
-                       ref_mul_u64(static_cast<std::uint64_t>(e2), static_cast<std::uint64_t>(len2)));
+    const std::uint64_t magnitude =
+        cross < 0 ? static_cast<std::uint64_t>(-cross) : static_cast<std::uint64_t>(cross);
+    return ref_le_u128(
+        ref_mul_u64(magnitude, magnitude),
+        ref_mul_u64(static_cast<std::uint64_t>(e2), static_cast<std::uint64_t>(len2)));
 }
 
-// ---- cases: edge sets and random draws ------------------------------------------------------------------------------
+// ---- cases: edge sets and random draws
+// ------------------------------------------------------------------------------
 
 // Case with every word zero.
 Case zero_case() {
@@ -333,7 +346,8 @@ Case draw_unary64(pl::Prng &rng) {
     return c;
 }
 
-// A 64-bit operand at word 0 and a shift count at word 4 (any 32-bit value, the kernel keeps six bits).
+// A 64-bit operand at word 0 and a shift count at word 4 (any 32-bit value, the kernel keeps six
+// bits).
 Case draw_shift(pl::Prng &rng) {
     Case c = draw_words(rng);
     put_u64(c, 0, draw_u64(rng));
@@ -358,9 +372,9 @@ Case draw_div(pl::Prng &rng) {
     return c;
 }
 
-// A coverage case: centre, segment ends and diameter, all within 2^29 so that every difference fits 32 bits. Half of
-// the cases put the centre near the segment, where the middle case of the test decides. One case in eight has a
-// segment of zero length.
+// A coverage case: centre, segment ends and diameter, all within 2^29 so that every difference fits
+// 32 bits. Half of the cases put the centre near the segment, where the middle case of the test
+// decides. One case in eight has a segment of zero length.
 Case draw_covers(pl::Prng &rng) {
     Case c = draw_words(rng);
     const std::int64_t bound = std::int64_t(1) << 28;
@@ -462,23 +476,24 @@ std::vector<Case> edges_div() {
 // Coverage rows (cx, cy, ax, ay, bx, by, e), each with the case it checks in the comment.
 std::vector<Case> edges_covers() {
     const std::int64_t rows[][7] = {
-        {0, 0, -1000, 0, 1000, 0, 0},                 // on the segment, no diameter
-        {0, 1, -1000, 0, 1000, 0, 0},                 // one unit off the segment, no diameter
-        {500, 100, 0, 0, 1000, 0, 100},               // on the boundary of the middle case
-        {500, 101, 0, 0, 1000, 0, 100},               // just outside the boundary
-        {500, -100, 0, 0, 1000, 0, 100},              // on the boundary, other side
-        {1005, 0, 0, 0, 1000, 0, 5},                  // beyond the end, on the boundary of the end region
-        {1006, 0, 0, 0, 1000, 0, 5},                  // beyond the end, just outside
-        {-5, 0, 0, 0, 1000, 0, 5},                    // before the start, on the boundary
-        {-6, 0, 0, 0, 1000, 0, 5},                    // before the start, just outside
-        {3, 4, 0, 0, 0, 0, 5},                        // zero length segment, on the boundary
-        {3, 4, 0, 0, 0, 0, 4},                        // zero length segment, just outside
-        {0, 0, 0, 0, 0, 0, 0},                        // zero length, zero diameter, the same point
-        {1, 0, 0, 0, 0, 0, 0},                        // zero length, zero diameter, one unit away
-        {0, 0, -536870912, -536870912, 536870912, 536870912, 1048576},  // through the segment, bound 2^29
+        {0, 0, -1000, 0, 1000, 0, 0},    // on the segment, no diameter
+        {0, 1, -1000, 0, 1000, 0, 0},    // one unit off the segment, no diameter
+        {500, 100, 0, 0, 1000, 0, 100},  // on the boundary of the middle case
+        {500, 101, 0, 0, 1000, 0, 100},  // just outside the boundary
+        {500, -100, 0, 0, 1000, 0, 100}, // on the boundary, other side
+        {1005, 0, 0, 0, 1000, 0, 5},     // beyond the end, on the boundary of the end region
+        {1006, 0, 0, 0, 1000, 0, 5},     // beyond the end, just outside
+        {-5, 0, 0, 0, 1000, 0, 5},       // before the start, on the boundary
+        {-6, 0, 0, 0, 1000, 0, 5},       // before the start, just outside
+        {3, 4, 0, 0, 0, 0, 5},           // zero length segment, on the boundary
+        {3, 4, 0, 0, 0, 0, 4},           // zero length segment, just outside
+        {0, 0, 0, 0, 0, 0, 0},           // zero length, zero diameter, the same point
+        {1, 0, 0, 0, 0, 0, 0},           // zero length, zero diameter, one unit away
+        {0, 0, -536870912, -536870912, 536870912, 536870912,
+         1048576}, // through the segment, bound 2^29
         {536870912, -536870912, -536870912, -536870912, 536870912, 536870912, 1048576},
         {-536870912, 536870912, -536870912, -536870912, 536870912, 536870912, 0},
-        {0, 0, 0, 0, 536870912, 1, 0},                // a nearly degenerate segment
+        {0, 0, 0, 0, 536870912, 1, 0}, // a nearly degenerate segment
     };
     std::vector<Case> out;
     for (std::size_t r = 0; r < sizeof(rows) / sizeof(rows[0]); ++r) {
@@ -491,7 +506,8 @@ std::vector<Case> edges_covers() {
     return out;
 }
 
-// ---- references of the entry points, as the expected first uint4 of a case ------------------------------------------
+// ---- references of the entry points, as the expected first uint4 of a case
+// ------------------------------------------
 
 Result words4(Limbs v) {
     Result r = {{v.lo, v.hi, 0u, 0u}};
@@ -538,7 +554,8 @@ Result expect_div_u64_u32(const Case &c) {
 
 Result expect_covers(const Case &c) { return flag4(ref_covers(c)); }
 
-// ---- running the entry points ---------------------------------------------------------------------------------------
+// ---- running the entry points
+// ---------------------------------------------------------------------------------------
 
 // Words of the cases, in the order of the input buffer (eight words per case).
 std::vector<std::uint32_t> flatten(const std::vector<Case> &cases) {
@@ -550,8 +567,10 @@ std::vector<std::uint32_t> flatten(const std::vector<Case> &cases) {
     return words;
 }
 
-// Runs one case entry point of selftest.hlsl over the cases (64 per group) and returns the first uint4 of each case.
-std::vector<Result> run_cases(lgt::WarpTestDevice &gpu, lg::KernelId kernel, const std::vector<Case> &cases) {
+// Runs one case entry point of selftest.hlsl over the cases (64 per group) and returns the first
+// uint4 of each case.
+std::vector<Result> run_cases(lgt::WarpTestDevice &gpu, lg::KernelId kernel,
+                              const std::vector<Case> &cases) {
     const std::vector<std::uint32_t> input = flatten(cases);
     const lg::BufferId in = gpu.create_words(input.size(), lg::BufferKind::kUpload);
     gpu.write_words(in, input);
@@ -580,10 +599,11 @@ std::string describe_words(const std::uint32_t *words, std::size_t count) {
     return out.str();
 }
 
-std::string describe_mismatch(const char *entry, std::size_t index, const Case &c, const Result &got,
-                              const Result &want) {
-    return std::string(entry) + " case " + std::to_string(index) + ": input " + describe_words(c.data(), 8) + ", got " +
-           describe_words(got.data(), 4) + ", want " + describe_words(want.data(), 4);
+std::string describe_mismatch(const char *entry, std::size_t index, const Case &c,
+                              const Result &got, const Result &want) {
+    return std::string(entry) + " case " + std::to_string(index) + ": input " +
+           describe_words(c.data(), 8) + ", got " + describe_words(got.data(), 4) + ", want " +
+           describe_words(want.data(), 4);
 }
 
 // One selftest entry point with its case generators and its reference.
@@ -607,10 +627,11 @@ const Op kMulU128 = {"test_mul_u64_u128", draw_pair64, edges_pair64, expect_mul_
 const Op kDiv = {"test_div_u64_u32", draw_div, edges_div, expect_div_u64_u32};
 const Op kCovers = {"test_covers", draw_covers, edges_covers, expect_covers};
 
-const Op *const kAllOps[] = {&kAdd64, &kSub64, &kNeg64, &kLtU64, &kLtS64, &kShl64,
-                             &kShr64, &kMulU32, &kMulS32, &kMulU128, &kDiv, &kCovers};
+const Op *const kAllOps[] = {&kAdd64, &kSub64,  &kNeg64,  &kLtU64,   &kLtS64, &kShl64,
+                             &kShr64, &kMulU32, &kMulS32, &kMulU128, &kDiv,   &kCovers};
 
-// Runs the entry point on cases and returns the first mismatch, or an empty text when every case matches bit for bit.
+// Runs the entry point on cases and returns the first mismatch, or an empty text when every case
+// matches bit for bit.
 std::string first_mismatch(lgt::WarpTestDevice &gpu, const Op &op, const std::vector<Case> &cases) {
     const lg::KernelId kernel = gpu.load_kernel("selftest.hlsl", op.entry);
     const std::vector<Result> got = run_cases(gpu, kernel, cases);
@@ -635,15 +656,18 @@ void check_entry(lgt::WarpTestDevice &gpu, const Op &op) {
     REQUIRE(bad.empty());
 }
 
-// The group sum (test_group_sum64): lane c of group g is case 128 g + lane, and the sum of group g is at word 8 g.
-std::vector<Result> run_group_sums(lgt::WarpTestDevice &gpu, lg::KernelId kernel, const std::vector<Case> &lanes) {
+// The group sum (test_group_sum64): lane c of group g is case 128 g + lane, and the sum of group g
+// is at word 8 g.
+std::vector<Result> run_group_sums(lgt::WarpTestDevice &gpu, lg::KernelId kernel,
+                                   const std::vector<Case> &lanes) {
     const std::vector<std::uint32_t> input = flatten(lanes);
     const std::uint32_t groups = lgt::groups_for(lanes.size(), 128);
     const std::size_t words = 8 * static_cast<std::size_t>(groups);
     const lg::BufferId in = gpu.create_words(input.size(), lg::BufferKind::kUpload);
     gpu.write_words(in, input);
     const lg::BufferId out = gpu.create_words(words, lg::BufferKind::kStorage);
-    gpu.dispatch(kernel, groups, {{0, in, lg::ElementBytes::k16}}, {{0, out, lg::ElementBytes::k16}});
+    gpu.dispatch(kernel, groups, {{0, in, lg::ElementBytes::k16}},
+                 {{0, out, lg::ElementBytes::k16}});
     const std::vector<std::uint32_t> got = gpu.read_words(out, 0, words);
     gpu.release(in);
     gpu.release(out);
@@ -657,7 +681,8 @@ std::vector<Result> run_group_sums(lgt::WarpTestDevice &gpu, lg::KernelId kernel
 }
 
 // Returns the first group whose sum differs from the limb reference, or an empty text.
-std::string first_group_mismatch(lgt::WarpTestDevice &gpu, lg::KernelId kernel, const std::vector<Case> &lanes) {
+std::string first_group_mismatch(lgt::WarpTestDevice &gpu, lg::KernelId kernel,
+                                 const std::vector<Case> &lanes) {
     const std::vector<Result> got = run_group_sums(gpu, kernel, lanes);
     for (std::size_t g = 0; g < got.size(); ++g) {
         Limbs sum = {0u, 0u};
@@ -667,8 +692,8 @@ std::string first_group_mismatch(lgt::WarpTestDevice &gpu, lg::KernelId kernel, 
         }
         const Result want = words4(sum);
         if (got[g] != want) {
-            return "group " + std::to_string(g) + ": got " + describe_words(got[g].data(), 2) + ", want " +
-                   describe_words(want.data(), 2);
+            return "group " + std::to_string(g) + ": got " + describe_words(got[g].data(), 2) +
+                   ", want " + describe_words(want.data(), 2);
         }
     }
     return std::string();
@@ -684,7 +709,8 @@ std::vector<Case> edge_lanes() {
     return lanes;
 }
 
-// ---- gains kernel and segment_gain -----------------------------------------------------------------------------------
+// ---- gains kernel and segment_gain
+// -----------------------------------------------------------------------------------
 
 // One candidate of the gains test: its segment, and whether the kernel reads it as valid.
 struct GainSlot {
@@ -692,7 +718,8 @@ struct GainSlot {
     bool valid;
 };
 
-// One canvas of the gains test, with its candidates. target holds the target_mask words: bit 31 is the mask.
+// One canvas of the gains test, with its candidates. target holds the target_mask words: bit 31 is
+// the mask.
 struct GainTrial {
     lp::GreedyCanvas canvas;
     std::int64_t diameter;
@@ -708,7 +735,8 @@ GainTrial draw_gain_trial(pl::Prng &rng) {
     trial.canvas.origin_x = draw_range(rng, -5000, 5000);
     trial.canvas.origin_y = draw_range(rng, -5000, 5000);
     trial.diameter = draw_range(rng, 0, 1000);
-    // One canvas in four has the full residual range of the design (research D10), the others small residuals.
+    // One canvas in four has the full residual range of the design (research D10), the others small
+    // residuals.
     const bool full_range = draw_range(rng, 0, 3) == 0;
     const std::size_t pixels = static_cast<std::size_t>(trial.canvas.width * trial.canvas.height);
     trial.canvas.residual.resize(pixels);
@@ -719,12 +747,15 @@ GainTrial draw_gain_trial(pl::Prng &rng) {
             full_range ? draw_range(rng, -25600000, 1418000) : draw_range(rng, -4096, 4096);
         const bool masked = draw_range(rng, 0, 9) < 7;
         trial.canvas.mask[p] = static_cast<std::uint8_t>(masked ? 1 : 0);
-        trial.target[p] = (masked ? 0x80000000u : 0u) | static_cast<std::uint32_t>(draw_range(rng, 0, 0xFFFFFF));
+        trial.target[p] =
+            (masked ? 0x80000000u : 0u) | static_cast<std::uint32_t>(draw_range(rng, 0, 0xFFFFFF));
     }
     const std::int64_t x_lo = trial.canvas.origin_x - trial.diameter;
-    const std::int64_t x_hi = trial.canvas.origin_x + trial.canvas.width * trial.canvas.pixel_um + trial.diameter;
+    const std::int64_t x_hi =
+        trial.canvas.origin_x + trial.canvas.width * trial.canvas.pixel_um + trial.diameter;
     const std::int64_t y_lo = trial.canvas.origin_y - trial.diameter;
-    const std::int64_t y_hi = trial.canvas.origin_y + trial.canvas.height * trial.canvas.pixel_um + trial.diameter;
+    const std::int64_t y_hi =
+        trial.canvas.origin_y + trial.canvas.height * trial.canvas.pixel_um + trial.diameter;
     trial.slots.resize(static_cast<std::size_t>(draw_range(rng, 4, 24)));
     for (std::size_t k = 0; k < trial.slots.size(); ++k) {
         GainSlot &slot = trial.slots[k];
@@ -746,9 +777,11 @@ GainTrial draw_gain_trial(pl::Prng &rng) {
     return trial;
 }
 
-// Gain of each candidate as the gains kernel reports it: the sum and the count of the covered masked pixels, combined as
-// segment_gain combines them. An invalid candidate has no pixels and gains zero.
-std::vector<std::int64_t> run_gains(lgt::WarpTestDevice &gpu, lg::KernelId kernel, const GainTrial &trial) {
+// Gain of each candidate as the gains kernel reports it: the sum and the count of the covered
+// masked pixels, combined as segment_gain combines them. An invalid candidate has no pixels and
+// gains zero.
+std::vector<std::int64_t> run_gains(lgt::WarpTestDevice &gpu, lg::KernelId kernel,
+                                    const GainTrial &trial) {
     const std::size_t pixels = trial.canvas.residual.size();
     const std::size_t count = trial.slots.size();
     std::vector<std::uint32_t> args(lgt::kArgWords, 0u);
@@ -790,9 +823,11 @@ std::vector<std::int64_t> run_gains(lgt::WarpTestDevice &gpu, lg::KernelId kerne
     const lg::BufferId args_buf = gpu.create_words(args.size(), lg::BufferKind::kUpload);
     gpu.write_words(args_buf, args);
     gpu.dispatch(kernel, static_cast<std::uint32_t>(count),
-                 {{0, target_buf, lg::ElementBytes::k4}, {4, geometry_buf, lg::ElementBytes::k16},
+                 {{0, target_buf, lg::ElementBytes::k4},
+                  {4, geometry_buf, lg::ElementBytes::k16},
                   {5, info_buf, lg::ElementBytes::k16}},
-                 {{0, residual_buf, lg::ElementBytes::k4}, {3, gain_buf, lg::ElementBytes::k16},
+                 {{0, residual_buf, lg::ElementBytes::k4},
+                  {3, gain_buf, lg::ElementBytes::k16},
                   {5, state_buf, lg::ElementBytes::k4}},
                  args_buf);
     const std::vector<std::uint32_t> words = gpu.read_words(gain_buf, 0, 4 * count);
@@ -813,7 +848,8 @@ std::vector<std::int64_t> run_gains(lgt::WarpTestDevice &gpu, lg::KernelId kerne
     return gains;
 }
 
-// ---- geometry kernel, candidate_geometry and step_length_um ----------------------------------------------------------
+// ---- geometry kernel, candidate_geometry and step_length_um
+// ----------------------------------------------------------
 
 // The nails and the string state of one geometry trial, and the admissible bits of its table.
 struct GeometryTrial {
@@ -826,8 +862,10 @@ struct GeometryTrial {
     std::vector<std::uint32_t> admissible;
 };
 
-// Bit of the admissible table for (i, ri, j, rj): data-model.md, the layout of the GPU buffer admissible.
-std::size_t admissible_bit(std::size_t nails, std::size_t i, lp::Rotation ri, std::size_t j, lp::Rotation rj) {
+// Bit of the admissible table for (i, ri, j, rj): data-model.md, the layout of the GPU buffer
+// admissible.
+std::size_t admissible_bit(std::size_t nails, std::size_t i, lp::Rotation ri, std::size_t j,
+                           lp::Rotation rj) {
     return ((i * 2 + static_cast<std::size_t>(ri)) * nails + j) * 2 + static_cast<std::size_t>(rj);
 }
 
@@ -862,11 +900,12 @@ GeometryTrial draw_geometry_trial(pl::Prng &rng) {
 }
 
 struct GeometryOutput {
-    std::vector<std::uint32_t> geometry;  // leave x, leave y, arrive x, arrive y, per candidate
-    std::vector<std::uint32_t> info;      // step length, flags, arrival angle, 0, per candidate
+    std::vector<std::uint32_t> geometry; // leave x, leave y, arrive x, arrive y, per candidate
+    std::vector<std::uint32_t> info;     // step length, flags, arrival angle, 0, per candidate
 };
 
-GeometryOutput run_geometry(lgt::WarpTestDevice &gpu, lg::KernelId kernel, const GeometryTrial &trial) {
+GeometryOutput run_geometry(lgt::WarpTestDevice &gpu, lg::KernelId kernel,
+                            const GeometryTrial &trial) {
     const std::size_t nails = trial.input.nails.size();
     const std::size_t candidates = 2 * nails;
     std::vector<std::uint32_t> nail_words(4 * nails, 0u);
@@ -891,7 +930,8 @@ GeometryOutput run_geometry(lgt::WarpTestDevice &gpu, lg::KernelId kernel, const
 
     const lg::BufferId nails_buf = gpu.create_words(nail_words.size(), lg::BufferKind::kUpload);
     gpu.write_words(nails_buf, nail_words);
-    const lg::BufferId admissible_buf = gpu.create_words(trial.admissible.size(), lg::BufferKind::kUpload);
+    const lg::BufferId admissible_buf =
+        gpu.create_words(trial.admissible.size(), lg::BufferKind::kUpload);
     gpu.write_words(admissible_buf, trial.admissible);
     const lg::BufferId geometry_buf = gpu.create_words(4 * candidates, lg::BufferKind::kStorage);
     const lg::BufferId info_buf = gpu.create_words(4 * candidates, lg::BufferKind::kStorage);
@@ -901,7 +941,8 @@ GeometryOutput run_geometry(lgt::WarpTestDevice &gpu, lg::KernelId kernel, const
     gpu.write_words(args_buf, args);
     gpu.dispatch(kernel, lgt::groups_for(candidates, 64),
                  {{2, nails_buf, lg::ElementBytes::k16}, {3, admissible_buf, lg::ElementBytes::k4}},
-                 {{1, geometry_buf, lg::ElementBytes::k16}, {2, info_buf, lg::ElementBytes::k16},
+                 {{1, geometry_buf, lg::ElementBytes::k16},
+                  {2, info_buf, lg::ElementBytes::k16},
                   {5, state_buf, lg::ElementBytes::k4}},
                  args_buf);
     GeometryOutput out;
@@ -916,7 +957,8 @@ GeometryOutput run_geometry(lgt::WarpTestDevice &gpu, lg::KernelId kernel, const
     return out;
 }
 
-// ---- test cases ------------------------------------------------------------------------------------------------------
+// ---- test cases
+// ------------------------------------------------------------------------------------------------------
 
 TEST_CASE("gpu 64-bit add, subtract and negate match the limb reference", "[path][gpu-arith]") {
     lgt::WarpTestDevice gpu;
@@ -994,12 +1036,13 @@ TEST_CASE("gpu gains equal segment_gain for random canvases and candidates", "[p
         const std::vector<std::int64_t> got = run_gains(gpu, kernel, trial);
         for (std::size_t k = 0; k < trial.slots.size(); ++k) {
             const GainSlot &slot = trial.slots[k];
-            const std::int64_t want = slot.valid ? lpd::segment_gain(trial.canvas, trial.diameter, slot.candidate) : 0;
+            const std::int64_t want =
+                slot.valid ? lpd::segment_gain(trial.canvas, trial.diameter, slot.candidate) : 0;
             ++compared;
             if (got[k] != want) {
                 if (mismatches == 0) {
-                    first = "trial " + std::to_string(t) + " candidate " + std::to_string(k) + ": got " +
-                            std::to_string(got[k]) + ", want " + std::to_string(want);
+                    first = "trial " + std::to_string(t) + " candidate " + std::to_string(k) +
+                            ": got " + std::to_string(got[k]) + ", want " + std::to_string(want);
                 }
                 ++mismatches;
             }
@@ -1026,14 +1069,17 @@ TEST_CASE("gpu geometry agrees with candidate_geometry and step_length_um within
         for (std::size_t k = 0; k < 2 * nails; ++k) {
             const std::size_t j = k / 2;
             const lp::Rotation rj = k % 2 == 0 ? lp::kClockwise : lp::kCounterClockwise;
-            const bool admitted = is_admitted(trial, admissible_bit(nails, trial.nail, trial.rotation, j, rj));
+            const bool admitted =
+                is_admitted(trial, admissible_bit(nails, trial.nail, trial.rotation, j, rj));
             lpd::Candidate cand = lpd::Candidate();
-            const bool has_tangent = lpd::candidate_geometry(trial.input, trial.nail, trial.rotation, j, rj, cand);
+            const bool has_tangent =
+                lpd::candidate_geometry(trial.input, trial.nail, trial.rotation, j, rj, cand);
             const std::size_t g = 4 * k;
             if (!admitted || !has_tangent) {
                 // The kernel writes zeros for a candidate that is not admitted or has no tangent.
-                const bool zero = out.geometry[g] == 0u && out.geometry[g + 1] == 0u && out.geometry[g + 2] == 0u &&
-                                  out.geometry[g + 3] == 0u && out.info[g] == 0u && out.info[g + 1] == 0u &&
+                const bool zero = out.geometry[g] == 0u && out.geometry[g + 1] == 0u &&
+                                  out.geometry[g + 2] == 0u && out.geometry[g + 3] == 0u &&
+                                  out.info[g] == 0u && out.info[g + 1] == 0u &&
                                   out.info[g + 2] == 0u && out.info[g + 3] == 0u;
                 if (!zero) {
                     ++failures;
@@ -1074,16 +1120,18 @@ TEST_CASE("gpu geometry agrees with candidate_geometry and step_length_um within
             if (!is_within) {
                 ++failures;
                 if (first.empty()) {
-                    first = "trial " + std::to_string(t) + " candidate " + std::to_string(k) + ": differences " +
-                            std::to_string(diff[0]) + " " + std::to_string(diff[1]) + " " +
-                            std::to_string(diff[2]) + " " + std::to_string(diff[3]) + " " +
-                            std::to_string(diff[4]) + " (leave x, leave y, arrive x, arrive y, step)";
+                    first = "trial " + std::to_string(t) + " candidate " + std::to_string(k) +
+                            ": differences " + std::to_string(diff[0]) + " " +
+                            std::to_string(diff[1]) + " " + std::to_string(diff[2]) + " " +
+                            std::to_string(diff[3]) + " " + std::to_string(diff[4]) +
+                            " (leave x, leave y, arrive x, arrive y, step)";
                 }
             }
         }
     }
-    std::printf("gpu geometry: %zu of %zu candidates match candidate_geometry and step_length_um exactly\n", exact,
-                total);
+    std::printf(
+        "gpu geometry: %zu of %zu candidates match candidate_geometry and step_length_um exactly\n",
+        exact, total);
     INFO(first);
     REQUIRE(total > 0);
     REQUIRE(failures == 0);

@@ -1,8 +1,10 @@
-// GPU search runs (spec 009, research D12 layers 4 to 7). The steps of a run on the software adapter (WARP) are checked
-// against the admissibility table, the string budget and a CPU replay of the residual: the gain of each line is the
-// decrease of the sum of squared residuals (segment_gain). The stop reasons, the resumable run, the batch size and the
-// determinism are checked on the same scene. The tests use GpuSearch, GpuRuntime and AdmissibilityTable through their
-// public interfaces and the CPU helpers of greedy_internal.hpp. Each test has its own runtime and search.
+// GPU search runs (spec 009, research D12 layers 4 to 7). The steps of a run on the software
+// adapter (WARP) are checked against the admissibility table, the string budget and a CPU replay of
+// the residual: the gain of each line is the decrease of the sum of squared residuals
+// (segment_gain). The stop reasons, the resumable run, the batch size and the determinism are
+// checked on the same scene. The tests use GpuSearch, GpuRuntime and AdmissibilityTable through
+// their public interfaces and the CPU helpers of greedy_internal.hpp. Each test has its own runtime
+// and search.
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -25,9 +27,9 @@ namespace gpu = loomora::path::gpu;
 namespace path = loomora::path;
 namespace detail = loomora::path::detail;
 
-// Scene (micrometres): a square frame of kSide pixels, one pixel per string diameter, twelve nails on a ring around
-// the centre of the frame, every pixel masked. The target is kDiscLayers (Q8 units) inside a disc at the centre and
-// zero outside it.
+// Scene (micrometres): a square frame of kSide pixels, one pixel per string diameter, twelve nails
+// on a ring around the centre of the frame, every pixel masked. The target is kDiscLayers (Q8
+// units) inside a disc at the centre and zero outside it.
 const std::int64_t kDiameter = 2000;
 const std::int64_t kSide = 24;
 const std::int64_t kFrame = kSide * kDiameter;
@@ -38,10 +40,11 @@ const std::int64_t kDiscRadius = 12000;
 const std::int64_t kDiscLayers = 8 * 256;
 const std::size_t kNails = 12;
 const double kTransparency = 0.1;
-const std::int64_t kLongBudget = 10000000;  // micrometres: no length limit in the runs below
+const std::int64_t kLongBudget = 10000000; // micrometres: no length limit in the runs below
 
-// Clock of the test: batch k takes durations[k] milliseconds, the last value repeats. The search reads the clock twice
-// per batch, at its start and at its end, so the batch index is the number of reads divided by two.
+// Clock of the test: batch k takes durations[k] milliseconds, the last value repeats. The search
+// reads the clock twice per batch, at its start and at its end, so the batch index is the number of
+// reads divided by two.
 struct ScriptedClock {
     std::vector<std::uint64_t> durations;
     std::size_t reads;
@@ -74,17 +77,19 @@ gpu::ClockSeam seam_of(ScriptedClock &clock) {
     return seam;
 }
 
-// A runtime on the system libraries, with its kernels compiled (research D8). The software adapter needs the kernels,
-// and a missing kernel fails the test with the reason of the report.
+// A runtime on the system libraries, with its kernels compiled (research D8). The software adapter
+// needs the kernels, and a missing kernel fails the test with the reason of the report.
 std::unique_ptr<gpu::GpuRuntime> make_runtime(const gpu::ClockSeam &clock) {
-    std::unique_ptr<gpu::GpuRuntime> runtime(new gpu::GpuRuntime(gpu::system_loader_table(), clock));
+    std::unique_ptr<gpu::GpuRuntime> runtime(
+        new gpu::GpuRuntime(gpu::system_loader_table(), clock));
     const gpu::CapabilityReport report = runtime->capability();
     INFO("capability reason: " << report.reason);
     REQUIRE(!runtime->kernels().empty());
     return runtime;
 }
 
-// The admissibility table of the scene, built to the end. The search keeps a pointer to it, so the scene owns it.
+// The admissibility table of the scene, built to the end. The search keeps a pointer to it, so the
+// scene owns it.
 struct Scene {
     std::vector<path::NailGeometry> nails;
     std::unique_ptr<path::AdmissibilityTable> table;
@@ -104,8 +109,10 @@ Scene make_scene() {
     const double pi = 3.14159265358979323846;
     for (std::size_t k = 0; k < kNails; ++k) {
         const double angle = 2.0 * pi * static_cast<double>(k) / static_cast<double>(kNails);
-        const std::int64_t x = centre + static_cast<std::int64_t>(std::floor(kNailRing * std::cos(angle) + 0.5));
-        const std::int64_t y = centre + static_cast<std::int64_t>(std::floor(kNailRing * std::sin(angle) + 0.5));
+        const std::int64_t x =
+            centre + static_cast<std::int64_t>(std::floor(kNailRing * std::cos(angle) + 0.5));
+        const std::int64_t y =
+            centre + static_cast<std::int64_t>(std::floor(kNailRing * std::sin(angle) + 0.5));
         scene.nails.push_back(nail_at(x, y));
     }
     path::RegionGeometry region;
@@ -118,9 +125,10 @@ Scene make_scene() {
     return scene;
 }
 
-// The greedy input of the scene: target layers (Q8 units) inside the disc, the string budget and the error threshold in
-// percent. The search starts at nail 0.
-path::GreedyInput make_input(const Scene &scene, std::int64_t layers, std::int64_t max_length, double threshold) {
+// The greedy input of the scene: target layers (Q8 units) inside the disc, the string budget and
+// the error threshold in percent. The search starts at nail 0.
+path::GreedyInput make_input(const Scene &scene, std::int64_t layers, std::int64_t max_length,
+                             double threshold) {
     path::GreedyInput input = path::GreedyInput();
     input.canvas = path::GreedyCanvas();
     input.canvas.width = kSide;
@@ -132,7 +140,8 @@ path::GreedyInput make_input(const Scene &scene, std::int64_t layers, std::int64
     input.canvas.mask.assign(static_cast<std::size_t>(kSide * kSide), 1);
     for (std::int64_t iy = 0; iy < kSide; ++iy) {
         for (std::int64_t ix = 0; ix < kSide; ++ix) {
-            // Doubled coordinates of the pixel centre and of the frame centre, as the coverage test uses them.
+            // Doubled coordinates of the pixel centre and of the frame centre, as the coverage test
+            // uses them.
             const std::int64_t dx = (2 * ix + 1) * kDiameter - kFrame;
             const std::int64_t dy = (2 * iy + 1) * kDiameter - kFrame;
             const bool inside = dx * dx + dy * dy <= 4 * kDiscRadius * kDiscRadius;
@@ -149,9 +158,10 @@ path::GreedyInput make_input(const Scene &scene, std::int64_t layers, std::int64
     return input;
 }
 
-// The CPU replay of a run (spec 006, research D1). Each line is drawn with the candidate geometry of candidate_geometry:
-// one layer comes off each masked pixel that the segment covers. The replay records the gain of each line (segment_gain
-// before the line) and the sum of squared residuals before and after it.
+// The CPU replay of a run (spec 006, research D1). Each line is drawn with the candidate geometry
+// of candidate_geometry: one layer comes off each masked pixel that the segment covers. The replay
+// records the gain of each line (segment_gain before the line) and the sum of squared residuals
+// before and after it.
 struct Replay {
     std::vector<std::int64_t> gains;
     std::vector<std::int64_t> squares_before;
@@ -173,7 +183,8 @@ Replay replay(const path::GreedyInput &input, const std::vector<path::GreedyStep
     Replay out = Replay();
     path::GreedyCanvas canvas = input.canvas;
     const std::vector<std::int64_t> target = input.canvas.residual;
-    const std::uint64_t coefficient = path::layer_coefficient_q32(path::layer_transparency_q32(input.transparency));
+    const std::uint64_t coefficient =
+        path::layer_coefficient_q32(path::layer_transparency_q32(input.transparency));
     const std::int64_t max_layers = path::max_layers_q8(input.transparency);
     const detail::ErrorSum start = detail::initial_error_sum(input.canvas, input.transparency);
     std::uint64_t diff = start.sum;
@@ -185,7 +196,8 @@ Replay replay(const path::GreedyInput &input, const std::vector<path::GreedyStep
     state.arrival_angle = 0.0;
     for (std::size_t k = 1; k < steps.size(); ++k) {
         detail::Candidate cand = detail::Candidate();
-        REQUIRE(detail::candidate_geometry(input, state.nail, state.rotation, steps[k].nail, steps[k].winding, cand));
+        REQUIRE(detail::candidate_geometry(input, state.nail, state.rotation, steps[k].nail,
+                                           steps[k].winding, cand));
         out.gains.push_back(detail::segment_gain(canvas, input.string_diameter, cand));
         out.squares_before.push_back(squares_of(canvas));
         length += detail::step_length_um(input, state, cand);
@@ -196,8 +208,9 @@ Replay replay(const path::GreedyInput &input, const std::vector<path::GreedyStep
                     continue;
                 const std::int64_t cx = 2 * canvas.origin_x + (2 * ix + 1) * canvas.pixel_um;
                 const std::int64_t cy = 2 * canvas.origin_y + (2 * iy + 1) * canvas.pixel_um;
-                if (!detail::covers_pixel(cx, cy, 2 * cand.leave.x, 2 * cand.leave.y, 2 * cand.arrive.x,
-                                          2 * cand.arrive.y, input.string_diameter))
+                if (!detail::covers_pixel(cx, cy, 2 * cand.leave.x, 2 * cand.leave.y,
+                                          2 * cand.arrive.x, 2 * cand.arrive.y,
+                                          input.string_diameter))
                     continue;
                 const std::int64_t before = canvas.residual[idx];
                 canvas.residual[idx] = before - 256;
@@ -212,8 +225,7 @@ Replay replay(const path::GreedyInput &input, const std::vector<path::GreedyStep
         state.arrival_angle = cand.arrive_angle;
     }
     out.length_um = static_cast<double>(length);
-    const std::uint64_t error_q32 =
-        start.count == 0 ? 0 : detail::percent_q32(diff, start.count);
+    const std::uint64_t error_q32 = start.count == 0 ? 0 : detail::percent_q32(diff, start.count);
     out.error_percent = static_cast<double>(error_q32) / 4294967296.0;
     return out;
 }
@@ -268,7 +280,8 @@ TEST_CASE("GPU run: the string length stays within the budget", "[path][gpu-vali
     CHECK(r.length_um <= static_cast<double>(budget));
 }
 
-TEST_CASE("GPU run: the residual error decreases with each line (CPU replay)", "[path][gpu-valid]") {
+TEST_CASE("GPU run: the residual error decreases with each line (CPU replay)",
+          "[path][gpu-valid]") {
     ScriptedClock clock = clock_of(0);
     std::unique_ptr<gpu::GpuRuntime> runtime = make_runtime(seam_of(clock));
     const Scene scene = make_scene();
@@ -282,8 +295,8 @@ TEST_CASE("GPU run: the residual error decreases with each line (CPU replay)", "
         CHECK(r.gains[k] > 0);
         CHECK(r.squares_after[k] == r.squares_before[k] - r.gains[k]);
     }
-    // The replayed error is the error of the GPU state exactly. The length differs by at most one micrometre per line,
-    // because the GPU rounds its tangent in float (research D3).
+    // The replayed error is the error of the GPU state exactly. The length differs by at most one
+    // micrometre per line, because the GPU rounds its tangent in float (research D3).
     CHECK(search.error_percent() == r.error_percent);
     CHECK(std::fabs(search.length_um() - r.length_um) <= static_cast<double>(search.lines()));
 }
@@ -320,8 +333,8 @@ TEST_CASE("GPU run: the error threshold ends the run with its reason", "[path][g
     std::unique_ptr<gpu::GpuRuntime> runtime = make_runtime(seam_of(clock));
     const Scene scene = make_scene();
 
-    // The errors after 4 and after 5 lines, of runs without a threshold. The threshold lies between them, so the
-    // fifth line is the one that reaches it.
+    // The errors after 4 and after 5 lines, of runs without a threshold. The threshold lies between
+    // them, so the fifth line is the one that reaches it.
     const path::GreedyInput free_input = make_input(scene, kDiscLayers, kLongBudget, 0.0);
     gpu::GpuSearch four(free_input, gpu::AdapterKind::kSoftware, *runtime);
     REQUIRE(run_to(four, 4) == path::kStopLineLimit);
@@ -365,8 +378,8 @@ TEST_CASE("GPU run: run(n) then run(m) equals run(m)", "[path][gpu-batch]") {
 }
 
 TEST_CASE("GPU run: batch size 1 equals large batches", "[path][gpu-batch]") {
-    // One millisecond per batch gives a batch of one line after the first batch of 16 lines. Zero milliseconds gives
-    // the largest batches the policy allows.
+    // One millisecond per batch gives a batch of one line after the first batch of 16 lines. Zero
+    // milliseconds gives the largest batches the policy allows.
     ScriptedClock slow_clock = clock_of(1000);
     std::unique_ptr<gpu::GpuRuntime> slow_runtime = make_runtime(seam_of(slow_clock));
     const Scene scene = make_scene();
