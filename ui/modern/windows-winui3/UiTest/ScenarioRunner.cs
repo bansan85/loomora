@@ -575,6 +575,7 @@ internal sealed partial class ScenarioRunner
             NotFound(label, id, timeout);
             return;
         }
+        await HideMenuAsync(element, timeout);
         Peers.Invoke(element);
         // A button of a dialog (its template parts) closes the dialog, which takes a moment to finish closing, as
         // after an `answer`: the next step waits for it (SettleAnswersAsync).
@@ -582,6 +583,27 @@ internal sealed partial class ScenarioRunner
             _lastAnswer = DateTime.UtcNow;
         await IdleAsync();
         _lines.Pass(Name, label, "invoked " + id);
+    }
+
+    // A button that holds a menu (Button.Flyout) keeps the menu open after an invoke, since nothing here light dismisses it
+    // as a click elsewhere does for a person. An open menu is hidden, and the step waits for its Closed event (or the
+    // timeout), so the invoke that follows opens it again with its current items.
+    private static async Task HideMenuAsync(FrameworkElement element, int timeoutMs)
+    {
+        if (element is not Button { Flyout: { IsOpen: true } menu })
+            return;
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnClosed(object? sender, object args) => closed.TrySetResult(true);
+        menu.Closed += OnClosed;
+        try
+        {
+            menu.Hide();
+            await Task.WhenAny(closed.Task, Task.Delay(timeoutMs));
+        }
+        finally
+        {
+            menu.Closed -= OnClosed;
+        }
     }
 
     // Compares the control with "value", or, with "contains": "<text>" instead of "value" (the form of
