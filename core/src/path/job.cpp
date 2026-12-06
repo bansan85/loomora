@@ -254,13 +254,14 @@ gpu::CapabilityReport no_runtime_report() {
 #endif
 }
 
-// The report that the engine choice of a request reads. A cpu request reads none, so it never starts the runtime.
-gpu::CapabilityReport report_of(Engine requested, gpu::GpuRuntime *runtime) {
+// The report that the engine choice of a request reads: the one of the adapter kind the request asks for. A cpu
+// request reads none, so it never starts the runtime.
+gpu::CapabilityReport report_of(Engine requested, gpu::AdapterKind kind, gpu::GpuRuntime *runtime) {
     if (requested == kEngineCpu)
         return gpu::CapabilityReport();
     if (runtime == nullptr)
         return no_runtime_report();
-    return runtime->capability();
+    return runtime->capability(kind);
 }
 
 // The refusal of a gpu request: "engine: " and the reason (contracts/c-api-path-gpu.md, Request).
@@ -429,7 +430,9 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         engine_size.nails = nails_table.size();
         engine_size.lines = rq.line_count;
         engine_size.layers = layers;
-        const gpu::CapabilityReport report = report_of(rq.engine, runtime);
+        const gpu::AdapterKind kind =
+            rq.gpu_adapter == kGpuAdapterSoftware ? gpu::AdapterKind::kSoftware : gpu::AdapterKind::kHardware;
+        const gpu::CapabilityReport report = report_of(rq.engine, kind, runtime);
         gpu::EngineQuery query;
         query.requested = rq.engine;
         query.report = report;
@@ -513,8 +516,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.engine.adapter = choice.used == kEngineUsedGpu ? report.adapter : std::string();
         s.engine.reason = choice.reason;
         s.runtime = runtime;
-        s.adapter_kind =
-            rq.gpu_adapter == kGpuAdapterSoftware ? gpu::AdapterKind::kSoftware : gpu::AdapterKind::kHardware;
+        s.adapter_kind = kind;
         s.clock = clock_for(runtime);
 
         if (checked.has_composition)
