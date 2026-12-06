@@ -86,6 +86,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 OPEN_MS = 10000
+SPOOL_ROWS_MS = 10000  # the spool rows load late (dependents step 350): every spool expectation waits this long
 CURRENT = "corpus/valid-basic.loomora"  # the project that is open while a bad file is refused
 CURRENT_TITLE = "Reference"
 
@@ -1320,7 +1321,7 @@ def expected_pages(path, exp, clean=False):
               {"go": "shell.nav-layouts"},
               {"expect_list": "layouts.layout-list", "rows": rows(exp["layouts"], exp["layout_details"])},
               {"go": "shell.nav-spools"},
-              {"expect_list": "spools.spool-list", "rows": rows(exp["spools"], exp["spool_details"])},
+              {"expect_list": "spools.spool-list", "rows": rows(exp["spools"], exp["spool_details"]), "timeout_ms": SPOOL_ROWS_MS},
               {"go": "shell.nav-workshop"},
               {"expect_list": "workshop.available-list", "rows": rows([n for n, _ in workshop], [f for _, f in workshop])},
               {"expect_file": path, "check": "same-bytes"}]

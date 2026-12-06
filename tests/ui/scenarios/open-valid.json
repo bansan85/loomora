@@ -68,7 +68,7 @@
     {"go": "shell.nav-layouts"},
     {"expect_list": "layouts.layout-list", "rows": []},
     {"go": "shell.nav-spools"},
-    {"expect_list": "spools.spool-list", "rows": []},
+    {"expect_list": "spools.spool-list", "rows": [], "timeout_ms": 10000},
     {"go": "shell.nav-workshop"},
     {"expect_list": "workshop.available-list", "rows": []},
     {"expect_file": "refgen/empty.loomora", "check": "same-bytes"},
