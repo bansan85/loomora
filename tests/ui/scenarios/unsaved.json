@@ -3,6 +3,7 @@
   "description": "Unsaved-changes prompts (Save, Discard, Cancel) on Open, New and window close, and a close while a save runs. The files are created in the (empty) work directory by Save as; no fixture is needed.",
   "assumptions": [
     "answer arms the next dialog; a Cancel answer arms no pick, so no pick is left unconsumed",
+    "New over a saved project (no unsaved change) asks its replace question, answered Create; the New that follows a dirty project asks the unsaved prompt instead, as before",
     "pick paths are relative to the work directory, which is created empty per run",
     "a new project that was not edited is not unsaved; Save as makes the written file the open project",
     "close closes the main window as its close button does and passes only when the process exits within the timeout; with stays: true it passes only when the process is still running after the timeout (the Cancel answer keeps the session); Discard and Save end the process",
@@ -16,6 +17,7 @@
     {"set": "project.title-box", "value": "Base"},
     {"pick": "base.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},
+    {"answer": "Create"},
     {"invoke": "project.new-project-button"},
     {"set": "project.title-box", "value": "Other"},
     {"pick": "other.loomora"},
