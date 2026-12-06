@@ -169,6 +169,17 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Windows MAUI (Modern) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
 | Web (PWA) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 7 (PWA / WebAssembly delivery) |
 
+**GPU engine of the path computation not available on the other platforms** (spec 009, owner decision of 2026-12-06): the GPU engine is for the Windows Modern UI (WinUI 3) only, where it uses Direct3D 12 (§2.4, ADR 0041). On each platform below the path computation is not available (table above), so its GPU engine is not available either, and the phase is the one in which the platform's UI is delivered (§15).
+
+| Platform (UI) | Disabled feature | Reason | Phase |
+|---|---|---|---|
+| Windows legacy (Win32, Windows 2000 and later) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The Win32 UI is not part of the proof of concept. | Phase 7 (Win32 Legacy UI) |
+| Linux (Legacy, Xlib; Modern, GTK) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| macOS, iOS and iPadOS (Apple) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Android (Legacy and Modern) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Windows MAUI (Modern) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Web (PWA) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 7 (PWA / WebAssembly delivery) |
+
 **Composition tab postponed on the other UIs** (spec 007, FR-036, owner decision of 2026-11-27): the Composition tab of the Computation group (§12) and the composition input of Compute nails and Compute path (§9.1) are delivered on the Windows Modern UI (WinUI 3) only. Until a UI is specified, it keeps its current behaviour, and the phase is the one in which its UI is delivered (§15).
 
 | Platform (UI) | Postponed feature | Reason | Phase |
@@ -198,8 +209,12 @@ Two interchangeable implementations behind a single interface, with automatic se
 
 - **CPU backend** (universal, mandatory everywhere): `rayon` parallelization of the evaluation of candidate segments; portable SIMD (NEON on ARM64, SSE2/AVX on x86_64).
 - **GPU backend**: `wgpu`, WGSL shaders written once, translated to DirectX 12 (Windows x64 and ARM64), Metal (macOS, iOS), Vulkan (Linux, modern Android), OpenGL ES 3.x (Android fallback floor). The error matrix is a texture in VRAM; the error reduction of each segment is evaluated in parallel.
-- Both backends must produce equivalent results (non-regression tests comparing CPU and GPU).
+- Both backends must produce equivalent results (non-regression tests comparing CPU and GPU), except the GPU engine of spec 009, see the owner decisions of 2026-12-06 below.
 - **No saving of the computation state**: if interrupted, the computation is restarted. Only the weaving progress is persistent (§10.2).
+- **Owner decisions of 2026-12-06 (spec 009, ADR 0041)**:
+  - The GPU engine runs the whole iterative loop on the GPU, geometry and string budget included. The preparation stays on the CPU, and the CPU does not wait for the GPU line by line.
+  - The GPU results may differ from the CPU results. They are reviewed after the run. The CPU engine stays the reference.
+  - The GPU engine is Direct3D 12 with HLSL compute shaders, on Windows 10 and 11 only. The wgpu and WGSL back end described above is not built by spec 009.
 
 ---
 
@@ -1037,6 +1052,7 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 
 | Date | Version | Change | Source |
 |---|---|---|---|
+| 2026-12-06 | V6.8 (spec 009, no version bump) | §2.3: GPU engine of the path computation not available on the other platforms (table); §2.4: owner decisions of 2026-12-06 (whole loop on the GPU, results may differ, Direct3D 12 only on Windows 10 and 11), exception to the equivalence rule | Owner decisions of 2026-12-06; ADR 0041 |
 | 2026-12-03 | V6.8 (no version bump) | §7.2: the Windows Modern UI (WinUI 3) Compute path and Spools tabs no longer offer the weaving strategy choice (sequential only) | Owner decision of 2026-12-03 |
 | 2026-12-03 | V6.8 (no version bump) | §7.1: the Windows Modern UI (WinUI 3) Spools tab no longer offers the CMYK, grayscale and custom palettes | Owner decision of 2026-12-03 |
 | 2026-11-28 | V6.8 (spec 007, no version bump) | Composition tab in the Computation group, between Network and Compute nails, WinUI 3 UI only: §2.3 postponed table for the other UIs (FR-036); §12 tab and composition input of Compute nails and Compute path; §9.1 compositions in `compute.json` (`compositions`, `next_composition_id`, `composition` member), snapshot in `result.json`, additive, no format version change | Spec 007 (`docs/implementation/specs/007-job-composition/spec.md`, FR-003 to FR-036); ADR 0035 (accepted 2026-11-27) |
