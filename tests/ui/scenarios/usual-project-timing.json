@@ -12,7 +12,6 @@
     "usual/usual-project.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "usual/usual-project.loomora"},
     {"timer": "open"},
     {"invoke": "project.open-project-button", "timeout_ms": 30000},
@@ -21,14 +20,13 @@
     {"expect_absent": "project.errors-list"},
     {"go": "shell.nav-images"},
     {"expect_list": "images.image-list", "rows": [["Picture 1", "640 × 480 px"], ["Picture 2", "640 × 480 px"], ["Picture 3", "640 × 480 px"]]},
-    {"go": "shell.nav-project"},
     {"timer": "first-edit"},
     {"set": "project.title-box", "value": "Usual project saved"},
     {"expect_enabled": "project.save-button", "timeout_ms": 30000},
     {"timer_stop": "first-edit"},
     {"timer": "save"},
     {"invoke": "project.save-button", "timeout_ms": 30000},
-    {"expect_disabled": "project.save-button", "timeout_ms": 30000},
+    {"expect_enabled": "project.save-button", "help": "like Save as", "timeout_ms": 30000},
     {"timer_stop": "save", "max_ms": 3000},
     {"expect_file": "usual/usual-project.loomora", "check": "validate"},
     {"expect_absent": "project.save-as-options-section", "timeout_ms": 1000},

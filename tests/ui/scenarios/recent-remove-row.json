@@ -15,30 +15,27 @@
     "corpus/warning-warn.nail_distance.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
     {"pick": "corpus/warning-warn.nail_distance.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.warnings-list", "contains": "warn.nail_distance", "timeout_ms": 10000},
+    {"invoke": "project.close-report-button"},
 
     {"restart": true},
-    {"go": "shell.nav-project"},
-    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance"], ["basic"]]},
+    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance", "Opened today"], ["basic", "Opened today"]]},
     {"invoke": "project.recent2-remove-button", "timeout_ms": 10000},
-    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance"]]},
+    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance", "Opened today"]]},
     {"expect_file": "refgen/basic.loomora", "check": "validate"},
 
     {"restart": true},
-    {"go": "shell.nav-project"},
-    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance"]]},
+    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance", "Opened today"]]},
     {"invoke": "project.recent1-remove-button", "timeout_ms": 10000},
     {"expect_list": "project.recent-list", "rows": []},
     {"expect_file": "corpus/warning-warn.nail_distance.loomora", "check": "validate"},
 
     {"restart": true},
-    {"go": "shell.nav-project"},
     {"expect_list": "project.recent-list", "rows": []}
   ]
 }

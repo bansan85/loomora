@@ -11,10 +11,10 @@
     "corpus/warning-warn.nail_distance.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "corpus/warning-warn.nail_distance.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.warnings-list", "contains": "warn.nail_distance", "timeout_ms": 10000},
+    {"invoke": "project.close-report-button"},
     {"pick": "warned-copy.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},
     {"expect": "shell.notice-bar", "contains": "saved with 1 warning", "timeout_ms": 10000},

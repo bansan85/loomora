@@ -1,0 +1,40 @@
+{
+  "name": "report-popup",
+  "description": "The validation report opens in a popup after an Open that has a warning, with its copy, export and close icons inside the popup. The warning icon of the title bar shows it again once closed, and goes with the report of a project that has none.",
+  "assumptions": [
+    "the fixtures are written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): corpus/warning-warn.nail_distance.loomora (one warning) and refgen/basic.loomora (no report)",
+    "the popup is modal (a ContentDialog): its content has the id project.report-panel, its icon buttons project.copy-report-button, project.export-report-button and project.close-report-button; they are in the popup, never in the title bar",
+    "the warning icon of the title bar is project.report-button, shown only while the last report concerns the project that is open (or a failed open)",
+    "the export writes the report as plain text (the sections Errors, Warnings and Notes, one line per item) to the file picked: only its existence is checked, the content is the one of project.warnings-list",
+    "the copy puts the same text on the clipboard: not read back (the clipboard is the desktop's), the step only shows that the button works and the popup stays open"
+  ],
+  "files": [
+    "corpus/warning-warn.nail_distance.loomora",
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"expect_absent": "project.report-button"},
+    {"pick": "corpus/warning-warn.nail_distance.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.warnings-list", "contains": "warn.nail_distance", "timeout_ms": 10000},
+    {"expect_enabled": "project.copy-report-button"},
+    {"expect_enabled": "project.export-report-button"},
+    {"expect_named": "project.report-panel"},
+    {"invoke": "project.copy-report-button"},
+    {"expect_enabled": "project.close-report-button"},
+    {"pick": "report.txt"},
+    {"invoke": "project.export-report-button", "timeout_ms": 10000},
+    {"expect_file": "report.txt"},
+    {"invoke": "project.close-report-button"},
+    {"expect_absent": "project.report-panel"},
+    {"expect_enabled": "project.report-button"},
+    {"invoke": "project.report-button"},
+    {"expect": "project.warnings-list", "contains": "warn.nail_distance"},
+    {"invoke": "project.close-report-button"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"expect_absent": "project.report-panel"},
+    {"expect_absent": "project.report-button"}
+  ]
+}

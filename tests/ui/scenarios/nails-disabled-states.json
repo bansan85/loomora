@@ -13,7 +13,6 @@
     "nails/circle-outline.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/multi-light.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
@@ -23,7 +22,6 @@
     {"expect": "nails.generate-reason-text", "contains": "Choose a composition to compute its nails."},
     {"expect": "nails.status-text", "contains": "This project is a light copy and cannot be edited."},
 
-    {"go": "shell.nav-project"},
     {"pick": "nails/circle-outline.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},

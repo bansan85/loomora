@@ -12,7 +12,6 @@
     "path-reference.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "path-reference.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"go": "shell.nav-compute"},

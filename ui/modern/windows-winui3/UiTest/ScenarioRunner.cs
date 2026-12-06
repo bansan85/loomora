@@ -720,7 +720,7 @@ internal sealed partial class ScenarioRunner
                                 problems.ToString().TrimEnd(' ', ';'));
     }
 
-    // Found, then enabled: the mirror of expect_disabled (no reason, no help text and no invoke here). The enabled
+    // Found, then enabled: the mirror of expect_disabled (no reason and no invoke here, an optional part of the help text). The enabled
     // state is waited for up to the timeout, because a page can enable a control a moment after it is shown
     // (ComputePage validates its inputs 200 ms after a change).
     private async Task ExpectEnabledAsync(JsonElement step, string label, int timeout)
@@ -735,10 +735,18 @@ internal sealed partial class ScenarioRunner
         DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
         while (!Peers.IsEnabled(element) && DateTime.UtcNow < end)
             await Task.Delay(50);
-        if (Peers.IsEnabled(element))
+        if (!Peers.IsEnabled(element))
+        {
+            _lines.FailExpected(Name, label, id, "enabled", "disabled");
+            return;
+        }
+        // The optional "help" is a part of the help text the enabled control must have (its mode: Save or Save as).
+        string help = step.TryGetProperty("help", out JsonElement helpElement) ? helpElement.GetString() ?? string.Empty : string.Empty;
+        string read = Peers.HelpText(element);
+        if (help.Length == 0 || read.Contains(help, StringComparison.Ordinal))
             _lines.Pass(Name, label, id + " is enabled");
         else
-            _lines.FailExpected(Name, label, id, "enabled", "disabled");
+            _lines.FailExpected(Name, label, id, "enabled, help text containing " + Quote(help), "help text " + Quote(read));
     }
 
     // Not found within the timeout: the mirror of expect_enabled (no reason and no invoke here). The control is looked

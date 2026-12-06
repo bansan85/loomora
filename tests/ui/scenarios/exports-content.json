@@ -12,13 +12,12 @@
     "The PDF template is exported from the Nail template panel of the Nail positioning page (positioning.nail-template-button opens it; positioning.pdf-file-radio selects the PDF output; positioning.template-export-button, labelled Export PDF..., writes it). The template is assumed to use the result selected on the Path export page.",
     "The feed rate, the safety margin and the other machine options keep their defaults; the independent expected content of each file must use the same defaults.",
     "Not covered, on purpose: the instructions and the nail files (positioning.export-nail-file-button and the nail file radios) that the contract's exports-content row also names. The request lists eight files; add them as further expect_file steps once their checks exist.",
-    "The ids used are in tests/ui/automation-ids.md (shell.nav-project, shell.nav-path-export, shell.nav-positioning, project.open-project-button, project.title-box, path-export.*, positioning.nail-template-button, positioning.pdf-file-radio, positioning.template-export-button). None is missing."
+    "The ids used are in tests/ui/automation-ids.md (shell.nav-path-export, shell.nav-positioning, project.open-project-button, project.title-box, path-export.*, positioning.nail-template-button, positioning.pdf-file-radio, positioning.template-export-button). None is missing."
   ],
   "files": [
     "matrix/matrix.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "matrix/matrix.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
