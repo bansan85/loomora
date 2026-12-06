@@ -567,6 +567,43 @@ TEST_CASE("validate: a gpu request is refused at the level of the request, not t
     loomora_project_close(project);
 }
 
+TEST_CASE("validate: a gpu request is checked at the level that the memory leaves to the job",
+          "[path][gpu-c-api]") {
+    rapidjson::Document report;
+    parse_object(gpu_info_text(0), &report);
+    if (!report_is_usable(report)) {
+        WARN("the GPU is not usable on this machine: no fit to check");
+        return;
+    }
+    // The same project as above: the standard canvas is just above the single-buffer limit of the GPU, the lowest level
+    // fits it.
+    const double max_pixels =
+        static_cast<double>(report["max_buffer_mb"].GetUint64()) * 1024.0 * 1024.0 / 4.0;
+    const double side_px = std::ceil(std::sqrt(max_pixels)) + 50.0;
+
+    fstest::ScratchDir dir("gpu-api-validate-memory-level");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project, side_px / 5.0));
+
+    const std::string request = request_json(ids, 10, kGpuHardware);
+    // The memory of the lowest level only: the job runs there (research D9), where the GPU fits.
+    const int64_t lowest_bytes = loomora_path_canvas_bytes(project, request.c_str(), 2);
+    REQUIRE(lowest_bytes > 0);
+    char msg[512];
+    std::memset(msg, 0, sizeof msg);
+    CHECK(loomora_path_validate(project, request.c_str(), static_cast<std::uint64_t>(lowest_bytes), msg,
+                                sizeof msg) == 0);
+
+    // With a large budget the job runs at the standard level, which the GPU refuses.
+    CHECK(loomora_path_validate(project, request.c_str(), 1ull << 40, msg, sizeof msg) ==
+          LOOMORA_ERR_NO_MEMORY);
+    CHECK(std::string(msg) == "engine: This computation is larger than the GPU engine can handle.");
+
+    loomora_project_close(project);
+}
+
 TEST_CASE("job create: a hardware GPU request the report refuses gives LOOMORA_ERR_INVALID_ITEM",
           "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-create-report");
