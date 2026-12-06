@@ -498,7 +498,7 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
 
         std::unique_ptr<loomora::path::Job> created;
         const int32_t rc = loomora::path::Job::create(reader, request_json, len, target_rgba, target_w, target_h,
-                                                      available_bytes, &created, msg, sizeof msg);
+                                                      available_bytes, &created, msg, sizeof msg, &gpu_runtime());
         if (rc != 0)
             return rc;
 
