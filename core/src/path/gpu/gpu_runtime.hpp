@@ -1,13 +1,14 @@
 // GPU runtime (spec 009, research D1, D8, D9, D13). It loads Direct3D 12, DXGI and the shader compiler at run time,
 // reads the clock through a seam, caches the capability report, creates the devices and counts the live GPU objects.
 // Declaration only: the definitions are in gpu_runtime.cpp and the Windows part in its system section.
-// Offers: capability() and refresh_capability(), create_device(), kernels(), compile_error(), clock(),
+// Offers: capability() and refresh_capability(), create_device(), kernels(), compile_error(), compile_kernel(), clock(),
 // live_gpu_objects(), and the system loader table and clock.
 // Hides: the module handles, the adapter choice (research D9), the DXGI and COM objects, and the compiler blobs.
 // No Direct3D type appears here. Every Windows entry point is a plain function pointer over void pointers, so this
 // header compiles without the Windows SDK, and a test replaces the whole loader with fakes (research D12, layer 9).
 // Thread use: capability(), refresh_capability(), create_device(), kernels() and compile_error() may be called from any
-// thread, and the runtime serialises them. The loader table and the clock are fixed at construction.
+// thread, and the runtime serialises them. compile_kernel() reads only the loader table, so it needs no lock. The loader
+// table and the clock are fixed at construction.
 #ifndef LOOMORA_PATH_GPU_GPU_RUNTIME_HPP
 #define LOOMORA_PATH_GPU_GPU_RUNTIME_HPP
 
@@ -181,6 +182,13 @@ public:
     // Returns the compiler messages of the kernel that failed in the last check, prefixed with the kernel name, or an
     // empty string when no kernel failed. Returns a copy. Thread-safe.
     std::string compile_error() const;
+
+    // Compiles the embedded file file_name (for example "selftest.hlsl") at entry point entry_point, with the options of
+    // the production kernels: cs_5_1, IEEE strictness and the embedded includes. Returns the kernel, named after the entry
+    // point. Throws GpuError when the file is not embedded, when the shader compiler is missing, or when the compiler
+    // fails, with the compiler messages. It changes neither kernels() nor compile_error(). Pre: file_name and
+    // entry_point are not null. Thread-safe: it reads only the loader table, which is fixed at construction.
+    KernelCode compile_kernel(const char *file_name, const char *entry_point) const;
 
     // The clock of the runtime, for timing the batches of a search.
     const ClockSeam &clock() const;

@@ -121,6 +121,24 @@ std::string device_failure_text(std::int32_t hr) {
     return "Direct3D 12 device creation failed, HRESULT 0x" + digits + ".";
 }
 
+// Source of an embedded kernel text, with the options of every kernel of the engine (research D1, D11). name is the name
+// that the compiler gives in its messages.
+ShaderSource kernel_source(const char *name, const char *text, const char *entry_point) {
+    const ShaderSource source = {name, text, std::strlen(text), entry_point, kShaderTarget, kCompileFlags};
+    return source;
+}
+
+// Compiles source with the compiler of the loader seam. On success it writes the bytecode and returns true. On failure it
+// writes the compiler messages, or the reason when the compiler is missing, and returns false.
+bool compile_source(const GpuLoaderTable &loader, const ShaderSource &source, std::vector<unsigned char> *bytecode,
+                    std::string *messages) {
+    if (loader.d3d_compile == nullptr) {
+        *messages = unusable_reason(UnusableCause::kNoShaderCompiler);
+        return false;
+    }
+    return loader.d3d_compile(loader.context, source, bytecode, messages);
+}
+
 // Owns one COM object of the loader seam and releases it with the seam's release function when it is reset or
 // destroyed. It holds no object when it is given null.
 class ComObject {
@@ -299,11 +317,10 @@ bool GpuRuntime::Impl::compile_kernels(UnusableCause *cause) {
             *cause = UnusableCause::kKernelCompileFailed;
             return false;
         }
-        const ShaderSource source = {kernel.name, text, std::strlen(text), kEntryPoint, kShaderTarget, kCompileFlags};
         KernelCode code;
         code.name = kernel.name;
         std::string messages;
-        if (!loader.d3d_compile(loader.context, source, &code.bytecode, &messages)) {
+        if (!compile_source(loader, kernel_source(kernel.name, text, kEntryPoint), &code.bytecode, &messages)) {
             compile_error = std::string(kernel.name) + ": " + messages;
             *cause = UnusableCause::kKernelCompileFailed;
             return false;
@@ -420,6 +437,21 @@ std::vector<KernelCode> GpuRuntime::kernels() const {
 std::string GpuRuntime::compile_error() const {
     std::lock_guard<std::mutex> guard(impl_->mutex);
     return impl_->compile_error;
+}
+
+KernelCode GpuRuntime::compile_kernel(const char *file_name, const char *entry_point) const {
+    assert(file_name != nullptr && entry_point != nullptr);
+    const char *text = shader_text(file_name);
+    if (text == nullptr) {
+        throw GpuError("no embedded kernel file named " + std::string(file_name));
+    }
+    KernelCode code;
+    code.name = entry_point;
+    std::string messages;
+    if (!compile_source(impl_->loader, kernel_source(file_name, text, entry_point), &code.bytecode, &messages)) {
+        throw GpuError(std::string(file_name) + ", entry point " + entry_point + ": " + messages);
+    }
+    return code;
 }
 
 const ClockSeam &GpuRuntime::clock() const {
@@ -738,6 +770,10 @@ std::vector<KernelCode> GpuRuntime::kernels() const {
 
 std::string GpuRuntime::compile_error() const {
     return std::string();
+}
+
+KernelCode GpuRuntime::compile_kernel(const char *, const char *) const {
+    throw GpuError(unusable_reason(UnusableCause::kNoEngineInBuild));
 }
 
 const ClockSeam &GpuRuntime::clock() const {
