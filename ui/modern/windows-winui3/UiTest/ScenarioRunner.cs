@@ -768,12 +768,14 @@ internal sealed partial class ScenarioRunner
             _lines.FailExpected(Name, label, id, "enabled, help text containing " + Quote(help), "help text " + Quote(read));
     }
 
-    // Not found within the timeout: the mirror of expect_enabled (no reason and no invoke here). The control is looked
-    // up until the timeout ends, so a control a page removes a moment after a change has the time to go.
+    // Not found within the timeout, or only collapsed (a collapsed control is not on the screen and not in the UI
+    // Automation tree, but it stays in the visual tree): the mirror of expect_enabled (no reason and no invoke here).
+    // The control is looked up until the timeout ends, so a control a page removes a moment after a change has the
+    // time to go.
     private async Task ExpectAbsentAsync(JsonElement step, string label, int timeout)
     {
         string id = step.GetProperty("expect_absent").GetString()!;
-        FrameworkElement? element = await FindAsync(id, timeout);
+        FrameworkElement? element = await FindAsync(id, timeout, IsShown);
         if (element == null)
             _lines.Pass(Name, label, id + " is absent");
         else
@@ -788,8 +790,20 @@ internal sealed partial class ScenarioRunner
 
     private static string Quote(string text) => "\"" + text + "\"";
 
-    // The control with this id, looked up again until it exists or the timeout ends.
-    private async Task<FrameworkElement?> FindAsync(string id, int timeoutMs)
+    // The element and its ancestors are not collapsed.
+    private static bool IsShown(FrameworkElement element)
+    {
+        for (DependencyObject? node = element; node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed })
+                return false;
+        }
+        return true;
+    }
+
+    // The control with this id (and accepted by `accept`, when given), looked up again until it exists or the timeout
+    // ends.
+    private async Task<FrameworkElement?> FindAsync(string id, int timeoutMs, Func<FrameworkElement, bool>? accept = null)
     {
         DateTime end = DateTime.UtcNow.AddMilliseconds(timeoutMs);
         while (true)
@@ -797,7 +811,7 @@ internal sealed partial class ScenarioRunner
             if (_window.Content is DependencyObject root)
             {
                 FrameworkElement? found = Peers.Find(root, id);
-                if (found != null)
+                if (found != null && (accept == null || accept(found)))
                     return found;
                 // The items of a menu and the controls of a dialog live in an open popup, outside the tree of the page.
                 if (_window.Content.XamlRoot is XamlRoot xamlRoot)
@@ -805,7 +819,7 @@ internal sealed partial class ScenarioRunner
                     foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
                     {
                         found = popup.Child == null ? null : Peers.Find(popup.Child, id);
-                        if (found != null)
+                        if (found != null && (accept == null || accept(found)))
                             return found;
                     }
                 }
