@@ -6,7 +6,7 @@
     "fixture refgen/basic.loomora (title Living room; one frame Square 50 (identifier 1), the layout Circle 200 on it and the result Portrait on circle that uses the layout): Remove of Square 50 asks through the dependents dialog (Session/DependentsDialog.cs), which names Portrait on circle",
     "the \"...\" button of the row of support N is supports.support<N>-actions-button (SupportItem.ActionsId); its menu holds supports.edit-menu-item and supports.remove-menu-item, created in code (SupportsPage.xaml.cs, ShowMenu)",
     "set on supports.support-list selects the row and opens nothing (the row has no click handler): supports.name-box is absent afterwards",
-    "Add support with the 2D item opens an editor on Rectangle 200 mm (name Rectangle 200 mm); Add to project (supports.save-support-button) adds it after Square 50 with the next identifier, 2, so its row menu is supports.support2-actions-button",
+    "Add support with the 2D item opens an editor on Rectangle 200 mm (name Rectangle 200 mm); the + button named Add support (supports.save-support-button) adds it after Square 50 with the next identifier, 2, so its row menu is supports.support2-actions-button",
     "the Remove of the support with identifier 2 has no dependents, so no dialog is shown; the project is left modified in memory and not saved, so the scenario ends without a prompt"
   ],
   "files": [

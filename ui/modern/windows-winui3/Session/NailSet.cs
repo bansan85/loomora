@@ -1,96 +1,33 @@
-// The nails of one layout as the nail layouts page edits them. The nails stay in unmanaged memory, 88 bytes each
-// in the layout of loomora_nail, so that the whole set can be handed to loomora_editor_replace_layout_nails
-// without a copy; the page never holds one object per nail: a list shows them through a BlockSource, which asks
-// for a block of rows at a time (NailEditRow, research D14). The labels are the few text values the backend
-// keeps next to the nails (at most 64 bytes each), held by nail identifier.
+// The nails of one layout in unmanaged memory: 88 bytes each in the layout of loomora_nail, so that the whole set can
+// be handed to loomora_editor_replace_layout_nails without a copy. The labels are the few text values the backend keeps
+// next to the nails (at most 64 bytes each), held by nail identifier.
 //
-// A set is read from the reader (the layout as it was opened or saved), from an import result, or cloned from a
-// set the session staged. The page edits its own copy: nothing reaches the project until the page commits it.
-// Reads of rows run on worker threads (the BlockSource) while edits run on the UI thread, so both take `sync`.
+// A set is read from the reader (the layout as it was opened or saved), from an import result, from a placement run, or
+// cloned from a set the session staged. Reads of rows run on worker threads, so the members take `sync`.
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Loomora.WinUI.Session;
 
-// A nail as a list shows it and edits it. Index is the position in the set the row was read from; a placeholder
-// has no data yet. The X, Y and Label setters write through to the set, which is how a nail is moved or relabelled.
-internal sealed class NailEditRow : IBlockRow
+// One nail as NailSet.ReadRows gives it: Index is its position in the set, the other values are the nail's own.
+internal sealed class NailRow
 {
-    private readonly NailSet? owner;
-    private double x;
-    private double y;
-    private string label;
-
-    internal NailEditRow(NailSet? owner, int index, uint id, double x, double y, string label, bool isLoaded,
-                         bool isEditable, string editHelp = "")
+    internal NailRow(int index, uint id, double x, double y, string label)
     {
-        this.owner = owner;
         Index = index;
         Id = id;
-        this.x = x;
-        this.y = y;
-        this.label = label;
-        IsLoaded = isLoaded;
-        IsEditable = isEditable && isLoaded;
-        EditHelp = IsEditable ? string.Empty : editHelp;
+        X = x;
+        Y = y;
+        Label = label;
     }
 
     public int Index { get; }
     public uint Id { get; }
-    public bool IsLoaded { get; }
-    public bool IsEditable { get; }
-
-    // The help text of the row's controls: the reason the row cannot be edited (a light project), else none.
-    public string EditHelp { get; }
-
-    public string IdText => IsLoaded ? Id.ToString(CultureInfo.InvariantCulture) : "…";
-
-    // The name a screen reader gives the row of the nail table (the peer of a row is named after ToString()).
-    public override string ToString() => "Nail " + IdText;
-
-    public double X
-    {
-        get => x;
-        set
-        {
-            if (!IsEditable || double.IsNaN(value) || value == x)
-                return;
-            x = value;
-            owner?.Move(this, x, y);
-        }
-    }
-
-    public double Y
-    {
-        get => y;
-        set
-        {
-            if (!IsEditable || double.IsNaN(value) || value == y)
-                return;
-            y = value;
-            owner?.Move(this, x, y);
-        }
-    }
-
-    public string Label
-    {
-        get => label;
-        set
-        {
-            value ??= string.Empty;
-            if (!IsEditable || value == label)
-                return;
-            label = value;
-            owner?.SetLabel(Id, value);
-        }
-    }
-
-    internal static NailEditRow Placeholder(int index) =>
-        new NailEditRow(null, index, 0, 0, 0, string.Empty, false, false);
+    public double X { get; }
+    public double Y { get; }
+    public string Label { get; }
 }
 
 internal sealed unsafe class NailSet : IDisposable
@@ -114,14 +51,11 @@ internal sealed unsafe class NailSet : IDisposable
 
     ~NailSet() => Free();
 
-    // Raised on the thread that edited the set, after a nail was moved, added, removed or relabelled.
-    internal event EventHandler? Edited;
-
-    // True when a nail was added, removed or moved since the set was read or committed (a label alone is not
-    // counted: it is set through its own call, which never has dependents).
+    // True when the nails were replaced since the set was read or committed (MarkReplaced). A label alone is not counted:
+    // it is saved through its own call, which never has dependents.
     internal bool NailsChanged { get; private set; }
 
-    // True when a nail was removed since the set was read or committed: the removal of a nail a run uses asks first (FR-015).
+    // True when the replacement removes nails (the layout had some): a removal of nails a run uses asks first (FR-015).
     internal bool NailRemoved { get; private set; }
 
     // Marks the set as the replacement of the nails of a layout: it is saved as a whole, and `removesNails` (the layout
@@ -247,7 +181,7 @@ internal sealed unsafe class NailSet : IDisposable
         }
     }
 
-    // A private copy: edits of the copy never reach this set. The base labels are copied too, so the copy
+    // A private copy: what the copy changes never reaches this set. The base labels are copied too, so the copy
     // reports the same label changes this set would.
     internal NailSet Clone()
     {
@@ -266,20 +200,19 @@ internal sealed unsafe class NailSet : IDisposable
         }
     }
 
-    // Rows first .. first + count - 1, or null when the set was disposed or the range is outside it.
-    internal NailEditRow[]? ReadRows(int first, int rows, bool editable, string editHelp = "")
+    // Rows first .. first + rows - 1, or null when the set was disposed or the range is outside it.
+    internal NailRow[]? ReadRows(int first, int rows)
     {
         lock (sync)
         {
             if (disposed || first < 0 || rows < 0 || first + rows > count)
                 return null;
-            var result = new NailEditRow[rows];
+            var result = new NailRow[rows];
             for (int i = 0; i < rows; i++)
             {
                 Native.LoomoraNail nail = items[first + i];
                 labels.TryGetValue(nail.Id, out string? label);
-                result[i] = new NailEditRow(this, first + i, nail.Id, nail.X, nail.Y, label ?? string.Empty, true,
-                                            editable, editHelp);
+                result[i] = new NailRow(first + i, nail.Id, nail.X, nail.Y, label ?? string.Empty);
             }
             return result;
         }
@@ -298,101 +231,6 @@ internal sealed unsafe class NailSet : IDisposable
                 points.Add((items[i].X, items[i].Y));
         }
         return points;
-    }
-
-    // The identifier a new nail gets: one more than the largest in the set, or the smallest unused one when the
-    // largest is the last possible identifier.
-    internal uint NextId()
-    {
-        lock (sync)
-        {
-            uint max = 0;
-            var used = new HashSet<uint>();
-            for (int i = 0; i < count; i++)
-            {
-                used.Add(items[i].Id);
-                if (items[i].Id > max)
-                    max = items[i].Id;
-            }
-            if (count == 0)
-                return 0;
-            if (max < uint.MaxValue)
-                return max + 1;
-            uint candidate = 0;
-            while (used.Contains(candidate))
-                candidate++;
-            return candidate;
-        }
-    }
-
-    // Adds a nail at the end.
-    internal void Add(uint id, double x, double y, double diameter, uint kind)
-    {
-        lock (sync)
-        {
-            if (disposed)
-                return;
-            if (count == capacity)
-            {
-                int grown = capacity > int.MaxValue / 2 ? int.MaxValue : capacity * 2;
-                items = (Native.LoomoraNail*)NativeMemory.Realloc(items, (nuint)grown * (nuint)sizeof(Native.LoomoraNail));
-                capacity = grown;
-            }
-            Native.LoomoraNail nail = default;
-            nail.Id = id;
-            nail.Kind = kind;
-            nail.X = x;
-            nail.Y = y;
-            nail.Diameter = diameter;
-            items[count++] = nail;
-            NailsChanged = true;
-        }
-        Edited?.Invoke(this, EventArgs.Empty);
-    }
-
-    // Removes the nail the row shows (and its label).
-    internal bool Remove(NailEditRow row)
-    {
-        lock (sync)
-        {
-            int at = Find(row);
-            if (at < 0)
-                return false;
-            for (int i = at + 1; i < count; i++)
-                items[i - 1] = items[i];
-            count--;
-            labels.Remove(row.Id);
-            NailsChanged = true;
-            NailRemoved = true;
-        }
-        Edited?.Invoke(this, EventArgs.Empty);
-        return true;
-    }
-
-    internal void Move(NailEditRow row, double x, double y)
-    {
-        lock (sync)
-        {
-            int at = Find(row);
-            if (at < 0)
-                return;
-            items[at].X = x;
-            items[at].Y = y;
-            NailsChanged = true;
-        }
-        Edited?.Invoke(this, EventArgs.Empty);
-    }
-
-    internal void SetLabel(uint id, string label)
-    {
-        lock (sync)
-        {
-            if (label.Length == 0)
-                labels.Remove(id);
-            else
-                labels[id] = label;
-        }
-        Edited?.Invoke(this, EventArgs.Empty);
     }
 
     // The labels that differ from the ones read with the set, for the nails that are in it: (id, text), with
@@ -446,17 +284,6 @@ internal sealed unsafe class NailSet : IDisposable
             items = null;
             count = 0;
         }
-    }
-
-    // The position of the row's nail: where the row was read, else by its identifier (the set changed since).
-    private int Find(NailEditRow row)
-    {
-        if (row.Index >= 0 && row.Index < count && items[row.Index].Id == row.Id)
-            return row.Index;
-        for (int i = 0; i < count; i++)
-            if (items[i].Id == row.Id)
-                return i;
-        return -1;
     }
 
     private static string ReadReaderLabel(nint reader, uint layout, uint nailId)

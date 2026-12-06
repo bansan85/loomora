@@ -1829,7 +1829,8 @@ UI_RULES = [
                                    "scenario layouts-offset-fields types other positions"),
     ("layout.y_mm", "unreachable", "the offset fields are checked against the support before they are stored: "
                                    "scenario layouts-offset-fields types other positions"),
-    ("nail.*", "unreachable", "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"),
+    ("nail.*", "unreachable", "the layout editor has no nail table (the nails come from Generate nails or the table import); "
+                              "the 3D fields have no control"),
     ("image.id", "derived", "allocated by the editor"),
     ("image.name", "typed", "images.import-image-button: the name is the file name without its extension"),
     ("image.width_px", "derived", "read from the imported picture after its orientation is applied"),
@@ -1981,11 +1982,12 @@ def build_values(model, fields):
                         ("shape.height-number", doc["dimensions"]["height_mm"], "frame.dimensions.height_mm")]
         elif outline["type"] == "star":
             params = outline["params"]
+            # A star is sized by its shorter side: its one field (shape.diameter-number) sets the width and the height.
+            assert params["width_mm"] == params["height_mm"], "the star of the matrix is a square"
             controls = [("shape.shape-combo", "Star", "frame.outline.type"),
                         ("shape.points-number", params["points"], "frame.outline.params"),
                         ("shape.inner-number", params["inner_percent"], "frame.outline.params"),
-                        ("shape.width-number", params["width_mm"], "frame.dimensions.width_mm"),
-                        ("shape.height-number", params["height_mm"], "frame.dimensions.height_mm")]
+                        ("shape.diameter-number", params["width_mm"], "frame.dimensions.width_mm, height_mm")]
         elif outline["type"] == "rectangle":
             controls = [("shape.shape-combo", "Rectangle", "frame.outline.type"),
                         ("shape.width-number", doc["dimensions"]["width_mm"], "frame.dimensions.width_mm"),

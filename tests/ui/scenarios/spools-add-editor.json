@@ -1,0 +1,37 @@
+{
+  "name": "spools-add-editor",
+  "description": "The Spools page shows one lead sentence (spools.lead-text). The Add spool button of the list (spools.add-spool-button) keeps the accessible name \"Add spool\"; its label is \"+\". A new spool opens an editor with no title (spools.editor-title-text is empty) and the default name \"New spool\" in the name box; its save button (spools.save-spool-button) is named \"Add spool\" and shows \"+\". The editor of an existing spool shows the name of the spool as its title, and its save button is named \"Save spool\".",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, Portrait on circle, as in spools-row-menu",
+    "a button reads back as its accessible name (AutomationProperties.Name), so the scenario checks the names \"Add spool\" and \"Save spool\"; the \"OK\" label and the tooltip \"Add spool\" are not read by the runner and are checked on the page",
+    "the editor of a new spool opens with Add spool (spools.add-spool-button); the editor of Spool 1 opens with Edit in the menu of its row (spools.spool1-actions-button, then spools.edit-menu-item)",
+    "the editor is left with Back to the spools (spools.back-to-the-spools-button), which does not ask anything; nothing is saved, so the project is left unchanged"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-spools"},
+    {"expect": "spools.lead-text", "value": "The spools are the strings that weave the pictures.", "timeout_ms": 10000},
+    {"expect": "spools.add-spool-button", "value": "Add spool", "timeout_ms": 10000},
+
+    {"invoke": "spools.add-spool-button"},
+    {"expect": "spools.editor-title-text", "value": "", "timeout_ms": 10000},
+    {"expect": "spools.name-box", "value": "New spool", "timeout_ms": 10000},
+    {"expect": "spools.save-spool-button", "value": "Add spool", "timeout_ms": 10000},
+    {"invoke": "spools.back-to-the-spools-button"},
+    {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]},
+
+    {"invoke": "spools.spool1-actions-button"},
+    {"invoke": "spools.edit-menu-item"},
+    {"expect": "spools.editor-title-text", "value": "Spool 1", "timeout_ms": 10000},
+    {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
+    {"expect": "spools.save-spool-button", "value": "Save spool", "timeout_ms": 10000},
+    {"invoke": "spools.back-to-the-spools-button"},
+    {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]]}
+  ]
+}

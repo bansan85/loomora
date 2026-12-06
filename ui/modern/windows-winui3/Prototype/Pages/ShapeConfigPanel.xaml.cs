@@ -12,7 +12,7 @@ namespace Loomora.WinUI.Prototype.Pages;
 // 2D editor of the supports page; the values are read through Spec and set through SetSpec.
 internal sealed partial class ShapeConfigPanel : UserControl
 {
-    private const string FreeSilhouette = "Free silhouette";
+    private const string FreeSilhouette = "CSV coordinates";
     private const double DefaultSize = 200;
     private string _shapeHeader = "Shape";
 
@@ -68,8 +68,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
             if (_unclamped == value)
                 return;
             _unclamped = value;
-            foreach (NumberBox box in new[] { WidthBox, HeightBox, SidesBox, PointsBox, InnerBox, PetalsBox, CrescentBox, OffsetBox,
-                                              CornerBox, ExponentBox })
+            foreach (NumberBox box in new[] { WidthBox, HeightBox, DiameterBox, SideBox, SidesBox, PointsBox, InnerBox, PetalsBox,
+                                              CrescentBox, OffsetBox, CornerBox, ExponentBox })
             {
                 if (value)
                 {
@@ -86,7 +86,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         }
     }
 
-    // Hides the Width and Height fields, for a shape that takes its size from the layout frame.
+    // Hides the size fields, for a shape that takes its size from the layout frame.
     public bool ShowSize
     {
         get => _showSize;
@@ -106,6 +106,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
         Pickers.Select(ShapeBox, spec.Shape);
         WidthBox.Value = spec.WidthMm;
         HeightBox.Value = spec.HeightMm;
+        SyncSingleSize(spec.Shape);
         SidesBox.Value = d.Sides;
         PointsBox.Value = d.Points;
         InnerBox.Value = d.InnerPercent;
@@ -122,11 +123,22 @@ internal sealed partial class ShapeConfigPanel : UserControl
 
     // Sets the width and the height (mm) in one step: SpecChanged is raised once, not once per field. Each size is brought into the
     // range of its field when the fields are limited (Unclamped false), so that a hand resize cannot give a value the field refuses.
+    // A single-size shape takes the shorter of the two as its one size.
     public void SetSize(double widthMm, double heightMm)
     {
         _loading = true;
-        WidthBox.Value = Math.Clamp(widthMm, WidthBox.Minimum, WidthBox.Maximum);
-        HeightBox.Value = Math.Clamp(heightMm, HeightBox.Minimum, HeightBox.Maximum);
+        if (UsesShorterSide(Shape))
+        {
+            NumberBox single = SingleSizeBox(Shape);
+            double mm = Math.Clamp(Math.Min(widthMm, heightMm), single.Minimum, single.Maximum);
+            single.Value = mm;
+            WriteBothSizes(mm);
+        }
+        else
+        {
+            WidthBox.Value = Math.Clamp(widthMm, WidthBox.Minimum, WidthBox.Maximum);
+            HeightBox.Value = Math.Clamp(heightMm, HeightBox.Minimum, HeightBox.Maximum);
+        }
         _loading = false;
         Refresh();
     }
@@ -144,11 +156,21 @@ internal sealed partial class ShapeConfigPanel : UserControl
 
     private void Shape_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (!IsBuilt())
+            return;
+        SyncSingleSize(CurrentShape());
         Refresh();
     }
 
     private void Size_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
+        Refresh();
+    }
+
+    // The one size of a single-size shape is the width and the height at once.
+    private void SingleSize_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        WriteBothSizes(Number(sender, DefaultSize));
         Refresh();
     }
 
@@ -182,15 +204,43 @@ internal sealed partial class ShapeConfigPanel : UserControl
 
     private bool IsBuilt()
     {
-        return ShapeBox != null && WidthBox != null && HeightBox != null && SizePanel != null
-            && SidesBox != null && PointsBox != null && InnerBox != null && PetalsBox != null && CurveBox != null
-            && CrescentBox != null && OffsetBox != null && CornerBox != null && ExponentBox != null
+        return ShapeBox != null && WidthBox != null && HeightBox != null && DiameterBox != null && SideBox != null
+            && SizePanel != null && SidesBox != null && PointsBox != null && InnerBox != null && PetalsBox != null
+            && CurveBox != null && CrescentBox != null && OffsetBox != null && CornerBox != null && ExponentBox != null
             && DetailsHint != null && FreeShapeHint != null;
     }
 
+    // The English name of the selected shape: the Tag of its item.
     private string CurrentShape()
     {
-        return (ShapeBox.SelectedItem as ComboBoxItem)?.Content as string ?? "Circle";
+        return (ShapeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Circle";
+    }
+
+    // The size field of a single-size shape (see UsesShorterSide): a square has a side, the other shapes a diameter.
+    private NumberBox SingleSizeBox(string shape) => shape == "Square" ? SideBox : DiameterBox;
+
+    // A single-size shape takes the shorter of the width and the height as its one size, in its field and in both sizes.
+    // Nothing is raised: the caller raises the change.
+    private void SyncSingleSize(string shape)
+    {
+        if (!UsesShorterSide(shape))
+            return;
+        bool loading = _loading;
+        _loading = true;
+        double mm = Math.Min(Number(WidthBox, DefaultSize), Number(HeightBox, DefaultSize));
+        SingleSizeBox(shape).Value = mm;
+        WriteBothSizes(mm);
+        _loading = loading;
+    }
+
+    // Writes the width and the height at once. Nothing is raised: the caller raises the change.
+    private void WriteBothSizes(double mm)
+    {
+        bool loading = _loading;
+        _loading = true;
+        WidthBox.Value = mm;
+        HeightBox.Value = mm;
+        _loading = loading;
     }
 
     private ShapeDetails CurrentDetails()
@@ -221,6 +271,11 @@ internal sealed partial class ShapeConfigPanel : UserControl
     // Shows only the details of the chosen shape, and says the values the shape is drawn with.
     private void UpdateDetails(string shape, double widthMm, double heightMm, ShapeDetails d)
     {
+        bool singleSize = UsesShorterSide(shape);
+        WidthBox.Visibility = Show(!singleSize);
+        HeightBox.Visibility = Show(!singleSize);
+        DiameterBox.Visibility = Show(singleSize && shape != "Square");
+        SideBox.Visibility = Show(shape == "Square");
         SidesBox.Visibility = Show(shape == "Regular polygon");
         PointsBox.Visibility = Show(shape == "Star");
         InnerBox.Visibility = Show(shape == "Star");
@@ -272,7 +327,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
                 return "Outer radius " + Mm(side / 2) + ", inner circle radius " + Mm(side / 2 * d.CrescentPercent / 100)
                     + ", centre moved " + Mm(side / 2 * d.OffsetPercent / 100) + " from the outer centre.";
             case FreeSilhouette:
-                return "No detail: the outline is a polyline in mm, scaled when both sizes are given.";
+                return "No detail: the outline is a polyline in mm read from a CSV file, scaled when both sizes are given.";
             default:
                 return string.Empty;
         }

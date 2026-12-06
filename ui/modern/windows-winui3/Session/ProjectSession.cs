@@ -162,7 +162,7 @@ internal sealed partial class ProjectSession : IDisposable
     private const string LeftAsIs = "The current project is unchanged.";
     private const string PreviousFileIntact = "The previous file, if there was one, was left intact.";
     private const string ExportLeftAsIs =
-        "The open project is unchanged and no export file was written; a file already at that place was left intact.";
+        "The open project is unchanged and no export file was written, and a file already at that place was left intact.";
     private const string ChangesKept = " The unsaved changes are still in the project.";
 
     private static readonly int[] Kinds =
@@ -495,7 +495,7 @@ internal sealed partial class ProjectSession : IDisposable
         if (path == null)
         {
             if (Path == null)
-                return Refused("The project has no file name yet; use Save as.", PreviousFileIntact);
+                return Refused("The project has no file name yet, so use Save as.", PreviousFileIntact);
             if (IsFileReadOnly)
                 return Refused(FileReadOnlyReason, PreviousFileIntact + ChangesKept);
             if (State != SessionState.Dirty)
@@ -706,7 +706,7 @@ internal sealed partial class ProjectSession : IDisposable
             return await SaveAsync();
         if (saveAs != null)
             return await saveAs();
-        return Refused("The project has no file name yet; use Save as.", PreviousFileIntact + ChangesKept);
+        return Refused("The project has no file name yet, so use Save as.", PreviousFileIntact + ChangesKept);
     }
 
     // Completes when no operation is running (and no save is in progress), at once when none is.

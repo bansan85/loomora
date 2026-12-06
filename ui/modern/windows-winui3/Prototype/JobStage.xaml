@@ -190,7 +190,7 @@
                     <RadioButtons x:Name="FitRadios" Header="Crop to the support" SelectedIndex="1"
                                   SelectionChanged="Fit_SelectionChanged"
                                   AutomationProperties.Name="Crop to the support"
-                                  AutomationProperties.HelpText="Circular keeps a disc; rectangular keeps the rectangle around the support.">
+                                  AutomationProperties.HelpText="Circular keeps a disc, and rectangular keeps the rectangle around the support.">
                         <RadioButtons.Items>
                             <x:String>Circular</x:String>
                             <x:String>Rectangular</x:String>

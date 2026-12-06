@@ -113,6 +113,9 @@ LONG_STEPS = 1210                    # the scenario goes to step 1,204: a few st
 
 # The fixtures of nails/ (nails-outline-200.json): written by circle_outline_bytes(), checked by check_circle_outline().
 NAILS_FIXTURES = ("nails/circle-outline.loomora",)
+# The nail table of layouts-csv-import (Choose CSV file of the Nail layouts page): a header and three nails, in mm.
+TABLE_FIXTURES = ("nails/table.csv",)
+TABLE_CSV = b"x,y\n-100,0\n0,100\n100,0\n"
 CIRCLE_TITLE = "Circle outline"
 CIRCLE_FRAME = "Circle 200"            # the name the scenario selects: a 2D frame, a circle of 400 mm diameter, no exclusion zone
 CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
@@ -251,7 +254,7 @@ def describe(data):
         return hits[0]
 
     if "compute.json" in names:
-        raise Fail("a fixture with a compute.json entry: the Images page adds its type and mode to the row, describe() does not know them")
+        raise Fail("a fixture with a compute.json entry: the Images page adds its type to the row, describe() does not know them")
     frames = []
     frame_names, frame_3d = {}, {}
     for i in order.get("frames", []):
@@ -1422,7 +1425,7 @@ def check_fixture_names(cases):
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
-             | set(NAILS_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES))
+             | set(NAILS_FIXTURES) | set(TABLE_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES))
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1520,6 +1523,12 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         with open(path, "wb") as f:
             f.write(data)
     print("wrote %d outline project into %s" % (len(NAILS_FIXTURES), os.path.join(outdir, "nails")))
+    for rel in TABLE_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(TABLE_CSV)
+    print("wrote %d nail table into %s" % (len(TABLE_FIXTURES), os.path.join(outdir, "nails")))
     for rel in PATH_UNSAVED_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)

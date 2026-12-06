@@ -18,14 +18,21 @@ internal static class Pickers
     {
         for (int i = 0; i < box.Items.Count; i++)
         {
-            string? label = box.Items[i] is ComboBoxItem item ? item.Content as string : box.Items[i] as string;
-            if (label == text)
+            if (LabelOf(box.Items[i]) == text)
             {
                 box.SelectedIndex = i;
                 return;
             }
         }
     }
+
+    // The text an entry is selected by: the Tag of a ComboBoxItem when it has one, else its content, else the string itself.
+    private static string? LabelOf(object item) => item switch
+    {
+        ComboBoxItem { Tag: string tag } => tag,
+        ComboBoxItem combo => combo.Content as string,
+        _ => item as string,
+    };
 
     // Open picker for one file; extensions are like ".loomora" (none means every file).
     public static async Task<string?> PickOpenFileAsync(nint windowHandle, IEnumerable<string> extensions)

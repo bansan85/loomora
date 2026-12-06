@@ -142,7 +142,7 @@ Principles:
 | Windows Modern (WinUI 3) | Nail positioning: Augmented reality group (§8.4) | Augmented reality placement is not available in this version. |
 | Windows Modern (WinUI 3) | Transfer section (§9.2, §9.3) | Transfer to a phone or a machine is not available in this version. |
 | Windows Modern (WinUI 3) | Supports: 3D support choice and actions on a 3D frame (§3.6) | 3D supports are planned and not available in this version. |
-| Windows Modern (WinUI 3) | Supports: Choose SVG file for a free silhouette (§3.3) | SVG supports are not available in this version. |
+| Windows Modern (WinUI 3) | Supports: Choose CSV file for the CSV coordinates shape (§3.3) | CSV coordinates supports are not available in this version. |
 | Windows Modern (WinUI 3) | Workshop: Voice mode (§10.1) | Speech recognition is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Voice option (§10.1) | Spoken narration is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Language option (§11) | Only English is available in this version. |
@@ -239,7 +239,7 @@ Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used 
 | **Star** | N points (4 to 12), inner radius r and outer radius R |
 | Clover / rosette | Polar curve `r = a cos(kθ)` or `a sin(kθ)`, k = 3, 4, 5 |
 | Crescent moon | Boolean difference of two offset circles |
-| Free silhouette | Closed SVG path converted to a boundary polygon |
+| CSV coordinates | Closed polyline in mm read from a CSV file (x, y), converted to a boundary polygon |
 
 In the support editor, a new support is named after its shape (its name and its size, for instance "Circle 200 mm" or "Rectangle 200 × 120 mm"); the name follows the shape until the person types another one. The preview of the support is drawn on millimetre rulers and can be zoomed (mouse wheel around the pointer, or buttons) and moved (drag of the empty area); the support keeps its position in millimetres and the rulers follow the view, which a reset button brings back to the whole support.
 
@@ -380,10 +380,10 @@ Priorities: the complete feature is **[P2]**, after the MVP. However, the **data
 
 ### 4.1 Import **[P0]**
 
-- The images page only imports images and lists the images of the project. It edits nothing.
+- The images page imports images and lists them. Its editor changes the name, the type and the picture of one image; the row menu removes it.
 - Import of PNG, JPG, WebP (other formats if possible).
 - Before the definitive import, a dedicated window offers a minimal edit: rotation by quarter turns, mirror (horizontal and vertical), zoom and a free or square crop, with a reset. Cancelling the window imports nothing; confirming adds the edited image to the project. The imported image is the edited one; no later edit changes it.
-- **Image type detection** (100% opaque black/white flat areas vs. photo with shades) at import, to suggest the suitable computation mode (§5), which the user can change in the computation.
+- **Image type detection** (100% opaque black/white flat areas vs. photo with shades) at import, to suggest the type and the suitable computation mode (§5). The images page changes the type only; the mode is the one detected at import, or the one detected for a replaced picture.
 - Images never leave the device by default (§13).
 
 ### 4.2 Editing for a job **[P0]**

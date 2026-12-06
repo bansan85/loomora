@@ -240,14 +240,9 @@
             "field": "frame.outline.params"
           },
           {
-            "id": "shape.width-number",
+            "id": "shape.diameter-number",
             "value": 300,
-            "field": "frame.dimensions.width_mm"
-          },
-          {
-            "id": "shape.height-number",
-            "value": 300,
-            "field": "frame.dimensions.height_mm"
+            "field": "frame.dimensions.width_mm, height_mm"
           }
         ]
       }
@@ -913,63 +908,63 @@
     },
     "nail.id": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.x": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.y": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.z": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.diameter": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.kind": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.label": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.axis": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.axis[]": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.length": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.side": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face.triangle": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face.u": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face.v": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "image.id": {
       "class": "derived",

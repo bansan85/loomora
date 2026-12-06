@@ -22,7 +22,7 @@ Not covered by this list, on purpose:
 
 Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `layouts.status-bar`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
 
-The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the nail table reads `Nail <id>` (`NailEditRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
+The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
 
 The accessible name is the text the control already shows when no explicit `AutomationProperties.Name` was needed. Where a control had none, it was added (marked "added" below). Texts read back by a test have no name of their own: their text is their name. A control of a feature listed in `Session/Unavailable.cs` is shown disabled, with the reason of the feature as its help text and appended to its name (for example "Connect. Remote computation is not available in this version."); the names of the tables below are the names before that suffix.
 
@@ -122,29 +122,27 @@ Source: `ui/modern/windows-winui3/Prototype/TipsDialog.cs`. A ContentDialog with
 
 ## Images (`images.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import image button is above the list; each row ends with a "…" button that opens the row menu (Edit and Remove).
+Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import button (shown as "+") is above the list. A click on a row opens its editor; each row also ends with a "…" button that opens the row menu (Edit and Remove).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "Import image" | `images.import-image-button` | Button | Import image |
-| ListView `ImageList` | `images.image-list` | List | Images of the project |
+| Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image |
+| ListView `ImageList` | `images.image-list` | List | Images of the project (a click on a row opens its editor, as Edit… does; a set with the name of a row clicks that row) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
-| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; it is the only way: a click on the row does nothing) |
+| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; a click on the row does the same, a click on the "…" button does not) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by the Edit item of the row menu; Save stores the changes and shows the list again, Back shows it without storing anything.
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu; Save stores the changes and shows the list again, Back shows it without storing anything. The editor has no title and no mode.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
-| TextBlock `EditorTitle` | `images.editor-title-text` | Text | text shown (`Edit "<name of the image>"`) |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
 | TextBlock (the picture) | `images.edit-image-text` | Text | Image (the name of the picture, or the file name of the replacement once one is chosen) |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
-| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type |
-| ComboBox (mode) | `images.edit-mode-combo` | ComboBox | Mode |
+| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows a pictogram) |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
 | Button "Save" | `images.edit-save-button` | Button | Save |
 
@@ -194,21 +192,23 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button `ZoomInButton` (in the stage) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
 | Button `ResetViewButton` (in the stage) | `supports.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
 | Polygon (in the stage) | `supports.support-outline` | Image | Support outline, solid line |
-| TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for a free silhouette: it is imported from an SVG file. |
+| TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for CSV coordinates: the outline comes from a CSV file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project (a click on a row does nothing: Edit and Remove are in the menu of the row) |
 | Button "…" of a row | `supports.support<N>-actions-button` | Button | Edit or remove <name of the support> (`<N>` is the identifier of the support; disabled with the reason of `support.3d` as help text for a 3D support) |
 | MenuFlyoutItem "Edit…" (row menu, created in code) | `supports.edit-menu-item` | MenuItem | Edit (opens the editor of the support, read-only in a light project) |
 | MenuFlyoutItem "Remove" (row menu, created in code) | `supports.remove-menu-item` | MenuItem | Remove (removes the support; the dependents dialog asks first when results or layouts use it; disabled with the reason as help text for a light project or while an operation runs) |
-| DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support (opens the kind menu below) |
+| DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support, shown as + (opens the kind menu below; tooltip Add support) |
 | MenuFlyoutItem "2D" | `supports.2d-menu-item` | MenuItem | 2D (opens the editor of a new support) |
 | MenuFlyoutItem "3D" | `supports.3d-menu-item` | MenuItem | 3D (disabled with the reason of `support.3d` as help text; 3D supports are planned) |
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name (a new support starts with the description of its shape, `ShapeSpec.Description`, e.g. `Rectangle 200 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
+| Button `ColourButton` | `supports.colour-button` | Button | Colour (opens the colour picker; the support takes the colour confirmed there; disabled with the reason as help text for a light project). The runner cannot drive the picker: no step sets the colour |
+| TextBlock `ColourHex` | `supports.colour-hex-text` | Text | The colour of the support, `#rrggbb` (lower case) |
 | InfoBar `PlannedBar` | `supports.planned-notice` | Group | Planned notice |
 | InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
 | InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |
 | ShapeConfigPanel `SupportShape` | `supports.support-shape-panel` | Group | Support shape (added) |
-| Button "Choose SVG file" | `supports.choose-svg-file-button` | Button | Choose SVG file |
-| TextBlock `SvgNameText` | `supports.svg-name-text` | Text | Chosen SVG file |
+| Button "Choose CSV file" | `supports.choose-csv-file-button` | Button | Choose CSV file (disabled with the reason as help text: not available in this version) |
+| TextBlock `CsvNameText` | `supports.csv-name-text` | Text | No file chosen |
 | RadioButtons "Support type" | `supports.support-type-group` | Group | Support type |
 | RadioButtons "Nail side" | `supports.nail-side-group` | Group | Nail side |
 | Button "Import mesh" | `supports.import-mesh-button` | Button | Import mesh |
@@ -220,7 +220,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | ComboBox `ZoneSupportBox` | `supports.zone-support-combo` | ComboBox | Zone support |
 | NumberBox `ZoneXBox` | `supports.zone-x-number` | Spinner/Edit | Zone X (mm) |
 | NumberBox `ZoneYBox` | `supports.zone-y-number` | Spinner/Edit | Zone Y (mm) |
-| Button `SaveButton` | `supports.save-support-button` | Button | Save support |
+| Button `SaveButton` | `supports.save-support-button` | Button | Add support (a new support) or Save support (an existing one), both shown as OK |
 | Button `RemoveButton` | `supports.remove-support-button` | Button | Remove support |
 
 ## Nail layouts (`layouts.`)
@@ -235,10 +235,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Button "..." of a row | `layouts.layout<N>-actions-button` | Button | Edit or delete <name of the layout> (`<N>` is the identifier of the layout; opens the menu below; disabled with the reason as help text when the project is light, the layout is on a 3D support or an operation is running) |
 | MenuFlyoutItem "Edit..." (row menu, created in code) | `layouts.edit-menu-item` | MenuItem | Edit (opens the editor of the layout) |
 | MenuFlyoutItem "Delete" (row menu, created in code) | `layouts.delete-menu-item` | MenuItem | Delete (removes the layout; the dependents dialog asks first when results were computed from it) |
-| DropDownButton "Add layout" | `layouts.add-layout-menu-button` | Button | Add layout |
-| MenuFlyoutItem "Layout" | `layouts.layout-menu-item` | MenuItem | Layout |
-| MenuFlyoutItem "Import table" | `layouts.import-table-menu-item` | MenuItem | Import table |
-| MenuFlyoutItem "Import vector image" | `layouts.import-vector-image-menu-item` | MenuItem | Import vector image |
+| Button "+" (tooltip Add layout) | `layouts.add-layout-button` | Button | Add layout (opens the editor of a new layout; disabled, with the reason as help text, with no project, in a light project or with no 2D support) |
 | TextBox `NameBox` | `layouts.name-box` | Edit | Layout name (a new layout starts with the description of its shape, `ShapeSpec.Description`, e.g. `Circle 500 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | LayoutStage `LayoutPreview` (canvas) | `layouts.layout-preview-canvas` | Image | Layout preview, the shape can be resized with its handles, the view can be zoomed and moved (the support, the shape of the layout and its nails on millimetre rulers, as the support editor draws its stage; a wide page, from 960 px, puts it beside the options, a narrow one above them; the mouse wheel zooms around the pointer, a drag of the empty stage moves the view, `StageView`) |
@@ -249,26 +246,25 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Polygon (in the stage) | `layouts.support-outline` | Image | Support outline, solid line |
 | Polygon (in the stage) | `layouts.shape-outline` | Image | Shape of the layout, dashed line |
 | Path (in the stage) | `layouts.nails-dots` | Image | Nails of the layout, dots |
-| Path (in the stage) | `layouts.shape-handles` | Image | Shape handles: eight squares on the corners and the middle of the edges of the shape of the layout; dragging one resizes the shape about the centre of the support and writes its width and height in the shape fields at once (`shape.width-number`, `shape.height-number`), and a change of the fields redraws the shape. Not shown for a read-only (light) project. The shape has no position of its own (it is stored centred on the support), so it cannot be moved |
+| Path (in the stage) | `layouts.shape-handles` | Image | Shape handles: eight squares on the corners and the middle of the edges of the shape of the layout; dragging one resizes the shape about the centre of the support and writes its width and height in the shape fields at once (`shape.width-number`, `shape.height-number`; a single-size shape writes its one field, `shape.diameter-number` or `shape.side-number`), and a change of the fields redraws the shape. Not shown for a read-only (light) project. The shape has no position of its own (it is stored centred on the support), so it cannot be moved |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
+| Button "Choose CSV file…" (under the shape panel, shown only for the shape CSV coordinates) | `layouts.choose-csv-file-button` | Button | Choose CSV file (runs the table import with the support of this layout chosen; the nails of the file become a new layout of that support, and the editor closes; disabled, with the reason as help text, in a light project) |
+| TextBlock (under the button) | `layouts.csv-hint-text` | Text | Nails come from a table file (CSV, TSV, JSON, SVG or DXF). They are added as a new layout of this support. |
 | NumberBox `OffsetXBox` | `layouts.offset-x-number` | Spinner/Edit | x (mm): the position of the layout on its support, x to the right; stored with the layout after the check, the stored position is shown when a value is refused; disabled for a new layout |
 | NumberBox `OffsetYBox` | `layouts.offset-y-number` | Spinner/Edit | y (mm): the position of the layout on its support, y downwards; as x (mm) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Maximum number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Maximum number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
 | TextBox "Minimum distance (mm)" | `layouts.minimum-distance-box` | Edit | Minimum distance (mm) |
-| TextBlock `NoNailsText` | `layouts.no-nails-text` | Text | No nails yet. Add a nail, or import a table. |
-| ListView `NailTable` | `layouts.nail-table-list` | List | Nails of the layout |
-| Button "Add nail" | `layouts.add-nail-button` | Button | Add nail |
-| Button `SaveButton` | `layouts.save-layout-button` | Button | Save layout |
+| Button `SaveButton` | `layouts.save-layout-button` | Button | Add layout for a new layout, Save layout for an existing one, both with the content "OK" |
 
-The import dialog of "Import table" and "Import vector image" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
+The import dialog of "Import table" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). Choose CSV file opens it with the support of the layout chosen. The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ComboBox | `layouts.import-frame-combo` | ComboBox | Support of the imported layout |
-| Button "Choose table file" / "Choose vector file" | `layouts.import-file-button` | Button | Choose table file |
+| Button "Choose table file…" | `layouts.import-file-button` | Button | Choose table file |
 | TextBlock | `layouts.import-file-text` | Text | name of the picked file, or No file chosen |
 | TextBlock | `layouts.import-summary-text` | Text | text shown |
 | StackPanel of the errors | `layouts.import-issues-list` | Group | Errors of the file |
@@ -282,12 +278,13 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
-| TextBlock `EditorTitle` | `spools.editor-title-text` | Text | text shown |
+| TextBlock `EditorTitle` | `spools.editor-title-text` | Text | name of the spool being edited; empty for a new spool |
+| TextBlock (lead text of the list) | `spools.lead-text` | Text | text shown |
 | ListView `SpoolList` | `spools.spool-list` | List | Spools (a click on a row does nothing: Edit and Delete are in the menu of the row) |
 | Button "..." of a row | `spools.spool<N>-actions-button` | Button | Edit or delete <name of the spool> (`<N>` is the identifier of the spool; opens the menu below; disabled with the reason as help text when the project is light or an operation is running) |
 | MenuFlyoutItem "Edit..." (row menu, created in code) | `spools.edit-menu-item` | MenuItem | Edit (opens the editor of the spool) |
 | MenuFlyoutItem "Delete" (row menu, created in code) | `spools.delete-menu-item` | MenuItem | Delete (removes the spool; the dependents dialog asks first when results were computed with it) |
-| Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
+| Button "+" (tooltip "Add spool") | `spools.add-spool-button` | Button | Add spool |
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
@@ -295,7 +292,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
 | NumberBox `OpacityBox` | `spools.opacity-number` | Spinner/Edit | Opacity |
-| Button `SaveButton` | `spools.save-spool-button` | Button | Save spool |
+| Button `SaveButton` ("OK"; tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
 
 ## Network (`network.`)
 
@@ -329,7 +326,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | ComboBox `EdgeDetectorBox` | `nails.edge-detector-combo` | ComboBox | Edge detector |
 | NumberBox `LowThresholdBox` | `nails.low-threshold-number` | Spinner/Edit | Low threshold |
 | NumberBox `HighThresholdBox` | `nails.high-threshold-number` | Spinner/Edit | High threshold |
-| TextBlock `SobelReasonText` | `nails.sobel-threshold-reason` | Text | Why the thresholds are disabled: "Low and high thresholds apply to Canny only; Sobel keeps their values." (shown for Sobel with the edge placement only) |
+| TextBlock `SobelReasonText` | `nails.sobel-threshold-reason` | Text | Why the thresholds are disabled: "Low and high thresholds apply to Canny only, and Sobel keeps their values." (shown for Sobel with the edge placement only) |
 | NumberBox `ThresholdBox` | `nails.black-white-threshold-number` | Spinner/Edit | Black and white threshold (0 to 255; shown for a photograph with the singular-point placement only; its first value is the automatic one of the picture) |
 | ComboBox `DensityMethodBox` | `nails.density-method-combo` | ComboBox | Density method |
 | NumberBox `DensityBox` | `nails.density-number` | Spinner/Edit | Density (%) |
@@ -593,10 +590,12 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page, Initial shape on the Nail layouts page (the header of the box, set by the page) |
-| TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | Free silhouette hint |
-| NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm) |
-| NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm) |
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page, Initial shape on the Nail layouts page (the header of the box, set by the page). Each item shows a pictogram and its shape name, which is the accessible name of the item |
+| TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | CSV coordinates hint |
+| NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
+| NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |
+| NumberBox `DiameterBox` | `shape.diameter-number` | Spinner/Edit | Diameter (mm): Circle, Regular polygon, Star, Crescent moon (one size: the width and the height) |
+| NumberBox `SideBox` | `shape.side-number` | Spinner/Edit | Side (mm): Square (one size: the width and the height) |
 | NumberBox `SidesBox` | `shape.sides-number` | Spinner/Edit | Sides |
 | NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
 | NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |

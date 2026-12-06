@@ -25,7 +25,7 @@
                     <TextBlock Text="{Binding Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" />
                     <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" />
                 </StackPanel>
-                <Button Grid.Column="2" Tag="window" Click="ImageActions_Click" VerticalAlignment="Center"
+                <Button Grid.Column="2" Tag="window" Click="ImageActions_Click" Tapped="ImageActions_Tapped" VerticalAlignment="Center"
                         IsEnabled="{Binding CanEdit}"
                         ToolTipService.ToolTip="{Binding ActionsHelp}"
                         AutomationProperties.Name="{Binding ActionsName}"
@@ -41,51 +41,43 @@
          replaces it (ImagesPage.Edit.cs), with its Back button on top, as for the supports. -->
     <Grid>
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="24,8,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <StackPanel Spacing="4">
-                    <TextBlock Text="Import the pictures the project uses. Before each import you can make a minimal edit: rotation, mirror, zoom and crop. Images never leave this device."
+                    <TextBlock Text="Import the images to draw with strings."
                                Style="{StaticResource Lead}" />
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button x:Name="ImportImageButton" Content="Import image…" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                    <Button x:Name="ImportImageButton" Content="+" Style="{StaticResource AccentButtonStyle}" Tag="window"
                             Click="ImportImage_Click"
+                            ToolTipService.ToolTip="Import image"
                             AutomationProperties.Name="Import image"
-                            AutomationProperties.HelpText="Chooses a picture (PNG, JPEG or WebP). It joins the project with the type and the mode detected for it; use the … button of its row to change them."
                             AutomationProperties.AutomationId="images.import-image-button" />
                 </StackPanel>
 
-                <ListView x:Name="ImageList" SelectionMode="Single"
+                <ListView x:Name="ImageList" SelectionMode="Single" IsItemClickEnabled="True"
                           ItemTemplate="{StaticResource ImageItemTemplate}"
+                          ItemClick="ImageList_ItemClick"
                           AutomationProperties.Name="Images of the project"
-                          AutomationProperties.HelpText="The pictures the computations can use. Use the … button of a row to edit or remove it."
+                          AutomationProperties.HelpText="The pictures the computations can use. Click a row to edit it, or use its … button to edit or remove it."
                           AutomationProperties.AutomationId="images.image-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
             </StackPanel>
         </ScrollViewer>
 
-        <!-- The editor of one image: reached only through Edit… in the "…" menu of its row. Back leaves it without
-             saving; Save stores what changed and goes back to the list. -->
+        <!-- The editor of one image: reached by a click on its row, or through Edit… in the "…" menu of the row. Back
+             leaves it without saving; Save stores what changed and goes back to the list. -->
         <ScrollViewer x:Name="EditorScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
             <StackPanel Padding="24,8,24,24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Button x:Name="BackButton" Tag="window" Click="Back_Click" VerticalAlignment="Center"
-                            AutomationProperties.Name="Back to the images"
-                            ToolTipService.ToolTip="Back to the images"
-                            AutomationProperties.AutomationId="images.back-to-the-images-button">
-                        <SymbolIcon Symbol="Back" />
-                    </Button>
-                    <TextBlock x:Name="EditorTitle" Grid.Column="1" Style="{ThemeResource SubtitleTextBlockStyle}"
-                               VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"
-                               AutomationProperties.AutomationId="images.editor-title-text" />
-                </Grid>
+                <Button x:Name="BackButton" Tag="window" Click="Back_Click" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Back to the images"
+                        ToolTipService.ToolTip="Back to the images"
+                        AutomationProperties.AutomationId="images.back-to-the-images-button">
+                    <SymbolIcon Symbol="Back" />
+                </Button>
 
-                <TextBlock Text="Rename the image, change the picture type or the mode, or replace the image. A new picture brings the type and the mode detected for it."
+                <TextBlock Text="Rename the image, change its picture type or replace the picture."
                            Style="{StaticResource Lead}" />
 
                 <TextBox x:Name="EditNameBox" Header="Name" HorizontalAlignment="Stretch"
@@ -111,10 +103,6 @@
                 <ComboBox x:Name="EditTypeBox" Header="Picture type" MinWidth="260"
                           AutomationProperties.Name="Picture type"
                           AutomationProperties.AutomationId="images.edit-type-combo" />
-
-                <ComboBox x:Name="EditModeBox" Header="Mode" MinWidth="260"
-                          AutomationProperties.Name="Mode"
-                          AutomationProperties.AutomationId="images.edit-mode-combo" />
 
                 <!-- Always in the tree (empty when there is no problem), so that a test can read it back. -->
                 <TextBlock x:Name="EditProblemText" TextWrapping="Wrap"
