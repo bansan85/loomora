@@ -404,7 +404,9 @@ std::unique_ptr<D3D12Device> GpuRuntime::create_device(AdapterKind kind) {
     }
     // open takes ownership of the device object in every case. On failure it releases the object and counts nothing.
     std::unique_ptr<D3D12Device> opened;
-    const DeviceStatus status = D3D12Device::open(device, impl_->live, &opened);
+    const GpuLoaderTable &loader = impl_->loader;
+    const DeviceStatus status =
+        D3D12Device::open(device, loader.d3d12_serialize_root_signature, loader.context, impl_->live, &opened);
     if (!status.ok) {
         throw GpuError(status.message);
     }
