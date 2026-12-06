@@ -109,18 +109,6 @@ public sealed partial class ShellWindow : Window
     private void ProjectState_Changed(object? sender, EventArgs e)
     {
         UpdateTitle();
-        UpdateHome();
-    }
-
-    // The Home page is the page of a window with no project: once a project is open or created the Home item leaves the
-    // navigation, and the Images page takes its place when Home was shown (another page stays where it is).
-    private void UpdateHome()
-    {
-        if (!ProjectState.Session.HasProject || !Nav.MenuItems.Contains(ProjectItem))
-            return;
-        if (_shownTag == "project")
-            ShowSection("images");
-        Nav.MenuItems.Remove(ProjectItem);
     }
 
     // A report that is worth a look (Session/ReportText.cs) opens its popup when the Open that made it is over. The popup is
@@ -374,7 +362,7 @@ public sealed partial class ShellWindow : Window
         }
     }
 
-    // Puts the selection back on the section whose page is shown (Home before any page is shown, Images once Home has left).
+    // Puts the selection back on the section whose page is shown (Home before any page is shown).
     private void RestoreSelection()
     {
         NavigationViewItem? shown = null;
@@ -383,7 +371,7 @@ public sealed partial class ShellWindow : Window
         _restoringSelection = true;
         try
         {
-            Nav.SelectedItem = shown ?? (Nav.MenuItems.Contains(ProjectItem) ? ProjectItem : FindItem(Nav.MenuItems, "images"));
+            Nav.SelectedItem = shown ?? ProjectItem;
         }
         finally
         {

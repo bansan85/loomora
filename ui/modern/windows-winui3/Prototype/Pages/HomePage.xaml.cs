@@ -1,6 +1,6 @@
 // The Home page: the page of a window with no project. Start (New, Open), the recent projects as a list with their filter, and
-// the Learn links. The page leaves the navigation once a project is open (ShellWindow): the title bar then holds New, Open,
-// Save and the title. Source: docs/requirements-specification.md (section 2.3 lists the stubs).
+// the Learn links. The page stays in the navigation and on screen once a project is open or created (ShellWindow): the title
+// bar then holds New, Open, Save and the title. Source: docs/requirements-specification.md (section 2.3 lists the stubs).
 using System;
 using System.Collections.Generic;
 using System.Globalization;

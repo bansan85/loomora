@@ -34,7 +34,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 |---------|----|------|-----------------|
 | InfoBar `NoticeBar` | `shell.notice-bar` | Group | Notices (added) |
 | NavigationView `Nav` | `shell.nav` | Tree | Pages (added) |
-| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Home (the item is in the navigation only while no project is open: once a project exists it leaves, and Images is shown when Home was) |
+| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Home (always in the navigation, with or without a project; creating or opening a project does not change the page shown) |
 | NavigationViewItemHeader | `shell.nav-header-inputs` | Text | Inputs |
 | NavigationViewItem "Images" | `shell.nav-images` | ListItem | Images |
 | NavigationViewItem "Supports" | `shell.nav-supports` | ListItem | Supports |
