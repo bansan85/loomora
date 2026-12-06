@@ -1,12 +1,13 @@
 // GPU runtime (spec 009, research D1, D8, D9, D13). It loads Direct3D 12, DXGI and the shader compiler at run time,
 // reads the clock through a seam, caches the capability report, creates the devices and counts the live GPU objects.
 // Declaration only: the definitions are in gpu_runtime.cpp and the Windows part in its system section.
-// Offers: capability() and refresh_capability(), create_device(), kernels(), clock(), live_gpu_objects().
+// Offers: capability() and refresh_capability(), create_device(), kernels(), compile_error(), clock(),
+// live_gpu_objects(), and the system loader table and clock.
 // Hides: the module handles, the adapter choice (research D9), the DXGI and COM objects, and the compiler blobs.
 // No Direct3D type appears here. Every Windows entry point is a plain function pointer over void pointers, so this
 // header compiles without the Windows SDK, and a test replaces the whole loader with fakes (research D12, layer 9).
-// Thread use: capability(), refresh_capability() and create_device() may be called from any thread, and the runtime
-// serialises them. The loader table and the clock are fixed at construction.
+// Thread use: capability(), refresh_capability(), create_device(), kernels() and compile_error() may be called from any
+// thread, and the runtime serialises them. The loader table and the clock are fixed at construction.
 #ifndef LOOMORA_PATH_GPU_GPU_RUNTIME_HPP
 #define LOOMORA_PATH_GPU_GPU_RUNTIME_HPP
 
@@ -25,22 +26,54 @@ namespace gpu {
 
 class D3D12Device;
 
-// Entry points of the loader seam (research D1). A null function pointer means the entry point is missing, and the
-// capability check reports the step that needs it as failed. The system table (system_loader_table) takes the entry
-// points from the libraries of the system folder. A test fills the table with fakes.
+// Entry points of the loader seam (research D1). Each entry point receives the context of the table as its first
+// argument. A null function pointer means the entry point is missing: the capability check then fails the step that
+// needs it, as stated for each step in GpuRuntime::capability. The system table takes the entry points from the
+// libraries of the system folder. A test fills the table with fakes.
 
-// LoadLibraryExW. Returns the module handle, or null when the library cannot be loaded. The GPU engine passes
-// LOAD_LIBRARY_SEARCH_SYSTEM32 as flags, so that a library of the same name next to the program is never loaded.
-typedef void *(*LoadLibraryExWFn)(const wchar_t *name, void *reserved, std::uint32_t flags);
+// LoadLibraryExW(name, null, flags). Returns the module handle, or null when the library cannot be loaded. name is a
+// bare file name. The GPU engine passes LOAD_LIBRARY_SEARCH_SYSTEM32, so that a library of the same name next to the
+// program is never loaded.
+typedef void *(*LoadLibraryExWFn)(void *context, const wchar_t *name, std::uint32_t flags);
 
-// D3D12CreateDevice(adapter, minimum_feature_level, iid, device). adapter is the adapter of the capability report, or
-// null for WARP. minimum_feature_level is a feature level value, 0xb000 for 11_0. iid points to the IID of the device
-// interface, and device receives the interface. Returns an HRESULT: zero or positive on success, negative on failure.
-typedef std::int32_t (*D3D12CreateDeviceFn)(void *adapter, std::uint32_t minimum_feature_level, const void *iid,
+// CreateDXGIFactory1. Returns an HRESULT: negative on failure. On success factory receives the factory object, which the
+// caller releases with ReleaseFn.
+typedef std::int32_t (*CreateDXGIFactoryFn)(void *context, void **factory);
+
+// One adapter of an enumeration (research D9). adapter is the adapter object, which the receiver releases with ReleaseFn.
+// name is the description of the adapter in UTF-8. software is true for the Microsoft Basic Render Driver (WARP).
+// dedicated_bytes is the dedicated video memory of the adapter.
+struct AdapterInfo {
+    void *adapter;
+    std::string name;
+    bool software;
+    std::uint64_t dedicated_bytes;
+};
+
+// Adapter at index of the factory, in the order of research D9: high performance first. Returns false when index is past
+// the last adapter, and then writes nothing to info. On success the caller owns info->adapter.
+typedef bool (*EnumerateAdapterFn)(void *context, void *factory, std::uint32_t index, AdapterInfo *info);
+
+// D3D12CreateDevice(adapter, minimum_feature_level, IID of the ID3D12Device interface). adapter is an object returned by
+// EnumerateAdapterFn, the hardware adapter or the WARP adapter. minimum_feature_level is a feature level value, 0xb000 for
+// 11_0. device receives the ID3D12Device object. Returns an HRESULT: zero or positive on success, negative on failure.
+typedef std::int32_t (*D3D12CreateDeviceFn)(void *context, void *adapter, std::uint32_t minimum_feature_level,
                                             void **device);
 
-// CreateDXGIFactory(iid, factory). Returns an HRESULT: negative on failure. factory receives the factory interface.
-typedef std::int32_t (*CreateDXGIFactoryFn)(const void *iid, void **factory);
+// Highest feature level that the device supports, as a feature level value (0xb100 for 11_1). Returns 0 when the query
+// fails.
+typedef std::uint32_t (*MaxFeatureLevelFn)(void *context, void *device);
+
+// Result of the memory budget query (research D10).
+enum class BudgetStatus {
+    kRead,        // the budget was read
+    kNotOffered,  // the adapter has no DXGI 1.4 query, so the check takes half of the dedicated memory
+    kFailed       // the query is offered and fails, so the check fails
+};
+
+// Budget in bytes of the local video memory segment of an adapter (IDXGIAdapter3::QueryVideoMemoryInfo). A null entry
+// point counts as kNotOffered.
+typedef BudgetStatus (*QueryVideoMemoryBudgetFn)(void *context, void *adapter, std::uint64_t *budget_bytes);
 
 // One shader to compile (research D1). The text is HLSL in UTF-8, with text_size bytes.
 struct ShaderSource {
@@ -54,19 +87,25 @@ struct ShaderSource {
 
 // D3DCompile of one source. On success it writes the bytecode and returns true. On failure it returns false and writes
 // the compiler messages (possibly empty). The bytecode is a copy, so no COM object leaves the implementation.
-typedef bool (*D3DCompileFn)(const ShaderSource &source, std::vector<unsigned char> *bytecode, std::string *messages);
+typedef bool (*D3DCompileFn)(void *context, const ShaderSource &source, std::vector<unsigned char> *bytecode,
+                             std::string *messages);
 
-// Memory budget of an adapter in bytes, read from the DXGI 1.4 query of the local video memory segment (research D10).
-// Returns false when the adapter does not offer the query. The check then takes half of the dedicated memory.
-typedef bool (*QueryVideoMemoryBudgetFn)(void *adapter, std::uint64_t *budget_bytes);
+// Releases one COM object (IUnknown::Release). Each object that an entry point above returned is released once.
+typedef void (*ReleaseFn)(void *context, void *object);
 
-// The loader seam: one field per entry point.
+// The loader seam: one field per entry point, and the context that every entry point receives. release must not be
+// null. Any other null entry point fails the step that needs it, except the budget query, which takes half of the
+// dedicated memory.
 struct GpuLoaderTable {
+    void *context;
     LoadLibraryExWFn load_library_ex_w;
-    D3D12CreateDeviceFn d3d12_create_device;
     CreateDXGIFactoryFn create_dxgi_factory;
-    D3DCompileFn d3d_compile;
+    EnumerateAdapterFn enumerate_adapter;
+    D3D12CreateDeviceFn d3d12_create_device;
+    MaxFeatureLevelFn max_feature_level;
     QueryVideoMemoryBudgetFn query_video_memory_budget;
+    D3DCompileFn d3d_compile;
+    ReleaseFn release;
 };
 
 // Current time in milliseconds of a monotonic clock. context is passed back unchanged. Batch timing (research D6) reads
@@ -104,25 +143,32 @@ public:
     GpuRuntime(const GpuRuntime &) = delete;
     GpuRuntime &operator=(const GpuRuntime &) = delete;
 
-    // Returns the capability report. The first call runs the steps of research D8 in this order: load d3d12.dll and
-    // dxgi.dll (reason kNoDriver when one fails), create the DXGI factory and choose the hardware adapter (kNoDriver),
-    // create a device at feature level 11_0 (kNoDirect3d12), load d3dcompiler_47.dll (kNoShaderCompiler), compile every
-    // kernel (kKernelCompileFailed), and read the memory budget (half of the dedicated memory when the query is missing).
-    // The first failing step gives the report, and the later steps do not run. The result is cached. The first call can
-    // take about one second. Thread-safe: a concurrent call waits for the first one.
+    // Returns the capability report. The first call runs the steps of research D8 in this order. Load d3d12.dll and
+    // dxgi.dll (kNoDriver when one fails). Create the DXGI factory and choose the hardware adapter (kNoDriver when either
+    // fails). Create a device at feature level 11_0 and read its highest feature level (kNoDirect3d12 when the device is
+    // not created or its level is below 11_0). Load d3dcompiler_47.dll (kNoShaderCompiler). Compile every kernel
+    // (kKernelCompileFailed). Read the memory budget (kNoDriver when the query fails). The first failing step gives the
+    // report, and the later steps do not run. The result is cached. The first call can take about one second. Thread-safe:
+    // a concurrent call waits for the first one.
     CapabilityReport capability();
 
     // Discards the cached report and runs the steps again, as capability() does. Returns the new report.
     CapabilityReport refresh_capability();
 
     // Creates a Direct3D 12 device on the adapter of kind, at feature level 11_0 or above. Pre: capability() ran at
-    // least once. Post: live_gpu_objects() is one more than before. Throws GpuError with the reason of research D8 when
-    // no adapter of kind exists or the device cannot be created. Thread-safe.
+    // least once. Post: live_gpu_objects() is one more than before. A hardware device is refused with the reason of the
+    // cached report when that report is not usable. A software device needs only the DXGI factory of the check. Throws
+    // GpuError with the reason of research D8 when no adapter of kind exists, and with the HRESULT when the device
+    // cannot be created. Thread-safe.
     std::unique_ptr<D3D12Device> create_device(AdapterKind kind);
 
     // Returns the compiled kernels of the last check. The list is empty when no check ran, or when the last check
     // failed before the kernels were compiled. Returns a copy. Thread-safe.
     std::vector<KernelCode> kernels() const;
+
+    // Returns the compiler messages of the kernel that failed in the last check, prefixed with the kernel name, or an
+    // empty string when no kernel failed. Returns a copy. Thread-safe.
+    std::string compile_error() const;
 
     // The clock of the runtime, for timing the batches of a search.
     const ClockSeam &clock() const;
@@ -135,11 +181,13 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-// The loader table of the system libraries: LoadLibraryExW, and the entry points of d3d12.dll, dxgi.dll and
-// d3dcompiler_47.dll resolved with GetProcAddress. An entry point that the system lacks is null. Windows only.
+// The loader table of the system libraries. The entry points of d3d12.dll, dxgi.dll and d3dcompiler_47.dll are resolved
+// with GetProcAddress from modules that LoadLibraryExW loads from the system folder. The modules stay loaded for the life
+// of the process. An entry point that the system lacks is resolved as a failing call. In a build without the GPU engine
+// every entry point is null. Thread-safe.
 GpuLoaderTable system_loader_table();
 
-// The clock of the system: a monotonic millisecond counter with no context. Windows only.
+// The clock of the system: a monotonic millisecond counter (std::chrono::steady_clock) with no context. Never fails.
 ClockSeam system_clock();
 
 } // namespace gpu
