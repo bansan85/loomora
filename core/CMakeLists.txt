@@ -50,6 +50,26 @@ file(GLOB LOOMORA_COMPOSITION_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_composition*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_COMPOSITION_SOURCES})
 
+# The GPU engine of the path computation (spec 009): the Direct3D 12 files of src/path/gpu/ compile only
+# when LOOMORA_GPU_ENGINE is ON, which also sets LOOMORA_HAS_GPU_ENGINE to 1 for the backend (see below).
+# The default is ON for MSVC on Windows x64 and ARM64 (the host-msvc presets) and OFF for every other
+# toolchain. When ON, the HLSL kernels of src/path/gpu/shaders/ are embedded in a generated source of the
+# build tree by cmake/loomora_gpu_shaders.cmake.
+if(MSVC AND WIN32 AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "^(x64|ARM64)$")
+  set(LOOMORA_GPU_ENGINE_DEFAULT ON)
+else()
+  set(LOOMORA_GPU_ENGINE_DEFAULT OFF)
+endif()
+option(LOOMORA_GPU_ENGINE "Compile the Direct3D 12 GPU engine of the path computation (src/path/gpu/)"
+       ${LOOMORA_GPU_ENGINE_DEFAULT})
+if(LOOMORA_GPU_ENGINE)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/loomora_gpu_shaders.cmake")
+  loomora_embed_gpu_shaders(LOOMORA_GPU_SHADER_SOURCE
+                            "${CMAKE_CURRENT_SOURCE_DIR}/src/path/gpu/shaders"
+                            "${CMAKE_CURRENT_BINARY_DIR}/gpu_shaders.cpp")
+  list(APPEND LOOMORA_SOURCES ${LOOMORA_GPU_SHADER_SOURCE})
+endif()
+
 # The floating-point rule of the placement (spec 005, research R4, rule 2): no contraction of a
 # multiply and an add into one fused operation, so that the same nails come from every compiler. It
 # is set on the sources of src/placement/ (any depth) only, as source properties, never globally: the
@@ -187,6 +207,11 @@ set_target_properties(loomora PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED O
 if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
   target_compile_options(loomora PRIVATE -Wall -Wextra -pedantic)
 endif()
+# LOOMORA_HAS_GPU_ENGINE (internal/config.hpp) is 1 wherever the GPU engine is compiled. PUBLIC: the programs
+# that link loomora (the tests, the CLI) include the same internal headers and must see the same value.
+if(LOOMORA_GPU_ENGINE)
+  target_compile_definitions(loomora PUBLIC LOOMORA_HAS_GPU_ENGINE=1)
+endif()
 
 # Shared library (loomora.dll for WinUI, libloomora.so / .dylib elsewhere). Only the loomora_*
 # functions marked LOOMORA_API are exported; tools/check_std.py verifies it.
@@ -201,6 +226,9 @@ if(LOOMORA_BUILD_SHARED)
   target_link_libraries(loomora_shared PRIVATE loomora_zlib loomora_triangle)
   target_link_libraries(loomora_shared PRIVATE loomora_clipper2)
   target_compile_definitions(loomora_shared PRIVATE LOOMORA_BUILD_SHARED_LIB)
+  if(LOOMORA_GPU_ENGINE)
+    target_compile_definitions(loomora_shared PRIVATE LOOMORA_HAS_GPU_ENGINE=1)
+  endif()
   target_compile_definitions(loomora_shared INTERFACE LOOMORA_USE_DLL)
   set_target_properties(loomora_shared PROPERTIES
     OUTPUT_NAME loomora CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF

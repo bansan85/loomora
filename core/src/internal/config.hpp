@@ -96,4 +96,12 @@
 #endif
 #endif
 
+/* ---- LOOMORA_HAS_GPU_ENGINE: the Direct3D 12 GPU engine of the path computation (spec 009) ----
+   1 when the build compiles the GPU engine, 0 otherwise. The CMake option LOOMORA_GPU_ENGINE
+   (core/CMakeLists.txt) sets it to 1 for the backend. The files of src/path/gpu/ that use Direct3D
+   compile to nothing at 0. The pure files compile at both values. */
+#ifndef LOOMORA_HAS_GPU_ENGINE
+#define LOOMORA_HAS_GPU_ENGINE 0
+#endif
+
 #endif
