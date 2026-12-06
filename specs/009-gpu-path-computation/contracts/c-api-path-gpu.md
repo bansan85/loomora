@@ -23,7 +23,7 @@ Example answer:
 
 ```json
 {"usable":true,"adapter":"NVIDIA GeForce RTX 4070","software":false,"feature_level":"11_1",
- "dedicated_mb":12026,"budget_mb":9800,"max_buffer_mb":128,"reason":""}
+ "dedicated_mb":12026,"budget_mb":9800,"max_buffer_mb":2048,"reason":""}
 ```
 
 ```json
