@@ -52,7 +52,7 @@ class FakeSimulatorLauncher(run_vectors.IOSSimulatorLauncher):
         if cmd[0] == "launch":
             if self.probe_record is not None:
                 path = cmd[cmd.index("-probe_out") + 1]
-                with open(path, "w") as f:
+                with open(path, "w", encoding="utf-8") as f:
                     f.write(self.probe_record + "\n")
             return self.launch_reply
         if cmd[0] == "spawn":
