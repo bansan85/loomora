@@ -19,6 +19,9 @@ namespace format {
 class ProjectReader;
 }
 namespace path {
+namespace gpu {
+class GpuRuntime;
+}
 
 // Phases of a job (data-model; loomora_path_progress.phase).
 enum JobPhase { kJobPrepare = 0, kJobRun = 1, kJobFinished = 2, kJobStopped = 3 };
@@ -63,8 +66,8 @@ struct JobEngine {
     EngineUsed used;           // the engine that runs the job
     std::string adapter;       // name of the adapter when used is the GPU, else empty
     std::string reason;        // one line: why this engine was used
-    std::uint64_t elapsed_ms;  // preparation and run time, summed over the advance calls
-    std::uint64_t batches;     // number of CPU and GPU exchanges during the run
+    std::uint64_t elapsed_ms;  // preparation and run time, summed over the advance calls that run (0 at creation)
+    std::uint64_t batches;     // number of CPU and GPU exchanges during the run: 0 on the CPU, 1 per GPU batch
 };
 
 class Job {
@@ -73,12 +76,18 @@ public:
     // pixels, straight alpha, rows from the top). Checks the request against the project (existence and kind of the
     // frame, layout, image and spool, at least 2 nails, the start nail, the image target), takes the part of the target
     // that has the frame box's proportions (frame_window, no stretch: any proportions are accepted), applies the image
-    // adjustments of compute.json (research D2), and
-    // chooses the highest resolution level whose canvas fits available_bytes (research D9). Returns 0 and *out, or a
-    // LOOMORA_ERR_* code with "<field>: <message>" written to msg (cap bytes, NUL-terminated).
+    // adjustments of compute.json (research D2), and chooses the highest resolution level whose canvas fits
+    // available_bytes (research D9). The level is the same for both engines. Then it resolves the engine used
+    // (research D8, D10): a request other than cpu reads the capability report of runtime, which the runtime computes
+    // once and then caches. A null runtime means that the process has no GPU: a gpu request is refused and auto takes
+    // the CPU. Returns 0 and *out, or a LOOMORA_ERR_* code with "<field>: <message>" written to msg (cap bytes,
+    // NUL-terminated). A refused gpu request gives LOOMORA_ERR_INVALID_ITEM, or LOOMORA_ERR_NO_MEMORY for memory and
+    // size, with the message "engine: <reason>". Pre: runtime is null or outlives the job, since the GPU search keeps
+    // it. Thread use: as advance, one thread at a time.
     static std::int32_t create(const format::ProjectReader &project, const char *json, std::size_t len,
                                const std::uint8_t *target_rgba, std::uint32_t target_w, std::uint32_t target_h,
-                               std::uint64_t available_bytes, std::unique_ptr<Job> *out, char *msg, std::size_t cap);
+                               std::uint64_t available_bytes, std::unique_ptr<Job> *out, char *msg, std::size_t cap,
+                               gpu::GpuRuntime *runtime = nullptr);
     ~Job();
 
     // Prepares the admissibility table in chunks, calling cb after each chunk with (0, line limit), then runs at most
@@ -111,6 +120,9 @@ private:
     Job();
     Job(const Job &);
     Job &operator=(const Job &);
+    // Creates the line search of the engine used (research D4) from the run input, once the admissibility table is
+    // complete. Throws gpu::GpuError when the GPU search cannot create its device or buffers.
+    void start_search();
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
