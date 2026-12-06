@@ -1778,9 +1778,13 @@ def engine_forced_gpu_refused():
                    "contracts/ui-compute-path-engine.md, Failure at Start): the refusal shows under the engine control, "
                    "Start stays enabled, and CPU runs.")
     assumptions = [
-        "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (memory budget or "
-        "single buffer limit, data-model.md) and not the capability. The refusal needs the memory budget of the development "
-        "PC (about 9.2 GB available): with less, the job runs at a lower level that the GPU fits. The scenario is run on that PC.",
+        "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (single buffer "
+        "limit, data-model.md) and not the capability.",
+        "the key double_env sets LOOMORA_TEST_GPU_MEMORY_BYTES to 9500000000 on the test-double build: a GPU request is "
+        "checked and created with that memory (PathComputationSession.AvailableFor), so the job takes the standard level "
+        "whatever the host has. The standard level of this project needs 9,150,254,848 bytes (Job::estimate_bytes), so "
+        "9.5 GB is above it. Without the key the host's free memory decides the level: with less than 9.15 GB, the job runs "
+        "at a lower level that the GPU fits. The CPU run keeps the memory of the host.",
         "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): "
         "a 2320 mm support with a 0.1 mm string and the composition Test gives a standard canvas of 23,200 px per side (538,240,000 px), above the "
         "536,870,912 px that the largest GPU buffer holds (2048 MB at 4 bytes per pixel), so every usable adapter refuses it.",
@@ -1803,7 +1807,8 @@ def engine_forced_gpu_refused():
 # The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
 UNUSABLE_GPU_SCENARIOS = ("compute-engine-gpu-unusable", "compute-engine-auto-cpu")
 # The environment of the test-double build for the engine scenarios whose library side needs a fixed state.
-ENGINE_DOUBLE_ENV = {"compute-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"}}
+ENGINE_DOUBLE_ENV = {"compute-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"},
+                     "compute-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
 
 
 def gen_compute_engine():

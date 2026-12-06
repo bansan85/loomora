@@ -30,9 +30,10 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # What only the test double contains. LossyDouble is the class; --lossy its option; the others are the switches of
-# the fallback scenarios (Services/Pictures.cs, Services/Printing.cs) and the symbol itself.
+# the fallback and engine scenarios (Services/Pictures.cs, Services/Printing.cs, Session/PathComputationSession.cs)
+# and the symbol itself.
 MARKERS = ("LossyDouble", "--lossy", "LOSSY-DOUBLE-ERROR", "LOOMORA_UI_TEST_DOUBLE",
-           "LOOMORA_TEST_NO_WEBP", "LOOMORA_TEST_NO_PDF_HANDLER")
+           "LOOMORA_TEST_NO_WEBP", "LOOMORA_TEST_NO_PDF_HANDLER", "LOOMORA_TEST_GPU_MEMORY_BYTES")
 
 # The files of a published folder that carry the application's own code.
 ASSEMBLY = "Loomora.WinUI.dll"
