@@ -21,7 +21,7 @@ Usage:
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
                          (circle-outline.loomora, see circle_outline_bytes; refgen/basic.loomora gets the
                          composition Test, see add_basic_composition), path/ (path-unsaved.loomora, see
-                         path_unsaved_bytes), and with --path-fixture, the
+                         path_unsaved_bytes, path-gpu-refused.loomora, see path_project_bytes), and with --path-fixture, the
                          path-reference.loomora of spec 006, with the composition Test (the outputs of the host
                          program loomora_path_fixture, which also writes path-reference-small.loomora: not used by a
                          scenario)
@@ -75,7 +75,7 @@ import subprocess
 import sys
 import zipfile
 import zlib
-from collections import OrderedDict
+from collections import OrderedDict, namedtuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -155,7 +155,8 @@ PATH_UNSAVED_FIXTURES = ("path/path-unsaved.loomora",)
 PATH_UNSAVED_TITLE = "Path unsaved"
 
 # The engine scenarios of spec 009 (compute-engine-*.json). The first three open ENGINE_FIXTURE (the project of
-# compute-path). The fourth opens ENGINE_REFUSED_FIXTURE, a project the GPU does not fit: no writer produces it yet.
+# compute-path). The fourth opens ENGINE_REFUSED_FIXTURE, a project the GPU refuses on every adapter: written by
+# path_project_bytes(ENGINE_REFUSED_SPEC), checked by check_engine_refused().
 ENGINE_FIXTURE = PATH_FIXTURES[0]
 ENGINE_REFUSED_FIXTURE = "path/path-gpu-refused.loomora"
 ENGINE_FIXTURES = (ENGINE_REFUSED_FIXTURE,)
@@ -1178,14 +1179,25 @@ def check_circle_outline(data):
     return len(pts)
 
 
-# ---- the unsaved path project (compute-path-unsaved) ---------------------------------------------
-def path_unsaved_bytes():
-    """path/path-unsaved.loomora, the project of the compute-path-unsaved scenario: one 2D support PATH_SUPPORT (the circle
-    of CIRCLE_DIAMETER_MM), one nail layout PATH_LAYOUT of RING_NAILS interior nails on a circle of RING_RADIUS_MM, numbered
-    from 1, one picture PATH_PICTURE (a square grey PNG of PATH_PICTURE_PX px: its source, its target and its thumbnail), one
-    spool (the typical spool of tools/gen_field_matrix.py) and no compute.json: the project was saved without one. Built with
-    the entries of the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps):
-    the same bytes at every run."""
+# ---- the path projects (compute-path-unsaved, compute-engine-forced-gpu-refused) -----------------
+# A GPU buffer holds at most 2048 MB (max_buffer_mb, data-model.md) and a canvas pixel takes 4 bytes, so no usable
+# adapter takes more than GPU_MAX_PIXELS canvas pixels: a standard canvas above it is refused on every GPU (engine_choice.cpp).
+GPU_MAX_PIXELS = 2048 * 1024 * 1024 // 4
+# A project of this family: its title, its support (name, diameter in mm), the radius in mm of the ring of nails, and the
+# string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm).
+PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm")
+PATH_UNSAVED_SPEC = PathSpec(PATH_UNSAVED_TITLE, PATH_SUPPORT, CIRCLE_DIAMETER_MM, RING_RADIUS_MM, None)
+# 2320 mm at 0.1 mm per pixel: 23,200 px per side, 538,240,000 px, above GPU_MAX_PIXELS.
+ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.1)
+
+
+def path_project_bytes(spec):
+    """The project of spec: one 2D circle support of spec.support_mm, one nail layout PATH_LAYOUT of RING_NAILS interior
+    nails on a circle of spec.ring_mm, numbered from 1, one picture PATH_PICTURE (a square grey PNG of PATH_PICTURE_PX px:
+    its source, its target and its thumbnail) and one spool (the typical spool of tools/gen_field_matrix.py, with the
+    diameter spec.string_mm when it is set). No compute.json: the project was saved without one. Built with the entries of
+    the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same
+    bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
     side = PATH_PICTURE_PX
@@ -1202,34 +1214,37 @@ def path_unsaved_bytes():
     model.images = [dict(case="path", id=1, source=("png", picture_png, picture_gen),
                          target=(picture_png, picture_gen), thumb=(picture_png, picture_gen), doc=picture)]
     nails = [OrderedDict([("id", k),
-                          ("x", gfm.num(RING_RADIUS_MM * math.cos(2 * math.pi * k / RING_NAILS))),
-                          ("y", gfm.num(RING_RADIUS_MM * math.sin(2 * math.pi * k / RING_NAILS))),
+                          ("x", gfm.num(spec.ring_mm * math.cos(2 * math.pi * k / RING_NAILS))),
+                          ("y", gfm.num(spec.ring_mm * math.sin(2 * math.pi * k / RING_NAILS))),
                           ("diameter", RING_NAIL_DIAMETER_MM), ("kind", "interior")])
              for k in range(1, RING_NAILS + 1)]
     layout = dict(case="path", id=1, nails=OrderedDict([("nails", nails)]),
                   doc=OrderedDict([("id", 1), ("name", PATH_LAYOUT), ("frame", 1), ("nail_count", RING_NAILS)]))
     model.frames = [dict(case="path", id=1, mesh=None, mesh_light=None, mesh_src=None, layouts=[layout],
-                         doc=OrderedDict([("id", 1), ("name", PATH_SUPPORT), ("kind", "2d"),
-                                          ("dimensions", OrderedDict([("width_mm", CIRCLE_DIAMETER_MM),
-                                                                      ("height_mm", CIRCLE_DIAMETER_MM)])),
+                         doc=OrderedDict([("id", 1), ("name", spec.support), ("kind", "2d"),
+                                          ("dimensions", OrderedDict([("width_mm", spec.support_mm),
+                                                                      ("height_mm", spec.support_mm)])),
                                           ("background", "#ffffff"),
-                                          ("outline", gfm.shape("circle", CIRCLE_DIAMETER_MM, CIRCLE_DIAMETER_MM)),
+                                          ("outline", gfm.shape("circle", spec.support_mm, spec.support_mm)),
                                           ("exclusions", []), ("surface", "plane")]))]
     typical = gfm.build_model()
-    model.spools = [typical.spools[typical.spool_cases.index("typical")]]
+    spool = typical.spools[typical.spool_cases.index("typical")]
+    if spec.string_mm is not None:
+        spool = OrderedDict(spool, diameter_mm=spec.string_mm)
+    model.spools = [spool]
     model.spool_cases = ["typical"]
     entries = gfm.assemble(model, "typical")
-    entries["manifest.json"]["json"]["title"] = PATH_UNSAVED_TITLE
+    entries["manifest.json"]["json"]["title"] = spec.title
     buf = io.BytesIO()
     gfm.write_loomora(buf, entries)
     return buf.getvalue()
 
 
-def check_path_unsaved(data):
-    """path/path-unsaved.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title, counts,
-    and the size and SHA-256 of every entry it lists), no compute.json, the support, the layout and its nails on the circle,
-    the picture (square, with a square PNG target: the support's aspect ratio) and the one spool. Returns the number of nails."""
-    label = PATH_UNSAVED_FIXTURES[0]
+def check_path_project(data, label, spec):
+    """A project of path_project_bytes read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
+    counts, and the size and SHA-256 of every entry it lists), no compute.json, the support of spec, the layout and its nails
+    on the circle of spec.ring_mm, the picture (square, with a square PNG target: the support's aspect ratio) and the one
+    spool. Returns the number of nails."""
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
         if z.testzip() is not None:
@@ -1240,7 +1255,7 @@ def check_path_unsaved(data):
             return json.loads(z.read(name).decode("utf-8"))
         man = j("manifest.json")
         want = {"frames": 1, "layouts": 1, "images": 1, "spools": 1, "results": 0}
-        if man["title"] != PATH_UNSAVED_TITLE or dict(man["counts"]) != want:
+        if man["title"] != spec.title or dict(man["counts"]) != want:
             raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
         if "compute.json" in names:
             raise Fail("%s holds a compute.json: the scenario needs a project saved without one" % label)
@@ -1251,16 +1266,16 @@ def check_path_unsaved(data):
             if entry["size"] != len(content) or entry["sha256"] != hashlib.sha256(content).hexdigest():
                 raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
         frame = j("frames/1/frame.json")
-        if frame["name"] != PATH_SUPPORT or frame["kind"] != "2d" or frame["exclusions"] != []:
-            raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], PATH_SUPPORT))
-        if frame["dimensions"] != {"width_mm": CIRCLE_DIAMETER_MM, "height_mm": CIRCLE_DIAMETER_MM}:
-            raise Fail("%s: the frame is %r, expected a circle of %d mm" % (label, frame["dimensions"], CIRCLE_DIAMETER_MM))
+        if frame["name"] != spec.support or frame["kind"] != "2d" or frame["exclusions"] != []:
+            raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], spec.support))
+        if frame["dimensions"] != {"width_mm": spec.support_mm, "height_mm": spec.support_mm}:
+            raise Fail("%s: the frame is %r, expected a circle of %d mm" % (label, frame["dimensions"], spec.support_mm))
         layout = j("frames/1/layouts/1/layout.json")
         if layout["name"] != PATH_LAYOUT or layout["nail_count"] != RING_NAILS:
             raise Fail("%s: the layout is %r with %r nails" % (label, layout["name"], layout["nail_count"]))
         pts = [(n["x"], n["y"]) for n in j("frames/1/layouts/1/nails.json")["nails"]]
-        if len(pts) != RING_NAILS or any(abs(math.hypot(x, y) - RING_RADIUS_MM) > 0.01 for x, y in pts):
-            raise Fail("%s: the layout does not hold %d nails on the circle of %d mm" % (label, RING_NAILS, RING_RADIUS_MM))
+        if len(pts) != RING_NAILS or any(abs(math.hypot(x, y) - spec.ring_mm) > 0.01 for x, y in pts):
+            raise Fail("%s: the layout does not hold %d nails on the circle of %d mm" % (label, RING_NAILS, spec.ring_mm))
         picture = j("images/1/image.json")
         if picture["name"] != PATH_PICTURE or picture["width_px"] != PATH_PICTURE_PX or picture["height_px"] != PATH_PICTURE_PX:
             raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], PATH_PICTURE, PATH_PICTURE_PX))
@@ -1276,6 +1291,36 @@ def check_path_unsaved(data):
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError, struct.error) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
     return len(pts)
+
+
+def path_unsaved_bytes():
+    """path/path-unsaved.loomora, the project of the compute-path-unsaved scenario (see path_project_bytes)."""
+    return path_project_bytes(PATH_UNSAVED_SPEC)
+
+
+def check_path_unsaved(data):
+    """path/path-unsaved.loomora read as check_path_project says. Returns the number of nails."""
+    return check_path_project(data, PATH_UNSAVED_FIXTURES[0], PATH_UNSAVED_SPEC)
+
+
+def check_engine_refused(data):
+    """path/path-gpu-refused.loomora: a check_path_project of ENGINE_REFUSED_SPEC, with its spool of the string diameter, and a
+    standard canvas (one pixel per string diameter, canvas.cpp) above GPU_MAX_PIXELS, so that every usable adapter refuses
+    it. Returns the canvas size in pixels per side."""
+    label, spec = ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC
+    check_path_project(data, label, spec)
+    try:
+        spool = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("spools.json").decode("utf-8"))["spools"][0]
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+    if spool["diameter_mm"] != spec.string_mm:
+        raise Fail("%s: the spool is %r mm, expected %r" % (label, spool["diameter_mm"], spec.string_mm))
+    width_um, string_um = round(spec.support_mm * 1000), round(spec.string_mm * 1000)
+    side = -(-width_um // string_um)   # ceil(width / pixel), the standard canvas of canvas_size
+    if side * side <= GPU_MAX_PIXELS:
+        raise Fail("%s: the standard canvas is %d x %d px, not above the %d px of the largest GPU buffer"
+                   % (label, side, side, GPU_MAX_PIXELS))
+    return side
 
 
 # ---- scenario text -------------------------------------------------------------------------------
@@ -1556,8 +1601,9 @@ def engine_forced_gpu_refused():
     assumptions = [
         "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (memory budget or "
         "single buffer limit, data-model.md) and not the capability.",
-        "tests/ui/fixtures/path/path-gpu-refused.loomora is a project the GPU does not fit. No writer of this tool produces "
-        "it yet (open point): the pick step fails with a FAIL line until the file exists.",
+        "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): "
+        "a 2320 mm support with a 0.1 mm string gives a standard canvas of 23,200 px per side (538,240,000 px), above the "
+        "536,870,912 px that the largest GPU buffer holds (2048 MB at 4 bytes per pixel), so every usable adapter refuses it.",
         "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown "
         "in compute.engine-text, the live region under the control.",
     ]
@@ -1637,6 +1683,9 @@ def do_check():
           % (NAILS_FIXTURES[0], CIRCLE_FRAME, CIRCLE_LAYOUT, check_circle_outline(circle_outline_bytes())))
     print("ok %s holds the support %s, the layout %s of %d nails, the picture %s and one spool, and no compute.json"
           % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_PICTURE))
+    side = check_engine_refused(path_project_bytes(ENGINE_REFUSED_SPEC))
+    print("ok %s holds the support %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
+          % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.string_mm, side, side, GPU_MAX_PIXELS))
     print("ok the time rule of the engine control gives the expected text on %d edge values" % check_engine_time())
 
 
@@ -1712,6 +1761,14 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         with open(path, "wb") as f:
             f.write(data)
     print("wrote %d unsaved path project into %s" % (len(PATH_UNSAVED_FIXTURES), os.path.join(outdir, "path")))
+    for rel in ENGINE_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = path_project_bytes(ENGINE_REFUSED_SPEC)
+        check_engine_refused(data)
+        with open(path, "wb") as f:
+            f.write(data)
+    print("wrote %d GPU refusal project into %s" % (len(ENGINE_FIXTURES), os.path.join(outdir, "path")))
     import gen_large_project as glp
     for rel, kind in PERF_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
