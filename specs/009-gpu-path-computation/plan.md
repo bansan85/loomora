@@ -81,7 +81,8 @@ core/
 │       └── gpu/
 │           ├── gpu_runtime.hpp / .cpp    # DLL loading, adapter, capability report, loader and clock seams
 │           ├── d3d12_device.hpp / .cpp   # D3D12Device: queue, pipelines, buffers, barriers, fence, readback, release
-│           ├── gpu_search.hpp / .cpp     # GpuSearch on D3D12Device: upload, batches, readback, release
+│           ├── gpu_state.hpp             # state record layout and stop reasons, no Direct3D dependency
+│           ├── gpu_search.hpp / .cpp     # GpuSearch on D3D12Device (pimpl, no Direct3D in the header): upload, batches, readback, release
 │           └── shaders/
 │               ├── int64.hlsli           # u64 and i64 on uint2, 128-bit product, 64 by 32 division
 │               ├── covers.hlsli          # the coverage test and the band

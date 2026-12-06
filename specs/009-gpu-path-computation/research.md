@@ -15,7 +15,9 @@ Owner decisions of 2026-12-06 that shape this document: the GPU engine is Direct
   - No build-time shader compiler is needed (no `fxc.exe` or `dxc.exe`), so no generated binary is committed or required on the build host.
 - **Shader model 6**: not used. `int64` and wave operations are optional hardware and need the DXC compiler, so they would add run-time fallbacks. They stay a later optimisation.
 - **Alternatives rejected**: Direct3D 11 (owner decision, no machine of the target needs it), Vulkan compute (needs a loader and a driver that are not guaranteed on Windows ARM64), OpenCL (not installed by default on Windows), wgpu and Dawn (wgpu is a Rust crate, the requirements name is historic, Dawn is C++17 and very large), CUDA (one vendor).
-- **Later platforms**: Metal, Vulkan and WebGPU are separate features. The seam for them is `LineSearch` (D4). A device interface is added when a second back end exists.
+- **Later platforms**: Metal, Vulkan, WebGPU and CUDA are separate features. The seam for them is `LineSearch` (D4). A device interface is added when a second back end exists, drawn from what both really need (the Direct3D 12 barriers and descriptors have no equivalent in the others).
+- **CUDA, planned after this feature**: it would be a `CudaSearch : LineSearch`, a sibling of `GpuSearch`, with its own host code and its own kernels in CUDA C++ (native 64-bit integers and atomics, so no `int64.hlsli` equivalent). It shares only the pure parts: the batch policy, the layout of the state record, the stop reasons and the CPU preparation. The CUDA driver API is loaded at run time (`nvcuda.dll`) and the kernels are compiled at run time (NVRTC), as for Direct3D 12, so no toolkit is needed on the machine that builds the application. Owner information: CUDA runs on Windows on Arm since CUDA Toolkit 13.4, so a CUDA engine is not limited to x64 (not verified here).
+- **What this feature does to stay open to it**: Direct3D types appear only in `.cpp` files (`GpuSearch` hides `D3D12Device` behind a pimpl), and the batch policy, the state record layout and the stop reasons are in files with no Direct3D dependency.
 
 ## D2 - What moves to the GPU
 
