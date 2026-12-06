@@ -1,14 +1,13 @@
 // Path computation, job integration of the GPU engine (spec 009, T016, quickstart.md section 6): the fallback matrix
 // through Job::create, with a fake loader of the GPU runtime and a fake clock. Expected values come from
 // quickstart.md section 6, data-model.md (Resolution of the engine used, Computation run) and research D8 to D10.
-// The loader seam has no context argument, so the fakes keep their state in static records that each test resets.
-// The fake COM objects answer the adapter and device calls with the vtable slots of the Windows SDK interfaces
-// (dxgi.h, dxgi1_6.h). Every other slot returns E_NOTIMPL. Built for 64-bit Windows only, the GPU engine target.
+// The fake loader keeps its state in the static record g_machine, which each Rig resets. Its objects are non-null
+// tokens, since the runtime only hands them back to the fake entry points. Built for 64-bit Windows only, the GPU
+// engine target.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <cwchar>
 #include <memory>
 #include <string>
@@ -28,13 +27,9 @@ namespace fx = path_reference;
 namespace path = loomora::path;
 namespace gpu = loomora::path::gpu;
 
-static_assert(sizeof(void *) == 8, "the COM fakes mirror 64-bit DXGI structures");
-
-// HRESULT values of the fakes.
+// HRESULT of the failing fake calls: E_FAIL.
 const std::int32_t kOk = 0;
-const std::int32_t kFail = static_cast<std::int32_t>(0x80004005u);           // E_FAIL
-const std::int32_t kNotImplemented = static_cast<std::int32_t>(0x80004001u); // E_NOTIMPL
-const std::int32_t kNotFound = static_cast<std::int32_t>(0x887A0002u);       // DXGI_ERROR_NOT_FOUND
+const std::int32_t kFail = static_cast<std::int32_t>(0x80004005u);
 
 // D3D_FEATURE_LEVEL values.
 const std::uint32_t kLevel10 = 0xa000;
@@ -49,14 +44,14 @@ const char kProjectPath[] = "path-gpu-job.loomora";
 const char kThinSpoolJson[] =
     "{\"name\":\"Black 0.1 mm\",\"color\":\"#101010\",\"opacity\":0.6,\"diameter_mm\":0.1}";
 
-// The machine that the fake loader describes. Every test starts from the default one, a usable GPU.
+// The machine that the fake loader describes. Every test starts from the default one: a usable hardware GPU.
 struct FakeMachine {
     bool d3d12_present = true;
     bool dxgi_present = true;
     bool compiler_present = true;
-    bool adapter_present = true;
+    bool hardware_adapter = true; // "Fake adapter"
+    bool warp_adapter = false;    // "Fake WARP adapter", the software adapter
     bool kernels_compile = true;
-    bool budget_known = true;
     std::uint32_t max_feature_level = kLevel11_1;
     std::uint64_t dedicated_bytes = 4096 * kMiB; // largest buffer 1024 MB
     std::uint64_t budget_bytes = 3 * kGiB;
@@ -66,109 +61,16 @@ struct FakeMachine {
 };
 
 FakeMachine g_machine;
-int g_module = 0; // the handle of every loaded library
 
-// A fake COM object: its first member points to its vtable, as in the C++ binding of COM.
-struct FakeObject {
-    const void *const *vtable;
-};
+// The objects of the fake system: non-null tokens that the runtime passes back to the fake entry points.
+int g_module = 0;
+int g_factory = 0;
+int g_hardware_adapter = 0;
+int g_warp_adapter = 0;
+int g_device = 0;
 
-// The fake objects, built on first use with their vtables (defined below the functions of the slots).
-FakeObject &factory_object();
-FakeObject &adapter_object();
-FakeObject &device_object();
-
-// Vtable slots of the SDK interfaces: IUnknown 0 to 2, IDXGIAdapter1 GetDesc1 10, IDXGIFactory1
-// EnumAdapters1 12, IDXGIFactory6 EnumAdapterByGpuPreference 29. The factory interfaces extend one
-// another, so one table holds all of them.
-const std::size_t kSlots = 30;
-const std::size_t kSlotGetDesc1 = 10;
-const std::size_t kSlotEnumAdapters1 = 12;
-const std::size_t kSlotEnumAdapterByGpuPreference = 29;
-
-struct Vtable {
-    const void *slot[kSlots];
-};
-
-// DXGI_ADAPTER_DESC1 (dxgi.h) on a 64-bit target.
-struct AdapterDesc1 {
-    wchar_t description[128];
-    std::uint32_t vendor_id;
-    std::uint32_t device_id;
-    std::uint32_t sub_sys_id;
-    std::uint32_t revision;
-    std::uint64_t dedicated_video_memory;
-    std::uint64_t dedicated_system_memory;
-    std::uint64_t shared_system_memory;
-    std::uint32_t adapter_luid_low;
-    std::int32_t adapter_luid_high;
-    std::uint32_t flags;
-};
-
-std::int32_t not_implemented() { return kNotImplemented; }
-
-std::int32_t query_interface(void *self, const void *, void **out) {
-    *out = self;
-    return kOk;
-}
-
-std::uint32_t add_ref(void *) { return 1; }
-
-std::uint32_t release(void *) { return 1; }
-
-std::int32_t enum_adapters1(void *, std::uint32_t index, void **adapter) {
-    if (index != 0 || !g_machine.adapter_present)
-        return kNotFound;
-    *adapter = &adapter_object();
-    return kOk;
-}
-
-std::int32_t enum_adapter_by_gpu_preference(void *, std::uint32_t index, std::uint32_t, const void *,
-                                            void **adapter) {
-    return enum_adapters1(nullptr, index, adapter);
-}
-
-std::int32_t adapter_get_desc1(void *, AdapterDesc1 *desc) {
-    std::memset(desc, 0, sizeof *desc);
-    const wchar_t name[] = L"Fake adapter";
-    std::memcpy(desc->description, name, sizeof name);
-    desc->dedicated_video_memory = g_machine.dedicated_bytes;
-    return kOk;
-}
-
-std::int32_t create_device(void *, std::uint32_t minimum_level, const void *, void **device) {
-    ++g_machine.device_calls;
-    if (minimum_level > g_machine.max_feature_level)
-        return kFail;
-    *device = &device_object();
-    return kOk;
-}
-
-std::int32_t create_factory(const void *, void **factory) {
-    ++g_machine.factory_calls;
-    *factory = &factory_object();
-    return kOk;
-}
-
-bool compile(const gpu::ShaderSource &, std::vector<unsigned char> *bytecode, std::string *messages) {
-    if (!g_machine.kernels_compile) {
-        *messages = "error X3000: syntax error";
-        return false;
-    }
-    const unsigned char code[] = {'D', 'X', 'B', 'C'};
-    bytecode->assign(code, code + sizeof code);
-    messages->clear();
-    return true;
-}
-
-bool query_budget(void *, std::uint64_t *budget_bytes) {
-    if (!g_machine.budget_known)
-        return false;
-    *budget_bytes = g_machine.budget_bytes;
-    return true;
-}
-
-void *load_library(const wchar_t *name, void *, std::uint32_t) {
+// The fake entry points of the loader table (gpu_runtime.hpp). Each one takes its context first, which is unused.
+void *load_library(void *, const wchar_t *name, std::uint32_t) {
     ++g_machine.load_calls;
     bool present = false;
     if (std::wcscmp(name, L"d3d12.dll") == 0)
@@ -180,59 +82,66 @@ void *load_library(const wchar_t *name, void *, std::uint32_t) {
     return present ? static_cast<void *>(&g_module) : nullptr;
 }
 
-Vtable stubbed_vtable() {
-    Vtable v;
-    for (std::size_t i = 0; i < kSlots; ++i)
-        v.slot[i] = reinterpret_cast<const void *>(&not_implemented);
-    v.slot[0] = reinterpret_cast<const void *>(&query_interface);
-    v.slot[1] = reinterpret_cast<const void *>(&add_ref);
-    v.slot[2] = reinterpret_cast<const void *>(&release);
-    return v;
+std::int32_t create_factory(void *, void **factory) {
+    ++g_machine.factory_calls;
+    *factory = &g_factory;
+    return kOk;
 }
 
-Vtable factory_vtable() {
-    Vtable v = stubbed_vtable();
-    v.slot[kSlotEnumAdapters1] = reinterpret_cast<const void *>(&enum_adapters1);
-    v.slot[kSlotEnumAdapterByGpuPreference] =
-        reinterpret_cast<const void *>(&enum_adapter_by_gpu_preference);
-    return v;
+gpu::AdapterInfo adapter_info(void *adapter, const char *name, bool software) {
+    gpu::AdapterInfo info;
+    info.adapter = adapter;
+    info.name = name;
+    info.software = software;
+    info.dedicated_bytes = g_machine.dedicated_bytes;
+    return info;
 }
 
-Vtable adapter_vtable() {
-    Vtable v = stubbed_vtable();
-    v.slot[kSlotGetDesc1] = reinterpret_cast<const void *>(&adapter_get_desc1);
-    return v;
+// The adapter at index in the order of research D9: the hardware adapter first, then WARP.
+bool enumerate_adapter(void *, void *, std::uint32_t index, gpu::AdapterInfo *info) {
+    std::vector<gpu::AdapterInfo> listed;
+    if (g_machine.hardware_adapter)
+        listed.push_back(adapter_info(&g_hardware_adapter, "Fake adapter", false));
+    if (g_machine.warp_adapter)
+        listed.push_back(adapter_info(&g_warp_adapter, "Fake WARP adapter", true));
+    if (index >= listed.size())
+        return false;
+    *info = listed[index];
+    return true;
 }
 
-const Vtable &factory_slots() {
-    static const Vtable slots = factory_vtable();
-    return slots;
+std::int32_t create_device(void *, void *, std::uint32_t minimum_level, void **device) {
+    ++g_machine.device_calls;
+    if (minimum_level > g_machine.max_feature_level)
+        return kFail;
+    *device = &g_device;
+    return kOk;
 }
 
-const Vtable &adapter_slots() {
-    static const Vtable slots = adapter_vtable();
-    return slots;
+std::uint32_t read_max_feature_level(void *, void *) { return g_machine.max_feature_level; }
+
+std::int32_t serialize_root_signature(void *, const void *, std::vector<unsigned char> *serialized, std::string *) {
+    *serialized = std::vector<unsigned char>{'R', 'S', '0', '1'};
+    return kOk;
 }
 
-const Vtable &device_slots() {
-    static const Vtable slots = stubbed_vtable();
-    return slots;
+bool compile(void *, const gpu::ShaderSource &, std::vector<unsigned char> *bytecode, std::string *messages) {
+    if (!g_machine.kernels_compile) {
+        *messages = "error X3000: syntax error";
+        return false;
+    }
+    const unsigned char code[] = {'D', 'X', 'B', 'C'};
+    bytecode->assign(code, code + sizeof code);
+    messages->clear();
+    return true;
 }
 
-FakeObject &factory_object() {
-    static FakeObject object = {factory_slots().slot};
-    return object;
+gpu::BudgetStatus query_budget(void *, void *, std::uint64_t *budget_bytes) {
+    *budget_bytes = g_machine.budget_bytes;
+    return gpu::BudgetStatus::kRead;
 }
 
-FakeObject &adapter_object() {
-    static FakeObject object = {adapter_slots().slot};
-    return object;
-}
-
-FakeObject &device_object() {
-    static FakeObject object = {device_slots().slot};
-    return object;
-}
+void release(void *, void *) {}
 
 // A fake clock: each read returns the time and moves it on by step_ms.
 struct FakeClock {
@@ -249,13 +158,19 @@ std::uint64_t fake_now(void *context) {
     return now;
 }
 
+// The complete loader table of the fake system (gpu_runtime.hpp, GpuLoaderTable).
 gpu::GpuLoaderTable fake_loader() {
     gpu::GpuLoaderTable table;
+    table.context = nullptr;
     table.load_library_ex_w = &load_library;
-    table.d3d12_create_device = &create_device;
     table.create_dxgi_factory = &create_factory;
-    table.d3d_compile = &compile;
+    table.enumerate_adapter = &enumerate_adapter;
+    table.d3d12_create_device = &create_device;
+    table.d3d12_serialize_root_signature = &serialize_root_signature;
+    table.max_feature_level = &read_max_feature_level;
     table.query_video_memory_budget = &query_budget;
+    table.d3d_compile = &compile;
+    table.release = &release;
     return table;
 }
 
