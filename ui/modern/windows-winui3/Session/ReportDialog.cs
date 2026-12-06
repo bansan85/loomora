@@ -48,8 +48,9 @@ internal static class ReportDialog
         open = true;
         try
         {
-            // Another dialog can still be closing (the progress of the Open that made the report): a refusal before the popup
-            // opened is tried again a few times, then the report stays reachable from the title bar.
+            // Another dialog can still be closing (the progress of the Open that made the report, or the previous popup): a
+            // popup that was refused, or that returned without ever opening, is tried again a few times, then the report stays
+            // reachable from the title bar.
             for (int attempt = 0; attempt < ShowAttempts; attempt++)
             {
                 ContentDialog dialog = new ContentDialog { XamlRoot = root };
@@ -66,14 +67,14 @@ internal static class ReportDialog
                 try
                 {
                     await dialog.ShowAsync();
-                    return;
                 }
                 catch (Exception failure) when (failure is COMException || failure is InvalidOperationException)
                 {
-                    if (opened)
-                        return;
-                    await Task.Delay(RetryAfter);
+                    // refused: tried again below unless the popup had opened
                 }
+                if (opened)
+                    return;
+                await Task.Delay(RetryAfter);
             }
         }
         finally
