@@ -137,8 +137,8 @@ std::string result_text(const loomora_path_job *job, const char *name, const cha
 
 } // namespace
 
-TEST_CASE("the path API version is 1", "[path]") {
-    CHECK(loomora_path_api_version() == 1u);
+TEST_CASE("the path API version is 2", "[path]") {
+    CHECK(loomora_path_api_version() == 2u);
 }
 
 TEST_CASE("the progress struct is 48 bytes", "[path]") {
