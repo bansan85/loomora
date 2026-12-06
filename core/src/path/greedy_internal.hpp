@@ -37,6 +37,13 @@ struct StringState {
     double arrival_angle;
 };
 
+// The error sum of a canvas at one moment: sum is the sum over the mask of |T_target - T_reached| in Q32, and count
+// is the number of masked pixels.
+struct ErrorSum {
+    std::uint64_t sum;
+    std::uint64_t count;
+};
+
 // True when the centre (cx, cy) lies within e / 2 of the segment (ax, ay)-(bx, by) (research D4). All four points
 // and the centre are doubled micrometres, so the centre of a pixel is a whole number. e is the string diameter in
 // micrometres. Exact in integers. Pure.
@@ -54,6 +61,11 @@ bool candidate_geometry(const GreedyInput &input, std::size_t i, Rotation ri, st
 // current nail from the arrival point to the departure point, then the tangent. Pure.
 std::int64_t step_length_um(const GreedyInput &input, const StringState &state, const Candidate &c);
 
+// Gain of the candidate on the residual of the canvas: the decrease of the sum of squared residuals when one layer is
+// taken from each masked pixel the segment covers (research D1, D4), in units of (1/256 layer)^2. The canvas holds
+// width * height entries in residual and mask, and string_diameter is in micrometres. Pure.
+std::int64_t segment_gain(const GreedyCanvas &canvas, std::int64_t string_diameter, const Candidate &c);
+
 // 100 times sum / count in Q32 percent, rounded to the nearest unit. Precondition: count >= 1 and count <= 2^31.
 // Pure.
 std::uint64_t percent_q32(std::uint64_t sum, std::uint64_t count);
@@ -65,6 +77,12 @@ std::uint64_t transmittance_q32(std::uint64_t coefficient, std::int64_t units);
 // |T_target - T_reached| in Q32 for a pixel whose target layer count is target (Q8, not clamped) and whose residual
 // is residual. Both counts are clamped to [0, max_layers] first (max_layers_q8). Pure.
 std::uint64_t gap_q32(std::uint64_t coefficient, std::int64_t max_layers, std::int64_t target, std::int64_t residual);
+
+// The error sum of the canvas with no layer placed: its residual is the target, so each masked pixel contributes
+// gap_q32 of its target with itself (no layer placed, the placed count is 0). Returns the sum and the number of masked
+// pixels. The transparency is clamped by layer_transparency, as in the search. Precondition: canvas.residual and
+// canvas.mask have width * height entries. Pure.
+ErrorSum initial_error_sum(const GreedyCanvas &canvas, double transparency);
 
 } // namespace detail
 } // namespace path

@@ -125,6 +125,58 @@ struct LowerPriority {
     }
 };
 
+// Calls visit(idx) for each masked pixel of the canvas whose centre lies within e / 2 of the segment of c, in row
+// order (research D4). The band of each row is a superset of the covered columns, so covers_pixel stays the exact
+// test. The canvas holds width * height entries in mask.
+template <typename Visit>
+void for_each_covered(const GreedyCanvas &canvas, std::int64_t e, const Candidate &c, Visit visit) {
+    const std::int64_t width = canvas.width, height = canvas.height, pixel = canvas.pixel_um;
+    const std::int64_t origin_x = canvas.origin_x, origin_y = canvas.origin_y;
+    const std::int64_t lo_x = std::min(c.leave.x, c.arrive.x) - e;
+    const std::int64_t hi_x = std::max(c.leave.x, c.arrive.x) + e;
+    const std::int64_t lo_y = std::min(c.leave.y, c.arrive.y) - e;
+    const std::int64_t hi_y = std::max(c.leave.y, c.arrive.y) + e;
+    const std::int64_t x0 = std::max<std::int64_t>(0, floor_div(lo_x - origin_x, pixel) - 1);
+    const std::int64_t x1 = std::min<std::int64_t>(width - 1, floor_div(hi_x - origin_x, pixel) + 1);
+    const std::int64_t y0 = std::max<std::int64_t>(0, floor_div(lo_y - origin_y, pixel) - 1);
+    const std::int64_t y1 = std::min<std::int64_t>(height - 1, floor_div(hi_y - origin_y, pixel) + 1);
+    // The centres that covers_pixel accepts lie within e of the segment, so within e of its line: in each row, only the
+    // columns of that band are tested (a superset, widened by two pixels against rounding).
+    const std::int64_t dx = c.arrive.x - c.leave.x, dy = c.arrive.y - c.leave.y;
+    const std::int64_t len2 = dx * dx + dy * dy;
+    const double reach = static_cast<double>(e) * std::sqrt(static_cast<double>(len2));
+    const double base = static_cast<double>(2 * (c.leave.x - origin_x)) / static_cast<double>(pixel);
+    for (std::int64_t iy = y0; iy <= y1; ++iy) {
+        const std::int64_t cy = 2 * origin_y + (2 * iy + 1) * pixel;
+        std::int64_t xa = x0, xb = x1;
+        if (len2 > 0) {
+            const std::int64_t py = cy - 2 * c.leave.y;
+            if (dy == 0) {
+                if (py > e || py < -e)
+                    continue;
+            } else {
+                const double u = static_cast<double>(py * dx), s = static_cast<double>(pixel);
+                const double q1 = (u - reach) / static_cast<double>(dy), q2 = (u + reach) / static_cast<double>(dy);
+                const double lo = std::floor((base + std::min(q1, q2) / s - 1.0) / 2.0) - 2.0;
+                const double hi = std::ceil((base + std::max(q1, q2) / s - 1.0) / 2.0) + 2.0;
+                xa = static_cast<std::int64_t>(std::max(static_cast<double>(x0), lo));
+                xb = static_cast<std::int64_t>(std::min(static_cast<double>(x1), hi));
+                if (xa > xb)
+                    continue;
+            }
+        }
+        for (std::int64_t ix = xa; ix <= xb; ++ix) {
+            const std::size_t idx = static_cast<std::size_t>(iy * width + ix);
+            if (!canvas.mask[idx])
+                continue;
+            const std::int64_t cx = 2 * origin_x + (2 * ix + 1) * pixel;
+            if (!detail::covers_pixel(cx, cy, 2 * c.leave.x, 2 * c.leave.y, 2 * c.arrive.x, 2 * c.arrive.y, e))
+                continue;
+            visit(idx);
+        }
+    }
+}
+
 class Search {
 public:
     explicit Search(GreedyInput input);
@@ -137,31 +189,25 @@ public:
 
 private:
     void build(std::size_t state);
-    void visit(const Candidate &c, bool apply, std::int64_t &count, std::int64_t &sum);
-    std::int64_t gain_of(const Candidate &c);
+    void subtract_layer(const Candidate &c);
     StringState string_state() const;
     bool select(std::size_t state, Candidate &best, bool &positive);
     std::uint64_t error_q32() const;
 
-    // The input: the canvas residual and mask are moved to residual_ and mask_ (in_ keeps the rest).
+    // The input: the canvas is moved into canvas_ (in_ keeps the rest).
     GreedyInput in_;
     std::size_t nails_;
-    std::int64_t width_;
-    std::int64_t height_;
-    std::int64_t pixel_;
-    std::int64_t origin_x_;
-    std::int64_t origin_y_;
     std::int64_t e_;
     std::uint64_t coefficient_;         // c = -ln(1 - a) in Q32 (layer_coefficient_q32): T = exp(-c k / 256)
     std::int64_t max_layers_;           // the saturation of a layer count, Q8 (max_layers_q8)
-    std::vector<std::int64_t> residual_;
-    std::vector<std::uint8_t> mask_;
+    GreedyCanvas canvas_;               // the residual and the mask, the residual updated by each line
     std::vector<std::int64_t> target_;  // the target layers of each pixel, Q8: the residual at the start
     std::vector<std::vector<Candidate> > heaps_;
     std::vector<char> built_;
     std::uint64_t masked_;              // number of masked pixels: the error is their mean
-    std::uint64_t diff_sum_;            // sum over the mask of |T_target - T_reached| in Q32, updated by visit. At most
-                                        // masked_ 2^32, below 2^63 for masked_ <= 2^31 (a canvas of 2^31 pixels)
+    std::uint64_t diff_sum_;            // sum over the mask of |T_target - T_reached| in Q32, updated by
+                                        // subtract_layer. At most masked_ 2^32, below 2^63 for masked_ <= 2^31 (a canvas
+                                        // of 2^31 pixels)
     std::uint64_t threshold_;           // error_threshold_percent in Q32 percent, converted once
 
     // The state of the string: the current nail and rotation, the arrival normal angle of the last segment, the
@@ -183,17 +229,11 @@ private:
 Search::Search(GreedyInput input)
     : in_(std::move(input)),
       nails_(in_.nails.size()),
-      width_(in_.canvas.width),
-      height_(in_.canvas.height),
-      pixel_(in_.canvas.pixel_um),
-      origin_x_(in_.canvas.origin_x),
-      origin_y_(in_.canvas.origin_y),
       e_(in_.string_diameter),
       coefficient_(layer_coefficient_q32(layer_transparency_q32(in_.transparency))),
       max_layers_(max_layers_q8(in_.transparency)),
-      residual_(std::move(in_.canvas.residual)),
-      mask_(std::move(in_.canvas.mask)),
-      target_(residual_),
+      canvas_(std::move(in_.canvas)),
+      target_(canvas_.residual),
       heaps_(2 * in_.nails.size()),
       built_(2 * in_.nails.size(), static_cast<char>(0)),
       masked_(0),
@@ -208,13 +248,9 @@ Search::Search(GreedyInput input)
       lines_(0),
       cancelled_(false),
       stop_(kStopNone) {
-    // The transmittance error starts with no layer placed: each masked pixel contributes |T_target - 1|.
-    for (std::size_t p = 0; p < residual_.size(); ++p) {
-        if (!mask_[p])
-            continue;
-        ++masked_;
-        diff_sum_ += detail::gap_q32(coefficient_, max_layers_, target_[p], target_[p]);
-    }
+    const detail::ErrorSum initial = detail::initial_error_sum(canvas_, in_.transparency);
+    masked_ = initial.count;
+    diff_sum_ = initial.sum;
     GreedyStep start;
     start.kind = kStepStart;
     start.nail = cur_;
@@ -241,7 +277,7 @@ void Search::build(std::size_t state) {
             Candidate c = Candidate();
             if (!detail::candidate_geometry(in_, i, ri, j, rj, c))
                 continue;
-            c.gain = gain_of(c);
+            c.gain = detail::segment_gain(canvas_, e_, c);
             if (c.gain > 0)
                 heap.push_back(c);
         }
@@ -249,76 +285,16 @@ void Search::build(std::size_t state) {
     std::make_heap(heap.begin(), heap.end(), LowerPriority());
 }
 
-// Visits the masked pixels whose centre lies within e / 2 of the segment of c (research D4). With apply false the
-// count and the sum of their residuals are returned; with apply true one layer (kLayer) is subtracted from each, and
-// the transmittance error is updated with them.
-void Search::visit(const Candidate &c, bool apply, std::int64_t &count, std::int64_t &sum) {
-    const std::int64_t lo_x = std::min(c.leave.x, c.arrive.x) - e_;
-    const std::int64_t hi_x = std::max(c.leave.x, c.arrive.x) + e_;
-    const std::int64_t lo_y = std::min(c.leave.y, c.arrive.y) - e_;
-    const std::int64_t hi_y = std::max(c.leave.y, c.arrive.y) + e_;
-    const std::int64_t x0 = std::max<std::int64_t>(0, floor_div(lo_x - origin_x_, pixel_) - 1);
-    const std::int64_t x1 = std::min<std::int64_t>(width_ - 1, floor_div(hi_x - origin_x_, pixel_) + 1);
-    const std::int64_t y0 = std::max<std::int64_t>(0, floor_div(lo_y - origin_y_, pixel_) - 1);
-    const std::int64_t y1 = std::min<std::int64_t>(height_ - 1, floor_div(hi_y - origin_y_, pixel_) + 1);
-    count = 0;
-    sum = 0;
-    // The centres that covers accepts lie within e of the segment, so within e of its line: in each row, only the
-    // columns of that band are tested (a superset, widened by two pixels against rounding; covers stays the test).
-    const std::int64_t dx = c.arrive.x - c.leave.x, dy = c.arrive.y - c.leave.y;
-    const std::int64_t len2 = dx * dx + dy * dy;
-    const double reach = static_cast<double>(e_) * std::sqrt(static_cast<double>(len2));
-    const double base = static_cast<double>(2 * (c.leave.x - origin_x_)) / static_cast<double>(pixel_);
-    for (std::int64_t iy = y0; iy <= y1; ++iy) {
-        const std::int64_t cy = 2 * origin_y_ + (2 * iy + 1) * pixel_;
-        std::int64_t xa = x0, xb = x1;
-        if (len2 > 0) {
-            const std::int64_t py = cy - 2 * c.leave.y;
-            if (dy == 0) {
-                if (py > e_ || py < -e_)
-                    continue;
-            } else {
-                const double u = static_cast<double>(py * dx), s = static_cast<double>(pixel_);
-                const double q1 = (u - reach) / static_cast<double>(dy), q2 = (u + reach) / static_cast<double>(dy);
-                const double lo = std::floor((base + std::min(q1, q2) / s - 1.0) / 2.0) - 2.0;
-                const double hi = std::ceil((base + std::max(q1, q2) / s - 1.0) / 2.0) + 2.0;
-                xa = static_cast<std::int64_t>(std::max(static_cast<double>(x0), lo));
-                xb = static_cast<std::int64_t>(std::min(static_cast<double>(x1), hi));
-                if (xa > xb)
-                    continue;
-            }
-        }
-        for (std::int64_t ix = xa; ix <= xb; ++ix) {
-            const std::size_t idx = static_cast<std::size_t>(iy * width_ + ix);
-            if (!mask_[idx])
-                continue;
-            const std::int64_t cx = 2 * origin_x_ + (2 * ix + 1) * pixel_;
-            if (!detail::covers_pixel(cx, cy, 2 * c.leave.x, 2 * c.leave.y, 2 * c.arrive.x, 2 * c.arrive.y, e_))
-                continue;
-            if (apply) {
-                const std::int64_t before = residual_[idx];
-                residual_[idx] = before - kLayer;
-                // The new term is added before the old one is removed, so the sum stays exact and never wraps.
-                diff_sum_ += detail::gap_q32(coefficient_, max_layers_, target_[idx], residual_[idx]);
-                diff_sum_ -= detail::gap_q32(coefficient_, max_layers_, target_[idx], before);
-            } else {
-                ++count;
-                sum += residual_[idx];
-            }
-        }
-    }
-}
-
-// Gain of the candidate on the current residual: the decrease of the sum of squared residuals when one layer is taken
-// from each covered masked pixel, sum of kLayer (2 r - kLayer) (research D1, D4), in units of (1/256 layer)^2. It is
-// linear in the residual, so the sums stay in int64: |gain| <= 2 kLayer n max_layers_ (about 7e14 for n = 1e6 pixels
-// at a = 0.001). The sum of the squared residuals, n max_layers_^2 (about 2.0e18 at a = 0.001 on 1e6 pixels), is
-// below 2^63 (test_greedy_layers.cpp states both bounds). Only lines with a
-// positive gain are drawn, so the sum of squared residuals never grows: every residual stays within sqrt(E0) of 0.
-std::int64_t Search::gain_of(const Candidate &c) {
-    std::int64_t count = 0, sum = 0;
-    visit(c, false, count, sum);
-    return kLayer * (2 * sum - count * kLayer);
+// Subtracts one layer (kLayer) from each masked pixel the segment of c covers, and updates the transmittance error
+// with each change (research D1, D4).
+void Search::subtract_layer(const Candidate &c) {
+    for_each_covered(canvas_, e_, c, [this](std::size_t idx) {
+        const std::int64_t before = canvas_.residual[idx];
+        canvas_.residual[idx] = before - kLayer;
+        // The new term is added before the old one is removed, so the sum stays exact and never wraps.
+        diff_sum_ += detail::gap_q32(coefficient_, max_layers_, target_[idx], canvas_.residual[idx]);
+        diff_sum_ -= detail::gap_q32(coefficient_, max_layers_, target_[idx], before);
+    });
 }
 
 // The transmittance error in Q32 percent: 100 times the mean of the gaps over the mask, zero with no masked pixel.
@@ -343,7 +319,7 @@ bool Search::select(std::size_t state, Candidate &best, bool &positive) {
         std::pop_heap(heap.begin(), heap.end(), LowerPriority());
         Candidate top = heap.back();
         heap.pop_back();
-        top.gain = gain_of(top);
+        top.gain = detail::segment_gain(canvas_, e_, top);
         if (top.gain <= 0)
             continue;
         if (!heap.empty() && LowerPriority()(top, heap.front())) {
@@ -400,11 +376,10 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
             return stop_;
         }
 
-        // Draw the line: the length, the residual and the transmittance error (visit), the new state. The candidate
-        // stays in the heap of its state, with its gain before the update as an upper bound.
+        // Draw the line: the length, the residual and the transmittance error (subtract_layer), the new state. The
+        // candidate stays in the heap of its state, with its gain before the update as an upper bound.
         const std::int64_t step = detail::step_length_um(in_, string_state(), best);
-        std::int64_t count = 0, sum = 0;
-        visit(best, true, count, sum);
+        subtract_layer(best);
         length_ += step;
         ++lines_;
         heaps_[state].push_back(best);
@@ -493,6 +468,21 @@ std::int64_t step_length_um(const GreedyInput &input, const StringState &state, 
     return round_half_away(arc + c.length);
 }
 
+// Gain of the candidate on the current residual: the decrease of the sum of squared residuals when one layer is taken
+// from each covered masked pixel, sum of kLayer (2 r - kLayer) (research D1, D4), in units of (1/256 layer)^2. It is
+// linear in the residual, so the sums stay in int64: |gain| <= 2 kLayer n max_layers (about 7e14 for n = 1e6 pixels
+// at a = 0.001). The sum of the squared residuals, n max_layers^2 (about 2.0e18 at a = 0.001 on 1e6 pixels), is below
+// 2^63 (test_greedy_layers.cpp states both bounds). Only lines with a positive gain are drawn, so the sum of squared
+// residuals never grows: every residual stays within sqrt(E0) of 0.
+std::int64_t segment_gain(const GreedyCanvas &canvas, std::int64_t string_diameter, const Candidate &c) {
+    std::int64_t count = 0, sum = 0;
+    for_each_covered(canvas, string_diameter, c, [&](std::size_t idx) {
+        ++count;
+        sum += canvas.residual[idx];
+    });
+    return kLayer * (2 * sum - count * kLayer);
+}
+
 // 100 times sum / count in Q32 percent, rounded to the nearest unit, for count >= 1. The quotient is taken first, so
 // that 100 times it cannot overflow: sum <= count 2^32 with count <= 2^31 (Search::diff_sum_), and the remainder is
 // below count, so 100 times it is below 2^38.
@@ -518,6 +508,20 @@ std::uint64_t gap_q32(std::uint64_t coefficient, std::int64_t max_layers, std::i
     const std::uint64_t t_target = transmittance_q32(coefficient, clamped);
     const std::uint64_t t_placed = transmittance_q32(coefficient, placed);
     return t_target > t_placed ? t_target - t_placed : t_placed - t_target;
+}
+
+// The error sum with no layer placed: each masked pixel contributes |T_target - 1|, since its placed count is 0.
+ErrorSum initial_error_sum(const GreedyCanvas &canvas, double transparency) {
+    const std::uint64_t coefficient = layer_coefficient_q32(layer_transparency_q32(transparency));
+    const std::int64_t max_layers = max_layers_q8(transparency);
+    ErrorSum start = {0, 0};
+    for (std::size_t p = 0; p < canvas.residual.size(); ++p) {
+        if (!canvas.mask[p])
+            continue;
+        ++start.count;
+        start.sum += gap_q32(coefficient, max_layers, canvas.residual[p], canvas.residual[p]);
+    }
+    return start;
 }
 
 } // namespace detail
