@@ -113,6 +113,11 @@ internal static class Peers
         AutomationPeer peer = EnabledPeer(element);
         if (Pattern<IInvokeProvider>(peer, PatternInterface.Invoke) is { } provider)
         {
+            // A button that holds a menu (Button.Flyout) has no pointer to light dismiss its menu here, so an open one stays open:
+            // it is closed first, and the invoke opens it again with its current items, as a person's click outside then on
+            // the button does.
+            if (Pattern<IExpandCollapseProvider>(peer, PatternInterface.ExpandCollapse) is { ExpandCollapseState: ExpandCollapseState.Expanded } menu)
+                menu.Collapse();
             provider.Invoke();
             return;
         }
