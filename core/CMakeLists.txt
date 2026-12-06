@@ -235,6 +235,9 @@ if(LOOMORA_BUILD_SHARED)
   if(LOOMORA_GPU_ENGINE)
     target_compile_definitions(loomora_shared PRIVATE LOOMORA_HAS_GPU_ENGINE=1)
   endif()
+  if(LOOMORA_UI_TEST_DOUBLE)
+    target_compile_definitions(loomora_shared PRIVATE LOOMORA_UI_TEST_DOUBLE=1)
+  endif()
   target_compile_definitions(loomora_shared INTERFACE LOOMORA_USE_DLL)
   set_target_properties(loomora_shared PROPERTIES
     OUTPUT_NAME loomora CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
