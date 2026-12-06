@@ -140,8 +140,10 @@ private:
     // Takes ownership of device, an interface created by GpuRuntime::create_device (or by a test through
     // D3D12DeviceTestAccess). On success it stores the device in *out and counts the device in live_objects. On failure it
     // releases the device, counts nothing, and leaves *out unchanged. Creates the queue, the command allocator, the command
-    // list, the root signature and the fence.
-    static DeviceStatus open(void *device, LiveObjectCount live_objects, std::unique_ptr<D3D12Device> *out);
+    // list, the root signature and the fence. serialize and serialize_context are the root signature serializer of the
+    // loader table. A null serialize fails the root-signature step with kNoDirect3d12.
+    static DeviceStatus open(void *device, D3D12SerializeRootSignatureFn serialize, void *serialize_context,
+                             LiveObjectCount live_objects, std::unique_ptr<D3D12Device> *out);
 
     struct Impl;
     explicit D3D12Device(std::unique_ptr<Impl> impl);

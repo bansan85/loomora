@@ -556,7 +556,8 @@ std::vector<Result> run_cases(lgt::WarpTestDevice &gpu, lg::KernelId kernel, con
     const lg::BufferId in = gpu.create_words(input.size(), lg::BufferKind::kUpload);
     gpu.write_words(in, input);
     const lg::BufferId out = gpu.create_words(input.size(), lg::BufferKind::kStorage);
-    gpu.dispatch(kernel, lgt::groups_for(cases.size(), 64), {in, out});
+    gpu.dispatch(kernel, lgt::groups_for(cases.size(), 64), {{0, in, lg::ElementBytes::k16}},
+                 {{0, out, lg::ElementBytes::k16}});
     const std::vector<std::uint32_t> words = gpu.read_words(out, 0, input.size());
     gpu.release(in);
     gpu.release(out);
@@ -642,7 +643,7 @@ std::vector<Result> run_group_sums(lgt::WarpTestDevice &gpu, lg::KernelId kernel
     const lg::BufferId in = gpu.create_words(input.size(), lg::BufferKind::kUpload);
     gpu.write_words(in, input);
     const lg::BufferId out = gpu.create_words(words, lg::BufferKind::kStorage);
-    gpu.dispatch(kernel, groups, {in, out});
+    gpu.dispatch(kernel, groups, {{0, in, lg::ElementBytes::k16}}, {{0, out, lg::ElementBytes::k16}});
     const std::vector<std::uint32_t> got = gpu.read_words(out, 0, words);
     gpu.release(in);
     gpu.release(out);
@@ -789,7 +790,11 @@ std::vector<std::int64_t> run_gains(lgt::WarpTestDevice &gpu, lg::KernelId kerne
     const lg::BufferId args_buf = gpu.create_words(args.size(), lg::BufferKind::kUpload);
     gpu.write_words(args_buf, args);
     gpu.dispatch(kernel, static_cast<std::uint32_t>(count),
-                 {target_buf, geometry_buf, info_buf, residual_buf, gain_buf, state_buf, args_buf});
+                 {{0, target_buf, lg::ElementBytes::k4}, {4, geometry_buf, lg::ElementBytes::k16},
+                  {5, info_buf, lg::ElementBytes::k16}},
+                 {{0, residual_buf, lg::ElementBytes::k4}, {3, gain_buf, lg::ElementBytes::k16},
+                  {5, state_buf, lg::ElementBytes::k4}},
+                 args_buf);
     const std::vector<std::uint32_t> words = gpu.read_words(gain_buf, 0, 4 * count);
     gpu.release(target_buf);
     gpu.release(geometry_buf);
@@ -895,7 +900,10 @@ GeometryOutput run_geometry(lgt::WarpTestDevice &gpu, lg::KernelId kernel, const
     const lg::BufferId args_buf = gpu.create_words(args.size(), lg::BufferKind::kUpload);
     gpu.write_words(args_buf, args);
     gpu.dispatch(kernel, lgt::groups_for(candidates, 64),
-                 {nails_buf, admissible_buf, geometry_buf, info_buf, state_buf, args_buf});
+                 {{2, nails_buf, lg::ElementBytes::k16}, {3, admissible_buf, lg::ElementBytes::k4}},
+                 {{1, geometry_buf, lg::ElementBytes::k16}, {2, info_buf, lg::ElementBytes::k16},
+                  {5, state_buf, lg::ElementBytes::k4}},
+                 args_buf);
     GeometryOutput out;
     out.geometry = gpu.read_words(geometry_buf, 0, 4 * candidates);
     out.info = gpu.read_words(info_buf, 0, 4 * candidates);
@@ -1089,7 +1097,7 @@ TEST_CASE("gpu test device releases every GPU object on finish", "[path][gpu-ari
     const lg::BufferId in = gpu.create_words(input.size(), lg::BufferKind::kUpload);
     gpu.write_words(in, input);
     const lg::BufferId out = gpu.create_words(input.size(), lg::BufferKind::kStorage);
-    gpu.dispatch(kernel, 1, {in, out});
+    gpu.dispatch(kernel, 1, {{0, in, lg::ElementBytes::k16}}, {{0, out, lg::ElementBytes::k16}});
     REQUIRE(gpu.live_gpu_objects() > 0);
     REQUIRE(gpu.finish() == 0);
 }

@@ -35,10 +35,11 @@ namespace path {
 namespace gpu {
 
 // Test access to the private open function of D3D12Device. The device of a test comes from a WARP interface that the
-// test makes itself, so the test needs no GpuRuntime and no loader.
+// test makes itself. The root signature serializer is the one of the system loader, so the test needs no GpuRuntime.
 struct D3D12DeviceTestAccess {
     static DeviceStatus open(void *device, LiveObjectCount live_objects, std::unique_ptr<D3D12Device> *out) {
-        return D3D12Device::open(device, live_objects, out);
+        const GpuLoaderTable loader = system_loader_table();
+        return D3D12Device::open(device, loader.d3d12_serialize_root_signature, loader.context, live_objects, out);
     }
 };
 

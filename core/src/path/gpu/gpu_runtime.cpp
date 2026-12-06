@@ -121,6 +121,24 @@ std::string device_failure_text(std::int32_t hr) {
     return "Direct3D 12 device creation failed, HRESULT 0x" + digits + ".";
 }
 
+// Source of an embedded kernel text, with the options of every kernel of the engine (research D1, D11). name is the name
+// that the compiler gives in its messages.
+ShaderSource kernel_source(const char *name, const char *text, const char *entry_point) {
+    const ShaderSource source = {name, text, std::strlen(text), entry_point, kShaderTarget, kCompileFlags};
+    return source;
+}
+
+// Compiles source with the compiler of the loader seam. On success it writes the bytecode and returns true. On failure it
+// writes the compiler messages, or the reason when the compiler is missing, and returns false.
+bool compile_source(const GpuLoaderTable &loader, const ShaderSource &source, std::vector<unsigned char> *bytecode,
+                    std::string *messages) {
+    if (loader.d3d_compile == nullptr) {
+        *messages = unusable_reason(UnusableCause::kNoShaderCompiler);
+        return false;
+    }
+    return loader.d3d_compile(loader.context, source, bytecode, messages);
+}
+
 // Owns one COM object of the loader seam and releases it with the seam's release function when it is reset or
 // destroyed. It holds no object when it is given null.
 class ComObject {
@@ -178,7 +196,8 @@ struct GpuRuntime::Impl {
     bool probe_device(std::uint32_t *level, UnusableCause *cause);
     bool load_compiler(UnusableCause *cause);
     bool compile_kernels(UnusableCause *cause);
-    bool read_budget(const AdapterInfo &info, std::uint64_t *budget_bytes, UnusableCause *cause);
+    // Returns the memory budget of the adapter in bytes (research D10). It never fails.
+    std::uint64_t read_budget(const AdapterInfo &info);
 
     // Returns the first adapter of kind in the order of research D9, with its description in info, or null when there is
     // none. The caller owns the returned object. The other adapters are released.
@@ -220,12 +239,12 @@ CapabilityReport GpuRuntime::Impl::run_check(AdapterKind kind) {
     UnusableCause cause = UnusableCause::kNoDriver;
     AdapterInfo info;
     std::uint32_t level = 0;
-    std::uint64_t budget_bytes = 0;
     // The kernels come before the adapter steps: they need no adapter, and the software engine needs them on a host
     // without a hardware GPU.
     const bool passed = open_factory(&cause) && load_compiler(&cause) && compile_kernels(&cause) &&
-                        open_adapter(kind, &info, &cause) && probe_device(&level, &cause) &&
-                        read_budget(info, &budget_bytes, &cause);
+                        open_adapter(kind, &info, &cause) && probe_device(&level, &cause);
+    // The budget query needs the adapter, so it runs before the adapter is released.
+    const std::uint64_t budget_bytes = passed ? read_budget(info) : 0;
     adapter.reset();
     if (!passed) {
         return unusable_report(cause);
@@ -298,11 +317,10 @@ bool GpuRuntime::Impl::compile_kernels(UnusableCause *cause) {
             *cause = UnusableCause::kKernelCompileFailed;
             return false;
         }
-        const ShaderSource source = {kernel.name, text, std::strlen(text), kEntryPoint, kShaderTarget, kCompileFlags};
         KernelCode code;
         code.name = kernel.name;
         std::string messages;
-        if (!loader.d3d_compile(loader.context, source, &code.bytecode, &messages)) {
+        if (!compile_source(loader, kernel_source(kernel.name, text, kEntryPoint), &code.bytecode, &messages)) {
             compile_error = std::string(kernel.name) + ": " + messages;
             *cause = UnusableCause::kKernelCompileFailed;
             return false;
@@ -313,18 +331,16 @@ bool GpuRuntime::Impl::compile_kernels(UnusableCause *cause) {
     return true;
 }
 
-bool GpuRuntime::Impl::read_budget(const AdapterInfo &info, std::uint64_t *budget_bytes, UnusableCause *cause) {
+std::uint64_t GpuRuntime::Impl::read_budget(const AdapterInfo &info) {
+    std::uint64_t budget_bytes = 0;
     const BudgetStatus status = loader.query_video_memory_budget == nullptr
                                     ? BudgetStatus::kNotOffered
-                                    : loader.query_video_memory_budget(loader.context, adapter.get(), budget_bytes);
-    if (status == BudgetStatus::kFailed) {
-        *cause = UnusableCause::kNoDriver;
-        return false;
+                                    : loader.query_video_memory_budget(loader.context, adapter.get(), &budget_bytes);
+    // Half of the dedicated memory when the query is not offered or fails (research D10).
+    if (status == BudgetStatus::kRead) {
+        return budget_bytes;
     }
-    if (status == BudgetStatus::kNotOffered) {
-        *budget_bytes = info.dedicated_bytes / 2;
-    }
-    return true;
+    return info.dedicated_bytes / 2;
 }
 
 void *GpuRuntime::Impl::choose_adapter(AdapterKind kind, AdapterInfo *info) {
@@ -404,7 +420,9 @@ std::unique_ptr<D3D12Device> GpuRuntime::create_device(AdapterKind kind) {
     }
     // open takes ownership of the device object in every case. On failure it releases the object and counts nothing.
     std::unique_ptr<D3D12Device> opened;
-    const DeviceStatus status = D3D12Device::open(device, impl_->live, &opened);
+    const GpuLoaderTable &loader = impl_->loader;
+    const DeviceStatus status =
+        D3D12Device::open(device, loader.d3d12_serialize_root_signature, loader.context, impl_->live, &opened);
     if (!status.ok) {
         throw GpuError(status.message);
     }
@@ -419,6 +437,21 @@ std::vector<KernelCode> GpuRuntime::kernels() const {
 std::string GpuRuntime::compile_error() const {
     std::lock_guard<std::mutex> guard(impl_->mutex);
     return impl_->compile_error;
+}
+
+KernelCode GpuRuntime::compile_kernel(const char *file_name, const char *entry_point) const {
+    assert(file_name != nullptr && entry_point != nullptr);
+    const char *text = shader_text(file_name);
+    if (text == nullptr) {
+        throw GpuError("no embedded kernel file named " + std::string(file_name));
+    }
+    KernelCode code;
+    code.name = entry_point;
+    std::string messages;
+    if (!compile_source(impl_->loader, kernel_source(file_name, text, entry_point), &code.bytecode, &messages)) {
+        throw GpuError(std::string(file_name) + ", entry point " + entry_point + ": " + messages);
+    }
+    return code;
 }
 
 const ClockSeam &GpuRuntime::clock() const {
@@ -739,6 +772,10 @@ std::string GpuRuntime::compile_error() const {
     return std::string();
 }
 
+KernelCode GpuRuntime::compile_kernel(const char *, const char *) const {
+    throw GpuError(unusable_reason(UnusableCause::kNoEngineInBuild));
+}
+
 const ClockSeam &GpuRuntime::clock() const {
     return impl_->clock;
 }
@@ -747,8 +784,17 @@ std::size_t GpuRuntime::live_gpu_objects() const {
     return 0;
 }
 
+namespace {
+
+// The release entry of the disabled loader. This build creates no COM object, so nothing is ever released.
+void disabled_release(void *, void *) {}
+
+} // namespace
+
+// The loader table of a build without the GPU engine: every entry point is null except release, which does nothing.
 GpuLoaderTable system_loader_table() {
     GpuLoaderTable table = {};
+    table.release = &disabled_release;
     return table;
 }
 

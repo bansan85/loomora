@@ -1,13 +1,14 @@
 // GPU runtime (spec 009, research D1, D8, D9, D13). It loads Direct3D 12, DXGI and the shader compiler at run time,
 // reads the clock through a seam, caches the capability report, creates the devices and counts the live GPU objects.
 // Declaration only: the definitions are in gpu_runtime.cpp and the Windows part in its system section.
-// Offers: capability() and refresh_capability(), create_device(), kernels(), compile_error(), clock(),
+// Offers: capability() and refresh_capability(), create_device(), kernels(), compile_error(), compile_kernel(), clock(),
 // live_gpu_objects(), and the system loader table and clock.
 // Hides: the module handles, the adapter choice (research D9), the DXGI and COM objects, and the compiler blobs.
 // No Direct3D type appears here. Every Windows entry point is a plain function pointer over void pointers, so this
 // header compiles without the Windows SDK, and a test replaces the whole loader with fakes (research D12, layer 9).
 // Thread use: capability(), refresh_capability(), create_device(), kernels() and compile_error() may be called from any
-// thread, and the runtime serialises them. The loader table and the clock are fixed at construction.
+// thread, and the runtime serialises them. compile_kernel() reads only the loader table, so it needs no lock. The loader
+// table and the clock are fixed at construction.
 #ifndef LOOMORA_PATH_GPU_GPU_RUNTIME_HPP
 #define LOOMORA_PATH_GPU_GPU_RUNTIME_HPP
 
@@ -76,7 +77,7 @@ typedef std::uint32_t (*MaxFeatureLevelFn)(void *context, void *device);
 enum class BudgetStatus {
     kRead,        // the budget was read
     kNotOffered,  // the adapter has no DXGI 1.4 query, so the check takes half of the dedicated memory
-    kFailed       // the query is offered and fails, so the check fails
+    kFailed       // the query is offered and fails, so the check takes half of the dedicated memory
 };
 
 // Budget in bytes of the local video memory segment of an adapter (IDXGIAdapter3::QueryVideoMemoryInfo). A null entry
@@ -157,9 +158,11 @@ public:
     // dxgi.dll, and create the DXGI factory (kNoDriver when one fails). Load d3dcompiler_47.dll (kNoShaderCompiler).
     // Compile every kernel (kKernelCompileFailed). The kernels need no adapter, so they compile on a host without a
     // hardware GPU. Choose the adapter of kind (kNoDriver when none exists). Create a device at feature level 11_0 and
-    // read its highest feature level (kNoDirect3d12 when the device is not created or its level is below 11_0). Read the
-    // memory budget (kNoDriver when the query fails). The first failing step gives the report, and the later steps do
-    // not run. The report of each kind is cached on its own. The first call for a kind can take about one second.
+    // read its highest feature level (kNoDirect3d12 when the device is not created or its level is below 11_0). The
+    // first failing step gives the report, and the later steps do not run. Then read the memory budget (research D10):
+    // the DXGI budget, or half of the dedicated memory when the query is not offered or fails, so the budget never
+    // fails the check. The report of each kind is cached on its own. The first call for a kind can take about one
+    // second.
     // Thread-safe: a concurrent call waits for the first one.
     CapabilityReport capability(AdapterKind kind = AdapterKind::kHardware);
 
@@ -180,6 +183,13 @@ public:
     // empty string when no kernel failed. Returns a copy. Thread-safe.
     std::string compile_error() const;
 
+    // Compiles the embedded file file_name (for example "selftest.hlsl") at entry point entry_point, with the options of
+    // the production kernels: cs_5_1, IEEE strictness and the embedded includes. Returns the kernel, named after the entry
+    // point. Throws GpuError when the file is not embedded, when the shader compiler is missing, or when the compiler
+    // fails, with the compiler messages. It changes neither kernels() nor compile_error(). Pre: file_name and
+    // entry_point are not null. Thread-safe: it reads only the loader table, which is fixed at construction.
+    KernelCode compile_kernel(const char *file_name, const char *entry_point) const;
+
     // The clock of the runtime, for timing the batches of a search.
     const ClockSeam &clock() const;
 
@@ -194,7 +204,7 @@ private:
 // The loader table of the system libraries. The entry points of d3d12.dll, dxgi.dll and d3dcompiler_47.dll are resolved
 // with GetProcAddress from modules that LoadLibraryExW loads from the system folder. The modules stay loaded for the life
 // of the process. An entry point that the system lacks is resolved as a failing call. In a build without the GPU engine
-// every entry point is null. Thread-safe.
+// every entry point is null, except release, which does nothing because that build creates no object. Thread-safe.
 GpuLoaderTable system_loader_table();
 
 // The clock of the system: a monotonic millisecond counter (std::chrono::steady_clock) with no context. Never fails.

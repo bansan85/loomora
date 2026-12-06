@@ -2,8 +2,8 @@
 // recorded batches of dispatches with shader resource views and unordered access views, UAV barriers, and submission with
 // a wait on a fence. Offers the members of D3D12Device (d3d12_device.hpp). Hides every COM interface, the shader-visible
 // descriptor heap, the resource states and the fence values. Every failure is returned as a DeviceStatus. The file
-// compiles to nothing unless LOOMORA_HAS_GPU_ENGINE is 1. The root signature is serialized by the function of d3d12.dll
-// that the device already has loaded, found with GetProcAddress, so the library has no import of d3d12.dll (research D1).
+// compiles to nothing unless LOOMORA_HAS_GPU_ENGINE is 1. The root signature is serialized by the entry point that open
+// receives from the loader table, so the file reads no process state and imports nothing from d3d12.dll (research D1).
 #include "path/gpu/d3d12_device.hpp"
 
 #include "internal/config.hpp"
@@ -227,7 +227,7 @@ struct D3D12Device::Impl {
 
     // Creates the queue, the command list, the root signature and the fence, then counts the device. Fails with a status
     // when one of them cannot be created, and counts nothing.
-    DeviceStatus initialize();
+    DeviceStatus initialize(D3D12SerializeRootSignatureFn serialize, void *serialize_context);
 
     // The operations of D3D12Device, see d3d12_device.hpp.
     DeviceStatus create_buffer(std::size_t size_bytes, BufferKind kind, BufferId *buffer);
@@ -241,7 +241,7 @@ struct D3D12Device::Impl {
 
     // Creation of the objects, in the order of initialize.
     DeviceStatus create_queue_and_list();
-    DeviceStatus create_root_signature();
+    DeviceStatus create_root_signature(D3D12SerializeRootSignatureFn serialize, void *serialize_context);
     DeviceStatus create_fence_and_heap();
     // Creates a committed buffer resource of kind, rounded up to whole words, and stores it in resource.
     DeviceStatus create_resource(BufferKind kind, std::size_t size_bytes, ComPtr<ID3D12Resource> *resource);
@@ -309,12 +309,12 @@ D3D12Device::Impl::~Impl() {
     live_objects->fetch_sub(objects);
 }
 
-DeviceStatus D3D12Device::Impl::initialize() {
+DeviceStatus D3D12Device::Impl::initialize(D3D12SerializeRootSignatureFn serialize, void *serialize_context) {
     DeviceStatus status = create_queue_and_list();
     if (!status.ok) {
         return status;
     }
-    status = create_root_signature();
+    status = create_root_signature(serialize, serialize_context);
     if (!status.ok) {
         return status;
     }
@@ -355,17 +355,12 @@ DeviceStatus D3D12Device::Impl::create_queue_and_list() {
     return DeviceStatus::success();
 }
 
-DeviceStatus D3D12Device::Impl::create_root_signature() {
-    typedef HRESULT(WINAPI * SerializeFn)(const D3D12_ROOT_SIGNATURE_DESC *, D3D_ROOT_SIGNATURE_VERSION, ID3DBlob **,
-                                          ID3DBlob **);
-    // The device comes from d3d12.dll, so the module is loaded already. GetModuleHandleW searches no folder.
-    const HMODULE module = GetModuleHandleW(L"d3d12.dll");
-    const FARPROC entry = module != nullptr ? GetProcAddress(module, "D3D12SerializeRootSignature") : nullptr;
-    if (entry == nullptr) {
+DeviceStatus D3D12Device::Impl::create_root_signature(D3D12SerializeRootSignatureFn serialize,
+                                                     void *serialize_context) {
+    if (serialize == nullptr) {
         return DeviceStatus::failure(std::string(unusable_reason(UnusableCause::kNoDirect3d12)) +
                                      " D3D12SerializeRootSignature is missing from d3d12.dll.");
     }
-    const SerializeFn serialize = reinterpret_cast<SerializeFn>(entry);
 
     // Parameter 0: the shader resource table t0 to t6. Parameter 1: the unordered access table u0 to u5. Parameter 2: the
     // constant buffer b0.
@@ -398,17 +393,14 @@ DeviceStatus D3D12Device::Impl::create_root_signature() {
     desc.pParameters = parameters;
     desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 
-    ID3DBlob *serialized_raw = nullptr;
-    ID3DBlob *messages_raw = nullptr;
-    const HRESULT serialize_hr = serialize(&desc, D3D_ROOT_SIGNATURE_VERSION_1_0, &serialized_raw, &messages_raw);
-    const ComPtr<ID3DBlob> serialized(serialized_raw);
-    const ComPtr<ID3DBlob> messages(messages_raw);
-    if (FAILED(serialize_hr)) {
+    std::vector<unsigned char> serialized;
+    std::string messages;
+    const std::int32_t serialize_hr = serialize(serialize_context, &desc, &serialized, &messages);
+    if (serialize_hr < 0) {
         return device_failure(UnusableCause::kNoDirect3d12, "Serializing the root signature", serialize_hr);
     }
     ID3D12RootSignature *created = nullptr;
-    const HRESULT hr = device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(),
-                                                   IID_PPV_ARGS(&created));
+    const HRESULT hr = device->CreateRootSignature(0, serialized.data(), serialized.size(), IID_PPV_ARGS(&created));
     if (FAILED(hr)) {
         return device_failure(UnusableCause::kNoDirect3d12, "Creating the root signature", hr);
     }
@@ -767,10 +759,11 @@ DeviceStatus D3D12Device::Impl::wait_for(std::uint64_t value) {
 }
 
 // Opens a device: creates the implementation, then keeps it when every object exists.
-DeviceStatus D3D12Device::open(void *device, LiveObjectCount live_objects, std::unique_ptr<D3D12Device> *out) {
+DeviceStatus D3D12Device::open(void *device, D3D12SerializeRootSignatureFn serialize, void *serialize_context,
+                               LiveObjectCount live_objects, std::unique_ptr<D3D12Device> *out) {
     assert(out != nullptr);
     std::unique_ptr<Impl> impl(new Impl(device, std::move(live_objects)));
-    const DeviceStatus status = impl->initialize();
+    const DeviceStatus status = impl->initialize(serialize, serialize_context);
     if (!status.ok) {
         // impl is destroyed here: it releases the device interface and counts nothing.
         return status;
