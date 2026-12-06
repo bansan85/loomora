@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The app mark: a six-point star of thread between six nails, on a transparent background.
+<!-- The app mark: a ring of thread through six nails, on a transparent background.
      Colours: accent and text tokens of the web UI, light values by default, dark values in dark mode.
      The nails have a light outline, so the dark nails stay visible on a dark background. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
   <style>
     .thread { stroke: #2f5bd3; }
-    .nail { fill: #14161a; stroke: #eef0f4; stroke-width: 3; }
+    .nail { fill: #14161a; stroke: #eef0f4; stroke-width: 4.5; }
     @media (prefers-color-scheme: dark) {
       .thread { stroke: #8fb0ff; }
       .nail { fill: #eef0f4; }
     }
   </style>
-  <path class="thread" d="M128 44 L200.7 170 L55.3 170 Z M200.7 86 L128 212 L55.3 86 Z" fill="none" stroke="#2f5bd3" stroke-width="9" stroke-linejoin="round"/>
-  <g class="nail" fill="#14161a" stroke="#eef0f4" stroke-width="3">
+  <path class="thread" d="M128 44 L200.7 86 L200.7 170 L128 212 L55.3 170 L55.3 86 Z" fill="none" stroke="#2f5bd3" stroke-width="9" stroke-linejoin="round"/>
+  <g class="nail" fill="#14161a" stroke="#eef0f4" stroke-width="4.5">
     <circle cx="128" cy="44" r="13"/>
     <circle cx="200.7" cy="86" r="13"/>
     <circle cx="200.7" cy="170" r="13"/>

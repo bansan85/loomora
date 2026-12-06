@@ -1,12 +1,14 @@
 {
   "name": "home-page",
-  "description": "The Home page is the page of a window with no project: Start, the recent projects with their filter, the Examples and the Learn links. The stubs are disabled with a reason, the Tips link opens the tips dialog that goes from tip to tip and resumes after the last one seen, and Home leaves the navigation once a project exists.",
+  "description": "The Home page is the page of a window with no project: New and Open, the recent projects as a list with their filter, and the Learn links. The Quick tour and Long tour stubs are disabled with a reason, the Tips link opens the tips dialog that goes from tip to tip and resumes after the last one seen, and Home stays in the navigation and shown once a project exists.",
   "assumptions": [
     "the fixtures are written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): refgen/basic.loomora (title Living room) and refgen/multi.loomora (title Several items)",
+    "the recent projects are always a list (rows): there is no toggle to cards, and the photo and example controls do not exist",
+    "the Learn links sit beside the recent projects on a page 720 px wide or more, and under them on a narrower page: the runner reads no position and cannot resize the window, so this is checked by eye at a wide and a narrow width",
     "the Learn entries are hyperlink buttons: Quick tour and Long tour are disabled with the reason 'later version', Tips opens a dialog and Website opens https://github.com/bansan85/loomora in the default browser (not exercised: it leaves the application)",
     "the tips dialog holds 8 tips; the one shown first is the tip after the last one shown when the dialog was closed (the index is kept in settings.json, so it survives a restart), 1 when none was shown yet",
     "Escape and the cross button close the tips dialog; the cross is project-independent and has the id tips.close-button",
-    "once a project is created or opened the Home item leaves the navigation and the Images page is shown"
+    "once a project is created or opened the Home item stays in the navigation and the Home page stays shown: the Images page is reached with its navigation item"
   ],
   "files": [
     "refgen/basic.loomora",
@@ -18,8 +20,9 @@
     {"expect_disabled": "home.long-tour-link", "reason": "later version"},
     {"expect_enabled": "home.tips-link"},
     {"expect_enabled": "home.website-link"},
-    {"expect_disabled": "home.from-photo-button", "reason": "not available"},
-    {"expect_disabled": "home.example-portrait-button", "reason": "not available"},
+    {"expect_absent": "home.from-photo-button"},
+    {"expect_absent": "home.example-portrait-button"},
+    {"expect_absent": "home.list-view-toggle"},
     {"invoke": "home.tips-link"},
     {"expect": "tips.counter-text", "value": "Tip 1 of 8"},
     {"invoke": "tips.next-button"},
@@ -40,7 +43,9 @@
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
-    {"expect_absent": "shell.nav-project"},
+    {"expect_enabled": "shell.nav-project"},
+    {"expect_enabled": "home.new-project-button"},
+    {"go": "shell.nav-images"},
     {"expect_enabled": "images.import-image-button", "timeout_ms": 10000},
     {"pick": "refgen/multi.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
@@ -55,6 +60,7 @@
     {"set": "home.recent-filter-box", "value": ""},
     {"invoke": "home.new-project-button"},
     {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
-    {"expect_absent": "shell.nav-project"}
+    {"expect_enabled": "shell.nav-project"},
+    {"expect_enabled": "home.new-project-button"}
   ]
 }

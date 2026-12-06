@@ -29,8 +29,8 @@ internal sealed record Part(string Tag, string Title, PartState State)
     }
 }
 
-// Part is null for the two transversal sections (project, settings). The "project" section is the Home page: it is in the
-// navigation while there is no project, and leaves it once one is open (ShellWindow).
+// Part is null for the two transversal sections (project, settings). The "project" section is the Home page: it stays in the
+// navigation whether or not a project is open.
 internal sealed record Section(string Tag, string Title, Part? Part, bool Planned, Type PageType);
 
 internal static class Navigation

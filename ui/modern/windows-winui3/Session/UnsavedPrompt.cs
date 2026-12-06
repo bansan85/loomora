@@ -25,9 +25,9 @@ internal static class UnsavedPrompt
     // A ContentDialog cannot be shown twice at once: a second request while the prompt is open is a Cancel.
     private static bool open;
 
-    // Shows the prompt for the project `title` and returns the answer. Closing the dialog with the
-    // escape key counts as Cancel.
-    public static async Task<UnsavedChoice> AskAsync(XamlRoot root, string title)
+    // Shows the prompt for the project `title` and returns the answer. `consequence`, when set, is added after the
+    // question (what the action does to the project). Closing the dialog with the escape key counts as Cancel.
+    public static async Task<UnsavedChoice> AskAsync(XamlRoot root, string title, string? consequence = null)
     {
         if (open)
             return UnsavedChoice.Cancel;
@@ -36,7 +36,8 @@ internal static class UnsavedPrompt
         {
             XamlRoot = root,
             Title = "Unsaved changes",
-            Content = "The project \"" + name + "\" has changes that are not saved.",
+            Content = "The project \"" + name + "\" has changes that are not saved." +
+                      (consequence == null ? string.Empty : " " + consequence),
             PrimaryButtonText = "Save",
             SecondaryButtonText = "Discard",
             CloseButtonText = "Cancel",
@@ -67,13 +68,13 @@ internal static class UnsavedPrompt
     // only when the result Succeeded (Save done, or Discard); a cancellation or a failed save stops it
     // and leaves the project as it was. A failed or cancelled save is also shown in the notice bar (a
     // Cancel of the prompt itself is not an error and shows nothing).
-    public static async Task<SessionResult> ConfirmAsync(XamlRoot root, ProjectSession session)
+    public static async Task<SessionResult> ConfirmAsync(XamlRoot root, ProjectSession session, string? consequence = null)
     {
         bool saving = false;
         SessionResult result = await session.ResolveUnsavedAsync(
             async () =>
             {
-                UnsavedChoice choice = await AskAsync(root, session.Title);
+                UnsavedChoice choice = await AskAsync(root, session.Title, consequence);
                 saving = choice == UnsavedChoice.Save;
                 return choice;
             },

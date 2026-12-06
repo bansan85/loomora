@@ -1,6 +1,6 @@
 // The checks of the rules of the title bar and of the Home page that need no UI: the tip rotation and its setting, the text
-// of the validation report, the "Opened ..." words and the route of Save. Called by Settings.SelfTest; each failing
-// check is added to the list as a sentence.
+// of the validation report, the "Opened ..." words, the route of Save and the question of New. Called by Settings.SelfTest;
+// each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
 
@@ -15,6 +15,23 @@ internal static class HomeRulesSelfTest
         CheckReportText(failures);
         CheckRelativeTime(failures);
         CheckSaveRoute(failures);
+        CheckNewPrompt(failures);
+    }
+
+    // The question New asks before it replaces the open project: none when nothing is lost, the replace question for a
+    // saved project, the unsaved-changes prompt for a project with changes.
+    private static void CheckNewPrompt(List<string> failures)
+    {
+        Expect(failures, ProjectCommands.NewPromptFor(false, false, false) == NewPrompt.None, "new: no question without a project");
+        Expect(failures, ProjectCommands.NewPromptFor(true, false, false) == NewPrompt.None,
+               "new: no question for a project with no file and no change");
+        Expect(failures, ProjectCommands.NewPromptFor(true, true, false) == NewPrompt.Replace, "new: a saved project asks to be replaced");
+        Expect(failures, ProjectCommands.NewPromptFor(true, true, true) == NewPrompt.Unsaved,
+               "new: a saved project with changes asks about the changes");
+        Expect(failures, ProjectCommands.NewPromptFor(true, false, true) == NewPrompt.Unsaved,
+               "new: a project with changes and no file asks about the changes");
+        Expect(failures, ProjectCommands.ReplaceMessage("Demo") == "Creating a new project closes \"Demo\". Its file stays as it is.",
+               "new: the replace question names the project and keeps its file");
     }
 
     private static void CheckTips(List<string> failures)

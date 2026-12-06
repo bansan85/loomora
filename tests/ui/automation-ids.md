@@ -34,7 +34,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 |---------|----|------|-----------------|
 | InfoBar `NoticeBar` | `shell.notice-bar` | Group | Notices (added) |
 | NavigationView `Nav` | `shell.nav` | Tree | Pages (added) |
-| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Home (the item is in the navigation only while no project is open: once a project exists it leaves, and Images is shown when Home was) |
+| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Home (always in the navigation, with or without a project; creating or opening a project does not change the page shown) |
 | NavigationViewItemHeader | `shell.nav-header-inputs` | Text | Inputs |
 | NavigationViewItem "Images" | `shell.nav-images` | ListItem | Images |
 | NavigationViewItem "Supports" | `shell.nav-supports` | ListItem | Supports |
@@ -94,13 +94,10 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/HomePage.xaml`. The page of a 
 |---------|----|------|-----------------|
 | Button "New project" | `home.new-project-button` | Button | New project |
 | Button "Open…" | `home.open-project-button` | Button | Open project |
-| Button "From a photo" | `home.from-photo-button` | Button | From a photo (disabled, with its reason: stub) |
 | TextBox | `home.recent-filter-box` | Edit | Filter recent projects (keeps the rows whose title holds the text) |
-| ToggleButton | `home.list-view-toggle` | Button | Show as a list (rows instead of cards) |
 | TextBlock | `home.no-recent-text` | Text | text shown when no row is: No recent project yet, or No recent project matches the filter |
 | GridView `RecentList` | `project.recent-list` | List | Recent projects (only the entries whose file exists, the filter applied; a row has two cells: its file name without the extension and Opened today, yesterday, N days ago, ...) |
 | Button in each row (a Cancel icon) | `project.recent<N>-remove-button`, N the row index, the first row is 1 | Button | Remove <title> from the recent list (added; shown while the pointer is over the row or the button has keyboard focus, hidden otherwise; its tooltip is Remove from the list) |
-| Button "Portrait" / "Landscape" / "Logo" | `home.example-portrait-button`, `home.example-landscape-button`, `home.example-logo-button` | Button | Portrait example, Landscape example, Logo example (disabled, with their reason: stubs) |
 | HyperlinkButton "Quick tour" | `home.quick-tour-link` | Button | Quick tour (disabled, planned for a later version) |
 | HyperlinkButton "Long tour" | `home.long-tour-link` | Button | Long tour (disabled, planned for a later version) |
 | HyperlinkButton "Tips" | `home.tips-link` | Button | Tips (opens the tips dialog) |
@@ -626,6 +623,15 @@ Source: `ui/modern/windows-winui3/Session/UnsavedPrompt.cs`. The ContentDialog s
 | Button (primary) "Save" | `unsaved.save` | Button | Save |
 | Button (secondary) "Discard" | `unsaved.discard` | Button | Discard |
 | Button (close) "Cancel" | `unsaved.cancel` | Button | Cancel |
+
+## New project prompt (`new.`)
+
+Source: `ui/modern/windows-winui3/Session/ProjectCommands.cs`. The ContentDialog New shows before it closes a saved project (its file stays as it is). A project with unsaved changes gets the unsaved prompt above instead, with the note that New closes it. Escape closes the dialog like Cancel.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button (primary) "Create" | `new.create-button` | Button | Create |
+| Button (close) "Cancel" | `new.cancel-button` | Button | Cancel |
 
 ## Dependents dialog (`dependents.`)
 

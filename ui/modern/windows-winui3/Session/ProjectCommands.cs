@@ -1,9 +1,11 @@
 // The project commands of the person: New, Open, Save, Save as and Export. They are shared by the title bar, the Home page
 // and the shell accelerators (Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S), so all do the same thing. Every command that
-// leaves the project asks about unsaved changes first (Session/UnsavedPrompt.cs), calls the session,
+// leaves the project asks about unsaved changes first (Session/UnsavedPrompt.cs; New also asks before it replaces
+// a saved project), calls the session,
 // and shows a failure as a message with the reason, what stayed unchanged and the next step in the notice
 // bar (Prototype/Notice.cs). A failed or cancelled command leaves the previous project as it was.
 // Source: docs/implementation/specs/004-winui3-functional-ui/contracts/ui-session.md, "Session commands".
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -12,6 +14,7 @@ using System.Threading.Tasks;
 using Loomora.WinUI.Prototype;
 using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Session;
 
@@ -24,10 +27,25 @@ internal enum SaveRoute
     ToPickedFile,
 }
 
+// What New asks before it replaces the open project (see ProjectCommands.NewPromptFor).
+internal enum NewPrompt
+{
+    None,
+    Replace,
+    Unsaved,
+}
+
 internal static class ProjectCommands
 {
     // The name of a new project until the person renames it in the title bar.
     internal const string NewProjectTitle = "Project title";
+
+    // The consequence added to the unsaved-changes question when New replaces the project.
+    internal const string NewUnsavedNote = "Creating a new project closes it: Discard loses these changes.";
+
+    // The buttons of the replace question (tests/ui/automation-ids.md, "New project prompt").
+    private const string CreateId = "new.create-button";
+    private const string CancelId = "new.cancel-button";
 
     // The name of a project with no title, and of the window while no project is open.
     internal const string UntitledTitle = "Untitled project";
@@ -221,7 +239,59 @@ internal static class ProjectCommands
         return true;
     }
 
-    // New: asks about unsaved changes, then about a running computation, then makes an empty project, unsaved
+    // The question New asks before it replaces the open project (a pure rule). Nothing is asked when no project is open,
+    // or when the project has no file and no change (nothing would be lost). A project with changes asks about them;
+    // a saved project asks to be replaced.
+    internal static NewPrompt NewPromptFor(bool hasProject, bool hasFile, bool isDirty)
+    {
+        if (!hasProject || (!hasFile && !isDirty))
+            return NewPrompt.None;
+        return isDirty ? NewPrompt.Unsaved : NewPrompt.Replace;
+    }
+
+    // The text of the replace question for the project `title`. Its file is not touched by New.
+    internal static string ReplaceMessage(string title)
+    {
+        string name = string.IsNullOrWhiteSpace(title) ? UntitledTitle : title;
+        return "Creating a new project closes \"" + name + "\". Its file stays as it is.";
+    }
+
+    // New asks before it closes the open project. True when New may go on.
+    private static async Task<bool> ConfirmNewAsync(XamlRoot root)
+    {
+        ProjectSession session = Session;
+        switch (NewPromptFor(session.HasProject, session.Path != null, session.IsDirty))
+        {
+            case NewPrompt.Unsaved:
+                return (await UnsavedPrompt.ConfirmAsync(root, session, NewUnsavedNote)).Succeeded;
+            case NewPrompt.Replace:
+                return await ConfirmReplaceAsync(root, session.Title);
+            default:
+                return true;
+        }
+    }
+
+    // The question for a saved project: Create goes on, Cancel (or Escape) keeps the project as it is.
+    private static async Task<bool> ConfirmReplaceAsync(XamlRoot root, string title)
+    {
+        ContentDialog dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Title = "New project",
+            Content = ReplaceMessage(title),
+            PrimaryButtonText = "Create",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        dialog.Opened += (sender, args) =>
+        {
+            UnsavedPrompt.Name(dialog, "PrimaryButton", CreateId, "Create");
+            UnsavedPrompt.Name(dialog, "CloseButton", CancelId, "Cancel");
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    // New: asks before it closes the open project, then about a running computation, then makes an empty project, unsaved
     // until Save as.
     public static async Task NewAsync()
     {
@@ -231,7 +301,7 @@ internal static class ProjectCommands
         try
         {
             XamlRoot? root = Root();
-            if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
+            if (root == null || !await ConfirmNewAsync(root))
                 return;
             if (!await ConfirmStopRunAsync(root, "A computation is running. Creating a new project stops it.",
                                            "Stop and create"))

@@ -241,10 +241,10 @@ public sealed partial class ShellTitleBar : UserControl
         return new ImageIcon { Source = PngSource.FromPng(png), Width = 24, Height = 24 };
     }
 
-    // The mark: nails on a circle and the chords of a cardioid (every nail to the one at twice its number).
+    // The application mark in the title bar, drawn by MarkDrawing at the size of the Logo canvas.
     private void DrawLogo()
     {
-        StringArtDrawing.Fill(Logo, 20, nails: 12, nailRadius: 1, thickness: 0.6, accentEvery: 0);
+        MarkDrawing.Fill(Logo, Logo.Width);
     }
 
     // The controls the pointer must reach in the bar: the rest of the bar drags the window.

@@ -146,8 +146,6 @@ Principles:
 | Windows Modern (WinUI 3) | Workshop: Voice mode (§10.1) | Speech recognition is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Voice option (§10.1) | Spoken narration is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Language option (§11) | Only English is available in this version. |
-| Windows Modern (WinUI 3) | Home: Start from a photo | Starting from a photo is not available in this version. Postponed to a later phase. |
-| Windows Modern (WinUI 3) | Home: Examples | Examples are not available in this version. Postponed to a later phase. |
 | Windows Modern (WinUI 3) | Home: Quick tour | The quick tour will come in a later version. Postponed to a later phase. |
 | Windows Modern (WinUI 3) | Home: Long tour | The long tour will come in a later version. Postponed to a later phase. |
 

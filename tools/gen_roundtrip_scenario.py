@@ -66,13 +66,19 @@ def save_and_restart():
     return [{"invoke": "project.save-button", "timeout_ms": OPEN_MS}, {"restart": True}]
 
 
+# New over a saved project asks to be replaced: Create is armed before the press.
+def new_over_saved():
+    return [{"answer": "Create"}, {"invoke": "project.new-project-button"}]
+
+
 def part_project(values):
     steps = []
     file_case = {"typical": "matrix"}
-    for case, title in values["project"]["titles"].items():
+    for index, (case, title) in enumerate(values["project"]["titles"].items()):
         name = "project-%s.loomora" % case
-        steps += [{"invoke": "project.new-project-button"},
-                  {"set": values["project"]["title-box"], "value": title},
+        # the first project of the scenario starts with nothing open; each next one replaces a saved project
+        new = [{"invoke": "project.new-project-button"}] if index == 0 else new_over_saved()
+        steps += new + [{"set": values["project"]["title-box"], "value": title},
                   {"pick": name}, {"invoke": "project.save-as-button", "timeout_ms": OPEN_MS},
                   {"restart": True}, {"pick": name},
                   {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
@@ -87,8 +93,7 @@ def part_images(values):
     pictures = [(ORIENTATION_PICTURE, ORIENTATION_NAME)] + [(p["file"], p["name"]) for p in values["images"]["pictures"]]
     summary = "Solid shapes, 16 \u00d7 32 px"   # what the list shows for a picture: type, size
     rows = [[name, summary] for _, name in pictures]
-    steps = [{"invoke": "project.new-project-button"},
-             {"set": "project.title-box", "value": "Pictures"}, {"go": "shell.nav-images"}]
+    steps = new_over_saved() + [{"set": "project.title-box", "value": "Pictures"}, {"go": "shell.nav-images"}]
     for k, (path, name) in enumerate(pictures):
         steps += [{"pick": path},
                   {"invoke": "images.import-image-button", "timeout_ms": OPEN_MS},
@@ -317,6 +322,7 @@ DESCRIPTION = (
 
 ASSUMPTIONS = [
     "pick paths are relative to the work directory, which is created empty per run",
+    "New over a saved project opens its replace question, answered Create: the answer is armed before each New that follows a saved project (parts project and images); the first New of the scenario has no project open and asks nothing",
     "case on expect_file names the variant of the field matrix the produced file is compared with; matrix:project compares the entries of the project kind only (mimetype and manifest.json, without the members that summarize the other entries); ignore lists the fields the application sets on its own and the Project page does not edit (the identifier, the two dates, the generator, the extensions), so the title is what is compared",
     "parts 3 to 6 open the matrix project instead of building one through the controls: the editor never allocates the identifiers 0 and 4294967295 that the matrix holds (cases min and max), and the matrix projects written by --build hold 4294967294 in place of 4294967295 (the result menu id of the largest result is transfer.result4294967294-actions-button); the controls refuse the smallest and largest values of the format (a shape width under 10 mm, a spool diameter under 0.1 mm); the fields no control reaches are listed with their reason in the fields member of the values file and are checked kept by expect_file",
     "an item is edited only when the change removes no result (data-model.md of spec 002, Which changes count): the outline of heart and star supports that no layout uses, the names of supports, layouts and spools, the available length of the typical spool and the diameter and length of the spools that no result selects; a support, layout or spool geometry change that results depend on is the scenario dependents",
