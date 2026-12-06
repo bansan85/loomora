@@ -1,0 +1,73 @@
+// Path computation, greedy internals (spec 009, research D4, D5): the CPU building blocks of the greedy search
+// (greedy.cpp) that the GPU tests compare with. They are declared in loomora::path::detail and are not part of the
+// public API of the module: GreedySearch and run_greedy are the interface of the search. Only the greedy code and
+// its tests include this header.
+#ifndef LOOMORA_PATH_GREEDY_INTERNAL_HPP
+#define LOOMORA_PATH_GREEDY_INTERNAL_HPP
+
+#include <cstddef>
+#include <cstdint>
+
+#include "path/geometry.hpp"
+#include "path/greedy.hpp"
+
+namespace loomora {
+namespace path {
+namespace detail {
+
+// A candidate segment from the state that owns it, with its geometry. The gain is an upper bound of the gain on the
+// current residual (exact right after an evaluation).
+struct Candidate {
+    std::int64_t gain;
+    std::size_t nail;       // arrival nail
+    Rotation rotation;      // arrival rotation
+    Point leave;            // rounded departure point, on the owning nail
+    Point arrive;           // rounded arrival point
+    double length;          // unrounded tangent length, micrometres
+    double leave_angle;     // angle of the departure normal
+    double arrive_angle;    // angle of the arrival normal
+};
+
+// The string at the start of a line: the nail it is on and its rotation. arrived tells whether a segment has been
+// drawn. If so, arrival_angle is the arrival normal angle of the last segment.
+struct StringState {
+    std::size_t nail;
+    Rotation rotation;
+    bool arrived;
+    double arrival_angle;
+};
+
+// True when the centre (cx, cy) lies within e / 2 of the segment (ax, ay)-(bx, by) (research D4). All four points
+// and the centre are doubled micrometres, so the centre of a pixel is a whole number. e is the string diameter in
+// micrometres. Exact in integers. Pure.
+bool covers_pixel(std::int64_t cx, std::int64_t cy, std::int64_t ax, std::int64_t ay, std::int64_t bx,
+                  std::int64_t by, std::int64_t e);
+
+// Geometry of the segment from nail i with rotation ri to nail j with rotation rj (research D5), written to out.
+// Returns false when there is no tangent: the nails are at the same point, or the circles overlap. Indices i and j
+// must be below input.nails.size(). The rounded points and the step length use input.string_diameter. Pure.
+// out.gain is not set.
+bool candidate_geometry(const GreedyInput &input, std::size_t i, Rotation ri, std::size_t j, Rotation rj,
+                        Candidate &out);
+
+// Length of the step from the string state to the candidate, in whole micrometres (research D5): the arc around the
+// current nail from the arrival point to the departure point, then the tangent. Pure.
+std::int64_t step_length_um(const GreedyInput &input, const StringState &state, const Candidate &c);
+
+// 100 times sum / count in Q32 percent, rounded to the nearest unit. Precondition: count >= 1 and count <= 2^31.
+// Pure.
+std::uint64_t percent_q32(std::uint64_t sum, std::uint64_t count);
+
+// Transmittance of `units` layers (Q8) in Q32: exp(-coefficient units / 256), the argument rounded half up
+// (ADR 0039). coefficient is the layer coefficient in Q32 (layer_coefficient_q32). Pure.
+std::uint64_t transmittance_q32(std::uint64_t coefficient, std::int64_t units);
+
+// |T_target - T_reached| in Q32 for a pixel whose target layer count is target (Q8, not clamped) and whose residual
+// is residual. Both counts are clamped to [0, max_layers] first (max_layers_q8). Pure.
+std::uint64_t gap_q32(std::uint64_t coefficient, std::int64_t max_layers, std::int64_t target, std::int64_t residual);
+
+} // namespace detail
+} // namespace path
+} // namespace loomora
+
+#endif

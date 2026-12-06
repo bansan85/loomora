@@ -21,11 +21,15 @@
 
 #include "path/canvas.hpp"
 #include "path/fixed_math.hpp"
+#include "path/greedy_internal.hpp"
 
 namespace loomora {
 namespace path {
 
 namespace {
+
+using detail::Candidate;
+using detail::StringState;
 
 const double kTwoPi = 6.283185307179586;
 
@@ -57,15 +61,6 @@ std::uint64_t percent_to_q32(double percent) {
     return static_cast<std::uint64_t>(percent * 4294967296.0 + 0.5);
 }
 
-// 100 times sum / count in Q32 percent, rounded to the nearest unit, for count >= 1. The quotient is taken first, so that
-// 100 times it cannot overflow: sum <= count 2^32 with count <= 2^31 (Search::diff_sum_), and the remainder is below
-// count, so 100 times it is below 2^38.
-std::uint64_t percent_q32(std::uint64_t sum, std::uint64_t count) {
-    const std::uint64_t q = sum / count;
-    const std::uint64_t r = sum % count;
-    return 100 * q + (100 * r + count / 2) / count;
-}
-
 // The product of two unsigned 64-bit integers as a high and a low word (C++11 has no 128-bit integer).
 struct Wide {
     std::uint64_t hi;
@@ -85,27 +80,6 @@ Wide multiply(std::uint64_t a, std::uint64_t b) {
 }
 
 bool at_most(const Wide &x, const Wide &y) { return x.hi < y.hi || (x.hi == y.hi && x.lo <= y.lo); }
-
-// True when the centre (cx, cy) lies within e / 2 of the segment a-b (research D4). The four coordinates are doubled
-// (2 x the centre, 2 x the points), so the centre of a pixel is a whole number; the test then reads "distance of the
-// doubled points <= e", exact in integers.
-bool covers(std::int64_t cx, std::int64_t cy, std::int64_t ax, std::int64_t ay, std::int64_t bx, std::int64_t by,
-            std::int64_t e) {
-    const std::int64_t dx = bx - ax, dy = by - ay;
-    const std::int64_t px = cx - ax, py = cy - ay;
-    const std::int64_t dot = px * dx + py * dy;
-    const std::int64_t len2 = dx * dx + dy * dy;
-    const std::int64_t e2 = e * e;
-    if (dot <= 0)
-        return px * px + py * py <= e2;
-    if (dot >= len2) {
-        const std::int64_t qx = cx - bx, qy = cy - by;
-        return qx * qx + qy * qy <= e2;
-    }
-    const std::int64_t cross = px * dy - py * dx;
-    const std::uint64_t mag = static_cast<std::uint64_t>(cross < 0 ? -cross : cross);
-    return at_most(multiply(mag, mag), multiply(static_cast<std::uint64_t>(e2), static_cast<std::uint64_t>(len2)));
-}
 
 // The tangent from one effective circle to the next (research D5), in double: the unit normal m at the departure
 // nail and the unrounded tangent length. rho is -1 for clockwise and +1 for counter-clockwise. The arrival normal is
@@ -139,19 +113,6 @@ bool tangent_pair(const NailGeometry &from, Rotation rf, const NailGeometry &to,
     return true;
 }
 
-// A candidate segment from the state that owns it, with its geometry. The gain is an upper bound of the gain on the
-// current residual (exact right after an evaluation).
-struct Candidate {
-    std::int64_t gain;
-    std::size_t nail;       // arrival nail
-    Rotation rotation;      // arrival rotation
-    Point leave;            // rounded departure point, on the owning nail
-    Point arrive;           // rounded arrival point
-    double length;          // unrounded tangent length, micrometres
-    double leave_angle;     // angle of the departure normal
-    double arrive_angle;    // angle of the arrival normal
-};
-
 // a < b when a has the lower priority: the top of a heap is the best candidate (larger gain, then smaller nail index,
 // then clockwise), research D7.
 struct LowerPriority {
@@ -176,15 +137,11 @@ public:
 
 private:
     void build(std::size_t state);
-    bool make_candidate(std::size_t i, Rotation ri, std::size_t j, Rotation rj, Candidate &out) const;
     void visit(const Candidate &c, bool apply, std::int64_t &count, std::int64_t &sum);
     std::int64_t gain_of(const Candidate &c);
-    std::int64_t step_length(const Candidate &c) const;
+    StringState string_state() const;
     bool select(std::size_t state, Candidate &best, bool &positive);
-    double half_e() const { return static_cast<double>(e_) / 2.0; }
     std::uint64_t error_q32() const;
-    std::uint64_t transmittance(std::int64_t units) const;
-    std::uint64_t gap(std::size_t p, std::int64_t residual) const;
 
     // The input: the canvas residual and mask are moved to residual_ and mask_ (in_ keeps the rest).
     GreedyInput in_;
@@ -256,7 +213,7 @@ Search::Search(GreedyInput input)
         if (!mask_[p])
             continue;
         ++masked_;
-        diff_sum_ += gap(p, target_[p]);
+        diff_sum_ += detail::gap_q32(coefficient_, max_layers_, target_[p], target_[p]);
     }
     GreedyStep start;
     start.kind = kStepStart;
@@ -282,7 +239,7 @@ void Search::build(std::size_t state) {
             if (!in_.admissibility->admissible(i, ri, j, rj))
                 continue;
             Candidate c = Candidate();
-            if (!make_candidate(i, ri, j, rj, c))
+            if (!detail::candidate_geometry(in_, i, ri, j, rj, c))
                 continue;
             c.gain = gain_of(c);
             if (c.gain > 0)
@@ -290,28 +247,6 @@ void Search::build(std::size_t state) {
         }
     }
     std::make_heap(heap.begin(), heap.end(), LowerPriority());
-}
-
-bool Search::make_candidate(std::size_t i, Rotation ri, std::size_t j, Rotation rj, Candidate &out) const {
-    const double he = half_e();
-    TangentPair tp;
-    if (!tangent_pair(in_.nails[i], ri, in_.nails[j], rj, he, tp))
-        return false;
-    const double sign = ri == rj ? 1.0 : -1.0;
-    const double r_i = static_cast<double>(in_.nails[i].radius) + he;
-    const double r_j = static_cast<double>(in_.nails[j].radius) + he;
-    const double cix = static_cast<double>(in_.nails[i].centre.x), ciy = static_cast<double>(in_.nails[i].centre.y);
-    const double cjx = static_cast<double>(in_.nails[j].centre.x), cjy = static_cast<double>(in_.nails[j].centre.y);
-    out.nail = j;
-    out.rotation = rj;
-    out.leave.x = round_half_away(cix + r_i * tp.mx);
-    out.leave.y = round_half_away(ciy + r_i * tp.my);
-    out.arrive.x = round_half_away(cjx + r_j * (sign * tp.mx));
-    out.arrive.y = round_half_away(cjy + r_j * (sign * tp.my));
-    out.length = tp.length;
-    out.leave_angle = std::atan2(tp.my, tp.mx);
-    out.arrive_angle = std::atan2(sign * tp.my, sign * tp.mx);
-    return true;
 }
 
 // Visits the masked pixels whose centre lies within e / 2 of the segment of c (research D4). With apply false the
@@ -358,14 +293,14 @@ void Search::visit(const Candidate &c, bool apply, std::int64_t &count, std::int
             if (!mask_[idx])
                 continue;
             const std::int64_t cx = 2 * origin_x_ + (2 * ix + 1) * pixel_;
-            if (!covers(cx, cy, 2 * c.leave.x, 2 * c.leave.y, 2 * c.arrive.x, 2 * c.arrive.y, e_))
+            if (!detail::covers_pixel(cx, cy, 2 * c.leave.x, 2 * c.leave.y, 2 * c.arrive.x, 2 * c.arrive.y, e_))
                 continue;
             if (apply) {
                 const std::int64_t before = residual_[idx];
                 residual_[idx] = before - kLayer;
                 // The new term is added before the old one is removed, so the sum stays exact and never wraps.
-                diff_sum_ += gap(idx, residual_[idx]);
-                diff_sum_ -= gap(idx, before);
+                diff_sum_ += detail::gap_q32(coefficient_, max_layers_, target_[idx], residual_[idx]);
+                diff_sum_ -= detail::gap_q32(coefficient_, max_layers_, target_[idx], before);
             } else {
                 ++count;
                 sum += residual_[idx];
@@ -386,43 +321,15 @@ std::int64_t Search::gain_of(const Candidate &c) {
     return kLayer * (2 * sum - count * kLayer);
 }
 
-// Transmittance of the paper under `units` string layers (Q8), in Q32: T = exp(-c k / 256) (ADR 0039), the argument
-// rounded half up. The count is at most max_layers_, so c k <= 256 ln 255 + c: the argument is below 6, far from the
-// 32 that exp_neg_q32 accepts.
-std::uint64_t Search::transmittance(std::int64_t units) const {
-    const std::uint64_t k = static_cast<std::uint64_t>(units);
-    return exp_neg_q32((coefficient_ * k + 128) / 256);
-}
-
-// |T_target - T_reached| of the pixel p with residual `residual`, in Q32 (greedy.hpp, GreedyResult::error_percent). The
-// layers placed are the target minus the residual; the target and the placed count are clamped to [0, max_layers_].
-std::uint64_t Search::gap(std::size_t p, std::int64_t residual) const {
-    const std::int64_t target = clamp_units(target_[p], max_layers_);
-    const std::int64_t placed = clamp_units(target - residual, max_layers_);
-    const std::uint64_t t_target = transmittance(target);
-    const std::uint64_t t_placed = transmittance(placed);
-    return t_target > t_placed ? t_target - t_placed : t_placed - t_target;
-}
-
 // The transmittance error in Q32 percent: 100 times the mean of the gaps over the mask, zero with no masked pixel.
 std::uint64_t Search::error_q32() const {
-    return masked_ == 0 ? 0 : percent_q32(diff_sum_, masked_);
+    return masked_ == 0 ? 0 : detail::percent_q32(diff_sum_, masked_);
 }
 
-// Length of the step to the candidate from the current state (research D5): the arc around the current nail from the
-// arrival point to the departure point, in the current rotation, then the tangent. Rounded to whole micrometres.
-std::int64_t Search::step_length(const Candidate &c) const {
-    double arc = 0.0;
-    if (arrived_) {
-        const double direction = cur_rot_ == kClockwise ? -1.0 : 1.0;
-        double sweep = std::fmod(direction * (c.leave_angle - arrival_angle_), kTwoPi);
-        if (sweep < 0.0)
-            sweep += kTwoPi;
-        if (sweep > kTwoPi - 1e-9)
-            sweep = 0.0;
-        arc = (static_cast<double>(in_.nails[cur_].radius) + half_e()) * sweep;
-    }
-    return round_half_away(arc + c.length);
+// The string state that the step lengths of this search are measured from (detail::step_length_um).
+StringState Search::string_state() const {
+    StringState state = {cur_, cur_rot_, arrived_, arrival_angle_};
+    return state;
 }
 
 // Finds the best candidate of the state that fits the string budget. `positive` tells whether the state has a
@@ -444,7 +351,7 @@ bool Search::select(std::size_t state, Candidate &best, bool &positive) {
             std::push_heap(heap.begin(), heap.end(), LowerPriority());
             continue;
         }
-        if (length_ + step_length(top) <= in_.max_length) {
+        if (length_ + detail::step_length_um(in_, string_state(), top) <= in_.max_length) {
             best = top;
             found = true;
             break;
@@ -495,7 +402,7 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
 
         // Draw the line: the length, the residual and the transmittance error (visit), the new state. The candidate
         // stays in the heap of its state, with its gain before the update as an upper bound.
-        const std::int64_t step = step_length(best);
+        const std::int64_t step = detail::step_length_um(in_, string_state(), best);
         std::int64_t count = 0, sum = 0;
         visit(best, true, count, sum);
         length_ += step;
@@ -519,6 +426,101 @@ StopReason Search::run(std::size_t max_lines, GreedyCallback callback, void *use
 }
 
 } // namespace
+
+namespace detail {
+
+// True when the centre lies within e / 2 of the segment (research D4). The end regions test the distance to an end
+// point; the middle tests the cross product against e times the segment length, squared in 128-bit products (Wide).
+bool covers_pixel(std::int64_t cx, std::int64_t cy, std::int64_t ax, std::int64_t ay, std::int64_t bx,
+                  std::int64_t by, std::int64_t e) {
+    const std::int64_t dx = bx - ax, dy = by - ay;
+    const std::int64_t px = cx - ax, py = cy - ay;
+    const std::int64_t dot = px * dx + py * dy;
+    const std::int64_t len2 = dx * dx + dy * dy;
+    const std::int64_t e2 = e * e;
+    if (dot <= 0)
+        return px * px + py * py <= e2;
+    if (dot >= len2) {
+        const std::int64_t qx = cx - bx, qy = cy - by;
+        return qx * qx + qy * qy <= e2;
+    }
+    const std::int64_t cross = px * dy - py * dx;
+    const std::uint64_t mag = static_cast<std::uint64_t>(cross < 0 ? -cross : cross);
+    return at_most(multiply(mag, mag), multiply(static_cast<std::uint64_t>(e2), static_cast<std::uint64_t>(len2)));
+}
+
+// Geometry of the segment from nail i to nail j (research D5). The tangent is computed in double with the effective
+// radius R + e / 2. The points are rounded half away from zero, and the length is kept unrounded.
+bool candidate_geometry(const GreedyInput &input, std::size_t i, Rotation ri, std::size_t j, Rotation rj,
+                        Candidate &out) {
+    const double he = static_cast<double>(input.string_diameter) / 2.0;
+    TangentPair tp;
+    if (!tangent_pair(input.nails[i], ri, input.nails[j], rj, he, tp))
+        return false;
+    const double sign = ri == rj ? 1.0 : -1.0;
+    const double r_i = static_cast<double>(input.nails[i].radius) + he;
+    const double r_j = static_cast<double>(input.nails[j].radius) + he;
+    const double cix = static_cast<double>(input.nails[i].centre.x);
+    const double ciy = static_cast<double>(input.nails[i].centre.y);
+    const double cjx = static_cast<double>(input.nails[j].centre.x);
+    const double cjy = static_cast<double>(input.nails[j].centre.y);
+    out.nail = j;
+    out.rotation = rj;
+    out.leave.x = round_half_away(cix + r_i * tp.mx);
+    out.leave.y = round_half_away(ciy + r_i * tp.my);
+    out.arrive.x = round_half_away(cjx + r_j * (sign * tp.mx));
+    out.arrive.y = round_half_away(cjy + r_j * (sign * tp.my));
+    out.length = tp.length;
+    out.leave_angle = std::atan2(tp.my, tp.mx);
+    out.arrive_angle = std::atan2(sign * tp.my, sign * tp.mx);
+    return true;
+}
+
+// Length of the step to the candidate from the string state (research D5): the arc around the current nail from the
+// arrival point to the departure point, in the current rotation, then the tangent. Rounded to whole micrometres.
+std::int64_t step_length_um(const GreedyInput &input, const StringState &state, const Candidate &c) {
+    double arc = 0.0;
+    if (state.arrived) {
+        const double direction = state.rotation == kClockwise ? -1.0 : 1.0;
+        double sweep = std::fmod(direction * (c.leave_angle - state.arrival_angle), kTwoPi);
+        if (sweep < 0.0)
+            sweep += kTwoPi;
+        if (sweep > kTwoPi - 1e-9)
+            sweep = 0.0;
+        const double he = static_cast<double>(input.string_diameter) / 2.0;
+        arc = (static_cast<double>(input.nails[state.nail].radius) + he) * sweep;
+    }
+    return round_half_away(arc + c.length);
+}
+
+// 100 times sum / count in Q32 percent, rounded to the nearest unit, for count >= 1. The quotient is taken first, so
+// that 100 times it cannot overflow: sum <= count 2^32 with count <= 2^31 (Search::diff_sum_), and the remainder is
+// below count, so 100 times it is below 2^38.
+std::uint64_t percent_q32(std::uint64_t sum, std::uint64_t count) {
+    const std::uint64_t q = sum / count;
+    const std::uint64_t r = sum % count;
+    return 100 * q + (100 * r + count / 2) / count;
+}
+
+// Transmittance of the paper under `units` string layers (Q8), in Q32: T = exp(-c k / 256) (ADR 0039), the argument
+// rounded half up. The count is at most max_layers_q8, so c k <= 256 ln 255 + c: the argument is below 6, far from
+// the 32 that exp_neg_q32 accepts.
+std::uint64_t transmittance_q32(std::uint64_t coefficient, std::int64_t units) {
+    const std::uint64_t k = static_cast<std::uint64_t>(units);
+    return exp_neg_q32((coefficient * k + 128) / 256);
+}
+
+// |T_target - T_reached| of a pixel in Q32 (greedy.hpp, GreedyResult::error_percent). The layers placed are the
+// target minus the residual. The target and the placed count are clamped to [0, max_layers].
+std::uint64_t gap_q32(std::uint64_t coefficient, std::int64_t max_layers, std::int64_t target, std::int64_t residual) {
+    const std::int64_t clamped = clamp_units(target, max_layers);
+    const std::int64_t placed = clamp_units(clamped - residual, max_layers);
+    const std::uint64_t t_target = transmittance_q32(coefficient, clamped);
+    const std::uint64_t t_placed = transmittance_q32(coefficient, placed);
+    return t_target > t_placed ? t_target - t_placed : t_placed - t_target;
+}
+
+} // namespace detail
 
 // The pimpl of GreedySearch: the search of the anonymous namespace, owned by the public class.
 struct GreedySearch::Impl {
