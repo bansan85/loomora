@@ -30,6 +30,7 @@
 #include "path/check.hpp"
 #include "path/geometry.hpp"
 #include "path/greedy.hpp"
+#include "path/line_search.hpp"
 #include "path/request.hpp"
 
 namespace loomora {
@@ -251,7 +252,7 @@ struct Job::Impl {
     std::vector<std::uint32_t> nail_ids; // identifier of each nail index
     std::unique_ptr<AdmissibilityTable> table;
     GreedyInput input;                     // canvas, table, nails and string of the run, moved into search at the first run
-    std::unique_ptr<GreedySearch> search;  // the run, kept between the advance calls (research D8)
+    std::unique_ptr<LineSearch> search;    // the run, kept between the advance calls (research D8)
     JobSource source;
     std::uint32_t phase;
     std::uint32_t stop_reason;
@@ -589,8 +590,8 @@ std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint6
     const std::uint64_t pairs = nails * nails;
     // The residual and the target layers are an int64 per pixel each (GreedyCanvas::residual, Q8 layer counts, and the
     // copy of the target kept by the search for the transmittance error): 16 bytes per pixel. The mask is one byte per
-    // pixel (data-model.md, "Memory estimate"). A candidate heap entry (greedy.cpp, struct Candidate) is 80 bytes, and
-    // there are at most 4 heap entries per ordered nail pair.
+    // pixel (data-model.md, "Memory estimate"). A candidate heap entry (greedy_internal.hpp, struct Candidate) is 80
+    // bytes, and there are at most 4 heap entries per ordered nail pair.
     return pixels * 16 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 80;
 }
 
