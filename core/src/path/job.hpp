@@ -11,6 +11,7 @@
 #include <memory>
 #include <string>
 
+#include "path/gpu/engine_choice.hpp"
 #include "path/request.hpp"
 
 namespace loomora {
@@ -55,10 +56,6 @@ struct JobSource {
     double min_distance_mm;      // compute.json, layouts.<lid>.min_distance_mm
     double string_diameter_mm;   // the diameter used by the computation
 };
-
-// Engine that runs a job (the "used" member of loomora_path_job_engine). Never auto. The numbers are those of the C
-// API: 0 cpu, 1 gpu.
-enum EngineUsed { kEngineUsedCpu = 0, kEngineUsedGpu = 1 };
 
 // The engine information of a job (data-model "Computation run"). Set at creation, except elapsed_ms and batches.
 struct JobEngine {

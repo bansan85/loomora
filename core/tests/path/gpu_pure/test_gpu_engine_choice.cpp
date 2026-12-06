@@ -11,6 +11,7 @@
 #include "path/gpu/gpu_capability.hpp"
 
 namespace gpu = loomora::path::gpu;
+namespace lp = loomora::path;
 
 namespace {
 
@@ -37,7 +38,7 @@ gpu::JobSize job_size(std::uint64_t width, std::uint64_t height, std::uint64_t n
     return size;
 }
 
-gpu::EngineQuery query(gpu::RequestedEngine requested, const gpu::CapabilityReport &report,
+gpu::EngineQuery query(lp::Engine requested, const gpu::CapabilityReport &report,
                        const gpu::JobSize &size) {
     gpu::EngineQuery q;
     q.requested = requested;
@@ -76,39 +77,39 @@ TEST_CASE("gpu_bytes_of of an empty job is the fixed megabyte", "[path][gpu]") {
 
 TEST_CASE("cpu request uses the CPU when the GPU is usable", "[path][gpu]") {
     const gpu::EngineChoice choice =
-        gpu::choose_engine(query(gpu::RequestedEngine::kCpu, usable_report(4096, 3000), tiny_job()));
-    REQUIRE(choice.used == gpu::EngineUsed::kCpu);
+        gpu::choose_engine(query(lp::kEngineCpu, usable_report(4096, 3000), tiny_job()));
+    REQUIRE(choice.used == lp::kEngineUsedCpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
     REQUIRE(choice.reason == "CPU requested.");
 }
 
 TEST_CASE("cpu request uses the CPU when the GPU is unusable", "[path][gpu]") {
     const gpu::EngineChoice choice = gpu::choose_engine(query(
-        gpu::RequestedEngine::kCpu, gpu::unusable_report(gpu::UnusableCause::kNoDriver), tiny_job()));
-    REQUIRE(choice.used == gpu::EngineUsed::kCpu);
+        lp::kEngineCpu, gpu::unusable_report(gpu::UnusableCause::kNoDriver), tiny_job()));
+    REQUIRE(choice.used == lp::kEngineUsedCpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
     REQUIRE(choice.reason == "CPU requested.");
 }
 
 TEST_CASE("gpu request uses the GPU when usable and the job fits", "[path][gpu]") {
     const gpu::EngineChoice choice =
-        gpu::choose_engine(query(gpu::RequestedEngine::kGpu, usable_report(4096, 3000), tiny_job()));
-    REQUIRE(choice.used == gpu::EngineUsed::kGpu);
+        gpu::choose_engine(query(lp::kEngineGpu, usable_report(4096, 3000), tiny_job()));
+    REQUIRE(choice.used == lp::kEngineUsedGpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
     REQUIRE(choice.reason == "GPU usable");
 }
 
 TEST_CASE("gpu request is refused with the driver reason when no driver is found", "[path][gpu]") {
     const gpu::EngineChoice choice = gpu::choose_engine(query(
-        gpu::RequestedEngine::kGpu, gpu::unusable_report(gpu::UnusableCause::kNoDriver), tiny_job()));
-    REQUIRE(choice.used == gpu::EngineUsed::kCpu);
+        lp::kEngineGpu, gpu::unusable_report(gpu::UnusableCause::kNoDriver), tiny_job()));
+    REQUIRE(choice.used == lp::kEngineUsedCpu);
     REQUIRE(choice.refusal == gpu::Refusal::kUnavailable);
     REQUIRE(choice.reason == "No graphics driver found.");
 }
 
 TEST_CASE("gpu request is refused when the build has no GPU engine", "[path][gpu]") {
     const gpu::EngineChoice choice = gpu::choose_engine(query(
-        gpu::RequestedEngine::kGpu, gpu::unusable_report(gpu::UnusableCause::kNoEngineInBuild), tiny_job()));
+        lp::kEngineGpu, gpu::unusable_report(gpu::UnusableCause::kNoEngineInBuild), tiny_job()));
     REQUIRE(choice.refusal == gpu::Refusal::kUnavailable);
     REQUIRE(choice.reason == "This build has no GPU engine.");
 }
@@ -116,8 +117,8 @@ TEST_CASE("gpu request is refused when the build has no GPU engine", "[path][gpu
 TEST_CASE("gpu request is refused for memory with the size and the budget", "[path][gpu]") {
     // 212,463,830 bytes needs 203 MB (rounded up), and the budget is 150 MB.
     const gpu::EngineChoice choice =
-        gpu::choose_engine(query(gpu::RequestedEngine::kGpu, usable_report(4096, 150), example_job()));
-    REQUIRE(choice.used == gpu::EngineUsed::kCpu);
+        gpu::choose_engine(query(lp::kEngineGpu, usable_report(4096, 150), example_job()));
+    REQUIRE(choice.used == lp::kEngineUsedCpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNoMemory);
     REQUIRE(choice.reason == "Not enough video memory: needs 203 MB, 150 MB free.");
 }
@@ -125,15 +126,15 @@ TEST_CASE("gpu request is refused for memory with the size and the budget", "[pa
 TEST_CASE("memory check accepts a budget of exactly the estimate", "[path][gpu]") {
     // 203 MB = 212,860,928 bytes, more than the 212,463,830 bytes of the estimate.
     const gpu::EngineChoice choice =
-        gpu::choose_engine(query(gpu::RequestedEngine::kGpu, usable_report(4096, 203), example_job()));
-    REQUIRE(choice.used == gpu::EngineUsed::kGpu);
+        gpu::choose_engine(query(lp::kEngineGpu, usable_report(4096, 203), example_job()));
+    REQUIRE(choice.used == lp::kEngineUsedGpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
 }
 
 TEST_CASE("memory check refuses a budget one megabyte below the estimate", "[path][gpu]") {
     // 202 MB = 211,812,352 bytes, less than the estimate.
     const gpu::EngineChoice choice =
-        gpu::choose_engine(query(gpu::RequestedEngine::kGpu, usable_report(4096, 202), example_job()));
+        gpu::choose_engine(query(lp::kEngineGpu, usable_report(4096, 202), example_job()));
     REQUIRE(choice.refusal == gpu::Refusal::kNoMemory);
     REQUIRE(choice.reason == "Not enough video memory: needs 203 MB, 202 MB free.");
 }
@@ -141,80 +142,80 @@ TEST_CASE("memory check refuses a budget one megabyte below the estimate", "[pat
 TEST_CASE("gpu request is refused when a canvas buffer is above the single-buffer limit", "[path][gpu]") {
     // A 1024 MB buffer holds 268,435,456 pixels at 4 bytes each. 16384 * 16385 pixels is more.
     const gpu::EngineChoice choice = gpu::choose_engine(
-        query(gpu::RequestedEngine::kGpu, usable_report(4096, 100000), job_size(16384, 16385, 4, 3, 10)));
+        query(lp::kEngineGpu, usable_report(4096, 100000), job_size(16384, 16385, 4, 3, 10)));
     REQUIRE(choice.refusal == gpu::Refusal::kNoMemory);
     REQUIRE(choice.reason == "This computation is larger than the GPU engine can handle.");
 }
 
 TEST_CASE("canvas of exactly the single-buffer limit is accepted", "[path][gpu]") {
     const gpu::EngineChoice choice = gpu::choose_engine(
-        query(gpu::RequestedEngine::kGpu, usable_report(4096, 100000), job_size(16384, 16384, 4, 3, 10)));
-    REQUIRE(choice.used == gpu::EngineUsed::kGpu);
+        query(lp::kEngineGpu, usable_report(4096, 100000), job_size(16384, 16384, 4, 3, 10)));
+    REQUIRE(choice.used == lp::kEngineUsedGpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
 }
 
 TEST_CASE("nail count above the single-buffer limit is refused", "[path][gpu]") {
     // The admissibility buffer of N nails holds N * N / 2 bytes. 1024 MB allows N * N <= 2^31, so N <= 46340.
     const gpu::EngineChoice choice = gpu::choose_engine(
-        query(gpu::RequestedEngine::kGpu, usable_report(4096, 100000), job_size(1, 1, 46341, 3, 10)));
+        query(lp::kEngineGpu, usable_report(4096, 100000), job_size(1, 1, 46341, 3, 10)));
     REQUIRE(choice.refusal == gpu::Refusal::kNoMemory);
     REQUIRE(choice.reason == "This computation is larger than the GPU engine can handle.");
 }
 
 TEST_CASE("nail count at the single-buffer limit is accepted", "[path][gpu]") {
     const gpu::EngineChoice choice = gpu::choose_engine(
-        query(gpu::RequestedEngine::kGpu, usable_report(4096, 100000), job_size(1, 1, 46340, 3, 10)));
-    REQUIRE(choice.used == gpu::EngineUsed::kGpu);
+        query(lp::kEngineGpu, usable_report(4096, 100000), job_size(1, 1, 46340, 3, 10)));
+    REQUIRE(choice.used == lp::kEngineUsedGpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
 }
 
 TEST_CASE("128 MB single-buffer limit allows 33554432 pixels", "[path][gpu]") {
     // A 512 MB adapter has a 128 MB largest buffer. 5792 * 5792 = 33,547,264 fits, 5793 * 5793 = 33,558,849 does not.
     const gpu::CapabilityReport small = usable_report(512, 100000);
-    REQUIRE(gpu::choose_engine(query(gpu::RequestedEngine::kGpu, small, job_size(5792, 5792, 4, 3, 10))).used ==
-            gpu::EngineUsed::kGpu);
+    REQUIRE(gpu::choose_engine(query(lp::kEngineGpu, small, job_size(5792, 5792, 4, 3, 10))).used ==
+            lp::kEngineUsedGpu);
     const gpu::EngineChoice refused =
-        gpu::choose_engine(query(gpu::RequestedEngine::kGpu, small, job_size(5793, 5793, 4, 3, 10)));
+        gpu::choose_engine(query(lp::kEngineGpu, small, job_size(5793, 5793, 4, 3, 10)));
     REQUIRE(refused.refusal == gpu::Refusal::kNoMemory);
 }
 
 TEST_CASE("128 MB single-buffer limit allows 16384 nails", "[path][gpu]") {
     const gpu::CapabilityReport small = usable_report(512, 100000);
-    REQUIRE(gpu::choose_engine(query(gpu::RequestedEngine::kGpu, small, job_size(1, 1, 16384, 3, 10))).used ==
-            gpu::EngineUsed::kGpu);
+    REQUIRE(gpu::choose_engine(query(lp::kEngineGpu, small, job_size(1, 1, 16384, 3, 10))).used ==
+            lp::kEngineUsedGpu);
     const gpu::EngineChoice refused =
-        gpu::choose_engine(query(gpu::RequestedEngine::kGpu, small, job_size(1, 1, 16385, 3, 10)));
+        gpu::choose_engine(query(lp::kEngineGpu, small, job_size(1, 1, 16385, 3, 10)));
     REQUIRE(refused.refusal == gpu::Refusal::kNoMemory);
 }
 
 TEST_CASE("auto request uses the GPU when usable and the job fits", "[path][gpu]") {
     const gpu::EngineChoice choice =
-        gpu::choose_engine(query(gpu::RequestedEngine::kAuto, usable_report(4096, 3000), tiny_job()));
-    REQUIRE(choice.used == gpu::EngineUsed::kGpu);
+        gpu::choose_engine(query(lp::kEngineAuto, usable_report(4096, 3000), tiny_job()));
+    REQUIRE(choice.used == lp::kEngineUsedGpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
     REQUIRE(choice.reason == "GPU usable");
 }
 
 TEST_CASE("auto request uses the CPU with the GPU reason when the GPU is unusable", "[path][gpu]") {
     const gpu::EngineChoice choice = gpu::choose_engine(query(
-        gpu::RequestedEngine::kAuto, gpu::unusable_report(gpu::UnusableCause::kNoDirect3d12), tiny_job()));
-    REQUIRE(choice.used == gpu::EngineUsed::kCpu);
+        lp::kEngineAuto, gpu::unusable_report(gpu::UnusableCause::kNoDirect3d12), tiny_job()));
+    REQUIRE(choice.used == lp::kEngineUsedCpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
     REQUIRE(choice.reason == "The graphics card does not support Direct3D 12 (feature level 11_0 needed).");
 }
 
 TEST_CASE("auto request uses the CPU with the memory reason when the memory is too small", "[path][gpu]") {
     const gpu::EngineChoice choice =
-        gpu::choose_engine(query(gpu::RequestedEngine::kAuto, usable_report(4096, 150), example_job()));
-    REQUIRE(choice.used == gpu::EngineUsed::kCpu);
+        gpu::choose_engine(query(lp::kEngineAuto, usable_report(4096, 150), example_job()));
+    REQUIRE(choice.used == lp::kEngineUsedCpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
     REQUIRE(choice.reason == "Not enough video memory: needs 203 MB, 150 MB free.");
 }
 
 TEST_CASE("auto request uses the CPU when the canvas is above the single-buffer limit", "[path][gpu]") {
     const gpu::EngineChoice choice = gpu::choose_engine(
-        query(gpu::RequestedEngine::kAuto, usable_report(4096, 100000), job_size(16384, 16385, 4, 3, 10)));
-    REQUIRE(choice.used == gpu::EngineUsed::kCpu);
+        query(lp::kEngineAuto, usable_report(4096, 100000), job_size(16384, 16385, 4, 3, 10)));
+    REQUIRE(choice.used == lp::kEngineUsedCpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
     REQUIRE(choice.reason == "This computation is larger than the GPU engine can handle.");
 }
@@ -237,7 +238,7 @@ TEST_CASE("auto request is never refused because of the GPU", "[path][gpu]") {
     };
     for (const gpu::CapabilityReport &report : reports) {
         for (const gpu::JobSize &size : sizes) {
-            const gpu::EngineChoice choice = gpu::choose_engine(query(gpu::RequestedEngine::kAuto, report, size));
+            const gpu::EngineChoice choice = gpu::choose_engine(query(lp::kEngineAuto, report, size));
             REQUIRE(choice.refusal == gpu::Refusal::kNone);
             REQUIRE(choice.reason != "");
         }
@@ -245,32 +246,32 @@ TEST_CASE("auto request is never refused because of the GPU", "[path][gpu]") {
 }
 
 TEST_CASE("auto threshold keeps a job with few nails on the CPU", "[path][gpu]") {
-    gpu::EngineQuery q = query(gpu::RequestedEngine::kAuto, usable_report(4096, 3000), job_size(100, 50, 50, 3, 10));
+    gpu::EngineQuery q = query(lp::kEngineAuto, usable_report(4096, 3000), job_size(100, 50, 50, 3, 10));
     q.auto_min_nails = 100;
     const gpu::EngineChoice choice = gpu::choose_engine(q);
-    REQUIRE(choice.used == gpu::EngineUsed::kCpu);
+    REQUIRE(choice.used == lp::kEngineUsedCpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
     REQUIRE(choice.reason == "The computation is too small for the GPU engine.");
 }
 
 TEST_CASE("auto threshold admits a job at the threshold", "[path][gpu]") {
-    gpu::EngineQuery q = query(gpu::RequestedEngine::kAuto, usable_report(4096, 3000), job_size(100, 50, 100, 3, 10));
+    gpu::EngineQuery q = query(lp::kEngineAuto, usable_report(4096, 3000), job_size(100, 50, 100, 3, 10));
     q.auto_min_nails = 100;
-    REQUIRE(gpu::choose_engine(q).used == gpu::EngineUsed::kGpu);
+    REQUIRE(gpu::choose_engine(q).used == lp::kEngineUsedGpu);
 }
 
 TEST_CASE("gpu request ignores the auto threshold", "[path][gpu]") {
-    gpu::EngineQuery q = query(gpu::RequestedEngine::kGpu, usable_report(4096, 3000), job_size(100, 50, 50, 3, 10));
+    gpu::EngineQuery q = query(lp::kEngineGpu, usable_report(4096, 3000), job_size(100, 50, 50, 3, 10));
     q.auto_min_nails = 100;
     const gpu::EngineChoice choice = gpu::choose_engine(q);
-    REQUIRE(choice.used == gpu::EngineUsed::kGpu);
+    REQUIRE(choice.used == lp::kEngineUsedGpu);
     REQUIRE(choice.refusal == gpu::Refusal::kNone);
 }
 
 TEST_CASE("zero auto threshold means always the GPU when usable", "[path][gpu]") {
     const gpu::EngineChoice choice =
-        gpu::choose_engine(query(gpu::RequestedEngine::kAuto, usable_report(4096, 3000), job_size(100, 50, 1, 3, 10)));
-    REQUIRE(choice.used == gpu::EngineUsed::kGpu);
+        gpu::choose_engine(query(lp::kEngineAuto, usable_report(4096, 3000), job_size(100, 50, 1, 3, 10)));
+    REQUIRE(choice.used == lp::kEngineUsedGpu);
 }
 
 TEST_CASE("max_buffer_mb is min(max(128, dedicated / 4), 2048)", "[path][gpu]") {

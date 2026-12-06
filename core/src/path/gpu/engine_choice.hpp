@@ -9,16 +9,16 @@
 #include <string>
 
 #include "path/gpu/gpu_capability.hpp"
+#include "path/request.hpp"
 
 namespace loomora {
 namespace path {
+
+// Engine that runs a job (the "used" member of loomora_path_job_engine). Never auto. The numbers are those of the C
+// API: 0 cpu, 1 gpu.
+enum EngineUsed { kEngineUsedCpu = 0, kEngineUsedGpu = 1 };
+
 namespace gpu {
-
-// Engine requested by the request member engine (data-model.md, Engine).
-enum class RequestedEngine { kAuto, kCpu, kGpu };
-
-// Engine used by a job. Auto is never an engine used.
-enum class EngineUsed { kCpu, kGpu };
 
 // Refusal of a request. kUnavailable maps to LOOMORA_ERR_INVALID_ITEM with the reason of the report. kNoMemory maps to
 // LOOMORA_ERR_NO_MEMORY with the memory reason. kNone means the request is not refused.
@@ -35,7 +35,7 @@ struct JobSize {
 
 // Input of choose_engine.
 struct EngineQuery {
-    RequestedEngine requested;
+    Engine requested;
     CapabilityReport report;
     JobSize size;
     // "Worth using" threshold of Auto: Auto takes the GPU only with at least this many nails. Zero, the default, means
@@ -45,7 +45,7 @@ struct EngineQuery {
 
 // Answer of choose_engine.
 struct EngineChoice {
-    EngineUsed used;     // kCpu when the request is refused
+    EngineUsed used;     // kEngineUsedCpu when the request is refused
     Refusal refusal;
     std::string reason;  // one line: why this engine is used, or why the request is refused
 };
@@ -56,8 +56,8 @@ std::uint64_t gpu_bytes_of(const JobSize &size);
 
 // Resolves the engine as the table of data-model.md does. A gpu request is refused, with the reason, when the GPU cannot
 // run the job. An auto request is never refused: it takes the CPU and gives the reason. Never fails.
-// Post: used is kGpu only when the report is usable, the job fits the single-buffer limits and the memory budget, and
-// (for auto) the nail count reaches auto_min_nails.
+// Post: used is kEngineUsedGpu only when the report is usable, the job fits the single-buffer limits and the memory
+// budget, and (for auto) the nail count reaches auto_min_nails.
 EngineChoice choose_engine(const EngineQuery &query);
 
 } // namespace gpu
