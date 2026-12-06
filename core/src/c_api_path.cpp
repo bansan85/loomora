@@ -14,7 +14,6 @@
 #include <cstring>
 #include <map>
 #include <memory>
-#include <mutex>
 #include <new>
 #include <stdexcept>
 #include <string>
@@ -39,6 +38,19 @@
 #include "path/png.hpp"
 #include "path/preview.hpp"
 #include "path/request.hpp"
+
+// windows.h follows the project headers, as in gpu_runtime.cpp. NOMINMAX keeps min and max out of the file.
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <mutex>
+#endif
 
 // The handle of a job: the job, and what the C layer keeps of the request and of the project (copied at create).
 struct loomora_path_job {
@@ -95,20 +107,66 @@ const char *used_engine_name(loomora::path::EngineUsed used) {
     return used == loomora::path::kEngineUsedGpu ? "gpu" : "cpu";
 }
 
+// The lock of the report cache: a critical section on Windows, because <mutex> does not compile on the MinGW-w64 win32
+// model below Vista (the Windows 2000 floor). A std::mutex elsewhere.
+#if defined(_WIN32)
+class ReportLock {
+public:
+    ReportLock() { InitializeCriticalSection(&section_); }
+    ~ReportLock() { DeleteCriticalSection(&section_); }
+    ReportLock(const ReportLock &) = delete;
+    ReportLock &operator=(const ReportLock &) = delete;
+
+    // Holds the lock until the guard is destroyed.
+    class Guard {
+    public:
+        explicit Guard(const ReportLock &lock) : section_(&lock.section_) { EnterCriticalSection(section_); }
+        ~Guard() { LeaveCriticalSection(section_); }
+        Guard(const Guard &) = delete;
+        Guard &operator=(const Guard &) = delete;
+
+    private:
+        CRITICAL_SECTION *section_;
+    };
+
+private:
+    mutable CRITICAL_SECTION section_;
+};
+#else
+class ReportLock {
+public:
+    // Holds the lock until the guard is destroyed.
+    class Guard {
+    public:
+        explicit Guard(const ReportLock &lock) : guard_(lock.mutex_) {}
+
+    private:
+        std::lock_guard<std::mutex> guard_;
+    };
+
+private:
+    mutable std::mutex mutex_;
+};
+#endif
+
 // The capability reports read by loomora_path_gpu_info, one per adapter kind. validate and job create read them and
 // never start the runtime (contract, Request). GpuRuntime does not offer a read of its cache, so the C layer keeps
 // these copies. A kind stays unknown until gpu_info stores its report, and gpu_info reads the hardware adapter only.
 class KnownReport {
 public:
+    KnownReport() = default;
+    KnownReport(const KnownReport &) = delete;
+    KnownReport &operator=(const KnownReport &) = delete;
+
     void store(loomora::path::gpu::AdapterKind kind, const loomora::path::gpu::CapabilityReport &report) {
-        std::lock_guard<std::mutex> lock(mutex_);
+        ReportLock::Guard lock(mutex_);
         reports_[slot_of(kind)] = report;
         known_[slot_of(kind)] = true;
     }
 
     // Copies the stored report of kind into *out. Returns false when no report of kind was stored yet.
     bool load(loomora::path::gpu::AdapterKind kind, loomora::path::gpu::CapabilityReport *out) const {
-        std::lock_guard<std::mutex> lock(mutex_);
+        ReportLock::Guard lock(mutex_);
         const std::size_t slot = slot_of(kind);
         if (known_[slot])
             *out = reports_[slot];
@@ -121,7 +179,7 @@ private:
         return kind == loomora::path::gpu::AdapterKind::kSoftware ? 1 : 0;
     }
 
-    mutable std::mutex mutex_;
+    mutable ReportLock mutex_;
     bool known_[2] = {false, false};
     loomora::path::gpu::CapabilityReport reports_[2];
 };
