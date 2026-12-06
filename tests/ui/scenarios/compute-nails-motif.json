@@ -1,12 +1,17 @@
 {
   "name": "compute-nails-motif",
-  "description": "Spec 010 quickstart Q-1 (T026): on the Compute nails page, a motif of hatching at 45 degrees with a step of 5 mm is placed on a solid black square with a minimum distance of 2 mm. Generate nails creates the nails, and no line is dropped. The project is then saved and must still be valid. The refusals of Q-2 and the cases of T050 are checked after this run.",
+  "description": "Spec 010 quickstart Q-1 and the refusals of Compute nails (T026, T050): on the Compute nails page, a motif of hatching at 45 degrees with a step of 5 mm and a minimum distance of 2 mm is placed on a solid black square, and the nails are created with no dropped line. The project is saved and must still be valid. Then the page refuses a step of 0.5 mm, a step of 100 mm, a cell size below the layout minimum distance and a value with four decimals, each with its reason, and enables Generate nails again once the value is back in range.",
   "assumptions": [
     "the fixture nails/motif-square.loomora is proposed: tools/gen_ui_scenarios.py does not write it yet, so python tools/gen_ui_scenarios.py --check reports it as an unknown fixture until the generator writes it (the generator is not changed by this change). It must hold: the title Motif square, a 2D frame of 100 mm side with no exclusion zone, a picture of 64 x 64 px in black and white, saved as solid shapes, whose centred square of 50 mm is black (quickstart section 1, spec US1), the nail layout Motif layout with a minimum distance of 2 mm and a nail diameter of 2 mm, and the composition Test on them (complete). The layout holds no nail: the motif creates them.",
     "the ids nails.placement-motif-radio, nails.motif-pattern-combo, nails.hatch-angle-number, nails.hatch-step-number, nails.cell-size-number, nails.dropped-lines-text and nails.refused-strings-text are proposed. The page adds them with the motif placement, and tests/ui/automation-ids.md gets their rows then. The hatching ids follow the names of the Compute path page (compute.hatch-angle-number, compute.hatch-step-number).",
     "the success report reads 'nails created' as in the report sentence of nails-refused-values. The text nails.dropped-lines-text shows dropped_lines alone as a number (contracts/motif-layout.md section 3), so the value 0 is checked exactly.",
     "the saved motif is not checked here: the layout should hold motif = { pattern hatching, hatching { angle_deg 45, step_mm 5 } }. The check names of expect_file (ui/modern/windows-winui3/UiTest/UiTestFiles.cs) have no motif check, so validate is the only check of the saved file. A motif check needs a new check name in UiTestFiles.cs, which is not part of this change.",
     "the visual checks of quickstart Q-1 (two lines about 5 mm apart, their ends on the outline) are manual, not in this scenario. The fixture holds no result, so Generate nails has no dependents prompt to confirm.",
+    "the refusals are checked at Compute nails, before any run (data-model.md section 3: the parameter checks, then V1 to V4 and V2). Generate nails is disabled and its reason is in nails.generate-reason-text, as for the thresholds of nails-refused-values. The texts are those of data-model.md section 3 with the values filled in: parameter_out_of_range (quickstart Q-2), no_string_fits with the detail of a hatching step (quickstart Q-3), too_many_decimals, and cell_below_min_distance (V2).",
+    "the 100 mm step is refused for the 50 mm shape of the fixture, a step larger than the shape (quickstart Q-3). On a larger shape the refusal is not expected.",
+    "a refused value is not stored (contracts/motif-layout.md section 3), so the layout keeps the motif of Q-1. The last steps set the hatching step back to 5 and the pattern to Hatching, and Generate nails is enabled again.",
+    "the value 5.0005 is sent as typed: the number box must not round it before the check, as for the thresholds of nails-refused-values.",
+    "cell_below_min_distance also shows the number of strings the engine would refuse (FR-020) in nails.refused-strings-text. The scenario checks that this text names strings only: the number depends on the lattice of the engine and is not fixed here.",
     "written, not run: tools/run_ui_tests.py runs this scenario only on request (verify.py registers it as a manual check)"
   ],
   "files": [
@@ -32,6 +37,30 @@
     {"expect": "nails.run-result-text", "contains": "nails created", "timeout_ms": 60000},
     {"expect": "nails.dropped-lines-text", "value": "0"},
     {"invoke": "project.save-button", "timeout_ms": 10000},
-    {"expect_file": "nails/motif-square.loomora", "check": "validate"}
+    {"expect_file": "nails/motif-square.loomora", "check": "validate"},
+    {"set": "nails.hatch-step-number", "value": 0.5},
+    {"expect": "nails.hatch-step-number", "value": 0.5},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "hatching.step_mm (0.5 mm) is outside the range 1 to 100 mm"},
+    {"expect": "nails.generate-reason-text", "contains": "hatching.step_mm (0.5 mm) is outside the range 1 to 100 mm"},
+    {"set": "nails.hatch-step-number", "value": 100},
+    {"expect": "nails.hatch-step-number", "value": 100},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "no string of the pattern fits the shape: no line of hatching crosses the shape at this step"},
+    {"expect": "nails.generate-reason-text", "contains": "no string of the pattern fits the shape: no line of hatching crosses the shape at this step"},
+    {"set": "nails.hatch-step-number", "value": 5.0005},
+    {"expect": "nails.hatch-step-number", "value": 5.0005},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "hatching.step_mm has more than 3 decimals"},
+    {"expect": "nails.generate-reason-text", "contains": "hatching.step_mm has more than 3 decimals"},
+    {"set": "nails.hatch-step-number", "value": 5},
+    {"expect": "nails.hatch-step-number", "value": 5},
+    {"set": "nails.motif-pattern-combo", "value": "Polygonal patterns"},
+    {"expect": "nails.motif-pattern-combo", "value": "Polygonal patterns"},
+    {"set": "nails.cell-size-number", "value": 1},
+    {"expect": "nails.cell-size-number", "value": 1},
+    {"expect_disabled": "nails.generate-nails-button", "reason": "cell_size_mm (1 mm) is below the layout minimum distance (2 mm)"},
+    {"expect": "nails.generate-reason-text", "contains": "cell_size_mm (1 mm) is below the layout minimum distance (2 mm)"},
+    {"expect": "nails.refused-strings-text", "contains": "strings"},
+    {"set": "nails.motif-pattern-combo", "value": "Hatching"},
+    {"expect": "nails.motif-pattern-combo", "value": "Hatching"},
+    {"expect_enabled": "nails.generate-nails-button"}
   ]
 }
