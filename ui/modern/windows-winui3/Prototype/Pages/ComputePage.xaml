@@ -83,7 +83,7 @@
                                    AutomationProperties.Name="Job summary" AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="compute.job-text" />
                         <TextBlock x:Name="ReadyText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Readiness" AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="compute.ready-text" />
                     </StackPanel>
 
