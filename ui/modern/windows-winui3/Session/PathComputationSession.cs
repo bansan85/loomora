@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -57,6 +58,18 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
     // The memory the job may use for its canvas: the physical memory the system reports available (Services/Memory.cs, T074).
     public static ulong AvailableBytes => Memory.AvailablePhysicalBytes();
+
+    // The memory a request is checked and created with. The test double gives a GPU request the memory of
+    // LOOMORA_TEST_GPU_MEMORY_BYTES, so that the GPU size check does not depend on the host. The CPU keeps AvailableBytes.
+    private static ulong AvailableFor(string requestJson)
+    {
+#if LOOMORA_UI_TEST_DOUBLE
+        string? forced = Environment.GetEnvironmentVariable("LOOMORA_TEST_GPU_MEMORY_BYTES");
+        if (forced != null && JsonNode.Parse(requestJson)?["engine"]?.GetValue<string>() == "gpu")
+            return ulong.Parse(forced, NumberStyles.None, CultureInfo.InvariantCulture);
+#endif
+        return AvailableBytes;
+    }
 
     // Guards the job handle: the worker holds it during an advance call, the preview and the save take it too.
     private readonly object _gate = new object();
@@ -140,13 +153,16 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         byte[] message = new byte[1024];
         int rc;
         fixed (byte* buffer = message)
-            rc = Native.PathValidate(reader, requestJson, AvailableBytes, buffer, (nuint)message.Length);
+            rc = Native.PathValidate(reader, requestJson, AvailableFor(requestJson), buffer, (nuint)message.Length);
         if (rc == 0)
             return null;
-        if (rc == Native.ErrNoMemory)
-            return NoMemoryText;
         int length = Array.IndexOf(message, (byte)0);
         string text = Encoding.UTF8.GetString(message, 0, length < 0 ? message.Length : length);
+        // A GPU refusal of the size or the memory is LOOMORA_ERR_NO_MEMORY with its engine text: the text is kept.
+        if (IsEngineRefusal(text))
+            return text;
+        if (rc == Native.ErrNoMemory)
+            return NoMemoryText;
         return text.Length > 0 ? text : ProjectSession.CodeText(rc);
     }
 
@@ -175,7 +191,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         (ProjectSession.ReaderLease? lease, string? leaseRefusal) = await session.LeaseReaderAsync();
         if (lease == null)
             return leaseRefusal;
-        ulong available = AvailableBytes;
+        ulong available = AvailableFor(requestJson);
         nint reader = lease.Handle;
         int rc;
         nint job;
