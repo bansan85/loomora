@@ -450,8 +450,8 @@ int32_t job_size_of(const loomora::format::ProjectReader &reader, const loomora:
 
 // The GPU refusal of a request (contract, Request), with the cached report. A request that does not name the GPU, and a
 // request whose report is not cached yet, is accepted. A refusal writes "engine: <reason>" to msg and returns
-// LOOMORA_ERR_INVALID_ITEM (report unusable) or LOOMORA_ERR_NO_MEMORY (memory or size). The size is taken at the lowest
-// level, the smallest canvas, so a refusal holds for every level. Job creation checks the level it uses.
+// LOOMORA_ERR_INVALID_ITEM (report unusable) or LOOMORA_ERR_NO_MEMORY (memory or size). The size is taken at the
+// resolution level of the request, the level of the job (rq.resolution).
 int32_t check_gpu_request(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
                           std::uint32_t frame_id, std::uint32_t layout_id, char *msg, std::size_t cap) {
     if (rq.engine != loomora::path::kEngineGpu)
@@ -459,9 +459,8 @@ int32_t check_gpu_request(const loomora::format::ProjectReader &reader, const lo
     loomora::path::gpu::CapabilityReport report;
     if (!known_report().load(adapter_kind_of(rq.gpu_adapter), &report))
         return 0;
-    const int32_t lowest_level = 2;
     loomora::path::gpu::JobSize size;
-    const int32_t size_rc = job_size_of(reader, rq, frame_id, layout_id, lowest_level, &size);
+    const int32_t size_rc = job_size_of(reader, rq, frame_id, layout_id, static_cast<int32_t>(rq.resolution), &size);
     if (size_rc != 0)
         return size_rc;
     loomora::path::gpu::EngineQuery query;

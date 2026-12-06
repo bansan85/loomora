@@ -165,12 +165,16 @@ inline std::string square_polyline(double cx, double cy, double half) {
            num_text(cx - half) + "," + num_text(cy + half) + "]]";
 }
 
-inline std::string frame_json() {
+// The frame of `side_mm` (default: the 500 mm of the reference project): the square support and its inscribed circle.
+inline std::string frame_json(double side_mm = 2.0 * kFrameRadiusMm) {
     const std::string square_a = square_polyline(-110.0, 60.0, 30.0);
     const std::string square_b = square_polyline(110.0, -60.0, 30.0);
-    return "{\"name\":\"Circle 500\",\"kind\":\"2d\",\"dimensions\":{\"width_mm\":500,\"height_mm\":500},"
-           "\"background\":\"#ffffff\",\"outline\":{\"type\":\"circle\",\"params\":{\"diameter_mm\":500},"
-           "\"polyline\":" + circle_polyline(kFrameRadiusMm, kOutlinePoints) + "},"
+    char side[32];
+    std::snprintf(side, sizeof side, "%g", side_mm);
+    return "{\"name\":\"Circle 500\",\"kind\":\"2d\",\"dimensions\":{\"width_mm\":" + std::string(side) +
+           ",\"height_mm\":" + side + "},"
+           "\"background\":\"#ffffff\",\"outline\":{\"type\":\"circle\",\"params\":{\"diameter_mm\":" + side +
+           "},\"polyline\":" + circle_polyline(side_mm / 2.0, kOutlinePoints) + "},"
            "\"exclusions\":[{\"type\":\"rectangle\",\"params\":{\"width_mm\":60,\"height_mm\":60},\"polyline\":" +
            square_a + "},{\"type\":\"rectangle\",\"params\":{\"width_mm\":60,\"height_mm\":60},\"polyline\":" +
            square_b + "}],\"surface\":\"plane\"}";
@@ -253,8 +257,9 @@ inline void print_report(const loomora_report *report) {
 
 // ---- items ----
 
-inline int32_t add_items(loomora_editor *e, std::uint32_t nail_count, Ids *ids) {
-    int32_t rc = loomora_editor_add_frame(e, frame_json().c_str(), &ids->frame);
+inline int32_t add_items(loomora_editor *e, std::uint32_t nail_count, Ids *ids,
+                         double frame_side_mm = 2.0 * kFrameRadiusMm) {
+    int32_t rc = loomora_editor_add_frame(e, frame_json(frame_side_mm).c_str(), &ids->frame);
     if (rc != 0)
         return rc;
 
@@ -316,13 +321,15 @@ inline int32_t set_compute(loomora_editor *e, const Ids &ids, bool with_composit
 // least 2 works) and its compute.json. On success *editor is a handle to free with loomora_editor_close and
 // *ids holds the identifiers of the items; on failure *editor is NULL. `with_composition` adds the composition
 // "Test" that compute_path uses (loomora_path_fixture writes it into path-reference.loomora).
+// `frame_side_mm` is the side of the support.
 inline int32_t build_reference_project(loomora_editor **editor, std::uint32_t nail_count, Ids *ids,
-                                       const char *title = "Path reference", bool with_composition = false) {
+                                       const char *title = "Path reference", bool with_composition = false,
+                                       double frame_side_mm = 2.0 * kFrameRadiusMm) {
     *editor = nullptr;
     int32_t rc = loomora_editor_create(project_random(), title, kCreatedAt, editor);
     if (rc != 0)
         return rc;
-    rc = add_items(*editor, nail_count, ids);
+    rc = add_items(*editor, nail_count, ids, frame_side_mm);
     if (rc == 0)
         rc = set_compute(*editor, *ids, with_composition);
     if (rc != 0) {
