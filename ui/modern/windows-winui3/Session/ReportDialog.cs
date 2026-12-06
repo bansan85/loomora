@@ -29,9 +29,6 @@ internal static class ReportDialog
     // How long the Copy button shows its check mark.
     private static readonly TimeSpan CopiedFor = TimeSpan.FromMilliseconds(1500);
 
-    // A ContentDialog cannot be shown twice at once.
-    private static bool open;
-
     // How long after the popup opens the report text is announced.
     private static readonly TimeSpan AnnounceAfter = TimeSpan.FromMilliseconds(300);
 
@@ -39,18 +36,24 @@ internal static class ReportDialog
     private const int ShowAttempts = 10;
     private static readonly TimeSpan RetryAfter = TimeSpan.FromMilliseconds(150);
 
-    // Shows the popup for `content` (the report `report` as text) and returns when it is closed. A popup already shown, or
-    // another dialog in the way, is not an error: nothing is shown and the report stays reachable from the title bar.
+    // Completes when the popup of the last ShowAsync call has closed. A ContentDialog cannot be shown twice at once, so a
+    // popup waits for the one before it, open or still closing.
+    private static Task previousPopup = Task.CompletedTask;
+
+    // Shows the popup for `content` (the report `report` as text) and returns when it is closed. A report that arrives while
+    // an earlier popup is open or closing is shown once that popup has closed. A popup that cannot be shown because another
+    // dialog is in the way is not an error: nothing is shown and the report stays reachable from the title bar.
     public static async Task ShowAsync(XamlRoot root, SessionReport report, ReportContent content)
     {
-        if (open)
-            return;
-        open = true;
+        Task before = previousPopup;
+        var closed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        previousPopup = closed.Task;
         try
         {
-            // Another dialog can still be closing (the progress of the Open that made the report, or the previous popup): a
-            // popup that was refused, or that returned without ever opening, is tried again a few times, then the report stays
-            // reachable from the title bar.
+            await before;
+            // Another dialog can still be closing (the progress of the Open that made the report): a popup that was refused,
+            // or that returned without ever opening, is tried again a few times, then the report stays reachable from the
+            // title bar.
             for (int attempt = 0; attempt < ShowAttempts; attempt++)
             {
                 ContentDialog dialog = new ContentDialog { XamlRoot = root };
@@ -79,7 +82,7 @@ internal static class ReportDialog
         }
         finally
         {
-            open = false;
+            closed.SetResult(true);
         }
     }
 

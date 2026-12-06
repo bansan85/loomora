@@ -73,7 +73,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellTitleBar.xaml`. The title bar i
 
 ## Report popup (`project.`)
 
-Source: `ui/modern/windows-winui3/Session/ReportDialog.cs`. A modal ContentDialog opened after an Open that has an error, a warning or the light profile, and by `project.report-button`. Its buttons are in the popup, never in the title bar. The sections are present only when they have a line.
+Source: `ui/modern/windows-winui3/Session/ReportDialog.cs`. A modal ContentDialog opened after an Open that has an error, a warning or the light profile, and by `project.report-button`. Its buttons are in the popup, never in the title bar. The sections are present only when they have a line. A report that arrives while an earlier popup is open or closing is shown when that popup has closed.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
