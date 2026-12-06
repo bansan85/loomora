@@ -134,6 +134,7 @@ CIRCLE_NAIL_DIAMETER_MM = 2
 CIRCLE_PICTURE = "Portrait"            # one grey picture, 32 x 32 px: a composition crops at least 16 px (jobs.cpp)
 CIRCLE_PICTURE_PX = 32
 CIRCLE_COMPOSITION = "Test"            # complete: its support, its layout and the picture above
+CIRCLE_PICTURE_TYPE = "solid_shapes"   # saved type of the picture: edge and mesh placements need solid shapes (ComputeNailsPage.GreyReason)
 CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the project does not hold: incomplete (ADR 0035)
 
 # The composition of refgen/basic.loomora (scenarios nails-density-5000, nails-refused-values, nails-reopen and
@@ -1134,6 +1135,7 @@ def circle_outline_bytes():
     jobs["compositions"] = OrderedDict([("1", circle_composition(CIRCLE_COMPOSITION, 1)),
                                         ("2", circle_composition(CIRCLE_INCOMPLETE, 2))])
     jobs["next_composition_id"] = 3   # greater than every key of compositions (data-model.md, rule 2)
+    jobs["images"] = OrderedDict([("1", OrderedDict([("adjustments", OrderedDict([("type", CIRCLE_PICTURE_TYPE)]))]))])
     entries = gfm.assemble(model, "typical", jobs)
     entries["manifest.json"]["json"]["title"] = CIRCLE_TITLE
     buf = io.BytesIO()
@@ -1181,6 +1183,8 @@ def check_circle_outline(data):
         want_compositions = {"1": (CIRCLE_COMPOSITION, 1, 1, 1), "2": (CIRCLE_INCOMPLETE, 1, 1, 2)}
         if found != want_compositions or jobs["next_composition_id"] != 3:
             raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
+        if jobs["images"] != {"1": {"adjustments": {"type": CIRCLE_PICTURE_TYPE}}}:
+            raise Fail("%s: the picture types are %r" % (label, jobs["images"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
     return len(pts)
