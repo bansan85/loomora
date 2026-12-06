@@ -15,7 +15,7 @@ controls and compared in the saved file with the independent expected content, `
   3 Supports    the matrix project: name of every support the controls can select, outline of the heart and the star
   4 Layouts     the name of every layout the controls can select, read back with the nail count and the support
   5 Spools      the name of every spool, the length and diameter where no result depends on them
-  6 Results     rename of the results of the matrix, delete of one
+  6 Results     no step on Windows Modern: the Transfer page that lists the results is unavailable (requirements 2.3)
   7 Settings    every token of every setting, three rounds with a restart between them, absent from the project file
 Nothing of compute.json is typed or compared (blocked, see "blocked" of the values file); Compute nails,
 Compute path and Network are blocked too.
@@ -228,51 +228,10 @@ def part_spools(values):
     return steps
 
 
-def result_rows(res, names, removed=None):
-    """The rows the results list shows: the name and the facts of every result, in the order of the matrix; the
-    names of `names` (result id -> name) replace the matrix names."""
-    rows = []
-    for r in res["rows"]:
-        if r["id"] == removed:
-            continue
-        facts = "%d step%s, %d spool%s" % (r["steps"], "" if r["steps"] == 1 else "s", r["spools"],
-                                            "" if r["spools"] == 1 else "s")
-        row = [names.get(r["id"], r["name"]), facts]
-        if r["three_d"]:
-            row.append("3D, planned")
-        rows.append(row)
-    return rows
-
-
-def rename(res, names, rid, new_name):
-    """Rename through the menu of the row; the list is read until it shows the new name, which is also what lets
-    the next menu open on the row the list rebuilt."""
-    names[rid] = new_name
-    return [{"invoke": "transfer.result%d-actions-button" % file_id(rid)},
-            {"invoke": "result-menu.rename-menu-item"},
-            {"set": "result-menu.new-name-box", "value": new_name},
-            {"answer": "Rename"},
-            {"expect_list": res["list"], "rows": result_rows(res, names), "timeout_ms": OPEN_MS},
-            {"wait": SETTLE_MS}]
-
-
 def part_results(values):
-    res = values["results"]
-    steps = open_matrix()
-    names = {}
-    steps += [{"go": "shell.nav-transfer"}, {"expect_list": res["list"], "rows": result_rows(res, names),
-                                             "timeout_ms": OPEN_MS}]
-    for item in res["renamed"]:
-        steps += rename(res, names, item["id"], "Result scrambled %s" % item["case"])
-        steps += rename(res, names, item["id"], item["name"])
-    deleted = res["deleted"]
-    steps += [{"invoke": "transfer.result%d-actions-button" % file_id(deleted["id"])},
-              {"invoke": "result-menu.delete-menu-item"}, {"answer": "Delete"},
-              {"expect_list": res["list"], "rows": result_rows(res, names, deleted["id"]), "timeout_ms": OPEN_MS}]
-    steps += save_and_restart() + open_matrix()
-    kept = [file_id(i) for i in res["all"] if i != deleted["id"]]
-    steps += [{"expect_file": MATRIX, "check": "matrix:results", "case": "matrix", "results": sorted(kept)}]
-    return steps
+    """No step: the results list with its rename and delete menu is on the Transfer page, which Windows Modern does
+    not offer (requirements-specification.md section 2.3, line 143: Transfer section unavailable)."""
+    return []
 
 
 def part_settings(values):
@@ -311,9 +270,7 @@ DESCRIPTION = (
     "Spools: the matrix project (matrix/matrix.loomora) is opened and the fields the controls reach are set to "
     "their matrix values after being set to other values, then Save, restart, Open, expect each control and "
     "expect_file with matrix:<kind> on the file the application saved, so that every field the controls do not reach "
-    "is checked kept as well. Part 6, results (T096): each result of the matrix that the menu of its row can rename is "
-    "renamed to another name and back, one result is deleted, then Save, restart, Open and expect_file with "
-    "matrix:results on the results that remain. Part 7, Settings (T096): every token of every setting is chosen in "
+    "is checked kept as well. Part 6, results (T096): no step, the Transfer page that lists the results is unavailable on Windows Modern (requirements section 2.3). Part 7, Settings (T096): every token of every setting is chosen in "
     "three rounds with a restart between them and read back, and no settings.json is written next to a saved "
     "project. Nothing of compute.json is typed or compared, Compute nails and Compute path are not covered and "
     "Network has no field outside compute.json: see the blocked and fields members of the values file. Run it with a "
@@ -324,7 +281,7 @@ ASSUMPTIONS = [
     "pick paths are relative to the work directory, which is created empty per run",
     "New over a saved project opens its replace question, answered Create: the answer is armed before each New that follows a saved project (parts project and images); the first New of the scenario has no project open and asks nothing",
     "case on expect_file names the variant of the field matrix the produced file is compared with; matrix:project compares the entries of the project kind only (mimetype and manifest.json, without the members that summarize the other entries); ignore lists the fields the application sets on its own and the Project page does not edit (the identifier, the two dates, the generator, the extensions), so the title is what is compared",
-    "parts 3 to 6 open the matrix project instead of building one through the controls: the editor never allocates the identifiers 0 and 4294967295 that the matrix holds (cases min and max), and the matrix projects written by --build hold 4294967294 in place of 4294967295 (the result menu id of the largest result is transfer.result4294967294-actions-button); the controls refuse the smallest and largest values of the format (a shape width under 10 mm, a spool diameter under 0.1 mm); the fields no control reaches are listed with their reason in the fields member of the values file and are checked kept by expect_file",
+    "parts 3 to 5 open the matrix project instead of building one through the controls: the editor never allocates the identifiers 0 and 4294967295 that the matrix holds (cases min and max), and the matrix projects written by --build hold 4294967294 in place of 4294967295; the controls refuse the smallest and largest values of the format (a shape width under 10 mm, a spool diameter under 0.1 mm); the fields no control reaches are listed with their reason in the fields member of the values file and are checked kept by expect_file",
     "an item is edited only when the change removes no result (data-model.md of spec 002, Which changes count): the outline of heart and star supports that no layout uses, the names of supports, layouts and spools, the available length of the typical spool and the diameter and length of the spools that no result selects; a support, layout or spool geometry change that results depend on is the scenario dependents",
     "the controls are first set to values that differ from the matrix (a scrambled name, other sizes), the item is saved, then selected again by its scrambled name and set to the matrix values: a control that is not wired to its field leaves the scrambled value and fails the comparison with the matrix",
     "set on a list id selects the row whose name is the value and opens nothing; the editor of a row of the Supports, Nail layouts and Spools lists is opened with the \"...\" button of the row (supports.support<N>-actions-button, layouts.layout<N>-actions-button, spools.spool<N>-actions-button, N the identifier of the item) and supports.edit-menu-item, layouts.edit-menu-item or spools.edit-menu-item; the Save button of an editor stores the item in the session and shows the list again; the Back button is invoked only after a read",
@@ -335,8 +292,7 @@ ASSUMPTIONS = [
     "matrix:images with the case ui-images (python tools/gen_field_matrix.py --check <file> --variant ui-images --kind images) compares the image.name, image.width_px and image.height_px of every images/<id>/image.json of the saved project with the images.expected member of tests/ui/matrix-values.json (written by --write-values: the EXIF picture first, then one picture per name variant of the matrix, each 16 x 32 px upright, in the order of the import) and names each field that differs in the failure (images/2/image.json: image.name: expected ..., got ...) and a different number of images; the images of the matrix are not the expected ones because each has its own size and mode, and the other fields of image.json are the application's own (image-upright and validate check them)",
     "image-fields is an expect_file check with an images member (the expected name, width_px and height_px of each image, in the order of the import): python tools/gen_ui_scenarios.py --check-image-fields <file> --images <json> compares image.name, image.width_px and image.height_px of every image.json of the saved project with it and names each field that differs (image.name: expected ..., got ...), so that the lossy-double scenario can tell which field was lost; the values come from the names of the pictures of tests/ui/matrix-values.json and from the 16 x 32 px upright size",
     "image-upright is an expect_file check: python tools/gen_ui_scenarios.py --check-upright <file> decodes every picture of the saved project, expects image.json to say 16 x 32 px portrait, a target and a thumbnail that are white on top and black below, a source that is a PNG upright or a JPEG of 16 x 32 px with no orientation, and no EXIF, camera make, software or GPS bytes in any entry of the file",
-    "Results part: the menu items and the box of the rename dialog have the ids result-menu.rename-menu-item, result-menu.delete-menu-item and result-menu.new-name-box; the box is set while the dialog is open and the dialog is then answered, the confirmation of Delete is answered after the menu item is invoked; the rename dialog trims the name and refuses an empty one, so the results named '  padded  text  ' and '' are not renamed; the results on a 3D support have a disabled menu",
-    "the results kind is compared with the results that remain after the delete (the results member of expect_file, the identifier of the largest result being the 4294967294 of the written file)",
+    "Results part: no step, because the results list with the rename and delete menu is on the Transfer page and Windows Modern lists the Transfer section as unavailable (requirements-specification.md section 2.3, line 143); matrix:results is therefore not compared",
     "Settings part: a radio is chosen with set true and read back with expect true; the Workshop section is expanded with invoke before its controls are used; Voice and Language are disabled in this version and not typed",
 ]
 
