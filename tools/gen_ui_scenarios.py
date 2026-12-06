@@ -4,11 +4,13 @@
 Usage:
   python tools/gen_ui_scenarios.py                       write open-valid.json and open-invalid.json
   python tools/gen_ui_scenarios.py --check               fail when a committed scenario differs from the
-                                                         generated one, or when a scenario names a fixture
-                                                         that the corpus or refgen no longer produces
+                                                         generated one, when a scenario names a fixture
+                                                         that the corpus or refgen no longer produces, or
+                                                         when the committed composition differs from its source
   python tools/gen_ui_scenarios.py --fixtures [DIR] [--refgen EXE] [--path-fixture EXE]
                                                          write the fixtures into DIR (default
-                                                         tests/ui/fixtures; git ignores them): corpus/ (the
+                                                         tests/ui/fixtures, git ignores them except the committed
+                                                         composition/heart.loomora, not written here): corpus/ (the
                                                          files of tools/gen_invalid_corpus.py that a scenario
                                                          opens), errors/ (a locked and a read-only copy of
                                                          the basic reference), matrix/ (the field matrix
@@ -174,6 +176,11 @@ PATH_PICTURE_PX = 32
 # The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
 # (about 14 MB and 1 MB; the large one takes about 10 s to write).
 PERF_FIXTURES = (("large/large-project.loomora", "large"), ("usual/usual-project.loomora", "usual"))
+
+# The fixture of composition/ is committed, not written here (tests/ui/fixtures/.gitignore keeps it). It copies the
+# input of tools/gen_composition_placements.py and must stay identical to it.
+COMMITTED_FIXTURE = "composition/heart.loomora"
+COMMITTED_SOURCE = os.path.join(ROOT, "tests", "placement", "composition", "heart.loomora")
 
 CORPUS_KINDS = ("valid", "warning", "invalid", "hostile", "large", "truncate")
 
@@ -1639,13 +1646,13 @@ def generate():
 
 # ---- commands --------------------------------------------------------------------------------------
 def check_fixture_names(cases):
-    """Every fixture that a committed scenario lists must still be produced."""
+    """Every fixture that a committed scenario lists must still be produced or committed."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
              | set(NAILS_FIXTURES) | set(TABLE_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
-             | set(ENGINE_FIXTURES))
+             | set(ENGINE_FIXTURES) | {COMMITTED_FIXTURE})
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1655,9 +1662,24 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES, PATH_UNSAVED_FIXTURES and ENGINE_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES, PATH_UNSAVED_FIXTURES, ENGINE_FIXTURES and COMMITTED_FIXTURE do not produce"
                            % (fname, path))
     return checked
+
+
+def check_committed_fixture():
+    """The committed composition exists and is byte-identical to the input of tools/gen_composition_placements.py."""
+    path = os.path.join(FIXTURES, *COMMITTED_FIXTURE.split("/"))
+    try:
+        with open(path, "rb") as f:
+            have = f.read()
+        with open(COMMITTED_SOURCE, "rb") as f:
+            source = f.read()
+    except OSError as e:
+        raise Fail("cannot read %s or %s: %s" % (path, COMMITTED_SOURCE, e))
+    if have != source:
+        raise Fail("%s differs from %s, the input of tools/gen_composition_placements.py" % (path, COMMITTED_SOURCE))
+    return len(have)
 
 
 def do_check():
@@ -1672,6 +1694,8 @@ def do_check():
             raise Fail("%s differs from the generated scenario: run python tools/gen_ui_scenarios.py" % path)
         print("ok %s: %d files, identical to the generated scenario" % (fname, count))
     print("ok %d fixture names listed by the committed scenarios exist" % check_fixture_names(corpus_cases()))
+    print("ok %s is the committed copy of tests/placement/composition/heart.loomora, identical (%d bytes)"
+          % (COMMITTED_FIXTURE, check_committed_fixture()))
     print("ok the EXIF picture is a %d byte JPEG (%dx%d px, orientation 6, metadata, flat blocks decoded)"
           % (check_picture(), STORED_W, STORED_H))
     print("ok the upright checker accepts 1 project and refuses %d kinds of bad one" % (check_checker() - 1))
