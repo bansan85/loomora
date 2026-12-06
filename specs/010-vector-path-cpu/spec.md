@@ -1,6 +1,6 @@
 # Feature Specification: Vector Path Computation (CPU)
 
-**Feature Branch**: `feat/vector-path-cpu` (worktree `../loomora-vector-path-cpu`, based on commit `dc15dc2` of `feat/gpu-compute`)
+**Feature Branch**: `feat/vector-path-cpu` (worktree `../loomora-vector-path-cpu`, based on master commit `202b8a1`)
 
 **Created**: 2026-12-06
 
@@ -41,7 +41,7 @@ The feature covers the engine and its tests, the Motif placements and the Comput
 - Q: Which joining rule applies when two parts of a pattern do not connect? → A: A joining string, a new string counted in `added_strings`. A pattern string is drawn a second time only where the pairing requires it (O-6, option A).
 - Q: Which nails does a contour layout get for each pattern? → A: The run adds the nails the pattern needs, for every pattern except the Eulerian path (O-5, option A).
 - Q: Which token names the diamond cells? → A: The token `diamonds` is kept, with no rotation member (O-3, option A).
-- Q: Which commit of feat/gpu-compute does the branch use as its base? → A: Commit dc15dc2, unchanged. The later tip of the branch is not included.
+- Q: Which base does the branch use? → A: Master commit 202b8a1, which contains commit dc15dc2 and the merged feat/gpu-compute branch (spec 009).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -170,7 +170,7 @@ The Motif placements marked new do not exist in spec 005 yet. Each one is chosen
 ## Assumptions
 
 - All four fill patterns of requirements §5.1 are in this feature. A pattern the owner wants later can be removed from FR-001 and the plan without changing the others.
-- The branch is based on commit `dc15dc2` of `feat/gpu-compute`, which is not merged into `master`. The tip of `feat/gpu-compute` is 48 commits further, and this feature does not move the base. This branch does not change the commits of spec 009. The GPU engine is not used by this feature.
+- The branch is based on master commit `202b8a1`, which contains commit `dc15dc2` and the whole `feat/gpu-compute` branch (spec 009). This branch does not change the commits of spec 009. The GPU engine is not used by this feature.
 - The vector error and the layer model come from ADR 0039, which is still "proposed" until the owner validates it. If ADR 0039 changes, FR-011 follows the change.
 - The members of `compute_path` (`fill_pattern` and its parameters) are read as ADR 0025 and ADR 0028 define them. The new members of this feature are additive (see the format assumption below), with no format version change.
 - A vector run uses the page values of a photographic run: the spool, the transparency, the line limit, the maximum string length, the error threshold and the resolution (spec 006).

@@ -1,6 +1,6 @@
 # Implementation Plan: Vector Path Computation (CPU)
 
-**Branch**: `feat/vector-path-cpu` (worktree `../loomora-vector-path-cpu`, based on `feat/gpu-compute`) | **Date**: 2026-12-06 | **Spec**: [spec.md](spec.md)
+**Branch**: `feat/vector-path-cpu` (worktree `../loomora-vector-path-cpu`, based on master commit `202b8a1`, which contains `feat/gpu-compute`) | **Date**: 2026-12-06 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/010-vector-path-cpu/spec.md`
 
@@ -14,7 +14,7 @@ Nails come from a Motif placement in Compute nails. The motif stores the pattern
 
 Approach: pattern strings come from the placed nails. Hatching uses a zigzag route with joining strings. Graph patterns (triangulation, polygonal patterns) get duplicated strings that make every node even, then one Euler walk. All route decisions use integer micrometres (ADR 0034).
 
-Several points differ from spec.md or from the owner's notes. They are listed in research.md (section 4, Conflicts) and under Spec changes and owner actions below. The code facts in this plan were checked on 2026-12-06: the named files and functions exist in the worktree. Line numbers are approximate.
+Several points differ from spec.md or from the owner's notes. They are listed in research.md (section 4, Conflicts) and under Spec Changes and Open Items below. The code facts in this plan were checked on 2026-12-06: the named files and functions exist in the worktree. Line numbers are approximate.
 
 ## Technical Context
 
@@ -55,7 +55,7 @@ Result: **pass with the conditions marked PENDING or OPEN**. The principle title
 | IX (builds) | PASS | Linux core builds from WSL under `$HOME` (`~/loomora-build/<target>`). Windows core binaries are cross-compiled with MinGW-w64 from WSL. The WinUI 3 UI builds in Visual Studio. |
 | X (host tools) | PASS | Python tools use the standard library only, Python 3.8 or later. |
 
-**Project rule outside the constitution (project CLAUDE.md, User interfaces)**: OPEN. The Motif choice exists only in the WinUI 3 UI. Every UI must show the same functions, or list the missing one in requirements §2.3 as postponed. Action (owner): list the Motif choice for the other UIs in requirements §2.3.
+**Project rule outside the constitution (project CLAUDE.md, User interfaces)**: OPEN. The Motif choice exists only in the WinUI 3 UI. Every UI must show the same functions, or list the missing one in requirements §2.3 as postponed. Action (task T093): list the Motif choice for the other UIs in requirements §2.3 as postponed.
 
 ## Project Structure
 
@@ -108,7 +108,7 @@ ui/modern/windows-winui3/Prototype/Pages/
 
 tests/ui/scenarios/compute-nails-motif.json   # written, not run
 
-docs submodule (docs/implementation), separate docs branch, owner approval:
+docs submodule (docs/implementation), separate docs branch:
   adr/0042-*.md                # ADR 0042 (proposed)
   .loomora schema              # layout member motif, result members, stop reason 6
   compute.json and its schema  # format change, decided on 2026-12-06
@@ -124,7 +124,7 @@ ComputePage stays unchanged, with `VectorDelivered` false.
 |---|---|---|
 | 0 Research | research.md | Written. O-3, O-5 and O-6 decided on 2026-12-06 (option A). |
 | 1 Design | data-model.md, contracts/, quickstart.md | Written and updated for the decisions of 2026-12-06. |
-| 2 Tasks | tasks.md | Created: 99 tasks, updated for the decisions of 2026-12-06. |
+| 2 Tasks | tasks.md | Created: 104 tasks in six sequential iterations (merged tasks keep their IDs), updated for the decisions of 2026-12-06. |
 | Implementation | Slices A to I below | Not started. Tests written first, not run. |
 
 Slices are the input of Phase 2. Each slice writes its tests first, then its code. Test names are proposed. The test lists below are the main tests of each slice. tasks.md is the complete list, and it adds the tests of the rule checks, the pairing and the refusals.
@@ -139,7 +139,7 @@ Slices are the input of Phase 2. Each slice writes its tests first, then its cod
 | F. Jobs | `core/tests/jobs/test_jobs.cpp`: `test_job_carries_motif_member` | `core/src/path` (job wiring) |
 | G. Checkers | Self-test of `tools/check_vector_sequence.py`: rejects a string that crosses the outline, a broken continuity, a forbidden chord | `tools/gen_vector_vectors.py`, `tools/check_vector_sequence.py` |
 | H. UI | `tests/ui/scenarios/compute-nails-motif.json` (written, not run) | `ComputeNailsPage.xaml`, `.xaml.cs` |
-| I. Docs (docs submodule) | None | ADR 0042, `.loomora` schema, compute.json schema, on a docs branch with owner approval |
+| I. Docs (docs submodule) | None | ADR 0042, `.loomora` schema, compute.json schema, on a docs branch |
 
 Order: A, B, C, D, E, F, G, H, I. Slice G gives the independent check of spec FR-018. Its admissibility rules come from the spec 006 FR-002 text, not from the core code, so the check stays independent.
 
@@ -168,14 +168,14 @@ The gap items of the task review are decided: D1 to D5 (owner decisions of 2026-
 - **O-6** Joining strings (R-05, R-10, R-11). Decided (option A): joining strings are new strings, counted in `added_strings`.
 - **O-7** Library for the exact pairing. Decided by the owner: LEMON, master branch at commit 38f64dd324c7a6c4d08fca0f75e54700e5e56329 (29 July 2020).
 
-## Spec Changes and Owner Actions
+## Spec Changes and Open Items
 
 Applied to spec.md on 2026-12-06: the scope sentence, the triangulation `spacing_mm` row, the Motif rows, the format assumption, FR-009, FR-012, FR-016, FR-019 b, FR-021, SC-005 and the LEMON assumption. The matching research items are resolved (C-1, C-2, C-4, C-7, C-9, C-11).
 
-Owner actions still open:
+Open items:
 
 - Requirements §2.3: list the Motif choice for the other UIs as postponed (T093).
-- Docs submodule: one docs branch for ADR 0042 and the schema changes, with owner approval (T062 to T065). The docs pointer is not moved.
+- Docs submodule: one docs branch for ADR 0042 and the schema changes (T062 to T065). The docs pointer is not moved before the owner's merge decision (project CLAUDE.md).
 
 ## ADR 0042 Outline (Proposed, in docs/implementation/adr/)
 
