@@ -51,7 +51,8 @@ struct AdapterInfo {
 };
 
 // Adapter at index of the factory, in the order of research D9: high performance first. Returns false when index is past
-// the last adapter, and then writes nothing to info. On success the caller owns info->adapter.
+// the last adapter or its description cannot be read, and then writes nothing to info. On success the caller owns
+// info->adapter.
 typedef bool (*EnumerateAdapterFn)(void *context, void *factory, std::uint32_t index, AdapterInfo *info);
 
 // D3D12CreateDevice(adapter, minimum_feature_level, IID of the ID3D12Device interface). adapter is an object returned by
@@ -132,9 +133,9 @@ enum class AdapterKind { kHardware, kSoftware };
 // created and removes one when it is released (FR-017). The runtime and its devices share the count.
 typedef std::shared_ptr<std::atomic<std::size_t>> LiveObjectCount;
 
-// Owns the loader table, the clock, the cached capability report and the kernels of the last check. The report is
-// computed once per runtime, and the C API keeps one runtime per process (research D8). Every device created by
-// create_device must be destroyed before the runtime.
+// Owns the loader table, the clock, the cached capability reports (one per adapter kind) and the kernels of the last
+// check. Each report is computed once per runtime, and the C API keeps one runtime per process (research D8). Every
+// device created by create_device must be destroyed before the runtime.
 class GpuRuntime {
 public:
     // Stores the loader table and the clock. Loads nothing and starts no thread. Never fails.
@@ -143,23 +144,24 @@ public:
     GpuRuntime(const GpuRuntime &) = delete;
     GpuRuntime &operator=(const GpuRuntime &) = delete;
 
-    // Returns the capability report. The first call runs the steps of research D8 in this order. Load d3d12.dll and
-    // dxgi.dll (kNoDriver when one fails). Create the DXGI factory and choose the hardware adapter (kNoDriver when either
-    // fails). Create a device at feature level 11_0 and read its highest feature level (kNoDirect3d12 when the device is
-    // not created or its level is below 11_0). Load d3dcompiler_47.dll (kNoShaderCompiler). Compile every kernel
-    // (kKernelCompileFailed). Read the memory budget (kNoDriver when the query fails). The first failing step gives the
-    // report, and the later steps do not run. The result is cached. The first call can take about one second. Thread-safe:
-    // a concurrent call waits for the first one.
-    CapabilityReport capability();
+    // Returns the capability report of the adapter kind: the hardware adapter by default, or the WARP adapter for
+    // AdapterKind::kSoftware. The first call for a kind runs the steps of research D8 in this order. Load d3d12.dll and
+    // dxgi.dll, and create the DXGI factory (kNoDriver when one fails). Load d3dcompiler_47.dll (kNoShaderCompiler).
+    // Compile every kernel (kKernelCompileFailed). The kernels need no adapter, so they compile on a host without a
+    // hardware GPU. Choose the adapter of kind (kNoDriver when none exists). Create a device at feature level 11_0 and
+    // read its highest feature level (kNoDirect3d12 when the device is not created or its level is below 11_0). Read the
+    // memory budget (kNoDriver when the query fails). The first failing step gives the report, and the later steps do
+    // not run. The report of each kind is cached on its own. The first call for a kind can take about one second.
+    // Thread-safe: a concurrent call waits for the first one.
+    CapabilityReport capability(AdapterKind kind = AdapterKind::kHardware);
 
-    // Discards the cached report and runs the steps again, as capability() does. Returns the new report.
-    CapabilityReport refresh_capability();
+    // Discards the cached report of kind and runs the steps again, as capability() does. Returns the new report.
+    CapabilityReport refresh_capability(AdapterKind kind = AdapterKind::kHardware);
 
-    // Creates a Direct3D 12 device on the adapter of kind, at feature level 11_0 or above. Pre: capability() ran at
-    // least once. Post: live_gpu_objects() is one more than before. A hardware device is refused with the reason of the
-    // cached report when that report is not usable. A software device needs only the DXGI factory of the check. Throws
-    // GpuError with the reason of research D8 when no adapter of kind exists, and with the HRESULT when the device
-    // cannot be created. Thread-safe.
+    // Creates a Direct3D 12 device on the adapter of kind, at feature level 11_0 or above. Pre: capability(kind) ran at
+    // least once. Post: live_gpu_objects() is one more than before. Throws GpuError with the reason of the cached report
+    // of kind when that report is not usable, with the reason of research D8 when the kernels are missing or no adapter
+    // of kind exists, and with the HRESULT when the device cannot be created. Thread-safe.
     std::unique_ptr<D3D12Device> create_device(AdapterKind kind);
 
     // Returns the compiled kernels of the last check. The list is empty when no check ran, or when the last check
