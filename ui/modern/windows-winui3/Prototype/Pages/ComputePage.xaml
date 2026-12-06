@@ -459,9 +459,9 @@
                             <ComboBox x:Name="EngineBox" Header="Engine" HorizontalAlignment="Stretch"
                                       SelectedIndex="0" SelectionChanged="EngineBox_SelectionChanged"
                                       AutomationProperties.Name="Engine"
-                                      AutomationProperties.HelpText="Automatic uses the graphics card when it is usable, and the processor otherwise."
+                                      AutomationProperties.HelpText="Auto uses the graphics card when it is usable, and the processor otherwise."
                                       AutomationProperties.AutomationId="compute.engine-combo">
-                                <ComboBoxItem Content="Automatic" />
+                                <ComboBoxItem Content="Auto" />
                                 <ComboBoxItem Content="CPU" />
                                 <ComboBoxItem x:Name="GpuEngineItem" Content="GPU" />
                             </ComboBox>

@@ -603,7 +603,8 @@ public sealed partial class ComputePage : Page
     // CPU the reason follows.
     private static string PostRunEngineText(EngineFacts facts)
     {
-        string line = "Engine: " + EngineName(facts) + ", " + TimeText(facts.ElapsedMs) + ".";
+        string engine = facts.Used == "gpu" ? "Engine: GPU (" + facts.Adapter + "), " : "Engine: CPU, ";
+        string line = engine + TimeText(facts.ElapsedMs) + ".";
         bool autoOnCpu = facts.Requested == "auto" && facts.Used == "cpu";
         return autoOnCpu ? WithReason(line, facts.Reason) : line;
     }
