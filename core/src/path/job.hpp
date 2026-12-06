@@ -78,12 +78,13 @@ public:
     // that has the frame box's proportions (frame_window, no stretch: any proportions are accepted), applies the image
     // adjustments of compute.json (research D2), and chooses the highest resolution level whose canvas fits
     // available_bytes (research D9). The level is the same for both engines. Then it resolves the engine used
-    // (research D8, D10): a request other than cpu reads the capability report of runtime, which the runtime computes
-    // once and then caches. A null runtime means that the process has no GPU: a gpu request is refused and auto takes
-    // the CPU. Returns 0 and *out, or a LOOMORA_ERR_* code with "<field>: <message>" written to msg (cap bytes,
-    // NUL-terminated). A refused gpu request gives LOOMORA_ERR_INVALID_ITEM, or LOOMORA_ERR_NO_MEMORY for memory and
-    // size, with the message "engine: <reason>". Pre: runtime is null or outlives the job, since the GPU search keeps
-    // it. Thread use: as advance, one thread at a time.
+    // (research D8, D10): a request other than cpu reads the capability report of its adapter kind (gpu_adapter),
+    // which the runtime computes once per kind and then caches. A null runtime means that the process has no GPU: a
+    // gpu request is refused and auto takes the CPU. Returns 0 and *out, or a LOOMORA_ERR_* code with
+    // "<field>: <message>" written to msg (cap bytes, NUL-terminated). A refused gpu request gives
+    // LOOMORA_ERR_INVALID_ITEM, or LOOMORA_ERR_NO_MEMORY for memory and size, with the message "engine: <reason>".
+    // Pre: runtime is null or outlives the job, since the GPU search keeps it. Thread use: as advance, one thread
+    // at a time.
     static std::int32_t create(const format::ProjectReader &project, const char *json, std::size_t len,
                                const std::uint8_t *target_rgba, std::uint32_t target_w, std::uint32_t target_h,
                                std::uint64_t available_bytes, std::unique_ptr<Job> *out, char *msg, std::size_t cap,

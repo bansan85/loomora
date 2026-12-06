@@ -221,6 +221,22 @@ TEST_CASE("a request with engine gpu and gpu_adapter software creates a job", "[
     loomora_project_close(project);
 }
 
+// gpu_info caches the hardware report. A software request is decided by its own report, so a hardware report that is
+// unusable (a machine without a hardware GPU) must not refuse it.
+TEST_CASE("a software request creates a job after gpu_info has cached the hardware report", "[path][gpu-c-api]") {
+    gpu_info_text(0);
+    fstest::ScratchDir dir("gpu-api-cached");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    loomora_path_job *job = nullptr;
+    REQUIRE(create_job(project, ids, 10, kGpuSoftware, &job) == 0);
+    REQUIRE(job != nullptr);
+
+    loomora_path_job_free(job);
+    loomora_project_close(project);
+}
+
 TEST_CASE("job engine: a GPU job names gpu as requested and used, its adapter and reason, and no batch yet",
           "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-engine");

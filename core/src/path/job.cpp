@@ -254,13 +254,14 @@ gpu::CapabilityReport no_runtime_report() {
 #endif
 }
 
-// The report that the engine choice of a request reads. A cpu request reads none, so it never starts the runtime.
-gpu::CapabilityReport report_of(Engine requested, gpu::GpuRuntime *runtime) {
+// The report that the engine choice of a request reads: the one of the adapter kind the request asks for. A cpu
+// request reads none, so it never starts the runtime.
+gpu::CapabilityReport report_of(Engine requested, gpu::AdapterKind kind, gpu::GpuRuntime *runtime) {
     if (requested == kEngineCpu)
         return gpu::CapabilityReport();
     if (runtime == nullptr)
         return no_runtime_report();
-    return runtime->capability();
+    return runtime->capability(kind);
 }
 
 // The refusal of a gpu request: "engine: " and the reason (contracts/c-api-path-gpu.md, Request).
@@ -269,11 +270,21 @@ std::int32_t refuse_engine(char *msg, std::size_t cap, const gpu::EngineChoice &
     return choice.refusal == gpu::Refusal::kNoMemory ? LOOMORA_ERR_NO_MEMORY : LOOMORA_ERR_INVALID_ITEM;
 }
 
-// The clock of a job without a GPU runtime: std::clock in milliseconds, the wall time on Windows (the one platform
-// with a GPU engine) and the processor time elsewhere.
+// The one clock read used when the job has no GPU runtime (clock_for): std::clock in milliseconds, the wall time on
+// Windows (the one platform with a GPU engine) and the processor time elsewhere.
 std::uint64_t processor_now_ms(void *) {
     const std::uint64_t ticks = static_cast<std::uint64_t>(std::clock());
     return ticks * 1000u / static_cast<std::uint64_t>(CLOCKS_PER_SEC);
+}
+
+// The clock that times the advance calls: the runtime's clock, or processor_now_ms when the job has no runtime.
+gpu::ClockSeam clock_for(gpu::GpuRuntime *runtime) {
+    if (runtime != nullptr)
+        return runtime->clock();
+    gpu::ClockSeam seam;
+    seam.now_ms = &processor_now_ms;
+    seam.context = nullptr;
+    return seam;
 }
 
 // Adds the clock time between its construction and its destruction to a total (the work of one advance call).
@@ -323,7 +334,8 @@ struct Job::Impl {
     Impl()
         : frame_id(0), layout_id(0), image_id(0), spool_id(0), line_count(0), level(0), canvas_w(0), canvas_h(0),
           phase(kJobPrepare), stop_reason(0), lines(0), length_um(0.0), error_percent(100.0),
-          runtime(nullptr), adapter_kind(gpu::AdapterKind::kHardware), gpu_search(nullptr) {
+          runtime(nullptr), adapter_kind(gpu::AdapterKind::kHardware), clock(clock_for(nullptr)),
+          gpu_search(nullptr) {
         input.admissibility = nullptr;
         input.string_diameter = 0;
         input.transparency = 0.0;
@@ -333,8 +345,6 @@ struct Job::Impl {
         source.spool_diameter_mm = 0.0;
         source.min_distance_mm = 0.0;
         source.string_diameter_mm = 0.0;
-        clock.now_ms = &processor_now_ms;
-        clock.context = nullptr;
         engine.requested = kEngineAuto;
         engine.used = kEngineUsedCpu;
         engine.elapsed_ms = 0;
@@ -420,7 +430,9 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         engine_size.nails = nails_table.size();
         engine_size.lines = rq.line_count;
         engine_size.layers = layers;
-        const gpu::CapabilityReport report = report_of(rq.engine, runtime);
+        const gpu::AdapterKind kind =
+            rq.gpu_adapter == kGpuAdapterSoftware ? gpu::AdapterKind::kSoftware : gpu::AdapterKind::kHardware;
+        const gpu::CapabilityReport report = report_of(rq.engine, kind, runtime);
         gpu::EngineQuery query;
         query.requested = rq.engine;
         query.report = report;
@@ -504,10 +516,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.engine.adapter = choice.used == kEngineUsedGpu ? report.adapter : std::string();
         s.engine.reason = choice.reason;
         s.runtime = runtime;
-        s.adapter_kind =
-            rq.gpu_adapter == kGpuAdapterSoftware ? gpu::AdapterKind::kSoftware : gpu::AdapterKind::kHardware;
-        if (runtime != nullptr)
-            s.clock = runtime->clock();
+        s.adapter_kind = kind;
+        s.clock = clock_for(runtime);
 
         if (checked.has_composition)
             s.composition_snapshot = composition_snapshot_of(checked);
