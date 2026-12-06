@@ -1331,8 +1331,11 @@ def check_engine_refused(data):
 
 
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps):
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None):
+    """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report."""
     lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
+    if gpu_report is not None:
+        lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
@@ -1556,8 +1559,9 @@ def engine_gpu_unusable():
     description = ("Compute path engine control with no usable GPU (spec 009, US2): Auto falls back to the CPU and the text "
                    "gives the reason, CPU can be chosen with its exact text, and the run goes on the CPU.")
     assumptions = [
-        "the test machine has no hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable (for example a "
-        "virtual machine without one). On another machine the first expect fails: the wrong state is reported, never skipped.",
+        "the scenario key gpu_report is unusable: before the first step the test runner replaces the report of "
+        "loomora_path_gpu_info that the page reads by an unusable one, whatever the machine has. This is a test-only seam of "
+        "the runner, the product code reads no test flag.",
         "the GPU item is disabled, with the reason of the report as its tooltip and as the text under the control. The "
         "tooltip sits on the item and no step reads a combo item, so only the text is checked (open point).",
         "the reason is the report's reason, one line. Its text is not known to this tool: the expect reads the fixed part "
@@ -1584,9 +1588,9 @@ def engine_auto_cpu():
                    "the run is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and "
                    "the reason.")
     assumptions = [
-        "the test machine has no hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, as in "
-        "compute-engine-gpu-unusable. On another machine the first expect fails: the wrong state is reported, never skipped.",
-        "the reason is the report's reason of this machine and is not known to this tool: each expect reads the fixed "
+        "the scenario key gpu_report is unusable, as in compute-engine-gpu-unusable: the test runner replaces the report "
+        "that the page reads by an unusable one before the first step (test-only seam), whatever the machine has.",
+        "the reason is the report's reason and is not known to this tool: each expect reads the fixed "
         "part of the text with contains.",
         "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, "
         "the time by engine_time_text, the reason is not checked.",
@@ -1627,12 +1631,17 @@ def engine_forced_gpu_refused():
     return "compute-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
 
 
+# The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
+UNUSABLE_GPU_SCENARIOS = ("compute-engine-gpu-unusable", "compute-engine-auto-cpu")
+
+
 def gen_compute_engine():
     """The four engine scenarios of spec 009, as {file name: (file count, text)}."""
     out = {}
     for name, description, assumptions, files, steps in (engine_gpu_usable(), engine_gpu_unusable(),
                                                          engine_auto_cpu(), engine_forced_gpu_refused()):
-        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps))
+        gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
+        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report))
     return out
 
 

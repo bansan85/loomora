@@ -119,6 +119,12 @@ internal sealed partial class ScenarioRunner
                 error = "\"files\" must be an array";
                 return null;
             }
+            string? seamError = GpuReportSeam.Validate(root);
+            if (seamError != null)
+            {
+                error = seamError;
+                return null;
+            }
             string name = Path.GetFileNameWithoutExtension(path);
             if (root.TryGetProperty("name", out JsonElement nameElement) &&
                 nameElement.ValueKind == JsonValueKind.String && nameElement.GetString()!.Length != 0)
@@ -171,6 +177,7 @@ internal sealed partial class ScenarioRunner
         _ = MonitorDialogsAsync();
         await WaitForWindowReadyAsync();
         await StartLiveEventsIfNeededAsync();
+        GpuReportSeam.InstallIfAsked(_document.RootElement);
         int index = 0;
         foreach (JsonElement step in _document.RootElement.GetProperty("steps").EnumerateArray())
         {

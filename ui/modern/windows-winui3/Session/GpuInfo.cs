@@ -50,6 +50,14 @@ internal sealed class GpuInfo : INotifyPropertyChanged
         _ = Task.Run(() => Deliver(ReadAnswer()));
     }
 
+    // Replaces the cached answer and skips the library check. Called on the UI thread before the page reads the report.
+    // The test runner is the only caller (UiTest/GpuReportSeam.cs).
+    internal void Preset(GpuAnswer answer)
+    {
+        _asked = true;
+        Apply(answer);
+    }
+
     // Worker thread. A library without the GPU functions (API version 1) gives the "no GPU engine" answer without calling
     // them. A library that cannot be loaded, or lacks an entry point, gives an answer that carries the error text.
     private static GpuAnswer ReadAnswer()
