@@ -34,7 +34,7 @@ Example answer:
 ## Engine of a job
 
 ```c
-/* Writes {"requested":"auto|cpu|gpu","used":"cpu|gpu","adapter":"...","reason":"...","elapsed_ms":N} for the
+/* Writes {"requested":"auto|cpu|gpu","used":"cpu|gpu","adapter":"...","reason":"...","elapsed_ms":N,"batches":N} for the
    job into buf, same size rules as loomora_path_gpu_info. Valid from creation. elapsed_ms grows with each
    advance call. */
 int64_t loomora_path_job_engine(const loomora_path_job *job, char *buf, size_t cap);
@@ -64,8 +64,9 @@ Refusals, by `loomora_path_validate` and `loomora_path_job_create`:
 ## Progress and results
 
 - `loomora_path_progress`: unchanged (48 bytes, `reserved` stays 0).
+- `loomora_progress_fn` in `advance`: the CPU engine calls it after each line, as in spec 006. The GPU engine calls it after each batch of lines with the lines done so far (`done` jumps by the batch size). A non-zero return stops the run after the current batch, so Stop takes effect within one second (spec FR-006). The batch is sized by the backend, not by the caller.
 - `loomora_path_job_settings`: the new members of data-model.md ("Result settings").
-- `loomora_path_job_preview`, `loomora_path_job_thumbnail_png`, `loomora_path_job_canvas_png`: same signatures. With the GPU engine the picture is read back from the GPU layers (research D2), so its bytes may differ from the CPU picture.
+- `loomora_path_job_preview`, `loomora_path_job_thumbnail_png`, `loomora_path_job_canvas_png`: same signatures. The picture is drawn on the CPU from the recorded steps with both engines (research D2), so two identical sequences give identical bytes.
 
 ## Threading
 

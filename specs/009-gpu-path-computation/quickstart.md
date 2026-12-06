@@ -18,29 +18,46 @@ cmake --build --preset host-msvc
 
 Expected: no warning. The option `LOOMORA_GPU_ENGINE` is ON in this preset. The same sources must still build with it OFF (any other preset, for example the Linux host build in WSL under `~/loomora-build/<target>`).
 
-## 2. Arithmetic and kernels on WARP (any machine)
+## 2. Arithmetic, geometry and gains on WARP (any machine)
 
 ```text
 python tools/verify.py --changed
 ```
 
-Expected: the `core/tests/path/gpu/` tests pass: 64-bit helpers, `covers`, fixed-point functions and the band superset match the CPU bit for bit.
+Expected: the `core/tests/path/gpu/` tests pass:
+- the 64-bit helpers and the coverage test match their references bit for bit,
+- the GPU gain of a candidate equals the CPU `gain_of` for the same points,
+- the GPU leave and arrive points and step lengths are within 1 micrometre of the CPU ones (the count of exact matches is printed).
 
-## 3. Equivalence on WARP (any machine)
+## 3. Full runs on WARP (any machine)
 
-The Catch2 tag `[gpu-equivalence]` runs every vector of `core/tests/vectors-006.json` and the random small instances on both engines.
+Tags `[gpu-valid]`, `[gpu-stop]`, `[gpu-batch]`, `[gpu-determinism]`:
+- every step of every GPU run is admissible, the string stays within the budget, the residual error decreases with each line,
+- each stop condition ends the run with its reason,
+- `run(n)` then `run(m)` equals `run(m)`, and batch size 1 equals batch size 256,
+- two runs give the same sequence.
 
-Expected: every case prints `identical`. A difference prints the first differing step (nail and rotation of both engines) and fails.
+## 4. Comparison report (any machine)
 
-## 4. Equivalence and speed on hardware (needs a GPU)
+Tag `[gpu-compare]` runs every vector of `core/tests/vectors-006.json` and the random small instances on both engines and prints the report of User Story 4:
 
-The Catch2 tag `[gpu-hardware]` runs the reference project (circular frame, 250 nails, standard resolution, up to 3,000 lines) on the CPU and on the hardware adapter.
+```text
+project  nails  canvas  cpu: lines length error ms  gpu: lines length error ms  result
+v-012    12     64x64   cpu: 41 ...                gpu: 41 ...                identical
+v-031    24     96x96   cpu: 87 ...                gpu: 87 ...                differs at step 53 (cpu 7 cw, gpu 7 ccw), error +0.12
+```
 
-Expected: identical sequences, the same stop reason (1,435 lines), and a time ratio of at least 5 (SC-001, first target). The run prints one line per engine: time, lines, engine. When no hardware adapter exists the tag reports "not run: no hardware adapter", never a pass (FR-015).
+Expected: the report is complete. A difference is not a failure. The owner reads it and decides on a tolerance.
 
-## 5. Fallbacks
+## 5. Hardware: speed and CPU waits (needs a GPU)
 
-The tag `[gpu-fallback]` uses a fake loader. Expected rows:
+Tag `[gpu-hardware]` runs the reference project (circular frame, 250 nails, standard resolution, up to 3,000 lines) on the CPU and on the hardware adapter.
+
+Expected: both stop for the same reason, the GPU is at least 5 times faster (SC-001, first target), and the exchange counter `batches` is at most one tenth of the lines (SC-007). The run prints one line per engine: time, lines, final error. With no hardware adapter the tag reports "not run: no hardware adapter", never a pass (FR-015).
+
+## 6. Fallbacks
+
+Tag `[gpu-fallback]` uses a fake loader and a fake clock. Expected rows:
 
 | Fake loader | Auto | Forced GPU |
 |---|---|---|
@@ -48,27 +65,26 @@ The tag `[gpu-fallback]` uses a fake loader. Expected rows:
 | Device at feature level 10 | CPU | refused |
 | Shader compile error | CPU | refused |
 | Budget below the estimate | CPU | refused (`LOOMORA_ERR_NO_MEMORY`) |
-| Canvas above 33.5 million pixels | CPU | refused |
+| Canvas above 33.5 million pixels, or more than 16,000 nails | CPU | refused |
 
 Also: a build without `LOOMORA_HAS_GPU_ENGINE` reports `usable: false`, "This build has no GPU engine.".
 
-## 6. Stop, resume, release
+## 7. Stop and release
 
-Tags `[gpu-stop]` and `[gpu-resume]`:
+Tag `[gpu-release]`:
 - Stop after about 500 lines ends within one second, and the saved result holds the lines shown.
-- `advance(1)` repeated N times equals `advance(N)`.
 - After each test, no GPU object is alive (a counter in the test device wrapper is zero), including after a job freed while running.
 
-## 7. Windows Modern UI, by hand
+## 8. Windows Modern UI, by hand
 
 1. Open the reference project, go to Compute path.
-2. With a GPU: `GPU` is enabled. Select it, press Start. The page shows lines, length and error as on the CPU. After the end it says `Engine: GPU (<adapter>), <time>.`
+2. With a GPU: `GPU` is enabled. Select it, press Start. The page shows lines, length and error, updated in steps. After the end it says `Engine: GPU (<adapter>), <time>.`
 3. Save the computation, open the workshop: the steps are in the computed order.
 4. Without a GPU (or with the test build that reports none): `GPU` is disabled with the reason, `Auto` computes on the CPU and says so.
 
-## 8. Records
+## 9. Records
 
-One measurement record for the speed-up (CPU time, GPU time, adapter, canvas, nails, lines) goes to `docs/implementation/validation/results/009-gpu-path-computation/` on a docs branch. No screenshot unless the owner approves (constitution V). `fallbacks.json` gets the `gpu-engine` entry.
+One measurement record for the speed-up and the comparison report of the reference project (CPU time, GPU time, adapter, canvas, nails, lines, final errors) goes to `docs/implementation/validation/results/009-gpu-path-computation/` on a docs branch. No screenshot unless the owner approves (constitution V). `fallbacks.json` gets the `gpu-engine` entry.
 
 ## Not verified by this guide
 
