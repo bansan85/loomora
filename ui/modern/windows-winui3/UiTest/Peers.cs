@@ -41,6 +41,18 @@ internal static class Peers
         return null;
     }
 
+    // True when the element and each of its ancestors is Visible: a collapsed element stays in the visual tree but is
+    // not in the UI Automation tree.
+    internal static bool IsShown(FrameworkElement element)
+    {
+        for (DependencyObject? node = element; node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed })
+                return false;
+        }
+        return true;
+    }
+
     // Every element that has an automation id, in tree order (for the a11y-names scenario).
     internal static void CollectWithIds(DependencyObject root, List<FrameworkElement> into)
     {
