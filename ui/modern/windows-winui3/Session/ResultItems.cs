@@ -1,10 +1,10 @@
 // The results of the open project as the Project and Workshop pages need them: read from the editor (which holds the
 // staged edits) or from the reader (a project that has not been edited yet), with the facts and the thumbnail of each
-// taken from its item JSON, and whether it depends on a 3D frame (such a result is listed read-only, marked
-// "3D, planned", and is not offered to the workshop or the exports). The rename keeps every member of the result but
-// its name (loomora_editor_replace_item: a result's only change is its name); the removal is
-// loomora_editor_remove_item, asked through DependentsDialog by the page. Source: tasks.md T078,
-// contracts/ui-session.md (Pages, Workshop).
+// taken from its item JSON, the engine of each taken from its settings.json (spec 009), and whether it depends on a 3D
+// frame (such a result is listed read-only, marked "3D, planned", and is not offered to the workshop or the exports).
+// The rename keeps every member of the result but its name (loomora_editor_replace_item: a result's only change is its
+// name); the removal is loomora_editor_remove_item, asked through DependentsDialog by the page. Source: tasks.md T078,
+// contracts/ui-session.md (Pages, Workshop), contracts/ui-compute-path-engine.md (Saved result).
 using System;
 using System.Collections.Generic;
 using System.Text.Encodings.Web;
@@ -12,6 +12,23 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace Loomora.WinUI.Session;
+
+// The engine of a result, from the settings object of its settings.json (spec 009): the engine requested ("auto", "cpu" or
+// "gpu"), the engine used ("cpu" or "gpu") and the adapter name, empty unless the GPU ran.
+internal sealed record ResultEngine(string Requested, string Used, string Adapter)
+{
+    // The two facts a result lists, in the words of the engine control: "Engine requested: Auto, Engine used: GPU (adapter)".
+    public string Text => "Engine requested: " + RequestedName + ", Engine used: " + UsedName;
+
+    private string RequestedName => Requested switch
+    {
+        "auto" => "Auto",
+        "cpu" => "CPU",
+        _ => "GPU",
+    };
+
+    private string UsedName => Used != "gpu" ? "CPU" : Adapter.Length == 0 ? "GPU" : "GPU (" + Adapter + ")";
+}
 
 // One result of the project: the members the pages show, and the whole JSON object it was read from.
 internal sealed class ResultRecord
@@ -22,6 +39,9 @@ internal sealed class ResultRecord
     public int SpoolCount { get; init; }
     public bool Is3D { get; init; }
     public string? ThumbnailEntry { get; init; }
+
+    // Null for a result saved before spec 009, or whose settings have no engine members.
+    public ResultEngine? Engine { get; init; }
     public JsonObject Raw { get; init; } = new JsonObject();
 }
 
@@ -40,7 +60,7 @@ internal static unsafe class ResultItems
             return results;
         HashSet<uint> frames3D = Frames3D(session);
         foreach (JsonObject item in Items(session, Native.KindResult))
-            if (Describe(item, frames3D) is ResultRecord record)
+            if (Describe(session, item, frames3D) is ResultRecord record)
                 results.Add(record);
         return results;
     }
@@ -116,7 +136,7 @@ internal static unsafe class ResultItems
         return ids;
     }
 
-    private static ResultRecord? Describe(JsonObject item, HashSet<uint> frames3D)
+    private static ResultRecord? Describe(ProjectSession session, JsonObject item, HashSet<uint> frames3D)
     {
         if (Id(item, "id") is not uint id)
             return null;
@@ -129,8 +149,37 @@ internal static unsafe class ResultItems
             SpoolCount = item["spools"] is JsonArray spools ? spools.Count : 0,
             Is3D = frames3D.Contains(frame),
             ThumbnailEntry = item["thumbnail"] is JsonObject thumbnail ? Text(thumbnail, "entry") : null,
+            Engine = ReadEngine(session, item),
             Raw = item,
         };
+    }
+
+    // The engine members of the settings.json the item refers to (its "settings" entry, full profile only). Null when the item
+    // has no settings, the entry is absent or is not JSON, or its engine members are missing or unknown. Unknown members are
+    // ignored. Read on the UI thread, as the item JSON is.
+    private static ResultEngine? ReadEngine(ProjectSession session, JsonObject item)
+    {
+        if (item["settings"] is not JsonObject reference || Text(reference, "entry") is not string entry)
+            return null;
+        byte[]? bytes;
+        lock (BlockSources.ReaderLock)
+            bytes = session.ReadEntry(entry);
+        if (bytes == null)
+            return null;
+        try
+        {
+            if (JsonNode.Parse(bytes) is not JsonObject settings)
+                return null;
+            string requested = Text(settings, "engine_requested") ?? string.Empty;
+            string used = Text(settings, "engine") ?? string.Empty;
+            if (requested is not ("auto" or "cpu" or "gpu") || used is not ("cpu" or "gpu"))
+                return null;
+            return new ResultEngine(requested, used, Text(settings, "gpu_adapter") ?? string.Empty);
+        }
+        catch (JsonException)
+        {
+            return null; // a settings entry that is not JSON gives no engine facts, as a missing one does
+        }
     }
 
     private static uint? Id(JsonObject item, string member) =>

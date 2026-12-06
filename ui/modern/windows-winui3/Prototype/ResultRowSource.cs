@@ -43,7 +43,8 @@ internal sealed class ResultRow
 
     public ImageSource? Thumbnail { get; }
 
-    public string Facts => Count(Record.Steps, "step") + ", " + Count(Record.SpoolCount, "spool");
+    public string Facts => Count(Record.Steps, "step") + ", " + Count(Record.SpoolCount, "spool")
+                           + (Record.Engine is { } engine ? ", " + engine.Text : string.Empty);
 
     // The label of a 3D result, empty for the others.
     public string Summary => Record.Is3D ? "3D, planned" : string.Empty;

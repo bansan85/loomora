@@ -127,7 +127,10 @@ public sealed partial class ComputePage : Page
             ProjectState.Changed += ProjectState_Changed;
             PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
             PathComputationSession.Shared.PropertyChanged += Job_PropertyChanged;
-            _ = LoadGpuInfoAsync();
+            GpuInfo.Shared.PropertyChanged -= Gpu_PropertyChanged;
+            GpuInfo.Shared.PropertyChanged += Gpu_PropertyChanged;
+            GpuInfo.Shared.Check();
+            UpdateGpuItem();
             Refresh();
             UpdateProgress();
             _ = UpdatePreviewAsync();
@@ -136,6 +139,7 @@ public sealed partial class ComputePage : Page
         {
             ProjectState.Changed -= ProjectState_Changed;
             PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
+            GpuInfo.Shared.PropertyChanged -= Gpu_PropertyChanged;
             _previewTimer.Stop();
         };
 
@@ -539,14 +543,9 @@ public sealed partial class ComputePage : Page
         _ = Save();
     }
 
-    // True once GpuInfo has the answer of the backend: until then the GPU item is disabled and the engine line says so.
-    private bool _gpuChecked;
-
-    // Asks the backend about the graphics card when the page opens. GpuInfo asks on a worker thread and keeps the answer.
-    private async Task LoadGpuInfoAsync()
+    // The answer of the graphics card arrives on the UI thread: the GPU item and the engine line follow it.
+    private void Gpu_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        await GpuInfo.LoadAsync();
-        _gpuChecked = true;
         UpdateGpuItem();
         UpdateEngine();
     }
@@ -557,8 +556,9 @@ public sealed partial class ComputePage : Page
     {
         if (GpuEngineItem == null)
             return;
-        GpuEngineItem.IsEnabled = _gpuChecked && GpuInfo.Usable;
-        string help = !_gpuChecked ? CheckingGpu : GpuInfo.Usable ? string.Empty : GpuInfo.Reason;
+        GpuInfo gpu = GpuInfo.Shared;
+        GpuEngineItem.IsEnabled = gpu.Checked && gpu.Usable;
+        string help = !gpu.Checked ? CheckingGpu : gpu.Usable ? string.Empty : gpu.Reason;
         AutomationProperties.SetHelpText(GpuEngineItem, help);
         ToolTipService.SetToolTip(GpuEngineItem, help.Length == 0 ? null : help);
     }
@@ -574,15 +574,16 @@ public sealed partial class ComputePage : Page
 
     private string EngineLine()
     {
-        if (!_gpuChecked)
+        GpuInfo gpu = GpuInfo.Shared;
+        if (!gpu.Checked)
             return CheckingGpu;
-        if (_refusal != null && IsEngineRefusal(_refusal))
+        if (_refusal != null && PathComputationSession.IsEngineRefusal(_refusal))
             return _refusal;
         string? json = PathComputationSession.Shared.EngineJson;
         if (json == null)
         {
             string requested = Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)];
-            return PreRunEngineText(requested, GpuInfo.Usable, GpuInfo.Adapter, GpuInfo.Reason);
+            return PreRunEngineText(requested, gpu.Usable, gpu.Adapter, gpu.Reason);
         }
         EngineFacts facts = ParseEngine(json);
         return PathComputationSession.Shared.IsRunning ? "Engine: " + EngineName(facts) + "." : PostRunEngineText(facts);
@@ -602,7 +603,8 @@ public sealed partial class ComputePage : Page
     // CPU the reason follows.
     private static string PostRunEngineText(EngineFacts facts)
     {
-        string line = "Engine: " + EngineName(facts) + ", " + TimeText(facts.ElapsedMs) + ".";
+        string engine = facts.Used == "gpu" ? "Engine: GPU (" + facts.Adapter + "), " : "Engine: CPU, ";
+        string line = engine + TimeText(facts.ElapsedMs) + ".";
         bool autoOnCpu = facts.Requested == "auto" && facts.Used == "cpu";
         return autoOnCpu ? WithReason(line, facts.Reason) : line;
     }
@@ -610,12 +612,17 @@ public sealed partial class ComputePage : Page
     // The engine used, with the adapter name for the GPU.
     private static string EngineName(EngineFacts facts) => facts.Used == "gpu" ? "GPU (" + facts.Adapter + ")" : "CPU";
 
-    // Seconds with one decimal below one minute, else minutes and seconds.
+    // Seconds with one decimal below one minute ("59.9 s"), else minutes and seconds ("1 min 1 s"). The digits past the shown
+    // ones are dropped: 59999 ms is 59.9 s, and 61500 ms is 1 min 1 s.
     private static string TimeText(long elapsedMs)
     {
         if (elapsedMs < 60000)
-            return (elapsedMs / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " s";
-        long seconds = (elapsedMs + 500) / 1000;
+        {
+            long tenths = elapsedMs / 100;
+            return (tenths / 10).ToString(CultureInfo.InvariantCulture) + "."
+                + (tenths % 10).ToString(CultureInfo.InvariantCulture) + " s";
+        }
+        long seconds = elapsedMs / 1000;
         return (seconds / 60).ToString(CultureInfo.InvariantCulture) + " min "
             + (seconds % 60).ToString(CultureInfo.InvariantCulture) + " s";
     }
@@ -636,9 +643,6 @@ public sealed partial class ComputePage : Page
             root.GetProperty("reason").GetString() ?? string.Empty,
             root.GetProperty("elapsed_ms").GetInt64());
     }
-
-    // A refusal of the engine: a message of LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY that starts with "engine: ".
-    private static bool IsEngineRefusal(string refusal) => refusal.StartsWith("engine: ", StringComparison.Ordinal);
 
     private void SavedChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -899,7 +903,7 @@ public sealed partial class ComputePage : Page
         }
         string? refusal = await job.StartAsync(Session, request, composition);
         // An engine refusal is shown under the engine control. Nothing starts, and Start stays enabled.
-        if (refusal != null && IsEngineRefusal(refusal))
+        if (refusal != null && PathComputationSession.IsEngineRefusal(refusal))
             _refusal = refusal;
         else if (refusal != null)
             ReadyText.Text = refusal;
@@ -1240,7 +1244,7 @@ public sealed partial class ComputePage : Page
             return "This saved value is not available in this version: " + string.Join(", ", undelivered) + ".";
         // The page's range check and the first refusal of loomora_path_validate, verbatim (spec 006 D-UI2). An engine refusal
         // is shown under the engine control instead, and Start stays enabled.
-        if (_refusal == null || IsEngineRefusal(_refusal))
+        if (_refusal == null || PathComputationSession.IsEngineRefusal(_refusal))
             return null;
         return _refusal;
     }

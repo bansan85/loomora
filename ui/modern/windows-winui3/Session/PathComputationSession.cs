@@ -47,6 +47,11 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // The text of a refusal for memory (LOOMORA_ERR_NO_MEMORY), the same at create and at validate.
     internal const string NoMemoryText = "Not enough memory for this computation";
 
+    // The start of a refusal of the engine (contracts/c-api-path-gpu.md, "Refusals"): shown under the engine control.
+    private const string EngineRefusalStart = "engine: ";
+
+    internal static bool IsEngineRefusal(string text) => text.StartsWith(EngineRefusalStart, StringComparison.Ordinal);
+
     // The one session of the application: the job of the Compute path page, at most one at a time (FR-019).
     public static PathComputationSession Shared { get; } = new PathComputationSession();
 
@@ -93,6 +98,10 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
     // The refusal or failure of the last run, for the page to show; null when there is none.
     public string? Error { get; private set; }
+
+    // The engine report of the job as JSON text (loomora_path_job_engine), null without a job or without the GPU functions.
+    // Set on the UI thread when the job is created and when its run ends: never while the worker advances the job.
+    public string? EngineJson { get; private set; }
 
     public bool HasJob => _job != 0;
     public bool IsRunning => _running;
@@ -170,19 +179,23 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         nint reader = lease.Handle;
         int rc;
         nint job;
+        string? engineRefusal = null;
         try
         {
             (rc, job) = await Task.Run(() => CreateJob(reader, requestJson, picture, available));
+            if (rc != 0)
+                engineRefusal = await EngineRefusalAsync(reader, requestJson);
         }
         finally
         {
             lease.Dispose();
         }
         if (rc != 0)
-            return rc == Native.ErrNoMemory ? NoMemoryText : ProjectSession.CodeText(rc);
+            return engineRefusal ?? (rc == Native.ErrNoMemory ? NoMemoryText : ProjectSession.CodeText(rc));
 
         _ui = SynchronizationContext.Current;
         _job = job;
+        EngineJson = ReadEngineJson();
         _stopRequested = false;
         _freeWhenDone = false;
         _ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -233,10 +246,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         }
     }
 
-    // The engine report of the job (loomora_path_job_engine) as JSON text: requested, used, adapter, reason, elapsed_ms and
-    // batches. Null when there is no job or the library has no GPU functions. Runs on a worker thread.
-    public Task<string?> EngineJsonAsync() => Task.Run(ReadEngineJson);
-
+    // The engine report of the job as JSON text, or null when there is no job or the library has no GPU functions. Called
+    // only while no worker advances the job: StartAsync before the run starts, Finish after it ends.
     private unsafe string? ReadEngineJson()
     {
         lock (_gate)
@@ -405,6 +416,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             FreeNow();
             return;
         }
+        EngineJson = ReadEngineJson();
         RaiseChanged();
     }
 
@@ -440,6 +452,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         CanvasWidth = 0;
         CanvasHeight = 0;
         Error = null;
+        EngineJson = null;
         _freeWhenDone = false;
         RaiseChanged();
     }
@@ -533,6 +546,14 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             rc = Native.PathJobCreate(reader, requestJson, pixels, (uint)target.Width, (uint)target.Height, available,
                                       out job);
         return (rc, job);
+    }
+
+    // The message of a refused job creation when it is an engine refusal, else null. loomora_path_job_create gives no message,
+    // so the validation of the same request gives it (contracts/c-api-path-gpu.md, "Refusals").
+    private static async Task<string?> EngineRefusalAsync(nint reader, string requestJson)
+    {
+        string? message = await Task.Run(() => ValidateWith(reader, requestJson));
+        return message != null && IsEngineRefusal(message) ? message : null;
     }
 
     // The target of a composition (FR-028): the picture of its image as the project saves it, with the mirror, the rotation and
