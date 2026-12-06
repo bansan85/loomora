@@ -276,6 +276,11 @@ internal static class Peers
     {
         if (element is InfoBar)
             return string.Join(" ", Texts(element)); // the Message (and Title) the bar shows
+        // The choice of a combo box whose items are drawn (a pictogram and a text) is read by the accessible name of the item,
+        // the name `SelectByNameAsync` chooses it by: the value peer of such a box has no text to give.
+        if (element is ComboBox { SelectedItem: ComboBoxItem chosen } &&
+            AutomationProperties.GetName(chosen) is { Length: > 0 } chosenName)
+            return chosenName;
         AutomationPeer peer = PeerOf(element);
         if (UsesUiaValue(element))
             return await UiaClient.ReadAsync(AutomationProperties.GetAutomationId(element));
