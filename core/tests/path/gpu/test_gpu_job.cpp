@@ -220,13 +220,15 @@ class OpenProject {
     loomora_project *project_;
 };
 
-// The request of data-model.md with the given spool, engine and resolution, 3 lines.
-std::string request(const fx::Ids &ids, std::uint32_t spool, const char *engine, const char *resolution) {
+// The request of data-model.md with the given spool, engine, resolution and gpu_adapter, 3 lines.
+std::string request(const fx::Ids &ids, std::uint32_t spool, const char *engine, const char *resolution,
+                    const char *adapter = "hardware") {
     return "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +
            ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(spool) + "]," +
            "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"" + engine +
            "\",\"line_count\":3,\"max_length_m\":300,\"error_threshold_pct\":0," +
-           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"" + resolution + "\",\"start_nail\":null}";
+           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"" + resolution + "\",\"gpu_adapter\":\"" +
+           adapter + "\",\"start_nail\":null}";
 }
 
 // A 64 by 64 opaque RGBA8 target: a grey gradient.
@@ -380,6 +382,29 @@ TEST_CASE("Auto takes the GPU when the report is usable, and a forced GPU is acc
     REQUIRE(forced.job->engine().requested == path::kEngineGpu);
     REQUIRE(forced.job->engine().used == path::kEngineUsedGpu);
     REQUIRE(forced.job->engine().adapter == "Fake adapter");
+}
+
+// On a machine with only the WARP adapter, the report of the adapter that the request names decides the engine.
+TEST_CASE("A software request uses the WARP report, and a hardware request needs a hardware adapter",
+          "[path][gpu-fallback]") {
+    Rig rig;
+    g_machine.hardware_adapter = false;
+    g_machine.warp_adapter = true;
+    const OpenProject open;
+    const Outcome software = create_job(
+        open.project(), request(open.ids(), open.ids().spool, "gpu", "low_memory", "software"), kAvailable,
+        &rig.runtime());
+    REQUIRE(software.rc == 0);
+    REQUIRE(software.job != nullptr);
+    REQUIRE(software.job->engine().used == path::kEngineUsedGpu);
+    REQUIRE(software.job->engine().adapter == "Fake WARP adapter");
+
+    const Outcome hardware = create_job(
+        open.project(), request(open.ids(), open.ids().spool, "gpu", "low_memory", "hardware"), kAvailable,
+        &rig.runtime());
+    REQUIRE(hardware.rc == LOOMORA_ERR_INVALID_ITEM);
+    REQUIRE(hardware.job == nullptr);
+    REQUIRE(hardware.message == "engine: No graphics driver found.");
 }
 
 TEST_CASE("A cpu request does not ask the GPU runtime for its report", "[path][gpu-fallback]") {
