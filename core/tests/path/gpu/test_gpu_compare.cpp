@@ -430,6 +430,15 @@ void compare_project(const Project &p, gpu::GpuRuntime &runtime, std::vector<std
     lines->push_back(line);
 }
 
+// A step record for the report tests.
+path::GreedyStep make_step(path::StepKind kind, std::size_t nail, path::Rotation winding) {
+    path::GreedyStep step;
+    step.kind = kind;
+    step.nail = nail;
+    step.winding = winding;
+    return step;
+}
+
 // Makes the runtime ready for a WARP run: the capability check compiles the kernels (research D8). A run without
 // compiled kernels is a missing GPU result, so the test fails with the reason of the check.
 void prepare_gpu(gpu::GpuRuntime &runtime) {
@@ -439,6 +448,94 @@ void prepare_gpu(gpu::GpuRuntime &runtime) {
 }
 
 } // namespace
+
+// ---- The report helpers: the first difference and the report line (no engine runs) ------------------------------
+
+TEST_CASE("first difference finds the first step where the sequences differ", "[gpu-compare]") {
+    const std::vector<path::GreedyStep> cpu = {make_step(path::kStepStart, 3, path::kClockwise),
+                                               make_step(path::kStepSegment, 5, path::kCounterClockwise),
+                                               make_step(path::kStepSegment, 7, path::kClockwise)};
+    SECTION("equal sequences have no difference") {
+        CHECK_FALSE(compare::first_difference(cpu, cpu).found);
+    }
+    SECTION("a different nail is found at its step") {
+        std::vector<path::GreedyStep> gpu = cpu;
+        gpu[2].nail = 8;
+        const compare::FirstDifference d = compare::first_difference(cpu, gpu);
+        CHECK(d.found);
+        CHECK(d.step == 2u);
+        CHECK(d.cpu_has_step);
+        CHECK(d.gpu_has_step);
+        CHECK(d.cpu.nail == 7u);
+        CHECK(d.gpu.nail == 8u);
+    }
+    SECTION("a different rotation is found at its step") {
+        std::vector<path::GreedyStep> gpu = cpu;
+        gpu[1].winding = path::kClockwise;
+        const compare::FirstDifference d = compare::first_difference(cpu, gpu);
+        CHECK(d.found);
+        CHECK(d.step == 1u);
+        CHECK(d.cpu.winding == path::kCounterClockwise);
+        CHECK(d.gpu.winding == path::kClockwise);
+    }
+    SECTION("a sequence that ends first differs at its end") {
+        std::vector<path::GreedyStep> gpu = cpu;
+        gpu.pop_back();
+        const compare::FirstDifference d = compare::first_difference(cpu, gpu);
+        CHECK(d.found);
+        CHECK(d.step == 2u);
+        CHECK(d.cpu_has_step);
+        CHECK_FALSE(d.gpu_has_step);
+        std::vector<path::GreedyStep> longer = cpu;
+        longer.push_back(make_step(path::kStepSegment, 9, path::kClockwise));
+        const compare::FirstDifference e = compare::first_difference(cpu, longer);
+        CHECK(e.found);
+        CHECK(e.step == 3u);
+        CHECK_FALSE(e.cpu_has_step);
+        CHECK(e.gpu_has_step);
+    }
+}
+
+TEST_CASE("report line says identical, or the first differing step of both engines", "[gpu-compare]") {
+    const std::vector<path::GreedyStep> cpu = {make_step(path::kStepStart, 3, path::kClockwise),
+                                               make_step(path::kStepSegment, 5, path::kCounterClockwise),
+                                               make_step(path::kStepSegment, 7, path::kClockwise)};
+    compare::ProjectReport report;
+    report.project = "v-031";
+    report.nails = 24;
+    report.canvas_width = 96;
+    report.canvas_height = 96;
+    report.cpu.lines = 2;
+    report.cpu.stop = path::kStopLineLimit;
+    report.cpu.length_um = 12345.0;
+    report.cpu.error_percent = 1.5;
+    report.cpu.ms = 12.3;
+    report.gpu = report.cpu;
+    report.gpu.error_percent = 1.62;
+    report.gpu.ms = 4.5;
+    const std::string prefix = "v-031 canvas=96x96 nails=24 cpu: lines=2 stop=line_limit length_um=12345 "
+                               "error=1.500000 ms=12.3 gpu: lines=2 stop=line_limit length_um=12345 "
+                               "error=1.620000 ms=4.5 ";
+    SECTION("equal sequences are identical") {
+        report.difference = compare::first_difference(cpu, cpu);
+        CHECK(compare::report_line(report) == prefix + "identical");
+    }
+    SECTION("a different nail names the step, both nails and the error difference") {
+        std::vector<path::GreedyStep> gpu = cpu;
+        gpu[2].nail = 8;
+        gpu[2].winding = path::kCounterClockwise;
+        report.difference = compare::first_difference(cpu, gpu);
+        CHECK(compare::report_line(report) ==
+              prefix + "differs at step 2 (cpu: nail 7 cw, gpu: nail 8 ccw), error difference +0.120000");
+    }
+    SECTION("a sequence that ends first names none for the engine that ended") {
+        std::vector<path::GreedyStep> gpu = cpu;
+        gpu.pop_back();
+        report.difference = compare::first_difference(cpu, gpu);
+        CHECK(compare::report_line(report) ==
+              prefix + "differs at step 2 (cpu: nail 7 cw, gpu: none), error difference +0.120000");
+    }
+}
 
 TEST_CASE("engine comparison: every vector of vectors-006.json on both engines (US4)", "[gpu-compare]") {
     gpu::GpuRuntime runtime(gpu::system_loader_table(), gpu::system_clock());
