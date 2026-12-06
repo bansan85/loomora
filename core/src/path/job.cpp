@@ -204,23 +204,6 @@ std::vector<std::int64_t> layers_of_target(const std::uint8_t *rgba, std::uint32
     return layers;
 }
 
-// The highest resolution level, not above the requested one, whose canvas fits the available bytes (research D9).
-bool choose_level(Resolution requested, std::int64_t width_um, std::int64_t height_um, std::int64_t e_um,
-                  std::uint64_t nails, std::uint64_t available, std::uint32_t *level, CanvasSize *size) {
-    std::size_t start = 0;
-    while (kByDensity[start] != requested)
-        ++start;
-    for (std::size_t i = start; i < 3; ++i) {
-        const CanvasSize c = canvas_size(width_um, height_um, e_um, kByDensity[i]);
-        if (Job::estimate_bytes(c.nx, c.ny, nails) <= available) {
-            *level = static_cast<std::uint32_t>(kByDensity[i]);
-            *size = c;
-            return true;
-        }
-    }
-    return false;
-}
-
 // The greedy callback of one advance. The search counts the lines of the whole run, so only the lines past those
 // already reported are passed on; a non-zero return of cb cancels the run.
 struct Forward {
@@ -720,6 +703,22 @@ std::uint64_t Job::estimate_bytes(std::uint64_t nx, std::uint64_t ny, std::uint6
     // pixel (data-model.md, "Memory estimate"). A candidate heap entry (greedy_internal.hpp, struct Candidate) is 80
     // bytes, and there are at most 4 heap entries per ordered nail pair.
     return pixels * 16 + pixels + nx * 4 + pairs * 4 / 8 + pairs * 4 * 80;
+}
+
+bool Job::choose_level(Resolution requested, std::int64_t width_um, std::int64_t height_um, std::int64_t e_um,
+                       std::uint64_t nails, std::uint64_t available, std::uint32_t *level, CanvasSize *size) {
+    std::size_t start = 0;
+    while (kByDensity[start] != requested)
+        ++start;
+    for (std::size_t i = start; i < 3; ++i) {
+        const CanvasSize c = canvas_size(width_um, height_um, e_um, kByDensity[i]);
+        if (estimate_bytes(c.nx, c.ny, nails) <= available) {
+            *level = static_cast<std::uint32_t>(kByDensity[i]);
+            *size = c;
+            return true;
+        }
+    }
+    return false;
 }
 
 } // namespace path
