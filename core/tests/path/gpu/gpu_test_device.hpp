@@ -53,9 +53,6 @@ enum ArgWord : std::size_t {
 // Bit 0 of the flags of a candidate (layout.hlsli, kFlagValid).
 const std::uint32_t kFlagValidBit = 1u;
 
-// D3DCOMPILE_IEEE_STRICTNESS of d3dcompiler.h, the compile flag of every kernel of the engine (research D1).
-const std::uint32_t kIeeeStrictness = 1u << 13;
-
 // Number of groups that cover count items of group_size items each.
 inline std::uint32_t groups_for(std::size_t count, std::uint32_t group_size) {
     return static_cast<std::uint32_t>((count + group_size - 1) / group_size);
@@ -67,8 +64,9 @@ class WarpTestDevice {
 public:
     WarpTestDevice();
 
-    // Compiles one entry point of an embedded kernel file (target cs_5_1) and registers it on the device. A kernel is
-    // compiled once per device. Throws GpuError with the compiler messages when the compilation fails.
+    // Compiles one entry point of an embedded kernel file through GpuRuntime::compile_kernel and registers it on the
+    // device. A kernel is compiled once per device. Throws GpuError with the reason when the file is not embedded, the
+    // compilation fails, or the device refuses the kernel.
     KernelId load_kernel(const char *file_name, const char *entry_point);
 
     // Creates a buffer of count 32-bit words, count at least 1.
@@ -113,21 +111,12 @@ inline KernelId WarpTestDevice::load_kernel(const char *file_name, const char *e
     if (found != kernels_.end()) {
         return found->second;
     }
-    const char *text = shader_text(file_name);
-    if (text == nullptr) {
-        throw GpuError("no embedded kernel file named " + std::string(file_name));
+    const KernelCode code = runtime_.compile_kernel(file_name, entry_point);
+    KernelId id = 0;
+    const DeviceStatus status = device_->register_kernel(code, &id);
+    if (!status.ok) {
+        throw GpuError(status.message);
     }
-    if (loader_.d3d_compile == nullptr) {
-        throw GpuError(unusable_reason(UnusableCause::kNoShaderCompiler));
-    }
-    const ShaderSource source = {entry_point, text, std::strlen(text), entry_point, "cs_5_1", kIeeeStrictness};
-    KernelCode code;
-    code.name = entry_point;
-    std::string messages;
-    if (!loader_.d3d_compile(source, &code.bytecode, &messages)) {
-        throw GpuError("kernel " + key + " does not compile: " + messages);
-    }
-    const KernelId id = device_->register_kernel(code);
     kernels_[key] = id;
     return id;
 }
