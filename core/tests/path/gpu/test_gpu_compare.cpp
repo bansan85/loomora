@@ -185,10 +185,10 @@ Project project_of_vector(const Value &value) {
         exclusions.push_back(polygon_of(at(frame.array("exclusions_mm"), i)));
     std::int64_t xmin = outline[0].x, xmax = xmin, ymin = outline[0].y, ymax = ymin;
     for (std::size_t i = 0; i < outline.size(); ++i) {
-        xmin = std::min(xmin, outline[i].x);
-        xmax = std::max(xmax, outline[i].x);
-        ymin = std::min(ymin, outline[i].y);
-        ymax = std::max(ymax, outline[i].y);
+        xmin = (std::min)(xmin, outline[i].x);
+        xmax = (std::max)(xmax, outline[i].x);
+        ymin = (std::min)(ymin, outline[i].y);
+        ymax = (std::max)(ymax, outline[i].y);
     }
     const std::int64_t e = um(req.number("string_diameter_mm"));
     REQUIRE((xmax - xmin) % e == 0);
@@ -231,7 +231,7 @@ Project project_of_vector(const Value &value) {
 
     std::int64_t cap = round_half(req.number("max_length_m") * 1e6);
     if (!json::is_null(spool.get("available_length_mm")))
-        cap = std::min(cap, um(spool.number("available_length_mm")));
+        cap = (std::min)(cap, um(spool.number("available_length_mm")));
     const Value &start = req.get("start_nail");
 
     p.nails = nails.size();
@@ -296,7 +296,7 @@ Project random_project(std::size_t index, path::Resolution level, Random &rng) {
     const std::int64_t half_w = frame_nx * kPixelUm / 2, half_h = frame_ny * kPixelUm / 2;
     const path::CanvasSize canvas = path::canvas_size(2 * half_w, 2 * half_h, kPixelUm, level);
     const std::int64_t nx = canvas.nx, ny = canvas.ny;
-    const std::int64_t frame_r = std::min(half_w, half_h);
+    const std::int64_t frame_r = (std::min)(half_w, half_h);
     const std::int64_t nail_r = frame_r * 4 / 5;
     const double spacing = 2.0 * kPi * static_cast<double>(nail_r) / static_cast<double>(p.nails);
     const std::int64_t nail_radius = std::max<std::int64_t>(1, static_cast<std::int64_t>(spacing / 5.0));
