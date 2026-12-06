@@ -1370,11 +1370,15 @@ def header_functions():
     return sorted(names)
 
 
-def build_loomora_dll(preset, msvc, tests=True):
+def build_loomora_dll(preset, msvc, tests=True, test_double=False):
     """Configure and build the preset of CMakePresets.json, then check the DLL: it exports exactly
     the loomora_* functions of the header and imports KERNEL32 only (the C runtime is static, /MT).
-    tests=False builds without the backend's test executables (LOOMORA_BUILD_TESTS=OFF)."""
-    configure = ["--preset", preset] if tests else ["--preset", preset, "-DLOOMORA_BUILD_TESTS=OFF"]
+    tests=False builds without the backend's test executables (LOOMORA_BUILD_TESTS=OFF).
+    test_double=True builds the GPU report switches of the UI test double (LOOMORA_UI_TEST_DOUBLE). Every configure
+    sets that option, so the cache of the preset never keeps the switches of an earlier build."""
+    configure = ["--preset", preset, "-DLOOMORA_UI_TEST_DOUBLE=" + ("ON" if test_double else "OFF")]
+    if not tests:
+        configure.append("-DLOOMORA_BUILD_TESTS=OFF")
     for step in (configure, ["--build", "--preset", preset]):
         res = subprocess.run(["cmake"] + step, cwd=str(common.ROOT))
         if res.returncode != 0:
@@ -1494,7 +1498,7 @@ def run_windows_modern(args):
         # One target and the build machine's architecture are enough for the test battery; no zip, no record.
         arch, rid, preset, _host = [a for a in WINUI_ARCHS if a[0] == WINUI_TEST_DOUBLE_ARCH][0]
         tf = dict(WINUI_TARGETS)[WINUI_TEST_DOUBLE_TARGET]
-        dll, _machine = build_loomora_dll(preset, msvc)
+        dll, _machine = build_loomora_dll(preset, msvc, test_double=True)
         publish_winui(WINUI_TEST_DOUBLE_TARGET, tf, arch, rid, dll, build_root, test_double=True)
         return
     archs, targets, tests = winui_selection(args.arch, args.net, args.target)

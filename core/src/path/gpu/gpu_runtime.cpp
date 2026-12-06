@@ -16,6 +16,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <memory>
 #include <string>
 #include <utility>
@@ -756,6 +757,16 @@ std::int32_t system_serialize_root_signature(void *context, const void *descript
 
 void system_release(void *, void *object) { static_cast<IUnknown *>(object)->Release(); }
 
+#if LOOMORA_UI_TEST_DOUBLE
+// Test double only: true when the environment variable LOOMORA_TEST_GPU_REPORT is "unusable". The UI test runner sets it
+// (double_env of a scenario) so that the library finds no Direct3D 12 whatever the host has.
+bool test_gpu_report_unusable() {
+    wchar_t value[16] = {};
+    const DWORD length = GetEnvironmentVariableW(L"LOOMORA_TEST_GPU_REPORT", value, 16);
+    return length == 8 && std::wcscmp(value, L"unusable") == 0;
+}
+#endif
+
 } // namespace
 
 GpuLoaderTable system_loader_table() {
@@ -771,6 +782,11 @@ GpuLoaderTable system_loader_table() {
     table.query_video_memory_budget = &system_query_budget;
     table.d3d_compile = &system_d3d_compile;
     table.release = &system_release;
+#if LOOMORA_UI_TEST_DOUBLE
+    // Without a library loader the runtime finds no driver, so its report is unusable.
+    if (test_gpu_report_unusable())
+        table.load_library_ex_w = nullptr;
+#endif
     return table;
 }
 

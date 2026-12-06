@@ -1489,11 +1489,14 @@ def check_warned_spools(data):
 
 
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None):
-    """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report."""
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None):
+    """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
+    double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them."""
     lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
     if gpu_report is not None:
         lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
+    if double_env is not None:
+        lines.append('  "double_env": %s,' % json.dumps(double_env))
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
@@ -1752,6 +1755,9 @@ def engine_auto_cpu():
     assumptions = [
         "the scenario key gpu_report is unusable, as in compute-engine-gpu-unusable: the test runner replaces the report "
         "that the page reads by an unusable one before the first step (test-only seam), whatever the machine has.",
+        "the key double_env sets LOOMORA_TEST_GPU_REPORT to unusable on the test-double build (tools/run_ui_tests.py): the "
+        "library finds no Direct3D 12 (path/gpu/gpu_runtime.cpp, test double only), so its Auto choice is the CPU with the "
+        "reason of its report, whatever the machine has. The page and the library see the same state.",
         "the reason is the report's reason and is not known to this tool: each expect reads the fixed "
         "part of the text with contains.",
         "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, "
@@ -1796,6 +1802,8 @@ def engine_forced_gpu_refused():
 
 # The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
 UNUSABLE_GPU_SCENARIOS = ("compute-engine-gpu-unusable", "compute-engine-auto-cpu")
+# The environment of the test-double build for the engine scenarios whose library side needs a fixed state.
+ENGINE_DOUBLE_ENV = {"compute-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"}}
 
 
 def gen_compute_engine():
@@ -1804,7 +1812,8 @@ def gen_compute_engine():
     for name, description, assumptions, files, steps in (engine_gpu_usable(), engine_gpu_unusable(),
                                                          engine_auto_cpu(), engine_forced_gpu_refused()):
         gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
-        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report))
+        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
+                                                          ENGINE_DOUBLE_ENV.get(name)))
     return out
 
 
