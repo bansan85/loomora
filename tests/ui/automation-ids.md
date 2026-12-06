@@ -8,6 +8,7 @@ The automation ids (`AutomationProperties.AutomationId`) are the contract of the
 | `-radio`, `-group` | One radio button, the group of radio buttons that holds it |
 | `-combo`, `-box`, `-number`, `-check`, `-toggle`, `-slider` | Combo box, text box, number box, check box, toggle switch, slider |
 | `-list`, `-section`, `-notice`, `-progress` | List, expander, info bar, progress bar |
+| `-link` | Hyperlink button |
 | `-text`, `-heading` | Read-only text a test reads back, a section heading |
 | `-canvas`, `-icon`, `-picture`, `-panel` | Drawing, icon, nail picture, hosted user control |
 
@@ -19,7 +20,7 @@ Not covered by this list, on purpose:
 - layout panels, even named ones, and decorative drawings;
 - controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
 
-Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.read-only-notice`, `project.report-source-text`, `layouts.status-bar`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
+Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `layouts.status-bar`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
 
 The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the nail table reads `Nail <id>` (`NailEditRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
 
@@ -33,7 +34,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 |---------|----|------|-----------------|
 | InfoBar `NoticeBar` | `shell.notice-bar` | Group | Notices (added) |
 | NavigationView `Nav` | `shell.nav` | Tree | Pages (added) |
-| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Project |
+| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Home (the item is in the navigation only while no project is open: once a project exists it leaves, and Images is shown when Home was) |
 | NavigationViewItemHeader | `shell.nav-header-inputs` | Text | Inputs |
 | NavigationViewItem "Images" | `shell.nav-images` | ListItem | Images |
 | NavigationViewItem "Supports" | `shell.nav-supports` | ListItem | Supports |
@@ -50,28 +51,74 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 | NavigationViewItem "Transfer" | `shell.nav-transfer` | ListItem | Transfer |
 | NavigationViewItem "Settings" | `shell.nav-settings` | ListItem | Settings |
 | Frame `ContentFrame` | `shell.content-frame` | Pane | Page content (added) |
+| UserControl `ShellBar` | none (its controls have the `project.` ids of the next section) | | The title bar of the window |
 | TextBlock | `shell.page-title` | Text | Title of the page shown (data-bound) |
 
-## Project (`project.`)
+## Title bar (`project.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
+Source: `ui/modern/windows-winui3/Prototype/ShellTitleBar.xaml`. The title bar is part of the shell, so these controls are reachable from every page and the `go` step that used to open the Project page is no longer needed. The window drags by the parts of the bar that hold no control. The controls keep the `project.` ids they had on the Project page, which no longer exists.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "New project" (icon only) | `project.new-project-button` | Button | New project |
-| Button "Open project" (icon only) | `project.open-project-button` | Button | Open project |
-| InfoBar `ReadOnlyBar` | `project.read-only-notice` | Group | Read-only notice |
-| TextBlock `ReportSource` | `project.report-source-text` | Text | text shown when an Open fails (what the report is about and how it ended; announced politely); hidden after a successful Open |
-| Border `ReportPanel` | `project.report-panel` | Group | Validation report (added; shown only when the report has an error, a warning or the light profile) |
-| ListView `RecentList` | `project.recent-list` | List | Recent projects (only the entries whose file exists; a row is its file name without the extension) |
-| Button in each row (a Cancel icon) | `project.recent<N>-remove-button`, N the row index, the first row is 1 | Button | Remove <title> from the recent list (added; at the right of the row, shown while the pointer is over the row or the button has keyboard focus, hidden otherwise; its tooltip is Remove from the list) |
-| ItemsControl `ErrorsList` | `project.errors-list` | List | Validation errors (added; shown only with an error) |
-| ItemsControl `WarningsList` | `project.warnings-list` | List | Validation warnings (added; shown only with a warning) |
-| ItemsControl `NotesList` | `project.notes-list` | List | Validation notes (added; shown only with a note) |
-| Button "Close report" | `project.close-report-button` | Button | Close report |
-| TextBox `TitleBox` | `project.title-box` | Edit | Project title |
-| Button "Save" | `project.save-button` | Button | Save (shown only for a project that has a file) |
-| Button "Save as" | `project.save-as-button` | Button | Save as |
+| Button "Open project" (icon only, the main part of a split button) | `project.open-project-button` | Button | Open project |
+| Button (the arrow of Open) | `project.open-recent-menu-button` | Button | Recent projects (opens the menu below) |
+| MenuFlyoutItem (created in code, one per recent project whose file exists, 8 at most, N from 1, the most recent first) | `project.recent<N>-menu-item` | MenuItem | the file name without its extension (opens the project like Open; the help text is its path) |
+| MenuFlyoutItem (created in code, only when the list is empty) | `project.no-recent-menu-item` | MenuItem | No recent project (disabled; the help text says no project has been opened yet) |
+| Button "Save" (icon only, the main part of a split button) | `project.save-button` | Button | Save. Always enabled, except with no project and for a light project (disabled, with the reason as help text). Its help text says what it does now: it writes the file, or, with no change to save or a file that cannot be written, it works like Save as (the help text then contains "like Save as"). A project with no file yet asks for one |
+| Button "Save as" (icon only, the ellipsis next to Save) | `project.save-as-button` | Button | Save as (disabled like Save) |
+| TextBox | `project.title-box` | Edit | Project title (disabled with no project and for a light project; a change is applied as it is typed) |
+| Button (a lock; in the bar only while the project is read-only) | `project.read-only-button` | Button | Read-only project (a click shows the reason in the notice bar) |
+| Button (a warning; in the bar only while the last report is worth showing and concerns the open project or a failed Open) | `project.report-button` | Button | Validation report (shows the popup below again) |
+
+## Report popup (`project.`)
+
+Source: `ui/modern/windows-winui3/Session/ReportDialog.cs`. A modal ContentDialog opened after an Open that has an error, a warning or the light profile, and by `project.report-button`. Its buttons are in the popup, never in the title bar. The sections are present only when they have a line.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Grid (the content) | `project.report-panel` | Group | Validation report |
+| TextBlock | `project.report-source-text` | Text | text shown when an Open fails (what the report is about and how it ended; announced politely); empty after a successful Open |
+| ItemsControl | `project.errors-list` | List | Validation errors |
+| ItemsControl | `project.warnings-list` | List | Validation warnings |
+| ItemsControl | `project.notes-list` | List | Validation notes |
+| Button (copy icon) | `project.copy-report-button` | Button | Copy report (plain text to the clipboard; the icon is a check mark for 1.5 s) |
+| Button (download icon) | `project.export-report-button` | Button | Export report (plain text to a `.txt` file chosen in the save picker) |
+| Button (cross icon) | `project.close-report-button` | Button | Close report |
+
+## Home (`home.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/HomePage.xaml`. The page of a window with no project. The recent projects keep the `project.` ids they had.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button "New project" | `home.new-project-button` | Button | New project |
+| Button "Open…" | `home.open-project-button` | Button | Open project |
+| Button "From a photo" | `home.from-photo-button` | Button | From a photo (disabled, with its reason: stub) |
+| TextBox | `home.recent-filter-box` | Edit | Filter recent projects (keeps the rows whose title holds the text) |
+| ToggleButton | `home.list-view-toggle` | Button | Show as a list (rows instead of cards) |
+| TextBlock | `home.no-recent-text` | Text | text shown when no row is: No recent project yet, or No recent project matches the filter |
+| GridView `RecentList` | `project.recent-list` | List | Recent projects (only the entries whose file exists, the filter applied; a row has two cells: its file name without the extension and Opened today, yesterday, N days ago, ...) |
+| Button in each row (a Cancel icon) | `project.recent<N>-remove-button`, N the row index, the first row is 1 | Button | Remove <title> from the recent list (added; shown while the pointer is over the row or the button has keyboard focus, hidden otherwise; its tooltip is Remove from the list) |
+| Button "Portrait" / "Landscape" / "Logo" | `home.example-portrait-button`, `home.example-landscape-button`, `home.example-logo-button` | Button | Portrait example, Landscape example, Logo example (disabled, with their reason: stubs) |
+| HyperlinkButton "Quick tour" | `home.quick-tour-link` | Button | Quick tour (disabled, planned for a later version) |
+| HyperlinkButton "Long tour" | `home.long-tour-link` | Button | Long tour (disabled, planned for a later version) |
+| HyperlinkButton "Tips" | `home.tips-link` | Button | Tips (opens the tips dialog) |
+| HyperlinkButton "Website" | `home.website-link` | Button | Website (opens https://github.com/bansan85/loomora in the default browser) |
+
+## Tips dialog (`tips.`)
+
+Source: `ui/modern/windows-winui3/Prototype/TipsDialog.cs`. A ContentDialog with no standard button, opened by `home.tips-link`. It opens on the tip after the last one shown (kept in settings.json as `tip`), the arrow keys go from tip to tip and Escape closes it.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Grid (the content) | `tips.card` | Group | Tip |
+| TextBlock | `tips.title-text` | Text | the title of the tip |
+| TextBlock | `tips.body-text` | Text | the text of the tip |
+| TextBlock | `tips.counter-text` | Text | Tip N of M |
+| Button (back arrow) | `tips.previous-button` | Button | Previous tip (the first tip goes back to the last) |
+| Button "Next" | `tips.next-button` | Button | Next tip (the last tip goes on to the first) |
+| Button (cross icon) | `tips.close-button` | Button | Close tips |
 
 ## Images (`images.`)
 
@@ -406,7 +453,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 | ToggleSwitch `PulseSwitch` | `workshop.pulse-toggle` | Toggle | Visual pulse on each nail |
 | Button (one per row of the in progress list, in the template) | `workshop.result<N>-continue-button`, N the result id | Button | Continue <name> (added; opens the player on the path at the step saved in its progress record) |
 | Button (one per row of the available list, in the template) | `workshop.result<N>-start-button`, N the result id | Button | Start a new path from <name> (added; opens the player at step 1, or at the saved step when a progress record exists) |
-| Button (one per row, in the template) | `workshop.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (same menu and states as on the Project page; the results on a 3D frame are not listed here) |
+| Button (one per row, in the template) | `workshop.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (same menu and states as on the Transfer page; the results on a 3D frame are not listed here) |
 
 The "I am lost" wizard (`unweave.`) is a ContentDialog built in `ui/modern/windows-winui3/Prototype/WorkshopDialogs.cs`. It uses the `unweave.` prefix of the scenario `tests/ui/scenarios/workshop-progress.json`, not `workshop.lost-`. Its stages show one input at a time; the groups of the stages not shown are collapsed.
 
@@ -593,11 +640,11 @@ Source: `ui/modern/windows-winui3/Session/DependentsDialog.cs`. The ContentDialo
 
 ## Progress dialog (`progress.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml.cs`. The ContentDialog shown while an Open lasts more than 400 ms (a quick one shows none). Its Cancel button is a part of the dialog template, named when the dialog opens; it stops the operation and the project is left as it was. Escape closes the dialog like Cancel. The bar is determinate when the backend gives a total.
+Source: `ui/modern/windows-winui3/Session/OperationProgress.cs`. The ContentDialog shown while an Open lasts more than 400 ms (a quick one shows none). Its Cancel button is a part of the dialog template, named when the dialog opens; it stops the operation and the project is left as it was. Escape closes the dialog like Cancel. The bar is determinate when the backend gives a total.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ProgressBar | `progress.operation-progress` | ProgressBar | Opening the file, or Validating the file |
 | Button (close) "Cancel" | `progress.cancel-button` | Button | Cancel |
 
-Total: 329 ids on 18 files.
+Total: 355 ids on 21 files.

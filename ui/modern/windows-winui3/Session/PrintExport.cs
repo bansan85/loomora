@@ -86,12 +86,12 @@ internal static class NailExports
     public static string? Reason(ProjectSession session, NailSource? source)
     {
         if (!session.HasProject)
-            return "There is no project to export from. Create or open a project on the Project page.";
+            return "There is no project to export from. Create or open a project with the buttons of the title bar.";
         if (session.IsBusy)
             return "Another operation is in progress.";
         if (session.Path == null)
             return "This project has not been saved yet, and the nail files are made from the saved file. " +
-                   "Use Save as on the Project page first.";
+                   "Use Save as in the title bar first.";
         if (session.IsDirty)
             return "The project has unsaved changes, and the nail files are made from the saved file. " +
                    "Save the project first.";

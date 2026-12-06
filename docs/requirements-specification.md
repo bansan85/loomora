@@ -146,6 +146,10 @@ Principles:
 | Windows Modern (WinUI 3) | Workshop: Voice mode (§10.1) | Speech recognition is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Voice option (§10.1) | Spoken narration is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Language option (§11) | Only English is available in this version. |
+| Windows Modern (WinUI 3) | Home: Start from a photo | Starting from a photo is not available in this version. Postponed to a later phase. |
+| Windows Modern (WinUI 3) | Home: Examples | Examples are not available in this version. Postponed to a later phase. |
+| Windows Modern (WinUI 3) | Home: Quick tour | The quick tour will come in a later version. Postponed to a later phase. |
+| Windows Modern (WinUI 3) | Home: Long tour | The long tour will come in a later version. Postponed to a later phase. |
 
 **Windows ARM64, not tested** (spec 006): the WinUI 3 build for ARM64 is not run in this spec. The path computation and the Modern UI are validated on one 64-bit processor (x64), the scope rule of 2026-11-15, so the ARM64 rows of §2.1 and §15 stay `not_tested` and are not failures. ARM64 is not delivered in spec 006.
 
