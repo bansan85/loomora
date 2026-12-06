@@ -47,10 +47,17 @@
         <ItemsPanelTemplate x:Key="RowPanel">
             <StackPanel Orientation="Vertical" />
         </ItemsPanelTemplate>
+
+        <!-- Each recent row has room above and below, so the rows read as separate entries. The text keeps the left edge of the heading. -->
+        <Style x:Key="RecentRowContainer" TargetType="GridViewItem">
+            <Setter Property="Padding" Value="0,10" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
     </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Padding="24,8,24,32" Spacing="36" MaxWidth="960" HorizontalAlignment="Left">
+        <StackPanel Padding="24,16,24,40" Spacing="48" MaxWidth="960" HorizontalAlignment="Left">
 
             <!-- Start: a new project, or a project file from this device or received from another one. -->
             <StackPanel Spacing="16">
@@ -91,10 +98,10 @@
 
             <!-- Recent projects and Learn. Learn is beside the recent projects on a wide page and under them on a narrow one
                  (ApplyLayout sets the cells); the markup holds the narrow placement. -->
-            <Grid ColumnSpacing="36" RowSpacing="36">
+            <Grid x:Name="ContentGrid" RowSpacing="40">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -120,6 +127,7 @@
                     <GridView x:Name="RecentList" SelectionMode="None" IsItemClickEnabled="True"
                               ItemClick="RecentList_ItemClick"
                               ItemTemplate="{StaticResource RecentRowTemplate}"
+                              ItemContainerStyle="{StaticResource RecentRowContainer}"
                               ItemsPanel="{StaticResource RowPanel}"
                               AutomationProperties.Name="Recent projects"
                               AutomationProperties.HelpText="Select a project to open it."
@@ -129,7 +137,7 @@
                 </StackPanel>
 
                 <!-- Learn: four links. The tours are planned (disabled with their reason), Tips opens a dialog, Website the browser. -->
-                <StackPanel x:Name="LearnPanel" Grid.Row="1" Spacing="4">
+                <StackPanel x:Name="LearnPanel" Grid.Row="1" Spacing="6" VerticalAlignment="Top">
                     <TextBlock Text="Learn" Style="{ThemeResource SubtitleTextBlockStyle}" Margin="0,0,0,8"
                                AutomationProperties.HeadingLevel="Level2" />
                     <HyperlinkButton x:Name="QuickTourLink" Padding="0,4" Tag="window"

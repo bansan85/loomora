@@ -61,6 +61,9 @@ public sealed partial class HomePage : Page
     // The page is at least this wide (px) for the Learn links to sit beside the recent projects; narrower, they go under them.
     private const double LearnBesideRecentMinWidth = 720;
 
+    // The gap (px) between the recent projects and the Learn links when they sit side by side.
+    private const double LearnBesideGap = 64;
+
     public HomePage()
     {
         InitializeComponent();
@@ -80,13 +83,16 @@ public sealed partial class HomePage : Page
         Notice.WireAll(this);
     }
 
-    // Places the Learn links beside or under the recent projects (the grid of HomePage.xaml). The controls do not change.
+    // Places the recent projects in the wide first column and the Learn links in a narrow right column, or both under each
+    // other when the page is narrow (the grid of HomePage.xaml). The controls do not change.
     private void ApplyLayout(double width)
     {
         bool beside = width >= LearnBesideRecentMinWidth;
-        Grid.SetColumn(RecentPanel, beside ? 1 : 0);
+        ContentGrid.ColumnSpacing = beside ? LearnBesideGap : 0;
+        Grid.SetColumn(RecentPanel, 0);
         Grid.SetColumnSpan(RecentPanel, beside ? 1 : 2);
         Grid.SetRow(LearnPanel, beside ? 0 : 1);
+        Grid.SetColumn(LearnPanel, beside ? 1 : 0);
     }
 
     private async void NewProject_Click(object sender, RoutedEventArgs e) => await ProjectCommands.NewAsync();
