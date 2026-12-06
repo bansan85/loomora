@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "admissibility.hpp"
+#include "line_search.hpp"
 
 namespace loomora {
 namespace path {
@@ -43,28 +44,6 @@ struct GreedyInput {
     double error_threshold_percent;  // stop when the transmittance error (GreedyResult) falls below it, converted once
 };
 
-enum StepKind {
-    kStepStart = 0,
-    kStepSegment = 1
-};
-
-// One step of the sequence (FR-003): the nail reached and its rotation. The first step is the start.
-struct GreedyStep {
-    StepKind kind;
-    std::size_t nail;
-    Rotation winding;
-};
-
-// Stop reasons, in the order of the stop conditions of data-model.md.
-enum StopReason {
-    kStopNone = 0,
-    kStopLineLimit,
-    kStopLengthLimit,
-    kStopErrorThreshold,
-    kStopNoImprovement,
-    kStopUser
-};
-
 struct GreedyResult {
     std::vector<GreedyStep> steps;  // lines = steps.size() - 1
     StopReason stop;
@@ -72,10 +51,6 @@ struct GreedyResult {
     double length_um;               // string used, micrometres
     double error_percent;           // transmittance error: 100 times the mean over the mask of |T_target - T_reached|
 };
-
-// Called after each line with the lines drawn and the line limit. A non-zero return cancels the run (stop user);
-// the lines drawn stay in the result.
-typedef int (*GreedyCallback)(void *user, std::size_t lines, std::size_t max_lines);
 
 // Exact lazy greedy selection (research D7), at most max_lines lines.
 GreedyResult run_greedy(const GreedyInput &input, std::size_t max_lines, GreedyCallback callback, void *user);
