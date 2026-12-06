@@ -61,7 +61,7 @@ public sealed partial class HomePage : Page
     public HomePage()
     {
         InitializeComponent();
-        StringArtDrawing.Fill(HeroArt, 168, nails: 48, nailRadius: 1.6, thickness: 0.7, accentEvery: 8);
+        MarkDrawing.Fill(HeroArt, 168);
         Unavailable.Apply(FromPhotoButton, "home.from-photo");
         foreach (Button example in new[] { ExamplePortraitButton, ExampleLandscapeButton, ExampleLogoButton })
             Unavailable.Apply(example, "home.examples");

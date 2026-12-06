@@ -6,4 +6,4 @@ The thread uses the accent token and the nails use the text token of the web UI 
 
 The nails have a light outline. Without it, the dark nails disappear on a dark background, which happens when the app forces its dark theme while the system is in light mode.
 
-The title bar draws the same geometry in code (`ShellTitleBar.DrawLogo`). The MAUI app icon does not use this mark yet.
+The title bar and the Home page draw it in code (`MarkDrawing.Fill`). The MAUI app icon does not use this mark yet.
