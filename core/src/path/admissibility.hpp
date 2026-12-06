@@ -54,6 +54,13 @@ public:
     // Both nails i and j must be below the number of nails. A segment from a nail to itself is never admissible.
     bool admissible(std::size_t i, Rotation ri, std::size_t j, Rotation rj) const;
 
+    // The bits in the layout of the GPU buffer "admissible" (data-model.md): bit ((i * 2 + ri) * N + j) * 2 + rj
+    // is set when admissible(i, ri, j, rj), least significant bit first in each 32-bit word. The result holds
+    // ceil(4 N^2 / 32) words, and the bits past 4 N^2 are clear. Read-only: the table and the build state do not
+    // change. Not safe to call while build_step runs on another thread. Throws std::bad_alloc when the words
+    // cannot be allocated.
+    std::vector<std::uint32_t> export_bits() const;
+
 private:
     struct Impl;  // the nail index, the allowed region and the bitset (defined in admissibility.cpp)
     std::unique_ptr<Impl> impl_;
