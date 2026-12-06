@@ -820,6 +820,17 @@ internal static unsafe partial class Native
     internal static partial long PathCanvasBytes(nint project, [MarshalAs(UnmanagedType.LPUTF8Str)] string requestJson,
                                                  int level);
 
+    // GPU engine (spec 009, contracts/c-api-path-gpu.md): functions of API version 2 only. A version 1 library has no
+    // entry point for them, so the caller checks PathApiVersion() first (PathComputationSession.HasGpuFunctions). Both
+    // write a JSON object into the buffer and return its byte length without the NUL. A null buffer gives the length.
+    [LibraryImport(Library, EntryPoint = "loomora_path_gpu_info")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathGpuInfo(int refresh, byte* buffer, nuint capacity);
+
+    [LibraryImport(Library, EntryPoint = "loomora_path_job_engine")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory)]
+    internal static partial long PathJobEngine(nint job, byte* buffer, nuint capacity);
+
     // Available physical memory (Services/Memory.cs, spec 006 T074, FR-013). GlobalMemoryStatusEx of kernel32 returns
     // nonzero on success; dwLength must hold the size of MemoryStatusEx before the call.
     [LibraryImport("kernel32.dll", EntryPoint = "GlobalMemoryStatusEx")]

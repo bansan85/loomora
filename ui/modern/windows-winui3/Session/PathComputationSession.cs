@@ -1,11 +1,12 @@
 // The path computation of the Compute path page (spec 006, T057): one job of the backend (loomora_path_job) and its
 // lifecycle. The session calls the C API and nothing else: it passes the request and the target picture, runs the job
-// on a worker thread (loomora_path_job_advance, 50 lines per call; the progress callback runs after each line and
-// reads the stop flag), publishes the progress on the UI thread as observable properties, and saves the result: the
-// steps, the settings, the thumbnail and the result object are built by the backend, and the editor stores them
-// (loomora_editor_add_result). No stop condition, no length rounding and no JSON is computed here (constitution II,
+// on a worker thread (loomora_path_job_advance, 50 lines per call), publishes the progress on the UI thread as observable
+// properties, and saves the result: the steps, the settings, the thumbnail and the result object are built by the backend,
+// and the editor stores them (loomora_editor_add_result). The progress callback runs after each line (CPU) or each batch
+// (GPU) and reads only the stop flag. No stop condition, no length rounding and no JSON is computed here (constitution II,
 // CONST-2). The job is used by one thread at a time: every call on it takes _gate.
-// Source: docs/implementation/specs/006-path-computation/contracts/ui-compute-path.md ("Session flows"), contracts/c-api-path.md, tasks.md T057.
+// Source: docs/implementation/specs/006-path-computation/contracts/ui-compute-path.md ("Session flows"), contracts/c-api-path.md,
+// tasks.md T057. The GPU functions of spec 009 are called only when the API version is 2 (HasGpuFunctions).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -30,8 +31,15 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     internal const uint PhaseFinished = 2;
     internal const uint PhaseStopped = 3;
 
+    // loomora_path_api_version(): 1 has the CPU functions, 2 adds the GPU functions (contracts/c-api-path-gpu.md).
+    internal const uint ApiVersionCpu = 1;
+    internal const uint ApiVersionGpu = 2;
+
+    // True when the library has the GPU functions. Call them only under this test: a version 1 library has no entry point for them.
+    internal static bool HasGpuFunctions => Native.PathApiVersion() == ApiVersionGpu;
+
     // A call of the API that writes into a caller buffer and returns its length (or a negative code).
-    private unsafe delegate long ByteCall(byte* buffer, nuint capacity);
+    internal unsafe delegate long ByteCall(byte* buffer, nuint capacity);
 
     // The lines of one loomora_path_job_advance call: the page is refreshed between two calls.
     private const uint LinesPerCall = 50;
@@ -141,7 +149,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             return "A computation is already running.";
         if (HasJob)
             return "Save or discard the computation first.";
-        if (Native.PathApiVersion() != 1 || Native.PathProgressSize != 48)
+        uint apiVersion = Native.PathApiVersion();
+        if ((apiVersion != ApiVersionCpu && apiVersion != ApiVersionGpu) || Native.PathProgressSize != 48)
             return "The path computation library does not match this interface.";
 
         RgbaImage picture;
@@ -224,8 +233,22 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         }
     }
 
-    // Stop (spec 006 T069, FR-007): the run ends after the line being drawn, within one line (SC-006). The lines drawn stay:
-    // the job is stopped and can be saved. Nothing happens when no run is in progress.
+    // The engine report of the job (loomora_path_job_engine) as JSON text: requested, used, adapter, reason, elapsed_ms and
+    // batches. Null when there is no job or the library has no GPU functions. Runs on a worker thread.
+    public Task<string?> EngineJsonAsync() => Task.Run(ReadEngineJson);
+
+    private unsafe string? ReadEngineJson()
+    {
+        lock (_gate)
+        {
+            if (_job == 0 || !HasGpuFunctions)
+                return null;
+            return ReadText((buffer, capacity) => Native.PathJobEngine(_job, buffer, capacity));
+        }
+    }
+
+    // Stop (spec 006 T069, FR-007): the run ends after the line or the batch being drawn, within one second. The lines drawn
+    // stay: the job is stopped and can be saved. Nothing happens when no run is in progress.
     public void Stop()
     {
         if (_running)
@@ -336,8 +359,9 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
     public void Dispose() => Discard();
 
-    // The worker: advances the job by LinesPerCall lines per call until it finishes, stops or fails. Each call's progress
-    // is marshalled to the UI thread.
+    // The worker: advances the job by LinesPerCall lines per call until it finishes, stops or fails. The progress is read
+    // after each call and holds the counts of the whole job, so a call that adds many lines (a GPU batch) is one update.
+    // Each call's progress is marshalled to the UI thread.
     private void RunLoop(nint job)
     {
         int rc = 0;
@@ -364,7 +388,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         Post(() => Finish(result));
     }
 
-    // The progress callback of loomora_path_job_advance (after each line, on the worker thread): non-zero stops the run.
+    // The progress callback of loomora_path_job_advance (after each line, or each batch on the GPU, on the worker thread):
+    // non-zero stops the run. It takes no progress value: the progress comes from the job after each call (RunLoop).
     private int OnProgress(nint user, ulong done, ulong total) => _stopRequested ? 1 : 0;
 
     private void Finish(int rc)
@@ -544,7 +569,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
     // A text of the API: its UTF-8 bytes without the NUL terminator, or null. The API needs room for the terminator, so the
     // buffer has one byte more than the text.
-    private static string? ReadText(ByteCall call)
+    internal static string? ReadText(ByteCall call)
     {
         byte[]? bytes = ReadBytes(call, 1);
         return bytes == null ? null : Encoding.UTF8.GetString(bytes, 0, bytes.Length - 1);
