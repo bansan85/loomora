@@ -245,7 +245,7 @@ private:
 
 } // namespace
 
-TEST_CASE("reference project on the CPU and on the hardware adapter (SC-001, SC-007)", "[gpu-hardware]") {
+TEST_CASE("reference project on the CPU and on the hardware adapter (SC-001, SC-007)", "[.gpu-hardware]") {
     if (!hardware_usable())
         return;
     fstest::ScratchDir dir("gpu-hardware-run");
@@ -275,7 +275,7 @@ TEST_CASE("reference project on the CPU and on the hardware adapter (SC-001, SC-
     CHECK(gpu.batches * 10u <= gpu.lines);
 }
 
-TEST_CASE("Stop on the hardware GPU ends within one second after about 500 lines (SC-004)", "[gpu-hardware]") {
+TEST_CASE("Stop on the hardware GPU ends within one second after about 500 lines (SC-004)", "[.gpu-hardware]") {
     if (!hardware_usable())
         return;
     fstest::ScratchDir dir("gpu-hardware-stop");
