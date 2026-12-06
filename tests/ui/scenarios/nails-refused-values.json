@@ -14,7 +14,7 @@
     "refgen/basic-solid.loomora"
   ],
   "steps": [
-    {"pick": "refgen/basic.loomora"},
+    {"pick": "refgen/basic-solid.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
 
