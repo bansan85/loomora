@@ -8,9 +8,6 @@
 
 if(CMAKE_SCRIPT_MODE_FILE)
   # Build step: cmake -DLOOMORA_GPU_SHADER_DIR=<dir> -DLOOMORA_GPU_SHADER_OUT=<file> -P <this file>
-  if(NOT IS_DIRECTORY "${LOOMORA_GPU_SHADER_DIR}")
-    message(FATAL_ERROR "GPU shader folder not found: ${LOOMORA_GPU_SHADER_DIR}")
-  endif()
   if(NOT LOOMORA_GPU_SHADER_OUT)
     message(FATAL_ERROR "LOOMORA_GPU_SHADER_OUT is not set")
   endif()
@@ -66,11 +63,8 @@ else()
   # to <out_file>. The caller adds <out_file> to the sources of a target in the same directory, because
   # CMake gives the build rule of a custom command output only to such targets. The step reruns when a
   # kernel file or this file changes. The kernel list is a CONFIGURE_DEPENDS glob: a new kernel file
-  # reruns the configure step.
+  # reruns the configure step. A missing or empty folder is an empty list: every name gives nullptr.
   function(loomora_embed_gpu_shaders out_var shader_dir out_file)
-    if(NOT IS_DIRECTORY "${shader_dir}")
-      message(FATAL_ERROR "GPU shader folder not found: ${shader_dir}")
-    endif()
     file(GLOB shader_files CONFIGURE_DEPENDS "${shader_dir}/*.hlsl" "${shader_dir}/*.hlsli")
     add_custom_command(
       OUTPUT "${out_file}"
