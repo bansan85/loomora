@@ -1,8 +1,9 @@
-// C API of the GPU engine (spec 009, contracts/c-api-path-gpu.md): the capability report, the engine of a job, the engine
-// members of the result settings, the engine of a request in validate and create, and Stop of a job that runs on the
-// GPU. The tests use the system loader and the system clock, so they cannot inject fakes. The checks that need a device
-// use the software adapter (WARP). The checks that depend on the report of this machine read the report first and
-// expect the answer it gives. No check reads the wall clock.
+// C API of the GPU engine (spec 009, contracts/c-api-path-gpu.md): the capability report, the
+// engine of a job, the engine members of the result settings, the engine of a request in validate
+// and create, and Stop of a job that runs on the GPU. The tests use the system loader and the
+// system clock, so they cannot inject fakes. The checks that need a device use the software adapter
+// (WARP). The checks that depend on the report of this machine read the report first and expect the
+// answer it gives. No check reads the wall clock.
 #include <catch2/catch.hpp>
 
 #include <rapidjson/document.h>
@@ -19,10 +20,12 @@
 
 namespace {
 
-const std::uint32_t kTargetSide = 512;                             // the target raster of the reference project
-const std::uint64_t kAvailableBytes = 1024ull * 1024ull * 1024ull; // the standard level fits (research D9)
+const std::uint32_t kTargetSide = 512; // the target raster of the reference project
+const std::uint64_t kAvailableBytes =
+    1024ull * 1024ull * 1024ull; // the standard level fits (research D9)
 
-// The engine members of a request: engine, and gpu_adapter when adapter is not null (else the member is absent).
+// The engine members of a request: engine, and gpu_adapter when adapter is not null (else the
+// member is absent).
 struct EngineRequest {
     const char *engine;
     const char *adapter;
@@ -33,7 +36,8 @@ const EngineRequest kCpu = {"cpu", nullptr};
 const EngineRequest kGpuHardware = {"gpu", "hardware"};
 const EngineRequest kGpuSoftware = {"gpu", "software"};
 
-// What the progress callback saw: the done value of each call, and the done value from which it asks to stop (0: never).
+// What the progress callback saw: the done value of each call, and the done value from which it
+// asks to stop (0: never).
 struct Probe {
     std::vector<std::uint64_t> done;
     std::uint64_t stop_at;
@@ -61,24 +65,28 @@ std::vector<std::uint8_t> gradient_rgba(std::uint32_t w, std::uint32_t h) {
     return px;
 }
 
-// A request on the reference project with the engine members given. The error threshold is 0, so the line limit (or
-// a callback) is the only stop condition.
-std::string request_json(const path_reference::Ids &ids, unsigned line_count, const EngineRequest &engine) {
-    std::string json = "{\"frame\":" + path_reference::uint_text(ids.frame) +
-                       ",\"layout\":" + path_reference::uint_text(ids.layout) +
-                       ",\"image\":" + path_reference::uint_text(ids.image) + ",\"spools\":[" +
-                       path_reference::uint_text(ids.spool) + "],\"mode\":\"photo\",\"algorithm\":\"greedy\"," +
-                       "\"line_count\":" + path_reference::uint_text(line_count) +
-                       ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2," +
-                       "\"contrast\":0,\"resolution\":\"standard\",\"strategy\":\"sequential\",\"start_nail\":null," +
-                       "\"engine\":\"" + engine.engine + "\"";
+// A request on the reference project with the engine members given. The error threshold is 0, so
+// the line limit (or a callback) is the only stop condition.
+std::string request_json(const path_reference::Ids &ids, unsigned line_count,
+                         const EngineRequest &engine) {
+    std::string json =
+        "{\"frame\":" + path_reference::uint_text(ids.frame) +
+        ",\"layout\":" + path_reference::uint_text(ids.layout) +
+        ",\"image\":" + path_reference::uint_text(ids.image) + ",\"spools\":[" +
+        path_reference::uint_text(ids.spool) + "],\"mode\":\"photo\",\"algorithm\":\"greedy\"," +
+        "\"line_count\":" + path_reference::uint_text(line_count) +
+        ",\"max_length_m\":300,\"error_threshold_pct\":0,\"string_diameter_mm\":0.2," +
+        "\"contrast\":0,\"resolution\":\"standard\",\"strategy\":\"sequential\",\"start_nail\":"
+        "null," +
+        "\"engine\":\"" + engine.engine + "\"";
     if (engine.adapter != nullptr)
         json += std::string(",\"gpu_adapter\":\"") + engine.adapter + "\"";
     return json + "}";
 }
 
 // Builds the reference project with `nails` nails, saves it to `path` and opens it read-only.
-bool open_reference(const std::string &path, std::uint32_t nails, path_reference::Ids *ids, loomora_project **project) {
+bool open_reference(const std::string &path, std::uint32_t nails, path_reference::Ids *ids,
+                    loomora_project **project) {
     *project = nullptr;
     loomora_editor *editor = nullptr;
     if (path_reference::build_reference_project(&editor, nails, ids) != 0)
@@ -93,12 +101,13 @@ bool open_reference(const std::string &path, std::uint32_t nails, path_reference
     return rc == 0 && *project != nullptr;
 }
 
-// Creates a job of `line_count` lines on the project, with the 512 px gradient as target and 1 GiB available.
-int32_t create_job(const loomora_project *project, const path_reference::Ids &ids, unsigned line_count,
-                   const EngineRequest &engine, loomora_path_job **job) {
+// Creates a job of `line_count` lines on the project, with the 512 px gradient as target and 1 GiB
+// available.
+int32_t create_job(const loomora_project *project, const path_reference::Ids &ids,
+                   unsigned line_count, const EngineRequest &engine, loomora_path_job **job) {
     const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
-    return loomora_path_job_create(project, request_json(ids, line_count, engine).c_str(), &target[0], kTargetSide,
-                                   kTargetSide, kAvailableBytes, job);
+    return loomora_path_job_create(project, request_json(ids, line_count, engine).c_str(),
+                                   &target[0], kTargetSide, kTargetSide, kAvailableBytes, job);
 }
 
 // Parses a JSON object into *doc, failing the test when the text is not an object.
@@ -108,8 +117,9 @@ void parse_object(const std::string &text, rapidjson::Document *doc) {
     REQUIRE(doc->IsObject());
 }
 
-// The capability report, by the two-call size query. The first call may compute the report, the second one reads the
-// cache, so both return the same text. refresh is passed to the first call only.
+// The capability report, by the two-call size query. The first call may compute the report, the
+// second one reads the cache, so both return the same text. refresh is passed to the first call
+// only.
 std::string gpu_info_text(int32_t refresh) {
     const int64_t n = loomora_path_gpu_info(refresh, nullptr, 0);
     REQUIRE(n > 0);
@@ -153,7 +163,8 @@ TEST_CASE("the GPU API version is 2", "[path][gpu-c-api]") {
     CHECK(loomora_path_api_version() == 2u);
 }
 
-TEST_CASE("gpu_info: a NULL buffer gives the length of the report, which is a NUL-terminated copy", "[path][gpu-c-api]") {
+TEST_CASE("gpu_info: a NULL buffer gives the length of the report, which is a NUL-terminated copy",
+          "[path][gpu-c-api]") {
     const int64_t n = loomora_path_gpu_info(0, nullptr, 0);
     REQUIRE(n > 0);
     std::vector<char> buf(static_cast<std::size_t>(n) + 1u, 'x');
@@ -168,17 +179,19 @@ TEST_CASE("gpu_info: a buffer one byte short gives LOOMORA_ERR_CAPACITY", "[path
     CHECK(loomora_path_gpu_info(0, &small[0], small.size()) == LOOMORA_ERR_CAPACITY);
 }
 
-TEST_CASE("gpu_info: the report has the members of the contract, and a reason only when unusable", "[path][gpu-c-api]") {
+TEST_CASE("gpu_info: the report has the members of the contract, and a reason only when unusable",
+          "[path][gpu-c-api]") {
     rapidjson::Document report;
     parse_object(gpu_info_text(0), &report);
-    const char *const keys[] = {"usable",     "adapter",     "software",      "feature_level",
+    const char *const keys[] = {"usable",       "adapter",   "software",      "feature_level",
                                 "dedicated_mb", "budget_mb", "max_buffer_mb", "reason"};
     for (std::size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
         CHECK(report.HasMember(keys[i]));
     REQUIRE(report["usable"].IsBool());
     REQUIRE(report["reason"].IsString());
     REQUIRE(report["software"].IsBool());
-    CHECK_FALSE(report["software"].GetBool()); // the report describes the hardware adapter (contract, Version)
+    CHECK_FALSE(report["software"]
+                    .GetBool()); // the report describes the hardware adapter (contract, Version)
 
     if (report_is_usable(report)) {
         CHECK(std::string(report["reason"].GetString()).empty());
@@ -194,8 +207,9 @@ TEST_CASE("gpu_info: the report has the members of the contract, and a reason on
     }
 }
 
-TEST_CASE("gpu_info: a second call returns the cached report, and a refresh gives the same usable answer",
-          "[path][gpu-c-api]") {
+TEST_CASE(
+    "gpu_info: a second call returns the cached report, and a refresh gives the same usable answer",
+    "[path][gpu-c-api]") {
     const std::string first = gpu_info_text(0);
     const std::string second = gpu_info_text(0);
     CHECK(first == second);
@@ -205,14 +219,16 @@ TEST_CASE("gpu_info: a second call returns the cached report, and a refresh give
     parse_object(first, &cached);
     parse_object(gpu_info_text(1), &refreshed);
     CHECK(refreshed["usable"].GetBool() == cached["usable"].GetBool());
-    CHECK(std::string(refreshed["adapter"].GetString()) == std::string(cached["adapter"].GetString()));
+    CHECK(std::string(refreshed["adapter"].GetString()) ==
+          std::string(cached["adapter"].GetString()));
 }
 
 TEST_CASE("a request with engine gpu and gpu_adapter software creates a job", "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-warp");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, ids, 10, kGpuSoftware, &job) == 0);
     REQUIRE(job != nullptr);
@@ -221,14 +237,16 @@ TEST_CASE("a request with engine gpu and gpu_adapter software creates a job", "[
     loomora_project_close(project);
 }
 
-// gpu_info caches the hardware report. A software request is decided by its own report, so a hardware report that is
-// unusable (a machine without a hardware GPU) must not refuse it.
-TEST_CASE("a software request creates a job after gpu_info has cached the hardware report", "[path][gpu-c-api]") {
+// gpu_info caches the hardware report. A software request is decided by its own report, so a
+// hardware report that is unusable (a machine without a hardware GPU) must not refuse it.
+TEST_CASE("a software request creates a job after gpu_info has cached the hardware report",
+          "[path][gpu-c-api]") {
     gpu_info_text(0);
     fstest::ScratchDir dir("gpu-api-cached");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, ids, 10, kGpuSoftware, &job) == 0);
     REQUIRE(job != nullptr);
@@ -237,12 +255,14 @@ TEST_CASE("a software request creates a job after gpu_info has cached the hardwa
     loomora_project_close(project);
 }
 
-TEST_CASE("job engine: a GPU job names gpu as requested and used, its adapter and reason, and no batch yet",
+TEST_CASE("job engine: a GPU job names gpu as requested and used, its adapter and reason, and no "
+          "batch yet",
           "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-engine");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, ids, 10, kGpuSoftware, &job) == 0);
 
@@ -260,11 +280,13 @@ TEST_CASE("job engine: a GPU job names gpu as requested and used, its adapter an
     loomora_project_close(project);
 }
 
-TEST_CASE("job engine: batches and elapsed_ms do not fall between advance calls, and batches rise", "[path][gpu-c-api]") {
+TEST_CASE("job engine: batches and elapsed_ms do not fall between advance calls, and batches rise",
+          "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-batches");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, ids, 100, kGpuSoftware, &job) == 0);
 
@@ -284,11 +306,13 @@ TEST_CASE("job engine: batches and elapsed_ms do not fall between advance calls,
     loomora_project_close(project);
 }
 
-TEST_CASE("job engine: a CPU job names cpu as requested and used, with no adapter", "[path][gpu-c-api]") {
+TEST_CASE("job engine: a CPU job names cpu as requested and used, with no adapter",
+          "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-cpu");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, ids, 10, kCpu, &job) == 0);
 
@@ -303,12 +327,14 @@ TEST_CASE("job engine: a CPU job names cpu as requested and used, with no adapte
     loomora_project_close(project);
 }
 
-TEST_CASE("job engine: an auto job names the engine it used, and an adapter only when that is the GPU",
-          "[path][gpu-c-api]") {
+TEST_CASE(
+    "job engine: an auto job names the engine it used, and an adapter only when that is the GPU",
+    "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-auto");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, ids, 10, kAuto, &job) == 0);
 
@@ -323,11 +349,13 @@ TEST_CASE("job engine: an auto job names the engine it used, and an adapter only
     loomora_project_close(project);
 }
 
-TEST_CASE("settings: a CPU job records engine cpu, engine_requested cpu and no gpu_adapter", "[path][gpu-c-api]") {
+TEST_CASE("settings: a CPU job records engine cpu, engine_requested cpu and no gpu_adapter",
+          "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-settings-cpu");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, ids, 10, kCpu, &job) == 0);
     run_to_end(job);
@@ -347,7 +375,8 @@ TEST_CASE("settings: a GPU job records engine gpu, engine_requested gpu and the 
     fstest::ScratchDir dir("gpu-api-settings-gpu");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, ids, 10, kGpuSoftware, &job) == 0);
     run_to_end(job);
@@ -360,22 +389,26 @@ TEST_CASE("settings: a GPU job records engine gpu, engine_requested gpu and the 
     rapidjson::Document engine;
     engine_of(job, &engine);
     CHECK_FALSE(std::string(settings["gpu_adapter"].GetString()).empty());
-    CHECK(std::string(settings["gpu_adapter"].GetString()) == std::string(engine["adapter"].GetString()));
+    CHECK(std::string(settings["gpu_adapter"].GetString()) ==
+          std::string(engine["adapter"].GetString()));
 
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
 
-TEST_CASE("a GPU job stopped by its callback keeps exactly the lines it reports, and reads them back",
-          "[path][gpu-c-api][gpu-stop]") {
+TEST_CASE(
+    "a GPU job stopped by its callback keeps exactly the lines it reports, and reads them back",
+    "[path][gpu-c-api][gpu-stop]") {
     fstest::ScratchDir dir("gpu-api-stop");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kReferenceNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kReferenceNailCount, &ids,
+                           &project));
     loomora_path_job *job = nullptr;
     REQUIRE(create_job(project, ids, 1000, kGpuSoftware, &job) == 0);
 
-    // The callback asks to stop from 500 lines. Stop takes effect after the batch that reaches them (spec 009, FR-006).
+    // The callback asks to stop from 500 lines. Stop takes effect after the batch that reaches them
+    // (spec 009, FR-006).
     Probe probe;
     probe.stop_at = 500;
     CHECK(loomora_path_job_advance(job, 1000, probe_progress, &probe) == LOOMORA_ERR_CANCELLED);
@@ -383,8 +416,8 @@ TEST_CASE("a GPU job stopped by its callback keeps exactly the lines it reports,
 
     loomora_path_progress progress;
     REQUIRE(loomora_path_job_progress(job, &progress) == 0);
-    CHECK(progress.phase == 3u);       // stopped
-    CHECK(progress.stop_reason == 5u); // user
+    CHECK(progress.phase == 3u);                // stopped
+    CHECK(progress.stop_reason == 5u);          // user
     CHECK(progress.lines == probe.done.back()); // the last callback reports the lines drawn
     CHECK(progress.lines >= 500u);
     CHECK(progress.lines <= 1000u);
@@ -402,34 +435,38 @@ TEST_CASE("a GPU job stopped by its callback keeps exactly the lines it reports,
     loomora_project_close(project);
 }
 
-TEST_CASE("validate: an engine other than auto, cpu or gpu is refused with the contract message", "[path][gpu-c-api]") {
+TEST_CASE("validate: an engine other than auto, cpu or gpu is refused with the contract message",
+          "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-engine-value");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
 
     const EngineRequest other = {"other", nullptr};
     char msg[256];
     std::memset(msg, 0, sizeof msg);
-    CHECK(loomora_path_validate(project, request_json(ids, 10, other).c_str(), kAvailableBytes, msg, sizeof msg) ==
-          LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_path_validate(project, request_json(ids, 10, other).c_str(), kAvailableBytes, msg,
+                                sizeof msg) == LOOMORA_ERR_INVALID_ITEM);
     CHECK(std::string(msg) == "engine: must be auto, cpu or gpu");
 
     loomora_project_close(project);
 }
 
-TEST_CASE("validate: a gpu_adapter other than hardware or software is refused with the contract message",
-          "[path][gpu-c-api]") {
+TEST_CASE(
+    "validate: a gpu_adapter other than hardware or software is refused with the contract message",
+    "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-adapter-value");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
 
     const EngineRequest bad_adapter = {"gpu", "other"};
     char msg[256];
     std::memset(msg, 0, sizeof msg);
-    CHECK(loomora_path_validate(project, request_json(ids, 10, bad_adapter).c_str(), kAvailableBytes, msg,
-                                sizeof msg) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(loomora_path_validate(project, request_json(ids, 10, bad_adapter).c_str(),
+                                kAvailableBytes, msg, sizeof msg) == LOOMORA_ERR_INVALID_ITEM);
     CHECK(std::string(msg) == "gpu_adapter: must be hardware or software");
 
     loomora_project_close(project);
@@ -439,29 +476,33 @@ TEST_CASE("validate: engine auto is never refused because of the GPU", "[path][g
     fstest::ScratchDir dir("gpu-api-auto-validate");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
 
     char msg[256];
     std::memset(msg, 0, sizeof msg);
-    CHECK(loomora_path_validate(project, request_json(ids, 10, kAuto).c_str(), kAvailableBytes, msg, sizeof msg) == 0);
+    CHECK(loomora_path_validate(project, request_json(ids, 10, kAuto).c_str(), kAvailableBytes, msg,
+                                sizeof msg) == 0);
 
     loomora_project_close(project);
 }
 
-TEST_CASE("validate: engine gpu follows the cached report, accepted when usable and refused with the reason when not",
+TEST_CASE("validate: engine gpu follows the cached report, accepted when usable and refused with "
+          "the reason when not",
           "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-validate-report");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
 
     // The report is cached by gpu_info, which validate reads and never computes.
     rapidjson::Document report;
     parse_object(gpu_info_text(0), &report);
     char msg[512];
     std::memset(msg, 0, sizeof msg);
-    const int32_t rc =
-        loomora_path_validate(project, request_json(ids, 10, kGpuHardware).c_str(), kAvailableBytes, msg, sizeof msg);
+    const int32_t rc = loomora_path_validate(project, request_json(ids, 10, kGpuHardware).c_str(),
+                                             kAvailableBytes, msg, sizeof msg);
     if (report_is_usable(report)) {
         CHECK(rc == 0);
     } else {
@@ -472,11 +513,13 @@ TEST_CASE("validate: engine gpu follows the cached report, accepted when usable 
     loomora_project_close(project);
 }
 
-TEST_CASE("job create: a hardware GPU request the report refuses gives LOOMORA_ERR_INVALID_ITEM", "[path][gpu-c-api]") {
+TEST_CASE("job create: a hardware GPU request the report refuses gives LOOMORA_ERR_INVALID_ITEM",
+          "[path][gpu-c-api]") {
     fstest::ScratchDir dir("gpu-api-create-report");
     path_reference::Ids ids;
     loomora_project *project = nullptr;
-    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids,
+                           &project));
 
     rapidjson::Document report;
     parse_object(gpu_info_text(0), &report);

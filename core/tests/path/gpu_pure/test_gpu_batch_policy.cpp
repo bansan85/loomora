@@ -1,6 +1,7 @@
-// Batch size of the GPU search (spec 009, research D6): the first batch has 16 lines, the next ones are scaled from the
-// time of the last batch to take about 100 ms, between 1 and 4,096 lines, and never above the lines left. The expected
-// values are computed by hand from these rules. The rule takes the time as a number, so no clock is used.
+// Batch size of the GPU search (spec 009, research D6): the first batch has 16 lines, the next ones
+// are scaled from the time of the last batch to take about 100 ms, between 1 and 4,096 lines, and
+// never above the lines left. The expected values are computed by hand from these rules. The rule
+// takes the time as a number, so no clock is used.
 #include <catch2/catch.hpp>
 
 #include <cstddef>
@@ -87,7 +88,8 @@ TEST_CASE("batch size stays between one line and the cap for every input", "[pat
     for (std::size_t left : lines_left) {
         for (std::size_t previous : previous_lines) {
             for (double ms : previous_ms) {
-                INFO("lines left " << left << ", previous lines " << previous << ", previous ms " << ms);
+                INFO("lines left " << left << ", previous lines " << previous << ", previous ms "
+                                   << ms);
                 const std::size_t lines = gpu::next_batch_lines(left, previous, ms);
                 REQUIRE(lines >= 1);
                 REQUIRE(lines <= 4096);

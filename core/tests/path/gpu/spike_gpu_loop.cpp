@@ -1,21 +1,25 @@
-// Spike S-G1 (spec 009, research D6, D7, D17, tasks T021): time of the batch loop of the GPU search on synthetic data.
+// Spike S-G1 (spec 009, research D6, D7, D17, tasks T021): time of the batch loop of the GPU search
+// on synthetic data.
 //
-// Not registered with ctest, and not built by CMake: the name starts with spike_, so the test globs skip it, and no
-// target builds it (the owner adds one if the spike is run regularly). Usage: spike_gpu_loop (no argument).
-// It loads Direct3D 12, DXGI and the shader compiler itself (LoadLibraryExW with LOAD_LIBRARY_SEARCH_SYSTEM32),
-// picks the first hardware adapter by high performance, and runs the five kernels of research D6 (begin, geometry,
-// gains, select, apply) for batches of 256 lines: one command submission and one readback per batch. The canvas is
-// 5,000 by 5,000 pixels, and the nails are 50, 250, 1,000 and 4,000, each with and without the float pre-filter of
-// research D2.
+// Not registered with ctest, and not built by CMake: the name starts with spike_, so the test globs
+// skip it, and no target builds it (the owner adds one if the spike is run regularly). Usage:
+// spike_gpu_loop (no argument). It loads Direct3D 12, DXGI and the shader compiler itself
+// (LoadLibraryExW with LOAD_LIBRARY_SEARCH_SYSTEM32), picks the first hardware adapter by high
+// performance, and runs the five kernels of research D6 (begin, geometry, gains, select, apply) for
+// batches of 256 lines: one command submission and one readback per batch. The canvas is 5,000 by
+// 5,000 pixels, and the nails are 50, 250, 1,000 and 4,000, each with and without the float
+// pre-filter of research D2.
 //
-// The data are synthetic. The nails lie on a circle, the residual is a fixed pseudo-random field, and every candidate
-// is admissible, so each line scans 2 N segments. The segment geometry is the chord between the nail centres, and the
-// exact coverage test is an integer test on rounded end points. The spike measures the cost of the scheme, not the
-// result of the search. The state words follow gpu_state.hpp, except word 13, the batch slot of this spike.
+// The data are synthetic. The nails lie on a circle, the residual is a fixed pseudo-random field,
+// and every candidate is admissible, so each line scans 2 N segments. The segment geometry is the
+// chord between the nail centres, and the exact coverage test is an integer test on rounded end
+// points. The spike measures the cost of the scheme, not the result of the search. The state words
+// follow gpu_state.hpp, except word 13, the batch slot of this spike.
 //
-// Output: the adapter, then one row per configuration: time per line, time per batch (the recording, the submission,
-// the wait and the readback), the readback overhead (a batch with no dispatch, the same copy and wait), and the number
-// of dispatches per line. The spike asserts nothing: a Direct3D error stops it with a message and status 1.
+// Output: the adapter, then one row per configuration: time per line, time per batch (the
+// recording, the submission, the wait and the readback), the readback overhead (a batch with no
+// dispatch, the same copy and wait), and the number of dispatches per line. The spike asserts
+// nothing: a Direct3D error stops it with a message and status 1.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -253,17 +257,19 @@ void apply()
 }
 )HLSL";
 
-// ---- Direct3D 12 loading (its own, as the engine does: no import library) -----------------------------------------
+// ---- Direct3D 12 loading (its own, as the engine does: no import library)
+// -----------------------------------------
 
-typedef HRESULT(WINAPI *PFN_D3D12CreateDevice)(IUnknown *adapter, D3D_FEATURE_LEVEL level, REFIID riid, void **device);
+typedef HRESULT(WINAPI *PFN_D3D12CreateDevice)(IUnknown *adapter, D3D_FEATURE_LEVEL level,
+                                               REFIID riid, void **device);
 typedef HRESULT(WINAPI *PFN_D3D12SerializeRootSignature)(const D3D12_ROOT_SIGNATURE_DESC *desc,
-                                                         D3D_ROOT_SIGNATURE_VERSION version, ID3DBlob **blob,
-                                                         ID3DBlob **error);
+                                                         D3D_ROOT_SIGNATURE_VERSION version,
+                                                         ID3DBlob **blob, ID3DBlob **error);
 typedef HRESULT(WINAPI *PFN_CreateDXGIFactory1)(REFIID riid, void **factory);
 typedef HRESULT(WINAPI *PFN_D3DCompile)(LPCVOID source, SIZE_T source_size, LPCSTR source_name,
-                                        const D3D_SHADER_MACRO *defines, ID3DInclude *include, LPCSTR entry,
-                                        LPCSTR target, UINT flags1, UINT flags2, ID3DBlob **code,
-                                        ID3DBlob **errors);
+                                        const D3D_SHADER_MACRO *defines, ID3DInclude *include,
+                                        LPCSTR entry, LPCSTR target, UINT flags1, UINT flags2,
+                                        ID3DBlob **code, ID3DBlob **errors);
 
 // The entry points of the spike. Each one is loaded from its system library.
 struct Api {
@@ -273,7 +279,8 @@ struct Api {
     PFN_D3DCompile compile;
 };
 
-// Prints the message and exits with status 1. The spike has no recovery: a Direct3D failure ends the measurement.
+// Prints the message and exits with status 1. The spike has no recovery: a Direct3D failure ends
+// the measurement.
 [[noreturn]] void die(const char *message) {
     std::fprintf(stderr, "spike_gpu_loop: %s\n", message);
     std::exit(1);
@@ -291,7 +298,8 @@ void check(HRESULT hr, const char *what) {
 HMODULE load_system_library(const wchar_t *name) {
     HMODULE module = LoadLibraryExW(name, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (module == nullptr)
-        die("a system library of Direct3D 12 cannot be loaded (d3d12.dll, dxgi.dll, d3dcompiler_47.dll)");
+        die("a system library of Direct3D 12 cannot be loaded (d3d12.dll, dxgi.dll, "
+            "d3dcompiler_47.dll)");
     return module;
 }
 
@@ -310,7 +318,8 @@ Api load_api() {
     HMODULE compiler = load_system_library(L"d3dcompiler_47.dll");
     Api api;
     api.create_device = entry_point<PFN_D3D12CreateDevice>(d3d12, "D3D12CreateDevice");
-    api.serialize_root = entry_point<PFN_D3D12SerializeRootSignature>(d3d12, "D3D12SerializeRootSignature");
+    api.serialize_root =
+        entry_point<PFN_D3D12SerializeRootSignature>(d3d12, "D3D12SerializeRootSignature");
     api.create_factory = entry_point<PFN_CreateDXGIFactory1>(dxgi, "CreateDXGIFactory1");
     api.compile = entry_point<PFN_D3DCompile>(compiler, "D3DCompile");
     return api;
@@ -319,12 +328,13 @@ Api load_api() {
 // The first hardware adapter by high performance (research D9). Software adapters are skipped.
 IDXGIAdapter1 *pick_hardware_adapter(IDXGIFactory1 *factory) {
     IDXGIFactory6 *factory6 = nullptr;
-    if (SUCCEEDED(factory->QueryInterface(__uuidof(IDXGIFactory6), reinterpret_cast<void **>(&factory6)))) {
+    if (SUCCEEDED(factory->QueryInterface(__uuidof(IDXGIFactory6),
+                                          reinterpret_cast<void **>(&factory6)))) {
         for (UINT i = 0;; ++i) {
             IDXGIAdapter1 *adapter = nullptr;
-            if (factory6->EnumAdapterByGpuPreference(i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
-                                                     __uuidof(IDXGIAdapter1),
-                                                     reinterpret_cast<void **>(&adapter)) == DXGI_ERROR_NOT_FOUND)
+            if (factory6->EnumAdapterByGpuPreference(
+                    i, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, __uuidof(IDXGIAdapter1),
+                    reinterpret_cast<void **>(&adapter)) == DXGI_ERROR_NOT_FOUND)
                 break;
             DXGI_ADAPTER_DESC1 desc;
             adapter->GetDesc1(&desc);
@@ -354,9 +364,11 @@ std::string narrow(const WCHAR *text) {
     return buffer;
 }
 
-// ---- The command state of the spike --------------------------------------------------------------------------------
+// ---- The command state of the spike
+// --------------------------------------------------------------------------------
 
-// The objects of one device and queue. Released by release_all, in the reverse order of their creation.
+// The objects of one device and queue. Released by release_all, in the reverse order of their
+// creation.
 struct Gpu {
     ID3D12Device *device;
     ID3D12CommandQueue *queue;
@@ -376,8 +388,8 @@ template <typename T> void release(T **object) {
     }
 }
 
-ID3D12Resource *make_buffer(ID3D12Device *device, UINT64 bytes, D3D12_HEAP_TYPE heap, D3D12_RESOURCE_STATES state,
-                            D3D12_RESOURCE_FLAGS flags) {
+ID3D12Resource *make_buffer(ID3D12Device *device, UINT64 bytes, D3D12_HEAP_TYPE heap,
+                            D3D12_RESOURCE_STATES state, D3D12_RESOURCE_FLAGS flags) {
     D3D12_HEAP_PROPERTIES props;
     std::memset(&props, 0, sizeof props);
     props.Type = heap;
@@ -396,7 +408,8 @@ ID3D12Resource *make_buffer(ID3D12Device *device, UINT64 bytes, D3D12_HEAP_TYPE 
     desc.Flags = flags;
     ID3D12Resource *resource = nullptr;
     check(device->CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc, state, nullptr,
-                                          __uuidof(ID3D12Resource), reinterpret_cast<void **>(&resource)),
+                                          __uuidof(ID3D12Resource),
+                                          reinterpret_cast<void **>(&resource)),
           "CreateCommittedResource");
     return resource;
 }
@@ -437,19 +450,20 @@ void wait_gpu(Gpu &gpu) {
 
 // Copies bytes into a buffer of the default heap through an upload buffer, and waits for the copy.
 void upload(Gpu &gpu, ID3D12Resource *target, const void *data, UINT64 bytes) {
-    ID3D12Resource *staging = make_buffer(gpu.device, bytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ,
-                                          D3D12_RESOURCE_FLAG_NONE);
+    ID3D12Resource *staging =
+        make_buffer(gpu.device, bytes, D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ,
+                    D3D12_RESOURCE_FLAG_NONE);
     void *mapped = nullptr;
     check(staging->Map(0, nullptr, &mapped), "ID3D12Resource::Map (upload)");
     std::memcpy(mapped, data, static_cast<std::size_t>(bytes));
     staging->Unmap(0, nullptr);
     begin_list(gpu);
-    D3D12_RESOURCE_BARRIER to_copy = transition(target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                                D3D12_RESOURCE_STATE_COPY_DEST);
+    D3D12_RESOURCE_BARRIER to_copy =
+        transition(target, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COPY_DEST);
     gpu.list->ResourceBarrier(1, &to_copy);
     gpu.list->CopyBufferRegion(target, 0, staging, 0, bytes);
-    D3D12_RESOURCE_BARRIER to_uav = transition(target, D3D12_RESOURCE_STATE_COPY_DEST,
-                                               D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    D3D12_RESOURCE_BARRIER to_uav =
+        transition(target, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     gpu.list->ResourceBarrier(1, &to_uav);
     submit(gpu);
     wait_gpu(gpu);
@@ -471,12 +485,14 @@ void create_buffers(ID3D12Device *device, unsigned nails, Buffers *b) {
     const D3D12_RESOURCE_FLAGS uav = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
     const D3D12_RESOURCE_STATES uav_state = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     b->residual = make_buffer(device, pixels * 4, D3D12_HEAP_TYPE_DEFAULT, uav_state, uav);
-    b->nail_xy = make_buffer(device, static_cast<UINT64>(nails) * 8, D3D12_HEAP_TYPE_DEFAULT, uav_state, uav);
-    b->cand = make_buffer(device, static_cast<UINT64>(nails) * 2 * 32, D3D12_HEAP_TYPE_DEFAULT, uav_state, uav);
+    b->nail_xy = make_buffer(device, static_cast<UINT64>(nails) * 8, D3D12_HEAP_TYPE_DEFAULT,
+                             uav_state, uav);
+    b->cand = make_buffer(device, static_cast<UINT64>(nails) * 2 * 32, D3D12_HEAP_TYPE_DEFAULT,
+                          uav_state, uav);
     b->state = make_buffer(device, kStateWords * 4, D3D12_HEAP_TYPE_DEFAULT, uav_state, uav);
     b->steps = make_buffer(device, kStepSlots * 4, D3D12_HEAP_TYPE_DEFAULT, uav_state, uav);
-    b->readback = make_buffer(device, kReadbackBytes, D3D12_HEAP_TYPE_READBACK, D3D12_RESOURCE_STATE_COPY_DEST,
-                              D3D12_RESOURCE_FLAG_NONE);
+    b->readback = make_buffer(device, kReadbackBytes, D3D12_HEAP_TYPE_READBACK,
+                              D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_FLAG_NONE);
 }
 
 void release_buffers(Buffers *b) {
@@ -488,7 +504,8 @@ void release_buffers(Buffers *b) {
     release(&b->readback);
 }
 
-// Binds the root signature and the parameters of the batch: the constants (nails, width, prefilter) and the five UAVs.
+// Binds the root signature and the parameters of the batch: the constants (nails, width, prefilter)
+// and the five UAVs.
 void bind_batch(Gpu &gpu, const Buffers &b, unsigned nails, bool prefilter) {
     gpu.list->SetComputeRootSignature(gpu.root);
     const UINT constants[kRootConstants] = {nails, kCanvasSide, prefilter ? 1u : 0u};
@@ -504,7 +521,8 @@ void bind_batch(Gpu &gpu, const Buffers &b, unsigned nails, bool prefilter) {
 void record_line(Gpu &gpu, unsigned nails, unsigned *dispatches) {
     const UINT candidates = nails * 2;
     const UINT geometry_groups = (candidates + 63) / 64;
-    const UINT counts[kKernelCount][3] = {{1, 1, 1}, {geometry_groups, 1, 1}, {candidates, 1, 1}, {1, 1, 1}, {1, 1, 1}};
+    const UINT counts[kKernelCount][3] = {
+        {1, 1, 1}, {geometry_groups, 1, 1}, {candidates, 1, 1}, {1, 1, 1}, {1, 1, 1}};
     for (unsigned k = 0; k < kKernelCount; ++k) {
         gpu.list->SetPipelineState(gpu.pipelines[k]);
         gpu.list->Dispatch(counts[k][0], counts[k][1], counts[k][2]);
@@ -517,12 +535,14 @@ void record_line(Gpu &gpu, unsigned nails, unsigned *dispatches) {
     }
 }
 
-// Records the copy of the state and the steps of the batch to the readback buffer (research D6, one per batch).
+// Records the copy of the state and the steps of the batch to the readback buffer (research D6, one
+// per batch).
 void record_readback(Gpu &gpu, const Buffers &b) {
-    D3D12_RESOURCE_BARRIER to_source[2] = {transition(b.state, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                                      D3D12_RESOURCE_STATE_COPY_SOURCE),
-                                           transition(b.steps, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
-                                                      D3D12_RESOURCE_STATE_COPY_SOURCE)};
+    D3D12_RESOURCE_BARRIER to_source[2] = {
+        transition(b.state, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                   D3D12_RESOURCE_STATE_COPY_SOURCE),
+        transition(b.steps, D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
+                   D3D12_RESOURCE_STATE_COPY_SOURCE)};
     gpu.list->ResourceBarrier(2, to_source);
     gpu.list->CopyBufferRegion(b.readback, 0, b.state, 0, kStateWords * 4);
     gpu.list->CopyBufferRegion(b.readback, kStateWords * 4, b.steps, 0, kStepSlots * 4);
@@ -545,8 +565,9 @@ std::vector<std::uint32_t> read_state(const Buffers &b) {
     return out;
 }
 
-// One batch of kBatchLines lines with one readback. Returns the milliseconds of the batch, from the recording to the
-// end of the readback. The readback overhead is measured by the batch of readback_only.
+// One batch of kBatchLines lines with one readback. Returns the milliseconds of the batch, from the
+// recording to the end of the readback. The readback overhead is measured by the batch of
+// readback_only.
 double run_batch(Gpu &gpu, const Buffers &b, unsigned nails, bool prefilter, unsigned *dispatches) {
     const auto start = std::chrono::steady_clock::now();
     begin_list(gpu);
@@ -560,8 +581,8 @@ double run_batch(Gpu &gpu, const Buffers &b, unsigned nails, bool prefilter, uns
     return std::chrono::duration<double, std::milli>(end - start).count();
 }
 
-// A batch with no dispatch: the copy of the state and the steps, the submission and the wait. Its time is the
-// readback overhead of research D6.
+// A batch with no dispatch: the copy of the state and the steps, the submission and the wait. Its
+// time is the readback overhead of research D6.
 double readback_only(Gpu &gpu, const Buffers &b) {
     const auto start = std::chrono::steady_clock::now();
     begin_list(gpu);
@@ -618,7 +639,8 @@ void measure(Gpu &gpu, const std::vector<std::int32_t> &field, unsigned nails, b
         readback_ms += readback_only(gpu, b);
     readback_ms /= kMeasuredBatches;
 
-    // The state after the warm-up and the measured batches: the lines drawn, read once for the record.
+    // The state after the warm-up and the measured batches: the lines drawn, read once for the
+    // record.
     begin_list(gpu);
     record_readback(gpu, b);
     submit(gpu);
@@ -629,8 +651,9 @@ void measure(Gpu &gpu, const std::vector<std::int32_t> &field, unsigned nails, b
         std::printf("note: the state counts %u lines, %u were recorded\n", state[2], expected);
 
     std::printf("%6u  %-9s %10.4f %12.2f %14.3f %10.1f %12u\n", nails, prefilter ? "yes" : "no",
-                batch_ms / kBatchLines, batch_ms, readback_ms, static_cast<double>(dispatches) / kMeasuredBatches /
-                kBatchLines, static_cast<unsigned>(state[2]));
+                batch_ms / kBatchLines, batch_ms, readback_ms,
+                static_cast<double>(dispatches) / kMeasuredBatches / kBatchLines,
+                static_cast<unsigned>(state[2]));
     release_buffers(&b);
 }
 
@@ -640,7 +663,8 @@ int main() {
     const Api api = load_api();
 
     IDXGIFactory1 *factory = nullptr;
-    check(api.create_factory(__uuidof(IDXGIFactory1), reinterpret_cast<void **>(&factory)), "CreateDXGIFactory1");
+    check(api.create_factory(__uuidof(IDXGIFactory1), reinterpret_cast<void **>(&factory)),
+          "CreateDXGIFactory1");
     IDXGIAdapter1 *adapter = pick_hardware_adapter(factory);
     if (adapter == nullptr)
         die("no hardware adapter: the spike measures a hardware GPU only");
@@ -652,7 +676,8 @@ int main() {
     check(api.create_device(adapter, D3D_FEATURE_LEVEL_11_0, __uuidof(ID3D12Device),
                             reinterpret_cast<void **>(&gpu.device)),
           "D3D12CreateDevice (feature level 11_0)");
-    std::printf("adapter: %s, dedicated video memory %llu MB\n", narrow(adapter_desc.Description).c_str(),
+    std::printf("adapter: %s, dedicated video memory %llu MB\n",
+                narrow(adapter_desc.Description).c_str(),
                 static_cast<unsigned long long>(adapter_desc.DedicatedVideoMemory >> 20));
 
     D3D12_COMMAND_QUEUE_DESC queue_desc;
@@ -661,7 +686,8 @@ int main() {
     check(gpu.device->CreateCommandQueue(&queue_desc, __uuidof(ID3D12CommandQueue),
                                          reinterpret_cast<void **>(&gpu.queue)),
           "CreateCommandQueue");
-    check(gpu.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COMPUTE, __uuidof(ID3D12CommandAllocator),
+    check(gpu.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COMPUTE,
+                                             __uuidof(ID3D12CommandAllocator),
                                              reinterpret_cast<void **>(&gpu.allocator)),
           "CreateCommandAllocator");
     check(gpu.device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_COMPUTE, gpu.allocator, nullptr,
@@ -676,7 +702,8 @@ int main() {
     if (gpu.event == nullptr)
         die("CreateEventW failed");
 
-    // Root signature: constants at b0, five UAVs at u0 to u4 (root descriptors, no descriptor heap).
+    // Root signature: constants at b0, five UAVs at u0 to u4 (root descriptors, no descriptor
+    // heap).
     D3D12_ROOT_PARAMETER params[1 + kUavCount];
     std::memset(params, 0, sizeof params);
     params[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
@@ -696,7 +723,8 @@ int main() {
     check(api.serialize_root(&root_desc, D3D_ROOT_SIGNATURE_VERSION_1_0, &blob, &errors),
           "D3D12SerializeRootSignature");
     check(gpu.device->CreateRootSignature(0, blob->GetBufferPointer(), blob->GetBufferSize(),
-                                          __uuidof(ID3D12RootSignature), reinterpret_cast<void **>(&gpu.root)),
+                                          __uuidof(ID3D12RootSignature),
+                                          reinterpret_cast<void **>(&gpu.root)),
           "CreateRootSignature");
     release(&blob);
     release(&errors);
@@ -705,11 +733,13 @@ int main() {
     for (unsigned k = 0; k < kKernelCount; ++k) {
         ID3DBlob *code = nullptr;
         ID3DBlob *messages = nullptr;
-        const HRESULT hr = api.compile(kShader, std::strlen(kShader), "spike_gpu_loop.hlsl", nullptr, nullptr,
-                                       kKernelNames[k], "cs_5_1", D3DCOMPILE_IEEE_STRICTNESS, 0, &code, &messages);
+        const HRESULT hr =
+            api.compile(kShader, std::strlen(kShader), "spike_gpu_loop.hlsl", nullptr, nullptr,
+                        kKernelNames[k], "cs_5_1", D3DCOMPILE_IEEE_STRICTNESS, 0, &code, &messages);
         if (FAILED(hr)) {
-            std::fprintf(stderr, "kernel %s does not compile:\n%s\n", kKernelNames[k],
-                         messages != nullptr ? static_cast<const char *>(messages->GetBufferPointer()) : "");
+            std::fprintf(
+                stderr, "kernel %s does not compile:\n%s\n", kKernelNames[k],
+                messages != nullptr ? static_cast<const char *>(messages->GetBufferPointer()) : "");
             std::exit(1);
         }
         D3D12_COMPUTE_PIPELINE_STATE_DESC pso_desc;
@@ -724,9 +754,11 @@ int main() {
         release(&messages);
     }
 
-    std::printf("S-G1 batch loop: canvas %u x %u, batch %u lines, %u dispatches per line, one readback per batch\n",
+    std::printf("S-G1 batch loop: canvas %u x %u, batch %u lines, %u dispatches per line, one "
+                "readback per batch\n",
                 kCanvasSide, kCanvasSide, kBatchLines, kDispatchesPerLine);
-    std::printf("time per batch includes the recording, the submission, the wait and the readback\n");
+    std::printf(
+        "time per batch includes the recording, the submission, the wait and the readback\n");
     std::printf("%6s  %-9s %10s %12s %14s %10s %12s\n", "nails", "prefilter", "ms/line", "ms/batch",
                 "readback ms", "disp/line", "lines (state)");
 

@@ -1,0 +1,23 @@
+{
+  "name": "compute-engine-auto-cpu",
+  "description": "Compute path engine control on Auto with no usable GPU (spec 009, US2, Auto on the CPU): the text before the run is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and the reason.",
+  "assumptions": [
+    "the test machine has no hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, as in compute-engine-gpu-unusable. On another machine the first expect fails: the wrong state is reported, never skipped.",
+    "the reason is the report's reason of this machine and is not known to this tool: each expect reads the fixed part of the text with contains.",
+    "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, the time by engine_time_text, the reason is not checked."
+  ],
+  "files": [
+    "path-reference.loomora"
+  ],
+  "steps": [
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"invoke": "compute.quality-and-engine-section"},
+    {"expect": "compute.engine-combo", "value": "Auto"},
+    {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000}
+  ]
+}

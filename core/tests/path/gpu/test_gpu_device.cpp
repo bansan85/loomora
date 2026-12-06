@@ -1,8 +1,9 @@
-// Tests of the Direct3D 12 device of the GPU engine (spec 009, T013, research D4, D6, D7): buffers of each kind, uploads,
-// dispatches through shader resource views and unordered access views, UAV barriers, readbacks, a batch of 1,000
-// dispatches, status returns and the live-object counter (FR-017). They run on the WARP software adapter, so they need
-// no graphics card. The kernels are small inline HLSL texts compiled here with D3DCompile at cs_5_1, not by GpuRuntime.
-// The expected values are computed by hand from the kernel texts.
+// Tests of the Direct3D 12 device of the GPU engine (spec 009, T013, research D4, D6, D7): buffers
+// of each kind, uploads, dispatches through shader resource views and unordered access views, UAV
+// barriers, readbacks, a batch of 1,000 dispatches, status returns and the live-object counter
+// (FR-017). They run on the WARP software adapter, so they need no graphics card. The kernels are
+// small inline HLSL texts compiled here with D3DCompile at cs_5_1, not by GpuRuntime. The expected
+// values are computed by hand from the kernel texts.
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
@@ -34,12 +35,15 @@ namespace loomora {
 namespace path {
 namespace gpu {
 
-// Test access to the private open function of D3D12Device. The device of a test comes from a WARP interface that the
-// test makes itself. The root signature serializer is the one of the system loader, so the test needs no GpuRuntime.
+// Test access to the private open function of D3D12Device. The device of a test comes from a WARP
+// interface that the test makes itself. The root signature serializer is the one of the system
+// loader, so the test needs no GpuRuntime.
 struct D3D12DeviceTestAccess {
-    static DeviceStatus open(void *device, LiveObjectCount live_objects, std::unique_ptr<D3D12Device> *out) {
+    static DeviceStatus open(void *device, LiveObjectCount live_objects,
+                             std::unique_ptr<D3D12Device> *out) {
         const GpuLoaderTable loader = system_loader_table();
-        return D3D12Device::open(device, loader.d3d12_serialize_root_signature, loader.context, live_objects, out);
+        return D3D12Device::open(device, loader.d3d12_serialize_root_signature, loader.context,
+                                 live_objects, out);
     }
 };
 
@@ -86,7 +90,8 @@ void main(uint3 id : SV_DispatchThreadID)
 }
 )HLSL";
 
-// target[i] = source[i] + args.x for every i below args.y. source is read through t0, a uint element, and target is u0.
+// target[i] = source[i] + args.x for every i below args.y. source is read through t0, a uint
+// element, and target is u0.
 const char kChainSource[] = R"HLSL(
 cbuffer Params : register(b0)
 {
@@ -105,7 +110,8 @@ void main(uint3 id : SV_DispatchThreadID)
 }
 )HLSL";
 
-// sums[i] = pairs[i].x + pairs[i].y + args.x for every i below args.y. pairs is read through t0, 8-byte elements.
+// sums[i] = pairs[i].x + pairs[i].y + args.x for every i below args.y. pairs is read through t0,
+// 8-byte elements.
 const char kPairSource[] = R"HLSL(
 cbuffer Params : register(b0)
 {
@@ -142,20 +148,19 @@ void main(uint3 id : SV_DispatchThreadID)
 }
 )HLSL";
 
-gpu::LiveObjectCount new_live_count() {
-    return std::make_shared<std::atomic<std::size_t>>(0);
-}
+gpu::LiveObjectCount new_live_count() { return std::make_shared<std::atomic<std::size_t>>(0); }
 
-// Creates a Direct3D 12 device on the WARP adapter at feature level 11_0. The caller owns the returned interface.
+// Creates a Direct3D 12 device on the WARP adapter at feature level 11_0. The caller owns the
+// returned interface.
 ID3D12Device *create_warp_device() {
     IDXGIFactory4 *factory = nullptr;
     REQUIRE(SUCCEEDED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))));
     IDXGIAdapter *warp = nullptr;
     const HRESULT warp_hr = factory->EnumWarpAdapter(IID_PPV_ARGS(&warp));
     ID3D12Device *device = nullptr;
-    const HRESULT device_hr = SUCCEEDED(warp_hr)
-        ? D3D12CreateDevice(warp, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device))
-        : warp_hr;
+    const HRESULT device_hr =
+        SUCCEEDED(warp_hr) ? D3D12CreateDevice(warp, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device))
+                           : warp_hr;
     if (warp != nullptr) {
         warp->Release();
     }
@@ -168,11 +173,12 @@ ID3D12Device *create_warp_device() {
 gpu::KernelCode compile_kernel(const char *name, const char *source) {
     ID3DBlob *code = nullptr;
     ID3DBlob *messages = nullptr;
-    const HRESULT hr = D3DCompile(source, std::strlen(source), name, nullptr, nullptr, "main", "cs_5_1",
-                                  D3DCOMPILE_IEEE_STRICTNESS, 0, &code, &messages);
+    const HRESULT hr = D3DCompile(source, std::strlen(source), name, nullptr, nullptr, "main",
+                                  "cs_5_1", D3DCOMPILE_IEEE_STRICTNESS, 0, &code, &messages);
     std::string text;
     if (messages != nullptr) {
-        text.assign(static_cast<const char *>(messages->GetBufferPointer()), messages->GetBufferSize());
+        text.assign(static_cast<const char *>(messages->GetBufferPointer()),
+                    messages->GetBufferSize());
         messages->Release();
     }
     INFO(text);
@@ -244,7 +250,8 @@ gpu::BufferBinding bind(std::uint32_t slot, gpu::BufferId buffer, gpu::ElementBy
 
 // One dispatch of kGroups thread groups.
 gpu::DispatchStep make_step(gpu::KernelId kernel, std::vector<gpu::BufferBinding> srvs,
-                            std::vector<gpu::BufferBinding> uavs, gpu::BufferId args, bool barrier_after) {
+                            std::vector<gpu::BufferBinding> uavs, gpu::BufferId args,
+                            bool barrier_after) {
     gpu::DispatchStep step;
     step.kernel = kernel;
     step.groups = kGroups;
@@ -255,8 +262,10 @@ gpu::DispatchStep make_step(gpu::KernelId kernel, std::vector<gpu::BufferBinding
     return step;
 }
 
-// Copies bytes of a storage buffer into a new readback buffer, submits, and returns the words of the copy.
-std::vector<std::uint32_t> read_storage(gpu::D3D12Device &device, gpu::BufferId storage, std::size_t bytes) {
+// Copies bytes of a storage buffer into a new readback buffer, submits, and returns the words of
+// the copy.
+std::vector<std::uint32_t> read_storage(gpu::D3D12Device &device, gpu::BufferId storage,
+                                        std::size_t bytes) {
     const gpu::BufferId readback = new_buffer(device, bytes, gpu::BufferKind::kReadback);
     require_ok(device.record_copy(gpu::CopyRange{storage, 0, readback, 0, bytes}));
     require_ok(device.submit_and_wait());
@@ -268,7 +277,8 @@ std::vector<std::uint32_t> read_storage(gpu::D3D12Device &device, gpu::BufferId 
 
 } // namespace
 
-TEST_CASE("upload reaches the readback from a storage and from an upload buffer", "[path][gpu][gpu-device]") {
+TEST_CASE("upload reaches the readback from a storage and from an upload buffer",
+          "[path][gpu][gpu-device]") {
     const gpu::LiveObjectCount live = new_live_count();
     std::unique_ptr<gpu::D3D12Device> device = make_device(live);
     const std::vector<std::uint32_t> input = counting_words(100);
@@ -292,7 +302,8 @@ TEST_CASE("upload reaches the readback from a storage and from an upload buffer"
     REQUIRE(live->load() == 0);
 }
 
-TEST_CASE("dispatch adds the constant buffer addend to a storage buffer", "[path][gpu][gpu-device]") {
+TEST_CASE("dispatch adds the constant buffer addend to a storage buffer",
+          "[path][gpu][gpu-device]") {
     const gpu::LiveObjectCount live = new_live_count();
     std::unique_ptr<gpu::D3D12Device> device = make_device(live);
     const gpu::KernelId add = new_kernel(*device, "add", kAddSource);
@@ -302,14 +313,16 @@ TEST_CASE("dispatch adds the constant buffer addend to a storage buffer", "[path
     require_ok(device->upload(data, 0, counting_words(0).data(), kBytes));
     require_ok(device->upload(args, 0, words.data(), words.size() * 4));
 
-    require_ok(device->record_batch({make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args, false)}));
+    require_ok(device->record_batch(
+        {make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args, false)}));
 
     REQUIRE(read_storage(*device, data, kBytes) == counting_words(5));
     device.reset();
     REQUIRE(live->load() == 0);
 }
 
-TEST_CASE("UAV barrier orders a dispatch that reads what the previous one wrote", "[path][gpu][gpu-device]") {
+TEST_CASE("UAV barrier orders a dispatch that reads what the previous one wrote",
+          "[path][gpu][gpu-device]") {
     const gpu::LiveObjectCount live = new_live_count();
     std::unique_ptr<gpu::D3D12Device> device = make_device(live);
     const gpu::KernelId add = new_kernel(*device, "add", kAddSource);
@@ -324,11 +337,12 @@ TEST_CASE("UAV barrier orders a dispatch that reads what the previous one wrote"
     require_ok(device->upload(args_add, 0, add_words.data(), add_words.size() * 4));
     require_ok(device->upload(args_chain, 0, chain_words.data(), chain_words.size() * 4));
 
-    // The second dispatch reads a through t0, so the first one ends with a UAV barrier. a changes from the UAV state to
-    // the shader resource state between the two dispatches.
+    // The second dispatch reads a through t0, so the first one ends with a UAV barrier. a changes
+    // from the UAV state to the shader resource state between the two dispatches.
     require_ok(device->record_batch({
         make_step(add, {}, {bind(0, a, gpu::ElementBytes::k4)}, args_add, true),
-        make_step(chain, {bind(0, a, gpu::ElementBytes::k4)}, {bind(0, b, gpu::ElementBytes::k4)}, args_chain, false),
+        make_step(chain, {bind(0, a, gpu::ElementBytes::k4)}, {bind(0, b, gpu::ElementBytes::k4)},
+                  args_chain, false),
     }));
 
     REQUIRE(read_storage(*device, b, kBytes) == counting_words(12));
@@ -336,7 +350,8 @@ TEST_CASE("UAV barrier orders a dispatch that reads what the previous one wrote"
     REQUIRE(live->load() == 0);
 }
 
-TEST_CASE("shader resource view reads 8-byte elements of an upload buffer", "[path][gpu][gpu-device]") {
+TEST_CASE("shader resource view reads 8-byte elements of an upload buffer",
+          "[path][gpu][gpu-device]") {
     const gpu::LiveObjectCount live = new_live_count();
     std::unique_ptr<gpu::D3D12Device> device = make_device(live);
     const gpu::KernelId pair = new_kernel(*device, "pair", kPairSource);
@@ -348,8 +363,9 @@ TEST_CASE("shader resource view reads 8-byte elements of an upload buffer", "[pa
     require_ok(device->upload(pairs, 0, pair_input.data(), kPairBytes));
     require_ok(device->upload(args, 0, args_input.data(), args_input.size() * 4));
 
-    require_ok(device->record_batch({make_step(pair, {bind(0, pairs, gpu::ElementBytes::k8)},
-                                               {bind(0, sums, gpu::ElementBytes::k4)}, args, false)}));
+    require_ok(
+        device->record_batch({make_step(pair, {bind(0, pairs, gpu::ElementBytes::k8)},
+                                        {bind(0, sums, gpu::ElementBytes::k4)}, args, false)}));
 
     // Element i holds i + 2 i + 7 = 3 i + 7.
     std::vector<std::uint32_t> expected(kCount);
@@ -370,7 +386,8 @@ TEST_CASE("unordered access view writes 16-byte elements", "[path][gpu][gpu-devi
     const std::vector<std::uint32_t> args_input = args_words(0);
     require_ok(device->upload(args, 0, args_input.data(), args_input.size() * 4));
 
-    require_ok(device->record_batch({make_step(quad, {}, {bind(0, quads, gpu::ElementBytes::k16)}, args, false)}));
+    require_ok(device->record_batch(
+        {make_step(quad, {}, {bind(0, quads, gpu::ElementBytes::k16)}, args, false)}));
 
     // Element i holds the four words i, i + 1, i + 2 and i + 3.
     std::vector<std::uint32_t> expected(4 * kCount);
@@ -418,9 +435,11 @@ TEST_CASE("second submission reads the writes of the first", "[path][gpu][gpu-de
     require_ok(device->upload(args_first, 0, first_words.data(), first_words.size() * 4));
     require_ok(device->upload(args_second, 0, second_words.data(), second_words.size() * 4));
 
-    require_ok(device->record_batch({make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args_first, false)}));
+    require_ok(device->record_batch(
+        {make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args_first, false)}));
     require_ok(device->submit_and_wait());
-    require_ok(device->record_batch({make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args_second, false)}));
+    require_ok(device->record_batch(
+        {make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args_second, false)}));
     require_ok(device->submit_and_wait());
 
     REQUIRE(read_storage(*device, data, kBytes) == counting_words(12));
@@ -468,11 +487,13 @@ TEST_CASE("live-object counter counts devices, buffers and kernels", "[path][gpu
     REQUIRE(live->load() == 0);
 }
 
-TEST_CASE("creation that fails leaves the live-object counter unchanged", "[path][gpu][gpu-device]") {
+TEST_CASE("creation that fails leaves the live-object counter unchanged",
+          "[path][gpu][gpu-device]") {
     const gpu::LiveObjectCount live = new_live_count();
     std::unique_ptr<gpu::D3D12Device> device = make_device(live);
     gpu::BufferId too_big = 0;
-    const gpu::DeviceStatus buffer_status = device->create_buffer(kHugeBytes, gpu::BufferKind::kStorage, &too_big);
+    const gpu::DeviceStatus buffer_status =
+        device->create_buffer(kHugeBytes, gpu::BufferKind::kStorage, &too_big);
     REQUIRE_FALSE(buffer_status.ok);
     REQUIRE_FALSE(buffer_status.message.empty());
     REQUIRE(live->load() == 1);
@@ -490,7 +511,8 @@ TEST_CASE("creation that fails leaves the live-object counter unchanged", "[path
     REQUIRE(live->load() == 0);
 }
 
-TEST_CASE("destroying a device with recorded work releases every object", "[path][gpu][gpu-device]") {
+TEST_CASE("destroying a device with recorded work releases every object",
+          "[path][gpu][gpu-device]") {
     const gpu::LiveObjectCount live = new_live_count();
     std::unique_ptr<gpu::D3D12Device> device = make_device(live);
     const gpu::KernelId add = new_kernel(*device, "add", kAddSource);
@@ -498,9 +520,11 @@ TEST_CASE("destroying a device with recorded work releases every object", "[path
     const gpu::BufferId args = new_buffer(*device, kArgsBytes, gpu::BufferKind::kUpload);
     const std::vector<std::uint32_t> words = args_words(1);
     require_ok(device->upload(args, 0, words.data(), words.size() * 4));
-    require_ok(device->record_batch({make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args, false)}));
+    require_ok(device->record_batch(
+        {make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args, false)}));
     require_ok(device->submit_and_wait());
-    require_ok(device->record_batch({make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args, false)}));
+    require_ok(device->record_batch(
+        {make_step(add, {}, {bind(0, data, gpu::ElementBytes::k4)}, args, false)}));
 
     device.reset();
     REQUIRE(live->load() == 0);

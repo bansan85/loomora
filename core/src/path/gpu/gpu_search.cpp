@@ -1,11 +1,11 @@
-// GPU search (spec 009, research D4, D6): GpuSearch, the GPU engine of LineSearch on D3D12Device. The canvas, the
-// admissibility bits, the nails, the transmittance table and the start state are uploaded once. The lines are then drawn
-// in batches: each line is five dispatches (begin, geometry, gains, select, apply), and each batch ends with one wait
-// and one readback of the state record and of the new steps. The batch size comes from the batch policy and the clock
-// of the runtime.
-// Offers: GpuSearch (the LineSearch methods and batches()).
-// Hides: the buffers and their slots, the kernel bindings, the argument words, the range checks of the GPU, the error
-// threshold conversion, the batch loop and the readback layout. The file compiles to nothing unless
+// GPU search (spec 009, research D4, D6): GpuSearch, the GPU engine of LineSearch on D3D12Device.
+// The canvas, the admissibility bits, the nails, the transmittance table and the start state are
+// uploaded once. The lines are then drawn in batches: each line is five dispatches (begin,
+// geometry, gains, select, apply), and each batch ends with one wait and one readback of the state
+// record and of the new steps. The batch size comes from the batch policy and the clock of the
+// runtime. Offers: GpuSearch (the LineSearch methods and batches()). Hides: the buffers and their
+// slots, the kernel bindings, the argument words, the range checks of the GPU, the error threshold
+// conversion, the batch loop and the readback layout. The file compiles to nothing unless
 // LOOMORA_HAS_GPU_ENGINE is 1.
 #include "path/gpu/gpu_search.hpp"
 
@@ -36,8 +36,9 @@ namespace gpu {
 
 namespace {
 
-// Limits of the GPU buffers (data-model.md, research D10). A search holds at most kMaxLines lines, so the steps buffer
-// has kMaxLines + 1 records. Each micrometre value and the canvas extent stay below kCoordinateLimit (layout.hlsli).
+// Limits of the GPU buffers (data-model.md, research D10). A search holds at most kMaxLines lines,
+// so the steps buffer has kMaxLines + 1 records. Each micrometre value and the canvas extent stay
+// below kCoordinateLimit (layout.hlsli).
 const std::size_t kMaxLines = 100000;
 const std::int64_t kCoordinateLimit = std::int64_t(1) << 28;
 const std::int64_t kTargetLimit = (std::int64_t(1) << 24) - 1;
@@ -53,11 +54,12 @@ const std::size_t kArgBytes = kArgWords * kWordBytes;
 const std::size_t kStateBytes = kStateWords * kWordBytes;
 const std::size_t kStagingBytes = kStateBytes + kMaxBatchLines * kWordBytes;
 
-// Constant word that the host sets for each batch: the absolute line limit of the batch (layout.hlsli, kArgBatchLines).
+// Constant word that the host sets for each batch: the absolute line limit of the batch
+// (layout.hlsli, kArgBatchLines).
 const std::size_t kArgBatchLines = 7;
 
-// Buffers of one search. A kernel reaches them through the registers of its table below. The argument buffer is not in
-// the tables: it is bound to b0 of every kernel.
+// Buffers of one search. A kernel reaches them through the registers of its table below. The
+// argument buffer is not in the tables: it is bound to b0 of every kernel.
 enum Slot {
     kSlotResidual,
     kSlotTargetMask,
@@ -75,17 +77,10 @@ enum Slot {
 };
 
 // The five kernels of one iteration, in dispatch order.
-enum IterationKernel {
-    kIterBegin,
-    kIterGeometry,
-    kIterGains,
-    kIterSelect,
-    kIterApply,
-    kIterCount
-};
+enum IterationKernel { kIterBegin, kIterGeometry, kIterGains, kIterSelect, kIterApply, kIterCount };
 
-// Read-only t register (kSrv) or writable u register (kUav) of a kernel: its number, the buffer bound to it and the
-// element size that the kernel declares (core/src/path/gpu/shaders/).
+// Read-only t register (kSrv) or writable u register (kUav) of a kernel: its number, the buffer
+// bound to it and the element size that the kernel declares (core/src/path/gpu/shaders/).
 enum class RegisterKind { kSrv, kUav };
 
 struct RegisterUse {
@@ -127,7 +122,8 @@ const RegisterUse kApplyRegisters[] = {
     {RegisterKind::kUav, 5, kSlotState, ElementBytes::k4},
 };
 
-// A kernel of the iteration: its name in the compiled kernels (the shader file name without extension), its registers.
+// A kernel of the iteration: its name in the compiled kernels (the shader file name without
+// extension), its registers.
 struct KernelUse {
     const char *name;
     const RegisterUse *registers;
@@ -144,8 +140,9 @@ const KernelUse kIteration[kIterCount] = {
     {"apply", kApplyRegisters, sizeof kApplyRegisters / sizeof kApplyRegisters[0]},
 };
 
-// Thread groups of a kernel for nail_count nails: begin and select and apply use one group, geometry runs 64 lanes per
-// candidate block, and gains uses one group per candidate (research D6, D7).
+// Thread groups of a kernel for nail_count nails: begin and select and apply use one group,
+// geometry runs 64 lanes per candidate block, and gains uses one group per candidate (research D6,
+// D7).
 std::uint32_t groups_of(IterationKernel kernel, std::size_t nail_count) {
     const std::size_t candidates = 2 * nail_count;
     if (kernel == kIterGeometry)
@@ -155,8 +152,8 @@ std::uint32_t groups_of(IterationKernel kernel, std::size_t nail_count) {
     return 1;
 }
 
-// Fails with GpuError when a value lies outside the range that the kernels handle (research D10). The message names
-// the value, so a bad input is visible in the report.
+// Fails with GpuError when a value lies outside the range that the kernels handle (research D10).
+// The message names the value, so a bad input is visible in the report.
 void require(bool ok, const char *what) {
     if (!ok)
         throw GpuError(std::string("GPU search input out of range: ") + what);
@@ -175,14 +172,18 @@ BufferId make_buffer(D3D12Device &device, std::size_t size_bytes, BufferKind kin
     return buffer;
 }
 
-bool within_coordinate(std::int64_t value) { return value > -kCoordinateLimit && value < kCoordinateLimit; }
+bool within_coordinate(std::int64_t value) {
+    return value > -kCoordinateLimit && value < kCoordinateLimit;
+}
 
 // Low and high 32-bit words of a 64-bit value, low first (the layout of the kernels).
-std::uint32_t low_word(std::uint64_t value) { return static_cast<std::uint32_t>(value & 0xffffffffu); }
+std::uint32_t low_word(std::uint64_t value) {
+    return static_cast<std::uint32_t>(value & 0xffffffffu);
+}
 std::uint32_t high_word(std::uint64_t value) { return static_cast<std::uint32_t>(value >> 32); }
 
-// Error threshold in Q32 percent: the rule of percent_to_q32 of greedy.cpp, which the CPU engine uses. A value that is
-// not above zero reads as zero, and a huge one saturates.
+// Error threshold in Q32 percent: the rule of percent_to_q32 of greedy.cpp, which the CPU engine
+// uses. A value that is not above zero reads as zero, and a huge one saturates.
 std::uint64_t threshold_q32(double percent) {
     if (!(percent > 0.0))
         return 0;
@@ -191,21 +192,24 @@ std::uint64_t threshold_q32(double percent) {
     return static_cast<std::uint64_t>(percent * 4294967296.0 + 0.5);
 }
 
-// Host arrays of one search, computed from the input before any GPU object exists. The vectors are uploaded once.
+// Host arrays of one search, computed from the input before any GPU object exists. The vectors are
+// uploaded once.
 struct HostData {
-    std::vector<std::int32_t> residual;       // one per pixel, row by row
-    std::vector<std::uint32_t> target_mask;   // bit 31 the mask, bits 0 to 23 the target layers
-    std::vector<std::uint64_t> transmit;      // T[k] in Q32 for k layers, k from 0 to the largest layer count
-    std::vector<std::int32_t> nail_records;   // centre x, centre y, radius, padding, per nail
-    std::vector<std::uint32_t> admissible;    // the admissibility bits of AdmissibilityTable::export_bits
-    std::uint32_t args[kArgWords];            // constant words, the batch line limit is set per batch
-    std::uint32_t state[kStateWords];         // the start state
+    std::vector<std::int32_t> residual;     // one per pixel, row by row
+    std::vector<std::uint32_t> target_mask; // bit 31 the mask, bits 0 to 23 the target layers
+    std::vector<std::uint64_t>
+        transmit; // T[k] in Q32 for k layers, k from 0 to the largest layer count
+    std::vector<std::int32_t> nail_records; // centre x, centre y, radius, padding, per nail
+    std::vector<std::uint32_t>
+        admissible;                   // the admissibility bits of AdmissibilityTable::export_bits
+    std::uint32_t args[kArgWords];    // constant words, the batch line limit is set per batch
+    std::uint32_t state[kStateWords]; // the start state
     std::uint64_t masked;
-    std::uint64_t error_sum;                  // the start error in Q32 units
+    std::uint64_t error_sum; // the start error in Q32 units
 };
 
-// Computes the host arrays of input and checks every value against the range of the GPU (research D10). Throws
-// GpuError when a value does not fit. The input is only read.
+// Computes the host arrays of input and checks every value against the range of the GPU (research
+// D10). Throws GpuError when a value does not fit. The input is only read.
 HostData prepare(const GreedyInput &input) {
     const GreedyCanvas &canvas = input.canvas;
     assert(input.admissibility != nullptr);
@@ -217,13 +221,16 @@ HostData prepare(const GreedyInput &input) {
     require(canvas.pixel_um > 0 && canvas.pixel_um < kCoordinateLimit, "pixel size");
     require(canvas.width * canvas.pixel_um < kCoordinateLimit, "canvas width");
     require(canvas.height * canvas.pixel_um < kCoordinateLimit, "canvas height");
-    require(within_coordinate(canvas.origin_x) && within_coordinate(canvas.origin_y), "canvas origin");
-    require(input.string_diameter >= 0 && within_coordinate(input.string_diameter), "string diameter");
+    require(within_coordinate(canvas.origin_x) && within_coordinate(canvas.origin_y),
+            "canvas origin");
+    require(input.string_diameter >= 0 && within_coordinate(input.string_diameter),
+            "string diameter");
 
     HostData host;
     host.transmit = ::loomora::path::detail::build_transmittance_table(input.transparency);
     const std::int64_t max_layers = static_cast<std::int64_t>(host.transmit.size()) - 1;
-    const ::loomora::path::detail::ErrorSum start = ::loomora::path::detail::initial_error_sum(canvas, input.transparency);
+    const ::loomora::path::detail::ErrorSum start =
+        ::loomora::path::detail::initial_error_sum(canvas, input.transparency);
     host.masked = start.count;
     host.error_sum = start.sum;
     require(host.masked <= kMaskedLimit, "masked pixel count");
@@ -232,7 +239,8 @@ HostData prepare(const GreedyInput &input) {
     host.target_mask.resize(pixels);
     for (std::size_t p = 0; p < pixels; ++p) {
         const std::int64_t target = canvas.residual[p];
-        require(target >= -static_cast<std::int64_t>(INT32_MAX) && target <= static_cast<std::int64_t>(INT32_MAX),
+        require(target >= -static_cast<std::int64_t>(INT32_MAX) &&
+                    target <= static_cast<std::int64_t>(INT32_MAX),
                 "residual");
         host.residual[p] = static_cast<std::int32_t>(target);
         if (canvas.mask[p] == 0) {
@@ -246,7 +254,8 @@ HostData prepare(const GreedyInput &input) {
     host.nail_records.reserve(4 * input.nails.size());
     for (std::size_t n = 0; n < input.nails.size(); ++n) {
         const NailGeometry &nail = input.nails[n];
-        require(within_coordinate(nail.centre.x) && within_coordinate(nail.centre.y), "nail centre");
+        require(within_coordinate(nail.centre.x) && within_coordinate(nail.centre.y),
+                "nail centre");
         require(nail.radius >= 0 && within_coordinate(nail.radius), "nail radius");
         host.nail_records.push_back(static_cast<std::int32_t>(nail.centre.x));
         host.nail_records.push_back(static_cast<std::int32_t>(nail.centre.y));
@@ -255,8 +264,10 @@ HostData prepare(const GreedyInput &input) {
     }
     host.admissible = input.admissibility->export_bits();
 
-    // Constant words (layout.hlsli). The string budget and the threshold are 64-bit values, low word first.
-    const std::uint64_t budget = input.max_length > 0 ? static_cast<std::uint64_t>(input.max_length) : 0;
+    // Constant words (layout.hlsli). The string budget and the threshold are 64-bit values, low
+    // word first.
+    const std::uint64_t budget =
+        input.max_length > 0 ? static_cast<std::uint64_t>(input.max_length) : 0;
     const std::uint64_t threshold = threshold_q32(input.error_threshold_percent);
     for (std::size_t w = 0; w < kArgWords; ++w)
         host.args[w] = 0;
@@ -275,7 +286,8 @@ HostData prepare(const GreedyInput &input) {
     host.args[13] = static_cast<std::uint32_t>(input.nails.size());
     host.args[14] = static_cast<std::uint32_t>(max_layers);
 
-    // Start state (gpu_state.hpp): run, no stop, no line, the start nail with clockwise rotation, no arc, the start error.
+    // Start state (gpu_state.hpp): run, no stop, no line, the start nail with clockwise rotation,
+    // no arc, the start error.
     for (std::size_t w = 0; w < kStateWords; ++w)
         host.state[w] = 0;
     host.state[kWordCurrentNail] = static_cast<std::uint32_t>(input.start_nail);
@@ -284,7 +296,8 @@ HostData prepare(const GreedyInput &input) {
     return host;
 }
 
-// Copies a host vector into a buffer at offset 0. The buffer must be at least as large as the vector.
+// Copies a host vector into a buffer at offset 0. The buffer must be at least as large as the
+// vector.
 template <typename T>
 void upload_all(D3D12Device &device, BufferId buffer, const std::vector<T> &values) {
     if (!values.empty())
@@ -307,21 +320,21 @@ struct GpuSearch::Impl {
     std::unique_ptr<D3D12Device> device;
     BufferId buffers[kSlotCount];
     KernelId kernels[kIterCount];
-    std::vector<DispatchStep> iteration;  // the five dispatches of one line, with their bindings
+    std::vector<DispatchStep> iteration; // the five dispatches of one line, with their bindings
     std::uint32_t args[kArgWords];
     std::size_t nail_count;
     std::vector<GreedyStep> steps;
     std::size_t lines;
-    std::uint64_t length;      // string length in micrometres
-    std::uint64_t error_sum;   // Q32 units, the sum of the gaps over the mask
-    std::uint64_t masked;      // number of masked pixels
-    StopReason stop;           // kStopNone while the run can go on, then the final reason
+    std::uint64_t length;    // string length in micrometres
+    std::uint64_t error_sum; // Q32 units, the sum of the gaps over the mask
+    std::uint64_t masked;    // number of masked pixels
+    StopReason stop;         // kStopNone while the run can go on, then the final reason
     std::size_t batches;
-    std::size_t previous_lines;  // lines of the last batch, for the batch policy
-    double previous_ms;          // time of the last batch
-    bool broken;                 // a batch failed, the GPU state is not known
+    std::size_t previous_lines; // lines of the last batch, for the batch policy
+    double previous_ms;         // time of the last batch
+    bool broken;                // a batch failed, the GPU state is not known
 
-private:
+  private:
     // The outcome of one batch: the lines drawn, and the stop reason when the GPU run is done.
     struct Batch {
         std::size_t drawn;
@@ -338,27 +351,17 @@ private:
 };
 
 GpuSearch::Impl::Impl(GreedyInput input, AdapterKind adapter, GpuRuntime &rt)
-    : runtime(rt),
-      device(),
-      iteration(),
-      nail_count(input.nails.size()),
-      steps(),
-      lines(0),
-      length(0),
-      error_sum(0),
-      masked(0),
-      stop(kStopNone),
-      batches(0),
-      previous_lines(0),
-      previous_ms(0.0),
-      broken(false) {
+    : runtime(rt), device(), iteration(), nail_count(input.nails.size()), steps(), lines(0),
+      length(0), error_sum(0), masked(0), stop(kStopNone), batches(0), previous_lines(0),
+      previous_ms(0.0), broken(false) {
     const HostData host = prepare(input);
     const CapabilityReport report = runtime.capability();
     if (adapter == AdapterKind::kHardware && !report.usable)
         throw GpuError(report.reason);
     const std::vector<KernelCode> code = runtime.kernels();
     if (code.empty())
-        throw GpuError(report.reason.empty() ? std::string("GPU kernels are not compiled") : report.reason);
+        throw GpuError(report.reason.empty() ? std::string("GPU kernels are not compiled")
+                                             : report.reason);
 
     device = runtime.create_device(adapter);
     register_kernels(code);
@@ -378,8 +381,8 @@ GpuSearch::Impl::Impl(GreedyInput input, AdapterKind adapter, GpuRuntime &rt)
         args[w] = host.args[w];
 }
 
-// Creates one pipeline state per kernel of the iteration. A kernel of the build that is missing is a failure of the
-// search, the same as a failed pipeline (GpuError, with the name).
+// Creates one pipeline state per kernel of the iteration. A kernel of the build that is missing is
+// a failure of the search, the same as a failed pipeline (GpuError, with the name).
 void GpuSearch::Impl::register_kernels(const std::vector<KernelCode> &code) {
     for (std::size_t k = 0; k < kIterationSize; ++k) {
         const KernelCode *found = nullptr;
@@ -393,17 +396,22 @@ void GpuSearch::Impl::register_kernels(const std::vector<KernelCode> &code) {
     }
 }
 
-// Creates the buffers of data-model.md. The storage buffers are written by the upload of upload_start, the argument
-// buffer is written by each batch, and the staging buffer receives the readback.
+// Creates the buffers of data-model.md. The storage buffers are written by the upload of
+// upload_start, the argument buffer is written by each batch, and the staging buffer receives the
+// readback.
 void GpuSearch::Impl::create_buffers(const HostData &host) {
     D3D12Device &dev = *device;
     const std::size_t nails = nail_count;
     const std::size_t candidates = 2 * nails;
-    buffers[kSlotResidual] = make_buffer(dev, host.residual.size() * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotTargetMask] = make_buffer(dev, host.target_mask.size() * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotTransmit] = make_buffer(dev, host.transmit.size() * sizeof(std::uint64_t), BufferKind::kStorage);
+    buffers[kSlotResidual] =
+        make_buffer(dev, host.residual.size() * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotTargetMask] =
+        make_buffer(dev, host.target_mask.size() * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotTransmit] =
+        make_buffer(dev, host.transmit.size() * sizeof(std::uint64_t), BufferKind::kStorage);
     buffers[kSlotNails] = make_buffer(dev, nails * 4 * kWordBytes, BufferKind::kStorage);
-    buffers[kSlotAdmissible] = make_buffer(dev, host.admissible.size() * kWordBytes, BufferKind::kStorage);
+    buffers[kSlotAdmissible] =
+        make_buffer(dev, host.admissible.size() * kWordBytes, BufferKind::kStorage);
     buffers[kSlotCandGeo] = make_buffer(dev, candidates * 4 * kWordBytes, BufferKind::kStorage);
     buffers[kSlotCandInfo] = make_buffer(dev, candidates * 4 * kWordBytes, BufferKind::kStorage);
     buffers[kSlotCandGain] = make_buffer(dev, candidates * 4 * kWordBytes, BufferKind::kStorage);
@@ -413,8 +421,9 @@ void GpuSearch::Impl::create_buffers(const HostData &host) {
     buffers[kSlotStaging] = make_buffer(dev, kStagingBytes, BufferKind::kReadback);
 }
 
-// The dispatches of one line: each kernel with its groups, its srvs, its uavs and the argument buffer, followed by a UAV
-// barrier. Every dispatch writes a buffer that a later one of the iteration, or of the next one, reads (research D6).
+// The dispatches of one line: each kernel with its groups, its srvs, its uavs and the argument
+// buffer, followed by a UAV barrier. Every dispatch writes a buffer that a later one of the
+// iteration, or of the next one, reads (research D6).
 void GpuSearch::Impl::build_iteration() {
     iteration.clear();
     for (std::size_t k = 0; k < kIterationSize; ++k) {
@@ -435,8 +444,9 @@ void GpuSearch::Impl::build_iteration() {
     }
 }
 
-// Writes the constant tables, the nails, the admissibility bits, the start state and the start record. The storage
-// buffers receive their bytes at the next submit_and_wait, which the constructor runs.
+// Writes the constant tables, the nails, the admissibility bits, the start state and the start
+// record. The storage buffers receive their bytes at the next submit_and_wait, which the
+// constructor runs.
 void GpuSearch::Impl::upload_start(const HostData &host) {
     D3D12Device &dev = *device;
     upload_all(dev, buffers[kSlotResidual], host.residual);
@@ -445,7 +455,8 @@ void GpuSearch::Impl::upload_start(const HostData &host) {
     upload_all(dev, buffers[kSlotNails], host.nail_records);
     upload_all(dev, buffers[kSlotAdmissible], host.admissible);
     check_device(dev.upload(buffers[kSlotState], 0, host.state, kStateBytes), "upload");
-    const std::uint32_t start = start_record(static_cast<std::size_t>(host.state[kWordCurrentNail]));
+    const std::uint32_t start =
+        start_record(static_cast<std::size_t>(host.state[kWordCurrentNail]));
     check_device(dev.upload(buffers[kSlotSteps], 0, &start, kWordBytes), "upload");
 }
 
@@ -454,8 +465,9 @@ std::uint64_t GpuSearch::Impl::read_clock() const {
     return clock.now_ms(clock.context);
 }
 
-// Runs one batch of size lines: the five dispatches per line, the copy of the state and of the new steps to the staging
-// buffer, one submission and one readback. The clock is read before and after the submission.
+// Runs one batch of size lines: the five dispatches per line, the copy of the state and of the new
+// steps to the staging buffer, one submission and one readback. The clock is read before and after
+// the submission.
 GpuSearch::Impl::Batch GpuSearch::Impl::submit(std::size_t size) {
     const std::size_t first = lines;
     args[kArgBatchLines] = static_cast<std::uint32_t>(first + size);
@@ -519,10 +531,10 @@ GpuSearch::Impl::Batch GpuSearch::Impl::submit(std::size_t size) {
     return outcome;
 }
 
-// Draws lines in batches until max_lines lines are drawn or the run stops. The batch policy sizes each batch from the
-// last one. After each batch that drew lines the callback runs. A stop of the GPU state is final. A cancel is final
-// too, except that a done run keeps its own reason and a cancel on the batch that reaches max_lines gives way to the
-// line limit.
+// Draws lines in batches until max_lines lines are drawn or the run stops. The batch policy sizes
+// each batch from the last one. After each batch that drew lines the callback runs. A stop of the
+// GPU state is final. A cancel is final too, except that a done run keeps its own reason and a
+// cancel on the batch that reaches max_lines gives way to the line limit.
 StopReason GpuSearch::Impl::run(std::size_t max_lines, GreedyCallback callback, void *user) {
     if (stop != kStopNone)
         return stop;
@@ -538,7 +550,8 @@ StopReason GpuSearch::Impl::run(std::size_t max_lines, GreedyCallback callback, 
             broken = true;
             throw;
         }
-        const bool cancelled = outcome.drawn > 0 && callback != nullptr && callback(user, lines, max_lines) != 0;
+        const bool cancelled =
+            outcome.drawn > 0 && callback != nullptr && callback(user, lines, max_lines) != 0;
         if (outcome.done) {
             stop = outcome.reason;
             return stop;
@@ -551,11 +564,13 @@ StopReason GpuSearch::Impl::run(std::size_t max_lines, GreedyCallback callback, 
     return kStopLineLimit;
 }
 
-// Transmittance error in percent, as CPU GreedySearch::error_percent: 100 times the mean gap, zero with no masked pixel.
+// Transmittance error in percent, as CPU GreedySearch::error_percent: 100 times the mean gap, zero
+// with no masked pixel.
 double GpuSearch::Impl::error_percent() const {
     if (masked == 0)
         return 0.0;
-    return static_cast<double>(::loomora::path::detail::percent_q32(error_sum, masked)) / 4294967296.0;
+    return static_cast<double>(::loomora::path::detail::percent_q32(error_sum, masked)) /
+           4294967296.0;
 }
 
 GpuSearch::GpuSearch(GreedyInput input, AdapterKind adapter, GpuRuntime &runtime)

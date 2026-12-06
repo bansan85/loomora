@@ -158,3 +158,63 @@ The coverage test uses a float pre-filter (a pixel clearly inside or outside the
 | Direct3D 12 needs explicit resource states and barriers, and a missing barrier gives wrong results only on some drivers. | One UAV barrier after every dispatch that a later one reads, tested on WARP and on the hardware adapter (D12 layer 11). |
 | Shader compile time at first use (about 0.1 to 1 s). | Done once per process, in the capability report, off the UI thread, shown as "Checking the graphics card...". |
 | Per-line work grows with the nail count. | D6 "Scale". Auto threshold from S-G1 if needed. |
+
+## Spike S-G1 result
+
+Measured by T021 on 2026-12-06: `core/tests/path/gpu/spike_gpu_loop.cpp` for the GPU, `core/tests/path/gpu/spike_cpu_loop.cpp` for the CPU engine (`GreedySearch`), both on the synthetic data described in their headers. The result gates nothing: T024 applies it.
+
+### Machine and build
+
+| Item | Value |
+|---|---|
+| Machine | VINCENTMSI, Intel Core i5-8300H (4 cores, 8 threads), 23.8 GB RAM, on AC power |
+| Windows | Windows 11 Pro, version 10.0.26300 |
+| GPU adapter | NVIDIA GeForce GTX 1050 Ti (DXGI high-performance preference), 4007 MB dedicated memory |
+| GPU driver | 32.0.15.8266 (DriverVersion of Win32_VideoController) |
+| Compiler | cl 19.52 (MSVC 14.52.37025, Visual Studio 2026), Windows SDK 10.0.28000.0 |
+
+Both programs are built by hand into `build/spike/`, with the Release flags of the `loomora` project (`/nologo /O2 /Ob2 /MT /EHsc /GR /W3 /DWIN32 /D_WINDOWS /DNDEBUG /DLOOMORA_HAS_GPU_ENGINE=1`). Neither build gives a warning.
+
+- GPU: `cl <flags> core\tests\path\gpu\spike_gpu_loop.cpp /link d3d12.lib dxgi.lib`.
+- CPU: the library comes from `cmake --build build\host-msvc --config Release --target loomora`, then `cl <flags> /I core\src /I core\include core\tests\path\gpu\spike_cpu_loop.cpp /link loomora.lib loomora_clipper2.lib loomora_triangle.lib loomora_zlib.lib`.
+
+Both runs exit with status 0. The GPU spike takes 34 s. `spike_cpu_loop 5000` and `spike_cpu_loop 512` run one after the other.
+
+Each configuration has one warm-up batch of 256 lines, then three measured batches of 256 lines. ms/line is the mean over the 768 measured lines. The GPU batch time includes the recording, the submission, the wait and the readback. The CPU time covers `GreedySearch::run` only, and the table and search construction is listed as setup.
+
+### Times
+
+| Nails | Canvas (px) | CPU ms/line | GPU ms/line | GPU ms/line, pre-filter | CPU / GPU | CPU / GPU, pre-filter |
+|---:|---:|---:|---:|---:|---:|---:|
+| 50 | 5000 | 8.90 | 2.62 | 2.46 | 3.4 | 3.6 |
+| 250 | 5000 | 25.39 | 3.19 | 2.84 | 8.0 | 9.0 |
+| 1000 | 5000 | 117.41 | 4.31 | 3.94 | 27.3 | 29.8 |
+| 4000 | 5000 | not run | 6.18 | 5.80 | n/a | n/a |
+| 50 | 512 | 0.76 | not run | not run | n/a | n/a |
+| 250 | 512 | 1.89 | not run | not run | n/a | n/a |
+| 1000 | 512 | 0.32 | not run | not run | n/a | n/a |
+
+The CPU has no pre-filter, so the ratios in the "CPU / GPU" column use the GPU row without it.
+
+- GPU batch of 256 lines, without pre-filter: 671 ms (50 nails), 816 ms (250), 1,102 ms (1,000), 1,581 ms (4,000). The readback takes about 0.2 ms per batch, except one pre-filter run at 50 nails (21.7 ms), which was not repeated.
+- CPU setup (table and search construction): 6.4 s, 7.0 s and 22.2 s on the 5000 px canvas, 0.09 s, 0.62 s and 7.9 s on the 512 px canvas, for 50, 250 and 1,000 nails.
+- Admissible candidates per state, the engine's table: 98, 491 and 1,839 of 98, 498 and 1,998 on the 5000 px canvas. The GPU scan takes all of them. On the 512 px canvas: 97, 401 and 15.5. The 1,000 nail row on 512 px is degenerate: the nails lie about 1.5 px apart and few candidates are admissible, so that row says little about the engine.
+- Every row reached the line limit of 1,024 lines, with no stop by error or length.
+
+### SC-001 and SC-007: first estimate
+
+- SC-001 (at least 5 times faster on the reference computation): on the 5000 px canvas at 250 nails, the CPU needs 25.39 ms per line and the GPU 3.19 ms, a factor of 8.0 (9.0 with the pre-filter). The first estimate meets 5. The standard resolution of requirements §6.1 (1 px per string diameter, 2,500 px for a 500 mm support) is not measured.
+- SC-007 (one wait per 10 lines): the spike waits once per 256-line batch, which is 0.04 waits per 10 lines. A batch of about 100 ms at 3.2 ms per line (about 30 lines, research D6) gives about 0.3 waits per 10 lines. The first estimate meets 1.
+
+### Threshold "worth using" (FR-004)
+
+- Large canvas (5000 px): the GPU is faster at 50, 250 and 1,000 nails (factor 3.4 to 29.8). Result: always GPU when usable, on this canvas.
+- Small canvas (512 px): the GPU is not measured, because `spike_gpu_loop` fixes the canvas at 5000 px. The CPU needs 0.76 ms per line at 50 nails and 1.89 ms at 250 nails on 512 px, which is below the GPU time measured on 5000 px. The GPU may be slower than the CPU on small canvases. No decision on the threshold is possible until the GPU is measured on 512 px.
+
+### Not verified
+
+- The GPU on a small canvas (the spike has a fixed canvas, and T021 does not change the spike code).
+- The CPU at 4,000 nails. The first CPU run, with 4,000 nails in its list, was stopped after about 17 minutes of CPU time in a later configuration. Only the table build was in progress then (the memory showed the field alone), which was not instrumented. The list was reduced to 50, 250 and 1,000 nails.
+- Repeat runs: each configuration ran once, on one machine. No variance is measured.
+- The two programs do not run the same algorithm. The CPU uses the lazy heaps of the engine and its own admissibility table, and the GPU scans every candidate of a line. The GPU time has a floor of about 2.5 ms per line at 50 nails. The likely cause is the `apply` kernel, which walks the segment with one thread, but this is not measured.
+- Windows ARM64, other GPUs and other drivers.

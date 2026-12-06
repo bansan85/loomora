@@ -1,0 +1,26 @@
+{
+  "name": "compute-engine-forced-gpu-refused",
+  "description": "Compute path engine control with GPU forced on a project that the GPU does not fit (spec 009, contracts/ui-compute-path-engine.md, Failure at Start): the refusal shows under the engine control, Start stays enabled, and CPU runs.",
+  "assumptions": [
+    "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (memory budget or single buffer limit, data-model.md) and not the capability.",
+    "tests/ui/fixtures/path/path-gpu-refused.loomora is a project the GPU does not fit. No writer of this tool produces it yet (open point): the pick step fails with a FAIL line until the file exists.",
+    "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown in compute.engine-text, the live region under the control."
+  ],
+  "files": [
+    "path/path-gpu-refused.loomora"
+  ],
+  "steps": [
+    {"pick": "path/path-gpu-refused.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"invoke": "compute.quality-and-engine-section"},
+    {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+    {"set": "compute.engine-combo", "value": "GPU"},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.engine-text", "contains": "engine: ", "timeout_ms": 10000},
+    {"expect_enabled": "compute.start-computation-button"},
+    {"set": "compute.engine-combo", "value": "CPU"},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000}
+  ]
+}
