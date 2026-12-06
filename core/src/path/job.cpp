@@ -347,6 +347,7 @@ struct Job::Impl {
         source.string_diameter_mm = 0.0;
         engine.requested = kEngineAuto;
         engine.used = kEngineUsedCpu;
+        engine.adapter_kind = kGpuAdapterHardware;
         engine.elapsed_ms = 0;
         engine.batches = 0;
     }
@@ -514,6 +515,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.engine.requested = rq.engine;
         s.engine.used = choice.used;
         s.engine.adapter = choice.used == kEngineUsedGpu ? report.adapter : std::string();
+        s.engine.adapter_kind = rq.gpu_adapter;
         s.engine.reason = choice.reason;
         s.runtime = runtime;
         s.adapter_kind = kind;

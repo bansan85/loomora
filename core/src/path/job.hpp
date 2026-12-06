@@ -65,6 +65,7 @@ struct JobEngine {
     Engine requested;          // the engine of the request: auto, cpu or gpu
     EngineUsed used;           // the engine that runs the job
     std::string adapter;       // name of the adapter when used is the GPU, else empty
+    GpuAdapter adapter_kind;   // gpu_adapter of the request: hardware or software
     std::string reason;        // one line: why this engine was used
     std::uint64_t elapsed_ms;  // preparation and run time, summed over the advance calls that run (0 at creation)
     std::uint64_t batches;     // number of CPU and GPU exchanges during the run: 0 on the CPU, 1 per GPU batch
