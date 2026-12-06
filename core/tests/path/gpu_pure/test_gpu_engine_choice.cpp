@@ -69,8 +69,10 @@ TEST_CASE("gpu_bytes_of counts every term of the formula", "[path][gpu]") {
     REQUIRE(gpu::gpu_bytes_of(tiny_job()) == 1089128);
 }
 
-TEST_CASE("gpu_bytes_of of an empty job is the fixed megabyte", "[path][gpu]") {
-    REQUIRE(gpu::gpu_bytes_of(job_size(0, 0, 0, 0, 0)) == 1048576);
+TEST_CASE("gpu_bytes_of of an empty job is the fixed megabyte plus the start step",
+          "[path][gpu]") {
+    // 1,048,576 + 4 bytes: the start step takes 4 bytes
+    REQUIRE(gpu::gpu_bytes_of(job_size(0, 0, 0, 0, 0)) == 1048576 + 4);
 }
 
 TEST_CASE("cpu request uses the CPU when the GPU is usable", "[path][gpu]") {

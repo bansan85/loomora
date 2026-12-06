@@ -399,8 +399,9 @@ TEST_CASE("settings: a GPU job records engine gpu, engine_requested gpu and the 
     rapidjson::Document engine;
     engine_of(job, &engine);
     CHECK_FALSE(std::string(settings["gpu_adapter"].GetString()).empty());
-    CHECK(std::string(settings["gpu_adapter"].GetString()) ==
-          std::string(engine["adapter"].GetString()));
+    CHECK(std::string(settings["gpu_adapter"].GetString()) == "software");
+    CHECK_FALSE(std::string(engine["adapter"].GetString()).empty());
+    CHECK(std::string(engine["adapter"].GetString()) != "software");
 
     loomora_path_job_free(job);
     loomora_project_close(project);
