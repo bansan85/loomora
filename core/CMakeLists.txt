@@ -171,6 +171,64 @@ if(NOT MSVC OR CMAKE_C_COMPILER_ID STREQUAL "Clang")
   target_compile_options(loomora_triangle PRIVATE -Wall -Wextra -pedantic -ffp-contract=off)
 endif()
 
+# LEMON (spec 010, decision D4): the exact pairing of core/src/path/vector_route.cpp uses the header-only
+# matching of the pinned submodule third_party/lemon. The one .cc it needs is lemon/base.cc, which defines
+# INVALID (declared extern in lemon/core.h). loomora_lemon holds that file, as C++11 like loomora, and its
+# headers are SYSTEM includes. LEMON's CMakeLists.txt files are not added: they form a full project (tests,
+# docs, hg calls, solver searches), and the top level asks for CMake 2.8, which CMake 4 rejects.
+
+# Writes OUT_DIR/lemon/config.h from lemon/config.h.in, with the checks of LEMON's lemon/CMakeLists.txt.
+# The LP and MIP solvers (GLPK, CPLEX, CLP, CBC, SOPLEX) are not searched: the matching includes no LP
+# header, and a solver found on the host would change the build without need. Their macros stay undefined.
+function(loomora_configure_lemon out_dir)
+  # config.h.in reads @PROJECT_VERSION@. LEMON reads it from hg, which a Git checkout lacks, so the
+  # Mercurial revision of the pin is written. The variable is local to this function.
+  set(PROJECT_VERSION "a278d16bd2d0")
+  if(WIN32)
+    set(LEMON_WIN32 TRUE)
+  endif()
+  include(CheckTypeSize)
+  check_type_size("long long" LONG_LONG)
+  set(LEMON_HAVE_LONG_LONG ${HAVE_LONG_LONG})
+  include(CheckCXXCompilerFlag)
+  check_cxx_compiler_flag("-std=c++11" LEMON_CXX11)
+  find_package(Threads)
+  if(CMAKE_USE_PTHREADS_INIT)
+    set(LEMON_THREADING "Pthread")
+  elseif(CMAKE_USE_WIN32_THREADS_INIT)
+    set(LEMON_THREADING "Win32")
+  else()
+    set(LEMON_THREADING "None")
+  endif()
+  if(LEMON_THREADING STREQUAL "Pthread")
+    set(LEMON_USE_PTHREAD TRUE)
+  elseif(LEMON_THREADING STREQUAL "Win32")
+    set(LEMON_USE_WIN32_THREADS TRUE)
+  endif()
+  if((CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "4.8")
+     OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_COMPILER_ID STREQUAL "Intel")
+    set(LEMON_NO_UNUSED_LOCAL_TYPEDEF_WARNINGS TRUE)
+  endif()
+  file(MAKE_DIRECTORY "${out_dir}/lemon")
+  configure_file("${LOOMORA_LEMON_DIR}/lemon/config.h.in" "${out_dir}/lemon/config.h")
+endfunction()
+
+get_filename_component(LOOMORA_LEMON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/lemon" ABSOLUTE)
+if(NOT EXISTS "${LOOMORA_LEMON_DIR}/lemon/matching.h")
+  message(FATAL_ERROR "third_party/lemon is missing: run git submodule update --init third_party/lemon")
+endif()
+# The configure step runs here for every backend target, whether or not the tests are built.
+set(LOOMORA_LEMON_CONFIG_DIR "${CMAKE_CURRENT_BINARY_DIR}/lemon_config")
+loomora_configure_lemon("${LOOMORA_LEMON_CONFIG_DIR}")
+add_library(loomora_lemon STATIC "${LOOMORA_LEMON_DIR}/lemon/base.cc")
+target_include_directories(loomora_lemon SYSTEM PUBLIC "${LOOMORA_LEMON_DIR}" "${LOOMORA_LEMON_CONFIG_DIR}")
+# LEMON_ENABLE_DEBUG: LEMON's Debug setting, read by the LEMON_DEBUG checks of its headers.
+target_compile_definitions(loomora_lemon PUBLIC $<$<CONFIG:Debug>:LEMON_ENABLE_DEBUG>)
+# POSITION_INDEPENDENT_CODE: loomora_shared (a shared library) links this static target.
+set_target_properties(loomora_lemon PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
+                                               CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON
+                                               POSITION_INDEPENDENT_CODE ON)
+
 # Fuzz targets (core/fuzz, libFuzzer; Clang only): OFF by default.
 option(LOOMORA_BUILD_FUZZ "Build the fuzz targets of core/fuzz (Clang with libFuzzer)" OFF)
 
@@ -202,6 +260,7 @@ target_include_directories(loomora SYSTEM PRIVATE "${LOOMORA_NANOFLANN_DIR}")
 loomora_nanoflann_fallbacks(loomora)
 target_link_libraries(loomora PRIVATE loomora_zlib loomora_triangle)
 target_link_libraries(loomora PRIVATE loomora_clipper2)
+target_link_libraries(loomora PRIVATE loomora_lemon)
 set_target_properties(loomora PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
                                          CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -231,6 +290,7 @@ if(LOOMORA_BUILD_SHARED)
   loomora_nanoflann_fallbacks(loomora_shared)
   target_link_libraries(loomora_shared PRIVATE loomora_zlib loomora_triangle)
   target_link_libraries(loomora_shared PRIVATE loomora_clipper2)
+  target_link_libraries(loomora_shared PRIVATE loomora_lemon)
   target_compile_definitions(loomora_shared PRIVATE LOOMORA_BUILD_SHARED_LIB)
   if(LOOMORA_GPU_ENGINE)
     target_compile_definitions(loomora_shared PRIVATE LOOMORA_HAS_GPU_ENGINE=1)
