@@ -611,12 +611,17 @@ public sealed partial class ComputePage : Page
     // The engine used, with the adapter name for the GPU.
     private static string EngineName(EngineFacts facts) => facts.Used == "gpu" ? "GPU (" + facts.Adapter + ")" : "CPU";
 
-    // Seconds with one decimal below one minute, else minutes and seconds.
+    // Seconds with one decimal below one minute ("59.9 s"), else minutes and seconds ("1 min 1 s"). The digits past the shown
+    // ones are dropped: 59999 ms is 59.9 s, and 61500 ms is 1 min 1 s.
     private static string TimeText(long elapsedMs)
     {
         if (elapsedMs < 60000)
-            return (elapsedMs / 1000.0).ToString("0.0", CultureInfo.InvariantCulture) + " s";
-        long seconds = (elapsedMs + 500) / 1000;
+        {
+            long tenths = elapsedMs / 100;
+            return (tenths / 10).ToString(CultureInfo.InvariantCulture) + "."
+                + (tenths % 10).ToString(CultureInfo.InvariantCulture) + " s";
+        }
+        long seconds = elapsedMs / 1000;
         return (seconds / 60).ToString(CultureInfo.InvariantCulture) + " min "
             + (seconds % 60).ToString(CultureInfo.InvariantCulture) + " s";
     }
