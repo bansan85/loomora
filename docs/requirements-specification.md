@@ -191,6 +191,17 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Windows MAUI (Modern) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
 | Web (PWA) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 7 (PWA / WebAssembly delivery) |
 
+**Motif placement choice postponed on the other UIs** (spec 010): the Motif placement choice of Compute nails (§9.1) is delivered on the Windows Modern UI (WinUI 3) only. The other UIs do not offer it yet, and the phase is to be set by the owner.
+
+| Platform (UI) | Postponed feature | Reason | Phase |
+|---|---|---|---|
+| Windows legacy (Win32, Windows 2000 and later) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| Linux (Legacy, Xlib, and Modern, GTK) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| macOS, iOS and iPadOS (Apple) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| Android (Legacy and Modern) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| Windows MAUI (Modern) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| Web (PWA) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+
 **Spool opacity postponed on the Linux, Android and Legacy UIs**: the opacity of a spool (§9.1, from 0.001 to 1) is set on the Spools page of the Windows Modern UI (WinUI 3) only, and is not yet editable on those interfaces; postponed, phase to be set by the owner.
 
 ### 2.4 Compute engines: CPU and GPU **[P0]**
