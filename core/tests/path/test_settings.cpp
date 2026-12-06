@@ -25,7 +25,7 @@ const std::uint64_t kLowBytes = 32ull * 1024ull * 1024ull; // the standard canva
 
 // The keys of the settings object (research D14), in the order of the research.
 const char *const kSettingsKeys[] = {
-    "algorithm",        "algorithm_version", "mode",         "engine",         "resolution",    "resolution_used",
+    "algorithm",        "algorithm_version", "mode",         "engine", "engine_requested", "resolution",    "resolution_used",
     "pixels_per_string", "opacity",          "contrast",    "string_diameter_mm", "line_limit", "max_length_m",
     "error_threshold_pct", "min_step_mm",    "start_nail",  "start_rotation", "seed",          "stop_reason",
     "lines",            "length_mm",         "initial_error", "final_error",  "clipper2_commit", "backend_version"};
@@ -46,10 +46,12 @@ loomora_project *open_project(const std::string &path, fx::Ids *ids) {
     return project;
 }
 
+// The request of data-model.md on the reference project, on the CPU engine (Auto takes the GPU when it is usable,
+// spec 009).
 std::string request_json(const fx::Ids &ids, uint32_t lines) {
     return "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +
            ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(ids.spool) + "]," +
-           "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"auto\"," +
+           "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"cpu\"," +
            "\"line_count\":" + fx::uint_text(lines) + ",\"max_length_m\":300,\"error_threshold_pct\":0," +
            "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\"," +
            "\"start_nail\":null}";
