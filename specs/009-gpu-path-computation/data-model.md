@@ -135,7 +135,7 @@ Example: 5,000 by 5,000 canvas, 250 nails, transparency 0.001, 3,000 lines: 200 
 |---|---|
 | `engine` | Engine used: `"cpu"` or `"gpu"` (was always `"cpu"`). |
 | `engine_requested` | `"auto"`, `"cpu"` or `"gpu"`. |
-| `gpu_adapter` | Adapter name. Present only when the GPU ran. |
+| `gpu_adapter` | Adapter kind: `"hardware"` or `"software"`. Present only when the GPU ran. The device name is in the job engine `adapter` field. |
 
 A light copy keeps its current content (the writer drops `settings.json` there, spec 004).
 
