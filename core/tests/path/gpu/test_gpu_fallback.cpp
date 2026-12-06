@@ -530,7 +530,7 @@ TEST_CASE("a software device is refused when the kernels did not compile", "[pat
     FakeSystem fake = healthy_system();
     fake.failing_kernel = "select";
     gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
-    REQUIRE_FALSE(runtime.capability().usable);
+    REQUIRE(runtime.capability(gpu::AdapterKind::kSoftware).reason == kKernelsReason);
     try {
         runtime.create_device(gpu::AdapterKind::kSoftware);
         FAIL("create_device returned a device although no kernel compiled");
@@ -538,4 +538,60 @@ TEST_CASE("a software device is refused when the kernels did not compile", "[pat
         REQUIRE(std::string(error.what()) == kKernelsReason);
     }
     REQUIRE(fake.device_min_levels.empty());
+}
+
+TEST_CASE("the software report is usable on WARP without a hardware GPU", "[path][gpu]") {
+    FakeSystem fake = healthy_system();
+    fake.adapters.clear();
+    fake.adapters.push_back(FakeAdapter{"Microsoft Basic Render Driver", true, 0});
+    gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
+    REQUIRE(runtime.capability().reason == kNoDriverReason);
+    const gpu::CapabilityReport report = runtime.capability(gpu::AdapterKind::kSoftware);
+    REQUIRE(report.usable);
+    REQUIRE(report.reason.empty());
+    REQUIRE(report.software);
+    REQUIRE(report.adapter == "Microsoft Basic Render Driver");
+    REQUIRE(report.feature_level == "11_1");
+    REQUIRE(fake.device_adapters == std::vector<std::string>{"Microsoft Basic Render Driver"});
+    REQUIRE(fake.device_min_levels == std::vector<std::uint32_t>{kFeatureLevel11_0});
+}
+
+TEST_CASE("the software report takes WARP even when a hardware adapter comes first", "[path][gpu]") {
+    FakeSystem fake = healthy_system();
+    fake.adapters.insert(fake.adapters.begin(), FakeAdapter{"Microsoft Basic Render Driver", true, 0});
+    gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
+    const gpu::CapabilityReport report = runtime.capability(gpu::AdapterKind::kSoftware);
+    REQUIRE(report.usable);
+    REQUIRE(report.software);
+    REQUIRE(report.adapter == "Microsoft Basic Render Driver");
+    REQUIRE(fake.device_adapters == std::vector<std::string>{"Microsoft Basic Render Driver"});
+}
+
+TEST_CASE("the software report is unusable when no WARP adapter exists", "[path][gpu]") {
+    FakeSystem fake = healthy_system();
+    gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
+    REQUIRE(runtime.capability().usable);
+    const gpu::CapabilityReport report = runtime.capability(gpu::AdapterKind::kSoftware);
+    REQUIRE_FALSE(report.usable);
+    REQUIRE(report.reason == kNoDriverReason);
+}
+
+TEST_CASE("the report of each adapter kind is cached on its own", "[path][gpu]") {
+    FakeSystem fake = healthy_system();
+    fake.adapters.insert(fake.adapters.begin(), FakeAdapter{"Microsoft Basic Render Driver", true, 0});
+    gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
+
+    REQUIRE(runtime.capability().adapter == "Fake Hardware GPU");
+    REQUIRE(fake.loads.size() == 3);
+    REQUIRE(runtime.capability(gpu::AdapterKind::kSoftware).adapter == "Microsoft Basic Render Driver");
+    REQUIRE(fake.loads.size() == 6);
+
+    REQUIRE(runtime.capability().software == false);
+    REQUIRE(runtime.capability(gpu::AdapterKind::kSoftware).software == true);
+    REQUIRE(fake.loads.size() == 6);
+
+    runtime.refresh_capability(gpu::AdapterKind::kSoftware);
+    REQUIRE(fake.loads.size() == 9);
+    REQUIRE(runtime.capability().adapter == "Fake Hardware GPU");
+    REQUIRE(fake.loads.size() == 9);
 }
