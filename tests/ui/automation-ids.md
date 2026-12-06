@@ -60,7 +60,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellTitleBar.xaml`. The title bar i
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "New project" (icon and text) | `project.new-project-button` | Button | New project |
+| Button "New project" (icon only) | `project.new-project-button` | Button | New project |
 | Button "Open project" (icon only, the main part of a split button) | `project.open-project-button` | Button | Open project |
 | Button (the arrow of Open) | `project.open-recent-menu-button` | Button | Recent projects (opens the menu below) |
 | MenuFlyoutItem (created in code, one per recent project whose file exists, 8 at most, N from 1, the most recent first) | `project.recent<N>-menu-item` | MenuItem | the file name without its extension (opens the project like Open; the help text is its path) |

@@ -51,18 +51,15 @@
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="12,0,0,0">
             <Button x:Name="NewButton" Style="{StaticResource TitleBarButtonStyle}" Click="New_Click"
-                    Padding="8,0" AutomationProperties.Name="New project" AutomationProperties.AcceleratorKey="Ctrl+N"
+                    AutomationProperties.Name="New project" AutomationProperties.AcceleratorKey="Ctrl+N"
                     ToolTipService.ToolTip="New project (Ctrl+N)"
                     AutomationProperties.AutomationId="project.new-project-button">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <!-- A blank page with a plus: drawn, not a font glyph, so Windows 10 and 11 show the same icon. -->
-                    <Canvas Width="16" Height="16">
-                        <Path Data="M3.5,1.5 H10 L13.5,5 V14.5 H3.5 Z M10,1.5 V5 H13.5 M8.5,7.5 V12 M6.25,9.75 H10.75"
-                              Stroke="{ThemeResource ButtonForeground}"
-                              StrokeThickness="1.2" StrokeLineJoin="Round" />
-                    </Canvas>
-                    <TextBlock Text="New project" VerticalAlignment="Center" />
-                </StackPanel>
+                <!-- A blank page with a plus: drawn, not a font glyph, so Windows 10 and 11 show the same icon. -->
+                <Canvas Width="16" Height="16">
+                    <Path Data="M3.5,1.5 H10 L13.5,5 V14.5 H3.5 Z M10,1.5 V5 H13.5 M8.5,7.5 V12 M6.25,9.75 H10.75"
+                          Stroke="{ThemeResource ButtonForeground}"
+                          StrokeThickness="1.2" StrokeLineJoin="Round" />
+                </Canvas>
             </Button>
 
             <StackPanel Orientation="Horizontal" Spacing="0">
