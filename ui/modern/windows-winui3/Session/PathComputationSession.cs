@@ -143,10 +143,13 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             rc = Native.PathValidate(reader, requestJson, AvailableBytes, buffer, (nuint)message.Length);
         if (rc == 0)
             return null;
-        if (rc == Native.ErrNoMemory)
-            return NoMemoryText;
         int length = Array.IndexOf(message, (byte)0);
         string text = Encoding.UTF8.GetString(message, 0, length < 0 ? message.Length : length);
+        // A GPU refusal of the size or the memory is LOOMORA_ERR_NO_MEMORY with its engine text: the text is kept.
+        if (IsEngineRefusal(text))
+            return text;
+        if (rc == Native.ErrNoMemory)
+            return NoMemoryText;
         return text.Length > 0 ? text : ProjectSession.CodeText(rc);
     }
 
