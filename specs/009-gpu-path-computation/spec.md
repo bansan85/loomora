@@ -34,6 +34,12 @@ Spec 006 delivered the path computation on the CPU only: the "Engine" choice of 
 | Other UIs (Legacy, Android, web, Linux, Apple, Windows MAUI) | Outside the proof of concept (as spec 006). The GPU engine is listed as not available there in requirements §2.3 and they keep the CPU engine. |
 | Saving the state of an interrupted computation | Requirements §2.4: an interrupted computation restarts. |
 
+## Clarifications
+
+### Session 2026-12-06
+
+- Q: Must the computation survive the loss of the graphics processor during a run (driver reset, device removed)? → A: No. The case is improbable, so it is not a requirement of this feature. A failure at start is still handled (FR-008).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Compute on the GPU and get the same result, faster (Priority: P1)
@@ -65,8 +71,7 @@ A person without a usable graphics processor (old computer, remote session, driv
 
 1. **Given** no usable graphics processor, **When** the person opens the Compute path page, **Then** "GPU" is disabled with the reason, "Auto" and "CPU" are enabled, and the page says that the CPU will be used.
 2. **Given** "Auto" and no usable graphics processor, **When** the person starts a computation, **Then** it runs on the CPU and the result is the one spec 006 gives.
-3. **Given** a usable graphics processor that does not have enough video memory for the chosen resolution, **When** the person starts with "Auto", **Then** the computation goes on the CPU at the same resolution (FR-010) and the page tells that choice and why.
-4. **Given** a computation running on the GPU, **When** the graphics processor becomes unavailable (driver reset, device removed), **Then** the lines already drawn are kept, the page reports the loss, and the person can save them or start again on the CPU. Nothing is lost silently.
+3. **Given** a usable graphics processor that does not have enough video memory for the chosen resolution, **When** the person starts with "Auto", **Then** the computation goes on the CPU at the same resolution (FR-009) and the page tells that choice and why.
 
 ---
 
@@ -108,7 +113,6 @@ The page and the saved result say which engine computed the path. The test batte
 - Very small computations (few nails, small picture): the GPU can be slower than the CPU because of start-up cost. "Auto" may choose the CPU below a size where the GPU does not pay off, and says so. "GPU" forced always uses the GPU.
 - Ties between candidate segments with the same gain: resolved by the same rule as the CPU, so both engines pick the same segment.
 - Video memory too small even for the lowest resolution level: GPU refused with the memory reason, "Auto" falls back to the CPU.
-- The graphics driver is slow to answer or hangs: Stop and closing still work within the time limits of 006, and the application does not freeze.
 - Computation already running on the GPU, second computation requested: refused, as spec 006 FR-019.
 - Light copy, 3D frame, missing inputs: "Start computation" is disabled with the reasons of spec 006, whatever the engine.
 - Run in a remote or virtual session with no GPU: handled as "no usable graphics processor".
@@ -126,22 +130,21 @@ The page and the saved result say which engine computed the path. The test batte
 - **FR-006**: The GPU engine MUST be deterministic: two GPU runs with the same inputs on the same machine give identical sequences (spec 006 FR-014).
 - **FR-007**: The progress (lines, string length, residual error), Stop (within one second), read-only parameters, one-computation-at-a-time rule, close confirmation and Save computation MUST behave as in spec 006 (FR-006, FR-007, FR-015, FR-016, FR-017, FR-019).
 - **FR-008**: When the GPU cannot be used (no graphics processor, driver too old, error at start), the computation MUST fall back to the CPU with "Auto", and MUST be refused with a clear reason with a forced "GPU". No computation is started on a half-initialised GPU.
-- **FR-009**: If the graphics processor fails during a run (device lost, driver reset), the lines already computed MUST be kept, the failure MUST be reported with its cause, and the person MUST be able to save the lines or restart on the CPU. The application MUST NOT crash or freeze.
-- **FR-010**: When video memory is not enough for the chosen resolution level, "Auto" MUST fall back to the CPU, not to a lower resolution level, so that the resolution (and the result) does not depend on the engine. A forced "GPU" MUST be refused with the memory reason. The result MUST store the resolution level actually used (006 FR-013).
-- **FR-011**: The saved result MUST record the engine requested and the engine used (with the graphics processor name when the GPU ran), in the full-project parameters. A light copy keeps its current content.
-- **FR-012**: The page MUST show the engine used, the graphics processor name when relevant, and the computation time, after the run.
-- **FR-013**: The GPU engine MUST NOT change the project file format for projects that never use it: a project computed on the CPU is unchanged, and a project saved after a GPU run stays readable by an application without GPU support (the engine fields are ignored there, never an error).
-- **FR-014**: The GPU engine MUST be compiled and available on the Windows Modern UI targets (x64 and ARM64). Every other target keeps building and passing its tests without the GPU engine, the "GPU" choice is disabled there with its reason, and the engine is listed as not available in requirements §2.3 for each of them.
-- **FR-015**: Every fallback to the CPU (no GPU, driver too old, memory, device lost) MUST be declared in the fallbacks list with the platforms that take it (project rule, FR-021 of spec 001), and MUST apply only to the case at fault.
-- **FR-016**: The test battery MUST compare the two engines step by step on a corpus that includes the reference project, light and dark supports, several nail counts and the three resolution levels, and MUST include the stop conditions, Stop, and the no-GPU and lost-GPU paths. These tests run on machines without a GPU too, where the GPU-dependent ones are reported as not run, with the reason, never as passed.
-- **FR-017**: The backend C API MUST stay additive: no change of the ABI version, no C++ type and no exception in the header. The UI holds no computation logic: it only chooses the engine and shows what the backend reports (constitution II).
-- **FR-018**: A computation on any engine MUST leave no GPU resource allocated after it ends, is stopped, fails, or the application closes.
+- **FR-009**: When video memory is not enough for the chosen resolution level, "Auto" MUST fall back to the CPU, not to a lower resolution level, so that the resolution (and the result) does not depend on the engine. A forced "GPU" MUST be refused with the memory reason. The result MUST store the resolution level actually used (006 FR-013).
+- **FR-010**: The saved result MUST record the engine requested and the engine used (with the graphics processor name when the GPU ran), in the full-project parameters. A light copy keeps its current content.
+- **FR-011**: The page MUST show the engine used, the graphics processor name when relevant, and the computation time, after the run.
+- **FR-012**: The GPU engine MUST NOT change the project file format for projects that never use it: a project computed on the CPU is unchanged, and a project saved after a GPU run stays readable by an application without GPU support (the engine fields are ignored there, never an error).
+- **FR-013**: The GPU engine MUST be compiled and available on the Windows Modern UI targets (x64 and ARM64). Every other target keeps building and passing its tests without the GPU engine, the "GPU" choice is disabled there with its reason, and the engine is listed as not available in requirements §2.3 for each of them.
+- **FR-014**: Every fallback to the CPU (no GPU, driver too old, memory) MUST be declared in the fallbacks list with the platforms that take it (project rule, FR-021 of spec 001), and MUST apply only to the case at fault.
+- **FR-015**: The test battery MUST compare the two engines step by step on a corpus that includes the reference project, light and dark supports, several nail counts and the three resolution levels, and MUST include the stop conditions, Stop, and the no-GPU, driver-too-old and not-enough-memory paths. These tests run on machines without a GPU too, where the GPU-dependent ones are reported as not run, with the reason, never as passed.
+- **FR-016**: The backend C API MUST stay additive: no change of the ABI version, no C++ type and no exception in the header. The UI holds no computation logic: it only chooses the engine and shows what the backend reports (constitution II).
+- **FR-017**: A computation on any engine MUST leave no GPU resource allocated after it ends, is stopped, fails, or the application closes.
 
 ### Key Entities
 
 - **Engine**: the means that runs a computation: CPU or GPU. Chosen by the person (Auto, CPU, GPU), resolved by the application to the engine actually used.
 - **GPU capability report**: what the application knows about the graphics processor: usable or not, name, available video memory, the reason when unusable. Used to enable the choice and to explain fallbacks.
-- **Computation run** (spec 006): gains the engine used, the graphics processor name, the time taken and, when a GPU failure ends it, the failure cause.
+- **Computation run** (spec 006): gains the engine used, the graphics processor name, and the time taken.
 - **Result** (spec 004, 006): gains the engine requested and the engine used in its parameters (full projects).
 - **Engine comparison report**: the output of the test battery, one line per project and per engine: time, number of lines, "identical" or the first differing step.
 
@@ -154,13 +157,13 @@ The page and the saved result say which engine computed the path. The test batte
 - **SC-003**: Every result computed on the GPU passes the same verification as a CPU result (spec 006 SC-002 and SC-003): all steps admissible, workshop and exports succeed.
 - **SC-004**: Stop takes effect within one second in 100 % of the GPU tests, and the saved result holds exactly the lines shown (spec 006 SC-006).
 - **SC-005**: On a machine with no usable graphics processor, a person can compute a path with "Auto" with no error and no extra step, in 100 % of the tests, and sees which engine ran.
-- **SC-006**: In the failure tests (GPU lost during a run, not enough video memory, driver too old), the application neither crashes nor freezes, and the person keeps the lines already computed, in 100 % of the cases.
+- **SC-006**: In the failure tests (not enough video memory, driver too old, error at start), the application neither crashes nor freezes and the person gets a clear reason, in 100 % of the cases.
 - **SC-007**: A person can tell from the page, in under 10 seconds and without help, which engine ran a computation and why (checked by hand, not by the test battery).
 
 ## Assumptions
 
 - The goal of the GPU engine is speed, not a different result: it implements the same algorithm and the same integer arithmetic rules as spec 006, so identical results (FR-005) are reachable and are the acceptance bar. If an exact match proves impossible on some graphics processors, that is reported to the owner and decided separately, not accepted silently.
-- Requirements §2.4 fixes the intent (two interchangeable engines, automatic selection, forced choice, equivalent results, CPU as guaranteed fallback). The technology of the GPU engine and its shader language are chosen in the plan, in line with the project's single C++11 backend rule (constitution I) and with the target list of FR-014. The planned library names in the requirements are historic (reading note of requirements §1).
+- Requirements §2.4 fixes the intent (two interchangeable engines, automatic selection, forced choice, equivalent results, CPU as guaranteed fallback). The technology of the GPU engine and its shader language are chosen in the plan, in line with the project's single C++11 backend rule (constitution I) and with the target list of FR-013. The planned library names in the requirements are historic (reading note of requirements §1).
 - The proof of concept delivers the GPU engine on the Windows Modern UI only, as spec 006 did for the path computation. The other platforms are later.
 - "Usable graphics processor" means one that supports what the engine needs. The minimum is decided in the plan and listed in the fallbacks.
 - "Worth using" for "Auto" (Edge Cases) is a size threshold set by measurement in the plan. It starts at "always GPU when usable" if no useful threshold is found.

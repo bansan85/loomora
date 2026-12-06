@@ -31,5 +31,5 @@
 
 ## Notes
 
-- The two unchecked items are an accepted exception, as in spec 006: FR-017 (C API stays additive, no logic in the UI) and the "integer arithmetic" assumption restate constitution principles I and II, and the Scope table names the computation stages of spec 006 to answer "what else moves to the GPU". The GPU technology itself is left to the plan.
+- The two unchecked items are an accepted exception, as in spec 006: FR-016 (C API stays additive, no logic in the UI) and the "integer arithmetic" assumption restate constitution principles I and II, and the Scope table names the computation stages of spec 006 to answer "what else moves to the GPU". The GPU technology itself is left to the plan.
 - SC-001 (5x) is a first target to confirm by measurement in the plan.
