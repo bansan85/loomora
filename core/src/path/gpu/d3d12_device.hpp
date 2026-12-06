@@ -4,7 +4,8 @@
 // Offers: buffers of a size and a kind, upload and download, kernel registration, the recording of batches of
 // dispatches with a UAV barrier after each dispatch that a later one reads, submit and wait, and release.
 // Hides: every COM object, the descriptor heaps, the resource states and the fence values.
-// Thread use: one thread at a time. A device is created only by GpuRuntime::create_device.
+// Thread use: one thread at a time. A device is created only by GpuRuntime::create_device, and by the tests through
+// D3D12DeviceTestAccess.
 #ifndef LOOMORA_PATH_GPU_D3D12_DEVICE_HPP
 #define LOOMORA_PATH_GPU_D3D12_DEVICE_HPP
 
@@ -25,13 +26,17 @@ typedef std::uint32_t BufferId;
 // Index of a kernel of one device, from register_kernel.
 typedef std::uint32_t KernelId;
 
+// Number of unordered access view slots of the root signature: u0 to u5, the slots the kernels of this engine use.
+// Every DispatchStep binds this many buffers, then the constant buffer.
+const std::size_t kUavSlotCount = 6;
+
 // Heap of a buffer (research D6). kStorage is written and read by kernels. kUpload is written by the CPU and read by
 // kernels. kReadback is written by a copy of a kernel buffer and read by the CPU.
 enum class BufferKind { kStorage, kUpload, kReadback };
 
-// One dispatch of a batch. bindings are the buffers in the slot order of the kernel's root signature: the unordered
-// access views u0, u1, ... and then the constant buffer. uav_barrier_after is true when a later dispatch reads a buffer
-// that this dispatch writes (research D6).
+// One dispatch of a batch. bindings are the kUavSlotCount buffers of the unordered access views u0 to u5, in slot order,
+// and then the constant buffer. uav_barrier_after is true when a later dispatch reads a buffer that this dispatch
+// writes (research D6).
 struct DispatchStep {
     KernelId kernel;
     std::uint32_t groups;  // thread groups in x, each of the group size of the kernel
@@ -74,7 +79,8 @@ public:
     KernelId register_kernel(const KernelCode &kernel);
 
     // Appends the dispatches of a batch to the commands of the next submission, in order. Pre: every kernel and buffer id
-    // is valid, and each binding matches the root signature of its kernel. Never fails for valid input.
+    // is valid, each bindings list holds kUavSlotCount kStorage buffers and then one kUpload buffer. When the descriptor
+    // heap is full, it submits and waits first, so it throws GpuError when that submission fails.
     void record_batch(const std::vector<DispatchStep> &steps);
 
     // Appends a copy to the commands of the next submission. Pre: the ranges lie inside their buffers, and the target is
@@ -91,10 +97,12 @@ public:
 
 private:
     friend class GpuRuntime;
+    friend struct D3D12DeviceTestAccess;
 
-    // Takes ownership of device, an interface created by GpuRuntime::create_device, and counts the device in live_objects.
-    // Creates the queue, the command allocator, the command list, the root signature and the fence. Throws GpuError when
-    // one of them cannot be created, after it has released the device.
+    // Takes ownership of device, an interface created by GpuRuntime::create_device (or by a test through
+    // D3D12DeviceTestAccess), and counts the device in live_objects. Creates the queue, the command allocator, the command
+    // list, the root signature and the fence. Throws GpuError when one of them cannot be created, after it has released
+    // the device.
     D3D12Device(void *device, LiveObjectCount live_objects);
 
     struct Impl;
