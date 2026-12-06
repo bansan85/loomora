@@ -1190,19 +1190,25 @@ def check_circle_outline(data):
 # A GPU buffer holds at most 2048 MB (max_buffer_mb, data-model.md) and a canvas pixel takes 4 bytes, so no usable
 # adapter takes more than GPU_MAX_PIXELS canvas pixels: a standard canvas above it is refused on every GPU (engine_choice.cpp).
 GPU_MAX_PIXELS = 2048 * 1024 * 1024 // 4
-# A project of this family: its title, its support (name, diameter in mm), the radius in mm of the ring of nails, and the
-# string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm).
-PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm")
+# A project of this family: its title, its support (name, diameter in mm), the radius in mm of the ring of nails, the
+# string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm), and the name of the composition
+# that compute.json holds (None: the project is saved without a compute.json).
+PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm composition")
+PathSpec.__new__.__defaults__ = (None,)
+PATH_MIN_DISTANCE_MM = 1               # the layout settings of compute.json of a path project with a composition
 PATH_UNSAVED_SPEC = PathSpec(PATH_UNSAVED_TITLE, PATH_SUPPORT, CIRCLE_DIAMETER_MM, RING_RADIUS_MM, None)
 # 2320 mm at 0.1 mm per pixel: 23,200 px per side, 538,240,000 px, above GPU_MAX_PIXELS.
-ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.1)
+# The composition makes Start computation enabled.
+ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.1, "Test")
 
 
 def path_project_bytes(spec):
     """The project of spec: one 2D circle support of spec.support_mm, one nail layout PATH_LAYOUT of RING_NAILS interior
     nails on a circle of spec.ring_mm, numbered from 1, one picture PATH_PICTURE (a square grey PNG of PATH_PICTURE_PX px:
     its source, its target and its thumbnail) and one spool (the typical spool of tools/gen_field_matrix.py, with the
-    diameter spec.string_mm when it is set). No compute.json: the project was saved without one. Built with the entries of
+    diameter spec.string_mm when it is set). Without spec.composition no compute.json: the project was saved without one.
+    With it, a compute.json holds that composition (support 1, layout 1, picture 1, fit circular), the settings of the
+    layout and the picture type, as add_basic_composition does. Built with the entries of
     the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same
     bytes at every run."""
     import gen_field_matrix as gfm
@@ -1240,16 +1246,30 @@ def path_project_bytes(spec):
         spool = OrderedDict(spool, diameter_mm=spec.string_mm)
     model.spools = [spool]
     model.spool_cases = ["typical"]
-    entries = gfm.assemble(model, "typical")
+    entries = gfm.assemble(model, "typical", path_compute(spec))
     entries["manifest.json"]["json"]["title"] = spec.title
     buf = io.BytesIO()
     gfm.write_loomora(buf, entries)
     return buf.getvalue()
 
 
+def path_compute(spec):
+    """The compute.json document of a path project of spec (None without spec.composition): the composition on the
+    support 1, the layout 1 and the picture 1, the settings of the layout and the type of the picture."""
+    if spec.composition is None:
+        return None
+    return OrderedDict([("version", 1), ("next_composition_id", 2),
+                        ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", PATH_MIN_DISTANCE_MM),
+                                                                   ("nail_diameter_mm", RING_NAIL_DIAMETER_MM)]))])),
+                        ("compositions", OrderedDict([("1", circle_composition(spec.composition, 1))])),
+                        ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
+                            [("type", BASIC_PICTURE_TYPE)]))]))]))])
+
+
 def check_path_project(data, label, spec):
     """A project of path_project_bytes read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
-    counts, and the size and SHA-256 of every entry it lists), no compute.json, the support of spec, the layout and its nails
+    counts, and the size and SHA-256 of every entry it lists), no compute.json without spec.composition and with it the
+    compute.json of path_compute, the support of spec, the layout and its nails
     on the circle of spec.ring_mm, the picture (square, with a square PNG target: the support's aspect ratio) and the one
     spool. Returns the number of nails."""
     try:
@@ -1264,8 +1284,11 @@ def check_path_project(data, label, spec):
         want = {"frames": 1, "layouts": 1, "images": 1, "spools": 1, "results": 0}
         if man["title"] != spec.title or dict(man["counts"]) != want:
             raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
-        if "compute.json" in names:
-            raise Fail("%s holds a compute.json: the scenario needs a project saved without one" % label)
+        if (spec.composition is None) == ("compute.json" in names):
+            raise Fail("%s: compute.json is %s, expected %s" % (label, "present" if "compute.json" in names else "absent",
+                                                                 "absent" if spec.composition is None else "present"))
+        if spec.composition is not None and j("compute.json") != json.loads(json.dumps(path_compute(spec))):
+            raise Fail("%s: compute.json is not the one of path_compute (the composition %s)" % (label, spec.composition))
         if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
             raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
         for name, entry in man["entries"].items():
@@ -1607,9 +1630,10 @@ def engine_forced_gpu_refused():
                    "Start stays enabled, and CPU runs.")
     assumptions = [
         "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (memory budget or "
-        "single buffer limit, data-model.md) and not the capability.",
+        "single buffer limit, data-model.md) and not the capability. The refusal needs the memory budget of the development "
+        "PC (about 9.2 GB available): with less, the job runs at a lower level that the GPU fits. The scenario is run on that PC.",
         "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): "
-        "a 2320 mm support with a 0.1 mm string gives a standard canvas of 23,200 px per side (538,240,000 px), above the "
+        "a 2320 mm support with a 0.1 mm string and the composition Test gives a standard canvas of 23,200 px per side (538,240,000 px), above the "
         "536,870,912 px that the largest GPU buffer holds (2048 MB at 4 bytes per pixel), so every usable adapter refuses it.",
         "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown "
         "in compute.engine-text, the live region under the control.",
@@ -1708,8 +1732,9 @@ def do_check():
     print("ok %s holds the support %s, the layout %s of %d nails, the picture %s and one spool, and no compute.json"
           % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_PICTURE))
     side = check_engine_refused(path_project_bytes(ENGINE_REFUSED_SPEC))
-    print("ok %s holds the support %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
-          % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.string_mm, side, side, GPU_MAX_PIXELS))
+    print("ok %s holds the support %s, the composition %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
+          % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.composition,
+             ENGINE_REFUSED_SPEC.string_mm, side, side, GPU_MAX_PIXELS))
     print("ok the time rule of the engine control gives the expected text on %d edge values" % check_engine_time())
 
 
