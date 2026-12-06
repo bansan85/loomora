@@ -5,6 +5,7 @@
 #define LOOMORA_PATH_LINE_SEARCH_HPP
 
 #include <cstddef>
+#include <vector>
 
 #include "path/geometry.hpp"
 
@@ -36,6 +37,31 @@ enum StopReason {
 // Called after each line with the lines drawn and the line limit. A non-zero return cancels the run (stop user);
 // the lines drawn stay in the result.
 typedef int (*GreedyCallback)(void *user, std::size_t lines, std::size_t max_lines);
+
+// The greedy string search as its callers use it (spec 009, research D4): a resumable run that draws lines in calls,
+// and the records and errors of the lines drawn so far. The Job holds one search through this interface, whatever the
+// engine. The search owns its input. A search is used by one thread at a time.
+class LineSearch {
+public:
+    virtual ~LineSearch() {}
+    LineSearch(const LineSearch &) = delete;
+    LineSearch &operator=(const LineSearch &) = delete;
+
+    // Draws lines until max_lines lines have been drawn in all, or the run stops. Returns kStopLineLimit when the call
+    // stops at the limit and the run can go on. Any other stop is final: every later call returns it. The callback
+    // reports the lines drawn in all and max_lines. A non-zero return cancels the run.
+    virtual StopReason run(std::size_t max_lines, GreedyCallback callback, void *user) = 0;
+
+    // The records so far: the start first, then one per line (lines() + 1 records). The reference stays valid until
+    // the next call of run.
+    virtual const std::vector<GreedyStep> &steps() const = 0;
+    virtual std::size_t lines() const = 0;
+    virtual double length_um() const = 0;      // string used, micrometres
+    virtual double error_percent() const = 0;  // transmittance error, percent (GreedyResult::error_percent)
+
+protected:
+    LineSearch() {}
+};
 
 } // namespace path
 } // namespace loomora
