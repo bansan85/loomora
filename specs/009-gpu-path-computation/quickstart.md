@@ -6,7 +6,7 @@ Validation guide. Tests are written first and are run only when the owner asks (
 
 - Worktree with the docs submodule: `git -c protocol.file.allow=always submodule update --init docs/implementation`.
 - Windows 11 x64 with Visual Studio 2026 and the Windows SDK (the `host-msvc` preset).
-- A hardware GPU with a Direct3D 12 driver for the hardware checks (the Direct3D 11 checks use the same GPU). The WARP checks need nothing.
+- A hardware GPU with a Direct3D 12 driver for the hardware checks. The WARP checks need nothing.
 - A build directory per worktree (the default of `tools/verify.py`).
 
 ## 1. Build
@@ -31,12 +31,11 @@ Expected: the `core/tests/path/gpu/` tests pass:
 
 ## 3. Full runs on WARP (any machine)
 
-Tags `[gpu-valid]`, `[gpu-stop]`, `[gpu-batch]`, `[gpu-determinism]`, each run once with Direct3D 12 and once with Direct3D 11 (`gpu_api` forced):
+Tags `[gpu-valid]`, `[gpu-stop]`, `[gpu-batch]`, `[gpu-determinism]`:
 - every step of every GPU run is admissible, the string stays within the budget, the residual error decreases with each line,
 - each stop condition ends the run with its reason,
 - `run(n)` then `run(m)` equals `run(m)`, and batch size 1 equals batch size 256,
-- two runs give the same sequence,
-- the Direct3D 12 and Direct3D 11 runs of the same project give the same sequence (`[gpu-api-equal]`), a difference is reported.
+- two runs give the same sequence.
 
 ## 4. Comparison report (any machine)
 
@@ -52,9 +51,9 @@ Expected: the report is complete. A difference is not a failure. The owner reads
 
 ## 5. Hardware: speed and CPU waits (needs a GPU)
 
-Tag `[gpu-hardware]` runs the reference project (circular frame, 250 nails, standard resolution, up to 3,000 lines) on the CPU and on the hardware adapter, once per Direct3D API.
+Tag `[gpu-hardware]` runs the reference project (circular frame, 250 nails, standard resolution, up to 3,000 lines) on the CPU and on the hardware adapter.
 
-Expected: both stop for the same reason, the GPU is at least 5 times faster on each API (SC-001, first target), and the exchange counter `batches` is at most one tenth of the lines (SC-007). The run prints one line per engine: time, lines, final error. With no hardware adapter the tag reports "not run: no hardware adapter", never a pass (FR-015).
+Expected: both stop for the same reason, the GPU is at least 5 times faster (SC-001, first target), and the exchange counter `batches` is at most one tenth of the lines (SC-007). The run prints one line per engine: time, lines, final error. With no hardware adapter the tag reports "not run: no hardware adapter", never a pass (FR-015).
 
 ## 6. Fallbacks
 
@@ -62,9 +61,7 @@ Tag `[gpu-fallback]` uses a fake loader and a fake clock. Expected rows:
 
 | Fake loader | Auto | Forced GPU |
 |---|---|---|
-| No `d3d12.dll` | GPU on Direct3D 11 | GPU on Direct3D 11 |
-| No `d3d12.dll` and no `d3d11.dll` | CPU, reason "No graphics driver found." | refused, same reason |
-| Direct3D 12 device creation fails at feature level 11_0 | GPU on Direct3D 11 | GPU on Direct3D 11 |
+| No `d3d12.dll` | CPU, reason "No graphics driver found." | refused, same reason |
 | Device at feature level 10 | CPU | refused |
 | Shader compile error | CPU | refused |
 | Budget below the estimate | CPU | refused (`LOOMORA_ERR_NO_MEMORY`) |

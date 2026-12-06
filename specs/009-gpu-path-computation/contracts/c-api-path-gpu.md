@@ -22,19 +22,19 @@ int64_t loomora_path_gpu_info(int32_t refresh, char *buf, size_t cap);
 Example answer:
 
 ```json
-{"usable":true,"adapter":"NVIDIA GeForce RTX 4070","software":false,"api":"d3d12","feature_level":"11_1",
+{"usable":true,"adapter":"NVIDIA GeForce RTX 4070","software":false,"feature_level":"11_1",
  "dedicated_mb":12026,"budget_mb":9800,"max_buffer_mb":128,"reason":""}
 ```
 
 ```json
-{"usable":false,"adapter":"","software":false,"api":"","feature_level":"","dedicated_mb":0,"budget_mb":0,
+{"usable":false,"adapter":"","software":false,"feature_level":"","dedicated_mb":0,"budget_mb":0,
  "max_buffer_mb":0,"reason":"This build has no GPU engine."}
 ```
 
 ## Engine of a job
 
 ```c
-/* Writes {"requested":"auto|cpu|gpu","used":"cpu|gpu","adapter":"...","api":"d3d12|d3d11|","reason":"...","elapsed_ms":N,"batches":N} for the
+/* Writes {"requested":"auto|cpu|gpu","used":"cpu|gpu","adapter":"...","reason":"...","elapsed_ms":N,"batches":N} for the
    job into buf, same size rules as loomora_path_gpu_info. Valid from creation. elapsed_ms grows with each
    advance call. */
 int64_t loomora_path_job_engine(const loomora_path_job *job, char *buf, size_t cap);
@@ -42,13 +42,12 @@ int64_t loomora_path_job_engine(const loomora_path_job *job, char *buf, size_t c
 
 ## Request
 
-Three members of the request JSON change (`request.cpp`, spec 006 contract section "Request"):
+Two members of the request JSON change (`request.cpp`, spec 006 contract section "Request"):
 
 | Member | Before | Now |
 |---|---|---|
 | `engine` | `auto` or `cpu`. `gpu` refused. | `auto`, `cpu` or `gpu`. |
 | `gpu_adapter` | absent | Optional: `hardware` (default) or `software` (WARP, for tests). |
-| `gpu_api` | absent | Optional: `auto` (default, Direct3D 12 then Direct3D 11), `d3d12` or `d3d11` (for tests). |
 
 Refusals, by `loomora_path_validate` and `loomora_path_job_create`:
 
@@ -57,7 +56,7 @@ Refusals, by `loomora_path_validate` and `loomora_path_job_create`:
 | `engine: gpu` and the capability report is unusable | `LOOMORA_ERR_INVALID_ITEM` | `engine: ` then the reason. |
 | `engine: gpu` and the GPU memory estimate does not fit, or a buffer is above the limit | `LOOMORA_ERR_NO_MEMORY` | `engine: ` then the reason. |
 | `engine` with another value | `LOOMORA_ERR_INVALID_ITEM` | `engine: must be auto, cpu or gpu`. |
-| `gpu_adapter` or `gpu_api` with another value | `LOOMORA_ERR_INVALID_ITEM` | `gpu_adapter: must be hardware or software` or `gpu_api: must be auto, d3d12 or d3d11`. |
+| `gpu_adapter` with another value | `LOOMORA_ERR_INVALID_ITEM` | `gpu_adapter: must be hardware or software`. |
 
 `auto` never refuses because of the GPU: it falls back to the CPU and `loomora_path_job_engine` gives the reason.
 
@@ -67,7 +66,7 @@ Refusals, by `loomora_path_validate` and `loomora_path_job_create`:
 
 - `loomora_path_progress`: unchanged (48 bytes, `reserved` stays 0).
 - `loomora_progress_fn` in `advance`: the CPU engine calls it after each line, as in spec 006. The GPU engine calls it after each batch of lines with the lines done so far (`done` jumps by the batch size). A non-zero return stops the run after the current batch, so Stop takes effect within one second (spec FR-006). The batch is sized by the backend, not by the caller.
-- `loomora_path_job_settings`: the new members of data-model.md ("Result settings"), including `gpu_api`.
+- `loomora_path_job_settings`: the new members of data-model.md ("Result settings").
 - `loomora_path_job_preview`, `loomora_path_job_thumbnail_png`, `loomora_path_job_canvas_png`: same signatures. The picture is drawn on the CPU from the recorded steps with both engines (research D2), so two identical sequences give identical bytes.
 
 ## Threading
