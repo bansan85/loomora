@@ -211,6 +211,7 @@ internal static class JobsEntry
             JsonObject path = root["compute_path"] as JsonObject ?? new JsonObject();
             Fill(path, parameters);
             root["compute_path"] = path;
+            EnsureLayoutParameters(root, path);
         });
 
     // ---- compute_nails ----
@@ -444,6 +445,8 @@ internal static class JobsEntry
             }
             Fill(path, FromObject(path));
             SetOrRemove(path, "composition", composition is uint id ? JsonValue.Create(id) : null);
+            DeriveFromComposition(root, "compute_path");
+            EnsureLayoutParameters(root, path);
         });
 
     // The containment of a layout of `frame` on its support, shifted by the offset stored with the layout
@@ -762,6 +765,25 @@ internal static class JobsEntry
             if (Id(composition, member) is uint value)
                 members[member] = value;
         }
+    }
+
+    // Gives the layout the compute_path names its parameters in layouts.<id> when the entry has none: the backend takes the
+    // minimum step from there (loomora_path_validate), and the Nail layouts page shows these defaults for a layout without
+    // an entry. An entry that exists is kept as it is.
+    private static void EnsureLayoutParameters(JsonObject root, JsonObject path)
+    {
+        if (Id(path, "layout") is not uint layout)
+            return;
+        JsonObject layouts = root["layouts"] as JsonObject ?? new JsonObject();
+        string key = layout.ToString(CultureInfo.InvariantCulture);
+        if (layouts[key] is JsonObject)
+            return;
+        layouts[key] = new JsonObject
+        {
+            ["min_distance_mm"] = LayoutStore.DefaultMinDistanceMm,
+            ["nail_diameter_mm"] = LayoutStore.DefaultNailDiameterMm,
+        };
+        root["layouts"] = layouts;
     }
 
     // The composition member of a job object of the project (compute_nails or compute_path), or null when none.
