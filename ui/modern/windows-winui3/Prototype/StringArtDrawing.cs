@@ -1,4 +1,4 @@
-// The string-art drawing of the mark and of the Home page: nails on a circle and the chords of a cardioid (the thread goes
+// The string-art drawing of the Home page: nails on a circle and the chords of a cardioid (the thread goes
 // from each nail to the one at twice its number). Drawn in code with theme brushes, so it follows the theme and the
 // high-contrast themes. Some chords take the accent colour. Thread: the UI thread.
 using System;
