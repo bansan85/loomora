@@ -102,6 +102,17 @@ int32_t create_job(const loomora_project *project, const path_reference::Ids &id
                                    kTargetSide, kAvailableBytes, job);
 }
 
+// Creates a job of `line_count` lines like create_job, on the CPU engine: the CPU run is tested whatever Auto takes.
+int32_t create_cpu_job(const loomora_project *project, const path_reference::Ids &ids, unsigned line_count,
+                       loomora_path_job **job) {
+    std::string request = request_json(ids, line_count);
+    const std::string from = "\"engine\":\"auto\"";
+    request.replace(request.find(from), from.size(), "\"engine\":\"cpu\"");
+    const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
+    return loomora_path_job_create(project, request.c_str(), &target[0], kTargetSide, kTargetSide, kAvailableBytes,
+                                   job);
+}
+
 loomora_path_progress progress_of(const loomora_path_job *job) {
     loomora_path_progress p;
     std::memset(&p, 0, sizeof p);
@@ -231,7 +242,7 @@ TEST_CASE("advance runs at most max_lines lines, then the line limit finishes th
     loomora_project *project = nullptr;
     REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    REQUIRE(create_cpu_job(project, ids, 10, &job) == 0);
 
     CallLog log;
     REQUIRE(loomora_path_job_advance(job, 3, record_progress, &log) == 0);
@@ -272,7 +283,7 @@ TEST_CASE("a cancelled advance returns LOOMORA_ERR_CANCELLED and keeps the lines
     loomora_project *project = nullptr;
     REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    REQUIRE(create_cpu_job(project, ids, 10, &job) == 0);
 
     CallLog log;
     log.cancel_at = 3; // the callback returns non-zero after the third line

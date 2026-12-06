@@ -62,11 +62,11 @@ loomora_project *open_reference(fx::Ids *ids) {
     return project;
 }
 
-// The request of data-model.md (members of the table), with the given number of lines.
+// The request of data-model.md (members of the table), on the CPU engine, with the given number of lines.
 std::string request_json(const fx::Ids &ids, std::uint32_t lines) {
     return "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +
            ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(ids.spool) + "]," +
-           "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"auto\"," +
+           "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"cpu\"," +
            "\"line_count\":" + fx::uint_text(lines) + ",\"max_length_m\":300,\"error_threshold_pct\":0," +
            "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\"," +
            "\"start_nail\":null}";

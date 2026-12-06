@@ -46,10 +46,12 @@ loomora_project *open_project(const std::string &path, fx::Ids *ids) {
     return project;
 }
 
+// The request of data-model.md on the reference project, on the CPU engine (Auto takes the GPU when it is usable,
+// spec 009).
 std::string request_json(const fx::Ids &ids, uint32_t lines) {
     return "{\"frame\":" + fx::uint_text(ids.frame) + ",\"layout\":" + fx::uint_text(ids.layout) +
            ",\"image\":" + fx::uint_text(ids.image) + ",\"spools\":[" + fx::uint_text(ids.spool) + "]," +
-           "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"auto\"," +
+           "\"mode\":\"photo\",\"algorithm\":\"greedy\",\"strategy\":\"sequential\",\"engine\":\"cpu\"," +
            "\"line_count\":" + fx::uint_text(lines) + ",\"max_length_m\":300,\"error_threshold_pct\":0," +
            "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\"," +
            "\"start_nail\":null}";
