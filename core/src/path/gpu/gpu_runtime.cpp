@@ -16,7 +16,6 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
-#include <mutex>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,6 +25,9 @@
 #include "path/gpu/gpu_capability.hpp"
 
 #if LOOMORA_HAS_GPU_ENGINE
+// Used by the engine only: without the engine, <mutex> does not compile on the MinGW-w64 win32 model below Vista.
+#include <mutex>
+
 // The Windows headers belong to the system section. The two macros keep windows.h small and free of min and max.
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
