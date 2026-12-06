@@ -260,7 +260,9 @@ bool GpuRuntime::Impl::open_adapter(AdapterKind kind, AdapterInfo *info, Unusabl
 
 bool GpuRuntime::Impl::probe_device(std::uint32_t *level, UnusableCause *cause) {
     void *created = nullptr;
+    // The device builds its root signature with the serializer, so a missing serializer fails this step too.
     if (loader.d3d12_create_device == nullptr || loader.max_feature_level == nullptr ||
+        loader.d3d12_serialize_root_signature == nullptr ||
         loader.d3d12_create_device(loader.context, adapter.get(), kMinimumFeatureLevel, &created) < 0 ||
         created == nullptr) {
         *cause = UnusableCause::kNoDirect3d12;
@@ -400,8 +402,13 @@ std::unique_ptr<D3D12Device> GpuRuntime::create_device(AdapterKind kind) {
     if (hr < 0 || device == nullptr) {
         throw GpuError(device_failure_text(hr));
     }
-    // The device takes ownership of the object, and it counts itself in the live objects.
-    return std::unique_ptr<D3D12Device>(new D3D12Device(device, impl_->live));
+    // open takes ownership of the device object in every case. On failure it releases the object and counts nothing.
+    std::unique_ptr<D3D12Device> opened;
+    const DeviceStatus status = D3D12Device::open(device, impl_->live, &opened);
+    if (!status.ok) {
+        throw GpuError(status.message);
+    }
+    return opened;
 }
 
 std::vector<KernelCode> GpuRuntime::kernels() const {
@@ -434,10 +441,15 @@ typedef HRESULT(WINAPI *D3DCompileEntry)(LPCVOID source, SIZE_T source_size, LPC
                                          LPCSTR target, UINT flags1, UINT flags2, ID3DBlob **code,
                                          ID3DBlob **errors);
 
+typedef HRESULT(WINAPI *D3D12SerializeRootSignatureEntry)(const D3D12_ROOT_SIGNATURE_DESC *description,
+                                                          D3D_ROOT_SIGNATURE_VERSION version, ID3DBlob **blob,
+                                                          ID3DBlob **errors);
+
 // Entry points resolved from the system libraries. A null pointer means the library or the symbol is missing.
 struct SystemEntries {
     CreateDXGIFactory1Entry create_dxgi_factory1;
     D3D12CreateDeviceEntry d3d12_create_device;
+    D3D12SerializeRootSignatureEntry serialize_root_signature;
     D3DCompileEntry d3d_compile;
 };
 
@@ -455,6 +467,8 @@ SystemEntries resolve_system_entries() {
     entries.create_dxgi_factory1 =
         reinterpret_cast<CreateDXGIFactory1Entry>(entry_of(dxgi, "CreateDXGIFactory1"));
     entries.d3d12_create_device = reinterpret_cast<D3D12CreateDeviceEntry>(entry_of(d3d12, "D3D12CreateDevice"));
+    entries.serialize_root_signature =
+        reinterpret_cast<D3D12SerializeRootSignatureEntry>(entry_of(d3d12, "D3D12SerializeRootSignature"));
     entries.d3d_compile = reinterpret_cast<D3DCompileEntry>(entry_of(compiler, "D3DCompile"));
     return entries;
 }
@@ -638,6 +652,38 @@ bool system_d3d_compile(void *context, const ShaderSource &source, std::vector<u
     return true;
 }
 
+// Serializes a version 1.0 root signature description (the pointer of a D3D12_ROOT_SIGNATURE_DESC).
+std::int32_t system_serialize_root_signature(void *context, const void *description,
+                                             std::vector<unsigned char> *serialized, std::string *messages) {
+    const SystemEntries &entries = *static_cast<const SystemEntries *>(context);
+    if (entries.serialize_root_signature == nullptr) {
+        *messages = "d3d12.dll has no D3D12SerializeRootSignature entry point";
+        return E_FAIL;
+    }
+    ID3DBlob *blob = nullptr;
+    ID3DBlob *errors = nullptr;
+    const HRESULT hr = entries.serialize_root_signature(static_cast<const D3D12_ROOT_SIGNATURE_DESC *>(description),
+                                                        D3D_ROOT_SIGNATURE_VERSION_1, &blob, &errors);
+    messages->clear();
+    if (errors != nullptr) {
+        messages->assign(static_cast<const char *>(errors->GetBufferPointer()), errors->GetBufferSize());
+        errors->Release();
+    }
+    if (FAILED(hr)) {
+        if (blob != nullptr) {
+            blob->Release();
+        }
+        return hr;
+    }
+    if (blob == nullptr) {
+        return E_FAIL;
+    }
+    const unsigned char *begin = static_cast<const unsigned char *>(blob->GetBufferPointer());
+    serialized->assign(begin, begin + blob->GetBufferSize());
+    blob->Release();
+    return hr;
+}
+
 void system_release(void *, void *object) {
     static_cast<IUnknown *>(object)->Release();
 }
@@ -652,6 +698,7 @@ GpuLoaderTable system_loader_table() {
     table.create_dxgi_factory = &system_create_dxgi_factory;
     table.enumerate_adapter = &system_enumerate_adapter;
     table.d3d12_create_device = &system_d3d12_create_device;
+    table.d3d12_serialize_root_signature = &system_serialize_root_signature;
     table.max_feature_level = &system_max_feature_level;
     table.query_video_memory_budget = &system_query_budget;
     table.d3d_compile = &system_d3d_compile;

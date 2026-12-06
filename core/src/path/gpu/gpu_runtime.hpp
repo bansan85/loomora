@@ -61,6 +61,13 @@ typedef bool (*EnumerateAdapterFn)(void *context, void *factory, std::uint32_t i
 typedef std::int32_t (*D3D12CreateDeviceFn)(void *context, void *adapter, std::uint32_t minimum_feature_level,
                                             void **device);
 
+// D3D12SerializeRootSignature of a root signature description (research D6). description is a D3D12_ROOT_SIGNATURE_DESC
+// of version 1.0, opaque to this header. On success serialized receives the bytes of the serialized description, and the
+// function returns zero or positive. On failure it returns a negative HRESULT and writes the compiler messages (possibly
+// empty) to messages.
+typedef std::int32_t (*D3D12SerializeRootSignatureFn)(void *context, const void *description,
+                                                      std::vector<unsigned char> *serialized, std::string *messages);
+
 // Highest feature level that the device supports, as a feature level value (0xb100 for 11_1). Returns 0 when the query
 // fails.
 typedef std::uint32_t (*MaxFeatureLevelFn)(void *context, void *device);
@@ -103,6 +110,7 @@ struct GpuLoaderTable {
     CreateDXGIFactoryFn create_dxgi_factory;
     EnumerateAdapterFn enumerate_adapter;
     D3D12CreateDeviceFn d3d12_create_device;
+    D3D12SerializeRootSignatureFn d3d12_serialize_root_signature;
     MaxFeatureLevelFn max_feature_level;
     QueryVideoMemoryBudgetFn query_video_memory_budget;
     D3DCompileFn d3d_compile;
