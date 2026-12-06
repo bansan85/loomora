@@ -34,7 +34,7 @@ The "GPU" choice of the Compute path page works end to end. A second engine, `Gp
 
 | Principle | Check | Result |
 |---|---|---|
-| I. Single backend in C++11 | The engine is C++11 code. The kernels are HLSL, a shader language mandated by requirements 2.4 ("compute shaders"), not a second backend implementation: the CPU code stays the reference and the oracle of the tests. | Pass, noted in Complexity Tracking. |
+| I. Single backend in C++11 | The engine is C++11 code. The kernels are HLSL, a shader language mandated by requirements 2.4 ("compute shaders"), and they implement the greedy algorithm a second time. The CPU code stays the reference and the oracle of the tests. | **Exception, documented** (owner decision, 2026-12-06): principle I applies to the backend, and the HLSL kernels are the exception. ADR 0041 (T004) records it, with the simpler alternative rejected (CPU-only speed-up). No amendment of the constitution is needed. |
 | II. One boundary: the C API | Additive functions only, no C++ type or exception in the header, `LOOMORA_ABI_VERSION` unchanged. The UI only asks the backend and shows its answer (contracts/). The batch size is chosen by the backend. | Pass. |
 | III. Fallbacks per case | Run-time check for one binary on all Windows 10 and 11 systems. Compile switch `LOOMORA_HAS_GPU_ENGINE` for the targets that cannot have it. Declared in `fallbacks.json` (research D13). The CPU engine is used only where the GPU is unusable. | Pass. |
 | IV. Tests first | Every milestone starts with its tests (research D12). They are not run until the owner orders it. | Pass. |
@@ -102,7 +102,7 @@ ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml(.cs)   # engine contro
 tools/gen_ui_scenarios.py                  # four engine cases
 ```
 
-**Structure Decision**: the engine lives in a `gpu/` subfolder of `core/src/path/`, next to the code it twins. The existing globs of `core/CMakeLists.txt` pick up `src/path/` at any depth, and the engine files compile to nothing without `LOOMORA_HAS_GPU_ENGINE`. The test list of `core/tests/CMakeLists.txt` is explicit (one line per Catch2 file), so each new test file is added there. Shaders are `.hlsl` files in the tree and are embedded at build time by a CMake script into a generated source in the build directory (nothing generated is committed).
+**Structure Decision**: the engine lives in a `gpu/` subfolder of `core/src/path/`, next to the code it twins. The existing globs of `core/CMakeLists.txt` pick up `src/path/` at any depth, and the files that depend on Direct3D (`gpu_runtime.cpp`, `d3d12_device.cpp`, `gpu_search.cpp`) compile to nothing without `LOOMORA_HAS_GPU_ENGINE`. The pure files (`engine_choice.cpp`, `batch_policy.cpp`, `gpu_state.hpp`) are compiled on every target. The test list of `core/tests/CMakeLists.txt` is explicit (one line per Catch2 file), so each new test file is added there. Shaders are `.hlsl` files in the tree and are embedded at build time by a CMake script into a generated source in the build directory (nothing generated is committed).
 
 ## Order of work
 

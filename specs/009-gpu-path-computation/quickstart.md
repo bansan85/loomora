@@ -53,7 +53,7 @@ Expected: the report is complete. A difference is not a failure. The owner reads
 
 Tag `[gpu-hardware]` runs the reference project (circular frame, 250 nails, standard resolution, up to 3,000 lines) on the CPU and on the hardware adapter.
 
-Expected: both stop for the same reason, the GPU is at least 5 times faster (SC-001, first target), and the exchange counter `batches` is at most one tenth of the lines (SC-007). The run prints one line per engine: time, lines, final error. With no hardware adapter the tag reports "not run: no hardware adapter", never a pass (FR-015).
+Expected: both stop reasons are printed (they are expected to match, a difference is reported), the GPU is at least 5 times faster (SC-001, first target), and the exchange counter `batches` is at most one tenth of the lines (SC-007). The run prints one line per engine: time, lines, final error. The Stop latency is measured with the real clock (about 500 lines, then Stop: under one second). With no hardware adapter the tag reports "not run: no hardware adapter", never a pass (FR-015).
 
 ## 6. Fallbacks
 

@@ -127,7 +127,7 @@ The coverage test uses a float pre-filter (a pixel clearly inside or outside the
 ## D13 - Fallback declaration and compile switch
 
 - **Decision**:
-  - Compile switch `LOOMORA_HAS_GPU_ENGINE` (`core/src/internal/config.hpp`), set by CMake option `LOOMORA_GPU_ENGINE`. Default ON for MSVC on Windows x64 and ARM64 (the `host-msvc` and `host-msvc-arm64` presets), OFF for every other toolchain. Without it the engine files compile to nothing, `gpu_info` reports "usable": false with the reason "This build has no GPU engine.", and the request `engine: gpu` is refused.
+  - Compile switch `LOOMORA_HAS_GPU_ENGINE` (`core/src/internal/config.hpp`), set by CMake option `LOOMORA_GPU_ENGINE`. Default ON for MSVC on Windows x64 and ARM64 (the `host-msvc` and `host-msvc-arm64` presets), OFF for every other toolchain. Without it the files that depend on Direct3D compile to nothing, the pure files (engine choice, batch policy, state layout) stay in every build, `gpu_info` reports "usable": false with the reason "This build has no GPU engine.", and the request `engine: gpu` is refused.
   - One entry in `docs/implementation/validation/fallbacks.json`, id `gpu-engine`: the CPU engine, compile-time on every platform except `windows-11-x64` and `windows-arm64`, run-time on those two when the report says unusable (conditions of D8).
 
 ## D14 - Result settings and API additions
