@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "path/gpu/d3d12_device.hpp"
 #include "path/gpu/gpu_capability.hpp"
 #include "path/gpu/gpu_runtime.hpp"
 
@@ -344,7 +345,8 @@ TEST_CASE("a device that fails at feature level 11_0 gives the Direct3D 12 reaso
     REQUIRE_FALSE(report.usable);
     REQUIRE(report.reason == kNoDirect3d12Reason);
     REQUIRE(fake.device_min_levels == std::vector<std::uint32_t>{kFeatureLevel11_0});
-    REQUIRE(fake.compiles.empty());
+    // The kernels do not depend on an adapter, so they compile before the adapter steps.
+    REQUIRE(fake.compiles.size() == 5);
 }
 
 TEST_CASE("a device at feature level 10 gives the Direct3D 12 reason", "[path][gpu]") {
@@ -512,4 +514,28 @@ TEST_CASE("the runtime reads time through the injected clock", "[path][gpu]") {
     REQUIRE(clock.now_ms(clock.context) == 1234);
     fake.now_ms = 1500;
     REQUIRE(clock.now_ms(clock.context) == 1500);
+}
+
+TEST_CASE("the kernels compile without a hardware adapter, for the software engine", "[path][gpu]") {
+    FakeSystem fake = healthy_system();
+    fake.adapters.clear();
+    fake.adapters.push_back(FakeAdapter{"Microsoft Basic Render Driver", true, 0});
+    gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
+    REQUIRE(runtime.capability().reason == kNoDriverReason);
+    REQUIRE(runtime.kernels().size() == 5);
+    REQUIRE(runtime.compile_error().empty());
+}
+
+TEST_CASE("a software device is refused when the kernels did not compile", "[path][gpu]") {
+    FakeSystem fake = healthy_system();
+    fake.failing_kernel = "select";
+    gpu::GpuRuntime runtime(fake_loader(fake), fake_clock(fake));
+    REQUIRE_FALSE(runtime.capability().usable);
+    try {
+        runtime.create_device(gpu::AdapterKind::kSoftware);
+        FAIL("create_device returned a device although no kernel compiled");
+    } catch (const gpu::GpuError &error) {
+        REQUIRE(std::string(error.what()) == kKernelsReason);
+    }
+    REQUIRE(fake.device_min_levels.empty());
 }
