@@ -271,3 +271,36 @@ TEST_CASE("the reader opens a project saved after a GPU run and ignores the engi
 
     loomora_project_close(project);
 }
+
+TEST_CASE("a light copy of a GPU result keeps its steps and has no settings object", "[gpu-result]") {
+    fstest::ScratchDir dir("gpu-result-light");
+    const SavedGpuResult saved = save_gpu_result(dir);
+    const std::string settings_entry = "results/" + std::to_string(saved.result_id) + "/settings.json";
+    const std::string light_path = dir.file("gpu-result-light.loomora");
+
+    // The light profile drops the settings object, as it does for a CPU result, and keeps the steps (FR-010).
+    loomora_project *full = nullptr;
+    loomora_report *report = nullptr;
+    REQUIRE(loomora_project_open_path(saved.path.c_str(), nullptr, nullptr, &full, &report) == 0);
+    loomora_report_free(report);
+    REQUIRE(loomora_project_export_path(full, light_path.c_str(), LOOMORA_PROFILE_LIGHT, nullptr, 0, kCreated, 0,
+                                        nullptr, nullptr, &report) == 0);
+    loomora_report_free(report);
+    loomora_project_close(full);
+
+    loomora_project *light = nullptr;
+    REQUIRE(loomora_project_open_path(light_path.c_str(), nullptr, nullptr, &light, &report) == 0);
+    loomora_report_free(report);
+    const int64_t count = static_cast<int64_t>(saved.steps.size());
+    REQUIRE(loomora_result_step_count(light, saved.result_id) == count);
+    std::vector<loomora_step> back(saved.steps.size());
+    REQUIRE(loomora_result_read_steps(light, saved.result_id, 0, back.size(), &back[0]) == count);
+    for (std::size_t i = 0; i < saved.steps.size(); ++i) {
+        INFO("step " << i);
+        CHECK(back[i].nail == saved.steps[i].nail);
+        CHECK(back[i].rotation == saved.steps[i].rotation);
+    }
+    CHECK(loomora_project_entry_size(light, settings_entry.c_str()) < 0);
+
+    loomora_project_close(light);
+}

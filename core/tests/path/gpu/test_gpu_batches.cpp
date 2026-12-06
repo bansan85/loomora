@@ -170,6 +170,17 @@ void check_same_steps(const path::LineSearch &a, const path::LineSearch &b) {
     CHECK(a.lines() == b.lines());
 }
 
+// The line count of each callback call, in order.
+struct LineLog {
+    std::vector<std::size_t> lines;
+};
+
+int log_lines(void *user, std::size_t lines, std::size_t max_lines) {
+    (void)max_lines;
+    static_cast<LineLog *>(user)->lines.push_back(lines);
+    return 0;
+}
+
 } // namespace
 
 TEST_CASE("GPU batch: the callback cancel stops after the current batch", "[path][gpu-batch]") {
@@ -216,6 +227,23 @@ TEST_CASE("GPU batch: batches are at most a tenth of the lines on a fast clock",
     REQUIRE(search.run(60, nullptr, nullptr) == path::kStopLineLimit);
     REQUIRE(search.lines() == 60);
     CHECK(search.batches() * 10 <= search.lines());
+}
+
+TEST_CASE("GPU batch: each batch is sized from the time of the batch before", "[path][gpu-batch]") {
+    // At 50 ms per batch the policy gives 16 lines, then 16 * 100 / 50 = 32 lines, then 32 * 100 / 50 = 64
+    // lines cut to the 12 lines left. The progress callback sees the line count after each batch (FR-006).
+    ScriptedClock clock = clock_of(50);
+    std::unique_ptr<gpu::GpuRuntime> runtime = make_runtime(seam_of(clock));
+    const Scene scene = make_scene();
+    const path::GreedyInput input = make_input(scene, kDiscLayers);
+    gpu::GpuSearch search(input, gpu::AdapterKind::kSoftware, *runtime);
+    LineLog log;
+    REQUIRE(search.run(60, log_lines, &log) == path::kStopLineLimit);
+    REQUIRE(log.lines.size() == 3u);
+    CHECK(log.lines[0] == 16u);
+    CHECK(log.lines[1] == 48u);
+    CHECK(log.lines[2] == 60u);
+    CHECK(search.batches() == 3u);
 }
 
 TEST_CASE("GPU batch: a search freed while running leaves no live GPU object", "[path][gpu-batch]") {
