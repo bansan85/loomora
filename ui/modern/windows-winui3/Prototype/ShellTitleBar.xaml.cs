@@ -242,8 +242,8 @@ public sealed partial class ShellTitleBar : UserControl
         return new ImageIcon { Source = PngSource.FromPng(png), Width = 24, Height = 24 };
     }
 
-    // The mark: six nails on a circle, each thread joining a nail to the one two places further on (two triangles, a
-    // six-point star). Geometry from ui/assets/app-icon/mark.svg, scaled from its 256 px design. The thread takes the accent
+    // The mark: six nails on a circle, each thread joining a nail to the next one (a ring of six straight threads).
+    // Geometry from ui/assets/app-icon/mark.svg, scaled from its 256 px design. The thread takes the accent
     // colour and the nails the text colour, both from the theme. The thread is at least 1 px so it stays visible.
     private void DrawLogo()
     {
@@ -268,7 +268,7 @@ public sealed partial class ShellTitleBar : UserControl
         for (int i = 0; i < nailCount; i++)
         {
             Windows.Foundation.Point from = nails[i];
-            Windows.Foundation.Point to = nails[(i + 2) % nailCount];
+            Windows.Foundation.Point to = nails[(i + 1) % nailCount];
             Logo.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
             {
                 X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y,
