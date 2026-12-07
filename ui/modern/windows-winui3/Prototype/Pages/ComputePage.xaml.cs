@@ -54,9 +54,9 @@ public sealed partial class ComputePage : Page
     // The picture type of an image (images.<id>.adjustments.type) that is a solid-shapes picture.
     private const string SolidShapesType = "solid_shapes";
 
-    // The vector mode of spec 006 (FR-018) is planned: no job is in it yet. Set to true when the engine delivers it; until then
-    // a solid-shapes picture is computed as a photograph, as this version has always done, and the job says so.
-    private const bool VectorDelivered = false;
+    // The vector mode (spec 006 FR-018, delivered by spec 010, ADR 0037 point 3): a solid-shapes picture is computed in the
+    // vector mode with its fill pattern. Set to false to compute such a picture as a photograph again.
+    private const bool VectorDelivered = true;
 
     private static ProjectSession Session => ProjectState.Session;
 
@@ -203,7 +203,7 @@ public sealed partial class ComputePage : Page
     private CompositionParams? SelectedComposition => CompositionBox.SelectedItem as CompositionParams;
 
     // The picture type of the job is the type of the composition's picture (images.<id>.adjustments.type, JobsEntry.ImageType).
-    // The page has no control for it. A solid-shapes picture is the vector mode once that mode is delivered (VectorDelivered).
+    // The page has no control for it. A solid-shapes picture is the vector mode (VectorDelivered).
     private bool SolidPicture => SelectedComposition is CompositionParams composition
         && JobsEntry.ImageType(Session, composition.Image) == SolidShapesType;
 
@@ -1249,14 +1249,11 @@ public sealed partial class ComputePage : Page
         return _refusal;
     }
 
-    // The values the page shows that this version does not deliver (FR-018): a vector picture (a solid-shapes composition), a
-    // least squares or metaheuristic algorithm and the comparison. They come from the
-    // composition's picture and the saved project only (the controls for them are disabled).
+    // The values the page shows that this version does not deliver (FR-018): a least squares or metaheuristic algorithm and
+    // the comparison. They come from the saved project only (the controls for them are disabled).
     private List<string> UndeliveredChoices()
     {
         var names = new List<string>();
-        if (VectorMode)
-            names.Add("picture type vector");
         if (AlgorithmBox.SelectedIndex == 1)
             names.Add("algorithm least squares");
         else if (AlgorithmBox.SelectedIndex == 2)
