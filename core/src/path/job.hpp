@@ -12,8 +12,9 @@
 #include <string>
 
 #include "path/gpu/engine_choice.hpp"
-#include "placement/motif.hpp"
 #include "path/request.hpp"
+#include "path/vector_route.hpp"
+#include "placement/motif.hpp"
 
 namespace loomora {
 namespace format {
@@ -32,12 +33,17 @@ enum JobPhase { kJobPrepare = 0, kJobRun = 1, kJobFinished = 2, kJobStopped = 3 
 typedef int32_t (*JobCallback)(void *user, uint64_t done, uint64_t total);
 
 // One record of the sequence (loomora_step): type 0 segment, 1 start; rotation 0 clockwise, 1 counter-clockwise.
+// A vector run (spec 010) records one step per string: `nail` is the nail the string reaches (identifier of the
+// layout nail, or its index for a nail the run added), `rotation` is the winding, `type` is always 0 and `kind` tells
+// the string of the pattern (0), the second draw of a pattern string (1) or a joining string (2). The start nail of
+// the run is the `from` of the first string, which only the result object carries.
 struct JobStep {
     std::uint32_t nail;        // identifier of the nail in its layout
     std::uint32_t spool_index; // always 0 (one spool per computation)
     std::uint8_t rotation;
     std::uint8_t type;
     std::uint8_t level;        // always 0 (research D10)
+    std::uint8_t kind;         // 0 pattern, 1 duplicated, 2 joining (a vector run), always 0 for a photographic run
 };
 
 // The progress of a job (loomora_path_progress). The stop reason uses the numbers of loomora_path.h: 0 none,
@@ -62,17 +68,14 @@ struct JobSource {
     double string_diameter_mm;   // the diameter used by the computation
 };
 
-// Pairing of the doubled strings of a vector run (spec 010, FR-021, research R-09): the closed list of the tokens of
-// compute_path.pairing. Only triangulation and polygonal_patterns read it. The numbers are fixed, never renumbered.
-enum Pairing {
-    kPairingGreedyLocal = 0, // token "greedy_local" (default): greedy pairing by shortest pair, then local exchanges
-    kPairingExact = 1        // token "exact": minimum-weight perfect matching by LEMON (O-7)
-};
+// The pairing of the doubled strings of a vector run (spec 010, FR-021, research R-09) is `Pairing` of
+// path/vector_route.hpp: kGreedyLocal (token "greedy_local", the default) and kExact (token "exact", O-7). Only
+// triangulation and polygonal_patterns read it.
 
 // The vector-mode inputs a job carries from its request and its layout (spec 010, T020). They are set at creation and
 // read by the vector run. They do not change the photographic run.
 struct JobVector {
-    JobVector() : has_motif(false), pairing(kPairingGreedyLocal) {}
+    JobVector() : has_motif(false), pairing(Pairing::kGreedyLocal) {}
     bool has_motif;          // true when the layout of the job holds a motif (contracts/motif-layout.md)
     placement::Motif motif;  // the motif of the layout, meaningful only when has_motif
     Pairing pairing;         // the pairing of the request, greedy_local when the request has no pairing member
@@ -127,13 +130,16 @@ public:
     // elapsed_ms and batches change, and only through advance.
     JobEngine engine() const;
 
-    // Number of step records: 0 with no line, else lines + 1.
+    // Number of step records: 0 with no line, else lines + 1 for a photographic run (the start record comes first), and
+    // lines for a vector run (one record per string).
     std::uint64_t step_count() const;
     // Copies the steps [first, first + count) into out and returns how many were copied.
     std::size_t read_steps(std::uint64_t first, std::size_t count, JobStep *out) const;
 
     // The result object (data-model "Result object") as JSON text. name: 1 to 256 bytes; the job must be finished or
-    // stopped with at least one line. Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM with msg.
+    // stopped with at least one line. Returns 0 and fills *out, or LOOMORA_ERR_INVALID_ITEM with msg. A vector run
+    // adds the members of contracts/vector-run.md section 3 (mode, line_count, string_length_m, residual_error_pct,
+    // stop_reason, duplicated_strings, added_strings, left_out_strings, added_nails and steps).
     std::int32_t result_json(const std::string &name, const std::string &created_at, std::string *out, char *msg,
                              std::size_t cap) const;
 
@@ -154,6 +160,13 @@ private:
     // Creates the line search of the engine used (research D4) from the run input, once the admissibility table is
     // complete. Throws gpu::GpuError when the GPU search cannot create its device or buffers.
     void start_search();
+    // The vector run (spec 010, T040), used by advance once the admissibility table is complete. The first call plans
+    // the route of the fill pattern (plan_vector), then each call draws at most max_lines strings, one step per string,
+    // and checks after each string, in this order: user stop (5), pattern complete (6), error threshold (3), line
+    // limit (1), length limit (2) (research R-12). Returns what advance returns.
+    std::int32_t run_vector(std::uint32_t max_lines, JobCallback cb, void *user);
+    // Computes the strings and the route of the fill pattern on the nails of the layout (research R-05, R-09, R-10).
+    void plan_vector();
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

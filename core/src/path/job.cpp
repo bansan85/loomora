@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <ctime>
 #include <new>
@@ -35,8 +37,12 @@
 #include "path/gpu/gpu_runtime.hpp"
 #include "path/gpu/gpu_search.hpp"
 #include "path/greedy.hpp"
+#include "path/greedy_internal.hpp"
 #include "path/line_search.hpp"
 #include "path/request.hpp"
+#include "path/vector_pattern.hpp"
+#include "path/vector_route.hpp"
+#include "placement/motif.hpp"
 
 namespace loomora {
 namespace path {
@@ -68,7 +74,7 @@ std::int32_t refuse(char *msg, std::size_t cap, const char *field, const char *t
 // The text has already been parsed by parse_request, so it is a JSON object. A value that is not "greedy_local" or
 // "exact" is refused with the field "pairing". Returns 0 and *out, or LOOMORA_ERR_INVALID_ITEM with msg.
 std::int32_t pairing_of_request(const char *text, std::size_t len, Pairing *out, char *msg, std::size_t cap) {
-    *out = kPairingGreedyLocal;
+    *out = Pairing::kGreedyLocal;
     json::Document doc;
     json::parse_document(text, len, doc, "request");
     if (!doc.IsObject())
@@ -81,7 +87,7 @@ std::int32_t pairing_of_request(const char *text, std::size_t len, Pairing *out,
         if (std::strcmp(token, "greedy_local") == 0)
             return 0;
         if (std::strcmp(token, "exact") == 0) {
-            *out = kPairingExact;
+            *out = Pairing::kExact;
             return 0;
         }
     }
@@ -195,12 +201,10 @@ Polygon polygon_um(const format::model::Shape &shape) {
 }
 
 // The target after the adjustments of compute.json (image_ops, research D2), cut to the window of the frame's
-// proportions (frame_window, so that the picture is not stretched), as luma with the rows turned upside down,
-// box-resampled to nx by ny pixels, then converted to the Q8 number of string layers each pixel needs at the
-// transparency of one layer (canvas.hpp: luma_layers_q8). The page contrast is not part of it.
-std::vector<std::int64_t> layers_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
-                                           const PictureWindow &win, const Adjustments &adj, std::uint32_t nx,
-                                           std::uint32_t ny, double transparency) {
+// proportions (frame_window, so that the picture is not stretched), as luma with the rows turned upside down:
+// row 0 is the bottom of the frame. The result has win.w by win.h entries.
+std::vector<std::uint8_t> luma_of_target(const std::uint8_t *rgba, std::uint32_t tw, std::uint32_t th,
+                                         const PictureWindow &win, const Adjustments &adj) {
     const std::size_t bytes = static_cast<std::size_t>(tw) * th * 4;
     std::vector<std::uint8_t> adjusted(bytes);
     std::vector<std::uint8_t> scratch(adj.blur >= kMinBlur ? bytes : 0);
@@ -219,9 +223,16 @@ std::vector<std::int64_t> layers_of_target(const std::uint8_t *rgba, std::uint32
             luma[row + x] = luma_of(p[0], p[1], p[2]);
         }
     }
+    return luma;
+}
+
+// The luma of luma_of_target, box-resampled to nx by ny pixels, then converted to the Q8 number of string layers each
+// pixel needs at the transparency of one layer (canvas.hpp: luma_layers_q8). The page contrast is not part of it.
+std::vector<std::int64_t> layers_of_luma(const std::vector<std::uint8_t> &luma, const PictureWindow &win, bool solid,
+                                         std::uint32_t nx, std::uint32_t ny, double transparency) {
     const std::vector<std::uint8_t> small = box_resample(luma, win.w, win.h, nx, ny);
     // One count per adjusted luma (256 integer logarithms), then a lookup for each pixel.
-    const std::vector<std::int64_t> table = luma_layers_q8(transparency, adj.solid);
+    const std::vector<std::int64_t> table = luma_layers_q8(transparency, solid);
     std::vector<std::int64_t> layers(small.size());
     for (std::size_t i = 0; i < small.size(); ++i)
         layers[i] = table[small[i]];
@@ -309,6 +320,648 @@ class ElapsedTimer {
     std::uint64_t start_ms_;
 };
 
+// ---- the vector mode (spec 010) ----
+
+const std::int64_t kLayerUnits = 256; // one string layer, in the Q8 units of the canvas (greedy.hpp)
+const std::uint8_t kShapeLuma = 128;  // an adjusted luma below this is a pixel of a solid shape
+const double kNearUm = 1.0;           // a point within this distance of a ring is on it (research R-13, K-2)
+const double kPi = 3.14159265358979323846;
+const double kLatticeToleranceUm = 3.0; // the rounding of two lattice nodes to micrometres moves their distance by less
+
+// The fill patterns a vector run draws (ADR 0025). kVectorNone is the pattern of a photographic request.
+enum VectorPattern { kVectorNone, kVectorHatching, kVectorTriangulation, kVectorPolygonal, kVectorEulerian };
+
+// One solid component of the picture: an outer ring, counter-clockwise, and its holes, clockwise. Every point is in
+// integer micrometres in the frame (origin at the centre, X right, Y up).
+struct VectorShape {
+    Polygon outer;
+    std::vector<Polygon> holes;
+};
+
+// One step of a vector run: the string from nail `from` to nail `to` (indices in the nail list of the run), its kind
+// (0 pattern, 1 duplicated, 2 joining, as the result object writes it) and its winding (0 clockwise,
+// 1 counter-clockwise).
+struct VectorStep {
+    std::size_t from;
+    std::size_t to;
+    std::uint8_t kind;
+    std::uint8_t winding;
+};
+
+// True when the request names "mode":"vector". Then *pattern is its fill_pattern and *motif is the motif its pattern
+// object holds, read by the one parser of the motif (placement::parse_motif), as defaults when the object is absent.
+// request.cpp has already refused a wrong object, so a parse failure here leaves the defaults.
+bool vector_request_of(const char *text, std::size_t len, VectorPattern *pattern, placement::Motif *motif) {
+    *pattern = kVectorNone;
+    json::Document doc;
+    json::parse_document(text, len, doc, "request");
+    if (!doc.IsObject())
+        return false;
+    const json::Value *mode = member(doc, "mode");
+    if (mode == nullptr || !mode->IsString() || std::strcmp(mode->GetString(), "vector") != 0)
+        return false;
+    const json::Value *fill = member(doc, "fill_pattern");
+    if (fill == nullptr || !fill->IsString())
+        return true;
+    const std::string token(fill->GetString(), fill->GetStringLength());
+    if (token == "hatching")
+        *pattern = kVectorHatching;
+    else if (token == "triangulation")
+        *pattern = kVectorTriangulation;
+    else if (token == "polygonal_patterns")
+        *pattern = kVectorPolygonal;
+    else if (token == "eulerian_path")
+        *pattern = kVectorEulerian;
+    if (*pattern == kVectorNone || *pattern == kVectorEulerian)
+        return true;
+    const json::Value *object = member(doc, token.c_str());
+    rapidjson::StringBuffer buffer;
+    rapidjson::Writer<rapidjson::StringBuffer> w(buffer);
+    w.StartObject();
+    w.Key("pattern");
+    w.String(token.c_str(), static_cast<rapidjson::SizeType>(token.size()));
+    if (object != nullptr) {
+        w.Key(token.c_str(), static_cast<rapidjson::SizeType>(token.size()));
+        object->Accept(w);
+    }
+    w.EndObject();
+    placement::Refusal refusal;
+    placement::parse_motif(std::string(buffer.GetString(), buffer.GetSize()), *motif, refusal);
+    return true;
+}
+
+// The motif pattern a fill pattern is the motif of. The Eulerian path has no motif.
+bool motif_pattern_of(VectorPattern pattern, placement::MotifPattern *out) {
+    switch (pattern) {
+    case kVectorHatching:
+        *out = placement::MotifPattern::kHatching;
+        return true;
+    case kVectorTriangulation:
+        *out = placement::MotifPattern::kTriangulation;
+        return true;
+    case kVectorPolygonal:
+        *out = placement::MotifPattern::kPolygonalPatterns;
+        return true;
+    default:
+        return false;
+    }
+}
+
+// Twice the signed area of a ring, counter-clockwise positive. In double, because only the sign matters.
+double twice_area_of(const Polygon &ring) {
+    double sum = 0.0;
+    for (std::size_t k = 0; k < ring.size(); ++k) {
+        const Point &a = ring[k];
+        const Point &b = ring[(k + 1) % ring.size()];
+        sum += static_cast<double>(a.x) * static_cast<double>(b.y) -
+               static_cast<double>(b.x) * static_cast<double>(a.y);
+    }
+    return sum;
+}
+
+// Crossing test of the point (x, y) against a closed ring.
+bool inside_ring(const Polygon &ring, double x, double y) {
+    const std::size_t n = ring.size();
+    if (n < 3)
+        return false;
+    bool inside = false;
+    for (std::size_t i = 0, j = n - 1; i < n; j = i, ++i) {
+        const double ax = static_cast<double>(ring[j].x), ay = static_cast<double>(ring[j].y);
+        const double bx = static_cast<double>(ring[i].x), by = static_cast<double>(ring[i].y);
+        if ((by > y) != (ay > y) && x < (ax - bx) * (y - by) / (ay - by) + bx)
+            inside = !inside;
+    }
+    return inside;
+}
+
+// Distance from the point (x, y) to the nearest side of a closed ring.
+double ring_distance(const Polygon &ring, double x, double y) {
+    double best = 1e300;
+    const std::size_t n = ring.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        const Point &a = ring[i];
+        const Point &b = ring[(i + 1) % n];
+        const double ax = static_cast<double>(a.x), ay = static_cast<double>(a.y);
+        const double dx = static_cast<double>(b.x) - ax, dy = static_cast<double>(b.y) - ay;
+        const double len2 = dx * dx + dy * dy;
+        double t = len2 > 0.0 ? ((x - ax) * dx + (y - ay) * dy) / len2 : 0.0;
+        t = std::max(0.0, std::min(1.0, t));
+        best = std::min(best, std::hypot(x - (ax + t * dx), y - (ay + t * dy)));
+    }
+    return best;
+}
+
+// Rounds num / den to the nearest integer, half up, for num >= 0 and den > 0.
+std::int64_t round_div(std::int64_t num, std::int64_t den) { return (2 * num + den) / (2 * den); }
+
+// The vertex that the edge from vertex v in direction dir (0 east, 1 north, 2 west, 3 south) ends on.
+std::size_t next_vertex(std::size_t v, std::size_t stride, int dir) {
+    switch (dir) {
+    case 0:
+        return v + 1;
+    case 1:
+        return v + stride;
+    case 2:
+        return v - 1;
+    default:
+        return v - stride;
+    }
+}
+
+// The solid shapes of the picture (research R-04): the dark pixels of the adjusted luma (luma below kShapeLuma,
+// row 0 at the bottom, w by h pixels laid over the frame box), as outer rings and holes. The sides between a dark
+// pixel and a light one are walked with the dark pixel on the left, so an outer ring is counter-clockwise and a hole
+// is clockwise. At a vertex where two dark pixels touch by a corner, the walk turns left first, so such pixels are
+// two shapes (4 connectivity). Collinear points are dropped. A hole belongs to the smallest outer ring that holds
+// it. The order of the shapes is the order of the lowest, then leftmost, vertex of their rings, so the result is
+// deterministic.
+std::vector<VectorShape> trace_shapes(const std::vector<std::uint8_t> &luma, std::uint32_t w, std::uint32_t h,
+                                      std::int64_t width_um, std::int64_t height_um, std::int64_t origin_x,
+                                      std::int64_t origin_y) {
+    std::vector<VectorShape> shapes;
+    if (w == 0 || h == 0 || luma.size() != static_cast<std::size_t>(w) * h)
+        return shapes;
+    const std::size_t stride = static_cast<std::size_t>(w) + 1;
+    // Bit d of a vertex: an edge leaves it in direction d.
+    std::vector<std::uint8_t> sides(stride * (static_cast<std::size_t>(h) + 1), 0);
+    for (std::size_t y = 0; y < h; ++y) {
+        for (std::size_t x = 0; x < w; ++x) {
+            if (luma[y * w + x] >= kShapeLuma)
+                continue;
+            const bool below = y > 0 && luma[(y - 1) * w + x] < kShapeLuma;
+            const bool right = x + 1 < w && luma[y * w + x + 1] < kShapeLuma;
+            const bool above = y + 1 < h && luma[(y + 1) * w + x] < kShapeLuma;
+            const bool left = x > 0 && luma[y * w + x - 1] < kShapeLuma;
+            if (!below)
+                sides[y * stride + x] |= 1u << 0;
+            if (!right)
+                sides[y * stride + x + 1] |= 1u << 1;
+            if (!above)
+                sides[(y + 1) * stride + x + 1] |= 1u << 2;
+            if (!left)
+                sides[(y + 1) * stride + x] |= 1u << 3;
+        }
+    }
+
+    std::vector<std::uint8_t> used(sides.size(), 0);
+    std::vector<Polygon> outers, holes;
+    std::vector<double> outer_area;
+    for (std::size_t v = 0; v < sides.size(); ++v) {
+        for (int d = 0; d < 4; ++d) {
+            if (((sides[v] >> d) & 1u) == 0 || ((used[v] >> d) & 1u) != 0)
+                continue;
+            std::vector<std::size_t> vertices;
+            std::vector<int> dirs;
+            std::size_t cur = v;
+            int dir = d;
+            for (;;) {
+                used[cur] |= static_cast<std::uint8_t>(1u << dir);
+                vertices.push_back(cur);
+                dirs.push_back(dir);
+                const std::size_t nxt = next_vertex(cur, stride, dir);
+                const int order[3] = {(dir + 1) % 4, dir, (dir + 3) % 4}; // turn left, go straight, turn right
+                int nd = -1;
+                for (int k = 0; k < 3; ++k) {
+                    if (((sides[nxt] >> order[k]) & 1u) != 0) {
+                        nd = order[k];
+                        break;
+                    }
+                }
+                if (nd < 0)
+                    break;
+                cur = nxt;
+                dir = nd;
+                if ((cur == v && dir == d) || ((used[cur] >> dir) & 1u) != 0)
+                    break;
+            }
+            Polygon ring;
+            const std::size_t n = vertices.size();
+            for (std::size_t k = 0; k < n; ++k) {
+                if (dirs[k] == dirs[(k + n - 1) % n])
+                    continue;
+                const std::int64_t i = static_cast<std::int64_t>(vertices[k] % stride);
+                const std::int64_t j = static_cast<std::int64_t>(vertices[k] / stride);
+                Point p;
+                p.x = origin_x + round_div(i * width_um, static_cast<std::int64_t>(w));
+                p.y = origin_y + round_div(j * height_um, static_cast<std::int64_t>(h));
+                ring.push_back(p);
+            }
+            if (ring.size() < 3)
+                continue;
+            const double area = twice_area_of(ring);
+            if (area > 0.0) {
+                outers.push_back(ring);
+                outer_area.push_back(area);
+            } else if (area < 0.0) {
+                holes.push_back(ring);
+            }
+        }
+    }
+
+    shapes.resize(outers.size());
+    for (std::size_t k = 0; k < outers.size(); ++k)
+        shapes[k].outer = outers[k];
+    for (std::size_t k = 0; k < holes.size(); ++k) {
+        const Polygon &hole = holes[k];
+        // A point of a side of the hole is on no other ring, so the test of the containing outer ring is exact.
+        const double px = (static_cast<double>(hole[0].x) + static_cast<double>(hole[1].x)) / 2.0;
+        const double py = (static_cast<double>(hole[0].y) + static_cast<double>(hole[1].y)) / 2.0;
+        std::size_t best = outers.size();
+        for (std::size_t o = 0; o < outers.size(); ++o) {
+            if (inside_ring(outers[o], px, py) && (best == outers.size() || outer_area[o] < outer_area[best]))
+                best = o;
+        }
+        if (best < outers.size())
+            shapes[best].holes.push_back(hole);
+    }
+    return shapes;
+}
+
+// The shape that holds the point (x, y): inside its outer ring or on it (within kNearUm), and not inside one of its
+// holes beyond kNearUm of the hole's ring. Returns shapes.size() when no shape holds it.
+std::size_t shape_holding(const std::vector<VectorShape> &shapes, double x, double y) {
+    for (std::size_t k = 0; k < shapes.size(); ++k) {
+        const VectorShape &shape = shapes[k];
+        if (!inside_ring(shape.outer, x, y) && ring_distance(shape.outer, x, y) > kNearUm)
+            continue;
+        bool in_hole = false;
+        for (std::size_t h = 0; h < shape.holes.size() && !in_hole; ++h)
+            in_hole = inside_ring(shape.holes[h], x, y) && ring_distance(shape.holes[h], x, y) > kNearUm;
+        if (!in_hole)
+            return k;
+    }
+    return shapes.size();
+}
+
+// What plan_vector_route reads (spec 010, research R-05, R-09, R-10). `nails` and `table` are the nails of the layout
+// and the admissibility table built on them, and `shapes` the solid shapes of the picture.
+struct PlanInput {
+    VectorPattern pattern;
+    bool use_motif;                   // the layout holds the motif of this pattern, in `motif`
+    placement::Motif motif;
+    Pairing pairing;
+    std::size_t start;                // index of the start nail
+    std::int64_t min_distance_um;     // the layout minimum distance
+    const AdmissibilityTable *table;
+    const std::vector<NailGeometry> *nails;
+    const std::vector<VectorShape> *shapes;
+    PlanInput() : pattern(kVectorNone), use_motif(false), pairing(Pairing::kGreedyLocal), start(0),
+                  min_distance_um(0), table(nullptr), nails(nullptr), shapes(nullptr) {}
+};
+
+// The route of a vector run and the pattern strings left out for a missing end nail (FR-008).
+struct Plan {
+    Plan() : left_out(0) {}
+    Route route;
+    std::uint64_t left_out;
+};
+
+std::vector<placement::Nail> nails_of(const std::vector<NailGeometry> &geometry) {
+    std::vector<placement::Nail> nails;
+    nails.reserve(geometry.size());
+    for (std::size_t k = 0; k < geometry.size(); ++k) {
+        const placement::Nail nail = {k, geometry[k].centre.x, geometry[k].centre.y};
+        nails.push_back(nail);
+    }
+    return nails;
+}
+
+// Distance of two nail centres, rounded half up to whole micrometres (research R-13).
+std::int64_t distance_um(const placement::Nail &a, const placement::Nail &b) {
+    const double dx = static_cast<double>(a.x_um - b.x_um), dy = static_cast<double>(a.y_um - b.y_um);
+    return static_cast<std::int64_t>(std::floor(std::hypot(dx, dy) + 0.5));
+}
+
+StringRules rules_of(const RegionGeometry &region, const PlanInput &in) {
+    const StringRules rules = {region, *in.table, in.min_distance_um};
+    return rules;
+}
+
+RegionGeometry region_of(const VectorShape &shape) {
+    RegionGeometry region;
+    region.outline = shape.outer;
+    region.exclusions = shape.holes;
+    return region;
+}
+
+// The nails of each shape, as indices in ascending order. A nail that no shape holds is in none of the lists.
+std::vector<std::vector<std::size_t> > members_of(const std::vector<placement::Nail> &nails,
+                                                  const std::vector<VectorShape> &shapes) {
+    std::vector<std::vector<std::size_t> > members(shapes.size());
+    for (std::size_t k = 0; k < nails.size(); ++k) {
+        const std::size_t s =
+            shape_holding(shapes, static_cast<double>(nails[k].x_um), static_cast<double>(nails[k].y_um));
+        if (s < shapes.size())
+            members[s].push_back(k);
+    }
+    return members;
+}
+
+// The nails of a list of members, renumbered by position in the list.
+std::vector<placement::Nail> local_nails(const std::vector<placement::Nail> &nails,
+                                         const std::vector<std::size_t> &members) {
+    std::vector<placement::Nail> local;
+    local.reserve(members.size());
+    for (std::size_t k = 0; k < members.size(); ++k) {
+        const placement::Nail nail = {k, nails[members[k]].x_um, nails[members[k]].y_um};
+        local.push_back(nail);
+    }
+    return local;
+}
+
+placement::Graph graph_of(const std::vector<placement::Nail> &nails, const std::vector<PatternString> &strings) {
+    placement::Graph graph;
+    graph.nodes = nails;
+    for (std::size_t k = 0; k < strings.size(); ++k) {
+        const placement::GraphEdge edge = {strings[k].from, strings[k].to, strings[k].length_um};
+        graph.edges.push_back(edge);
+    }
+    return graph;
+}
+
+// A nail with its position across and along a hatching line.
+struct LinePosition {
+    double across;
+    double along;
+    std::size_t index;
+};
+
+bool across_less(const LinePosition &a, const LinePosition &b) {
+    if (a.across != b.across)
+        return a.across < b.across;
+    return a.index < b.index;
+}
+
+bool along_less(const LinePosition &a, const LinePosition &b) {
+    if (a.along != b.along)
+        return a.along < b.along;
+    return a.index < b.index;
+}
+
+// The zigzag route of hatching on the nails of a hatching motif layout (research R-05). The two end nails of a part
+// come as a pair on a line of the motif, so the nails are grouped by their position across the lines (two nails of
+// one line differ by a micrometre or two, two lines by the step), sorted along the line, and taken two by two. Each
+// pair is a part, kept when it passes the check of the strings.
+Plan plan_hatching(const PlanInput &in, const std::vector<placement::Nail> &nails) {
+    Plan plan;
+    if (!in.use_motif || nails.size() < 2)
+        return plan;
+    const double angle = in.motif.hatching.angle_deg * kPi / 180.0;
+    const double along_x = std::cos(angle), along_y = std::sin(angle);
+    std::vector<LinePosition> positions;
+    positions.reserve(nails.size());
+    for (std::size_t k = 0; k < nails.size(); ++k) {
+        const double x = static_cast<double>(nails[k].x_um), y = static_cast<double>(nails[k].y_um);
+        const LinePosition p = {-x * along_y + y * along_x, x * along_x + y * along_y, k};
+        positions.push_back(p);
+    }
+    std::sort(positions.begin(), positions.end(), across_less);
+    const double gap = static_cast<double>(in.motif.hatching.step_um) / 2.0;
+
+    std::vector<std::size_t> line_of(nails.size(), 0);
+    std::vector<std::int64_t> offset_of(nails.size(), 0);
+    placement::Graph parts;
+    parts.nodes = nails;
+    std::size_t line = 0;
+    std::size_t first = 0;
+    while (first < positions.size()) {
+        std::size_t last = first + 1;
+        while (last < positions.size() && positions[last].across - positions[last - 1].across <= gap)
+            ++last;
+        std::vector<LinePosition> group(positions.begin() + static_cast<std::ptrdiff_t>(first),
+                                        positions.begin() + static_cast<std::ptrdiff_t>(last));
+        std::sort(group.begin(), group.end(), along_less);
+        bool used = false;
+        for (std::size_t k = 0; k + 1 < group.size(); k += 2) {
+            const std::size_t a = group[k].index, b = group[k + 1].index;
+            const placement::GraphEdge edge = {a, b, distance_um(nails[a], nails[b])};
+            parts.edges.push_back(edge);
+            line_of[a] = line;
+            line_of[b] = line;
+            offset_of[a] = static_cast<std::int64_t>(std::floor(group[k].along + 0.5));
+            offset_of[b] = offset_of[a];
+            used = true;
+        }
+        if (used)
+            ++line;
+        first = last;
+    }
+
+    const RegionGeometry none = RegionGeometry();
+    const PatternStrings kept = hatching_strings(parts, rules_of(none, in));
+    std::vector<HatchingPart> hatching;
+    for (std::size_t k = 0; k < kept.strings.size(); ++k) {
+        const PatternString &s = kept.strings[k];
+        const HatchingPart part = {line_of[s.from], offset_of[s.from], nails[s.from], nails[s.to], s.length_um};
+        hatching.push_back(part);
+    }
+    plan.left_out = kept.left_out;
+    plan.route = zigzag_route(hatching, nails[in.start]);
+    return plan;
+}
+
+// The route of a triangulation layout (research R-09, R-11): the Delaunay triangulation of the nails of each shape, the
+// strings that pass the check, then the circuit with the pairing of the request. A contour layout, which has no motif,
+// is triangulated on its own nails.
+Plan plan_triangulation(const PlanInput &in, const std::vector<placement::Nail> &nails) {
+    Plan plan;
+    const std::vector<std::vector<std::size_t> > members = members_of(nails, *in.shapes);
+    placement::Graph mesh;
+    mesh.nodes = nails;
+    for (std::size_t s = 0; s < members.size(); ++s) {
+        if (members[s].size() < 2)
+            continue;
+        const placement::Graph local =
+            triangulation_graph(local_nails(nails, members[s]), region_of((*in.shapes)[s]));
+        for (std::size_t e = 0; e < local.edges.size(); ++e) {
+            const placement::GraphEdge edge = {members[s][local.edges[e].from], members[s][local.edges[e].to],
+                                               local.edges[e].length_um};
+            mesh.edges.push_back(edge);
+        }
+    }
+    const RegionGeometry none = RegionGeometry();
+    const PatternStrings kept = triangulation_strings(mesh, rules_of(none, in));
+    plan.left_out = kept.left_out;
+    plan.route = graph_route(graph_of(nails, kept.strings), in.pairing, in.start);
+    return plan;
+}
+
+// The route of a polygonal layout (research R-07, R-09): the lattice edges are the pairs of nails one cell apart (every
+// edge of the squares, the diamonds and the honeycomb is one cell long), and the edges inside the shape that pass the
+// check of the strings are the strings.
+Plan plan_polygonal(const PlanInput &in, const std::vector<placement::Nail> &nails) {
+    Plan plan;
+    if (!in.use_motif || nails.size() < 2)
+        return plan;
+    const std::int64_t cell = in.motif.polygonal.cell_size_um;
+    std::vector<LinePosition> by_x;
+    for (std::size_t k = 0; k < nails.size(); ++k) {
+        const LinePosition p = {static_cast<double>(nails[k].x_um), 0.0, k};
+        by_x.push_back(p);
+    }
+    std::sort(by_x.begin(), by_x.end(), across_less);
+    placement::Graph lattice;
+    lattice.nodes = nails;
+    for (std::size_t a = 0; a < by_x.size(); ++a) {
+        for (std::size_t b = a + 1; b < by_x.size(); ++b) {
+            if (by_x[b].across - by_x[a].across > static_cast<double>(cell) + kLatticeToleranceUm)
+                break;
+            const placement::Nail &na = nails[by_x[a].index];
+            const placement::Nail &nb = nails[by_x[b].index];
+            const double dx = static_cast<double>(na.x_um - nb.x_um), dy = static_cast<double>(na.y_um - nb.y_um);
+            if (std::fabs(std::hypot(dx, dy) - static_cast<double>(cell)) > kLatticeToleranceUm)
+                continue;
+            const std::size_t lo = std::min(na.index, nb.index), hi = std::max(na.index, nb.index);
+            const placement::GraphEdge edge = {lo, hi, distance_um(na, nb)};
+            lattice.edges.push_back(edge);
+        }
+    }
+    std::vector<PatternString> strings;
+    const std::vector<std::vector<std::size_t> > members = members_of(nails, *in.shapes);
+    for (std::size_t s = 0; s < members.size(); ++s) {
+        if (members[s].size() < 2)
+            continue;
+        const PatternStrings kept = lattice_strings(lattice, nails, rules_of(region_of((*in.shapes)[s]), in));
+        strings.insert(strings.end(), kept.strings.begin(), kept.strings.end());
+        plan.left_out += kept.left_out;
+    }
+    plan.route = graph_route(graph_of(nails, strings), in.pairing, in.start);
+    return plan;
+}
+
+// The route of the Eulerian outline (research R-10): the nails on the outer outline and on each hole of each shape are
+// one cycle each, walked once, the cycle of the start nail first and entered at the start nail.
+Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nails) {
+    Plan plan;
+    std::vector<std::vector<placement::Nail> > cycles;
+    const std::vector<std::vector<std::size_t> > members = members_of(nails, *in.shapes);
+    for (std::size_t s = 0; s < members.size(); ++s) {
+        if (members[s].size() < 2)
+            continue;
+        const std::vector<PatternString> strings =
+            outline_strings(local_nails(nails, members[s]), region_of((*in.shapes)[s]));
+        std::vector<placement::Nail> cycle;
+        std::size_t last_to = 0;
+        for (std::size_t k = 0; k < strings.size(); ++k) {
+            if (!cycle.empty() && strings[k].from != last_to) {
+                cycles.push_back(cycle);
+                cycle.clear();
+            }
+            cycle.push_back(nails[members[s][strings[k].from]]);
+            last_to = strings[k].to;
+        }
+        if (!cycle.empty())
+            cycles.push_back(cycle);
+    }
+    // The cycle that holds the start nail goes first and starts at it. The other cycles keep their order.
+    for (std::size_t c = 0; c < cycles.size(); ++c) {
+        std::size_t at = cycles[c].size();
+        for (std::size_t k = 0; k < cycles[c].size(); ++k) {
+            if (cycles[c][k].index == in.start) {
+                at = k;
+                break;
+            }
+        }
+        if (at == cycles[c].size())
+            continue;
+        std::rotate(cycles[c].begin(), cycles[c].begin() + static_cast<std::ptrdiff_t>(at), cycles[c].end());
+        std::swap(cycles[0], cycles[c]);
+        break;
+    }
+    plan.route = outline_route(cycles);
+    return plan;
+}
+
+// The strings and the route of the fill pattern of a vector run (spec 010). A contour layout, which has no motif, is
+// run on its own nails for the triangulation and the Eulerian path. The hatching and the polygonal patterns of a
+// contour layout need the nails that the run adds (T046, placement entry of the motif), which this function does not
+// yet place, so they give an empty route.
+Plan plan_vector_route(const PlanInput &in) {
+    const std::vector<placement::Nail> nails = nails_of(*in.nails);
+    if (nails.empty() || in.start >= nails.size())
+        return Plan();
+    switch (in.pattern) {
+    case kVectorHatching:
+        return plan_hatching(in, nails);
+    case kVectorTriangulation:
+        return plan_triangulation(in, nails);
+    case kVectorPolygonal:
+        return plan_polygonal(in, nails);
+    case kVectorEulerian:
+        return plan_eulerian(in, nails);
+    default:
+        return Plan();
+    }
+}
+
+// The winding of one string: the rotation it leaves its nail with, and the one it reaches the other nail with. The pair
+// continues the rotation of the previous string when the table admits one, as the greedy states do (research D4), then
+// takes the first admitted pair. `admitted` is false when no pair is admitted, which only a joining string may meet.
+struct Winding {
+    Rotation leave;
+    Rotation arrive;
+    bool admitted;
+};
+
+Winding winding_of(const AdmissibilityTable &table, std::size_t i, std::size_t j, Rotation previous) {
+    const Rotation other = previous == kClockwise ? kCounterClockwise : kClockwise;
+    const Rotation pairs[4][2] = {{previous, previous}, {previous, other}, {other, other}, {other, previous}};
+    for (int k = 0; k < 4; ++k) {
+        if (table.admissible(i, pairs[k][0], j, pairs[k][1])) {
+            const Winding w = {pairs[k][0], pairs[k][1], true};
+            return w;
+        }
+    }
+    const Winding none = {previous, previous, false};
+    return none;
+}
+
+std::int64_t floor_div(std::int64_t a, std::int64_t b) {
+    std::int64_t q = a / b;
+    if (a % b != 0 && ((a < 0) != (b < 0)))
+        --q;
+    return q;
+}
+
+// Takes one string layer from each pixel of the shape that the string from a to b crosses (research D4): the pixels
+// whose centre lies within half a string diameter e of the segment. The canvas is the one of the run, row by row.
+void subtract_string(std::vector<std::int64_t> &residual, const std::vector<bool> &mask, const GreedyCanvas &canvas,
+                     std::int64_t e, const Point &a, const Point &b) {
+    const std::int64_t width = canvas.width, height = canvas.height, pixel = canvas.pixel_um;
+    const std::int64_t ox = canvas.origin_x, oy = canvas.origin_y;
+    const std::int64_t x0 = std::max<std::int64_t>(0, floor_div(std::min(a.x, b.x) - e - ox, pixel) - 1);
+    const std::int64_t x1 = std::min<std::int64_t>(width - 1, floor_div(std::max(a.x, b.x) + e - ox, pixel) + 1);
+    const std::int64_t y0 = std::max<std::int64_t>(0, floor_div(std::min(a.y, b.y) - e - oy, pixel) - 1);
+    const std::int64_t y1 = std::min<std::int64_t>(height - 1, floor_div(std::max(a.y, b.y) + e - oy, pixel) + 1);
+    const double dx = static_cast<double>(b.x - a.x), dy = static_cast<double>(b.y - a.y);
+    const double len = std::hypot(dx, dy);
+    for (std::int64_t iy = y0; iy <= y1; ++iy) {
+        const std::int64_t cy = 2 * oy + (2 * iy + 1) * pixel; // doubled micrometres, as covers_pixel reads them
+        const double yc = static_cast<double>(cy) / 2.0;
+        std::int64_t xa = x0, xb = x1;
+        if (dy == 0.0) {
+            if (std::fabs(yc - static_cast<double>(a.y)) > static_cast<double>(e))
+                continue;
+        } else {
+            // The centres within e / 2 of the line of the segment lie in this band of the row, widened by a pixel.
+            const double xl = static_cast<double>(a.x) + (yc - static_cast<double>(a.y)) * dx / dy;
+            const double half = (static_cast<double>(e) / 2.0) * len / std::fabs(dy) + static_cast<double>(pixel);
+            const double lo = std::floor((xl - half - static_cast<double>(ox)) / static_cast<double>(pixel)) - 1.0;
+            const double hi = std::ceil((xl + half - static_cast<double>(ox)) / static_cast<double>(pixel)) + 1.0;
+            xa = static_cast<std::int64_t>(std::max(static_cast<double>(x0), lo));
+            xb = static_cast<std::int64_t>(std::min(static_cast<double>(x1), hi));
+        }
+        for (std::int64_t ix = xa; ix <= xb; ++ix) {
+            const std::size_t idx = static_cast<std::size_t>(iy * width + ix);
+            if (!mask[idx])
+                continue;
+            const std::int64_t cx = 2 * ox + (2 * ix + 1) * pixel;
+            if (detail::covers_pixel(cx, cy, 2 * a.x, 2 * a.y, 2 * b.x, 2 * b.y, e))
+                residual[idx] -= kLayerUnits;
+        }
+    }
+}
+
 } // namespace
 
 struct Job::Impl {
@@ -338,6 +991,25 @@ struct Job::Impl {
     gpu::ClockSeam clock;             // times the advance calls
     JobEngine engine;                 // the engine information. Its elapsed_ms and batches grow through advance
     const gpu::GpuSearch *gpu_search; // the search when the engine used is the GPU (owned by search), else null
+
+    // The vector run (spec 010). vector_mode is true for a request with "mode":"vector". The run keeps the target
+    // layers of each canvas pixel and what is left of them after the strings drawn, the mask of the pixels of the
+    // shape, the route of the pattern and the strings drawn so far.
+    bool vector_mode = false;
+    VectorPattern v_pattern = kVectorNone;
+    placement::Motif v_motif;               // the motif of the request's pattern object
+    std::vector<VectorShape> v_shapes;      // the solid shapes of the picture
+    std::vector<std::int64_t> v_target;     // the target layers of each canvas pixel, Q8
+    std::vector<std::int64_t> v_residual;   // what is left of them after the strings drawn
+    std::vector<bool> v_mask;               // the pixels of the shape
+    std::int64_t v_min_distance_um = 0;     // the layout minimum distance
+    bool v_planned = false;                 // the route is computed
+    std::vector<RouteString> v_route;       // the strings of the pattern in drawing order
+    std::size_t v_next = 0;                 // the next string of the route
+    std::uint64_t v_left_out = 0;           // pattern strings left out for a missing end nail (FR-008)
+    std::vector<VectorStep> v_steps;        // the strings drawn so far
+    Rotation v_rotation = kClockwise;       // the rotation the string reached its last nail with
+    std::int64_t v_length_um = 0;           // the length of the strings drawn, micrometres
 
     Impl()
         : frame_id(0), layout_id(0), image_id(0), spool_id(0), line_count(0), level(0), canvas_w(0), canvas_h(0),
@@ -384,6 +1056,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         const std::int32_t paired = pairing_of_request(json, len, &s.vector_input.pairing, msg, cap);
         if (paired != 0)
             return paired;
+        s.vector_mode = vector_request_of(json, len, &s.v_pattern, &s.v_motif);
 
         // The target raster (research D11), then the rules of the request that need the project (check.hpp), shared
         // with loomora_path_validate.
@@ -399,6 +1072,12 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.image_id = checked.image;
         const format::FrameRecord *frame = project.frame(checked.frame);
         const format::SpoolRecord *spool = project.spool(rq.spool);
+        // The motif of the layout, if it holds one, travels with the job to the run (spec 010, motif-layout.md).
+        const format::LayoutRecord *layout_record = project.layout(checked.layout);
+        if (layout_record != nullptr && layout_record->layout.has_motif) {
+            s.vector_input.has_motif = true;
+            s.vector_input.motif = layout_record->layout.motif;
+        }
         const format::model::NailTable &nails_table = checked.nails;
         const std::size_t start = checked.start;
 
@@ -487,7 +1166,23 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         for (std::size_t p = 0; p < inside.size(); ++p)
             canvas.mask[p] = (inside[p] && outline[p]) ? 1 : 0;
         const PictureWindow window = frame_window(tw, th, width_um, height_um);
-        canvas.residual = layers_of_target(target, tw, th, window, adjustments, size.nx, size.ny, opacity);
+        const std::vector<std::uint8_t> luma = luma_of_target(target, tw, th, window, adjustments);
+        canvas.residual = layers_of_luma(luma, window, adjustments.solid, size.nx, size.ny, opacity);
+        if (s.vector_mode) {
+            // The solid shapes of the picture and their pixels on the canvas. The residual error of the run counts
+            // these pixels only (FR-011), and a string takes its layers from them only.
+            s.v_shapes = trace_shapes(luma, window.w, window.h, width_um, height_um, origin_x, origin_y);
+            Region shape_region;
+            for (std::size_t k = 0; k < s.v_shapes.size(); ++k) {
+                shape_region.push_back(s.v_shapes[k].outer);
+                for (std::size_t h = 0; h < s.v_shapes[k].holes.size(); ++h)
+                    shape_region.push_back(s.v_shapes[k].holes[h]);
+            }
+            s.v_mask = region_mask(shape_region, grid);
+            s.v_target = canvas.residual;
+            s.v_residual = std::move(canvas.residual);
+            std::vector<std::uint8_t>().swap(canvas.mask); // the vector run reads v_mask, not the frame mask
+        }
 
         // The nails in micrometres: the admissibility input (research D6) and the run input (research D7).
         std::vector<NailGeometry> nails;
@@ -516,6 +1211,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.input.max_length = max_length_um;
         s.input.error_threshold_percent = rq.error_threshold_pct;
 
+        s.v_min_distance_um = mm_to_um(min_distance_mm);
         s.level = level;
         s.canvas_w = static_cast<std::uint32_t>(size.nx);
         s.canvas_h = static_cast<std::uint32_t>(size.ny);
@@ -567,6 +1263,8 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
                 return 0;
             }
         }
+        if (s.vector_mode)
+            return run_vector(max_lines, cb, user);
         if (!s.search)
             start_search();
         s.phase = kJobRun;
@@ -599,6 +1297,7 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
                 st.rotation = static_cast<std::uint8_t>(records[i].winding);
                 st.type = records[i].kind == kStepStart ? 1 : 0;
                 st.level = 0;
+                st.kind = 0;
                 s.steps.push_back(st);
             }
         }
@@ -625,6 +1324,122 @@ std::int32_t Job::advance(std::uint32_t max_lines, JobCallback cb, void *user) {
         s.phase = kJobStopped;
         return LOOMORA_ERR_INTERNAL;
     }
+}
+
+void Job::plan_vector() {
+    Impl &s = *impl_;
+    PlanInput in;
+    in.pattern = s.v_pattern;
+    // The layout holds the motif of this pattern: the nails are those of its placement, and the motif has its
+    // parameters.
+    placement::MotifPattern wanted = placement::MotifPattern::kHatching;
+    in.use_motif = s.vector_input.has_motif && motif_pattern_of(s.v_pattern, &wanted) &&
+                   s.vector_input.motif.pattern == wanted;
+    in.motif = in.use_motif ? s.vector_input.motif : s.v_motif;
+    in.pairing = s.vector_input.pairing;
+    in.start = s.input.start_nail;
+    in.min_distance_um = s.v_min_distance_um;
+    in.table = s.table.get();
+    in.nails = &s.input.nails;
+    in.shapes = &s.v_shapes;
+    const Plan plan = plan_vector_route(in);
+    s.v_route = plan.route.strings;
+    s.v_left_out = plan.left_out;
+    s.v_next = 0;
+    s.v_steps.reserve(s.v_route.size());
+    s.steps.reserve(s.v_route.size());
+    s.error_percent = vector_residual_percent(s.v_target, s.v_residual, s.v_mask, s.input.transparency);
+    s.v_planned = true;
+}
+
+std::int32_t Job::run_vector(std::uint32_t max_lines, JobCallback cb, void *user) {
+    Impl &s = *impl_;
+    s.phase = kJobRun;
+    if (!s.v_planned)
+        plan_vector();
+
+    std::uint32_t stop = kStopNone;
+    bool cancelled = false;
+    if (s.v_route.empty())
+        stop = kStopPatternComplete; // no string at all: the pattern is complete before the first one
+    std::uint32_t drawn = 0;
+    while (stop == kStopNone && drawn < max_lines) {
+        // One string: its winding, its layers taken from the canvas, its step (data-model.md E-6).
+        const RouteString &rs = s.v_route[s.v_next++];
+        const Winding w = winding_of(*s.table, rs.from, rs.to, s.v_rotation);
+        Point from = s.input.nails[rs.from].centre;
+        Point to = s.input.nails[rs.to].centre;
+        detail::Candidate geometry;
+        if (w.admitted && detail::candidate_geometry(s.input, rs.from, w.leave, rs.to, w.arrive, geometry)) {
+            from = geometry.leave;
+            to = geometry.arrive;
+        }
+        subtract_string(s.v_residual, s.v_mask, s.input.canvas, s.input.string_diameter, from, to);
+        s.v_rotation = w.arrive;
+
+        VectorStep step;
+        step.from = rs.from;
+        step.to = rs.to;
+        step.kind = rs.kind == StringKind::kPattern ? 0 : (rs.kind == StringKind::kDuplicated ? 1 : 2);
+        step.winding = static_cast<std::uint8_t>(w.arrive);
+        s.v_steps.push_back(step);
+        JobStep record;
+        record.nail = rs.to < s.nail_ids.size() ? s.nail_ids[rs.to] : static_cast<std::uint32_t>(rs.to);
+        record.spool_index = 0;
+        record.rotation = step.winding;
+        record.type = 0;
+        record.level = 0;
+        record.kind = step.kind;
+        s.steps.push_back(record);
+        s.v_length_um += rs.length_um;
+        s.lines = s.v_steps.size();
+        s.length_um = static_cast<double>(s.v_length_um);
+        ++drawn;
+
+        // The checks after each string, in the order of research R-12. 1: user stop (5), the callback that reports the
+        // strings drawn and the line limit, as in the photographic run.
+        if (cb != nullptr && cb(user, s.lines, s.line_count) != 0) {
+            cancelled = true;
+            break;
+        }
+        // 2: pattern complete (6), no pattern string and no joining string is left.
+        if (s.v_next >= s.v_route.size()) {
+            stop = kStopPatternComplete;
+            break;
+        }
+        // 3: error threshold (3). The error is only computed here when the request has a threshold.
+        if (s.input.error_threshold_percent > 0.0) {
+            s.error_percent = vector_residual_percent(s.v_target, s.v_residual, s.v_mask, s.input.transparency);
+            if (s.error_percent < s.input.error_threshold_percent) {
+                stop = kStopErrorThreshold;
+                break;
+            }
+        }
+        // 4: line limit (1). 5: length limit (2), at the first string that reaches it.
+        if (s.lines >= s.line_count) {
+            stop = kStopLineLimit;
+            break;
+        }
+        if (s.v_length_um >= s.input.max_length) {
+            stop = kStopLengthLimit;
+            break;
+        }
+    }
+    s.error_percent = vector_residual_percent(s.v_target, s.v_residual, s.v_mask, s.input.transparency);
+
+    if (cancelled) {
+        s.phase = kJobStopped;
+        s.stop_reason = kStopUser;
+        return LOOMORA_ERR_CANCELLED;
+    }
+    if (stop != kStopNone) {
+        s.phase = kJobFinished;
+        s.stop_reason = stop;
+    } else {
+        s.phase = kJobRun; // the budget of this call is used up, the run goes on
+        s.stop_reason = 0;
+    }
+    return 0;
 }
 
 JobProgress Job::progress() const {
@@ -719,6 +1534,59 @@ std::int32_t Job::result_json(const std::string &name, const std::string &create
         w.Key("composition");
         w.RawValue(s.composition_snapshot.data(), s.composition_snapshot.size(),
                    rapidjson::kObjectType);
+    }
+    if (s.vector_mode) {
+        // The members of a vector result (data-model.md E-9, contracts/vector-run.md section 3). The counts are those
+        // of the strings drawn, so a run that was stopped reports what it drew. The nails the run added belong to
+        // the contour layout run (T046), which adds none yet, so the list is empty.
+        std::uint64_t duplicated = 0;
+        std::uint64_t joining = 0;
+        for (std::size_t i = 0; i < s.v_steps.size(); ++i) {
+            if (s.v_steps[i].kind == 1)
+                ++duplicated;
+            else if (s.v_steps[i].kind == 2)
+                ++joining;
+        }
+        w.Key("mode");
+        w.String("vector");
+        w.Key("line_count");
+        w.Uint64(static_cast<std::uint64_t>(s.v_steps.size()));
+        w.Key("string_length_m");
+        w.Double(static_cast<double>(s.v_length_um) / 1.0e6);
+        w.Key("residual_error_pct");
+        w.Double(s.error_percent);
+        w.Key("stop_reason");
+        w.Uint(s.stop_reason);
+        w.Key("duplicated_strings");
+        w.Uint64(duplicated);
+        w.Key("added_strings");
+        w.Uint64(joining);
+        w.Key("left_out_strings");
+        w.Uint64(s.v_left_out);
+        w.Key("added_nails");
+        w.StartArray();
+        w.EndArray();
+        w.Key("steps");
+        w.StartArray();
+        for (std::size_t i = 0; i < s.v_steps.size(); ++i) {
+            const VectorStep &step = s.v_steps[i];
+            static const char *const kinds[3] = {"pattern", "duplicated", "joining"};
+            w.StartObject();
+            w.Key("index");
+            w.Uint64(static_cast<std::uint64_t>(i));
+            w.Key("from");
+            w.Uint64(static_cast<std::uint64_t>(step.from));
+            w.Key("to");
+            w.Uint64(static_cast<std::uint64_t>(step.to));
+            w.Key("kind");
+            w.String(kinds[step.kind]);
+            w.Key("winding");
+            w.Uint(step.winding);
+            w.Key("spool");
+            w.Uint(s.spool_id);
+            w.EndObject();
+        }
+        w.EndArray();
     }
     w.EndObject();
     out->assign(buffer.GetString(), buffer.GetSize());
