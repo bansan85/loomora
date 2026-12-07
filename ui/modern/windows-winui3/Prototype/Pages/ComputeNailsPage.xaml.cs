@@ -555,7 +555,7 @@ public sealed partial class ComputeNailsPage : Page
 
     // The reason a placement is greyed for a picture of the given type (null: the picture type is not known, that is no
     // picture), or null when the placement applies. The rule is in this one place: outline applies to any picture and to
-    // none; edge, mesh and motif need solid shapes (the motif refuses a photograph with not_solid_shapes), density needs a photograph, and without a picture only outline applies.
+    // none. Edge, mesh and motif need solid shapes (the motif refuses a photograph with not_solid_shapes), density needs a photograph, and without a picture only outline applies.
     // Core does not refuse the other combinations yet (a file may hold one): the page is the only place that greys them.
     private static string? GreyReason(int placement, string? pictureType)
     {

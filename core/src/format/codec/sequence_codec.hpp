@@ -19,7 +19,7 @@
 //
 // Errors are FormatError(LOOMORA_ERR_CORRUPT) carrying an Issue with these codes:
 //   seq.header  bad magic, version, reserved header flag, entry too short, malformed or non-minimal
-//               varint, reserved type 3, escaped spool index below 31, kind above 2;
+//               varint, reserved type 3, escaped spool index below 31, kind above 2.
 //   seq.count   `count` differs from the number of records (more or fewer bytes than count says);
 //   seq.crc     the trailing CRC-32 does not match;
 // plus, for rebuild_machine_steps (semantics, not bytes): seq.order (a segment or end for a spool
@@ -51,7 +51,7 @@ struct SequenceStep {
     StepType type;
     std::uint32_t spool_index; // index into the result's spool selection
     std::uint8_t level;        // pass height, 0 = base; meaningful only when the sequence has levels
-    std::uint8_t kind;         // SequenceKind, 0 = pattern; meaningful only when the sequence has kinds
+    std::uint8_t kind;         // SequenceKind, 0 = pattern. Meaningful only when the sequence has kinds
 
     SequenceStep() : nail_id(0), ccw(false), type(kStepSegment), spool_index(0), level(0), kind(kSequenceKindPattern) {}
 };
