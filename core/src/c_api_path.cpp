@@ -318,13 +318,12 @@ bool run_motif_of(const char *text, std::string *token, bool *has_motif, placeme
     return true;
 }
 
-// True when the picture of the job is of the type solid_shapes in compute.json. The adjustments of the composition are
-// read when the request names one, else those of the picture, as the job reads them. An absent type is not solid shapes.
+// True when the picture of the job is of the type solid_shapes: images.<id>.adjustments.type of compute.json (ADR 0037).
+// checked.image is the picture of the request or of the composition. An absent type is not solid shapes.
 bool picture_is_solid(const loomora::path::Checked &checked) {
-    const rapidjson::Value *section =
-        member_of(checked.compute, checked.has_composition ? "compositions" : "images");
-    const std::string id = loomora::format::json::dec(checked.has_composition ? checked.composition : checked.image);
-    const rapidjson::Value *entry = section != nullptr ? member_of(*section, id.c_str()) : nullptr;
+    const rapidjson::Value *images = member_of(checked.compute, "images");
+    const std::string id = loomora::format::json::dec(checked.image);
+    const rapidjson::Value *entry = images != nullptr ? member_of(*images, id.c_str()) : nullptr;
     const rapidjson::Value *adjustments = entry != nullptr ? member_of(*entry, "adjustments") : nullptr;
     const rapidjson::Value *type = adjustments != nullptr ? member_of(*adjustments, "type") : nullptr;
     return type != nullptr && type->IsString() && std::strcmp(type->GetString(), "solid_shapes") == 0;

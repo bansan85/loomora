@@ -159,8 +159,17 @@ const json::Value *entry_of(const json::Document &doc, const char *section, std:
     return list != nullptr ? member(*list, json::dec(id).c_str()) : nullptr;
 }
 
+// True when the picture entry `picture` (images.<id> of compute.json) is of the type solid_shapes
+// (images.<id>.adjustments.type, ADR 0037). A composition has no type member, so the job reads its picture's type.
+// An absent type is not solid shapes.
+bool picture_type_is_solid(const json::Value *picture) {
+    const json::Value *adj = picture != nullptr ? member(*picture, "adjustments") : nullptr;
+    const json::Value *type = adj != nullptr ? member(*adj, "type") : nullptr;
+    return type != nullptr && type->IsString() && std::strcmp(type->GetString(), "solid_shapes") == 0;
+}
+
 // The adjustments object `adj` of compute.json (null: none), as the job applies them (research D2,
-// D5).
+// D5). The solid flag is not set here: see picture_type_is_solid.
 Adjustments adjustments_of(const json::Value *adj) {
     Adjustments a;
     if (adj == nullptr)
@@ -177,10 +186,6 @@ Adjustments adjustments_of(const json::Value *adj) {
         a.flags |= LOOMORA_IMAGE_ADJ_GRAYSCALE;
     if (flag_of(*adj, "invert"))
         a.flags |= LOOMORA_IMAGE_ADJ_INVERT;
-    // The picture type of the adjustments (the Compute path takes it from the composition's picture). Only a solid
-    // shape takes the solid rule; an absent type or a photograph takes the photograph rule.
-    const json::Value *type = member(*adj, "type");
-    a.solid = type != nullptr && type->IsString() && std::strcmp(type->GetString(), "solid_shapes") == 0;
     return a;
 }
 
@@ -1177,7 +1182,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             checked.has_composition ? entry_of(checked.compute, "compositions", checked.composition)
                                     : entry_of(checked.compute, "images", checked.image);
         const json::Value *adj = source != nullptr ? member(*source, "adjustments") : nullptr;
-        const Adjustments adjustments = adjustments_of(adj);
+        Adjustments adjustments = adjustments_of(adj);
+        adjustments.solid = picture_type_is_solid(entry_of(checked.compute, "images", checked.image));
 
         // The string diameter is the spool's (research D15), checked by check_project (at least 1 micrometre). Every
         // step of the job lies on this spool, so the nail spacing, the admissibility and the canvas use it.
