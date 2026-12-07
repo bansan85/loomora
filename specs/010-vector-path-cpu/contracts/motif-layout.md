@@ -51,7 +51,8 @@ Proposed request, placing a hatching motif:
     "pattern": "hatching",
     "hatching": { "angle_deg": 45, "step_mm": 5 }
   },
-  "min_distance_mm": 2
+  "min_distance_mm": 2,
+  "nail_diameter_mm": 2
 }
 ```
 
@@ -62,6 +63,7 @@ Fields:
 | `method` | Yes | Token `motif`. Added to the existing placement methods (C API, constitution II). |
 | `motif` | Yes | Pattern and its parameters, as section 1. |
 | `min_distance_mm` | Yes (proposed name) | The layout minimum distance, used by V2. The brief names it `min_distance_mm`. Whether the page already passes it was not checked. |
+| `nail_diameter_mm` | Yes | The layout nail diameter, from 0 above to 100 mm (the nails of the answer carry it), as the layout parameters of the jobs module require it. |
 | the spool string diameter | No | Used by V1 when given. When absent, V1 is checked at the run (R-19). |
 
 These fields are request fields, and they are required in the request. The default rule of spec.md (Fill Pattern Parameters) applies to the members of a pattern only, not to these fields.

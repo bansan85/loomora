@@ -251,7 +251,7 @@ struct MotifRequest {
     double min_distance_mm;        // required, greater than 0, at most 1000: the layout minimum distance (V2)
     bool has_string_diameter;      // string_diameter_mm is given (V1 is checked here, else at the run)
     double string_diameter_mm;     // optional, greater than 0, at most 100: the spool string diameter (V1)
-    double nail_diameter_mm;       // optional, greater than 0, at most 100: the nail diameter, 0 when absent
+    double nail_diameter_mm;       // required, greater than 0, at most 100: the nail diameter (as jobs.cpp requires it)
     std::uint32_t max_nails;       // optional, 1 to 100000: the layout's maximum number of nails (V3), 0 when absent
     bool photograph;               // picture_type is "photograph": refused with not_solid_shapes
 };
@@ -316,9 +316,10 @@ bool read_motif_request(const char *params_json, MotifRequest &request) {
                                                      "must be greater than 0 and at most 100");
     }
     const Value::ConstMemberIterator nail_diameter = doc.FindMember("nail_diameter_mm");
-    if (nail_diameter != doc.MemberEnd())
-        request.nail_diameter_mm = positive_number(nail_diameter->value, "nail_diameter_mm", 100.0,
-                                                   "must be greater than 0 and at most 100");
+    if (nail_diameter == doc.MemberEnd())
+        refuse("nail_diameter_mm", "is required");
+    request.nail_diameter_mm = positive_number(nail_diameter->value, "nail_diameter_mm", 100.0,
+                                               "must be greater than 0 and at most 100");
 
     // The same rule as the maximum of a layout in jobs.cpp and params.cpp: an integer from 1 to 100000.
     const Value::ConstMemberIterator max_nails = doc.FindMember("max_nails");

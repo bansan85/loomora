@@ -307,6 +307,36 @@ TEST_CASE("test_motif_refuses_foreign_member", "[placement][motif]") {
     }
 }
 
+TEST_CASE("test_motif_refuses_unknown_token", "[placement][motif]") {
+    // spec 010 T098 (coverage), data-model.md section 2: a token outside its list is refused with the code unknown_token.
+    placement::Motif m = placement::Motif();
+    placement::Refusal r = placement::Refusal();
+    SECTION("a pattern outside hatching, triangulation and polygonal_patterns") {
+        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"spiral\"}", m, r));
+        require_refusal(r, placement::RefusalCode::kUnknownToken,
+                        "pattern value spiral is not one of hatching, triangulation, polygonal_patterns");
+        REQUIRE(placement::refusal_token(r.code) == std::string("unknown_token"));
+    }
+    SECTION("the Eulerian path is not a motif pattern") {
+        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"eulerian_path\"}", m, r));
+        REQUIRE(r.code == placement::RefusalCode::kUnknownToken);
+    }
+    SECTION("a cell shape outside squares, diamonds and honeycomb") {
+        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{"
+                                             "\"shape\":\"hexagons\",\"cell_size_mm\":10}}",
+                                             m, r));
+        require_refusal(r, placement::RefusalCode::kUnknownToken,
+                        "polygonal_patterns.shape value hexagons is not one of squares, diamonds, honeycomb");
+    }
+    SECTION("a token that is not a text") {
+        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":3}", m, r));
+        REQUIRE(r.code == placement::RefusalCode::kUnknownToken);
+        REQUIRE_FALSE(placement::parse_motif(
+            "{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{\"shape\":1}}", m, r));
+        REQUIRE(r.code == placement::RefusalCode::kUnknownToken);
+    }
+}
+
 TEST_CASE("test_motif_absent_member_takes_default", "[placement][motif]") {
     SECTION("hatching angle and step") {
         const placement::Motif m = parse_ok("{\"pattern\":\"hatching\",\"hatching\":{}}");
