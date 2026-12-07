@@ -93,9 +93,13 @@ LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora
    motif (the object "motif" with its pattern and parameters, "min_distance_mm", "nail_diameter_mm", and optional
    "string_diameter_mm", "max_nails", "picture_type", "composition_offset_mm") on the solid shapes of the input, and
    stores no layout. The answer is the report of the handle: {"status":"ok","nail_count",...,"refused_strings",
-   "motif"} when the motif is accepted, or {"status":"refused","code","reason"} when it is refused. A refused motif
-   returns 0 with a handle that holds no nail. Refusal codes are the closed list of motif.hpp (contracts/motif-layout.md,
-   section 3). */
+   "motif"} when the motif is accepted, or {"status":"refused","code","reason"} when it is refused.
+   When `gray` is given, the solid shapes are traced from the picture raster (a pixel below 128 is solid, as the vector
+   run traces them) and the motif is placed on the picture as a whole: one bounding box over all the shapes, one
+   hatching family or lattice, and one triangulation. The nails are one list, and dropped_lines and refused_strings
+   count over the whole picture. A picture with no solid shape is refused with "no_solid_shape". When `gray` is NULL, the one outline of the input is the shape and its exclusions are the holes.
+   A refused motif returns 0 with a handle that holds no nail. Refusal codes are the closed list of motif.hpp
+   (contracts/motif-layout.md, section 3). */
 /* The number of placed nails (0 or more), or LOOMORA_ERR_INVALID for a NULL handle. */
 LOOMORA_API int64_t loomora_placement_count(const loomora_placement *p);
 

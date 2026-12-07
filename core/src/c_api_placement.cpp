@@ -32,6 +32,7 @@
 #include "internal/config.hpp"
 #include "path/admissibility.hpp"
 #include "path/geometry.hpp"
+#include "path/picture_shapes.hpp"
 #include "path/vector_pattern.hpp"
 #include "placement/fp_mode.hpp"
 #include "placement/limits.hpp"
@@ -442,24 +443,17 @@ loomora_placement *motif_handle(const std::vector<lp::Nail> &nails, double diame
 // (0 when absent) and the spool string diameter (0 when absent), in steps, and `progress` is called after each step
 // (done and total are unordered nail pairs). Sets `cancelled` and returns 0 when the callback returns non-zero.
 // A layout of more than kRefusedCountMaxNails nails is counted without the table: the strings shorter than the
-// minimum distance.
-size_t count_refused_strings(const lp::SolidShape &shape, const lp::Motif &motif, const lp::MotifPlacement &placed,
-                             const MotifRequest &request, std::int64_t min_distance_um,
-                             loomora_progress_fn progress, void *user, bool &cancelled) {
+// minimum distance. The placement is the one of the picture as a whole. The region of a string rule is one outline
+// with its holes, so the strings are counted on the placed nails and edges that each component of the picture holds
+// (the vector run reads the strings the same way), and the counts are added.
+size_t count_refused_strings_in(const lpath::VectorShape &component, const lp::Motif &motif,
+                                const lp::MotifPlacement &placed, const MotifRequest &request,
+                                std::int64_t min_distance_um, loomora_progress_fn progress, void *user,
+                                bool &cancelled) {
     cancelled = false;
     lpath::RegionGeometry region;
-    for (size_t i = 0; i < shape.outer.size(); ++i) {
-        const lpath::Point p = {lpath::mm_to_um(shape.outer[i].x), lpath::mm_to_um(shape.outer[i].y)};
-        region.outline.push_back(p);
-    }
-    for (size_t h = 0; h < shape.holes.size(); ++h) {
-        std::vector<lpath::Point> hole;
-        for (size_t i = 0; i < shape.holes[h].size(); ++i) {
-            const lpath::Point p = {lpath::mm_to_um(shape.holes[h][i].x), lpath::mm_to_um(shape.holes[h][i].y)};
-            hole.push_back(p);
-        }
-        region.exclusions.push_back(hole);
-    }
+    region.outline = component.outer;
+    region.exclusions = component.holes;
 
     lp::Graph candidates;
     candidates.nodes = placed.nails;
@@ -504,18 +498,98 @@ size_t count_refused_strings(const lp::SolidShape &shape, const lp::Motif &motif
     return lpath::refused_strings(candidates, rules);
 }
 
+// The count of strings that the engine would refuse on the placement of a whole picture. The nails of the placement are
+// shared among the components (solid shapes) of the picture: a nail belongs to the first component that holds it (inside
+// its outer ring or within 1 um of it, and outside its holes), and an edge belongs to the component of its first end.
+// The count is the sum over the components of count_refused_strings_in. A candidate nail that no component holds is in
+// none of them. Sets `cancelled` and returns 0 when the progress callback returns non-zero.
+size_t count_refused_strings(const std::vector<lpath::VectorShape> &components, const lp::Motif &motif,
+                             const lp::MotifPlacement &placed, const MotifRequest &request,
+                             std::int64_t min_distance_um, loomora_progress_fn progress, void *user,
+                             bool &cancelled) {
+    cancelled = false;
+    std::vector<size_t> owner(placed.nails.size(), components.size());
+    std::vector<size_t> local(placed.nails.size(), 0);
+    std::vector<lp::MotifPlacement> parts(components.size());
+    for (size_t i = 0; i < placed.nails.size(); ++i) {
+        const size_t c = lpath::shape_holding(components, static_cast<double>(placed.nails[i].x_um),
+                                              static_cast<double>(placed.nails[i].y_um));
+        if (c >= components.size())
+            continue;
+        owner[i] = c;
+        local[i] = parts[c].nails.size();
+        lp::Nail nail = placed.nails[i];
+        nail.index = parts[c].nails.size();
+        parts[c].nails.push_back(nail);
+    }
+    for (size_t e = 0; e < placed.edges.size(); ++e) {
+        const size_t from = placed.edges[e].from, to = placed.edges[e].to;
+        if (owner[from] >= components.size() || owner[from] != owner[to])
+            continue;
+        const lp::GraphEdge edge = {local[from], local[to], placed.edges[e].length_um};
+        parts[owner[from]].edges.push_back(edge);
+    }
+    size_t refused = 0;
+    for (size_t c = 0; c < components.size(); ++c) {
+        refused += count_refused_strings_in(components[c], motif, parts[c], request, min_distance_um, progress, user,
+                                            cancelled);
+        if (cancelled)
+            return 0;
+    }
+    return refused;
+}
+
+// The solid shapes of the picture of the input, in millimetres (the frame convention of the outline: origin at the
+// centre of the frame, X right, Y up): the tracer of the vector run (path/picture_shapes.hpp, luma below 128) applied to
+// the gray raster, which covers the whole frame box of width_mm by height_mm with its row 0 at the top. The tracer reads
+// row 0 at the bottom, so the rows are turned over, and the box is placed as the run places it: width and height in
+// whole micrometres, the lower left corner at minus half of each. The raster has been checked by geometry_of.
+std::vector<lpath::VectorShape> picture_shapes_of(const loomora_placement_input &in) {
+    const size_t w = in.gray_width, h = in.gray_height;
+    std::vector<std::uint8_t> luma(w * h);
+    for (size_t y = 0; y < h; ++y)
+        std::memcpy(&luma[(h - 1 - y) * w], in.gray + y * w, w);
+    const std::int64_t width_um = lpath::mm_to_um(in.width_mm);
+    const std::int64_t height_um = lpath::mm_to_um(in.height_mm);
+    return lpath::trace_shapes(luma, in.gray_width, in.gray_height, width_um, height_um, -(width_um / 2),
+                               -(height_um / 2));
+}
+
+// The one outline of the input (the holes as exclusions) as a component of a picture, in micrometres.
+lpath::VectorShape outline_shape_of(const lp::Geometry &geometry) {
+    lpath::VectorShape shape;
+    for (size_t i = 0; i < geometry.outline.size(); ++i) {
+        const lpath::Point p = {lpath::mm_to_um(geometry.outline[i].x), lpath::mm_to_um(geometry.outline[i].y)};
+        shape.outer.push_back(p);
+    }
+    for (size_t h = 0; h < geometry.exclusions.size(); ++h) {
+        lpath::Polygon hole;
+        for (size_t i = 0; i < geometry.exclusions[h].size(); ++i) {
+            const lpath::Point p = {lpath::mm_to_um(geometry.exclusions[h][i].x),
+                                    lpath::mm_to_um(geometry.exclusions[h][i].y)};
+            hole.push_back(p);
+        }
+        shape.holes.push_back(hole);
+    }
+    return shape;
+}
+
 // Answers a motif request (the method `motif` of loomora_placement_run), after the checks of FR-020 in this
 // order: the picture is not a photograph, the parameter checks of parse_motif, V1 when the spool string diameter
 // is given, V2, V4 with its detail (both inside place_motif, which places the nails), then V3 with the cap of the
 // layout's max_nails. The first refusal is the answer. Returns 0 with a handle in *out, or LOOMORA_ERR_CANCELLED.
+// The placement is made on the picture as a whole: the solid shapes of the gray raster, traced as the vector run does,
+// when the input has one, and the one outline of the input (the holes as exclusions) otherwise. One bounding box, one
+// hatching family or lattice and one triangulation cover all the shapes, and the nails are one list. A picture that holds
+// no solid shape is refused with no_solid_shape.
 // Throws the refusal of a member of the geometry (the rules of loomora_placement_run).
 int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in, loomora_progress_fn progress,
                   void *user, loomora_placement **out) {
     const lp::Geometry geometry = geometry_of(in);
     lp::Refusal refusal;
     lp::Motif motif;
-    lp::SolidShape shape;
-    lp::MotifPlacement placed;
+    std::vector<lpath::VectorShape> shapes;
+    lp::MotifPlacement placement;
     const std::int64_t min_distance_um = lp::round_to_um(request.min_distance_mm);
 
     bool accepted = true;
@@ -531,11 +605,23 @@ int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in
     } else if (!lp::check_min_distance(motif, min_distance_um, refusal)) {
         accepted = false;
     } else {
-        shape.outer = geometry.outline;
-        shape.holes = geometry.exclusions;
-        if (!lp::place_motif(shape, motif, min_distance_um, placed, refusal))
+        if (in.gray != NULL)
+            shapes = picture_shapes_of(in);
+        else
+            shapes.push_back(outline_shape_of(geometry));
+        if (shapes.empty()) {
+            refusal.code = lp::RefusalCode::kNoSolidShape;
+            refusal.reason = "no solid shape lies in the picture";
             accepted = false;
-        else if (request.max_nails != 0 && !lp::check_nail_cap(placed.nails.size(), request.max_nails, refusal))
+        } else {
+            accepted = lp::place_motif(lpath::solid_picture_of(shapes), motif, min_distance_um, placement, refusal);
+        }
+    }
+
+    const std::vector<lp::Nail> &nails = placement.nails;
+    const size_t dropped_lines = placement.dropped_lines;
+    if (accepted) {
+        if (request.max_nails != 0 && !lp::check_nail_cap(nails.size(), request.max_nails, refusal))
             accepted = false;
     }
     if (!accepted) {
@@ -545,11 +631,10 @@ int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in
 
     bool cancelled = false;
     const size_t refused =
-        count_refused_strings(shape, motif, placed, request, min_distance_um, progress, user, cancelled);
+        count_refused_strings(shapes, motif, placement, request, min_distance_um, progress, user, cancelled);
     if (cancelled)
         return LOOMORA_ERR_CANCELLED;
-    *out = motif_handle(placed.nails, request.nail_diameter_mm,
-                        ok_answer(placed.nails.size(), placed.dropped_lines, refused, motif));
+    *out = motif_handle(nails, request.nail_diameter_mm, ok_answer(nails.size(), dropped_lines, refused, motif));
     return 0;
 }
 
