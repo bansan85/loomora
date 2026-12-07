@@ -165,6 +165,65 @@ const char *refusal_token(RefusalCode code);
 // fill the placeholders in. Never null.
 const char *refusal_text(RefusalCode code);
 
+// ---- Parsing of the motif members (data-model.md section 2) ----
+
+// Parses the text of a motif object, such as {"pattern":"hatching","hatching":{"step_mm":5}}, and
+// checks it: the pattern token (`unknown_token`), the closed member lists (a member of another
+// pattern or an unknown member gives `foreign_member`), the ranges (`parameter_out_of_range`), the
+// number format (at most 3 decimals, else `too_many_decimals`) and the `shape` token
+// (`unknown_token`). An absent member takes its default and the result always holds every member
+// of its pattern. A length is converted from mm to integer micrometres by rounding to the nearest
+// micrometre (research R-13). The lower bounds of V1 and V2 are not checked here, see the check
+// functions below. Contract: pure, reads no file and never reads a `seed`. A text that is not a
+// JSON object, or a member that is not a number where a number is expected, is refused with
+// `parameter_out_of_range`. Returns true and sets `out` on success. Returns false and sets
+// `refusal` on failure, and leaves `out` unchanged.
+bool parse_motif(const std::string &json, Motif &out, Refusal &refusal);
+
+// ---- Shared rule checks V1 to V6 (data-model.md section 3) ----
+// Each check takes values or counts. It returns true when the rule holds and leaves `refusal`
+// unchanged. It returns false when the rule is broken and sets `refusal` to the code and the
+// English reason with the placeholders filled in.
+
+// V1 `step_below_string_diameter`: the hatching step is below the spool string diameter (both in
+// micrometres). A motif of another pattern has no step and passes.
+bool check_string_diameter(const Motif &motif, std::int64_t diameter_um, Refusal &refusal);
+
+// V2 `cell_below_min_distance`: the step (hatching), the spacing (triangulation) or the cell size
+// (polygonal_patterns) is below the layout minimum distance (micrometres).
+bool check_min_distance(const Motif &motif, std::int64_t min_distance_um, Refusal &refusal);
+
+// V3 `nail_cap_exceeded` at Compute nails: the motif needs more nails than the cap of the layout
+// (its Maximum number of nails). The reason starts with "the motif needs".
+bool check_nail_cap(std::size_t nails, std::size_t cap, Refusal &refusal);
+
+// V3 `nail_cap_exceeded` at the run: the layout plus the added nails is more than the cap. Same code
+// as check_nail_cap, the reason starts with "the run needs".
+bool check_run_nail_cap(std::size_t nails, std::size_t cap, Refusal &refusal);
+
+// V4 `no_string_fits`, detail "no line of hatching crosses the shape at this step": fails when
+// `lines` is 0.
+bool check_hatching_lines(std::size_t lines, Refusal &refusal);
+
+// V4 `no_string_fits`, detail "no lattice edge lies inside the shape": fails when `edges` is 0.
+bool check_lattice_edges(std::size_t edges, Refusal &refusal);
+
+// V4 `no_string_fits`, detail "triangulation needs at least 3 nails, found <n>": fails when `nails`
+// is below 3.
+bool check_triangulation_nails(std::size_t nails, Refusal &refusal);
+
+// V4 `no_string_fits`, detail "an outline has fewer than 2 nails": fails when `nails` is below 2.
+bool check_outline_nails(std::size_t nails, Refusal &refusal);
+
+// V5 and V5b at the run: the run motif must equal the stored motif. A different pattern gives
+// `motif_of_other_pattern` (V5b). The same pattern with a different parameter gives
+// `parameter_mismatch` (V5), naming the first parameter that differs, in the order of the table of
+// data-model.md section 2.
+bool check_run_matches(const Motif &stored, const Motif &run, Refusal &refusal);
+
+// V6 `start_nail_missing`: the start nail index is not below the number of nails of the layout.
+bool check_start_nail(std::size_t start, std::size_t nail_count, Refusal &refusal);
+
 } // namespace placement
 } // namespace loomora
 
