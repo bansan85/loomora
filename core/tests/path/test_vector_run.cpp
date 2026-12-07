@@ -843,6 +843,226 @@ std::vector<Segment> segments_of(const std::vector<Pair> &pairs, const std::vect
     return out;
 }
 
+// ---- triangulation properties (Q20) ----
+
+// The points of `nails` that lie on the outline: on a ring of the shape, within the 1 um tolerance (R-13).
+std::vector<loomora_point> outline_nails_of(const std::vector<Ring> &rings, const std::vector<loomora_point> &nails) {
+    std::vector<loomora_point> out;
+    for (std::size_t i = 0; i < nails.size(); ++i)
+        if (distance_to_rings(rings, nails[i]) <= kToleranceMm)
+            out.push_back(nails[i]);
+    return out;
+}
+
+// The sides of the outline between `outline` nails: for each ring of the shape, its nails in the order along the ring and
+// each consecutive pair, the last one with the first one. A side is a segment between two positions, sorted.
+std::vector<Segment> outline_sides_of(const std::vector<Ring> &rings, const std::vector<loomora_point> &outline) {
+    std::vector<std::vector<std::pair<double, loomora_point> > > by_ring(rings.size());
+    for (std::size_t i = 0; i < outline.size(); ++i) {
+        std::size_t best = 0;
+        double best_distance = 1e300;
+        for (std::size_t r = 0; r < rings.size(); ++r) {
+            const double d = distance_to_rings(std::vector<Ring>(1, rings[r]), outline[i]);
+            if (d < best_distance) {
+                best_distance = d;
+                best = r;
+            }
+        }
+        by_ring[best].push_back(std::make_pair(arc_position(rings[best], outline[i]), outline[i]));
+    }
+    std::vector<Segment> sides;
+    for (std::size_t r = 0; r < rings.size(); ++r) {
+        std::vector<std::pair<double, loomora_point> > &on = by_ring[r];
+        std::sort(on.begin(), on.end(),
+                  [](const std::pair<double, loomora_point> &a, const std::pair<double, loomora_point> &b) {
+                      return a.first < b.first;
+                  });
+        if (on.size() < 2)
+            continue;
+        for (std::size_t k = 0; k < on.size(); ++k) {
+            const Position a = position_of(on[k].second);
+            const Position b = position_of(on[(k + 1) % on.size()].second);
+            sides.push_back(a < b ? Segment(a, b) : Segment(b, a));
+        }
+    }
+    std::sort(sides.begin(), sides.end());
+    sides.erase(std::unique(sides.begin(), sides.end()), sides.end());
+    return sides;
+}
+
+// True when a circle through the nails ia and ib has no other nail strictly inside, by brute force over the nail set. A
+// circle through a and b has its centre on the bisector, at the signed distance t from the middle m of a and b. In the
+// frame of m, with u along a to b and v along the bisector, a nail p is strictly inside the circle when 2 v t is larger
+// than u^2 + v^2 - h^2 (h is half the distance of a and b). A nail with v > 0 so bounds t from above by T, a nail with
+// v < 0 bounds it from below by T, T = (u^2 + v^2 - h^2) / (2 v), and a nail on the line of a and b is inside for every t
+// when it lies between them. A circle exists when the largest lower bound does not exceed the smallest upper bound.
+// With `visible_only` the nails that the middle of the edge does not see inside the shape (across a hole or a concavity)
+// are left out, which is the empty-circle rule of a constrained Delaunay triangulation (Triangle, switch p).
+bool empty_circle_exists(const std::vector<Ring> &rings, const std::vector<loomora_point> &nails, std::size_t ia,
+                         std::size_t ib, bool visible_only) {
+    const double eps = 1e-6;
+    const loomora_point a = nails[ia], b = nails[ib];
+    const loomora_point m = point_of((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    const double h = distance_mm(a, b) / 2.0;
+    const double ex = (b.x - a.x) / (2.0 * h), ey = (b.y - a.y) / (2.0 * h);
+    const double nx = -ey, ny = ex;
+    double lower = -1e300, upper = 1e300;
+    for (std::size_t k = 0; k < nails.size(); ++k) {
+        if (k == ia || k == ib)
+            continue;
+        const loomora_point p = nails[k];
+        if (visible_only && !segment_inside(rings, m, p))
+            continue;
+        const double u = (p.x - m.x) * ex + (p.y - m.y) * ey;
+        const double v = (p.x - m.x) * nx + (p.y - m.y) * ny;
+        if (std::fabs(v) < 1e-9) {
+            if (std::fabs(u) < h - eps)
+                return false;
+            continue;
+        }
+        const double bound = (u * u + v * v - h * h) / (2.0 * v);
+        if (v > 0.0)
+            upper = std::min(upper, bound);
+        else
+            lower = std::max(lower, bound);
+    }
+    return lower <= upper + eps;
+}
+
+// What the minimum-angle check of a mesh found: the number of triangles it applied to and the smallest angle (degrees).
+struct AngleStats {
+    std::size_t triangles;
+    double min_angle_deg;
+    AngleStats() : triangles(0), min_angle_deg(180.0) {}
+};
+
+// The angle at p between the directions to q and to r, in degrees.
+double angle_deg_at(loomora_point p, loomora_point q, loomora_point r) {
+    const double ax = q.x - p.x, ay = q.y - p.y, bx = r.x - p.x, by = r.y - p.y;
+    return std::atan2(std::fabs(ax * by - ay * bx), ax * bx + ay * by) * 180.0 / fx::kPi;
+}
+
+// The triangles whose three sides are all pattern strings and whose circumcircle has no other nail strictly inside, by
+// brute force over the nail set, and the smallest angle among them.
+AngleStats triangle_angles(const std::vector<loomora_point> &nails, const std::vector<Pair> &strings) {
+    AngleStats stats;
+    const std::size_t n = nails.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        for (std::size_t j = i + 1; j < n; ++j) {
+            if (!std::binary_search(strings.begin(), strings.end(), pair_of(i, j)))
+                continue;
+            for (std::size_t k = j + 1; k < n; ++k) {
+                if (!std::binary_search(strings.begin(), strings.end(), pair_of(i, k)) ||
+                    !std::binary_search(strings.begin(), strings.end(), pair_of(j, k)))
+                    continue;
+                const loomora_point a = nails[i], b = nails[j], c = nails[k];
+                const double d = 2.0 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+                if (std::fabs(d) < 1e-9)
+                    continue;
+                const double a2 = a.x * a.x + a.y * a.y, b2 = b.x * b.x + b.y * b.y, c2 = c.x * c.x + c.y * c.y;
+                const loomora_point centre =
+                    point_of((a2 * (b.y - c.y) + b2 * (c.y - a.y) + c2 * (a.y - b.y)) / d,
+                             (a2 * (c.x - b.x) + b2 * (a.x - c.x) + c2 * (b.x - a.x)) / d);
+                const double r2 = (a.x - centre.x) * (a.x - centre.x) + (a.y - centre.y) * (a.y - centre.y);
+                bool empty = true;
+                for (std::size_t q = 0; q < n && empty; ++q) {
+                    if (q == i || q == j || q == k)
+                        continue;
+                    const double dx = nails[q].x - centre.x, dy = nails[q].y - centre.y;
+                    empty = dx * dx + dy * dy >= r2 * (1.0 - 1e-9);
+                }
+                if (!empty)
+                    continue;
+                ++stats.triangles;
+                stats.min_angle_deg = std::min(stats.min_angle_deg, std::min(angle_deg_at(a, b, c),
+                                                                             std::min(angle_deg_at(b, a, c),
+                                                                                      angle_deg_at(c, a, b))));
+            }
+        }
+    }
+    return stats;
+}
+
+// The smallest corner angle of the rings of the shape, in degrees (the angle between the two sides at a vertex).
+double smallest_corner_deg(const std::vector<Ring> &rings) {
+    double smallest = 180.0;
+    for (std::size_t r = 0; r < rings.size(); ++r) {
+        const Ring &ring = rings[r];
+        for (std::size_t i = 0; i < ring.size(); ++i)
+            smallest = std::min(smallest, angle_deg_at(ring[i], ring[(i + ring.size() - 1) % ring.size()],
+                                                       ring[(i + 1) % ring.size()]));
+    }
+    return smallest;
+}
+
+// The checks of a triangulation case (Q20). The interior nails and the interior strings of the fixture are not compared:
+// the product places its interior nails as Poisson points that Triangle refines (research R-06), which the test cannot
+// reproduce independently, whereas the fixture takes them from a jittered grid that the spec does not fix. What the
+// fixture fixes, and what is compared exactly, are the outline nails (those on a ring of the shape) and the sides of the
+// outline between them. The rest is checked as properties of the product output, by brute force, without Triangle:
+// every pattern string is admissible and a Delaunay edge of the nail set, every outline side is a pattern string, and
+// the triangles of the mesh keep a minimum angle.
+void check_triangulation_case(const Scene &scene, const std::vector<loomora_point> &expected_nails,
+                              const Outcome &o) {
+    const std::vector<Ring> &rings = scene.rings;
+
+    // 1. The outline nails of the product equal those of the fixture, as sets of positions.
+    const std::vector<loomora_point> want_outline = outline_nails_of(rings, expected_nails);
+    const std::vector<loomora_point> got_outline = outline_nails_of(rings, o.nails);
+    std::vector<Position> want_positions, got_positions;
+    for (std::size_t i = 0; i < want_outline.size(); ++i)
+        want_positions.push_back(position_of(want_outline[i]));
+    for (std::size_t i = 0; i < got_outline.size(); ++i)
+        got_positions.push_back(position_of(got_outline[i]));
+    std::sort(want_positions.begin(), want_positions.end());
+    std::sort(got_positions.begin(), got_positions.end());
+    CHECK(got_positions.size() == want_positions.size());
+    CHECK(got_positions == want_positions);
+
+    // 2. Every side of the outline of the fixture is a string of the run.
+    const std::vector<Pair> strings = pattern_pairs(o);
+    const std::vector<Segment> got_segments = segments_of(strings, o.nails);
+    const std::vector<Segment> want_sides = outline_sides_of(rings, want_outline);
+    for (std::size_t i = 0; i < want_sides.size(); ++i) {
+        INFO("outline side " << i << " of the fixture");
+        CHECK(std::binary_search(got_segments.begin(), got_segments.end(), want_sides[i]));
+    }
+
+    // 3a. Each string lies inside the shape or on its outline and is at least the minimum distance long.
+    // 3b. Each string is a Delaunay edge of the nail set of the run: a circle through its two ends holds no other nail
+    //     strictly inside. The empty-circle test is the exact one of empty_circle_exists. Triangle makes a constrained
+    //     triangulation, so a nail that the middle of the string does not see inside the shape (across a hole or a
+    //     concavity) is not counted when the plain test fails.
+    for (std::size_t i = 0; i < strings.size(); ++i) {
+        const loomora_point a = o.nails[static_cast<std::size_t>(strings[i].first)];
+        const loomora_point b = o.nails[static_cast<std::size_t>(strings[i].second)];
+        INFO("string " << i << " from " << a.x << "," << a.y << " to " << b.x << "," << b.y);
+        CHECK(segment_inside(rings, a, b));
+        CHECK(distance_mm(a, b) >= kMinDistanceMm - kToleranceMm);
+        CHECK((empty_circle_exists(rings, o.nails, static_cast<std::size_t>(strings[i].first),
+                                   static_cast<std::size_t>(strings[i].second), false) ||
+               empty_circle_exists(rings, o.nails, static_cast<std::size_t>(strings[i].first),
+                                   static_cast<std::size_t>(strings[i].second), true)));
+    }
+
+    // 3c. Every side of the outline between the outline nails of the run is a string of the run.
+    const std::vector<Segment> got_sides = outline_sides_of(rings, got_outline);
+    for (std::size_t i = 0; i < got_sides.size(); ++i) {
+        INFO("outline side " << i << " of the run");
+        CHECK(std::binary_search(got_segments.begin(), got_segments.end(), got_sides[i]));
+    }
+
+    // 3d. The triangles whose three sides are strings and whose circumcircle is empty have all their angles at least 20
+    //     degrees (the angle bound of the refinement), unless a corner of the outline of the fixture is below 40 degrees.
+    //     A case without such triangle passes: the count is in the report of the check.
+    const double corner = smallest_corner_deg(rings);
+    if (corner >= 40.0) {
+        const AngleStats stats = triangle_angles(o.nails, strings);
+        INFO("triangles checked for the minimum angle: " << stats.triangles << ", smallest angle " << stats.min_angle_deg);
+        CHECK((stats.triangles == 0 || stats.min_angle_deg >= 20.0 - 0.01));
+    }
+}
+
 // ---- refusals ----
 
 struct Refusal {
@@ -945,6 +1165,10 @@ std::vector<loomora_point> case_nails(const Value &list) {
 
 // ---- T024: the reference vectors ----
 
+// The triangulation cases do not compare the interior nails and the interior strings of the fixture. The product places
+// them as Poisson points that Triangle refines (research R-06), which cannot be reproduced independently, while the
+// fixture takes them from a jittered grid that the spec does not fix. Those cases compare the outline nails and the
+// outline sides exactly and check the other properties of the output (check_triangulation_case, decision Q20).
 TEST_CASE("test_vector_matches_reference_vectors", "[path]") {
     Document vectors;
     load_vectors(&vectors);
@@ -975,6 +1199,21 @@ TEST_CASE("test_vector_matches_reference_vectors", "[path]") {
                 setup.contour.push_back(nail_at(static_cast<std::uint32_t>(i), expected_nails[i]));
         }
         std::unique_ptr<Project> project = make_project(setup, dir.file(id + ".loomora"));
+
+        // The triangulation cases of a motif layout: the interior nails and strings of the fixture are not compared, the
+        // outline is, and the rest is checked as properties of the output (check_triangulation_case, decision Q20).
+        if (pattern == "triangulation" && layout == "motif") {
+            Request triangulation;
+            triangulation.fill = pattern;
+            if (!members.empty())
+                triangulation.object = object_text(pattern, members);
+            std::unique_ptr<Run> triangulated = run_to_end(*project, request_text(project->ids, triangulation));
+            CHECK(triangulated->outcome.stop_reason == 6);
+            CHECK(triangulated->outcome.added.empty());
+            check_triangulation_case(scene, expected_nails, triangulated->outcome);
+            check_outcome(triangulated->outcome, scene.rings);
+            continue;
+        }
 
         // The layout nails are the nails of the vectors, at the same positions (T044). The number of a nail is not
         // compared: the vectors number the nails by (x_um, y_um), the placement keeps the two ends of a part together.
