@@ -51,7 +51,7 @@
                     <TextBlock x:Name="CompositionSummaryText" Style="{StaticResource Hint}" TextWrapping="Wrap" Visibility="Collapsed"
                                AutomationProperties.AutomationId="computenails.composition-summary" />
 
-                    <!-- The four placements in one list, one selection (ComputeNailsPage.xaml.cs, PlacementIndex). Each icon is drawn
+                    <!-- The five placements in one list, one selection (ComputeNailsPage.xaml.cs, PlacementIndex). Each icon is drawn
                          by PlacementIcons.Fill: the square support is its frame, the same black shape is inside it, and the nails are
                          at the place of their placement. -->
                     <TextBlock Text="Placement" Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -90,6 +90,13 @@
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <Canvas x:Name="PlacementIcon3" Width="36" Height="36" Background="White" />
                                 <TextBlock Text="Nails on a regular grid across the shape" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="MotifRadio" AutomationProperties.Name="A motif of lines or cells across the shape"
+                                     AutomationProperties.HelpText="Nails are placed for a pattern of strings: hatching, triangulation or polygonal patterns."
+                                     AutomationProperties.AutomationId="nails.placement-motif-radio">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock Text="A motif of lines or cells across the shape" VerticalAlignment="Center" TextWrapping="Wrap" />
                             </StackPanel>
                         </RadioButton>
                     </RadioButtons>
@@ -171,6 +178,67 @@
                                   AutomationProperties.Name="Take the contours into account"
                                   AutomationProperties.HelpText="The nails follow the contours of the solid shape in the picture, inside the layout. Unchecked: the nails are spread over the layout alone."
                                   AutomationProperties.AutomationId="nails.mesh-contours-check" />
+                    </StackPanel>
+
+                    <!-- The Motif placement (spec 010, contracts/motif-layout.md): the pattern and the parameters of that pattern only
+                         (data-model.md, section 2). The ranges are in the help texts and not enforced here: the backend refuses a value
+                         outside them, and its reason is shown under the controls before any run (FR-020). -->
+                    <StackPanel x:Name="MotifPanel" Spacing="20" Visibility="Collapsed">
+                        <ComboBox x:Name="MotifPatternBox" Header="Pattern" SelectedIndex="0" MinWidth="240"
+                                  HorizontalAlignment="Left" SelectionChanged="Parameter_Changed"
+                                  AutomationProperties.Name="Pattern"
+                                  AutomationProperties.HelpText="The pattern of strings the nails are placed for."
+                                  AutomationProperties.AutomationId="nails.motif-pattern-combo">
+                            <ComboBoxItem Content="Hatching" />
+                            <ComboBoxItem Content="Triangulation" />
+                            <ComboBoxItem Content="Polygonal patterns" />
+                        </ComboBox>
+                        <StackPanel x:Name="HatchingPanel" Spacing="20">
+                            <NumberBox x:Name="HatchingAngleBox" Header="Angle (degrees)" Value="45"
+                                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
+                                       AutomationProperties.Name="Angle (degrees)"
+                                       AutomationProperties.HelpText="Direction of the lines from the horizontal axis, from 0 to 180 degrees."
+                                       AutomationProperties.AutomationId="nails.motif-hatching-angle-number" />
+                            <NumberBox x:Name="HatchingStepBox" Header="Step (mm)" Value="5"
+                                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
+                                       AutomationProperties.Name="Step (mm)"
+                                       AutomationProperties.HelpText="Distance between two lines, from 1 to 100 mm, with at most 3 decimals."
+                                       AutomationProperties.AutomationId="nails.motif-hatching-step-number" />
+                        </StackPanel>
+                        <StackPanel x:Name="TriangulationPanel" Spacing="20" Visibility="Collapsed">
+                            <NumberBox x:Name="TriangulationSpacingBox" Header="Spacing (mm)" Value="10"
+                                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
+                                       AutomationProperties.Name="Spacing (mm)"
+                                       AutomationProperties.HelpText="Distance between two nails, from 1 to 100 mm, with at most 3 decimals. It sets the size of the triangles."
+                                       AutomationProperties.AutomationId="nails.motif-triangulation-spacing-number" />
+                        </StackPanel>
+                        <StackPanel x:Name="PolygonalPanel" Spacing="20" Visibility="Collapsed">
+                            <ComboBox x:Name="PolygonalShapeBox" Header="Cell shape" SelectedIndex="0" MinWidth="240"
+                                      HorizontalAlignment="Left" SelectionChanged="Parameter_Changed"
+                                      AutomationProperties.Name="Cell shape"
+                                      AutomationProperties.HelpText="The shape of the cells."
+                                      AutomationProperties.AutomationId="nails.motif-polygonal-shape-combo">
+                                <ComboBoxItem Content="Squares" />
+                                <ComboBoxItem Content="Diamonds" />
+                                <ComboBoxItem Content="Honeycomb" />
+                            </ComboBox>
+                            <NumberBox x:Name="PolygonalCellSizeBox" Header="Cell size (mm)" Value="10"
+                                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
+                                       AutomationProperties.Name="Cell size (mm)"
+                                       AutomationProperties.HelpText="Edge length of a cell, from 1 to 100 mm, with at most 3 decimals."
+                                       AutomationProperties.AutomationId="nails.motif-polygonal-cell-size-number" />
+                        </StackPanel>
+                        <!-- The answer of the backend for these parameters, before any run (FR-020): the reason it refuses the motif with
+                             and the number of strings it would refuse, else the nails the motif gives. -->
+                        <TextBlock x:Name="MotifRefusalText" Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="480"
+                                   HorizontalAlignment="Left" Visibility="Collapsed"
+                                   Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="nails.motif-refusal-text" />
+                        <TextBlock x:Name="MotifResultText" Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="480"
+                                   HorizontalAlignment="Left" Visibility="Collapsed"
+                                   AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.AutomationId="nails.motif-result-text" />
                     </StackPanel>
 
                     <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap"
