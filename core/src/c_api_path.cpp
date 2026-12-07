@@ -86,8 +86,9 @@ double pixels_per_string(std::uint32_t level) {
 
 // The stop condition names (data-model, stop conditions), in the numbering of loomora_path_progress.stop_reason.
 const char *stop_reason_name(std::uint32_t reason) {
-    static const char *const names[] = {"none", "line_limit", "length_limit", "error_threshold", "no_improvement", "user"};
-    return names[reason < 6 ? reason : 0];
+    static const char *const names[] = {"none", "line_limit", "length_limit", "error_threshold", "no_improvement", "user",
+                                           "pattern_complete"};
+    return names[reason < 7 ? reason : 0];
 }
 
 // The engine requested, as the request and the engine information name it (contract, Request and Engine of a job).

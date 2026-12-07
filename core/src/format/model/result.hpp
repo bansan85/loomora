@@ -45,7 +45,17 @@ struct ResultSpool {
     double length_mm = 0;            // > 0 (and not above available_length_mm: checked by the validator)
 };
 
-// JSON key order: id, name, created_at, frame, layout, images, spools, steps, levels, thumbnail, settings.
+// One element of `added_nails` (spec 010 data-model E-8): a nail a vector run on a contour layout added to the
+// layout. It is stored with the result only, the layout is never written. JSON key order: index, x_um, y_um.
+struct AddedNail {
+    std::uint32_t index = 0;         // continues after the last index of the layout, distinct within the result
+    std::int64_t x_um = 0;           // integer micrometres, in the frame coordinates
+    std::int64_t y_um = 0;           // integer micrometres, in the frame coordinates
+};
+
+// JSON key order: id, name, created_at, frame, layout, images, spools, steps, levels, thumbnail, settings,
+// added_nails, added_strings, duplicated_strings, left_out_strings. The last four are the vector run members
+// (spec 010 contracts/vector-run.md section 3): written for every result, 0 or an empty list when none.
 struct Result {
     std::uint32_t id = 0;
     std::string name;                // up to 256 bytes
@@ -59,6 +69,10 @@ struct Result {
     EntryRef thumbnail;              // both profiles
     bool has_settings = false;       // full profile only
     EntryRef settings;               // entry settings.json
+    std::vector<AddedNail> added_nails;     // nails added by a vector run on a contour layout, else empty
+    std::uint64_t added_strings = 0;        // joining strings drawn (spec 010 O-6), 0 when none
+    std::uint64_t duplicated_strings = 0;   // pattern strings drawn a second time (spec 010 FR-009), 0 when none
+    std::uint64_t left_out_strings = 0;     // pattern strings left out for a missing end nail (FR-008), 0 when none
 };
 
 // `frame_kind` is the kind of the result's frame (it decides how many images and whether views

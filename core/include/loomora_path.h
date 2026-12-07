@@ -21,7 +21,8 @@ typedef struct loomora_path_job loomora_path_job;
 typedef struct {
     uint32_t phase;        /* 0 prepare, 1 run, 2 finished, 3 stopped */
     uint32_t stop_reason;  /* 0 none, 1 line_limit, 2 length_limit, 3 error_threshold,
-                              4 no_improvement, 5 user */
+                              4 no_improvement, 5 user, 6 pattern_complete (a vector run only:
+                              no pattern string and no joining string is left, 4 is never returned) */
     uint64_t lines;        /* segment records added */
     double   length_mm;    /* string used: tangents plus arcs */
     double   error_percent;/* 100 * sqrt(E / E0) */
