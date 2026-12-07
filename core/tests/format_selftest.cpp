@@ -34,13 +34,15 @@ namespace {
 // their names and sizes) of the archive written for each reference project (modification time
 // kModifiedAt). This is the cross-platform golden of FR-004: the same constants must hold on every
 // platform. The compressed bytes are not compared across platforms, since they depend on the zlib build.
-// Recompute them when the format or a reference project changes.
-const char kGoldenBasic[] = "daf29a2ee73ab21bb3891a626170ebdea4a9217025c853ab9e02bd9e41c9a3f8";
+// Recompute them when the format or a reference project changes. Spec 010 (iteration 6): every result.json now holds
+// added_nails, added_strings, duplicated_strings and left_out_strings, so the digests of the projects with a result
+// were recomputed; the digest of the empty project (no result) is unchanged.
+const char kGoldenBasic[] = "d19c45a2f57e4373bc64b1146524b20c7aecd3df65898ba180911d8d057f476d";
 const char kGoldenEmpty[] = "908db0eeea7a2aeb7d71b1385263cb7747f949e1006f07eebcb75920e0554005";
-const char kGoldenEscape[] = "8596be5ec3633fc8c901419681e5d4dd7756d3aa2c737e8cb14084f7bb7ae3e7";
-const char kGoldenMulti[] = "ada684bf11b133220e9cfa514b22a71bd99379da097f57d2fd3d9149f29541f4";
-const char kGoldenMultiLight[] = "888bc6273fab394c8d507b001199c5209a858d857311cc2320560a07aeec148a";
-const char kGoldenOne[] = "979a6d826b4ccb6d251eb331d45944779305ee742ebb0bc83a933de243dd1605";
+const char kGoldenEscape[] = "1b0b16b114fec325189863256dac9849b29cb429cb759d150007f6e75a81c413";
+const char kGoldenMulti[] = "8e4393d5d5a41ab5f3ff63098a6ee896126f64fc207ad21c4ce0ab9d4fcad2a1";
+const char kGoldenMultiLight[] = "2dfdbbb3bc793ef99594aa5cdb73ec4c426e8a8f77f770ced99ea225436a89b3";
+const char kGoldenOne[] = "e5d427af7921b82f7b19afb24766db78586fc36d83255924e943406ced77f019";
 
 typedef std::vector<std::uint8_t> Bytes;
 
@@ -203,7 +205,9 @@ void test_basic() {
                     "{\"id\":1,\"name\":\"Portrait on circle\",\"created_at\":\"2026-11-17T09:30:00Z\",\"frame\":1,"
                     "\"layout\":1,\"images\":[{\"image\":1}],\"spools\":[{\"spool\":1,\"length_mm\":1000},{\"spool\":2,"
                     "\"length_mm\":1010},{\"spool\":3,\"length_mm\":1020}],\"steps\":5000,\"levels\":false,"
-                    "\"thumbnail\":{\"entry\":\"results/1/thumb.png\"},\"settings\":{\"entry\":\"results/1/settings.json\"}}"),
+                    "\"thumbnail\":{\"entry\":\"results/1/thumb.png\"},\"settings\":{\"entry\":\"results/1/settings.json\"},"
+                    // The members of a vector run (spec 010) are written for every result: an empty list and 0 when none.
+                    "\"added_nails\":[],\"added_strings\":0,\"duplicated_strings\":0,\"left_out_strings\":0}"),
           "basic: result JSON");
     check(check_nails_steps(p, 3, basic_project::kStepCount), "basic: 200 nails and 5,000 steps, field by field");
     check(same_bytes(p, "images/1/source.png", basic_project::make_png(8, 8, 40)), "basic: source picture");
