@@ -12,6 +12,10 @@
 #include <limits>
 #include <queue>
 #include <utility>
+#include <vector>
+
+#include <lemon/list_graph.h>
+#include <lemon/matching.h>
 
 namespace loomora {
 namespace path {
@@ -159,10 +163,71 @@ void improve_pairs(std::vector<PositionPair> &pairs, const std::vector<std::int6
     }
 }
 
+// The exact pairing of k odd nodes: the minimum-weight perfect matching of the complete graph on the odd nodes,
+// whose edge costs are the shortest distances of `matrix` (research R-09, task T059). LEMON finds a maximum-weight
+// perfect matching, so each cost is turned into the integer weight C - cost, with C = (largest cost) + 1. Every
+// perfect matching has k / 2 edges, so its weight is C * k / 2 minus its cost, and the matching of maximum weight is
+// the one of minimum cost. The graph and the edges are built in index order, so the result is deterministic
+// (FR-015). The result is sorted. It is empty when the matching does not exist, which cannot happen for an even k
+// and finite distances, and the caller then takes the greedy pairing.
+std::vector<PositionPair> exact_pairs(const std::vector<std::int64_t> &matrix, std::size_t k) {
+    std::vector<PositionPair> pairs;
+    if (k < 2 || k % 2 != 0) {
+        return pairs;
+    }
+    std::int64_t largest = 0;
+    for (std::size_t i = 0; i < k; ++i) {
+        for (std::size_t j = i + 1; j < k; ++j) {
+            const std::int64_t cost = matrix[i * k + j];
+            if (cost < 0 || cost >= kUnreached) {
+                return pairs;
+            }
+            largest = std::max(largest, cost);
+        }
+    }
+    const std::int64_t base = largest + 1;
+    lemon::ListGraph graph;
+    std::vector<lemon::ListGraph::Node> nodes;
+    nodes.reserve(k);
+    for (std::size_t i = 0; i < k; ++i) {
+        nodes.push_back(graph.addNode());
+    }
+    lemon::ListGraph::EdgeMap<std::int64_t> weight(graph);
+    for (std::size_t i = 0; i < k; ++i) {
+        for (std::size_t j = i + 1; j < k; ++j) {
+            const lemon::ListGraph::Edge e = graph.addEdge(nodes[i], nodes[j]);
+            weight[e] = base - matrix[i * k + j];
+        }
+    }
+    typedef lemon::ListGraph::EdgeMap<std::int64_t> WeightMap;
+    lemon::MaxWeightedPerfectMatching<lemon::ListGraph, WeightMap> matching(graph, weight);
+    if (!matching.run()) {
+        return pairs;
+    }
+    for (std::size_t i = 0; i < k; ++i) {
+        const lemon::ListGraph::Node mate = matching.mate(nodes[i]);
+        const std::size_t j = static_cast<std::size_t>(graph.id(mate));
+        if (j > i && j < k) {
+            pairs.push_back(PositionPair(i, j));
+        }
+    }
+    if (pairs.size() != k / 2) {
+        pairs.clear();
+    }
+    return pairs;
+}
+
 // The pairing of the odd nodes of one component. `matrix` holds the shortest distances between the k odd nodes,
-// row by row. The exact pairing is the task T059, so `kExact` takes the greedy pairing until then.
+// row by row. `kExact` takes the minimum-weight perfect matching of LEMON (T059), and `kGreedyLocal` takes the
+// greedy pairing followed by the 2-opt exchanges. `kExact` falls back to the greedy pairing when LEMON finds no
+// perfect matching.
 std::vector<PositionPair> pair_odd_nodes(const std::vector<std::int64_t> &matrix, std::size_t k, Pairing pairing) {
-    (void)pairing;
+    if (pairing == Pairing::kExact) {
+        const std::vector<PositionPair> exact = exact_pairs(matrix, k);
+        if (!exact.empty()) {
+            return exact;
+        }
+    }
     std::vector<PositionPair> pairs = greedy_pairs(matrix, k);
     improve_pairs(pairs, matrix, k);
     return pairs;
