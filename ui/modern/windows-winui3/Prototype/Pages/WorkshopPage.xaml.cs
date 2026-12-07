@@ -251,10 +251,10 @@ public sealed partial class WorkshopPage : Page
                         return;
                     for (int first = 0; first < set.Count; first += 4096)
                     {
-                        NailEditRow[]? rows = set.ReadRows(first, Math.Min(4096, set.Count - first), false);
+                        NailRow[]? rows = set.ReadRows(first, Math.Min(4096, set.Count - first));
                         if (rows == null)
                             break;
-                        foreach (NailEditRow nail in rows)
+                        foreach (NailRow nail in rows)
                             nails[nail.Id] = new NailDot(nail.Id, nail.X + width / 2, height / 2 - nail.Y);
                     }
                 }

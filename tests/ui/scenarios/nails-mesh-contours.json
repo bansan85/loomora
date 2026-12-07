@@ -2,16 +2,17 @@
   "name": "nails-mesh-contours",
   "description": "ADR 0036 (optional member of compute_nails.mesh), the option 'Take the contours into account' of the panel Nails on a regular grid across the shape: a CheckBox (nails.mesh-contours-check) that is checked by default, when the mesh placement is chosen with a solid shape picture. Unchecking it and checking it again change only the checkbox (the parameters are saved with the composition, on Generate nails and on the next save); the mesh combo and the grid spacing keep their values. The default is checked because an absent mesh.contours member means yes on a solid shape picture (owner decision): a project whose mesh has no contours member is recomputed with the contours.",
   "assumptions": [
-    "fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Circle outline, one picture Portrait, the composition Test complete. Open point: the picture must be of the solid shapes type for the checkbox to be enabled; the mesh placement of a photograph is greyed out by the page (another change), so the step that chooses the mesh radio fails on a photograph fixture",
+    "fixture nails/circle-outline.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): title Circle outline, one picture Portrait, the composition Test complete. The picture is of the solid shapes type (images.1.adjustments.type, CIRCLE_PICTURE_TYPE of the generator), which the mesh placement needs (ComputeNailsPage.GreyReason, f816efc), and the composition Test is chosen on the page first, since the page greys the placements until a composition with a picture is chosen",
     "the checkbox is a CheckBox named 'Take the contours into account' in MeshPanel (ComputeNailsPage.xaml), automation id nails.mesh-contours-check; its value is the Boolean IsChecked of the control"
   ],
   "files": ["nails/circle-outline.loomora"],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "nails/circle-outline.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Circle outline", "timeout_ms": 10000},
     {"go": "shell.nav-compute-nails"},
+    {"set": "computenails.composition-combo", "value": "Test"},
+    {"expect": "computenails.composition-combo", "value": "Test"},
     {"set": "nails.placement-mesh-radio", "value": true},
     {"expect": "nails.placement-mesh-radio", "value": true},
     {"expect": "nails.mesh-contours-check", "value": true},

@@ -1,0 +1,41 @@
+{
+  "name": "recent-remove-row",
+  "description": "The cross button of a Recent projects row removes that entry from the list only: the file stays on disk, the project is not opened, and the list in settings.json is written, so the row is gone after a restart.",
+  "assumptions": [
+    "the fixtures are written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): refgen/basic.loomora (title Living room) and corpus/warning-warn.nail_distance.loomora (one warning)",
+    "the Recent projects list is shown only with no project open, so it is read and used after a restart (a restart keeps the list)",
+    "the rows are the file names without their extension, most recent first: after the two opens, warning-warn.nail_distance is first and basic second",
+    "each row has a cross button with the id project.recent<N>-remove-button, N the row index among the rows shown (the first row is 1): after the two opens the warning file is row 1 and basic row 2",
+    "the list is still shown after the removal, which shows that no project was opened by the click: a click on a row opens its project and hides the list",
+    "validate: the removed file is read back by the backend, so the file was not deleted",
+    "Recents.Remove writes the thumbnail cache of the row too (the application data folder), not the project file"
+  ],
+  "files": [
+    "refgen/basic.loomora",
+    "corpus/warning-warn.nail_distance.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"pick": "corpus/warning-warn.nail_distance.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.warnings-list", "contains": "warn.nail_distance", "timeout_ms": 10000},
+    {"invoke": "project.close-report-button"},
+
+    {"restart": true},
+    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance", "Opened today"], ["basic", "Opened today"]]},
+    {"invoke": "project.recent2-remove-button", "timeout_ms": 10000},
+    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance", "Opened today"]]},
+    {"expect_file": "refgen/basic.loomora", "check": "validate"},
+
+    {"restart": true},
+    {"expect_list": "project.recent-list", "rows": [["warning-warn.nail_distance", "Opened today"]]},
+    {"invoke": "project.recent1-remove-button", "timeout_ms": 10000},
+    {"expect_list": "project.recent-list", "rows": []},
+    {"expect_file": "corpus/warning-warn.nail_distance.loomora", "check": "validate"},
+
+    {"restart": true},
+    {"expect_list": "project.recent-list", "rows": []}
+  ]
+}

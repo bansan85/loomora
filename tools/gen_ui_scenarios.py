@@ -4,11 +4,13 @@
 Usage:
   python tools/gen_ui_scenarios.py                       write open-valid.json and open-invalid.json
   python tools/gen_ui_scenarios.py --check               fail when a committed scenario differs from the
-                                                         generated one, or when a scenario names a fixture
-                                                         that the corpus or refgen no longer produces
+                                                         generated one, when a scenario names a fixture
+                                                         that the corpus or refgen no longer produces, or
+                                                         when the committed composition differs from its source
   python tools/gen_ui_scenarios.py --fixtures [DIR] [--refgen EXE] [--path-fixture EXE]
                                                          write the fixtures into DIR (default
-                                                         tests/ui/fixtures; git ignores them): corpus/ (the
+                                                         tests/ui/fixtures, git ignores them except the committed
+                                                         composition/heart.loomora, not written here): corpus/ (the
                                                          files of tools/gen_invalid_corpus.py that a scenario
                                                          opens), errors/ (a locked and a read-only copy of
                                                          the basic reference), matrix/ (the field matrix
@@ -21,7 +23,7 @@ Usage:
                          tools/gen_large_project.py: large-project.json, usual-project-timing.json), and nails/
                          (circle-outline.loomora, see circle_outline_bytes; refgen/basic.loomora gets the
                          composition Test, see add_basic_composition), path/ (path-unsaved.loomora, see
-                         path_unsaved_bytes), and with --path-fixture, the
+                         path_unsaved_bytes, path-gpu-refused.loomora, see path_project_bytes), and with --path-fixture, the
                          path-reference.loomora of spec 006, with the composition Test (the outputs of the host
                          program loomora_path_fixture, which also writes path-reference-small.loomora: not used by a
                          scenario)
@@ -55,7 +57,11 @@ the metadata that must never reach a project file (FR-010). The JPEG is written 
 (a baseline encoder for flat 8 x 8 blocks) and checked by --check (structure, EXIF, decoded blocks), so that no
 binary is committed. --check-upright is the independent checker of the saved project: standard library only.
 
-Standard library only. Nothing generated is committed except the two scenario files.
+The compute engine scenarios (compute-engine-*.json, spec 009) are written by the same command. engine_time_text is the
+reference of the time rule of the Compute path page (seconds with one decimal below one minute, else minutes and seconds):
+the page must give the same text, and check_engine_time (run by --check) tests the rule on its edge values.
+
+Standard library only. Nothing generated is committed except the scenario files.
 Exit status: 0 on success, 1 on a failed check, 2 on a usage error.
 """
 import argparse
@@ -71,7 +77,7 @@ import subprocess
 import sys
 import zipfile
 import zlib
-from collections import OrderedDict
+from collections import OrderedDict, namedtuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -82,6 +88,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 OPEN_MS = 10000
+SPOOL_ROWS_MS = 10000  # the spool rows load late (dependents step 350): every spool expectation waits this long
 CURRENT = "corpus/valid-basic.loomora"  # the project that is open while a bad file is refused
 CURRENT_TITLE = "Reference"
 
@@ -113,6 +120,9 @@ LONG_STEPS = 1210                    # the scenario goes to step 1,204: a few st
 
 # The fixtures of nails/ (nails-outline-200.json): written by circle_outline_bytes(), checked by check_circle_outline().
 NAILS_FIXTURES = ("nails/circle-outline.loomora",)
+# The nail table of layouts-csv-import (Choose CSV file of the Nail layouts page): a header and three nails, in mm.
+TABLE_FIXTURES = ("nails/table.csv",)
+TABLE_CSV = b"x,y\n-100,0\n0,100\n100,0\n"
 CIRCLE_TITLE = "Circle outline"
 CIRCLE_FRAME = "Circle 200"            # the name the scenario selects: a 2D frame, a circle of 400 mm diameter, no exclusion zone
 CIRCLE_DIAMETER_MM = 400               # radius 200 mm: 1256.6 mm long, room for the 200 nails at 5 mm
@@ -124,6 +134,7 @@ CIRCLE_NAIL_DIAMETER_MM = 2
 CIRCLE_PICTURE = "Portrait"            # one grey picture, 32 x 32 px: a composition crops at least 16 px (jobs.cpp)
 CIRCLE_PICTURE_PX = 32
 CIRCLE_COMPOSITION = "Test"            # complete: its support, its layout and the picture above
+CIRCLE_PICTURE_TYPE = "solid_shapes"   # saved type of the picture: edge and mesh placements need solid shapes (ComputeNailsPage.GreyReason)
 CIRCLE_INCOMPLETE = "Without picture"  # its picture is number 2, which the project does not hold: incomplete (ADR 0035)
 
 # The composition of refgen/basic.loomora (scenarios nails-density-5000, nails-refused-values, nails-reopen and
@@ -135,6 +146,14 @@ REFGEN_BASIC = "refgen/basic.loomora"
 # import): a photograph, which the Images page shows before the size (ImagesPage.Summary, TypeText).
 BASIC_PICTURE_TYPE = "photograph"
 BASIC_PICTURE_TEXT = "Photograph"
+# refgen/basic-solid.loomora (scenarios nails-refused-values and nails-report-texts): the composed basic project with a second
+# picture and a second composition on it. The edge and mesh placements need a solid shapes picture and the density placement
+# needs a photograph (ComputeNailsPage.GreyReason), so the scenarios choose BASIC_COMPOSITION for density and SOLID_COMPOSITION
+# for edge and mesh. The other scenarios keep refgen/basic.loomora, whose Images page lists one picture.
+BASIC_SOLID_FIXTURES = ("refgen/basic-solid.loomora",)
+SOLID_PICTURE = "Portrait solid"       # image 2: the pixels of the Portrait, saved as solid shapes
+SOLID_PICTURE_TYPE = CIRCLE_PICTURE_TYPE
+SOLID_COMPOSITION = "Test solid"       # composition 2: the support, the layout and the image 2
 
 # The fixture of compute-path.json (spec 006 T045): written by the host program loomora_path_fixture, given with
 # --path-fixture (built by CMake on the host: core/tests/path/fixtures/loomora_path_fixture.cpp), and known here so
@@ -145,6 +164,23 @@ PATH_FIXTURES = ("path-reference.loomora",)
 # check_path_unsaved(). The project is saved without compute.json: the path must read what the editor holds, not the file.
 PATH_UNSAVED_FIXTURES = ("path/path-unsaved.loomora",)
 PATH_UNSAVED_TITLE = "Path unsaved"
+
+# The fixture of save-warnings-notice.json: written by warned_spools_bytes() into save/, checked by check_warned_spools().
+# The basic reference with SPOOLS_OVER_THRESHOLD spools: the format warns above 1,000 items per kind (requirements
+# specification, mandatory validation on import), on opening and on saving, so that Save as carries one warning.
+WARNED_SPOOLS_FIXTURES = ("save/spools-over-threshold.loomora",)
+WARN_ITEMS_PER_KIND = 1000
+SPOOLS_OVER_THRESHOLD = WARN_ITEMS_PER_KIND + 1
+
+# The engine scenarios of spec 009 (compute-engine-*.json). The first three open ENGINE_FIXTURE (the project of
+# compute-path). The fourth opens ENGINE_REFUSED_FIXTURE, a project the GPU refuses on every adapter: written by
+# path_project_bytes(ENGINE_REFUSED_SPEC), checked by check_engine_refused().
+ENGINE_FIXTURE = PATH_FIXTURES[0]
+ENGINE_REFUSED_FIXTURE = "path/path-gpu-refused.loomora"
+ENGINE_FIXTURES = (ENGINE_REFUSED_FIXTURE,)
+# Edge values of the time rule of the Compute path page: elapsed_ms, then the text the rule gives.
+ENGINE_TIME_CASES = ((0, "0.0 s"), (59940, "59.9 s"), (59999, "59.9 s"), (60000, "1 min 0 s"),
+                     (61500, "1 min 1 s"), (3600000, "60 min 0 s"))
 PATH_SUPPORT = "Circle 200"            # the support the scenario selects: the circle of CIRCLE_DIAMETER_MM
 PATH_LAYOUT = "Ring"                   # the layout the scenario selects: RING_NAILS nails on a ring, numbered from 1
 RING_NAILS = 16
@@ -156,6 +192,11 @@ PATH_PICTURE_PX = 32
 # The fixtures of large/ and usual/ (large-project.json, usual-project-timing.json): written by tools/gen_large_project.py
 # (about 14 MB and 1 MB; the large one takes about 10 s to write).
 PERF_FIXTURES = (("large/large-project.loomora", "large"), ("usual/usual-project.loomora", "usual"))
+
+# The fixture of composition/ is committed, not written here (tests/ui/fixtures/.gitignore keeps it). It copies the
+# input of tools/gen_composition_placements.py and must stay identical to it.
+COMMITTED_FIXTURE = "composition/heart.loomora"
+COMMITTED_SOURCE = os.path.join(ROOT, "tests", "placement", "composition", "heart.loomora")
 
 CORPUS_KINDS = ("valid", "warning", "invalid", "hostile", "large", "truncate")
 
@@ -251,7 +292,7 @@ def describe(data):
         return hits[0]
 
     if "compute.json" in names:
-        raise Fail("a fixture with a compute.json entry: the Images page adds its type and mode to the row, describe() does not know them")
+        raise Fail("a fixture with a compute.json entry: the Images page adds its type to the row, describe() does not know them")
     frames = []
     frame_names, frame_3d = {}, {}
     for i in order.get("frames", []):
@@ -1019,6 +1060,92 @@ def add_basic_composition(data):
     return buf.getvalue()
 
 
+def add_solid_picture(data):
+    """refgen/basic-solid.loomora: the composed basic project (add_basic_composition) with the picture SOLID_PICTURE as
+    image 2 (the entries of the Portrait copied under images/2, its type SOLID_PICTURE_TYPE saved in compute.json) and the
+    composition SOLID_COMPOSITION on it (composition 2, the support and the layout of the composition BASIC_COMPOSITION).
+    The photograph entries are not changed. The manifest counts, next id, order and entries follow. Returns the new bytes."""
+    import gen_field_matrix as gfm
+    src = zipfile.ZipFile(io.BytesIO(data))
+    old = OrderedDict((info.filename, src.read(info.filename)) for info in src.infolist())
+    files = OrderedDict()
+    for name, content in old.items():
+        files[name] = content
+        if name == "images/1/thumb.png":
+            picture = json.loads(old["images/1/image.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
+            picture["id"] = 2
+            picture["name"] = SOLID_PICTURE
+            for key in ("source", "target", "thumbnail"):
+                picture[key]["entry"] = picture[key]["entry"].replace("images/1/", "images/2/")
+            files["images/2/image.json"] = gfm.canon(picture)
+            for part in ("source.png", "target.png", "thumb.png"):
+                files["images/2/" + part] = old["images/1/" + part]
+    if "images/2/image.json" not in files:
+        raise Fail("%s has no images/1/thumb.png to copy" % REFGEN_BASIC)
+    jobs = json.loads(old["compute.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
+    jobs["compositions"]["2"] = composition(SOLID_COMPOSITION, 1, 1, 2, "rectangular")
+    jobs["next_composition_id"] = 3
+    jobs["images"]["2"] = OrderedDict([("adjustments", OrderedDict([("type", SOLID_PICTURE_TYPE)]))])
+    files["compute.json"] = gfm.canon(jobs)
+    man = json.loads(old["manifest.json"].decode("utf-8"), object_pairs_hook=OrderedDict)
+    man["counts"]["images"] = 2
+    man["next_id"]["image"] = 3
+    man["order"]["images"] = [1, 2]
+    entries = OrderedDict()
+    for name in man["entries"]:
+        entries[name] = man["entries"][name]
+        if name == "images/1/thumb.png":
+            for part in ("images/2/image.json", "images/2/source.png", "images/2/target.png", "images/2/thumb.png"):
+                entries[part] = None
+    for name in entries:
+        entries[name] = OrderedDict([("size", len(files[name])), ("sha256", gfm.sha256(files[name]))])
+    man["entries"] = entries
+    files["manifest.json"] = gfm.canon(man)
+    buf = io.BytesIO()
+    gfm.write_loomora(buf, OrderedDict((name, gfm.spec_bytes(content)) for name, content in files.items()))
+    return buf.getvalue()
+
+
+def check_solid_picture(data):
+    """refgen/basic-solid.loomora read with zipfile and json only: the checks of check_basic_composition (the photograph
+    composition and its entries), then the picture SOLID_PICTURE (image 2, its entries, the manifest counts) and the
+    composition SOLID_COMPOSITION of compute.json, with the picture types of the two pictures."""
+    label = BASIC_SOLID_FIXTURES[0]
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        if z.testzip() is not None:
+            raise Fail("%s: an entry fails its CRC-32" % label)
+
+        def j(name):
+            return json.loads(z.read(name).decode("utf-8"))
+        man = j("manifest.json")
+        names = set(z.namelist())
+        if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
+            raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
+        for name, entry in man["entries"].items():
+            content = z.read(name)
+            if entry["size"] != len(content) or entry["sha256"] != hashlib.sha256(content).hexdigest():
+                raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
+        if man["counts"]["images"] != 2 or man["order"]["images"] != [1, 2] or man["next_id"]["image"] != 3:
+            raise Fail("%s: the manifest holds %r images, order %r, next id %r" % (
+                label, man["counts"]["images"], man["order"]["images"], man["next_id"]["image"]))
+        first, second = j("images/1/image.json"), j("images/2/image.json")
+        if first["name"] != REFGEN["basic"]["images"][0] or second["name"] != SOLID_PICTURE or second["id"] != 2:
+            raise Fail("%s: the pictures are %r and %r" % (label, first["name"], second["name"]))
+        for part in ("source", "target", "thumbnail"):
+            if second[part]["entry"] not in names:
+                raise Fail("%s: the picture 2 names the missing entry %s" % (label, second[part]["entry"]))
+        jobs = j("compute.json")
+        found = {k: (c["name"], c["frame"], c["layout"], c["image"]) for k, c in jobs["compositions"].items()}
+        if found != {"1": (BASIC_COMPOSITION, 1, 1, 1), "2": (SOLID_COMPOSITION, 1, 1, 2)} or jobs["next_composition_id"] != 3:
+            raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
+        types = {k: v["adjustments"]["type"] for k, v in jobs["images"].items()}
+        if types != {"1": BASIC_PICTURE_TYPE, "2": SOLID_PICTURE_TYPE}:
+            raise Fail("%s: the picture types are %r" % (label, types))
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+
+
 def check_basic_composition(data):
     """refgen/basic.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest's entries (size
     and SHA-256 of each), and the composition BASIC_COMPOSITION of compute.json with its complete geometry. It is complete
@@ -1109,6 +1236,7 @@ def circle_outline_bytes():
     jobs["compositions"] = OrderedDict([("1", circle_composition(CIRCLE_COMPOSITION, 1)),
                                         ("2", circle_composition(CIRCLE_INCOMPLETE, 2))])
     jobs["next_composition_id"] = 3   # greater than every key of compositions (data-model.md, rule 2)
+    jobs["images"] = OrderedDict([("1", OrderedDict([("adjustments", OrderedDict([("type", CIRCLE_PICTURE_TYPE)]))]))])
     entries = gfm.assemble(model, "typical", jobs)
     entries["manifest.json"]["json"]["title"] = CIRCLE_TITLE
     buf = io.BytesIO()
@@ -1156,19 +1284,38 @@ def check_circle_outline(data):
         want_compositions = {"1": (CIRCLE_COMPOSITION, 1, 1, 1), "2": (CIRCLE_INCOMPLETE, 1, 1, 2)}
         if found != want_compositions or jobs["next_composition_id"] != 3:
             raise Fail("%s: the compositions are %r, next_composition_id %r" % (label, found, jobs["next_composition_id"]))
+        if jobs["images"] != {"1": {"adjustments": {"type": CIRCLE_PICTURE_TYPE}}}:
+            raise Fail("%s: the picture types are %r" % (label, jobs["images"]))
     except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError, TypeError) as e:
         raise Fail("%s is not a readable project: %s" % (label, e))
     return len(pts)
 
 
-# ---- the unsaved path project (compute-path-unsaved) ---------------------------------------------
-def path_unsaved_bytes():
-    """path/path-unsaved.loomora, the project of the compute-path-unsaved scenario: one 2D support PATH_SUPPORT (the circle
-    of CIRCLE_DIAMETER_MM), one nail layout PATH_LAYOUT of RING_NAILS interior nails on a circle of RING_RADIUS_MM, numbered
-    from 1, one picture PATH_PICTURE (a square grey PNG of PATH_PICTURE_PX px: its source, its target and its thumbnail), one
-    spool (the typical spool of tools/gen_field_matrix.py) and no compute.json: the project was saved without one. Built with
-    the entries of the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps):
-    the same bytes at every run."""
+# ---- the path projects (compute-path-unsaved, compute-engine-forced-gpu-refused) -----------------
+# A GPU buffer holds at most 2048 MB (max_buffer_mb, data-model.md) and a canvas pixel takes 4 bytes, so no usable
+# adapter takes more than GPU_MAX_PIXELS canvas pixels: a standard canvas above it is refused on every GPU (engine_choice.cpp).
+GPU_MAX_PIXELS = 2048 * 1024 * 1024 // 4
+# A project of this family: its title, its support (name, diameter in mm), the radius in mm of the ring of nails, the
+# string diameter in mm (None: the typical spool of tools/gen_field_matrix.py, 0.3 mm), and the name of the composition
+# that compute.json holds (None: the project is saved without a compute.json).
+PathSpec = namedtuple("PathSpec", "title support support_mm ring_mm string_mm composition")
+PathSpec.__new__.__defaults__ = (None,)
+PATH_MIN_DISTANCE_MM = 1               # the layout settings of compute.json of a path project with a composition
+PATH_UNSAVED_SPEC = PathSpec(PATH_UNSAVED_TITLE, PATH_SUPPORT, CIRCLE_DIAMETER_MM, RING_RADIUS_MM, None)
+# 2320 mm at 0.1 mm per pixel: 23,200 px per side, 538,240,000 px, above GPU_MAX_PIXELS.
+# The composition makes Start computation enabled.
+ENGINE_REFUSED_SPEC = PathSpec("Path GPU refused", "Circle 2320", 2320, 1000, 0.1, "Test")
+
+
+def path_project_bytes(spec):
+    """The project of spec: one 2D circle support of spec.support_mm, one nail layout PATH_LAYOUT of RING_NAILS interior
+    nails on a circle of spec.ring_mm, numbered from 1, one picture PATH_PICTURE (a square grey PNG of PATH_PICTURE_PX px:
+    its source, its target and its thumbnail) and one spool (the typical spool of tools/gen_field_matrix.py, with the
+    diameter spec.string_mm when it is set). Without spec.composition no compute.json: the project was saved without one.
+    With it, a compute.json holds that composition (support 1, layout 1, picture 1, fit circular), the settings of the
+    layout and the picture type, as add_basic_composition does. Built with the entries of
+    the field matrix (gen_field_matrix.assemble) and written by its write_loomora (zipfile, fixed timestamps): the same
+    bytes at every run."""
     import gen_field_matrix as gfm
     model = gfm.Model()
     side = PATH_PICTURE_PX
@@ -1185,34 +1332,51 @@ def path_unsaved_bytes():
     model.images = [dict(case="path", id=1, source=("png", picture_png, picture_gen),
                          target=(picture_png, picture_gen), thumb=(picture_png, picture_gen), doc=picture)]
     nails = [OrderedDict([("id", k),
-                          ("x", gfm.num(RING_RADIUS_MM * math.cos(2 * math.pi * k / RING_NAILS))),
-                          ("y", gfm.num(RING_RADIUS_MM * math.sin(2 * math.pi * k / RING_NAILS))),
+                          ("x", gfm.num(spec.ring_mm * math.cos(2 * math.pi * k / RING_NAILS))),
+                          ("y", gfm.num(spec.ring_mm * math.sin(2 * math.pi * k / RING_NAILS))),
                           ("diameter", RING_NAIL_DIAMETER_MM), ("kind", "interior")])
              for k in range(1, RING_NAILS + 1)]
     layout = dict(case="path", id=1, nails=OrderedDict([("nails", nails)]),
                   doc=OrderedDict([("id", 1), ("name", PATH_LAYOUT), ("frame", 1), ("nail_count", RING_NAILS)]))
     model.frames = [dict(case="path", id=1, mesh=None, mesh_light=None, mesh_src=None, layouts=[layout],
-                         doc=OrderedDict([("id", 1), ("name", PATH_SUPPORT), ("kind", "2d"),
-                                          ("dimensions", OrderedDict([("width_mm", CIRCLE_DIAMETER_MM),
-                                                                      ("height_mm", CIRCLE_DIAMETER_MM)])),
+                         doc=OrderedDict([("id", 1), ("name", spec.support), ("kind", "2d"),
+                                          ("dimensions", OrderedDict([("width_mm", spec.support_mm),
+                                                                      ("height_mm", spec.support_mm)])),
                                           ("background", "#ffffff"),
-                                          ("outline", gfm.shape("circle", CIRCLE_DIAMETER_MM, CIRCLE_DIAMETER_MM)),
+                                          ("outline", gfm.shape("circle", spec.support_mm, spec.support_mm)),
                                           ("exclusions", []), ("surface", "plane")]))]
     typical = gfm.build_model()
-    model.spools = [typical.spools[typical.spool_cases.index("typical")]]
+    spool = typical.spools[typical.spool_cases.index("typical")]
+    if spec.string_mm is not None:
+        spool = OrderedDict(spool, diameter_mm=spec.string_mm)
+    model.spools = [spool]
     model.spool_cases = ["typical"]
-    entries = gfm.assemble(model, "typical")
-    entries["manifest.json"]["json"]["title"] = PATH_UNSAVED_TITLE
+    entries = gfm.assemble(model, "typical", path_compute(spec))
+    entries["manifest.json"]["json"]["title"] = spec.title
     buf = io.BytesIO()
     gfm.write_loomora(buf, entries)
     return buf.getvalue()
 
 
-def check_path_unsaved(data):
-    """path/path-unsaved.loomora read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title, counts,
-    and the size and SHA-256 of every entry it lists), no compute.json, the support, the layout and its nails on the circle,
-    the picture (square, with a square PNG target: the support's aspect ratio) and the one spool. Returns the number of nails."""
-    label = PATH_UNSAVED_FIXTURES[0]
+def path_compute(spec):
+    """The compute.json document of a path project of spec (None without spec.composition): the composition on the
+    support 1, the layout 1 and the picture 1, the settings of the layout and the type of the picture."""
+    if spec.composition is None:
+        return None
+    return OrderedDict([("version", 1), ("next_composition_id", 2),
+                        ("layouts", OrderedDict([("1", OrderedDict([("min_distance_mm", PATH_MIN_DISTANCE_MM),
+                                                                   ("nail_diameter_mm", RING_NAIL_DIAMETER_MM)]))])),
+                        ("compositions", OrderedDict([("1", circle_composition(spec.composition, 1))])),
+                        ("images", OrderedDict([("1", OrderedDict([("adjustments", OrderedDict(
+                            [("type", BASIC_PICTURE_TYPE)]))]))]))])
+
+
+def check_path_project(data, label, spec):
+    """A project of path_project_bytes read with zipfile and json only: the zip (CRC-32 of every entry), the manifest (title,
+    counts, and the size and SHA-256 of every entry it lists), no compute.json without spec.composition and with it the
+    compute.json of path_compute, the support of spec, the layout and its nails
+    on the circle of spec.ring_mm, the picture (square, with a square PNG target: the support's aspect ratio) and the one
+    spool. Returns the number of nails."""
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
         if z.testzip() is not None:
@@ -1223,10 +1387,13 @@ def check_path_unsaved(data):
             return json.loads(z.read(name).decode("utf-8"))
         man = j("manifest.json")
         want = {"frames": 1, "layouts": 1, "images": 1, "spools": 1, "results": 0}
-        if man["title"] != PATH_UNSAVED_TITLE or dict(man["counts"]) != want:
+        if man["title"] != spec.title or dict(man["counts"]) != want:
             raise Fail("%s: the title is %r and the counts are %r" % (label, man["title"], man["counts"]))
-        if "compute.json" in names:
-            raise Fail("%s holds a compute.json: the scenario needs a project saved without one" % label)
+        if (spec.composition is None) == ("compute.json" in names):
+            raise Fail("%s: compute.json is %s, expected %s" % (label, "present" if "compute.json" in names else "absent",
+                                                                 "absent" if spec.composition is None else "present"))
+        if spec.composition is not None and j("compute.json") != json.loads(json.dumps(path_compute(spec))):
+            raise Fail("%s: compute.json is not the one of path_compute (the composition %s)" % (label, spec.composition))
         if set(man["entries"]) != names - {"mimetype", "manifest.json"}:
             raise Fail("%s: the manifest lists %s, the archive holds %s" % (label, sorted(man["entries"]), sorted(names)))
         for name, entry in man["entries"].items():
@@ -1234,16 +1401,16 @@ def check_path_unsaved(data):
             if entry["size"] != len(content) or entry["sha256"] != hashlib.sha256(content).hexdigest():
                 raise Fail("%s: the manifest size or SHA-256 of %s does not match the entry" % (label, name))
         frame = j("frames/1/frame.json")
-        if frame["name"] != PATH_SUPPORT or frame["kind"] != "2d" or frame["exclusions"] != []:
-            raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], PATH_SUPPORT))
-        if frame["dimensions"] != {"width_mm": CIRCLE_DIAMETER_MM, "height_mm": CIRCLE_DIAMETER_MM}:
-            raise Fail("%s: the frame is %r, expected a circle of %d mm" % (label, frame["dimensions"], CIRCLE_DIAMETER_MM))
+        if frame["name"] != spec.support or frame["kind"] != "2d" or frame["exclusions"] != []:
+            raise Fail("%s: the frame is %r, expected %r with no exclusion zone" % (label, frame["name"], spec.support))
+        if frame["dimensions"] != {"width_mm": spec.support_mm, "height_mm": spec.support_mm}:
+            raise Fail("%s: the frame is %r, expected a circle of %d mm" % (label, frame["dimensions"], spec.support_mm))
         layout = j("frames/1/layouts/1/layout.json")
         if layout["name"] != PATH_LAYOUT or layout["nail_count"] != RING_NAILS:
             raise Fail("%s: the layout is %r with %r nails" % (label, layout["name"], layout["nail_count"]))
         pts = [(n["x"], n["y"]) for n in j("frames/1/layouts/1/nails.json")["nails"]]
-        if len(pts) != RING_NAILS or any(abs(math.hypot(x, y) - RING_RADIUS_MM) > 0.01 for x, y in pts):
-            raise Fail("%s: the layout does not hold %d nails on the circle of %d mm" % (label, RING_NAILS, RING_RADIUS_MM))
+        if len(pts) != RING_NAILS or any(abs(math.hypot(x, y) - spec.ring_mm) > 0.01 for x, y in pts):
+            raise Fail("%s: the layout does not hold %d nails on the circle of %d mm" % (label, RING_NAILS, spec.ring_mm))
         picture = j("images/1/image.json")
         if picture["name"] != PATH_PICTURE or picture["width_px"] != PATH_PICTURE_PX or picture["height_px"] != PATH_PICTURE_PX:
             raise Fail("%s: the picture is %r, expected %r of %d px" % (label, picture["name"], PATH_PICTURE, PATH_PICTURE_PX))
@@ -1261,9 +1428,75 @@ def check_path_unsaved(data):
     return len(pts)
 
 
+def path_unsaved_bytes():
+    """path/path-unsaved.loomora, the project of the compute-path-unsaved scenario (see path_project_bytes)."""
+    return path_project_bytes(PATH_UNSAVED_SPEC)
+
+
+def check_path_unsaved(data):
+    """path/path-unsaved.loomora read as check_path_project says. Returns the number of nails."""
+    return check_path_project(data, PATH_UNSAVED_FIXTURES[0], PATH_UNSAVED_SPEC)
+
+
+def check_engine_refused(data):
+    """path/path-gpu-refused.loomora: a check_path_project of ENGINE_REFUSED_SPEC, with its spool of the string diameter, and a
+    standard canvas (one pixel per string diameter, canvas.cpp) above GPU_MAX_PIXELS, so that every usable adapter refuses
+    it. Returns the canvas size in pixels per side."""
+    label, spec = ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC
+    check_path_project(data, label, spec)
+    try:
+        spool = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("spools.json").decode("utf-8"))["spools"][0]
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError, IndexError) as e:
+        raise Fail("%s is not a readable project: %s" % (label, e))
+    if spool["diameter_mm"] != spec.string_mm:
+        raise Fail("%s: the spool is %r mm, expected %r" % (label, spool["diameter_mm"], spec.string_mm))
+    width_um, string_um = round(spec.support_mm * 1000), round(spec.string_mm * 1000)
+    side = -(-width_um // string_um)   # ceil(width / pixel), the standard canvas of canvas_size
+    if side * side <= GPU_MAX_PIXELS:
+        raise Fail("%s: the standard canvas is %d x %d px, not above the %d px of the largest GPU buffer"
+                   % (label, side, side, GPU_MAX_PIXELS))
+    return side
+
+
+def warned_spools_bytes():
+    """save/spools-over-threshold.loomora: the basic reference (tools/loomora_pyfmt.py) with SPOOLS_OVER_THRESHOLD spools, so
+    that the one warning of the file is the count of spools above the threshold."""
+    import loomora_pyfmt as pf
+    project = pf.basic_project()
+    project.set("spools.json", OrderedDict([("spools", [pf.spool(i, "Spool %d" % i)
+                                                         for i in range(1, SPOOLS_OVER_THRESHOLD + 1)])]))
+    return project.build()
+
+
+def check_warned_spools(data):
+    """save/spools-over-threshold.loomora read with tools/check_loomora.py: valid, with SPOOLS_OVER_THRESHOLD spools and one
+    issue, a warn.count. Returns the number of spools."""
+    import check_loomora as cl
+    report = cl.check_bytes(data, WARNED_SPOOLS_FIXTURES[0])
+    issues = [(i.severity, i.code) for i in report.issues]
+    if not report.valid or issues != [("warning", "warn.count")]:
+        raise Fail("%s: expected a valid project with the one warning warn.count, got %r" % (WARNED_SPOOLS_FIXTURES[0], issues))
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+        spools = len(json.loads(z.read("spools.json").decode("utf-8"))["spools"])
+        counted = json.loads(z.read("manifest.json").decode("utf-8"))["counts"]["spools"]
+    except (zipfile.BadZipfile, OSError, ValueError, KeyError) as e:
+        raise Fail("%s is not a readable project: %s" % (WARNED_SPOOLS_FIXTURES[0], e))
+    if spools != SPOOLS_OVER_THRESHOLD or counted != SPOOLS_OVER_THRESHOLD:
+        raise Fail("%s holds %d spools (manifest: %d), expected %d" % (WARNED_SPOOLS_FIXTURES[0], spools, counted,
+                                                                          SPOOLS_OVER_THRESHOLD))
+    return spools
+
+
 # ---- scenario text -------------------------------------------------------------------------------
-def dumps_scenario(name, description, assumptions, files, steps):
+def dumps_scenario(name, description, assumptions, files, steps, gpu_report=None, double_env=None):
+    """The scenario text. gpu_report "unusable" adds the key that makes the UI test runner install an unusable GPU report.
+    double_env (a dict of environment variables) adds the key that runs the scenario on the test-double build with them."""
     lines = ["{", '  "name": %s,' % json.dumps(name), '  "description": %s,' % json.dumps(description)]
+    if gpu_report is not None:
+        lines.append('  "gpu_report": %s,' % json.dumps(gpu_report))
+    if double_env is not None:
+        lines.append('  "double_env": %s,' % json.dumps(double_env))
     lines.append('  "assumptions": [')
     lines.append(",\n".join("    " + json.dumps(a) for a in assumptions))
     lines.append("  ],")
@@ -1278,8 +1511,7 @@ def dumps_scenario(name, description, assumptions, files, steps):
 
 
 def open_steps(path):
-    return [{"go": "shell.nav-project"},
-            {"pick": path},
+    return [{"pick": path},
             {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS}]
 
 
@@ -1290,10 +1522,14 @@ def rows(items, details=None):
     return [[x, d] if d else [x] for x, d in zip(items, details)]
 
 
-def expected_pages(path, exp):
+def expected_pages(path, exp, clean=False, close_report=False):
+    """The steps that open a file and read its pages. clean: the file has no error and no warning, so no report is shown.
+    close_report: the file shows the report popup (a light project), which is modal and is closed after the pages are read."""
     steps = open_steps(path)
     steps.append({"expect": "project.title-box", "value": exp["title"], "timeout_ms": OPEN_MS})
-    steps.append({"expect": "project.errors-none-text", "value": "None"})
+    steps.append({"expect_absent": "project.errors-list"})
+    if clean:
+        steps.append({"expect_absent": "project.report-panel"})
     frame_rows = [[name, DETAIL_3D] if is_3d else [name] for name, is_3d in exp["frames"]]
     workshop = [(r[0], facts) for r, facts in zip(exp["results"], exp["result_facts"]) if not r[1]]
     steps += [{"go": "shell.nav-images"},
@@ -1302,10 +1538,12 @@ def expected_pages(path, exp):
               {"go": "shell.nav-layouts"},
               {"expect_list": "layouts.layout-list", "rows": rows(exp["layouts"], exp["layout_details"])},
               {"go": "shell.nav-spools"},
-              {"expect_list": "spools.spool-list", "rows": rows(exp["spools"], exp["spool_details"])},
+              {"expect_list": "spools.spool-list", "rows": rows(exp["spools"], exp["spool_details"]), "timeout_ms": SPOOL_ROWS_MS},
               {"go": "shell.nav-workshop"},
               {"expect_list": "workshop.available-list", "rows": rows([n for n, _ in workshop], [f for _, f in workshop])},
               {"expect_file": path, "check": "same-bytes"}]
+    if close_report:
+        steps.append({"invoke": "project.close-report-button"})
     return steps
 
 
@@ -1323,7 +1561,7 @@ def gen_open_valid(cases):
         exp = REFGEN[name]
         if name == "basic":  # the composed file (add_basic_composition) holds the picture type of its Portrait
             exp = dict(exp, image_details=[BASIC_PICTURE_TEXT + ", " + d for d in exp["image_details"]])
-        steps += expected_pages(path, exp)
+        steps += expected_pages(path, exp, clean=name == "basic", close_report=not exp["editable"])
         count += 1
     for c in cases:
         if c.kind not in ("valid", "warning"):
@@ -1333,18 +1571,19 @@ def gen_open_valid(cases):
             raise Fail("corpus file %s is a warning file without a warning code" % c.filename)
         path = "corpus/" + c.filename
         files.append(path)
-        steps += expected_pages(path, describe(c.build()))
+        exp = describe(c.build())
+        steps += expected_pages(path, exp, clean=c.kind == "valid" and exp["editable"],
+                                close_report=c.kind == "valid" and not exp["editable"])
         if c.kind == "warning":
-            steps.append({"go": "shell.nav-project"})
             steps.append({"expect": "project.warnings-list", "contains": meta["code"]})
             steps.append({"invoke": "project.close-report-button"})
         count += 1
     assumptions = [
         "the files are fixtures: python tools/gen_ui_scenarios.py --fixtures [--refgen <loomora_refgen>] writes them into tests/ui/fixtures/ (refgen/ for the outputs of loomora_refgen, corpus/ for tools/gen_invalid_corpus.py); they are not committed",
-        "every file is opened with Open on the Project page; a file that was not edited is not unsaved, so no prompt appears between two files",
-        "the report area of the Project page is shown after every open, with None under a heading that has no issue; a warning-only file lists its code in project.warnings-list and project.errors-none-text stays None",
+        "every file is opened with Open in the title bar; a file that was not edited is not unsaved, so no prompt appears between two files",
+        "the report popup is shown only for a file with an error, a warning or a light profile: a clean full file (refgen basic, the valid full corpus files) shows no report (project.report-panel is absent), and project.errors-list is absent when the file has no error; a warning-only file lists its code in project.warnings-list",
         "a row of expect_list is the list of the cells the page shows for one item: the name, then its detail when it has one (Images: the size, Spools: colour, diameter and length, Workshop: steps and spools, 3D frames: '3D, planned'; Nail layouts: 'Support: <name>', with ', 3D, planned' on a 3D support), each read from the file itself by tools/gen_ui_scenarios.py",
-        "the report area is read on the Project page, so a step goes back to it after the pages are read",
+        "the report popup is read when it opens and closed before the next step (it is modal)",
         "the Supports and Nail layouts lists show every item, a 3D one read-only; the Workshop available list shows only the results of 2D frames (a result of a 3D frame is not offered to the workshop, FR-013)",
         "same-bytes: opening a file leaves its bytes and modification time unchanged (FR-004)",
         "expected content of a corpus file is read from the file itself by tools/gen_ui_scenarios.py; the one of a refgen reference is its REFGEN table, checked against the real outputs by --refgen-dir",
@@ -1378,8 +1617,7 @@ def gen_open_invalid(cases):
                        % (c.filename, meta["code"], meta["severity"]))
         path = "corpus/" + c.filename
         files.append(path)
-        steps += [{"go": "shell.nav-project"},
-                  {"pick": path},
+        steps += [{"pick": path},
                   {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
                   {"expect": "project.errors-list", "contains": expected_code(meta), "timeout_ms": OPEN_MS},
                   {"expect": "project.title-box", "value": CURRENT_TITLE},
@@ -1408,20 +1646,204 @@ def gen_roundtrip_matrix():
     return len(files), dumps_scenario("roundtrip-matrix", description, assumptions, files, steps)
 
 
+# ---- the compute engine scenarios (spec 009, contracts/ui-compute-path-engine.md) ---------------
+def engine_time_text(elapsed_ms):
+    """The time after a run: seconds with one decimal below one minute ("59.9 s"), else minutes and seconds
+    ("1 min 1 s"). Digits past the shown ones are cut, not rounded. Raises ValueError unless elapsed_ms is a
+    whole, non-negative number of milliseconds."""
+    if type(elapsed_ms) is not int or elapsed_ms < 0:
+        raise ValueError("elapsed_ms must be a whole number of milliseconds, not %r" % (elapsed_ms,))
+    if elapsed_ms < 60000:
+        tenths = elapsed_ms // 100
+        return "%d.%d s" % (tenths // 10, tenths % 10)
+    minutes, seconds = divmod(elapsed_ms // 1000, 60)
+    return "%d min %d s" % (minutes, seconds)
+
+
+def engine_time_refused(value):
+    """True when engine_time_text refuses the value."""
+    try:
+        engine_time_text(value)
+    except ValueError:
+        return True
+    return False
+
+
+def check_engine_time():
+    """engine_time_text gives the expected text on every edge value and refuses a float, a negative and a bool.
+    Returns the number of edge values."""
+    for elapsed_ms, text in ENGINE_TIME_CASES:
+        got = engine_time_text(elapsed_ms)
+        if got != text:
+            raise Fail("engine_time_text(%d) is %r, expected %r" % (elapsed_ms, got, text))
+    for bad in (59.94, -1, True):
+        if not engine_time_refused(bad):
+            raise Fail("engine_time_text accepts %r" % (bad,))
+    return len(ENGINE_TIME_CASES)
+
+
+def engine_open_steps(path):
+    """The steps that open the project and show the engine control of the Compute path page."""
+    return [{"pick": path}, {"invoke": "project.open-project-button", "timeout_ms": OPEN_MS},
+            {"go": "shell.nav-compute"}, {"invoke": "compute.quality-and-engine-section"}]
+
+
+def engine_gpu_usable():
+    description = ("Compute path engine control with a usable GPU (spec 009, US2): Auto chooses the GPU, the text before "
+                   "the run names it, GPU can be chosen, and the text after the run names the GPU and the time.")
+    assumptions = [
+        "the test machine has a hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, so the GPU item "
+        "is enabled. On another machine the first expect fails: the wrong state is reported, never skipped.",
+        "the page opens on Auto, so the text before the run is Engine: GPU (<adapter>). The adapter name is not known to "
+        "this tool: each expect checks the fixed part of the text with contains.",
+        "the first expect waits for the capability answer: Checking the graphics card... shows until it comes. The 10 s "
+        "timeout covers the shader compile (0.1 to 1 s).",
+        "contract ui-compute-path-engine.md adds no automation id for the items. The GPU item is checked by setting it: "
+        "the set must succeed and the text must then name the GPU.",
+        "after the run the text is Engine: GPU (<adapter>), <time>. The time is not known to this tool: the time rule "
+        "is checked by engine_time_text, not by this scenario.",
+        "Engine requested and Engine used in the parameters of the saved result are not checked: the parameters view has "
+        "no automation id yet (open point), so no step names it.",
+    ]
+    steps = engine_open_steps(ENGINE_FIXTURE) + [
+        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect": "compute.engine-combo", "value": "Auto"},
+        {"set": "compute.engine-combo", "value": "GPU"},
+        {"expect": "compute.engine-combo", "value": "GPU"},
+        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect_enabled": "compute.start-computation-button"},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"expect": "compute.engine-text", "contains": "), ", "timeout_ms": 10000},
+    ]
+    return "compute-engine-gpu-usable", description, assumptions, [ENGINE_FIXTURE], steps
+
+
+def engine_gpu_unusable():
+    description = ("Compute path engine control with no usable GPU (spec 009, US2): Auto falls back to the CPU and the text "
+                   "gives the reason, CPU can be chosen with its exact text, and the run goes on the CPU.")
+    assumptions = [
+        "the scenario key gpu_report is unusable: before the first step the test runner replaces the report of "
+        "loomora_path_gpu_info that the page reads by an unusable one, whatever the machine has. This is a test-only seam of "
+        "the runner, the product code reads no test flag.",
+        "the GPU item is disabled, with the reason of the report as its tooltip and as the text under the control. The "
+        "tooltip sits on the item and no step reads a combo item, so only the text is checked (open point).",
+        "the reason is the report's reason, one line. Its text is not known to this tool: the expect reads the fixed part "
+        "Engine: CPU. with contains.",
+        "after a run on the CPU chosen by hand the text is Engine: CPU, <time>. No reason follows, because CPU was not "
+        "chosen by Auto. The time is checked by engine_time_text, not by this scenario.",
+    ]
+    steps = engine_open_steps(ENGINE_FIXTURE) + [
+        {"expect": "compute.engine-combo", "value": "Auto"},
+        {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+        {"expect_enabled": "compute.start-computation-button"},
+        {"set": "compute.engine-combo", "value": "CPU"},
+        {"expect": "compute.engine-combo", "value": "CPU"},
+        {"expect": "compute.engine-text", "value": "Engine: CPU."},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
+    ]
+    return "compute-engine-gpu-unusable", description, assumptions, [ENGINE_FIXTURE], steps
+
+
+def engine_auto_cpu():
+    description = ("Compute path engine control on Auto with no usable GPU (spec 009, US2, Auto on the CPU): the text before "
+                   "the run is Engine: CPU. with the reason, and the text after the run is Engine: CPU, with the time and "
+                   "the reason.")
+    assumptions = [
+        "the scenario key gpu_report is unusable, as in compute-engine-gpu-unusable: the test runner replaces the report "
+        "that the page reads by an unusable one before the first step (test-only seam), whatever the machine has.",
+        "the key double_env sets LOOMORA_TEST_GPU_REPORT to unusable on the test-double build (tools/run_ui_tests.py): the "
+        "library finds no Direct3D 12 (path/gpu/gpu_runtime.cpp, test double only), so its Auto choice is the CPU with the "
+        "reason of its report, whatever the machine has. The page and the library see the same state.",
+        "the reason is the report's reason and is not known to this tool: each expect reads the fixed "
+        "part of the text with contains.",
+        "after the run the reason follows the time (Engine: CPU, <time>. <reason>): the fixed part Engine: CPU, is checked, "
+        "the time by engine_time_text, the reason is not checked.",
+    ]
+    steps = engine_open_steps(ENGINE_FIXTURE) + [
+        {"expect": "compute.engine-combo", "value": "Auto"},
+        {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+        {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000},
+    ]
+    return "compute-engine-auto-cpu", description, assumptions, [ENGINE_FIXTURE], steps
+
+
+def engine_forced_gpu_refused():
+    description = ("Compute path engine control with GPU forced on a project that the GPU does not fit (spec 009, "
+                   "contracts/ui-compute-path-engine.md, Failure at Start): the refusal shows under the engine control, "
+                   "Start stays enabled, and CPU runs.")
+    assumptions = [
+        "the GPU is usable on the test machine (first expect), so the refusal is the fit of the project (single buffer "
+        "limit, data-model.md) and not the capability.",
+        "the key double_env sets LOOMORA_TEST_GPU_MEMORY_BYTES to 9500000000 on the test-double build: a GPU request is "
+        "checked and created with that memory (PathComputationSession.AvailableFor), so the job takes the standard level "
+        "whatever the host has. The standard level of this project needs 9,150,254,848 bytes (Job::estimate_bytes), so "
+        "9.5 GB is above it. Without the key the host's free memory decides the level: with less than 9.15 GB, the job runs "
+        "at a lower level that the GPU fits. The CPU run keeps the memory of the host.",
+        "tests/ui/fixtures/path/path-gpu-refused.loomora is written by --fixtures (path_project_bytes of ENGINE_REFUSED_SPEC): "
+        "a 2320 mm support with a 0.1 mm string and the composition Test gives a standard canvas of 23,200 px per side (538,240,000 px), above the "
+        "536,870,912 px that the largest GPU buffer holds (2048 MB at 4 bytes per pixel), so every usable adapter refuses it.",
+        "the fixture saves no compute_path, so the page opens with no composition and Start computation is disabled. The "
+        "composition Test is chosen with compute.composition-combo, as compute-path-unsaved does, and the step that "
+        "follows waits for Start computation to be enabled (the page validates its inputs 200 ms after a change).",
+        "the refusal is LOOMORA_ERR_INVALID_ITEM or LOOMORA_ERR_NO_MEMORY with a message that starts with engine: , shown "
+        "in compute.engine-text, the live region under the control.",
+    ]
+    steps = engine_open_steps(ENGINE_REFUSED_FIXTURE) + [
+        {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+        {"set": "compute.composition-combo", "value": "Test"},
+        {"expect_enabled": "compute.start-computation-button", "timeout_ms": 10000},
+        {"set": "compute.engine-combo", "value": "GPU"},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.engine-text", "contains": "engine: ", "timeout_ms": 10000},
+        {"expect_enabled": "compute.start-computation-button"},
+        {"set": "compute.engine-combo", "value": "CPU"},
+        {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+        {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 180000},
+    ]
+    return "compute-engine-forced-gpu-refused", description, assumptions, [ENGINE_REFUSED_FIXTURE], steps
+
+
+# The engine scenarios that run with the unusable GPU report installed by the test runner (UiTest/GpuReportSeam.cs).
+UNUSABLE_GPU_SCENARIOS = ("compute-engine-gpu-unusable", "compute-engine-auto-cpu")
+# The environment of the test-double build for the engine scenarios whose library side needs a fixed state.
+ENGINE_DOUBLE_ENV = {"compute-engine-auto-cpu": {"LOOMORA_TEST_GPU_REPORT": "unusable"},
+                     "compute-engine-forced-gpu-refused": {"LOOMORA_TEST_GPU_MEMORY_BYTES": "9500000000"}}
+
+
+def gen_compute_engine():
+    """The four engine scenarios of spec 009, as {file name: (file count, text)}."""
+    out = {}
+    for name, description, assumptions, files, steps in (engine_gpu_usable(), engine_gpu_unusable(),
+                                                         engine_auto_cpu(), engine_forced_gpu_refused()):
+        gpu_report = "unusable" if name in UNUSABLE_GPU_SCENARIOS else None
+        out[name + ".json"] = (len(files), dumps_scenario(name, description, assumptions, files, steps, gpu_report,
+                                                          ENGINE_DOUBLE_ENV.get(name)))
+    return out
+
+
 def generate():
     cases = corpus_cases()
-    return {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
-            "roundtrip-matrix.json": gen_roundtrip_matrix()}
+    out = {"open-valid.json": gen_open_valid(cases), "open-invalid.json": gen_open_invalid(cases),
+           "roundtrip-matrix.json": gen_roundtrip_matrix()}
+    out.update(gen_compute_engine())
+    return out
 
 
 # ---- commands --------------------------------------------------------------------------------------
 def check_fixture_names(cases):
-    """Every fixture that a committed scenario lists must still be produced."""
+    """Every fixture that a committed scenario lists must still be produced or committed."""
     corpus = set("corpus/" + c.filename for c in cases)
     refgen = set("refgen/%s.loomora" % n for n in refgen_names())
     known = (corpus | refgen | set(ERROR_FIXTURES) | set(MATRIX_FIXTURES) | set(picture_fixture_names())
              | set(WEBP_FIXTURES) | set(WORKSHOP_FIXTURES) | set(rel for rel, _ in PERF_FIXTURES)
-             | set(NAILS_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES))
+             | set(NAILS_FIXTURES) | set(BASIC_SOLID_FIXTURES) | set(TABLE_FIXTURES) | set(PATH_FIXTURES) | set(PATH_UNSAVED_FIXTURES)
+             | set(WARNED_SPOOLS_FIXTURES) | set(ENGINE_FIXTURES) | {COMMITTED_FIXTURE})
     checked = 0
     for fname in sorted(os.listdir(SCENARIOS)):
         if not fname.endswith(".json"):
@@ -1431,9 +1853,24 @@ def check_fixture_names(cases):
         for path in doc.get("files", []):
             checked += 1
             if path not in known:
-                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES and PATH_UNSAVED_FIXTURES do not produce"
+                raise Fail("%s lists the fixture %s that the corpus, refgen.cpp, ERROR_FIXTURES, MATRIX_FIXTURES, PICTURE_FIXTURES, WORKSHOP_FIXTURES, PERF_FIXTURES, NAILS_FIXTURES, PATH_FIXTURES, PATH_UNSAVED_FIXTURES, WARNED_SPOOLS_FIXTURES, ENGINE_FIXTURES and COMMITTED_FIXTURE do not produce"
                            % (fname, path))
     return checked
+
+
+def check_committed_fixture():
+    """The committed composition exists and is byte-identical to the input of tools/gen_composition_placements.py."""
+    path = os.path.join(FIXTURES, *COMMITTED_FIXTURE.split("/"))
+    try:
+        with open(path, "rb") as f:
+            have = f.read()
+        with open(COMMITTED_SOURCE, "rb") as f:
+            source = f.read()
+    except OSError as e:
+        raise Fail("cannot read %s or %s: %s" % (path, COMMITTED_SOURCE, e))
+    if have != source:
+        raise Fail("%s differs from %s, the input of tools/gen_composition_placements.py" % (path, COMMITTED_SOURCE))
+    return len(have)
 
 
 def do_check():
@@ -1448,6 +1885,8 @@ def do_check():
             raise Fail("%s differs from the generated scenario: run python tools/gen_ui_scenarios.py" % path)
         print("ok %s: %d files, identical to the generated scenario" % (fname, count))
     print("ok %d fixture names listed by the committed scenarios exist" % check_fixture_names(corpus_cases()))
+    print("ok %s is the committed copy of tests/placement/composition/heart.loomora, identical (%d bytes)"
+          % (COMMITTED_FIXTURE, check_committed_fixture()))
     print("ok the EXIF picture is a %d byte JPEG (%dx%d px, orientation 6, metadata, flat blocks decoded)"
           % (check_picture(), STORED_W, STORED_H))
     print("ok the upright checker accepts 1 project and refuses %d kinds of bad one" % (check_checker() - 1))
@@ -1459,6 +1898,13 @@ def do_check():
           % (NAILS_FIXTURES[0], CIRCLE_FRAME, CIRCLE_LAYOUT, check_circle_outline(circle_outline_bytes())))
     print("ok %s holds the support %s, the layout %s of %d nails, the picture %s and one spool, and no compute.json"
           % (PATH_UNSAVED_FIXTURES[0], PATH_SUPPORT, PATH_LAYOUT, check_path_unsaved(path_unsaved_bytes()), PATH_PICTURE))
+    print("ok %s holds %d spools, above the %d items per kind of the format: valid, with the one warning warn.count"
+          % (WARNED_SPOOLS_FIXTURES[0], check_warned_spools(warned_spools_bytes()), WARN_ITEMS_PER_KIND))
+    side = check_engine_refused(path_project_bytes(ENGINE_REFUSED_SPEC))
+    print("ok %s holds the support %s, the composition %s and a %g mm spool: a standard canvas of %d x %d px, above the %d px that any GPU buffer holds"
+          % (ENGINE_REFUSED_FIXTURE, ENGINE_REFUSED_SPEC.support, ENGINE_REFUSED_SPEC.composition,
+             ENGINE_REFUSED_SPEC.string_mm, side, side, GPU_MAX_PIXELS))
+    print("ok the time rule of the engine control gives the expected text on %d edge values" % check_engine_time())
 
 
 def do_write():
@@ -1519,6 +1965,12 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         with open(path, "wb") as f:
             f.write(data)
     print("wrote %d outline project into %s" % (len(NAILS_FIXTURES), os.path.join(outdir, "nails")))
+    for rel in TABLE_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(TABLE_CSV)
+    print("wrote %d nail table into %s" % (len(TABLE_FIXTURES), os.path.join(outdir, "nails")))
     for rel in PATH_UNSAVED_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -1527,6 +1979,22 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
         with open(path, "wb") as f:
             f.write(data)
     print("wrote %d unsaved path project into %s" % (len(PATH_UNSAVED_FIXTURES), os.path.join(outdir, "path")))
+    for rel in WARNED_SPOOLS_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = warned_spools_bytes()
+        check_warned_spools(data)
+        with open(path, "wb") as f:
+            f.write(data)
+    print("wrote %d project over the spool threshold into %s" % (len(WARNED_SPOOLS_FIXTURES), os.path.join(outdir, "save")))
+    for rel in ENGINE_FIXTURES:
+        path = os.path.join(outdir, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = path_project_bytes(ENGINE_REFUSED_SPEC)
+        check_engine_refused(data)
+        with open(path, "wb") as f:
+            f.write(data)
+    print("wrote %d GPU refusal project into %s" % (len(ENGINE_FIXTURES), os.path.join(outdir, "path")))
     import gen_large_project as glp
     for rel, kind in PERF_FIXTURES:
         path = os.path.join(outdir, *rel.split("/"))
@@ -1549,6 +2017,13 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
             check_basic_composition(f.read())     # read back from the file
         print("added the composition %s to %s (complete: support, layout and picture of the project)"
               % (BASIC_COMPOSITION, REFGEN_BASIC))
+        solid_path = os.path.join(outdir, *BASIC_SOLID_FIXTURES[0].split("/"))
+        data = add_solid_picture(data)
+        check_solid_picture(data)
+        with open(solid_path, "wb") as f:
+            f.write(data)
+        print("wrote %s: %s with the picture %s and the composition %s"
+              % (BASIC_SOLID_FIXTURES[0], REFGEN_BASIC, SOLID_PICTURE, SOLID_COMPOSITION))
     else:
         print("no --refgen: the refgen/ fixtures of open-valid are not written")
     if path_exe:
@@ -1566,8 +2041,9 @@ def do_fixtures(outdir, refgen_exe, path_exe=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="gen_ui_scenarios.py",
-        description="Generator of the open scenarios (open-valid.json, open-invalid.json) of tests/ui/scenarios/ and of the fixtures "
-                    "they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. See the module docstring.")
+        description="Generator of the scenarios of tests/ui/scenarios/ (open-valid, open-invalid, roundtrip-matrix, "
+                    "compute-engine-*) and of the fixtures they open, from tools/gen_invalid_corpus.py and core/tests/refgen.cpp. "
+                    "See the module docstring.")
     parser.add_argument("--check", action="store_true", help="fail when a committed scenario differs from the generated one")
     parser.add_argument("--fixtures", nargs="?", const=FIXTURES, metavar="DIR",
                         help="write the fixtures into DIR (default tests/ui/fixtures)")

@@ -22,10 +22,11 @@ public sealed partial class SupportsPage : Page
     // The page is two columns (stage and options) from this width (px); under it, one under the other.
     private const double TwoColumnsMinWidth = 960;
     private const double StackedStageHeight = 360;
-    private const string FreeSilhouette = "Free silhouette";
+    private const string FreeSilhouette = "CSV coordinates";
     private const string NoFileChosen = "No file chosen";
     private const string BusyReason = "Another operation is in progress.";
     private const string RemoveHelp = "Removes the support from the project. The dependents dialog asks first when results or layouts use it.";
+    private const string ColourHelp = "Opens the colour picker. The support takes the colour you confirm.";
 
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Supports).
     private const string EditMenuId = "supports.edit-menu-item";
@@ -45,8 +46,7 @@ public sealed partial class SupportsPage : Page
     private double[]? _polyline;
     private string _loadedSignature = string.Empty;
 
-    // The colour of the support being edited: the last "#rrggbb" the colour box holds. A text the box holds that is not one
-    // (ColourProblem) does not change it, so the swatch and the stage keep the last valid colour.
+    // The colour of the support being edited, "#rrggbb" in lower case.
     private string _background = SupportStore.DefaultBackground;
 
     // True while the name is the description of the shape (ShapeSpec.Description): it then follows the shape. It is true for a
@@ -69,8 +69,8 @@ public sealed partial class SupportsPage : Page
     {
         InitializeComponent();
         Notice.WireAll(this);
-        // Reading an SVG file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
-        Unavailable.Apply(ChooseSvgButton, "support.svg");
+        // Reading a CSV file is not available in this version (Session/Unavailable.cs): the button is shown disabled.
+        Unavailable.Apply(ChooseCsvButton, "support.csv");
         // A 3D support is planned: the 3D item of Add support is shown disabled, with the reason as its help text.
         Unavailable.Apply(Add3DMenuItem, "support.3d");
         SupportList.ItemsSource = _supports;
@@ -79,7 +79,6 @@ public sealed partial class SupportsPage : Page
         SupportShape.Unclamped = true;
         SupportShape.SpecChanged += Shape_SpecChanged;
         NameBox.TextChanged += NameBox_TextChanged;
-        ColourBox.TextChanged += ColourBox_TextChanged;
         ZoneList.SelectionChanged += ZoneList_SelectionChanged;
         ZoneXBox.ValueChanged += ZonePosition_ValueChanged;
         ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
@@ -133,7 +132,7 @@ public sealed partial class SupportsPage : Page
         ReadOnly.Apply(Add2DMenuItem, Session);
         SupportPreview.ReadOnly = reason != null;
         ReadOnly.Apply(NameBox, Session);
-        ReadOnly.Apply(ColourBox, Session);
+        ReadOnly.Apply(ColourButton, Session, ColourHelp);
         ReadOnly.Apply(SupportShape, Session);
         ReadOnly.Apply(AddZoneButton, Session);
         ReadOnly.Apply(RemoveZoneButton, Session, "Removes the zone selected in the list.");
@@ -146,6 +145,7 @@ public sealed partial class SupportsPage : Page
         SupportList.AllowDrop = reason == null;
         ZoneList.CanReorderItems = reason == null;
         ZoneList.AllowDrop = reason == null;
+        ReadOnlyBar.Margin = reason != null ? new Thickness(24, 8, 24, 0) : new Thickness(0);
         ReadOnlyBar.IsOpen = reason != null;
         ReadOnlyBar.Message = reason == null ? string.Empty : reason + " The supports can be read, not changed.";
     }
@@ -229,7 +229,6 @@ public sealed partial class SupportsPage : Page
         _nameFollowsShape = support == null;
         SetName(support?.Name ?? SupportShape.Spec.Description);
         _background = support?.Background ?? SupportStore.DefaultBackground;
-        ColourBox.Text = _background;
         SupportPreview.ResetView();
         _zones.Clear();
         if (support != null)
@@ -239,8 +238,10 @@ public sealed partial class SupportsPage : Page
         }
         ZoneList.SelectedIndex = _zones.Count > 0 ? 0 : -1;
         LoadZone(SelectedZone());
-        RemoveButton.Visibility = Show(support != null);
-        SaveButton.Content = support == null ? "Add to project" : "Save changes";
+        bool adding = support == null;
+        RemoveButton.Visibility = Show(!adding);
+        AutomationProperties.SetName(SaveButton, adding ? "Add support" : "Save support");
+        ToolTipService.SetToolTip(SaveButton, adding ? "Add support" : null);
         _loadedSignature = Signature();
         RefreshShape();
         ShowEditor();
@@ -287,9 +288,6 @@ public sealed partial class SupportsPage : Page
         return SupportStore.FrameParams(string.Empty, _background, SupportShape.Spec, _polyline, _zones);
     }
 
-    // A refused colour text, or null when the colour box holds a "#rrggbb" (the colour kept is then the one typed).
-    private string? ColourProblem() => SupportStore.NormaliseColour(ColourBox.Text) == null ? SupportStore.ColourFormMessage : null;
-
     // Stores the support in the project through the session. The parameters are validated by the shape module first
     // and a refusal names the field (nothing is clamped). A frame whose shape, zones and colour were not touched keeps every
     // member of the file and takes only the new name. A change that results depend on asks first (the dependents dialog).
@@ -315,7 +313,7 @@ public sealed partial class SupportsPage : Page
         string name = NameOf(spec);
         string frameParams = SupportStore.FrameParams(name, _background, spec, _polyline, _zones);
 
-        string? problem = ColourProblem() ?? SupportStore.Validate(frameParams);
+        string? problem = SupportStore.Validate(frameParams);
         string? json = null;
         bool frameKept = previous != null && Signature() == _loadedSignature;
         if (problem == null)
@@ -416,7 +414,7 @@ public sealed partial class SupportsPage : Page
 
     // ---- the shape and its preview ----
 
-    // The shape panel raises SpecChanged for each change of its fields: the preview and the SVG row follow it.
+    // The shape panel raises SpecChanged for each change of its fields: the preview and the CSV row follow it.
     private void Shape_SpecChanged(object? sender, EventArgs e)
     {
         RefreshShape();
@@ -431,20 +429,22 @@ public sealed partial class SupportsPage : Page
         RedrawShape();
     }
 
-    // The person typed in the colour box: a "#rrggbb" becomes the colour of the support (the swatch and the stage follow it). Any
-    // other text is refused by ColourProblem and the last valid colour is kept.
-    private void ColourBox_TextChanged(object sender, TextChangedEventArgs e)
+    // Opens the colour picker. The colour the person confirms becomes the colour of the support (the swatch, the hex text and
+    // the stage follow it). The picker gives "#RRGGBB", which is stored in lower case.
+    private async void Colour_Click(object sender, RoutedEventArgs e)
     {
-        if (SupportStore.NormaliseColour(ColourBox.Text) is string colour)
-            _background = colour;
+        string? hex = await ColourDialog.PickAsync(XamlRoot, _background);
+        if (hex == null)
+            return;
+        _background = hex.ToLowerInvariant();
         RedrawShape();
     }
 
-    // The swatch shows the colour of the support, named by it (the accessible name the swatch reads).
+    // The swatch and the hex text show the colour of the support.
     private void ShowColour()
     {
         ColourSwatch.Background = Swatch.Of(_background);
-        AutomationProperties.SetName(ColourSwatch, "Support colour " + _background);
+        ColourHex.Text = _background;
     }
 
     // The name of the support: the name box, or the description of the shape when the box is empty.
@@ -457,7 +457,7 @@ public sealed partial class SupportsPage : Page
         NameBox.Text = name;
     }
 
-    // The shape changed: the name follows it while it can, then the SVG row and the preview are drawn again.
+    // The shape changed: the name follows it while it can, then the CSV row and the preview are drawn again.
     private void RefreshShape()
     {
         if (SupportShape != null && NameBox != null && _nameFollowsShape && NameBox.Text != SupportShape.Spec.Description)
@@ -465,22 +465,22 @@ public sealed partial class SupportsPage : Page
         RedrawShape();
     }
 
-    // Shows the SVG row for a free silhouette, and redraws the preview, from the shape panel.
+    // Shows the CSV row for CSV coordinates, and redraws the preview, from the shape panel.
     private void RedrawShape()
     {
-        if (SupportShape == null || FreeSvgPanel == null || SvgNameText == null || SupportPreview == null || ProblemBar == null)
+        if (SupportShape == null || FreeCsvPanel == null || CsvNameText == null || SupportPreview == null || ProblemBar == null)
             return;
         ShapeSpec spec = SupportShape.Spec;
-        FreeSvgPanel.Visibility = Show(spec.Shape == FreeSilhouette);
-        SvgNameText.Text = _polyline == null ? NoFileChosen : "Outline kept from the project (" + _polyline.Length / 2 + " points)";
+        FreeCsvPanel.Visibility = Show(spec.Shape == FreeSilhouette);
+        CsvNameText.Text = _polyline == null ? NoFileChosen : "Outline kept from the project (" + _polyline.Length / 2 + " points)";
         RedrawPreview(spec);
     }
 
-    // Reading an SVG file is not part of this version: a free silhouette keeps the polyline of the project file.
-    private void ChooseSvg_Click(object sender, RoutedEventArgs e)
+    // Reading a CSV file is not part of this version: CSV coordinates keep the polyline of the project file.
+    private void ChooseCsv_Click(object sender, RoutedEventArgs e)
     {
-        Notice.Error("Choosing an SVG file", "Reading an SVG file is not available in this version.",
-                     "The outline is unchanged.", "A free silhouette keeps the outline stored in the project file.");
+        Notice.Error("Choosing a CSV file", "CSV coordinates supports are not available in this version.",
+                     "The outline is unchanged.", "CSV coordinates keep the outline stored in the project file.");
     }
 
     // Draws the outline of the support, as the shape module resolves it, and its exclusion zones, on the stage. A value the module
@@ -494,7 +494,7 @@ public sealed partial class SupportsPage : Page
         ShowColour();
         if (outline != null)
             problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _background, spec, _polyline, _zones));
-        ShowProblem(problem ?? ColourProblem());
+        ShowProblem(problem);
     }
 
     // The zones as the stage draws them: each resolved outline, at its position. A zone whose shape is refused is left out.

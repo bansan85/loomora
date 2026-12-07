@@ -1,0 +1,25 @@
+{
+  "name": "open-light-report",
+  "description": "Opening a light project shows the report with its Notes (the light line) and its Warnings list (warn.light_project, which the reader gives to every light copy), and no Errors list. The file is not written.",
+  "assumptions": [
+    "the fixture is written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): refgen/multi-light.loomora, a light project (title Several items) with no error and the one warning warn.light_project",
+    "the light line of the Notes is the text Profile: light. followed by the reason of the read-only profile (ProjectSession.OpenAsync); no other note is shown for a file that is not read-only",
+    "same-bytes: opening a light project leaves its bytes and modification time unchanged"
+  ],
+  "files": [
+    "refgen/multi-light.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/multi-light.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+    {"expect": "project.notes-list", "contains": "Profile: light", "timeout_ms": 10000},
+    {"expect_absent": "project.errors-list"},
+    {"expect": "project.warnings-list", "contains": "warn.light_project", "timeout_ms": 10000},
+    {"expect_enabled": "project.read-only-button"},
+    {"expect_disabled": "project.save-button", "reason": "light copy"},
+    {"expect_disabled": "project.save-as-button", "reason": "light copy"},
+    {"invoke": "project.close-report-button"},
+    {"expect_file": "refgen/multi-light.loomora", "check": "same-bytes"}
+  ]
+}

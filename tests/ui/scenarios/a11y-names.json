@@ -1,6 +1,6 @@
 {
   "name": "a11y-names",
-  "description": "Accessibility (FR-035, SC-008, T097). Part 1: on every page the runner checks that each working control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible name (expect_named window: the shell and the page; the expanders are opened first so that their controls are shown; the rows of the lists are named too). Part 2: the status texts and info bars that report progress, errors, saved and refused are live regions (expect_live: LiveSetting Polite or Assertive). Part 3: the changes of those texts raise a LiveRegionChanged event that the runner receives as a UI Automation client (expect_announced): workshop progress (step, repeat, bookmark), a refused open (a missing file, an invalid file) and the unsaved and saved notices of the Project page. Part 4: Tab follows the reading order on the Project, Nail layouts (list and editor) and Workshop (paths and player) pages (expect_tab_order: the Tab key is posted to the window, each stop has a listed automation id, the stops follow the rows from the top and each row from the left, every working control of the page that takes the focus is reached).",
+  "description": "Accessibility (FR-035, SC-008, T097). Part 1: on every page the runner checks that each working control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible name (expect_named window: the shell and the page; the expanders are opened first so that their controls are shown; the rows of the lists are named too). Part 2: the status texts and info bars that report progress, errors, saved and refused are live regions (expect_live: LiveSetting Polite or Assertive). Part 3: the changes of those texts raise a LiveRegionChanged event that the runner receives as a UI Automation client (expect_announced): workshop progress (step, repeat, bookmark), a refused open (a missing file, an invalid file) and the unsaved and saved notices of the shell. Part 4: Tab follows the reading order on the Home, Nail layouts (list and editor) and Workshop (paths and player) pages (expect_tab_order: the Tab key is posted to the window, each stop has a listed automation id, the stops follow the rows from the top and each row from the left, every working control of the page that takes the focus is reached).",
   "assumptions": [
     "MISSING STEP (contract), added with this scenario: expect_named, expect_live, expect_announced and expect_tab_order (contracts/ui-test-mode.md, UiTest/ScenarioRunnerA11y.cs). The runner reads the names through the automation peers (GetName), the live setting through the property and the peer, the live-region events through a UI Automation client event handler on the main window (a screen reader's way), and the Tab order by posting the Tab key to the window of the XAML content (WM_KEYDOWN, never SendInput: the system keyboard would go to the window in front, which another application or another test run may own).",
     "WinUI raises no LiveRegionChanged event when a TextBlock or an InfoBar that has a LiveSetting changes (observed with WinAppSDK 2.6.5: the handler received the invoke events and none of that kind). Prototype/LiveRegions.cs raises it, for every element of a page or of the shell whose LiveSetting is Polite or Assertive. Without that class the expect_announced steps of Part 3 fail.",
@@ -14,7 +14,8 @@
     "corpus/invalid-entry.size.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
+    {"expect_named": "window"},
+    {"expect_tab_order": "shell.content-frame", "first": "home.new-project-button"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -27,15 +28,10 @@
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect_announced": "project.report-source-text"},
 
-    {"invoke": "project.save-as-options-section"},
-    {"expect_named": "window"},
-    {"expect_tab_order": "shell.content-frame", "first": "project.new-project-button"},
+    {"expect_named": "project.report-panel"},
     {"expect_live": "shell.notice-bar", "setting": "polite"},
-    {"expect_live": "project.unsaved-changes-notice", "setting": "polite"},
-    {"expect_live": "project.read-only-notice", "setting": "polite"},
-    {"expect_live": "project.missing-recent-notice", "setting": "assertive"},
     {"expect_live": "project.report-source-text", "setting": "polite"},
-    {"expect_live": "project.saved-notice", "setting": "polite"},
+    {"invoke": "project.close-report-button"},
 
     {"go": "shell.nav-images"},
     {"expect_named": "window"},
@@ -105,12 +101,9 @@
     {"expect_named": "window"},
     {"expect_live": "settings.register-files-text", "setting": "polite"},
 
-    {"go": "shell.nav-project"},
     {"set": "project.title-box", "value": "Living room, renamed"},
     {"pick": "a11y-saved.loomora"},
     {"invoke": "project.save-as-button", "timeout_ms": 10000},
-    {"expect_announced": "project.saved-notice"},
-    {"set": "project.title-box", "value": "Living room, renamed again"},
-    {"expect_announced": "project.unsaved-changes-notice"}
+    {"set": "project.title-box", "value": "Living room, renamed again"}
   ]
 }

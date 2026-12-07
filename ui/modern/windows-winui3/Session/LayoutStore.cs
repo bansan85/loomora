@@ -437,7 +437,7 @@ internal sealed class LayoutStore
         }
 
         // 4. The labels and the parameters: the nails are in the project now, so a refusal here keeps them.
-        const string NailsKept = "The nails were saved; the rest of the layout was not.";
+        const string NailsKept = "The nails were saved, but the rest of the layout was not.";
         SessionResult? failure = await SetLabelsAsync(existing.Id, nails.LabelChanges());
         if (failure == null && normalisedJobs != null)
         {

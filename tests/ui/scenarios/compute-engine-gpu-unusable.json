@@ -1,0 +1,29 @@
+{
+  "name": "compute-engine-gpu-unusable",
+  "description": "Compute path engine control with no usable GPU (spec 009, US2): Auto falls back to the CPU and the text gives the reason, CPU can be chosen with its exact text, and the run goes on the CPU.",
+  "gpu_report": "unusable",
+  "assumptions": [
+    "the scenario key gpu_report is unusable: before the first step the test runner replaces the report of loomora_path_gpu_info that the page reads by an unusable one, whatever the machine has. This is a test-only seam of the runner, the product code reads no test flag.",
+    "the GPU item is disabled, with the reason of the report as its tooltip and as the text under the control. The tooltip sits on the item and no step reads a combo item, so only the text is checked (open point).",
+    "the reason is the report's reason, one line. Its text is not known to this tool: the expect reads the fixed part Engine: CPU. with contains.",
+    "after a run on the CPU chosen by hand the text is Engine: CPU, <time>. No reason follows, because CPU was not chosen by Auto. The time is checked by engine_time_text, not by this scenario."
+  ],
+  "files": [
+    "path-reference.loomora"
+  ],
+  "steps": [
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"invoke": "compute.quality-and-engine-section"},
+    {"expect": "compute.engine-combo", "value": "Auto"},
+    {"expect": "compute.engine-text", "contains": "Engine: CPU. ", "timeout_ms": 10000},
+    {"expect_enabled": "compute.start-computation-button"},
+    {"set": "compute.engine-combo", "value": "CPU"},
+    {"expect": "compute.engine-combo", "value": "CPU"},
+    {"expect": "compute.engine-text", "value": "Engine: CPU."},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"expect": "compute.engine-text", "contains": "Engine: CPU, ", "timeout_ms": 10000}
+  ]
+}

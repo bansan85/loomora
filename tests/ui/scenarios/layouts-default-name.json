@@ -5,21 +5,21 @@
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50 (500 mm square), one layout Circle 200",
     "the editor of a new layout opens on the first 2D support (Square 50) with the zone Circle of 500 mm, the circle inscribed in the support (LayoutsPage.ShowZone), whose description is \"Circle 500 mm\" (the size has one number when the width and the height are equal)",
     "a size is written with at most one decimal and without trailing zeros (0.#), the unit once at the end, the two sizes separated by \" × \"",
+    "the Add layout button (layouts.add-layout-button, shown as +) opens the editor of a new layout at once; its Save button (layouts.save-layout-button) is named Add layout (a new layout) and shows OK; the OK label and the tooltip are not read by the runner",
     "the project is left unchanged and not saved; the editor is closed with Back without saving, so no prompt"
   ],
   "files": [
     "refgen/basic.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
 
     {"go": "shell.nav-layouts"},
-    {"invoke": "layouts.add-layout-menu-button"},
-    {"invoke": "layouts.layout-menu-item", "timeout_ms": 15000},
+    {"invoke": "layouts.add-layout-button", "timeout_ms": 15000},
     {"expect": "layouts.name-box", "value": "Circle 500 mm", "timeout_ms": 10000},
+    {"expect": "layouts.save-layout-button", "value": "Add layout"},
 
     {"set": "shape.shape-combo", "value": "Rectangle"},
     {"expect": "layouts.name-box", "value": "Rectangle 500 mm"},

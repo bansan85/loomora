@@ -8,6 +8,7 @@ The automation ids (`AutomationProperties.AutomationId`) are the contract of the
 | `-radio`, `-group` | One radio button, the group of radio buttons that holds it |
 | `-combo`, `-box`, `-number`, `-check`, `-toggle`, `-slider` | Combo box, text box, number box, check box, toggle switch, slider |
 | `-list`, `-section`, `-notice`, `-progress` | List, expander, info bar, progress bar |
+| `-link` | Hyperlink button |
 | `-text`, `-heading` | Read-only text a test reads back, a section heading |
 | `-canvas`, `-icon`, `-picture`, `-panel` | Drawing, icon, nail picture, hosted user control |
 
@@ -19,9 +20,9 @@ Not covered by this list, on purpose:
 - layout panels, even named ones, and decorative drawings;
 - controls created in code-behind and the secondary windows (image editor, AR session, dialogs): they get their ids where they are built.
 
-Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.unsaved-changes-notice`, `project.saved-notice`, `project.read-only-notice`, `project.missing-recent-notice` (Assertive), `project.report-source-text`, `layouts.status-bar`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
+Live regions: the status texts and info bars that report progress, errors, saved and refused are marked `AutomationProperties.LiveSetting` (Polite, Assertive for a refusal or an error that needs attention): `shell.notice-bar`, `project.report-source-text`, `layouts.status-bar`, `supports.shape-problem-notice` (Assertive), `supports.read-only-notice`, `supports.planned-notice`, `compute.job-text`, `compute.ready-text`, `compute.residual-text`, `compute.engine-text`, `workshop.step-line-text`, `workshop.step-text`, `workshop.repeat-text`, `workshop.bookmark-status-text` and `settings.register-files-text`. WinUI does not raise the `LiveRegionChanged` event for them by itself, so `ui/modern/windows-winui3/Prototype/LiveRegions.cs` raises it at each change of the text, or of the opening of the bar (watched for every page by the shell). The scenario `a11y-names` checks both the setting and the event.
 
-The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the nail table reads `Nail <id>` (`NailEditRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
+The rows of a list are named for a screen reader by the `ToString()` of the item (the peer of a row reads it): a result row reads its result name (`ResultRow`), a row of the Settings list of unavailable features reads its location and its reason (`AutomationProperties.Name` of the row).
 
 The accessible name is the text the control already shows when no explicit `AutomationProperties.Name` was needed. Where a control had none, it was added (marked "added" below). Texts read back by a test have no name of their own: their text is their name. A control of a feature listed in `Session/Unavailable.cs` is shown disabled, with the reason of the feature as its help text and appended to its name (for example "Connect. Remote computation is not available in this version."); the names of the tables below are the names before that suffix.
 
@@ -33,7 +34,7 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 |---------|----|------|-----------------|
 | InfoBar `NoticeBar` | `shell.notice-bar` | Group | Notices (added) |
 | NavigationView `Nav` | `shell.nav` | Tree | Pages (added) |
-| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Project |
+| NavigationViewItem `ProjectItem` | `shell.nav-project` | ListItem | Home (always in the navigation, with or without a project; creating or opening a project does not change the page shown) |
 | NavigationViewItemHeader | `shell.nav-header-inputs` | Text | Inputs |
 | NavigationViewItem "Images" | `shell.nav-images` | ListItem | Images |
 | NavigationViewItem "Supports" | `shell.nav-supports` | ListItem | Supports |
@@ -50,73 +51,95 @@ Source: `ui/modern/windows-winui3/Prototype/ShellWindow.xaml`. The window: notic
 | NavigationViewItem "Transfer" | `shell.nav-transfer` | ListItem | Transfer |
 | NavigationViewItem "Settings" | `shell.nav-settings` | ListItem | Settings |
 | Frame `ContentFrame` | `shell.content-frame` | Pane | Page content (added) |
+| UserControl `ShellBar` | none (its controls have the `project.` ids of the next section) | | The title bar of the window |
 | TextBlock | `shell.page-title` | Text | Title of the page shown (data-bound) |
 
-## Project (`project.`)
+## Title bar (`project.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml`.
+Source: `ui/modern/windows-winui3/Prototype/ShellTitleBar.xaml`. The title bar is part of the shell, so these controls are reachable from every page and the `go` step that used to open the Project page is no longer needed. The window drags by the parts of the bar that hold no control. The controls keep the `project.` ids they had on the Project page, which no longer exists.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| InfoBar `UnsavedBar` | `project.unsaved-changes-notice` | Group | Unsaved changes notice |
-| Button "New project" | `project.new-project-button` | Button | New project |
-| Button "Open project" | `project.open-project-button` | Button | Open project |
-| InfoBar `ReadOnlyBar` | `project.read-only-notice` | Group | Read-only notice |
-| TextBlock `ReportSource` | `project.report-source-text` | Text | text shown (what the report is about and how it ended; announced politely) |
-| ListView `RecentList` | `project.recent-list` | List | Recent projects |
-| InfoBar `MissingRecentBar` | `project.missing-recent-notice` | Group | Missing recent project notice (added; shown when a recent project's file is not found) |
-| Button "Remove from list" | `project.remove-from-list-button` | Button | Remove from list (added; in the missing recent project notice) |
-| ItemsControl `ErrorsList` | `project.errors-list` | List | Validation errors (added) |
-| TextBlock `ErrorsNone` | `project.errors-none-text` | Text | None |
-| ItemsControl `WarningsList` | `project.warnings-list` | List | Validation warnings (added) |
-| TextBlock `WarningsNone` | `project.warnings-none-text` | Text | None |
-| ItemsControl `NotesList` | `project.notes-list` | List | Validation notes (added) |
-| TextBlock `NotesNone` | `project.notes-none-text` | Text | None |
-| Button "Close report" | `project.close-report-button` | Button | Close report |
-| TextBox `TitleBox` | `project.title-box` | Edit | Project title |
-| TextBlock `SummaryText` | `project.summary-text` | Text | text shown |
-| Button "Save" | `project.save-button` | Button | Save |
-| Button "Save as" | `project.save-as-button` | Button | Save as |
-| InfoBar `SavedBar` | `project.saved-notice` | Group | Saved notice |
-| Expander "Export options" | `project.save-as-options-section` | Group | Export options (the id keeps its first name) |
-| RadioButtons "Save as profile" | `project.save-as-profile-group` | Group | Save as profile |
-| RadioButton "Full profile" | `project.full-profile-radio` | RadioButton | Full profile |
-| RadioButton "Light profile" | `project.light-profile-radio` | RadioButton | Light profile |
-| RadioButtons "Results to save" | `project.results-to-save-group` | Group | Results to save |
-| RadioButton "All results" | `project.all-results-radio` | RadioButton | All results (added) |
-| RadioButton "Selected results" | `project.selected-results-radio` | RadioButton | Selected results (added) |
-| TextBlock `NoResultsText` | `project.no-results-text` | Text | The project has no result to export. (shown with Selected results when the project has none) |
-| CheckBox (one per result, built by the page) | `project.result<N>-check`, N the result id as the matrix names it (`project.result1-check`, `project.result7-check`) | CheckBox | Include Result <N> (shown with Selected results; its content is "Result <N>: <M> lines") |
-| ListView `ResultsList` | `project.results-list` | List | Results of the project (one row per result: thumbnail, name, facts; a result on a 3D frame carries "3D, planned") |
-| Button (one per row, in the template) | `project.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (opens Rename and Delete; disabled with the reason as help text for a light project and for a result on a 3D frame) |
-| Button `ExportButton` | `project.export-button` | Button | Export (disabled, with the reason as help text, while the project has no saved file, has unsaved changes or the session is busy) |
-| TextBlock `ExportHint` | `project.export-hint-text` | Text | the reason Export is disabled (empty when it can run) |
+| Button "New project" (icon only) | `project.new-project-button` | Button | New project |
+| Button "Open project" (icon only, the main part of a split button) | `project.open-project-button` | Button | Open project |
+| Button (the arrow of Open) | `project.open-recent-menu-button` | Button | Recent projects (opens the menu below) |
+| MenuFlyoutItem (created in code, one per recent project whose file exists, 8 at most, N from 1, the most recent first) | `project.recent<N>-menu-item` | MenuItem | the file name without its extension (opens the project like Open; the help text is its path) |
+| MenuFlyoutItem (created in code, only when the list is empty) | `project.no-recent-menu-item` | MenuItem | No recent project (disabled; the help text says no project has been opened yet) |
+| Button "Save" (icon only, the main part of a split button) | `project.save-button` | Button | Save. Always enabled, except with no project and for a light project (disabled, with the reason as help text). Its help text says what it does now: it writes the file, or, with no change to save or a file that cannot be written, it works like Save as (the help text then contains "like Save as"). A project with no file yet asks for one |
+| Button "Save as" (icon only, the ellipsis next to Save) | `project.save-as-button` | Button | Save as (disabled like Save) |
+| TextBox | `project.title-box` | Edit | Project title (disabled with no project and for a light project; a change is applied as it is typed) |
+| Button (a lock; in the bar only while the project is read-only) | `project.read-only-button` | Button | Read-only project (a click shows the reason in the notice bar) |
+| Button (a warning; in the bar only while the last report is worth showing and concerns the open project or a failed Open) | `project.report-button` | Button | Validation report (shows the popup below again) |
+
+## Report popup (`project.`)
+
+Source: `ui/modern/windows-winui3/Session/ReportDialog.cs`. A modal ContentDialog opened after an Open that has an error, a warning or the light profile, and by `project.report-button`. Its buttons are in the popup, never in the title bar. The sections are present only when they have a line. A report that arrives while an earlier popup is open or closing is shown when that popup has closed.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Grid (the content) | `project.report-panel` | Group | Validation report |
+| TextBlock | `project.report-source-text` | Text | text shown when an Open fails (what the report is about and how it ended; announced politely); empty after a successful Open |
+| ItemsControl | `project.errors-list` | List | Validation errors |
+| ItemsControl | `project.warnings-list` | List | Validation warnings |
+| ItemsControl | `project.notes-list` | List | Validation notes |
+| Button (copy icon) | `project.copy-report-button` | Button | Copy report (plain text to the clipboard; the icon is a check mark for 1.5 s) |
+| Button (download icon) | `project.export-report-button` | Button | Export report (plain text to a `.txt` file chosen in the save picker) |
+| Button (cross icon) | `project.close-report-button` | Button | Close report |
+
+## Home (`home.`)
+
+Source: `ui/modern/windows-winui3/Prototype/Pages/HomePage.xaml`. The page of a window with no project. The recent projects keep the `project.` ids they had.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button "New project" | `home.new-project-button` | Button | New project |
+| Button "Open…" | `home.open-project-button` | Button | Open project |
+| TextBox | `home.recent-filter-box` | Edit | Filter recent projects (keeps the rows whose title holds the text) |
+| TextBlock | `home.no-recent-text` | Text | text shown when no row is: No recent project yet, or No recent project matches the filter |
+| GridView `RecentList` | `project.recent-list` | List | Recent projects (only the entries whose file exists, the filter applied; a row has two cells: its file name without the extension and Opened today, yesterday, N days ago, ...) |
+| Button in each row (a Cancel icon) | `project.recent<N>-remove-button`, N the row index, the first row is 1 | Button | Remove <title> from the recent list (added; shown while the pointer is over the row or the button has keyboard focus, hidden otherwise; its tooltip is Remove from the list) |
+| HyperlinkButton "Quick tour" | `home.quick-tour-link` | Button | Quick tour (disabled, planned for a later version) |
+| HyperlinkButton "Long tour" | `home.long-tour-link` | Button | Long tour (disabled, planned for a later version) |
+| HyperlinkButton "Tips" | `home.tips-link` | Button | Tips (opens the tips dialog) |
+| HyperlinkButton "Website" | `home.website-link` | Button | Website (opens https://github.com/bansan85/loomora in the default browser) |
+
+## Tips dialog (`tips.`)
+
+Source: `ui/modern/windows-winui3/Prototype/TipsDialog.cs`. A ContentDialog with no standard button, opened by `home.tips-link`. It opens on the tip after the last one shown (kept in settings.json as `tip`), the arrow keys go from tip to tip and Escape closes it.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Grid (the content) | `tips.card` | Group | Tip |
+| TextBlock | `tips.title-text` | Text | the title of the tip |
+| TextBlock | `tips.body-text` | Text | the text of the tip |
+| TextBlock | `tips.counter-text` | Text | Tip N of M |
+| Button (back arrow) | `tips.previous-button` | Button | Previous tip (the first tip goes back to the last) |
+| Button "Next" | `tips.next-button` | Button | Next tip (the last tip goes on to the first) |
+| Button (cross icon) | `tips.close-button` | Button | Close tips |
 
 ## Images (`images.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import image button is above the list; each row ends with a "…" button that opens the row menu (Edit and Remove).
+Source: `ui/modern/windows-winui3/Prototype/Pages/ImagesPage.xaml`. The Import button (shown as "+") is above the list. A click on a row opens its editor; each row also ends with a "…" button that opens the row menu (Edit and Remove).
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| Button "Import image" | `images.import-image-button` | Button | Import image |
-| ListView `ImageList` | `images.image-list` | List | Images of the project |
+| Button "+" (tooltip Import image) | `images.import-image-button` | Button | Import image |
+| ListView `ImageList` | `images.image-list` | List | Images of the project (a click on a row opens its editor, as Edit… does; a set with the name of a row clicks that row) |
 | Button "…" of a row | `images.image<N>-actions-button` | Button | Edit or remove <name of the image> (`<N>` is the identifier of the image; disabled with the reason as help text when the project is light, absent, or another operation runs) |
-| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; it is the only way: a click on the row does nothing) |
+| MenuFlyoutItem "Edit…" | `images.edit-menu-item` | MenuItem | Edit (opens the editor of the image in the page, in place of the list; a click on the row does the same, a click on the "…" button does not) |
 | MenuFlyoutItem "Remove" | `images.remove-menu-item` | MenuItem | Remove (asks for confirmation when results use the image) |
 
 The row menu is created in code (`ImagesPage.xaml.cs`): its items exist while the menu is open. A test invokes the button of the row, then the item.
 
-The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by the Edit item of the row menu; Save stores the changes and shows the list again, Back shows it without storing anything.
+The editor (`ImagesPage.Edit.cs`, `ImagesPage.xaml`): a view of the page that replaces the list while one image is edited, as the supports editor does. It is not a dialog and not a window. Opened by a click on a row or by the Edit item of the row menu; Save stores the changes and shows the list again, Back shows it without storing anything. The editor has no title and no mode.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back" | `images.back-to-the-images-button` | Button | Back to the images |
-| TextBlock `EditorTitle` | `images.editor-title-text` | Text | text shown (`Edit "<name of the image>"`) |
 | TextBox (name) | `images.edit-name-box` | Edit | Name (the name of the image; Save is disabled while it is empty or longer than 256 UTF-8 bytes) |
-| TextBlock (the picture) | `images.edit-image-text` | Text | Image (the name of the picture, or the file name of the replacement once one is chosen) |
+| TextBlock (the picture) | `images.edit-image-text` | Text | text shown (the name of the picture, or the file name of the replacement once one is chosen) |
 | Button "Replace image…" | `images.edit-replace-button` | Button | Replace image |
-| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type |
-| ComboBox (mode) | `images.edit-mode-combo` | ComboBox | Mode |
+| ComboBox (type) | `images.edit-type-combo` | ComboBox | Picture type (its items are named Solid shapes and Photograph; each shows a pictogram) |
 | TextBlock (problem) | `images.edit-problem-text` | Text | the reason the name or the replacement is refused (empty when there is none) |
 | Button "Save" | `images.edit-save-button` | Button | Save |
 
@@ -134,6 +157,32 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/CompositionPage.xaml` and `Com
 | MenuFlyoutItem "Remove" (row menu, created in code) | `composition.remove-menu-item` | MenuItem | Remove (removes the composition; the dependents dialog asks first when results were computed from it) |
 | Button "+" | `composition.add-button` | Button | Add composition (opens the editor on a new composition, named with the first free default name) |
 | Button "Back to the compositions" | `composition.back-to-the-compositions-button` | Button | Back to the compositions (leaves the editor without saving it) |
+| StackPanel `Rail` | `composition.rail-panel` | Group | Composition steps (the six numbered sections of the editor, in Tab order) |
+| ComboBox `LayoutBox` | `composition.layout-combo` | ComboBox | Nail layout |
+| NumberBox `XBox` | `composition.x-box` | NumberBox | x in millimetres (the offset of the chosen layout) |
+| NumberBox `YBox` | `composition.y-box` | NumberBox | y in millimetres (the offset of the chosen layout) |
+| ComboBox `ImageBox` | `composition.image-combo` | ComboBox | Image |
+| NumberBox `ImageXBox` | `composition.image-x-box` | NumberBox | Image x in millimetres |
+| NumberBox `ImageYBox` | `composition.image-y-box` | NumberBox | Image y in millimetres |
+| Button `RotateLeftButton` | `composition.rotate-left-button` | Button | Rotate left |
+| Button `RotateRightButton` | `composition.rotate-right-button` | Button | Rotate right |
+| ToggleButton `MirrorHorizontalButton` | `composition.mirror-horizontal-button` | Button | Mirror horizontal |
+| ToggleButton `MirrorVerticalButton` | `composition.mirror-vertical-button` | Button | Mirror vertical |
+| Slider `RotationSlider` | `composition.rotation-slider` | Slider | Rotation |
+| SizeSlider `ZoomSlider` | `composition.zoom-slider` | Slider | Size |
+| Slider `BrightnessSlider` | `composition.adjust-brightness-slider` | Slider | Brightness |
+| Slider `ContrastSlider` | `composition.adjust-contrast-slider` | Slider | Contrast |
+| Slider `GammaSlider` | `composition.adjust-gamma-slider` | Slider | Gamma |
+| Slider `BlurSlider` | `composition.adjust-blur-slider` | Slider | Blur |
+| Slider `ThresholdSlider` | `composition.adjust-threshold-slider` | Slider | Threshold (off until the slider is moved) |
+| CheckBox `GrayscaleCheck` | `composition.adjust-grayscale-check` | CheckBox | Grayscale |
+| CheckBox `InvertCheck` | `composition.adjust-invert-check` | CheckBox | Invert |
+| TextBox `NameBox` | `composition.name-box` | TextBox | Composition name |
+| Button `SaveButton` | `composition.save-button` | Button | Save composition |
+| TextBlock `StatusText` | `composition.status-text` | Text | the result of the last action, or the next step (live region) |
+| Button `RenameButton` | `composition.rename-button` | Button | Rename composition |
+| Button `DeleteButton` | `composition.delete-button` | Button | Delete composition |
+| TextBlock `EmptyText` | `composition.empty-text` | Text | what to choose first while no layout is chosen |
 
 ## Job stage (`imgedit.`)
 
@@ -166,21 +215,23 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | Button `ZoomInButton` (in the stage) | `supports.zoom-in-button` | Button | Zoom in (multiplies the zoom by 1.25, around the middle of the stage) |
 | Button `ResetViewButton` (in the stage) | `supports.reset-view-button` | Button | Reset view (zoom 100 %, no pan) |
 | Polygon (in the stage) | `supports.support-outline` | Image | Support outline, solid line |
-| TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for a free silhouette: it is imported from an SVG file. |
+| TextBlock `FreeShapeText` | `supports.free-shape-text` | Text | No preview for CSV coordinates: the outline comes from a CSV file. |
 | ListView `SupportList` | `supports.support-list` | List | Supports of the project (a click on a row does nothing: Edit and Remove are in the menu of the row) |
 | Button "…" of a row | `supports.support<N>-actions-button` | Button | Edit or remove <name of the support> (`<N>` is the identifier of the support; disabled with the reason of `support.3d` as help text for a 3D support) |
 | MenuFlyoutItem "Edit…" (row menu, created in code) | `supports.edit-menu-item` | MenuItem | Edit (opens the editor of the support, read-only in a light project) |
 | MenuFlyoutItem "Remove" (row menu, created in code) | `supports.remove-menu-item` | MenuItem | Remove (removes the support; the dependents dialog asks first when results or layouts use it; disabled with the reason as help text for a light project or while an operation runs) |
-| DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support (opens the kind menu below) |
+| DropDownButton "Add support" | `supports.add-support-menu-button` | Button | Add support, shown as + (opens the kind menu below; tooltip Add support) |
 | MenuFlyoutItem "2D" | `supports.2d-menu-item` | MenuItem | 2D (opens the editor of a new support) |
 | MenuFlyoutItem "3D" | `supports.3d-menu-item` | MenuItem | 3D (disabled with the reason of `support.3d` as help text; 3D supports are planned) |
 | TextBox `NameBox` | `supports.name-box` | Edit | Support name (a new support starts with the description of its shape, `ShapeSpec.Description`, e.g. `Rectangle 200 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
+| Button `ColourButton` | `supports.colour-button` | Button | Colour (opens the colour picker; the support takes the colour confirmed there; disabled with the reason as help text for a light project). The runner cannot drive the picker: no step sets the colour |
+| TextBlock `ColourHex` | `supports.colour-hex-text` | Text | The colour of the support, `#rrggbb` (lower case) |
 | InfoBar `PlannedBar` | `supports.planned-notice` | Group | Planned notice |
 | InfoBar `ReadOnlyBar` | `supports.read-only-notice` | Group | Read-only notice (added) |
 | InfoBar `ProblemBar` | `supports.shape-problem-notice` | Group | Shape problem (added) |
 | ShapeConfigPanel `SupportShape` | `supports.support-shape-panel` | Group | Support shape (added) |
-| Button "Choose SVG file" | `supports.choose-svg-file-button` | Button | Choose SVG file |
-| TextBlock `SvgNameText` | `supports.svg-name-text` | Text | Chosen SVG file |
+| Button "Choose CSV file" | `supports.choose-csv-file-button` | Button | Choose CSV file (disabled with the reason as help text: not available in this version) |
+| TextBlock `CsvNameText` | `supports.csv-name-text` | Text | No file chosen |
 | RadioButtons "Support type" | `supports.support-type-group` | Group | Support type |
 | RadioButtons "Nail side" | `supports.nail-side-group` | Group | Nail side |
 | Button "Import mesh" | `supports.import-mesh-button` | Button | Import mesh |
@@ -192,7 +243,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SupportsPage.xaml`.
 | ComboBox `ZoneSupportBox` | `supports.zone-support-combo` | ComboBox | Zone support |
 | NumberBox `ZoneXBox` | `supports.zone-x-number` | Spinner/Edit | Zone X (mm) |
 | NumberBox `ZoneYBox` | `supports.zone-y-number` | Spinner/Edit | Zone Y (mm) |
-| Button `SaveButton` | `supports.save-support-button` | Button | Save support |
+| Button `SaveButton` | `supports.save-support-button` | Button | Add support (a new support) or Save support (an existing one), both shown as OK |
 | Button `RemoveButton` | `supports.remove-support-button` | Button | Remove support |
 
 ## Nail layouts (`layouts.`)
@@ -207,10 +258,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Button "..." of a row | `layouts.layout<N>-actions-button` | Button | Edit or delete <name of the layout> (`<N>` is the identifier of the layout; opens the menu below; disabled with the reason as help text when the project is light, the layout is on a 3D support or an operation is running) |
 | MenuFlyoutItem "Edit..." (row menu, created in code) | `layouts.edit-menu-item` | MenuItem | Edit (opens the editor of the layout) |
 | MenuFlyoutItem "Delete" (row menu, created in code) | `layouts.delete-menu-item` | MenuItem | Delete (removes the layout; the dependents dialog asks first when results were computed from it) |
-| DropDownButton "Add layout" | `layouts.add-layout-menu-button` | Button | Add layout |
-| MenuFlyoutItem "Layout" | `layouts.layout-menu-item` | MenuItem | Layout |
-| MenuFlyoutItem "Import table" | `layouts.import-table-menu-item` | MenuItem | Import table |
-| MenuFlyoutItem "Import vector image" | `layouts.import-vector-image-menu-item` | MenuItem | Import vector image |
+| Button "+" (tooltip Add layout) | `layouts.add-layout-button` | Button | Add layout (opens the editor of a new layout; disabled, with the reason as help text, with no project, in a light project or with no 2D support) |
 | TextBox `NameBox` | `layouts.name-box` | Edit | Layout name (a new layout starts with the description of its shape, `ShapeSpec.Description`, e.g. `Circle 500 mm`, and the name follows the shape until a name is typed; an emptied box follows it again and is saved as the description) |
 | ComboBox `FrameBox` | `layouts.frame-combo` | ComboBox | Support of the layout |
 | LayoutStage `LayoutPreview` (canvas) | `layouts.layout-preview-canvas` | Image | Layout preview, the shape can be resized with its handles, the view can be zoomed and moved (the support, the shape of the layout and its nails on millimetre rulers, as the support editor draws its stage; a wide page, from 960 px, puts it beside the options, a narrow one above them; the mouse wheel zooms around the pointer, a drag of the empty stage moves the view, `StageView`) |
@@ -221,26 +269,25 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/LayoutsPage.xaml`.
 | Polygon (in the stage) | `layouts.support-outline` | Image | Support outline, solid line |
 | Polygon (in the stage) | `layouts.shape-outline` | Image | Shape of the layout, dashed line |
 | Path (in the stage) | `layouts.nails-dots` | Image | Nails of the layout, dots |
-| Path (in the stage) | `layouts.shape-handles` | Image | Shape handles: eight squares on the corners and the middle of the edges of the shape of the layout; dragging one resizes the shape about the centre of the support and writes its width and height in the shape fields at once (`shape.width-number`, `shape.height-number`), and a change of the fields redraws the shape. Not shown for a read-only (light) project. The shape has no position of its own (it is stored centred on the support), so it cannot be moved |
+| Path (in the stage) | `layouts.shape-handles` | Image | Shape handles: eight squares on the corners and the middle of the edges of the shape of the layout; dragging one resizes the shape about the centre of the support and writes its width and height in the shape fields at once (`shape.width-number`, `shape.height-number`; a single-size shape writes its one field, `shape.diameter-number` or `shape.side-number`), and a change of the fields redraws the shape. Not shown for a read-only (light) project. The shape has no position of its own (it is stored centred on the support), so it cannot be moved |
 | TextBlock `PreviewHint` | `layouts.preview-hint-text` | Text | text shown |
 | ShapeConfigPanel `NailShapePanel` | `layouts.nail-shape-panel` | Group | Nail shape (the zone the nails must lie in; starts as the shape of the support) |
+| Button "Choose CSV file…" (under the shape panel, shown only for the shape CSV coordinates) | `layouts.choose-csv-file-button` | Button | Choose CSV file (runs the table import with the support of this layout chosen; the nails of the file become a new layout of that support, and the editor closes; disabled, with the reason as help text, in a light project) |
+| TextBlock (under the button) | `layouts.csv-hint-text` | Text | Nails come from a table file (CSV, TSV, JSON, SVG or DXF). They are added as a new layout of this support. |
 | NumberBox `OffsetXBox` | `layouts.offset-x-number` | Spinner/Edit | x (mm): the position of the layout on its support, x to the right; stored with the layout after the check, the stored position is shown when a value is refused; disabled for a new layout |
 | NumberBox `OffsetYBox` | `layouts.offset-y-number` | Spinner/Edit | y (mm): the position of the layout on its support, y downwards; as x (mm) |
 | Slider `NailCountSlider` | `layouts.nail-count-slider` | Slider | Maximum number of nails (slider): logarithmic, from 5 to 100,000 nails; its value is log10 of the number of nails, and its thumb tooltip gives the number |
 | NumberBox `NailCountBox` | `layouts.nail-count-number` | Spinner/Edit | Maximum number of nails |
 | NumberBox `NailDiameterBox` | `layouts.nail-diameter-number` | Spinner/Edit | Nail diameter (mm) |
 | TextBox "Minimum distance (mm)" | `layouts.minimum-distance-box` | Edit | Minimum distance (mm) |
-| TextBlock `NoNailsText` | `layouts.no-nails-text` | Text | No nails yet. Add a nail, or import a table. |
-| ListView `NailTable` | `layouts.nail-table-list` | List | Nails of the layout |
-| Button "Add nail" | `layouts.add-nail-button` | Button | Add nail |
-| Button `SaveButton` | `layouts.save-layout-button` | Button | Save layout |
+| Button `SaveButton` | `layouts.save-layout-button` | Button | Add layout for a new layout, Save layout for an existing one, both with the content "OK" |
 
-The import dialog of "Import table" and "Import vector image" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
+The import dialog of "Import table" is built in `LayoutsPage.xaml.cs` (a ContentDialog; its buttons are parts of the dialog template, named when it opens). Choose CSV file opens it with the support of the layout chosen. The dialog stays open on an error: `layouts.import-summary-text` says how many errors the file has and that nothing was imported, and `layouts.import-issues-list` holds one text per error, "line N: reason".
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ComboBox | `layouts.import-frame-combo` | ComboBox | Support of the imported layout |
-| Button "Choose table file" / "Choose vector file" | `layouts.import-file-button` | Button | Choose table file |
+| Button "Choose table file…" | `layouts.import-file-button` | Button | Choose table file |
 | TextBlock | `layouts.import-file-text` | Text | name of the picked file, or No file chosen |
 | TextBlock | `layouts.import-summary-text` | Text | text shown |
 | StackPanel of the errors | `layouts.import-issues-list` | Group | Errors of the file |
@@ -254,12 +301,13 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | Button "Back to the spools" | `spools.back-to-the-spools-button` | Button | Back to the spools |
-| TextBlock `EditorTitle` | `spools.editor-title-text` | Text | text shown |
+| TextBlock `EditorTitle` | `spools.editor-title-text` | Text | name of the spool being edited; empty for a new spool |
+| TextBlock (lead text of the list) | `spools.lead-text` | Text | text shown |
 | ListView `SpoolList` | `spools.spool-list` | List | Spools (a click on a row does nothing: Edit and Delete are in the menu of the row) |
 | Button "..." of a row | `spools.spool<N>-actions-button` | Button | Edit or delete <name of the spool> (`<N>` is the identifier of the spool; opens the menu below; disabled with the reason as help text when the project is light or an operation is running) |
 | MenuFlyoutItem "Edit..." (row menu, created in code) | `spools.edit-menu-item` | MenuItem | Edit (opens the editor of the spool) |
 | MenuFlyoutItem "Delete" (row menu, created in code) | `spools.delete-menu-item` | MenuItem | Delete (removes the spool; the dependents dialog asks first when results were computed with it) |
-| Button "Add spool" | `spools.add-spool-button` | Button | Add spool |
+| Button "+" (tooltip "Add spool") | `spools.add-spool-button` | Button | Add spool |
 | TextBox `NameBox` | `spools.name-box` | Edit | Spool name |
 | Button `ColourButton` | `spools.colour-button` | Button | Colour |
 | TextBlock `ColourHex` | `spools.colour-hex-text` | Text | text shown |
@@ -267,7 +315,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml`.
 | NumberBox `DiameterBox` | `spools.diameter-number` | Spinner/Edit | Spool diameter (mm) |
 | NumberBox `LengthBox` | `spools.length-number` | Spinner/Edit | Spool length (m) |
 | NumberBox `OpacityBox` | `spools.opacity-number` | Spinner/Edit | Opacity |
-| Button `SaveButton` | `spools.save-spool-button` | Button | Save spool |
+| Button `SaveButton` ("OK"; tooltip "Add spool" for a new spool) | `spools.save-spool-button` | Button | Save spool (Add spool for a new spool) |
 
 ## Network (`network.`)
 
@@ -301,7 +349,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputeNailsPage.xaml`.
 | ComboBox `EdgeDetectorBox` | `nails.edge-detector-combo` | ComboBox | Edge detector |
 | NumberBox `LowThresholdBox` | `nails.low-threshold-number` | Spinner/Edit | Low threshold |
 | NumberBox `HighThresholdBox` | `nails.high-threshold-number` | Spinner/Edit | High threshold |
-| TextBlock `SobelReasonText` | `nails.sobel-threshold-reason` | Text | Why the thresholds are disabled: "Low and high thresholds apply to Canny only; Sobel keeps their values." (shown for Sobel with the edge placement only) |
+| TextBlock `SobelReasonText` | `nails.sobel-threshold-reason` | Text | Why the thresholds are disabled: "Low and high thresholds apply to Canny only, and Sobel keeps their values." (shown for Sobel with the edge placement only) |
 | NumberBox `ThresholdBox` | `nails.black-white-threshold-number` | Spinner/Edit | Black and white threshold (0 to 255; shown for a photograph with the singular-point placement only; its first value is the automatic one of the picture) |
 | ComboBox `DensityMethodBox` | `nails.density-method-combo` | ComboBox | Density method |
 | NumberBox `DensityBox` | `nails.density-number` | Spinner/Edit | Density (%) |
@@ -330,12 +378,16 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | TextBlock `CompositionSummaryText` | `compute.composition-summary` | Text | the text itself: the name, the support, the layout and the crop of the chosen composition (collapsed without one) |
 | ListView `SpoolPicker` | `compute.spool-list` | List | Spools of the job |
 | TextBlock `JobText` | `compute.job-text` | Text | Job summary |
-| TextBlock `ReadyText` | `compute.ready-text` | Text | Readiness |
+| TextBlock `ReadyText` | `compute.ready-text` | Text | The reason Start computation is disabled (its text is its accessible name) |
 | Button `StartButton` | `compute.start-computation-button` | Button | Start computation (disabled: the name ends with the reason of `compute.ready-text`) |
 | Button `StopButton` | `compute.stop-button` | Button | Stop (disabled: the name ends with the reason of `compute.ready-text`) |
 | Button `SaveResultButton` | `compute.save-result-button` | Button | Save computation (the name stays fixed; when disabled, the reason is in `compute.ready-text` and in the button help text) |
 | TextBlock `SourceText` | `compute.source-text` | Text | text shown |
-| JobStage `PathStage` | `compute.path-preview` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job) |
+| JobStage `PathStage` | `compute.path-preview` | Pane | Preview of the composition and the path (the support, the nails, the rulers and the strings of the job); a click on the drawing of the path opens the path viewer, once the job is finished |
+| Grid `PathViewer` (overlay of the shell window) | `compute.path-viewer` | Pane | Path viewer: 90 % of the window's width and height, centred; shown by a click on the path preview, hidden by its close button |
+| Image `PathViewerImage` (in the viewer) | `compute.path-viewer-image` | Image | The drawing of the path at its computation size (the canvas of the job, 0.5, 1 or 2 px per string), 1 px per canvas pixel; name: `Path drawing at computation size, W x H px`; the pointer's position across the viewer chooses the part of the drawing at its centre (the middle of the viewer shows the middle of the drawing) |
+| Button `PathViewerCloseButton` (in the viewer) | `compute.path-viewer-close-button` | Button | Close the path viewer |
+| Button `PathViewerDownloadButton` (in the viewer) | `compute.path-viewer-download-button` | Button | Save the drawing at its computation size as a PNG |
 | Slider `LayerSlider` | `compute.layer-slider` | Slider | Layer |
 | TextBlock `LayerText` | `compute.layer-text` | Text | text shown |
 | ProgressBar `ComputeProgress` | `compute.compute-progress` | ProgressBar | Computation progress |
@@ -374,11 +426,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml`.
 | NumberBox `StartNailBox` | `compute.start-nail-number` | Spinner/Edit | Start nail |
 | CheckBox `CompareCheck` | `compute.compare-check` | CheckBox | Compare sequential and interleaved |
 | Expander "Quality and engine" | `compute.quality-and-engine-section` | Group | Quality and engine |
-| NumberBox `StringDiameterBox` | `compute.string-diameter-number` | Spinner/Edit | String diameter (mm) |
+| TextBlock `StringDiameterText` | `compute.string-diameter-text` | Text | The diameter of each chosen spool, as "name: diameter mm" (its text is its accessible name) |
 | NumberBox `ContrastBox` | `compute.contrast-number` | Spinner/Edit | Contrast |
 | ComboBox `ResolutionBox` | `compute.resolution-combo` | ComboBox | Resolution |
 | ComboBox `EngineBox` | `compute.engine-combo` | ComboBox | Engine |
-| TextBlock `EngineText` | `compute.engine-text` | Text | Engine used |
+| TextBlock `EngineText` | `compute.engine-text` | Text | The engine line it shows (its text is its accessible name) |
 
 ## Workshop (`workshop.`)
 
@@ -421,7 +473,7 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/WorkshopPage.xaml`.
 | ToggleSwitch `PulseSwitch` | `workshop.pulse-toggle` | Toggle | Visual pulse on each nail |
 | Button (one per row of the in progress list, in the template) | `workshop.result<N>-continue-button`, N the result id | Button | Continue <name> (added; opens the player on the path at the step saved in its progress record) |
 | Button (one per row of the available list, in the template) | `workshop.result<N>-start-button`, N the result id | Button | Start a new path from <name> (added; opens the player at step 1, or at the saved step when a progress record exists) |
-| Button (one per row, in the template) | `workshop.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (same menu and states as on the Project page; the results on a 3D frame are not listed here) |
+| Button (one per row, in the template) | `workshop.result<N>-actions-button`, N the result id | Button | Rename or delete <name> (same menu and states as on the Transfer page; the results on a 3D frame are not listed here) |
 
 The "I am lost" wizard (`unweave.`) is a ContentDialog built in `ui/modern/windows-winui3/Prototype/WorkshopDialogs.cs`. It uses the `unweave.` prefix of the scenario `tests/ui/scenarios/workshop-progress.json`, not `workshop.lost-`. Its stages show one input at a time; the groups of the stages not shown are collapsed.
 
@@ -509,6 +561,24 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/TransferPage.xaml`.
 | ListView `BluetoothList` | `transfer.bluetooth-list` | List | Bluetooth devices |
 | Button `SendButton` | `transfer.send-selected-results-button` | Button | Send selected results |
 | ProgressBar "Bluetooth transfer progress" | `transfer.bluetooth-transfer-progress` | ProgressBar | Bluetooth transfer progress |
+| Expander "Export options" (moved from the Project page) | `transfer.export-options-section` | Group | Export options |
+| RadioButtons "Save as profile" (moved) | `transfer.export-profile-group` | Group | Save as profile |
+| RadioButton "Full profile" (moved) | `transfer.full-profile-radio` | RadioButton | Full profile |
+| RadioButton "Light profile" (moved) | `transfer.light-profile-radio` | RadioButton | Light profile |
+| RadioButtons "Results to save" (moved) | `transfer.results-to-save-group` | Group | Results to save |
+| RadioButton "All results" (moved) | `transfer.all-results-radio` | RadioButton | All results |
+| RadioButton "Selected results" (moved) | `transfer.selected-results-radio` | RadioButton | Selected results |
+| ListView (moved, "Results of the project") | `transfer.results-list` | List | Results of the project (one row per result, as on the Project page before the move) |
+| Button in each row (moved) | `transfer.result<N>-actions-button`, N the result id | Button | Rename or delete <name> |
+| CheckBox (one per result, built by the page) | `transfer.result<N>-check`, N the result id | CheckBox | Include Result <N> (shown with Selected results) |
+| TextBlock (moved) | `transfer.no-results-text` | Text | The project has no result to export. |
+| Button "Export…" (moved) | `transfer.export-button` | Button | Export (disabled, with the reason as help text, while the project has no saved file, has unsaved changes or the session is busy) |
+| TextBlock (moved) | `transfer.export-hint-text` | Text | the reason Export is disabled (empty when it can run) |
+| TextBlock (new) | `transfer.export-report-text` | Text | the report of the last export: where it went and with what (announced politely) |
+| ItemsControl (new) | `transfer.export-warnings-list` | List | Export warnings (added; shown only with a warning) |
+
+The Results and Export options moved here from the Project page. The Transfer item is not available in this version, so these controls cannot be reached yet.
+Overlap, not merged: the "Export profile" group (`transfer.profile-group`) and the "Results to send" list (`transfer.result-list`) are the controls of this page that already existed; the moved "Save as profile" group and "Results of the project" list are next to them.
 
 ## Settings (`settings.`)
 
@@ -543,10 +613,12 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
-| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page, Initial shape on the Nail layouts page (the header of the box, set by the page) |
-| TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | Free silhouette hint |
-| NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm) |
-| NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm) |
+| ComboBox `ShapeBox` | `shape.shape-combo` | ComboBox | Shape on the Supports page, Initial shape on the Nail layouts page (the header of the box, set by the page). Each item shows a pictogram and its shape name, which is the accessible name of the item |
+| TextBlock `FreeShapeHint` | `shape.free-shape-hint-text` | Text | text shown (Coordinates come from a CSV file (x, y in mm).) |
+| NumberBox `WidthBox` | `shape.width-number` | Spinner/Edit | Width (mm): Rectangle, Ellipse, Heart, Drop, Clover |
+| NumberBox `HeightBox` | `shape.height-number` | Spinner/Edit | Height (mm): Rectangle, Ellipse, Heart, Drop, Clover |
+| NumberBox `DiameterBox` | `shape.diameter-number` | Spinner/Edit | Diameter (mm): Circle, Regular polygon, Star, Crescent moon (one size: the width and the height) |
+| NumberBox `SideBox` | `shape.side-number` | Spinner/Edit | Side (mm): Square (one size: the width and the height) |
 | NumberBox `SidesBox` | `shape.sides-number` | Spinner/Edit | Sides |
 | NumberBox `PointsBox` | `shape.points-number` | Spinner/Edit | Points |
 | NumberBox `InnerBox` | `shape.inner-number` | Spinner/Edit | Inner radius (%) |
@@ -556,11 +628,11 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `OffsetBox` | `shape.offset-number` | Spinner/Edit | Offset of the inner circle (%) |
 | NumberBox `CornerBox` | `shape.corner-number` | Spinner/Edit | Corner radius (%) |
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
-| TextBlock `DetailsHint` | `shape.details-hint-text` | Text | Shape details |
+| TextBlock `DetailsHint` | `shape.details-hint-text` | Text | text shown (the values of the chosen shape) |
 
 ## Result menu and rename dialog (`result-menu.`)
 
-Source: `ui/modern/windows-winui3/Prototype/ResultRowSource.cs` (the menu a result row opens with its `project.result<N>-actions-button` or `workshop.result<N>-actions-button`) and `WorkshopDialogs.cs` (the rename dialog). Created in code: the menu items exist while the menu is open, the box while the rename dialog is open. A test sets the box first, then answers the dialog with `answer` "Rename".
+Source: `ui/modern/windows-winui3/Prototype/ResultRowSource.cs` (the menu a result row opens with its `transfer.result<N>-actions-button` (Transfer) or `workshop.result<N>-actions-button`) and `WorkshopDialogs.cs` (the rename dialog). Created in code: the menu items exist while the menu is open, the box while the rename dialog is open. A test sets the box first, then answers the dialog with `answer` "Rename".
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
@@ -578,6 +650,15 @@ Source: `ui/modern/windows-winui3/Session/UnsavedPrompt.cs`. The ContentDialog s
 | Button (secondary) "Discard" | `unsaved.discard` | Button | Discard |
 | Button (close) "Cancel" | `unsaved.cancel` | Button | Cancel |
 
+## New project prompt (`new.`)
+
+Source: `ui/modern/windows-winui3/Session/ProjectCommands.cs`. The ContentDialog New shows before it closes a saved project (its file stays as it is). A project with unsaved changes gets the unsaved prompt above instead, with the note that New closes it. Escape closes the dialog like Cancel.
+
+| Control | Id | Role | Accessible name |
+|---------|----|------|-----------------|
+| Button (primary) "Create" | `new.create-button` | Button | Create |
+| Button (close) "Cancel" | `new.cancel-button` | Button | Cancel |
+
 ## Dependents dialog (`dependents.`)
 
 Source: `ui/modern/windows-winui3/Session/DependentsDialog.cs`. The ContentDialog shown by `ProjectSession.EditWithDependentsAsync` before a change or a removal that would also remove the layouts and results that depend on the item (the backend decides: a change of a name, a label or `available_length_mm` removes nothing and shows no dialog). It lists the dependent layouts and results by name. The buttons are parts of the dialog template, named when the dialog opens. Cancel (or Escape) changes nothing; "Remove the results" runs the change with `confirm_dependents` set.
@@ -590,11 +671,11 @@ Source: `ui/modern/windows-winui3/Session/DependentsDialog.cs`. The ContentDialo
 
 ## Progress dialog (`progress.`)
 
-Source: `ui/modern/windows-winui3/Prototype/Pages/ProjectPage.xaml.cs`. The ContentDialog shown while an Open lasts more than 400 ms (a quick one shows none). Its Cancel button is a part of the dialog template, named when the dialog opens; it stops the operation and the project is left as it was. Escape closes the dialog like Cancel. The bar is determinate when the backend gives a total.
+Source: `ui/modern/windows-winui3/Session/OperationProgress.cs`. The ContentDialog shown while an Open lasts more than 400 ms (a quick one shows none). Its Cancel button is a part of the dialog template, named when the dialog opens; it stops the operation and the project is left as it was. Escape closes the dialog like Cancel. The bar is determinate when the backend gives a total.
 
 | Control | Id | Role | Accessible name |
 |---------|----|------|-----------------|
 | ProgressBar | `progress.operation-progress` | ProgressBar | Opening the file, or Validating the file |
 | Button (close) "Cancel" | `progress.cancel-button` | Button | Cancel |
 
-Total: 329 ids on 18 files.
+Total: 355 ids on 21 files.

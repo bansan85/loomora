@@ -1,19 +1,18 @@
 {
   "name": "support-colour-set",
-  "description": "The editor of a support has a colour: a hex text box (supports.colour-box) and a swatch (supports.colour-swatch) that shows it. A new support starts at #ffffff. A valid #rrggbb typed by the person is accepted in upper case too; the swatch shows it in lower case, and the stage fills the outline of the support with it (the fill is also written in the accessible name of supports.support-outline, the only way UI Automation sees it). The project is left unchanged and not saved.",
+  "description": "The editor of a support has a colour: a button (supports.colour-button, named Colour) that opens the colour picker, and the hex text it shows (supports.colour-hex-text). A new support starts at #ffffff, and the stage fills its outline with that colour (the fill is also written in the accessible name of supports.support-outline, the only way UI Automation sees it). The colour picker is not driven by the runner (no step types or picks a colour, as for the spool colour), so this scenario checks the default colour and the button only. The project is left unchanged and not saved.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50, as in supports-default-name.json",
     "a new support starts on a Rectangle of 200 mm by 200 mm with the colour #ffffff (SupportStore.DefaultBackground, SupportsPage.OpenEditor)",
-    "the swatch is an element with no text: its accessible name is \"Support colour #rrggbb\", the colour in lower case, and expect reads that name",
-    "the outline (supports.support-outline) has the accessible name \"Support outline, solid line, fill #rrggbb\", the fill in lower case, after each change of the colour",
-    "the colour box keeps the text the person typed (\"#1E90FF\" stays upper case in the box, the swatch and the outline show #1e90ff)",
+    "the hex text (supports.colour-hex-text) reads the colour in lower case, #rrggbb",
+    "the outline (supports.support-outline) has the accessible name \"Support outline, solid line, fill #rrggbb\", the fill in lower case",
+    "the colour button is enabled in an editable project (ReadOnly.Apply, the reason of a light project is its help text)",
     "the project is left unchanged and not saved; the editor is closed by Back without saving, so no prompt"
   ],
   "files": [
     "refgen/basic.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -22,18 +21,9 @@
     {"invoke": "supports.add-support-menu-button"},
     {"invoke": "supports.2d-menu-item"},
     {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
-    {"expect": "supports.colour-box", "value": "#ffffff"},
-    {"expect": "supports.colour-swatch", "contains": "#ffffff"},
+    {"expect_enabled": "supports.colour-button"},
+    {"expect": "supports.colour-hex-text", "value": "#ffffff"},
     {"expect": "supports.support-outline", "contains": "fill #ffffff"},
-
-    {"set": "supports.colour-box", "value": "#1E90FF"},
-    {"expect": "supports.colour-box", "value": "#1E90FF"},
-    {"expect": "supports.colour-swatch", "contains": "#1e90ff"},
-    {"expect": "supports.support-outline", "contains": "fill #1e90ff"},
-
-    {"set": "supports.colour-box", "value": "#00ff00"},
-    {"expect": "supports.colour-swatch", "contains": "#00ff00"},
-    {"expect": "supports.support-outline", "contains": "fill #00ff00"},
 
     {"invoke": "supports.back-to-the-supports-button"},
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]}

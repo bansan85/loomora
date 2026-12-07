@@ -13,8 +13,12 @@
 namespace loomora {
 namespace path {
 
-// Engine of the request: "gpu" is refused (field engine, research D15).
-enum Engine { kEngineAuto, kEngineCpu };
+// Engine of the request (spec 009). "auto" takes the GPU when it is usable and fits, else the CPU. "cpu" and "gpu"
+// force one engine. A "gpu" request that the GPU cannot serve is refused at job creation (research D15).
+enum Engine { kEngineAuto, kEngineCpu, kEngineGpu };
+
+// Adapter of the GPU engine: "hardware" is the system GPU, "software" is WARP, for the tests (spec 009).
+enum GpuAdapter { kGpuAdapterHardware, kGpuAdapterSoftware };
 
 // Weaving strategy of the request: "interleaved" is refused (field strategy).
 enum Strategy { kSequential };
@@ -44,6 +48,7 @@ struct Request {
     double contrast;               // default 0
     Resolution resolution;         // default standard
     Engine engine;                 // default auto
+    GpuAdapter gpu_adapter;        // default hardware
     Strategy strategy;             // default sequential
 };
 

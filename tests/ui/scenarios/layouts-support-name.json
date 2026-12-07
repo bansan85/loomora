@@ -4,13 +4,13 @@
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50, one layout Circle 200 on it",
     "the Support box of an existing layout is disabled, with the help text of LayoutsPage.ApplyState: 'The support of a layout is chosen when it is added and does not change.'",
+    "the Save button of an existing layout (layouts.save-layout-button) reads Save; a new one reads + (scenario layouts-default-name)",
     "the project is left unchanged and not saved; the editor is closed with Back without saving, so no prompt"
   ],
   "files": [
     "refgen/basic.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -22,10 +22,10 @@
     {"wait": 1000},
     {"expect": "layouts.frame-combo", "value": "Square 50"},
     {"expect_disabled": "layouts.frame-combo", "reason": "The support of a layout is chosen when it is added and does not change."},
+    {"expect": "layouts.save-layout-button", "value": "Save layout"},
 
     {"invoke": "layouts.back-to-the-nail-layouts-button"},
-    {"invoke": "layouts.add-layout-menu-button"},
-    {"invoke": "layouts.layout-menu-item", "timeout_ms": 15000},
+    {"invoke": "layouts.add-layout-button", "timeout_ms": 15000},
     {"expect": "layouts.frame-combo", "value": "Square 50", "timeout_ms": 10000},
     {"expect_enabled": "layouts.frame-combo"},
 

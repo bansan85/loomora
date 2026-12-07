@@ -1,0 +1,29 @@
+{
+  "name": "open-recent-menu",
+  "description": "The arrow of the Open button in the title bar lists the recent projects: a click on an entry opens that project, and the list says so when there is none.",
+  "assumptions": [
+    "the fixtures are written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): refgen/basic.loomora (title Living room) and refgen/multi.loomora (title Several items)",
+    "the arrow is project.open-recent-menu-button, the entries are menu items created in code (project.recent<N>-menu-item, N from 1, the most recent first) and exist while the menu is open; an empty list shows the disabled item project.no-recent-menu-item",
+    "the menu is light dismiss: the next click on another control closes it"
+  ],
+  "files": [
+    "refgen/basic.loomora",
+    "refgen/multi.loomora"
+  ],
+  "steps": [
+    {"invoke": "project.open-recent-menu-button"},
+    {"expect_disabled": "project.no-recent-menu-item", "reason": "No project has been opened yet"},
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"pick": "refgen/multi.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Several items", "timeout_ms": 10000},
+    {"invoke": "project.open-recent-menu-button"},
+    {"invoke": "project.recent2-menu-item", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+    {"invoke": "project.open-recent-menu-button"},
+    {"invoke": "project.recent1-menu-item", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000}
+  ]
+}

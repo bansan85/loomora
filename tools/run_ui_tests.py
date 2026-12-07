@@ -13,8 +13,8 @@ Usage:
   --timeout S       seconds allowed to one scenario (default 60)
   --fixtures DIR    the folder of the fixtures the scenarios list in "files" (default: tests/ui/fixtures)
   --double-exe PATH the executable of the test-double build (python tools/build.py windows modern --ui-test-double),
-                    which runs the scenarios that need the double: the lossy-double scenario (default:
-                    build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe)
+                    which runs the scenarios that need the double: the lossy-double scenario and the scenarios with
+                    a "double_env" key (default: build/windows-modern-testdouble/net10-x64/Loomora.WinUI.exe)
   --log-dir DIR     where the logs go (default: build/windows-modern/ui-tests): per scenario
                     <name>.log (standard output and standard error of the run), <name>.report.txt
                     (the report file written by the executable) and <name>/work (its work directory)
@@ -37,6 +37,9 @@ lossy-double/<field> when it added no FAIL line, never named the field, or when 
 field (a FAIL line with LOSSY-DOUBLE-ERROR). Without the
 test-double executable the scenario is a SKIP line with the reason, never a pass. The list of fields is the one
 place to extend when a field is added to the matrix scenarios.
+A scenario file with the key "double_env" (an object of environment variables, tests/ui/scenarios/fallbacks.json) is
+run on the test-double build with those variables set, because it needs a switch that only the double holds
+(Services/Pictures.cs, Services/Printing.cs). Without the test-double executable it is a SKIP line with the reason.
 When a scenario lists a fixture (`files`) that the fixtures folder lacks, python tools/gen_ui_scenarios.py
 --fixtures <folder> --refgen <loomora_refgen of the build> --path-fixture <loomora_path_fixture of the build> writes
 them first (not committed).
@@ -178,10 +181,10 @@ def result_lines(text):
             if line.startswith(("PASS ", "FAIL ", "SKIP ", "summary: "))]
 
 
-def run_with_timeout(command, timeout):
+def run_with_timeout(command, timeout, env=None):
     """subprocess.run with a timeout that ends the whole process tree: the executable starts the application as a
     child that holds the output pipes, so killing the executable alone would leave this call waiting for it."""
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)
     try:
         out, err = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -195,9 +198,10 @@ def run_with_timeout(command, timeout):
     return subprocess.CompletedProcess(command, process.returncode, out, err)
 
 
-def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES, extra_args=()):
+def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES, extra_args=(), extra_env=None):
     """Runs one scenario; returns (status, lines to print). The status is PASS, FAIL or SKIP. `name` names the
-    log files and the work directory; `extra_args` are added to the command line (--lossy <field>)."""
+    log files and the work directory; `extra_args` are added to the command line (--lossy <field>) and `extra_env`
+    (a dict) is added to the environment of the run."""
     work = os.path.join(log_dir, name, "work")
     report = os.path.join(log_dir, name + ".report.txt")
     log = os.path.join(log_dir, name + ".log")
@@ -210,7 +214,7 @@ def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES, e
                "--repo", REPOSITORY, "--fixtures", fixtures] + list(extra_args)
     extra = []
     try:
-        done = run_with_timeout(command, timeout)
+        done = run_with_timeout(command, timeout, dict(os.environ, **extra_env) if extra_env else None)
         code, out, err = done.returncode, decode(done.stdout), decode(done.stderr)
     except subprocess.TimeoutExpired as e:
         code, out, err = None, decode(e.stdout or b""), decode(e.stderr or b"")
@@ -250,6 +254,17 @@ def run_scenario(exe, name, path, log_dir, timeout, fixtures=DEFAULT_FIXTURES, e
         first = err.strip().split("\n")[0] if err.strip() else "no message"
         extra.append("FAIL %s/exit the program exited with status %d: %s" % (name, code, first))
     return status, lines + extra
+
+
+def double_env_of(path):
+    """The environment variables (a dict) that a scenario file wants on the test-double build, None when it has none
+    (it runs on the regular build)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            env = json.load(f).get("double_env")
+    except (OSError, ValueError):
+        return None
+    return env if isinstance(env, dict) and env else None
 
 
 def lossy_double_spec(path):
@@ -383,7 +398,8 @@ def main(argv=None):
     if not scenarios:
         print("SKIP run_ui_tests: no scenario to run in %s" % args.scenarios_dir)
         return 2
-    plain = [name for name, path in scenarios if lossy_double_spec(path) == (None, None, None)]
+    plain = [name for name, path in scenarios
+             if lossy_double_spec(path) == (None, None, None) and double_env_of(path) is None]
     if plain and not os.path.isfile(args.exe):  # the lossy-double scenario runs on the test-double build
         print("SKIP run_ui_tests: the UI executable %s does not exist "
               "(python tools/build.py windows modern builds it)" % args.exe)
@@ -411,6 +427,14 @@ def main(argv=None):
             del shown[:]
             status, lines = run_lossy_double(name, path, args, args.scenarios_dir, live)
             lines = lines[len(shown):]  # the result lines not printed live yet
+        elif double_env_of(path) is not None:
+            if os.path.isfile(args.double_exe):
+                status, lines = run_scenario(args.double_exe, name, path, args.log_dir, args.timeout, args.fixtures,
+                                             extra_env=double_env_of(path))
+            else:
+                status, lines = SKIP, ["SKIP %s/double the test-double executable %s does not exist "
+                                       "(python tools/build.py windows modern --ui-test-double builds it)"
+                                       % (name, args.double_exe)]
         else:
             status, lines = run_scenario(args.exe, name, path, args.log_dir, args.timeout, args.fixtures)
         for line in lines:

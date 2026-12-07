@@ -1,9 +1,11 @@
-// The project commands of the person: New, Open, Save, Save as and Export. They are shared by the Project page
-// and the shell accelerators (Ctrl+N, Ctrl+O, Ctrl+S), so both do the same thing. Every command that
-// leaves the project asks about unsaved changes first (Session/UnsavedPrompt.cs), calls the session,
+// The project commands of the person: New, Open, Save, Save as and Export. They are shared by the title bar, the Home page
+// and the shell accelerators (Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Shift+S), so all do the same thing. Every command that
+// leaves the project asks about unsaved changes first (Session/UnsavedPrompt.cs; New also asks before it replaces
+// a saved project), calls the session,
 // and shows a failure as a message with the reason, what stayed unchanged and the next step in the notice
 // bar (Prototype/Notice.cs). A failed or cancelled command leaves the previous project as it was.
 // Source: docs/implementation/specs/004-winui3-functional-ui/contracts/ui-session.md, "Session commands".
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -12,13 +14,38 @@ using System.Threading.Tasks;
 using Loomora.WinUI.Prototype;
 using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 namespace Loomora.WinUI.Session;
 
+// What Save does now. Save is always available for a project that can be written: with nothing to save, or a file that
+// cannot be written, it does what Save as does.
+internal enum SaveRoute
+{
+    Unavailable,
+    ToFile,
+    ToPickedFile,
+}
+
+// What New asks before it replaces the open project (see ProjectCommands.NewPromptFor).
+internal enum NewPrompt
+{
+    None,
+    Replace,
+    Unsaved,
+}
+
 internal static class ProjectCommands
 {
-    // The name of a new project: the text of the Project title box until the person types another one.
+    // The name of a new project until the person renames it in the title bar.
     internal const string NewProjectTitle = "Project title";
+
+    // The consequence added to the unsaved-changes question when New replaces the project.
+    internal const string NewUnsavedNote = "Creating a new project closes it: Discard loses these changes.";
+
+    // The buttons of the replace question (tests/ui/automation-ids.md, "New project prompt").
+    private const string CreateId = "new.create-button";
+    private const string CancelId = "new.cancel-button";
 
     // The name of a project with no title, and of the window while no project is open.
     internal const string UntitledTitle = "Untitled project";
@@ -29,8 +56,34 @@ internal static class ProjectCommands
 
     private static ProjectSession Session => ProjectState.Session;
 
-    // Why Save does nothing now; null when it can run. Save is for a project that has changes and can be
-    // edited: a light project is read-only, and a project with no change has nothing to write.
+    // The route of Save (a pure rule). A light (read-only) project cannot be written. A project with no file yet, with no
+    // change or with a file that cannot be written asks for a file, as Save as does.
+    internal static SaveRoute RouteOf(bool hasProject, bool isReadOnly, bool hasPath, bool isDirty, bool isFileReadOnly)
+    {
+        if (!hasProject || isReadOnly)
+            return SaveRoute.Unavailable;
+        return !hasPath || !isDirty || isFileReadOnly ? SaveRoute.ToPickedFile : SaveRoute.ToFile;
+    }
+
+    // Why Save asks for a file although the project has one; null when Save writes the file, and for a new project, whose
+    // first save asks for a file anyway.
+    internal static string? SaveFallbackReason(bool hasProject, bool isReadOnly, bool hasPath, bool isDirty, bool isFileReadOnly)
+    {
+        if (RouteOf(hasProject, isReadOnly, hasPath, isDirty, isFileReadOnly) != SaveRoute.ToPickedFile || !hasPath)
+            return null;
+        return isFileReadOnly ? "This file is read-only" : "There are no changes to save";
+    }
+
+    // The route of Save for the open project of the session.
+    internal static SaveRoute SaveRouteNow()
+    {
+        ProjectSession session = Session;
+        return RouteOf(session.HasProject, session.IsReadOnly, session.Path != null, session.IsDirty,
+                       session.Path != null && session.IsFileReadOnly);
+    }
+
+    // Why Save does nothing now; null when it can run. Only a missing project and a light (read-only) project disable Save
+    // and Save as: any other state has a route (a busy session is told by the notice bar when the button is pressed).
     public static string? SaveDisabledReason()
     {
         ProjectSession session = Session;
@@ -38,24 +91,43 @@ internal static class ProjectCommands
             return "There is no project to save. Create or open a project first.";
         if (session.IsReadOnly)
             return session.ReadOnlyReason;
-        if (session.IsFileReadOnly)
-            return ProjectSession.FileReadOnlyReason;
-        if (session.IsBusy)
-            return "Another operation is in progress.";
-        if (!session.IsDirty)
-            return "There are no changes to save.";
         return null;
     }
 
-    // Why Save as does nothing now; null when it can run.
-    public static string? SaveAsDisabledReason()
+    // Why Save as does nothing now; null when it can run. The same as Save.
+    public static string? SaveAsDisabledReason() => SaveDisabledReason();
+
+    // The text that says what the Save button does now, as help text for assistive technology: the reason it is disabled, or
+    // what it writes. With a fallback it names Save as ("... works like Save as ...").
+    public static string SaveHelpText()
+    {
+        string? disabled = SaveDisabledReason();
+        if (disabled != null)
+            return disabled;
+        ProjectSession session = Session;
+        string? fallback = SaveFallbackReason(session.HasProject, session.IsReadOnly, session.Path != null, session.IsDirty,
+                                              session.Path != null && session.IsFileReadOnly);
+        return fallback == null
+            ? "Writes the changes to the project file; asks for a file name the first time."
+            : fallback + ", so this works like Save as: it saves the project to a file of your choice.";
+    }
+
+    // The tooltip of the Save button: its shortcut, or the Save as it turns into.
+    public static string SaveToolTip()
     {
         ProjectSession session = Session;
-        if (!session.HasProject)
-            return "There is no project to save. Create or open a project first.";
-        if (session.IsBusy)
-            return "Another operation is in progress.";
-        return null;
+        string? fallback = SaveFallbackReason(session.HasProject, session.IsReadOnly, session.Path != null, session.IsDirty,
+                                              session.Path != null && session.IsFileReadOnly);
+        return fallback == null ? "Save (Ctrl+S)" : "Save as… (" + fallback.ToLowerInvariant() + ")";
+    }
+
+    // Tells the person that a command waits for the running operation (the buttons stay available).
+    private static bool BusyNotified()
+    {
+        if (!Session.IsBusy)
+            return false;
+        ShellWindow.Current?.Notify("Another operation is in progress. Try again when it is done.");
+        return true;
     }
 
     // Why Export does nothing now; null when it can run. An export is made from the saved file, so a project
@@ -129,7 +201,7 @@ internal static class ProjectCommands
         if (warnings == 0)
             return text + ".";
         return text + ", with " + warnings.ToString(CultureInfo.InvariantCulture) +
-               (warnings == 1 ? " warning" : " warnings") + " (listed in the report on the Project page).";
+               (warnings == 1 ? " warning" : " warnings") + " (listed on the Transfer page).";
     }
 
     // The next step after a failed or refused export, by cause (also used by the path export page).
@@ -167,7 +239,59 @@ internal static class ProjectCommands
         return true;
     }
 
-    // New: asks about unsaved changes, then about a running computation, then makes an empty project, unsaved
+    // The question New asks before it replaces the open project (a pure rule). Nothing is asked when no project is open,
+    // or when the project has no file and no change (nothing would be lost). A project with changes asks about them;
+    // a saved project asks to be replaced.
+    internal static NewPrompt NewPromptFor(bool hasProject, bool hasFile, bool isDirty)
+    {
+        if (!hasProject || (!hasFile && !isDirty))
+            return NewPrompt.None;
+        return isDirty ? NewPrompt.Unsaved : NewPrompt.Replace;
+    }
+
+    // The text of the replace question for the project `title`. Its file is not touched by New.
+    internal static string ReplaceMessage(string title)
+    {
+        string name = string.IsNullOrWhiteSpace(title) ? UntitledTitle : title;
+        return "Creating a new project closes \"" + name + "\". Its file stays as it is.";
+    }
+
+    // New asks before it closes the open project. True when New may go on.
+    private static async Task<bool> ConfirmNewAsync(XamlRoot root)
+    {
+        ProjectSession session = Session;
+        switch (NewPromptFor(session.HasProject, session.Path != null, session.IsDirty))
+        {
+            case NewPrompt.Unsaved:
+                return (await UnsavedPrompt.ConfirmAsync(root, session, NewUnsavedNote)).Succeeded;
+            case NewPrompt.Replace:
+                return await ConfirmReplaceAsync(root, session.Title);
+            default:
+                return true;
+        }
+    }
+
+    // The question for a saved project: Create goes on, Cancel (or Escape) keeps the project as it is.
+    private static async Task<bool> ConfirmReplaceAsync(XamlRoot root, string title)
+    {
+        ContentDialog dialog = new ContentDialog
+        {
+            XamlRoot = root,
+            Title = "New project",
+            Content = ReplaceMessage(title),
+            PrimaryButtonText = "Create",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        dialog.Opened += (sender, args) =>
+        {
+            UnsavedPrompt.Name(dialog, "PrimaryButton", CreateId, "Create");
+            UnsavedPrompt.Name(dialog, "CloseButton", CancelId, "Cancel");
+        };
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    // New: asks before it closes the open project, then about a running computation, then makes an empty project, unsaved
     // until Save as.
     public static async Task NewAsync()
     {
@@ -177,7 +301,7 @@ internal static class ProjectCommands
         try
         {
             XamlRoot? root = Root();
-            if (root == null || !(await UnsavedPrompt.ConfirmAsync(root, Session)).Succeeded)
+            if (root == null || !await ConfirmNewAsync(root))
                 return;
             if (!await ConfirmStopRunAsync(root, "A computation is running. Creating a new project stops it.",
                                            "Stop and create"))
@@ -199,7 +323,7 @@ internal static class ProjectCommands
     public static Task OpenAsync() => OpenFileAsync(null);
 
     // Open of a project of the recent list: the same command, with the path of the row instead of the picker (so the
-    // unsaved prompt and the failure messages are the same). The caller has checked that the file exists.
+    // unsaved prompt and the failure messages are the same).
     public static Task OpenRecentAsync(string path) => OpenFileAsync(path);
 
     private static async Task OpenFileAsync(string? recentPath)
@@ -257,10 +381,12 @@ internal static class ProjectCommands
             ShellWindow.Current?.Notify("Save is not available. " + reason);
             return null;
         }
+        if (BusyNotified())
+            return null;
         running = true;
         try
         {
-            return Session.Path == null ? await SaveToPickedPathAsync() : await SaveToAsync(null);
+            return SaveRouteNow() == SaveRoute.ToFile ? await SaveToAsync(null) : await SaveToPickedPathAsync();
         }
         finally
         {
@@ -279,17 +405,11 @@ internal static class ProjectCommands
             ShellWindow.Current?.Notify("Save as is not available. " + reason);
             return null;
         }
+        if (BusyNotified())
+            return null;
         running = true;
         try
         {
-            if (Session.IsReadOnly)
-            {
-                // A light project has no editor: it cannot be written as a project; Export makes a copy.
-                SessionResult refused = SessionResult.Fail(Native.ErrReadOnlyProject,
-                    ProjectSession.CodeText(Native.ErrReadOnlyProject), "The project was not changed.");
-                Notice.Save(refused, Session.Path);
-                return refused;
-            }
             return await SaveToPickedPathAsync();
         }
         finally

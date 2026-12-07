@@ -1,0 +1,1324 @@
+// Vector path run (spec 010, iteration 1: T024, T024a to T024d, T047 and T056). Written test first, against the public
+// C API: the motif is placed with loomora_placement_run, the project is saved and opened, and the vector run goes
+// through the job functions of loomora_path.h. Every case is tagged [path]. Expected values come from
+// contracts/vector-run.md, contracts/motif-layout.md, data-model.md (E-5, E-6, E-9 and section 3) and quickstart.md
+// (Q-3, Q-6, Q-7, Q-9, Q-10, Q-14), not from the implementation.
+//
+// What the implementation must provide for these cases (checked when the owner asks for a run):
+// - Request: "mode":"vector", "engine", "frame", "layout", "image", "spools" (spool ids), "fill_pattern", the pattern
+//   object named after the pattern, "pairing" (triangulation and polygonal_patterns only), "line_count",
+//   "max_length_m", "error_threshold_pct", "transparency", "resolution" and "start_nail".
+// - Refusal: loomora_path_validate returns non-zero and writes {"status":"refused","code":...,"reason":...} to msg.
+// - Result object (loomora_path_job_result_json): "steps" (index, from, to, kind, winding, spool), "line_count",
+//   "string_length_m", "residual_error_pct", "stop_reason", "duplicated_strings", "added_strings", "left_out_strings"
+//   and "added_nails" (index, x_um, y_um).
+// - Compute nails: loomora_placement_run with the params "method":"motif", "motif", "frame", "computed_name",
+//   "min_distance_mm" and "nail_diameter_mm". The outline is the outer ring of the picture, the holes are exclusions.
+// - Layout record: "motif" next to "name". compute.json layouts block: "min_distance_mm", "nail_diameter_mm" and
+//   "max_nails" (the cap of V3).
+// - Picture: 100 px for the 100 mm frame, row 0 at the top. The shapes of this file lie within 50 mm of the centre.
+//   loomora_step.rotation holds the winding (0 or 1) and loomora_step.spool_index the index of the request spool.
+// - Reference vectors VECTORS_010_JSON (tasks T044, written by tools/gen_vector_vectors.py): {"pictures":{name:{"outer":
+//   [ring...], "holes":[ring...], "bounding_box_um"}}, "cases":[{"id", "picture", "pattern", "parameters", "layout",
+//   "nails", "strings"}]}. A ring is a list of [x_um, y_um] points in the frame, in micrometres. "parameters" holds the
+//   members of the pattern object. "layout" is "motif" (the nails are placed from the motif) or "contour" (the nails are
+//   the contour layout, the Eulerian path). "nails" holds {"index", "x_um", "y_um"} in index order. "strings" holds
+//   [from, to] pairs of nail indices, each pair sorted and the list sorted, for the pattern strings only.
+
+#include <catch2/catch.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "../../include/loomora.h"
+#include "../../include/loomora_placement.h"
+#include "../format/fs_test_util.hpp"
+#include "fixtures/reference_project.hpp"
+#include "format/json/json_in.hpp"
+
+#ifndef VECTORS_010_JSON
+#define VECTORS_010_JSON "core/tests/vectors-010.json"
+#endif
+
+namespace {
+
+namespace fx = path_reference;
+namespace json = loomora::format::json;
+typedef json::Document Document;
+typedef json::Fields Fields;
+typedef json::Value Value;
+typedef fx::Bytes Bytes;
+typedef std::vector<loomora_point> Ring;
+typedef std::pair<std::uint64_t, std::uint64_t> Pair;
+
+const char *const kEntry = "vectors-010.json";
+const char *const kRunName = "Vector run";
+const std::uint64_t kAvailableBytes = 512ull * 1024ull * 1024ull;
+const std::uint32_t kSidePx = 100;      // the frame and the picture: 1 px per mm
+const double kSideMm = 100.0;
+const double kSquareHalfMm = 25.0;      // the 50 mm square of the quickstart
+const double kMinDistanceMm = 2.0;      // the layout minimum distance of every case (quickstart Q-1)
+const double kToleranceMm = 0.001;      // 1 um (R-13)
+const std::uint32_t kContourNails = 40; // the outline nails of a contour layout (spec US1, scenario 1)
+const std::uint32_t kGenerousLines = 10000;
+const double kGenerousLengthM = 10000.0;
+const int kMaxCalls = 100000;           // bound on the advance calls of one run
+
+// ---- values and text ----
+
+loomora_point point_of(double x, double y) {
+    loomora_point p = {x, y};
+    return p;
+}
+
+std::string g_text(double v) {
+    char buf[64];
+    std::snprintf(buf, sizeof buf, "%g", v);
+    return buf;
+}
+
+std::string u_text(std::uint64_t v) { return fx::uint_text(static_cast<unsigned long>(v)); }
+
+std::int64_t um_of(double mm) { return static_cast<std::int64_t>(std::llround(mm * 1000.0)); }
+
+// The integer at index i of a pair or list of numbers in the reference vectors.
+std::int64_t whole_at(const Value &list, std::size_t i) {
+    return static_cast<std::int64_t>(std::llround(json::as_number(json::array_item(list, i, kEntry, ""), kEntry, "")));
+}
+
+Pair pair_of(std::uint64_t a, std::uint64_t b) { return a < b ? Pair(a, b) : Pair(b, a); }
+
+// ---- geometry in frame millimetres ----
+
+double distance_mm(loomora_point a, loomora_point b) { return std::hypot(a.x - b.x, a.y - b.y); }
+
+double segment_distance(loomora_point p, loomora_point a, loomora_point b) {
+    const double vx = b.x - a.x, vy = b.y - a.y;
+    const double len2 = vx * vx + vy * vy;
+    double t = len2 > 0.0 ? ((p.x - a.x) * vx + (p.y - a.y) * vy) / len2 : 0.0;
+    t = std::min(1.0, std::max(0.0, t));
+    return std::hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy));
+}
+
+double distance_to_rings(const std::vector<Ring> &rings, loomora_point p) {
+    double best = 1e300;
+    for (std::size_t r = 0; r < rings.size(); ++r) {
+        const Ring &ring = rings[r];
+        for (std::size_t i = 0; i < ring.size(); ++i)
+            best = std::min(best, segment_distance(p, ring[i], ring[(i + 1) % ring.size()]));
+    }
+    return best;
+}
+
+// Even-odd test over all rings: the holes are the rings after the first.
+bool inside_rings(const std::vector<Ring> &rings, loomora_point p) {
+    bool inside = false;
+    for (std::size_t r = 0; r < rings.size(); ++r) {
+        const Ring &ring = rings[r];
+        for (std::size_t i = 0, j = ring.empty() ? 0 : ring.size() - 1; i < ring.size(); j = i++) {
+            const bool straddles = (ring[i].y > p.y) != (ring[j].y > p.y);
+            if (straddles && p.x < (ring[j].x - ring[i].x) * (p.y - ring[i].y) / (ring[j].y - ring[i].y) + ring[i].x)
+                inside = !inside;
+        }
+    }
+    return inside;
+}
+
+// Inside the shape or on its outline, with the 1 um tolerance of R-13.
+bool inside_or_on(const std::vector<Ring> &rings, loomora_point p) {
+    return inside_rings(rings, p) || distance_to_rings(rings, p) <= kToleranceMm;
+}
+
+// True when the segment a to b lies inside the shape or on its outline. The segment is cut where it crosses the outline,
+// and the middle of each piece is tested.
+bool segment_inside(const std::vector<Ring> &rings, loomora_point a, loomora_point b) {
+    std::vector<double> cuts;
+    cuts.push_back(0.0);
+    cuts.push_back(1.0);
+    const double rx = b.x - a.x, ry = b.y - a.y;
+    for (std::size_t r = 0; r < rings.size(); ++r) {
+        const Ring &ring = rings[r];
+        for (std::size_t i = 0; i < ring.size(); ++i) {
+            const loomora_point p = ring[i];
+            const loomora_point q = ring[(i + 1) % ring.size()];
+            const double sx = q.x - p.x, sy = q.y - p.y;
+            const double den = rx * sy - ry * sx;
+            if (std::fabs(den) < 1e-12)
+                continue;
+            const double wx = p.x - a.x, wy = p.y - a.y;
+            const double t = (wx * sy - wy * sx) / den;
+            const double u = (wx * ry - wy * rx) / den;
+            if (t > 0.0 && t < 1.0 && u >= 0.0 && u <= 1.0)
+                cuts.push_back(t);
+        }
+    }
+    std::sort(cuts.begin(), cuts.end());
+    for (std::size_t k = 0; k + 1 < cuts.size(); ++k) {
+        if (cuts[k + 1] - cuts[k] < 1e-12)
+            continue;
+        const double t = (cuts[k] + cuts[k + 1]) / 2.0;
+        if (!inside_or_on(rings, point_of(a.x + t * rx, a.y + t * ry)))
+            return false;
+    }
+    return true;
+}
+
+Ring square_ring(double half) {
+    Ring ring;
+    ring.push_back(point_of(-half, -half));
+    ring.push_back(point_of(half, -half));
+    ring.push_back(point_of(half, half));
+    ring.push_back(point_of(-half, half));
+    return ring;
+}
+
+Ring circle_ring(double radius, std::size_t count) {
+    Ring ring;
+    for (std::size_t k = 0; k < count; ++k) {
+        const double a = 2.0 * fx::kPi * static_cast<double>(k) / static_cast<double>(count);
+        ring.push_back(point_of(radius * std::cos(a), radius * std::sin(a)));
+    }
+    return ring;
+}
+
+// The point at arc length s along the ring, s from its first vertex.
+loomora_point point_on_ring(const Ring &ring, double s) {
+    double along = 0.0;
+    for (std::size_t i = 0; i < ring.size(); ++i) {
+        const loomora_point a = ring[i], b = ring[(i + 1) % ring.size()];
+        const double len = distance_mm(a, b);
+        if (s <= along + len || i + 1 == ring.size()) {
+            const double t = len > 0.0 ? std::min(1.0, std::max(0.0, (s - along) / len)) : 0.0;
+            return point_of(a.x + t * (b.x - a.x), a.y + t * (b.y - a.y));
+        }
+        along += len;
+    }
+    return ring.front();
+}
+
+// The arc length from the first vertex of the ring to the point of its outline nearest to p.
+double arc_position(const Ring &ring, loomora_point p) {
+    double best_distance = 1e300, best_s = 0.0, along = 0.0;
+    for (std::size_t i = 0; i < ring.size(); ++i) {
+        const loomora_point a = ring[i], b = ring[(i + 1) % ring.size()];
+        const double len = distance_mm(a, b);
+        const double d = segment_distance(p, a, b);
+        if (d < best_distance) {
+            best_distance = d;
+            const double t = len > 0.0 ? ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / (len * len) : 0.0;
+            best_s = along + std::min(1.0, std::max(0.0, t)) * len;
+        }
+        along += len;
+    }
+    return best_s;
+}
+
+// The end of the hatching line at `offset` mm from the centre of a square of half side `half`, on the side of the larger
+// position along the line. The line direction is (cos, sin) of the angle and its normal is (-sin, cos).
+loomora_point hatching_line_end(double half, double offset, double angle_deg) {
+    const double angle = angle_deg * fx::kPi / 180.0;
+    const double dx = std::cos(angle), dy = std::sin(angle);
+    const double px = offset * -dy, py = offset * dx;
+    loomora_point best = point_of(0.0, 0.0);
+    double best_t = -1e300;
+    const double sides[2] = {-half, half};
+    for (int k = 0; k < 2; ++k) {
+        double t = (sides[k] - px) / dx;
+        double y = py + t * dy;
+        if (std::fabs(y) <= half + 1e-9 && t > best_t) {
+            best_t = t;
+            best = point_of(sides[k], y);
+        }
+        t = (sides[k] - py) / dy;
+        const double x = px + t * dx;
+        if (std::fabs(x) <= half + 1e-9 && t > best_t) {
+            best_t = t;
+            best = point_of(x, sides[k]);
+        }
+    }
+    return best;
+}
+
+loomora_nail nail_at(std::uint32_t id, loomora_point p) {
+    loomora_nail nail = loomora_nail();
+    nail.id = id;
+    nail.kind = 1; // boundary
+    nail.x = fx::round3(p.x);
+    nail.y = fx::round3(p.y);
+    nail.diameter = 2.0;
+    return nail;
+}
+
+// `count` nails spaced evenly along the ring, the first one `offset_mm` after its first vertex.
+std::vector<loomora_nail> ring_nails(const Ring &ring, std::size_t count, double offset_mm) {
+    double perimeter = 0.0;
+    for (std::size_t i = 0; i < ring.size(); ++i)
+        perimeter += distance_mm(ring[i], ring[(i + 1) % ring.size()]);
+    std::vector<loomora_nail> nails;
+    for (std::size_t k = 0; k < count; ++k) {
+        const double s = std::fmod(offset_mm + perimeter * static_cast<double>(k) / static_cast<double>(count), perimeter);
+        nails.push_back(nail_at(static_cast<std::uint32_t>(k), point_on_ring(ring, s)));
+    }
+    return nails;
+}
+
+// `count` nails evenly spaced on a circle of `radius` mm.
+std::vector<loomora_nail> circle_nails(double radius, std::size_t count) {
+    const Ring ring = circle_ring(radius, count);
+    std::vector<loomora_nail> nails;
+    for (std::size_t k = 0; k < count; ++k)
+        nails.push_back(nail_at(static_cast<std::uint32_t>(k), ring[k]));
+    return nails;
+}
+
+// ---- pictures ----
+
+// A picture of a test: its shape rings in frame millimetres (the `outer` outer rings first, then the holes), or a
+// photograph, and the luma of the pixels outside the shape.
+struct Scene {
+    std::string name;
+    std::vector<Ring> rings;
+    bool photograph;
+    std::uint8_t outside;
+    std::size_t outer;
+};
+
+Scene solid_scene(const std::string &name, const std::vector<Ring> &rings) {
+    Scene scene = {name, rings, false, 255, 1};
+    return scene;
+}
+
+Scene square_scene(double half) { return solid_scene("square", std::vector<Ring>(1, square_ring(half))); }
+
+// The RGBA pixels of the scene: 1 px per mm, row 0 at the top, black inside the shape.
+Bytes raster_of(const Scene &scene) {
+    Bytes rgba(static_cast<std::size_t>(kSidePx) * kSidePx * 4);
+    for (std::uint32_t y = 0; y < kSidePx; ++y) {
+        for (std::uint32_t x = 0; x < kSidePx; ++x) {
+            std::uint8_t *p = &rgba[(static_cast<std::size_t>(y) * kSidePx + x) * 4];
+            if (scene.photograph) {
+                p[0] = static_cast<std::uint8_t>(x * 255u / (kSidePx - 1));
+                p[1] = static_cast<std::uint8_t>(y * 255u / (kSidePx - 1));
+                p[2] = 128;
+            } else {
+                const loomora_point centre = point_of(x + 0.5 - kSideMm / 2.0, kSideMm / 2.0 - (y + 0.5));
+                const std::uint8_t v = inside_rings(scene.rings, centre) ? 0 : scene.outside;
+                p[0] = v;
+                p[1] = v;
+                p[2] = v;
+            }
+            p[3] = 255;
+        }
+    }
+    return rgba;
+}
+
+// An RGBA8 PNG of w x h pixels, in one stored deflate block (the raw rows must fit in 65535 bytes).
+Bytes png_of(std::uint32_t w, std::uint32_t h, const Bytes &rgba) {
+    Bytes raw;
+    for (std::uint32_t y = 0; y < h; ++y) {
+        raw.push_back(0); // filter: none
+        const std::size_t row = static_cast<std::size_t>(y) * w * 4;
+        raw.insert(raw.end(), rgba.begin() + static_cast<std::ptrdiff_t>(row),
+                   rgba.begin() + static_cast<std::ptrdiff_t>(row + static_cast<std::size_t>(w) * 4));
+    }
+    REQUIRE(raw.size() <= 65535);
+    const std::size_t n = raw.size();
+    Bytes z;
+    z.push_back(0x78);
+    z.push_back(0x01);
+    z.push_back(1); // final stored block
+    z.push_back(static_cast<std::uint8_t>(n & 0xFF));
+    z.push_back(static_cast<std::uint8_t>(n >> 8));
+    z.push_back(static_cast<std::uint8_t>(~n & 0xFF));
+    z.push_back(static_cast<std::uint8_t>((~n >> 8) & 0xFF));
+    z.insert(z.end(), raw.begin(), raw.end());
+    std::uint32_t a = 1, b = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        a = (a + raw[i]) % 65521u;
+        b = (b + a) % 65521u;
+    }
+    fx::put_be32(z, (b << 16) | a);
+
+    Bytes png;
+    static const std::uint8_t sig[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    png.insert(png.end(), sig, sig + 8);
+    Bytes ihdr;
+    fx::put_be32(ihdr, w);
+    fx::put_be32(ihdr, h);
+    ihdr.push_back(8); // bit depth
+    ihdr.push_back(6); // RGBA
+    ihdr.push_back(0); // compression
+    ihdr.push_back(0); // filter
+    ihdr.push_back(0); // interlace
+    fx::png_chunk(png, "IHDR", ihdr);
+    fx::png_chunk(png, "IDAT", z);
+    fx::png_chunk(png, "IEND", Bytes());
+    return png;
+}
+
+// ---- JSON texts of the items and the requests ----
+
+std::string frame_text() {
+    return "{\"name\":\"Square 100\",\"kind\":\"2d\",\"dimensions\":{\"width_mm\":100,\"height_mm\":100},"
+           "\"background\":\"#ffffff\",\"outline\":{\"type\":\"rectangle\",\"params\":{\"width_mm\":100,"
+           "\"height_mm\":100},\"polyline\":" + fx::square_polyline(0.0, 0.0, 50.0) +
+           "},\"exclusions\":[],\"surface\":\"plane\"}";
+}
+
+std::string spool_text(double diameter_mm) {
+    return "{\"name\":\"String\",\"color\":\"#101010\",\"opacity\":0.6,\"diameter_mm\":" + g_text(diameter_mm) + "}";
+}
+
+std::string image_text() {
+    return "{\"name\":\"Picture\",\"color_mode\":\"color\",\"shape\":\"square\",\"width_px\":100,\"height_px\":100}";
+}
+
+// The members of a pattern object, written as the request and the motif both hold them.
+std::string hatching_members(double angle_deg, double step_mm) {
+    return "\"angle_deg\":" + g_text(angle_deg) + ",\"step_mm\":" + g_text(step_mm);
+}
+
+// The members of a pattern object read from the reference vectors: numbers and strings only.
+std::string members_text(const Value &object) {
+    std::string out;
+    for (Value::ConstMemberIterator m = object.MemberBegin(); m != object.MemberEnd(); ++m) {
+        if (!out.empty())
+            out += ",";
+        out += "\"" + std::string(m->name.GetString()) + "\":";
+        if (m->value.IsString())
+            out += "\"" + std::string(m->value.GetString()) + "\"";
+        else
+            out += g_text(m->value.GetDouble());
+    }
+    return out;
+}
+
+// The pattern object of a request: "name":{members}.
+std::string object_text(const std::string &pattern, const std::string &members) {
+    return "\"" + pattern + "\":{" + members + "}";
+}
+
+// The motif object of the layout record (contracts/motif-layout.md section 1).
+std::string motif_text(const std::string &pattern, const std::string &members) {
+    return "{\"pattern\":\"" + pattern + "\"," + object_text(pattern, members) + "}";
+}
+
+std::string hatching_motif(double angle_deg, double step_mm) {
+    return motif_text("hatching", hatching_members(angle_deg, step_mm));
+}
+
+// The layout record: its name and, for a motif layout, the motif.
+std::string layout_text(const std::string &motif) {
+    std::string text = "{\"name\":\"Layout\"";
+    if (!motif.empty())
+        text += ",\"motif\":" + motif;
+    return text + "}";
+}
+
+// compute.json: the layout settings (minimum distance, nail diameter and the cap of V3), the picture type and the page
+// parameters of compute_path, which the vector request does not read.
+std::string compute_text(const fx::Ids &ids, std::uint32_t max_nails, bool photograph) {
+    const std::string layout = u_text(ids.layout);
+    const std::string image = u_text(ids.image);
+    std::string limits = "\"min_distance_mm\":2,\"nail_diameter_mm\":2";
+    if (max_nails != 0)
+        limits += ",\"max_nails\":" + u_text(max_nails);
+    const std::string type = photograph ? "photograph" : "solid_shapes";
+    return "{\"version\":1,\"layouts\":{\"" + layout + "\":{" + limits + "}},"
+           "\"images\":{\"" + image + "\":{\"adjustments\":{\"brightness\":0,\"contrast\":0,\"gamma\":1,\"blur\":0,"
+           "\"threshold\":128,\"grayscale\":false,\"invert\":false,\"invert_mode\":\"auto\",\"type\":\"" + type +
+           "\",\"mode\":\"color\"}}},"
+           "\"compute_path\":{\"mode\":\"photo\",\"fill_pattern\":\"none\",\"line_count\":3000,"
+           "\"string_diameter_mm\":0.2,\"contrast\":0,\"resolution\":\"standard\",\"engine\":\"auto\","
+           "\"strategy\":\"sequential\",\"algorithm\":\"greedy\",\"max_length_m\":300,\"error_threshold_pct\":1,"
+           "\"start_nail\":null,\"seed\":42,\"compare_strategies\":false,\"frame\":" + u_text(ids.frame) +
+           ",\"layout\":" + layout + ",\"image\":" + image + ",\"spools\":[" + u_text(ids.spool) +
+           "],\"result_name\":\"Vector run\"}}";
+}
+
+// A vector request of contracts/vector-run.md section 1 on the layout, the picture and the spool of the project.
+struct Request {
+    std::string engine;     // "auto", "cpu" or "gpu"
+    std::string fill;       // the fill pattern token
+    std::string object;     // the pattern object, empty when there is none
+    std::string extra;      // more members, each one followed by a comma, or empty
+    std::uint32_t line_count;
+    double max_length_m;
+    std::string start_nail; // JSON text: a nail index or null
+    Request()
+        : engine("cpu"), fill("hatching"), line_count(kGenerousLines), max_length_m(kGenerousLengthM), start_nail("0") {}
+};
+
+Request hatching_request(double angle_deg, double step_mm) {
+    Request request;
+    request.object = object_text("hatching", hatching_members(angle_deg, step_mm));
+    return request;
+}
+
+std::string request_text(const fx::Ids &ids, const Request &request) {
+    std::string text = "{\"mode\":\"vector\",\"engine\":\"" + request.engine + "\",\"frame\":" + u_text(ids.frame) +
+                       ",\"layout\":" + u_text(ids.layout) + ",\"image\":" + u_text(ids.image) + ",\"spools\":[" +
+                       u_text(ids.spool) + "],\"fill_pattern\":\"" + request.fill + "\",";
+    if (!request.object.empty())
+        text += request.object + ",";
+    text += request.extra;
+    text += "\"line_count\":" + u_text(request.line_count) + ",\"max_length_m\":" + g_text(request.max_length_m) +
+            ",\"error_threshold_pct\":0,\"transparency\":50,\"resolution\":\"standard\",\"start_nail\":" +
+            request.start_nail + "}";
+    return text;
+}
+
+// ---- projects ----
+
+// What a project of a test holds: the picture, the layout (its motif placed here, or its contour nails) and the spool.
+struct Setup {
+    Scene scene;
+    std::string motif;                  // the motif object text, empty for a contour layout
+    std::vector<loomora_nail> contour;  // the nails of a contour layout
+    std::uint32_t max_nails;            // the cap of the layout (V3), 0 for none
+    double diameter_mm;                 // the spool string diameter
+    explicit Setup(const Scene &s) : scene(s), max_nails(0), diameter_mm(0.2) {}
+};
+
+// A saved and reopened project. `nails` are the layout nails in index order, `target` the picture of the job.
+struct Project {
+    loomora_project *handle;
+    fx::Ids ids;
+    std::vector<loomora_nail> nails;
+    Bytes target;
+    Project() : handle(nullptr) {
+        ids.frame = 0;
+        ids.layout = 0;
+        ids.image = 0;
+        ids.spool = 0;
+        ids.nails = 0;
+    }
+    ~Project() {
+        if (handle != nullptr)
+            loomora_project_close(handle);
+    }
+    Project(const Project &) = delete;
+    Project &operator=(const Project &) = delete;
+};
+
+typedef std::unique_ptr<loomora_editor, void (*)(loomora_editor *)> EditorPtr;
+
+// Compute nails: the motif of the setup placed on the first outer ring of its picture, the holes as exclusions. The input
+// of loomora_placement_run holds one outline: the other outer rings of a picture with several are not passed.
+std::vector<loomora_nail> place_motif(loomora_editor *editor, const Setup &setup, std::uint32_t frame) {
+    const std::vector<Ring> &rings = setup.scene.rings;
+    Ring outline = rings.front();
+    std::vector<loomora_point> holes;
+    std::vector<std::size_t> hole_counts;
+    for (std::size_t r = setup.scene.outer; r < rings.size(); ++r) {
+        holes.insert(holes.end(), rings[r].begin(), rings[r].end());
+        hole_counts.push_back(rings[r].size());
+    }
+    const std::string params = "{\"method\":\"motif\",\"motif\":" + setup.motif + ",\"frame\":" + u_text(frame) +
+                               ",\"computed_name\":\"Motif\",\"min_distance_mm\":2,\"nail_diameter_mm\":2}";
+    loomora_placement_input in = loomora_placement_input();
+    in.params_json = params.c_str();
+    in.width_mm = kSideMm;
+    in.height_mm = kSideMm;
+    in.outline = &outline[0];
+    in.outline_count = outline.size();
+    in.exclusions = holes.empty() ? nullptr : &holes[0];
+    in.exclusion_counts = hole_counts.empty() ? nullptr : &hole_counts[0];
+    in.exclusion_total = hole_counts.size();
+    in.gray = nullptr;
+    in.gray_width = 0;
+    in.gray_height = 0;
+    loomora_placement *out = nullptr;
+    char field[128];
+    std::memset(field, 0, sizeof field);
+    const int32_t rc = loomora_placement_run(editor, &in, nullptr, nullptr, &out, field, sizeof field);
+    REQUIRE(rc == 0);
+    const int64_t count = loomora_placement_count(out);
+    std::vector<loomora_nail> nails(count > 0 ? static_cast<std::size_t>(count) : 0);
+    const int64_t read = count > 0 ? loomora_placement_read(out, &nails[0], nails.size()) : 0;
+    loomora_placement_free(out);
+    REQUIRE(read == count);
+    REQUIRE(count > 0);
+    return nails;
+}
+
+void open_into(const std::string &file, Project *project) {
+    loomora_report *report = nullptr;
+    REQUIRE(loomora_project_open_path(file.c_str(), nullptr, nullptr, &project->handle, &report) == 0);
+    loomora_report_free(report);
+    REQUIRE(project->handle != nullptr);
+}
+
+// Builds the project of `setup` in `file`: the frame, the spool, the layout, the picture and the compute settings. It
+// is saved, then opened into `project`.
+void build_project(const Setup &setup, const std::string &file, Project *project) {
+    loomora_editor *raw = nullptr;
+    REQUIRE(loomora_editor_create(fx::project_random(), kRunName, fx::kCreatedAt, &raw) == 0);
+    EditorPtr editor(raw, loomora_editor_close);
+    REQUIRE(loomora_editor_add_frame(editor.get(), frame_text().c_str(), &project->ids.frame) == 0);
+    REQUIRE(loomora_editor_add_spool(editor.get(), spool_text(setup.diameter_mm).c_str(), &project->ids.spool) == 0);
+    std::vector<loomora_nail> nails = setup.contour;
+    if (!setup.motif.empty())
+        nails = place_motif(editor.get(), setup, project->ids.frame);
+    REQUIRE(loomora_editor_add_layout(editor.get(), project->ids.frame, layout_text(setup.motif).c_str(),
+                                      nails.empty() ? nullptr : &nails[0], nails.size(), &project->ids.layout) == 0);
+    project->ids.nails = static_cast<std::uint32_t>(nails.size());
+    project->nails = nails;
+
+    project->target = raster_of(setup.scene);
+    const Bytes picture = png_of(kSidePx, kSidePx, project->target);
+    const Bytes thumb = fx::make_gradient_png(64, 64);
+    REQUIRE(loomora_editor_add_image(editor.get(), image_text().c_str(), &picture[0], picture.size(), &picture[0],
+                                     picture.size(), &thumb[0], thumb.size(), &project->ids.image) == 0);
+    REQUIRE(fx::set_compute_text(editor.get(), compute_text(project->ids, setup.max_nails, setup.scene.photograph)) == 0);
+    REQUIRE(fx::save_project(editor.get(), file.c_str()) == 0);
+    editor.reset();
+    open_into(file, project);
+}
+
+std::unique_ptr<Project> make_project(const Setup &setup, const std::string &file) {
+    std::unique_ptr<Project> project(new Project());
+    build_project(setup, file, project.get());
+    return project;
+}
+
+// The project of the 50 mm square with the hatching motif at 45 degrees and 5 mm (quickstart Q-1).
+std::unique_ptr<Project> hatching_project(const std::string &file) {
+    Setup setup(square_scene(kSquareHalfMm));
+    setup.motif = hatching_motif(45.0, 5.0);
+    return make_project(setup, file);
+}
+
+// The project of the 50 mm square with a contour layout of `count` outline nails, offset `offset_mm` along it.
+std::unique_ptr<Project> contour_project(const std::string &file, std::size_t count, double offset_mm) {
+    Setup setup(square_scene(kSquareHalfMm));
+    setup.contour = ring_nails(square_ring(kSquareHalfMm), count, offset_mm);
+    return make_project(setup, file);
+}
+
+std::string read_file(const std::string &path) {
+    std::ifstream in(path.c_str(), std::ios::binary);
+    REQUIRE(in.good());
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+// ---- runs and results ----
+
+// One step of a run as the result object holds it (E-6).
+struct Step {
+    std::uint64_t index;
+    std::uint64_t from;
+    std::uint64_t to;
+    std::string kind;
+    double winding;
+    std::uint32_t spool;
+};
+
+bool same_step(const Step &a, const Step &b) {
+    return a.index == b.index && a.from == b.from && a.to == b.to && a.kind == b.kind && a.winding == b.winding &&
+           a.spool == b.spool;
+}
+
+// The result of a run (E-9). `nails` holds the layout nails, then the added nails at their indices (E-8).
+struct Outcome {
+    std::vector<Step> steps;
+    std::vector<loomora_point> nails;
+    std::vector<std::uint64_t> added;
+    std::uint32_t stop_reason;
+    std::uint64_t line_count;
+    double length_m;
+    double residual_pct;
+    std::uint64_t duplicated;
+    std::uint64_t added_strings;
+    std::uint64_t left_out;
+    Outcome()
+        : stop_reason(0), line_count(0), length_m(0.0), residual_pct(0.0), duplicated(0), added_strings(0), left_out(0) {}
+};
+
+// A job and its result. The job is freed with the run.
+struct Run {
+    loomora_path_job *job;
+    std::string text;
+    Document doc;
+    Outcome outcome;
+    Run() : job(nullptr) {}
+    ~Run() {
+        if (job != nullptr)
+            loomora_path_job_free(job);
+    }
+    Run(const Run &) = delete;
+    Run &operator=(const Run &) = delete;
+};
+
+int32_t quiet_progress(void *, uint64_t, uint64_t) { return 0; }
+
+// Records the done count of every progress call.
+struct Seen {
+    std::vector<std::uint64_t> done;
+};
+
+int32_t record_done(void *user, uint64_t done, uint64_t) {
+    static_cast<Seen *>(user)->done.push_back(done);
+    return 0;
+}
+
+// Asks for a stop when the done count reaches `lines` (the callback runs after each line, contracts/c-api-path.md).
+struct StopAt {
+    std::uint64_t lines;
+    StopAt() : lines(0) {}
+};
+
+int32_t stop_at_lines(void *user, uint64_t done, uint64_t) {
+    return done == static_cast<StopAt *>(user)->lines ? 1 : 0;
+}
+
+loomora_path_progress progress_of(const loomora_path_job *job) {
+    loomora_path_progress out = loomora_path_progress();
+    REQUIRE(loomora_path_job_progress(job, &out) == 0);
+    return out;
+}
+
+std::unique_ptr<Run> create_run(const Project &project, const std::string &request) {
+    std::unique_ptr<Run> run(new Run());
+    REQUIRE(loomora_path_job_create(project.handle, request.c_str(), &project.target[0], kSidePx, kSidePx,
+                                    kAvailableBytes, &run->job) == 0);
+    REQUIRE(run->job != nullptr);
+    return run;
+}
+
+// Advances the job in chunks until it is finished or stopped.
+void drive_to_end(loomora_path_job *job) {
+    for (int calls = 0; calls < kMaxCalls; ++calls) {
+        const loomora_path_progress p = progress_of(job);
+        if (p.phase == 2 || p.phase == 3)
+            return;
+        REQUIRE(loomora_path_job_advance(job, 1000, quiet_progress, nullptr) == 0);
+    }
+    FAIL("the run did not finish");
+}
+
+// The result object of the job, as the C API writes it.
+std::string result_text(const loomora_path_job *job) {
+    const int64_t size = loomora_path_job_result_json(job, kRunName, fx::kCreatedAt, nullptr, 0, nullptr, 0);
+    REQUIRE(size > 0);
+    std::vector<char> buf(static_cast<std::size_t>(size) + 1u);
+    REQUIRE(loomora_path_job_result_json(job, kRunName, fx::kCreatedAt, &buf[0], buf.size(), nullptr, 0) == size);
+    return std::string(&buf[0], static_cast<std::size_t>(size));
+}
+
+Outcome read_outcome(const Document &doc, const std::vector<loomora_nail> &layout) {
+    const Fields root(doc, kEntry, "");
+    Outcome out;
+    for (std::size_t i = 0; i < layout.size(); ++i)
+        out.nails.push_back(point_of(layout[i].x, layout[i].y));
+    const Value &added = root.array("added_nails");
+    for (std::size_t i = 0; i < json::array_size(added, kEntry, "added_nails"); ++i) {
+        const Fields nail(json::array_item(added, i, kEntry, "added_nails"), kEntry, "added_nails");
+        const std::uint64_t index = nail.u64("index");
+        REQUIRE(index == out.nails.size());
+        out.added.push_back(index);
+        out.nails.push_back(point_of(nail.number("x_um") / 1000.0, nail.number("y_um") / 1000.0));
+    }
+    const Value &steps = root.array("steps");
+    for (std::size_t i = 0; i < json::array_size(steps, kEntry, "steps"); ++i) {
+        const Fields step(json::array_item(steps, i, kEntry, "steps"), kEntry, "steps");
+        Step s;
+        s.index = step.u64("index");
+        s.from = step.u64("from");
+        s.to = step.u64("to");
+        s.kind = step.string("kind", 16);
+        s.winding = step.number("winding");
+        s.spool = step.u32("spool");
+        out.steps.push_back(s);
+    }
+    out.stop_reason = root.u32("stop_reason");
+    out.line_count = root.u64("line_count");
+    out.length_m = root.number("string_length_m");
+    out.residual_pct = root.number("residual_error_pct");
+    out.duplicated = root.u64("duplicated_strings");
+    out.added_strings = root.u64("added_strings");
+    out.left_out = root.u64("left_out_strings");
+    return out;
+}
+
+void read_run(Run *run, const std::vector<loomora_nail> &layout) {
+    run->text = result_text(run->job);
+    json::parse_document(run->text.data(), run->text.size(), run->doc, kEntry);
+    run->outcome = read_outcome(run->doc, layout);
+}
+
+std::unique_ptr<Run> run_to_end(const Project &project, const std::string &request) {
+    std::unique_ptr<Run> run = create_run(project, request);
+    drive_to_end(run->job);
+    read_run(run.get(), project.nails);
+    return run;
+}
+
+// The checks every vector result meets, whatever its pattern: the counts of the steps (E-9, R-12), the continuity of the
+// steps (FR-009), the two different nails of each string (FR-002) and the containment of each pattern string (FR-003).
+// Joining strings are checked for their nails only: two separate parts have no string inside the shape between them
+// (O-6, quickstart Q-14).
+void check_outcome(const Outcome &o, const std::vector<Ring> &rings) {
+    REQUIRE(o.line_count == o.steps.size());
+    std::uint64_t duplicated = 0;
+    std::uint64_t joins = 0;
+    double total_mm = 0.0;
+    for (std::size_t i = 0; i < o.steps.size(); ++i) {
+        const Step &s = o.steps[i];
+        INFO("step " << i);
+        REQUIRE(s.from < o.nails.size());
+        REQUIRE(s.to < o.nails.size());
+        CHECK(s.index == static_cast<std::uint64_t>(i));
+        CHECK(s.from != s.to);
+        CHECK((s.kind == "pattern" || s.kind == "duplicated" || s.kind == "joining"));
+        if (i > 0)
+            CHECK(s.from == o.steps[i - 1].to);
+        if (s.kind == "duplicated")
+            ++duplicated;
+        if (s.kind == "joining")
+            ++joins;
+        else
+            CHECK(segment_inside(rings, o.nails[s.from], o.nails[s.to]));
+        total_mm += distance_mm(o.nails[s.from], o.nails[s.to]);
+    }
+    CHECK(o.duplicated == duplicated);
+    CHECK(o.added_strings == joins);
+    CHECK(std::fabs(total_mm - o.length_m * 1000.0) <= kToleranceMm * static_cast<double>(o.steps.size() + 1));
+}
+
+// The unordered pattern strings of a run, sorted.
+std::vector<Pair> pattern_pairs(const Outcome &o) {
+    std::vector<Pair> pairs;
+    for (std::size_t i = 0; i < o.steps.size(); ++i)
+        if (o.steps[i].kind == "pattern")
+            pairs.push_back(pair_of(o.steps[i].from, o.steps[i].to));
+    std::sort(pairs.begin(), pairs.end());
+    return pairs;
+}
+
+// ---- refusals ----
+
+struct Refusal {
+    int32_t rc;
+    std::string code;
+    std::string reason;
+    Refusal() : rc(0) {}
+};
+
+// The refusal of a request: loomora_path_validate must refuse it, and msg holds its code and reason.
+Refusal refusal_of(const Project &project, const std::string &request) {
+    char msg[2048];
+    std::memset(msg, 0, sizeof msg);
+    Refusal refused;
+    refused.rc = loomora_path_validate(project.handle, request.c_str(), kAvailableBytes, msg, sizeof msg);
+    REQUIRE(refused.rc != 0);
+    Document doc;
+    json::parse_document(msg, std::strlen(msg), doc, kEntry);
+    const Fields root(doc, kEntry, "");
+    REQUIRE(root.string("status", 16) == "refused");
+    refused.code = root.string("code", 64);
+    refused.reason = root.string("reason", 512);
+    return refused;
+}
+
+// The request must pass loomora_path_validate.
+void require_valid(const Project &project, const std::string &request) {
+    char msg[2048];
+    std::memset(msg, 0, sizeof msg);
+    REQUIRE(loomora_path_validate(project.handle, request.c_str(), kAvailableBytes, msg, sizeof msg) == 0);
+}
+
+// ---- reference vectors ----
+
+void load_vectors(Document *doc) {
+    std::ifstream in(VECTORS_010_JSON, std::ios::binary);
+    REQUIRE(in.good());
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    json::parse_document(text.data(), text.size(), *doc, kEntry);
+}
+
+// The rings of a list of rings of the reference vectors: points as [x_um, y_um], returned in frame millimetres.
+std::vector<Ring> rings_of(const Value &list, const char *path) {
+    std::vector<Ring> rings;
+    for (std::size_t r = 0; r < json::array_size(list, kEntry, path); ++r) {
+        const Value &ring = json::array_item(list, r, kEntry, path);
+        Ring points;
+        for (std::size_t i = 0; i < json::array_size(ring, kEntry, path); ++i) {
+            const Value &pt = json::array_item(ring, i, kEntry, path);
+            points.push_back(point_of(static_cast<double>(whole_at(pt, 0)) / 1000.0,
+                                      static_cast<double>(whole_at(pt, 1)) / 1000.0));
+        }
+        rings.push_back(points);
+    }
+    return rings;
+}
+
+// The pictures of the reference vectors by name: the outer rings first, then the holes (even-odd rule).
+std::map<std::string, Scene> scenes_of(const Value &pictures) {
+    REQUIRE(pictures.IsObject());
+    std::map<std::string, Scene> scenes;
+    for (Value::ConstMemberIterator m = pictures.MemberBegin(); m != pictures.MemberEnd(); ++m) {
+        const std::string name = m->name.GetString();
+        const Fields picture(m->value, kEntry, "pictures." + name);
+        std::vector<Ring> rings = rings_of(picture.array("outer"), "outer");
+        const std::size_t outer = rings.size();
+        const std::vector<Ring> holes = rings_of(picture.array("holes"), "holes");
+        rings.insert(rings.end(), holes.begin(), holes.end());
+        Scene scene = {name, rings, false, 255, outer};
+        scenes.insert(std::make_pair(name, scene));
+    }
+    return scenes;
+}
+
+// The nails of a case as {"index", "x_um", "y_um"} objects, in index order, as frame millimetres.
+std::vector<loomora_point> case_nails(const Value &list) {
+    std::vector<loomora_point> nails;
+    for (std::size_t i = 0; i < json::array_size(list, kEntry, "nails"); ++i) {
+        const Fields nail(json::array_item(list, i, kEntry, "nails"), kEntry, "nails");
+        REQUIRE(nail.u64("index") == i);
+        nails.push_back(point_of(nail.number("x_um") / 1000.0, nail.number("y_um") / 1000.0));
+    }
+    return nails;
+}
+
+} // namespace
+
+// ---- T024: the reference vectors ----
+
+TEST_CASE("test_vector_matches_reference_vectors", "[path]") {
+    Document vectors;
+    load_vectors(&vectors);
+    const Fields root(vectors, kEntry, "");
+    const std::map<std::string, Scene> scenes = scenes_of(root.get("pictures"));
+    const Value &cases = root.array("cases");
+    fstest::ScratchDir dir("vector-run-vectors");
+    for (std::size_t c = 0; c < json::array_size(cases, kEntry, "cases"); ++c) {
+        const Fields entry(json::array_item(cases, c, kEntry, "cases"), kEntry, "cases");
+        const std::string id = entry.string("id", 64);
+        const std::string pattern = entry.string("pattern", 32);
+        const std::string layout = entry.string("layout", 16);
+        const std::map<std::string, Scene>::const_iterator found = scenes.find(entry.string("picture", 64));
+        INFO("case " << id);
+        REQUIRE(found != scenes.end());
+        const Scene &scene = found->second;
+        const std::string members = members_text(entry.get("parameters"));
+        const std::vector<loomora_point> expected_nails = case_nails(entry.get("nails"));
+
+        // A motif layout is placed from the motif of the case. A contour layout (the Eulerian path) holds the nails of
+        // the case as written.
+        Setup setup(scene);
+        REQUIRE((layout == "motif" || layout == "contour"));
+        if (layout == "motif") {
+            setup.motif = motif_text(pattern, members);
+        } else {
+            for (std::size_t i = 0; i < expected_nails.size(); ++i)
+                setup.contour.push_back(nail_at(static_cast<std::uint32_t>(i), expected_nails[i]));
+        }
+        std::unique_ptr<Project> project = make_project(setup, dir.file(id + ".loomora"));
+
+        // The layout nails are the nails of the vectors, index by index (T044).
+        REQUIRE(project->nails.size() == expected_nails.size());
+        for (std::size_t i = 0; i < project->nails.size(); ++i) {
+            CHECK(um_of(project->nails[i].x) == um_of(expected_nails[i].x));
+            CHECK(um_of(project->nails[i].y) == um_of(expected_nails[i].y));
+        }
+
+        std::vector<Pair> expected;
+        const Value &strings = entry.array("strings");
+        for (std::size_t s = 0; s < json::array_size(strings, kEntry, "strings"); ++s) {
+            const Value &pair = json::array_item(strings, s, kEntry, "strings");
+            expected.push_back(pair_of(static_cast<std::uint64_t>(whole_at(pair, 0)),
+                                       static_cast<std::uint64_t>(whole_at(pair, 1))));
+        }
+        std::sort(expected.begin(), expected.end());
+
+        Request request;
+        request.fill = pattern;
+        if (!members.empty())
+            request.object = object_text(pattern, members);
+        std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, request));
+        CHECK(run->outcome.stop_reason == 6);
+        CHECK(run->outcome.added.empty());
+        CHECK(pattern_pairs(run->outcome) == expected);
+        check_outcome(run->outcome, scene.rings);
+    }
+}
+
+TEST_CASE("test_contour_run_leaves_layout_unchanged", "[path]") {
+    fstest::ScratchDir dir("vector-run-unchanged");
+    const std::string file = dir.file("contour.loomora");
+    std::unique_ptr<Project> project = contour_project(file, kContourNails, 0.0);
+    const std::string before = read_file(file);
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    CHECK(read_file(file) == before);
+    CHECK(loomora_layout_nail_count(project->handle, project->ids.layout) == static_cast<int64_t>(kContourNails));
+    check_outcome(run->outcome, square_scene(kSquareHalfMm).rings);
+}
+
+TEST_CASE("test_contour_run_returns_added_nails", "[path]") {
+    fstest::ScratchDir dir("vector-run-added");
+    const Scene scene = square_scene(kSquareHalfMm);
+    std::unique_ptr<Project> project = contour_project(dir.file("added.loomora"), kContourNails, 0.0);
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    REQUIRE(!o.added.empty());
+    for (std::size_t k = 0; k < o.added.size(); ++k) {
+        CHECK(o.added[k] == static_cast<std::uint64_t>(kContourNails + k));
+        const loomora_point p = o.nails[o.added[k]];
+        INFO("added nail " << o.added[k]);
+        CHECK(inside_or_on(scene.rings, p));
+        for (std::size_t i = 0; i < kContourNails; ++i)
+            CHECK(distance_mm(p, o.nails[i]) >= kMinDistanceMm - kToleranceMm);
+    }
+    for (std::size_t s = 0; s < o.steps.size(); ++s) {
+        const std::uint64_t ends[2] = {o.steps[s].from, o.steps[s].to};
+        for (int e = 0; e < 2; ++e) {
+            if (ends[e] >= kContourNails)
+                CHECK(std::find(o.added.begin(), o.added.end(), ends[e]) != o.added.end());
+        }
+    }
+    check_outcome(o, scene.rings);
+}
+
+// The value needs the layer count of the reference picture (ADR 0039 point 4). This case checks the scope of the error
+// (FR-011): the pixels outside the shape do not count, so two pictures that differ only outside give the same error.
+TEST_CASE("test_residual_error_is_transmittance_error", "[path]") {
+    fstest::ScratchDir dir("vector-run-residual");
+    const Scene white = square_scene(kSquareHalfMm);
+    Scene grey = white;
+    grey.outside = 128;
+    const Scene scenes[2] = {white, grey};
+    const char *names[2] = {"white.loomora", "grey.loomora"};
+    double residual[2] = {0.0, 0.0};
+    for (int k = 0; k < 2; ++k) {
+        Setup setup(scenes[k]);
+        setup.motif = hatching_motif(45.0, 5.0);
+        std::unique_ptr<Project> project = make_project(setup, dir.file(names[k]));
+        std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+        residual[k] = run->outcome.residual_pct;
+        CHECK(residual[k] >= 0.0);
+        CHECK(residual[k] <= 100.0);
+        check_outcome(run->outcome, scenes[k].rings);
+    }
+    CHECK(residual[0] == residual[1]);
+}
+
+TEST_CASE("test_step_records_winding_and_spool", "[path]") {
+    fstest::ScratchDir dir("vector-run-winding");
+    const std::string file = dir.file("winding.loomora");
+    std::unique_ptr<Project> project = hatching_project(file);
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    REQUIRE(!o.steps.empty());
+    for (std::size_t i = 0; i < o.steps.size(); ++i) {
+        CHECK((o.steps[i].winding == 0.0 || o.steps[i].winding == 1.0));
+        CHECK(o.steps[i].spool == project->ids.spool);
+    }
+
+    // The job reports each step with its rotation (the winding) and the index of its spool in the request.
+    const std::size_t count = o.steps.size();
+    REQUIRE(loomora_path_job_step_count(run->job) == static_cast<int64_t>(count));
+    std::vector<loomora_step> job_steps(count);
+    REQUIRE(loomora_path_job_read_steps(run->job, 0, count, &job_steps[0]) == static_cast<int64_t>(count));
+    for (std::size_t i = 0; i < count; ++i) {
+        CHECK(static_cast<double>(job_steps[i].rotation) == o.steps[i].winding);
+        CHECK(job_steps[i].spool_index == 0u);
+    }
+
+    // Stored in the project, saved and reopened: the same values come back (FR-010).
+    loomora_editor *raw = nullptr;
+    loomora_report *report = nullptr;
+    REQUIRE(loomora_editor_open_path(file.c_str(), nullptr, nullptr, &raw, &report) == 0);
+    loomora_report_free(report);
+    EditorPtr editor(raw, loomora_editor_close);
+    const Bytes thumb = fx::make_gradient_png(64, 64);
+    uint32_t result_id = 0;
+    REQUIRE(loomora_editor_add_result(editor.get(), run->text.c_str(), &job_steps[0], count, &thumb[0], thumb.size(),
+                                      nullptr, &result_id) == 0);
+    const std::string stored = dir.file("winding-stored.loomora");
+    REQUIRE(fx::save_project(editor.get(), stored.c_str()) == 0);
+    editor.reset();
+    Project reopened;
+    open_into(stored, &reopened);
+    REQUIRE(loomora_result_step_count(reopened.handle, result_id) == static_cast<int64_t>(count));
+    std::vector<loomora_step> back(count);
+    REQUIRE(loomora_result_read_steps(reopened.handle, result_id, 0, count, &back[0]) == static_cast<int64_t>(count));
+    for (std::size_t i = 0; i < count; ++i) {
+        CHECK(back[i].nail == job_steps[i].nail);
+        CHECK(back[i].rotation == job_steps[i].rotation);
+        CHECK(back[i].spool_index == job_steps[i].spool_index);
+    }
+}
+
+// Progress reports carry the counts of the result (FR-016): after each line, the lines and the length of the report equal
+// the steps recorded so far, and the last report equals the result.
+TEST_CASE("test_progress_carries_result_counts", "[path]") {
+    fstest::ScratchDir dir("vector-run-progress");
+    std::unique_ptr<Project> project = hatching_project(dir.file("progress.loomora"));
+    std::unique_ptr<Run> run = create_run(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    Seen seen;
+    double previous_length = 0.0;
+    for (int calls = 0; calls < kMaxCalls; ++calls) {
+        const loomora_path_progress before = progress_of(run->job);
+        if (before.phase == 2 || before.phase == 3)
+            break;
+        REQUIRE(loomora_path_job_advance(run->job, 1, record_done, &seen) == 0);
+        const loomora_path_progress now = progress_of(run->job);
+        CHECK(now.lines == static_cast<std::uint64_t>(loomora_path_job_step_count(run->job)));
+        if (!seen.done.empty())
+            CHECK(seen.done.back() == now.lines);
+        CHECK(now.length_mm >= previous_length);
+        previous_length = now.length_mm;
+    }
+    const loomora_path_progress last = progress_of(run->job);
+    read_run(run.get(), project->nails);
+    const Outcome &o = run->outcome;
+    CHECK(last.lines == o.line_count);
+    CHECK(std::fabs(last.length_mm - o.length_m * 1000.0) <= kToleranceMm * static_cast<double>(o.steps.size() + 1));
+    check_outcome(o, square_scene(kSquareHalfMm).rings);
+}
+
+// A generated nail closer than the layout minimum distance to a layout nail is not added, and the string that needs it is
+// left out (FR-019 b, FR-008). The layout is shifted so that one of its nails lies 1 mm from an end of a hatching line.
+TEST_CASE("test_close_generated_nail_string_left_out", "[path]") {
+    fstest::ScratchDir dir("vector-run-left-out");
+    const Ring ring = square_ring(kSquareHalfMm);
+    const loomora_point end = hatching_line_end(kSquareHalfMm, 2.5, 45.0);
+    const double offset = std::fmod(arc_position(ring, end) + 1.0, 5.0);
+    std::unique_ptr<Project> project = contour_project(dir.file("left-out.loomora"), kContourNails, offset);
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    CHECK(o.left_out >= 1);
+    for (std::size_t k = 0; k < o.added.size(); ++k) {
+        for (std::size_t i = 0; i < kContourNails; ++i)
+            CHECK(distance_mm(o.nails[o.added[k]], o.nails[i]) >= kMinDistanceMm - kToleranceMm);
+    }
+    check_outcome(o, square_scene(kSquareHalfMm).rings);
+}
+
+// ---- T047: refusals of a vector run ----
+
+TEST_CASE("test_gpu_engine_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-gpu");
+    std::unique_ptr<Project> project = hatching_project(dir.file("gpu.loomora"));
+    Request request = hatching_request(45.0, 5.0);
+    request.engine = "gpu";
+    const Refusal refused = refusal_of(*project, request_text(project->ids, request));
+    CHECK(refused.code == "gpu_engine");
+    CHECK(refused.reason == "vector runs on the CPU only");
+    const char *engines[2] = {"auto", "cpu"};
+    for (int k = 0; k < 2; ++k) {
+        INFO("engine " << engines[k]);
+        request.engine = engines[k];
+        require_valid(*project, request_text(project->ids, request));
+    }
+}
+
+TEST_CASE("test_photograph_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-photo");
+    Scene photo = square_scene(kSquareHalfMm);
+    photo.photograph = true;
+    Setup setup(photo);
+    setup.motif = hatching_motif(45.0, 5.0);
+    std::unique_ptr<Project> project = make_project(setup, dir.file("photo.loomora"));
+    const Refusal refused = refusal_of(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    CHECK(refused.code == "not_solid_shapes");
+    CHECK(refused.reason == "the picture is not solid shapes");
+}
+
+TEST_CASE("test_parameter_mismatch_names_parameter", "[path]") {
+    fstest::ScratchDir dir("vector-run-mismatch");
+    std::unique_ptr<Project> project = hatching_project(dir.file("mismatch.loomora"));
+    const Refusal refused = refusal_of(*project, request_text(project->ids, hatching_request(30.0, 5.0)));
+    CHECK(refused.code == "parameter_mismatch");
+    CHECK(refused.reason == "the motif was made with angle_deg = 45, the run asks for 30: make a new motif in Compute nails");
+}
+
+TEST_CASE("test_motif_of_other_pattern_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-other");
+    std::unique_ptr<Project> project = hatching_project(dir.file("other.loomora"));
+    Request request;
+    request.fill = "triangulation";
+    request.object = object_text("triangulation", "\"spacing_mm\":10");
+    const Refusal refused = refusal_of(*project, request_text(project->ids, request));
+    CHECK(refused.code == "motif_of_other_pattern");
+    CHECK(refused.reason == "the layout is the motif of hatching, not of triangulation");
+}
+
+TEST_CASE("test_pattern_not_vector_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-none");
+    std::unique_ptr<Project> project = hatching_project(dir.file("none.loomora"));
+    Request request;
+    request.fill = "none";
+    const Refusal refused = refusal_of(*project, request_text(project->ids, request));
+    CHECK(refused.code == "pattern_not_vector");
+    CHECK(refused.reason == "fill_pattern none is not a vector pattern: choose hatching, triangulation, polygonal_patterns or eulerian_path");
+}
+
+TEST_CASE("test_no_solid_shape_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-blank");
+    Setup setup(solid_scene("blank", std::vector<Ring>()));
+    setup.contour = ring_nails(square_ring(kSquareHalfMm), kContourNails, 0.0);
+    std::unique_ptr<Project> project = make_project(setup, dir.file("blank.loomora"));
+    const Refusal refused = refusal_of(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    CHECK(refused.code == "no_solid_shape");
+    CHECK(refused.reason == "no solid shape lies in the layout");
+}
+
+TEST_CASE("test_no_nail_in_shape_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-outside");
+    Setup setup(square_scene(kSquareHalfMm));
+    setup.contour = circle_nails(45.0, 12); // every nail lies outside the 50 mm square
+    std::unique_ptr<Project> project = make_project(setup, dir.file("outside.loomora"));
+    const Refusal refused = refusal_of(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    CHECK(refused.code == "no_nail_in_shape");
+    CHECK(refused.reason == "no nail of the layout lies in the shape");
+}
+
+TEST_CASE("test_start_nail_missing_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-start");
+    std::unique_ptr<Project> project = hatching_project(dir.file("start.loomora"));
+    Request request = hatching_request(45.0, 5.0);
+    request.start_nail = "999";
+    const Refusal refused = refusal_of(*project, request_text(project->ids, request));
+    CHECK(refused.code == "start_nail_missing");
+    CHECK(refused.reason == "start nail 999 is not a nail of the layout");
+}
+
+TEST_CASE("test_no_string_fits_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-fits");
+    std::unique_ptr<Project> project = contour_project(dir.file("fits.loomora"), kContourNails, 0.0);
+    const Refusal refused = refusal_of(*project, request_text(project->ids, hatching_request(45.0, 100.0)));
+    CHECK(refused.code == "no_string_fits");
+    CHECK(refused.reason == "no string of the pattern fits the shape: no line of hatching crosses the shape at this step");
+}
+
+TEST_CASE("test_run_step_below_diameter_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-diameter");
+    Setup setup(square_scene(kSquareHalfMm));
+    setup.motif = hatching_motif(45.0, 2.0);
+    setup.diameter_mm = 3.0;
+    std::unique_ptr<Project> project = make_project(setup, dir.file("diameter.loomora"));
+    const Refusal refused = refusal_of(*project, request_text(project->ids, hatching_request(45.0, 2.0)));
+    CHECK(refused.code == "step_below_string_diameter");
+    CHECK(refused.reason.find("spool string diameter") != std::string::npos);
+}
+
+TEST_CASE("test_run_nail_cap_exceeded_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-cap");
+    Setup setup(square_scene(kSquareHalfMm));
+    setup.contour = ring_nails(square_ring(kSquareHalfMm), kContourNails, 0.0);
+    setup.max_nails = kContourNails; // the run adds nails, so the layout plus the added nails is above the cap
+    std::unique_ptr<Project> project = make_project(setup, dir.file("cap.loomora"));
+    const Refusal refused = refusal_of(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    CHECK(refused.code == "nail_cap_exceeded");
+    CHECK(refused.reason.find("40") != std::string::npos);
+}
+
+TEST_CASE("test_run_foreign_member_refused", "[path]") {
+    fstest::ScratchDir dir("vector-run-foreign");
+    std::unique_ptr<Project> project = hatching_project(dir.file("foreign.loomora"));
+    Request request = hatching_request(45.0, 5.0);
+    request.extra = "\"pairing\":\"greedy_local\",";
+    const Refusal refused = refusal_of(*project, request_text(project->ids, request));
+    CHECK(refused.code == "foreign_member");
+    CHECK(refused.reason == "pairing is not a member of hatching");
+}
+
+// ---- T056: the run to its end, and the stop reasons ----
+
+TEST_CASE("test_pattern_complete_reports_6", "[path]") {
+    fstest::ScratchDir dir("vector-run-complete");
+    std::unique_ptr<Project> project = hatching_project(dir.file("complete.loomora"));
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    CHECK(o.stop_reason == 6);
+    CHECK(o.duplicated == 0u);
+    CHECK(o.added_strings == 0u);
+    CHECK(o.left_out == 0u);
+    check_outcome(o, square_scene(kSquareHalfMm).rings);
+}
+
+// Stop keeps exactly the strings drawn before it took effect: the steps of the stopped run are the first steps of the
+// full run. The callback uses no clock (T056).
+TEST_CASE("test_stop_keeps_strings_drawn", "[path]") {
+    fstest::ScratchDir dir("vector-run-stop");
+    std::unique_ptr<Project> project = hatching_project(dir.file("stop.loomora"));
+    const std::string request = request_text(project->ids, hatching_request(45.0, 5.0));
+    std::unique_ptr<Run> full = run_to_end(*project, request);
+    const std::uint32_t k = GENERATE(1u, 4u, 9u);
+    INFO("stop after line " << k);
+    std::unique_ptr<Run> stopped = create_run(*project, request);
+    StopAt stop;
+    stop.lines = k;
+    REQUIRE(loomora_path_job_advance(stopped->job, kGenerousLines, stop_at_lines, &stop) == LOOMORA_ERR_CANCELLED);
+    const loomora_path_progress p = progress_of(stopped->job);
+    CHECK(p.phase == 3);
+    CHECK(p.stop_reason == 5);
+    CHECK(p.lines == k);
+    read_run(stopped.get(), project->nails);
+    const Outcome &o = stopped->outcome;
+    CHECK(o.stop_reason == 5);
+    REQUIRE(o.steps.size() == k);
+    for (std::size_t i = 0; i < o.steps.size(); ++i)
+        CHECK(same_step(o.steps[i], full->outcome.steps[i]));
+    check_outcome(o, square_scene(kSquareHalfMm).rings);
+}
+
+TEST_CASE("test_same_input_same_sequence", "[path]") {
+    fstest::ScratchDir dir("vector-run-same");
+    std::unique_ptr<Project> project = hatching_project(dir.file("same.loomora"));
+    const std::string request = request_text(project->ids, hatching_request(45.0, 5.0));
+    std::unique_ptr<Run> first = run_to_end(*project, request);
+    std::unique_ptr<Run> second = run_to_end(*project, request);
+    REQUIRE(first->outcome.steps.size() == second->outcome.steps.size());
+    for (std::size_t i = 0; i < first->outcome.steps.size(); ++i)
+        CHECK(same_step(first->outcome.steps[i], second->outcome.steps[i]));
+    check_outcome(second->outcome, square_scene(kSquareHalfMm).rings);
+}
+
+// The line limit ends a run before its pattern is complete (edge case "Limit reached early").
+TEST_CASE("test_line_limit_stops_with_reason_1", "[path]") {
+    fstest::ScratchDir dir("vector-run-lines");
+    std::unique_ptr<Project> project = hatching_project(dir.file("lines.loomora"));
+    Request request = hatching_request(45.0, 5.0);
+    request.line_count = 2;
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, request));
+    CHECK(run->outcome.stop_reason == 1);
+    REQUIRE(run->outcome.steps.size() == 2u);
+    check_outcome(run->outcome, square_scene(kSquareHalfMm).rings);
+}
+
+// The length limit stops the run at the first string that reaches it (edge case "Limit reached early").
+TEST_CASE("test_length_limit_stops_with_reason_2", "[path]") {
+    fstest::ScratchDir dir("vector-run-length");
+    std::unique_ptr<Project> project = hatching_project(dir.file("length.loomora"));
+    Request request = hatching_request(45.0, 5.0);
+    request.max_length_m = 0.1;
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, request));
+    const Outcome &o = run->outcome;
+    CHECK(o.stop_reason == 2);
+    double total_mm = 0.0;
+    double before_last_mm = 0.0;
+    for (std::size_t i = 0; i < o.steps.size(); ++i) {
+        const double len = distance_mm(o.nails[o.steps[i].from], o.nails[o.steps[i].to]);
+        if (i + 1 < o.steps.size())
+            before_last_mm += len;
+        total_mm += len;
+    }
+    CHECK(total_mm >= 100.0 - 0.01);
+    CHECK(before_last_mm < 100.0 + 0.01);
+    check_outcome(o, square_scene(kSquareHalfMm).rings);
+}

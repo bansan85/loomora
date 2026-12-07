@@ -5,6 +5,7 @@
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): three spools Spool 1, Spool 2 and Spool 3 (identifiers 1, 2 and 3) and one result, Portrait on circle, as in spools-row-menu",
     "the editor of a spool opens with Edit in the menu of its row (spools.spool1-actions-button, then spools.edit-menu-item); spools.name-box shows the name of the spool when the editor is open",
     "spools.opacity-number is the NumberBox of the opacity (Header Opacity, AutomationProperties.Name Opacity); it holds the stored opacity of the spool when the editor opens, and 1 for a new spool (spools.add-spool-button)",
+    "a changed opacity is a change that the result Portrait on circle depends on: Save asks through the dependents dialog (Session/DependentsDialog.cs, the core counts the colour, the opacity and the diameter of a spool), and the step confirms it. A refused value is checked before and asks nothing",
     "the refusal is reported in the notice bar of the shell (shell.notice-bar): \"Save the spool failed. Opacity must be from 0.001 to 1. ...\"; the message is the reason of the check in ui/modern/windows-winui3/Prototype/Pages/SpoolsPage.xaml.cs",
     "the rows of the list show colour, diameter and length only (the summary of a row does not show the opacity), so the value is read in the editor",
     "the project is left unchanged and not saved after the refusal; the editor is left with Back to the spools (spools.back-to-the-spools-button), which does not ask anything"
@@ -13,7 +14,6 @@
     "refgen/basic.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -30,6 +30,8 @@
     {"expect": "spools.name-box", "value": "Spool 1", "timeout_ms": 10000},
     {"set": "spools.opacity-number", "value": 0.5},
     {"invoke": "spools.save-spool-button"},
+    {"expect": "dependents.results-list", "contains": "\"Portrait on circle\"", "timeout_ms": 10000},
+    {"invoke": "dependents.confirm-button"},
     {"expect_list": "spools.spool-list", "rows": [["Spool 1", "#000000, 0.3 mm, 200 m"], ["Spool 2", "#ff0000, 0.3 mm, 200 m"], ["Spool 3", "#0000ff, 0.3 mm, 200 m"]], "timeout_ms": 10000},
 
     {"invoke": "spools.spool1-actions-button"},

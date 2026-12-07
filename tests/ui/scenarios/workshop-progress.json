@@ -16,7 +16,6 @@
     "workshop/long-result.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "workshop/long-result.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"go": "shell.nav-workshop"},
@@ -1225,14 +1224,12 @@
     {"wait": 1000},
     {"expect_progress": true, "step": 1200, "timeout_ms": 10000},
     {"restart": true},
-    {"go": "shell.nav-project"},
     {"pick": "workshop/long-result.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"go": "shell.nav-workshop"},
     {"invoke": "workshop.result1-continue-button"},
     {"expect": "workshop.step-text", "contains": "Step 1200 of"},
     {"second_window": "second-window", "timeout_ms": 120000, "steps": [
-      {"go": "shell.nav-project"},
       {"pick": "workshop/long-result.loomora"},
       {"invoke": "project.open-project-button", "timeout_ms": 10000},
       {"go": "shell.nav-workshop"},

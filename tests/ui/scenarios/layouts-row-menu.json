@@ -7,13 +7,13 @@
     "set on layouts.layout-list selects the row; it opens nothing (the row has no click handler), so layouts.name-box is absent from the tree afterwards",
     "Delete asks through the dependents dialog (Session/DependentsDialog.cs) because the result Portrait on circle goes with the layout; dependents.results-list names it, dependents.cancel-button leaves everything as it was",
     "an existing layout keeps its own name when its shape changes (only a new layout follows the shape, scenario layouts-default-name)",
+    "the layout Circle 200 stores no zone, so its editor shows the shape of its support, Square 50: an outline of type rectangle, 500 x 500 mm, with no shape token, which the panel reads as a Rectangle (SupportStore.ReadShape). Its width and height fields show and the side field of a Square (shape.side-number) stays hidden, so the width is set here to 90 mm and the height stays 500 mm",
     "the project is left unchanged and not saved; no close, so no prompt"
   ],
   "files": [
     "refgen/basic.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},

@@ -1,0 +1,31 @@
+{
+  "name": "compute-engine-gpu-usable",
+  "description": "Compute path engine control with a usable GPU (spec 009, US2): Auto chooses the GPU, the text before the run names it, GPU can be chosen, and the text after the run names the GPU and the time.",
+  "assumptions": [
+    "the test machine has a hardware Direct3D 12 adapter that loomora_path_gpu_info reports usable, so the GPU item is enabled. On another machine the first expect fails: the wrong state is reported, never skipped.",
+    "the page opens on Auto, so the text before the run is Engine: GPU (<adapter>). The adapter name is not known to this tool: each expect checks the fixed part of the text with contains.",
+    "the first expect waits for the capability answer: Checking the graphics card... shows until it comes. The 10 s timeout covers the shader compile (0.1 to 1 s).",
+    "contract ui-compute-path-engine.md adds no automation id for the items. The GPU item is checked by setting it: the set must succeed and the text must then name the GPU.",
+    "after the run the text is Engine: GPU (<adapter>), <time>. The time is not known to this tool: the time rule is checked by engine_time_text, not by this scenario.",
+    "Engine requested and Engine used in the parameters of the saved result are not checked: the parameters view has no automation id yet (open point), so no step names it."
+  ],
+  "files": [
+    "path-reference.loomora"
+  ],
+  "steps": [
+    {"pick": "path-reference.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"invoke": "compute.quality-and-engine-section"},
+    {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+    {"expect": "compute.engine-combo", "value": "Auto"},
+    {"set": "compute.engine-combo", "value": "GPU"},
+    {"expect": "compute.engine-combo", "value": "GPU"},
+    {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+    {"expect_enabled": "compute.start-computation-button"},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"expect": "compute.engine-text", "contains": "Engine: GPU (", "timeout_ms": 10000},
+    {"expect": "compute.engine-text", "contains": "), ", "timeout_ms": 10000}
+  ]
+}

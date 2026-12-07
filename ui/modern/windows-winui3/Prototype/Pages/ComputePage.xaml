@@ -24,7 +24,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Padding="24" Spacing="28">
             <StackPanel Spacing="4" MaxWidth="960" HorizontalAlignment="Left">
-                <TextBlock Text="A job uses a composition of the project (its picture, its support and its nail layout) and the spools. It generates the string path. Start computation runs it, and Save computation keeps the result in the project."
+                <TextBlock Text="A job generates the string path from a composition of the project (its picture, its support and its nail layout) and the spools, then Start computation runs it and Save computation keeps the result in the project."
                            Style="{StaticResource Lead}" />
             </StackPanel>
 
@@ -83,7 +83,7 @@
                                    AutomationProperties.Name="Job summary" AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="compute.job-text" />
                         <TextBlock x:Name="ReadyText" Style="{StaticResource Hint}" TextWrapping="Wrap"
-                                   AutomationProperties.Name="Readiness" AutomationProperties.LiveSetting="Polite"
+                                   AutomationProperties.LiveSetting="Polite"
                                    AutomationProperties.AutomationId="compute.ready-text" />
                     </StackPanel>
 
@@ -445,7 +445,6 @@
                         <StackPanel Spacing="20">
                             <TextBlock x:Name="StringDiameterText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
                                        Text="Choose a spool: the string diameter comes from it." AutomationProperties.LiveSetting="Polite"
-                                       AutomationProperties.Name="String diameter"
                                        AutomationProperties.HelpText="The diameter of each chosen spool, which the computation uses."
                                        AutomationProperties.AutomationId="compute.string-diameter-text" />
                             <ComboBox x:Name="ResolutionBox" Header="Resolution" HorizontalAlignment="Stretch"
@@ -459,13 +458,14 @@
                             <ComboBox x:Name="EngineBox" Header="Engine" HorizontalAlignment="Stretch"
                                       SelectedIndex="0" SelectionChanged="EngineBox_SelectionChanged"
                                       AutomationProperties.Name="Engine"
+                                      AutomationProperties.HelpText="Auto uses the graphics card when it is usable, and the processor otherwise."
                                       AutomationProperties.AutomationId="compute.engine-combo">
-                                <ComboBoxItem Content="Automatic" />
+                                <ComboBoxItem Content="Auto" />
                                 <ComboBoxItem Content="CPU" />
-                                <ComboBoxItem Content="GPU" />
+                                <ComboBoxItem x:Name="GpuEngineItem" Content="GPU" />
                             </ComboBox>
                             <TextBlock x:Name="EngineText" Style="{ThemeResource BodyTextBlockStyle}" TextWrapping="Wrap"
-                                       AutomationProperties.Name="Engine used" AutomationProperties.LiveSetting="Polite"
+                                       AutomationProperties.LiveSetting="Polite"
                                        AutomationProperties.AutomationId="compute.engine-text" />
                         </StackPanel>
                     </Expander>

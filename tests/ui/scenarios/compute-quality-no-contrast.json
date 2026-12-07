@@ -3,26 +3,28 @@
   "description": "Quality and engine of the Compute path page: the Contrast number box (compute.contrast-number) is removed, because it duplicated the Contrast of the Composition page and is not part of the model. The Transparency number box (compute.transparency-number) is removed too: the job takes the opacity of its spool (Opacity on the Spools page). The other controls of the section stay (compute.resolution-combo, compute.engine-combo), and the Contrast slider of the Composition page (composition.adjust-contrast-slider) is still there.",
   "assumptions": [
     "tests/ui/fixtures/path/path-unsaved.loomora is the fixture of compute-quality-derived-diameter (one spool, Cotton thread, of 0.3 mm; one image named Photo; no compute.json), written by tools/gen_ui_scenarios.py --fixtures (path_unsaved_bytes)",
+    "the Quality and engine expander is collapsed by default, so its content is not in the tree until it is opened: invoke on its section id opens it, as in compute-engine-auto-cpu.json",
     "expect_absent passes when the control is not found within its timeout, so it is checked after the sibling control of the same expander (compute.resolution-combo): the absence is then not a page that did not load",
     "the Composition tab opens on the list: + (composition.add-button) opens the editor on a new composition, on which the picture is chosen; nothing is saved",
-    "the Contrast slider of the Composition page is disabled until a picture is chosen (CompositionPage.Geometry.cs, ApplyPictureState, help text Choose an image first.): the step that sets composition.image-combo to Photo comes first, as in compute-path-unsaved, and expect_enabled then checks that the slider is there and enabled",
+    "the Contrast slider of the Composition page is disabled until a picture is chosen (CompositionPage.Geometry.cs, ApplyPictureState, help text Choose an image first.): the image combo box is disabled until a nail layout is chosen (CompositionPage.ApplyState), so the steps that set composition.layout-combo to Ring (the layout of the fixture) and composition.image-combo to Photo come first, as in compute-path-unsaved, and expect_enabled then checks that the slider is there and enabled",
     "nothing is saved: the scenario only reads the controls, so the project stays as the fixture holds it"
   ],
   "files": [
     "path/path-unsaved.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "path/path-unsaved.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
 
     {"go": "shell.nav-compute"},
+    {"invoke": "compute.quality-and-engine-section"},
     {"expect_enabled": "compute.resolution-combo", "timeout_ms": 10000},
     {"expect_absent": "compute.transparency-number"},
     {"expect_absent": "compute.contrast-number"},
 
     {"go": "shell.nav-composition"},
     {"invoke": "composition.add-button", "timeout_ms": 10000},
+    {"set": "composition.layout-combo", "value": "Ring", "timeout_ms": 10000},
     {"set": "composition.image-combo", "value": "Photo", "timeout_ms": 10000},
     {"expect_enabled": "composition.adjust-contrast-slider", "timeout_ms": 10000}
   ]

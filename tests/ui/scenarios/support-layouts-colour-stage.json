@@ -1,18 +1,15 @@
 {
   "name": "support-layouts-colour-stage",
-  "description": "The preview of the Nail layouts editor fills the area of the support with the colour of the support, as the support editor does. A support with no colour is drawn in #ffffff. A colour saved on the support is the colour the next nail layout editor draws, and the outline of the support (layouts.support-outline) shows it in its accessible name (\"Support outline, solid line, fill #rrggbb\"), the only way UI Automation sees the fill. The shape of the layout, its nails and its handles stay on the stage. The support is saved in the open project but the project is not saved on disk.",
+  "description": "The preview of the Nail layouts editor fills the area of the support with the colour of the support, as the support editor does. A support with no colour is drawn in #ffffff, and the outline of the support (layouts.support-outline) shows it in its accessible name (\"Support outline, solid line, fill #rrggbb\"), the only way UI Automation sees the fill. The shape of the layout, its nails and its handles stay on the stage. The colour of a support is set with the colour picker, which the runner does not drive: a colour other than #ffffff is not covered by this scenario. The project is left unchanged.",
   "assumptions": [
     "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50 (500 mm square) without a colour, so it is #ffffff (SupportStore.DefaultBackground), and one layout Circle 200 on it, as in layouts-drawings.json",
-    "the layout is opened through the menu of its row (layouts.layout1-actions-button, layouts.edit-menu-item); its stage is layouts.layout-preview-canvas, and layouts.support-outline has the accessible name \"Support outline, solid line, fill #ffffff\" (the fill in lower case) before any change",
-    "the colour is changed in the support editor (supports.support-list opens the support, supports.colour-box takes the colour, lower or upper case; the stored colour is lower case) and saved with supports.save-support-button, which returns to the list; no result was computed from the support, so the dependents dialog does not ask",
-    "after the save, the layout editor is opened again and layouts.support-outline has the accessible name \"Support outline, solid line, fill #1e90ff\"",
-    "the project is saved in memory, not on disk: no save of the project and no close, so no prompt"
+    "the layout is opened through the menu of its row (layouts.layout1-actions-button, layouts.edit-menu-item); its stage is layouts.layout-preview-canvas, and layouts.support-outline has the accessible name \"Support outline, solid line, fill #ffffff\" (the fill in lower case)",
+    "the support editor shows the same colour in its hex text (supports.colour-hex-text reads #ffffff); it is left with Back, without a save, so no prompt"
   ],
   "files": [
     "refgen/basic.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
@@ -34,20 +31,8 @@
     {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
     {"invoke": "supports.support1-actions-button"}, {"invoke": "supports.edit-menu-item"},
     {"wait": 1000},
-    {"set": "supports.colour-box", "value": "#1E90FF"},
-    {"expect": "supports.colour-swatch", "contains": "#1e90ff"},
-    {"invoke": "supports.save-support-button"},
-    {"expect_list": "supports.support-list", "rows": [["Square 50"]]},
-
-    {"go": "shell.nav-layouts"},
-    {"expect_list": "layouts.layout-list", "rows": [["Circle 200", "Support: Square 50"]]},
-    {"invoke": "layouts.layout1-actions-button"},
-    {"invoke": "layouts.edit-menu-item"},
-    {"wait": 1000},
-    {"expect_named": "layouts.layout-preview-canvas"},
-    {"expect": "layouts.support-outline", "contains": "fill #1e90ff"},
-    {"expect_named": "layouts.shape-outline"},
-    {"expect_named": "layouts.nails-dots"},
-    {"expect_named": "layouts.shape-handles"}
+    {"expect": "supports.colour-hex-text", "value": "#ffffff"},
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"]]}
   ]
 }

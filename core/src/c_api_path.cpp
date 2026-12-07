@@ -31,10 +31,26 @@
 #include "path/canvas.hpp"
 #include "path/check.hpp"
 #include "path/geometry.hpp"
+#include "path/gpu/engine_choice.hpp"
+#include "path/gpu/gpu_capability.hpp"
+#include "path/gpu/gpu_runtime.hpp"
 #include "path/job.hpp"
 #include "path/png.hpp"
 #include "path/preview.hpp"
 #include "path/request.hpp"
+
+// windows.h follows the project headers, as in gpu_runtime.cpp. NOMINMAX keeps min and max out of the file.
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <mutex>
+#endif
 
 // The handle of a job: the job, and what the C layer keeps of the request and of the project (copied at create).
 struct loomora_path_job {
@@ -57,7 +73,6 @@ const char kBackendVersion[] = "unversioned";
 const char kClipper2Commit[] = "3adb5de970b7e08e56ea761c7a48496ad33c9aae";
 const char kAlgorithm[] = "greedy-line-search";
 const char kMode[] = "photo";
-const char kEngine[] = "cpu";
 
 // The resolution level names (data-model, resolution) and the pixels per string diameter of each level: 1, 2 and 0.5.
 const char *level_name(std::uint32_t level) {
@@ -73,6 +88,133 @@ double pixels_per_string(std::uint32_t level) {
 const char *stop_reason_name(std::uint32_t reason) {
     static const char *const names[] = {"none", "line_limit", "length_limit", "error_threshold", "no_improvement", "user"};
     return names[reason < 6 ? reason : 0];
+}
+
+// The engine requested, as the request and the engine information name it (contract, Request and Engine of a job).
+const char *requested_engine_name(loomora::path::Engine engine) {
+    switch (engine) {
+    case loomora::path::kEngineCpu:
+        return "cpu";
+    case loomora::path::kEngineGpu:
+        return "gpu";
+    default:
+        return "auto";
+    }
+}
+
+// The engine used by a job: "cpu" or "gpu", never "auto".
+const char *used_engine_name(loomora::path::EngineUsed used) {
+    return used == loomora::path::kEngineUsedGpu ? "gpu" : "cpu";
+}
+
+// The adapter kind of a GPU run: "hardware" or "software" (gpu_adapter in the request).
+const char *gpu_adapter_name(loomora::path::GpuAdapter adapter) {
+    return adapter == loomora::path::kGpuAdapterSoftware ? "software" : "hardware";
+}
+
+// The lock of the report cache: a critical section on Windows, because <mutex> does not compile on the MinGW-w64 win32
+// model below Vista (the Windows 2000 floor). A std::mutex elsewhere.
+#if defined(_WIN32)
+class ReportLock {
+public:
+    ReportLock() { InitializeCriticalSection(&section_); }
+    ~ReportLock() { DeleteCriticalSection(&section_); }
+    ReportLock(const ReportLock &) = delete;
+    ReportLock &operator=(const ReportLock &) = delete;
+
+    // Holds the lock until the guard is destroyed.
+    class Guard {
+    public:
+        explicit Guard(const ReportLock &lock) : section_(&lock.section_) { EnterCriticalSection(section_); }
+        ~Guard() { LeaveCriticalSection(section_); }
+        Guard(const Guard &) = delete;
+        Guard &operator=(const Guard &) = delete;
+
+    private:
+        CRITICAL_SECTION *section_;
+    };
+
+private:
+    mutable CRITICAL_SECTION section_;
+};
+#else
+class ReportLock {
+public:
+    // Holds the lock until the guard is destroyed.
+    class Guard {
+    public:
+        explicit Guard(const ReportLock &lock) : guard_(lock.mutex_) {}
+
+    private:
+        std::lock_guard<std::mutex> guard_;
+    };
+
+private:
+    mutable std::mutex mutex_;
+};
+#endif
+
+// The capability reports read by loomora_path_gpu_info, one per adapter kind. validate and job create read them and
+// never start the runtime (contract, Request). GpuRuntime does not offer a read of its cache, so the C layer keeps
+// these copies. A kind stays unknown until gpu_info stores its report, and gpu_info reads the hardware adapter only.
+class KnownReport {
+public:
+    KnownReport() = default;
+    KnownReport(const KnownReport &) = delete;
+    KnownReport &operator=(const KnownReport &) = delete;
+
+    void store(loomora::path::gpu::AdapterKind kind, const loomora::path::gpu::CapabilityReport &report) {
+        ReportLock::Guard lock(mutex_);
+        reports_[slot_of(kind)] = report;
+        known_[slot_of(kind)] = true;
+    }
+
+    // Copies the stored report of kind into *out. Returns false when no report of kind was stored yet.
+    bool load(loomora::path::gpu::AdapterKind kind, loomora::path::gpu::CapabilityReport *out) const {
+        ReportLock::Guard lock(mutex_);
+        const std::size_t slot = slot_of(kind);
+        if (known_[slot])
+            *out = reports_[slot];
+        return known_[slot];
+    }
+
+private:
+    // 0 for the hardware adapter, 1 for WARP.
+    static std::size_t slot_of(loomora::path::gpu::AdapterKind kind) {
+        return kind == loomora::path::gpu::AdapterKind::kSoftware ? 1 : 0;
+    }
+
+    mutable ReportLock mutex_;
+    bool known_[2] = {false, false};
+    loomora::path::gpu::CapabilityReport reports_[2];
+};
+
+// The adapter kind named by the gpu_adapter member of a request.
+loomora::path::gpu::AdapterKind adapter_kind_of(loomora::path::GpuAdapter adapter) {
+    return adapter == loomora::path::kGpuAdapterSoftware ? loomora::path::gpu::AdapterKind::kSoftware
+                                                         : loomora::path::gpu::AdapterKind::kHardware;
+}
+
+KnownReport &known_report() {
+    static KnownReport known;
+    return known;
+}
+
+// The GPU runtime of the process (research D8): one per process, with the system loader and the system clock. It is
+// created at its first use. The jobs that hold its devices are freed before the process exits.
+loomora::path::gpu::GpuRuntime &gpu_runtime() {
+    static loomora::path::gpu::GpuRuntime runtime(loomora::path::gpu::system_loader_table(),
+                                                  loomora::path::gpu::system_clock());
+    return runtime;
+}
+
+// Copies text to msg (cap bytes, NUL-terminated), cut to fit. Writes nothing when msg is NULL or cap is 0.
+void write_message(const std::string &text, char *msg, std::size_t cap) {
+    if (msg == nullptr || cap == 0)
+        return;
+    const std::size_t n = text.size() < cap - 1 ? text.size() : cap - 1;
+    std::memcpy(msg, text.data(), n);
+    msg[n] = '\0';
 }
 
 // The spool colour "#rrggbb" as three bytes (black when the text is not that form).
@@ -92,8 +234,8 @@ std::vector<loomora::path::JobStep> all_steps(const loomora::path::Job &job) {
     return steps;
 }
 
-// The input of the drawing: the nail and the rotation of each step, in order, the string diameter, the frame box, the
-// spool colour, the support colour and the opacity.
+// The input of the drawing: the nail and the rotation of each step, in order, the string diameter, the frame box, the canvas
+// of the job, the spool colour, the support colour and the opacity.
 loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     loomora::path::PreviewInput in;
     const std::vector<loomora::path::JobStep> steps = all_steps(*h.job);
@@ -110,10 +252,48 @@ loomora::path::PreviewInput preview_input(const loomora_path_job &h) {
     in.string_diameter_mm = h.job->source().string_diameter_mm;
     in.half_width_mm = h.frame_half_width_mm;
     in.half_height_mm = h.frame_half_height_mm;
+    const loomora::path::JobProgress progress = h.job->progress();
+    in.canvas_width = progress.canvas_w;
+    in.canvas_height = progress.canvas_h;
     std::memcpy(in.spool_rgb, h.spool_rgb, sizeof in.spool_rgb);
     std::memcpy(in.background_rgb, h.background_rgb, sizeof in.background_rgb);
     in.alpha = h.opacity;
     return in;
+}
+
+// The engine members of the settings object (contract, Result settings): engine used, engine requested, and the adapter
+// kind only when the GPU ran. The light copy keeps no settings object, so these members exist in the full profile only.
+template <typename Writer>
+void write_engine_members(Writer &w, const loomora::path::JobEngine &engine) {
+    w.Key("engine");
+    w.String(used_engine_name(engine.used));
+    w.Key("engine_requested");
+    w.String(requested_engine_name(engine.requested));
+    if (engine.used == loomora::path::kEngineUsedGpu) {
+        w.Key("gpu_adapter");
+        w.String(gpu_adapter_name(engine.adapter_kind));
+    }
+}
+
+// The engine information of a job (contract, Engine of a job), as UTF-8 JSON.
+std::string engine_text(const loomora::path::JobEngine &engine) {
+    rapidjson::StringBuffer out;
+    rapidjson::Writer<rapidjson::StringBuffer> w(out);
+    w.StartObject();
+    w.Key("requested");
+    w.String(requested_engine_name(engine.requested));
+    w.Key("used");
+    w.String(used_engine_name(engine.used));
+    w.Key("adapter");
+    w.String(engine.adapter.c_str());
+    w.Key("reason");
+    w.String(engine.reason.c_str());
+    w.Key("elapsed_ms");
+    w.Uint64(engine.elapsed_ms);
+    w.Key("batches");
+    w.Uint64(engine.batches);
+    w.EndObject();
+    return std::string(out.GetString(), out.GetSize());
 }
 
 // The settings object of research D14, as UTF-8 JSON.
@@ -133,8 +313,7 @@ std::string settings_text(const loomora_path_job &h) {
     w.Uint(1);
     w.Key("mode");
     w.String(kMode);
-    w.Key("engine");
-    w.String(kEngine);
+    write_engine_members(w, job.engine());
     w.Key("resolution");
     w.String(level_name(h.request.resolution));
     w.Key("resolution_used");
@@ -235,15 +414,21 @@ int32_t picture_ids_of(const loomora::format::ProjectReader &reader,
     return 0;
 }
 
-// The canvas bytes of the request at one resolution level (contracts/c-api-path.md, Estimate): the
-// frame box and the string diameter (the diameter of the spool, research D15) give the canvas size
-// (canvas_size, research D9), the layout gives the nail count, and Job::estimate_bytes gives the
-// bytes. The frame and the layout are the ids of the job (picture_ids_of). Unknown items are
-// LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is
-// LOOMORA_ERR_INVALID_ITEM.
-int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
-                        const loomora::path::Request &rq, std::uint32_t frame_id,
-                        std::uint32_t layout_id, int32_t level) {
+// What the size of the computation of a request depends on, apart from the resolution level: the frame in micrometres,
+// the string diameter in micrometres, the nail count of the layout, and the string layers K = max_layers_q8(opacity) + 1
+// (data-model, Memory estimate).
+struct JobGeometry {
+    std::int64_t width_um;
+    std::int64_t height_um;
+    std::int64_t e_um;
+    std::uint64_t nails;
+    std::uint64_t layers;
+};
+
+// The geometry of the job of `rq`. The frame and the layout are the ids of the job (picture_ids_of). Unknown items are
+// LOOMORA_ERR_NOT_FOUND, a frame that is not 2D or a string diameter too small is LOOMORA_ERR_INVALID_ITEM.
+int32_t job_geometry_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
+                        std::uint32_t frame_id, std::uint32_t layout_id, JobGeometry *geometry) {
     const loomora::format::FrameRecord *frame = reader.frame(frame_id);
     const loomora::format::LayoutRecord *layout = reader.layout(layout_id);
     const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
@@ -253,24 +438,97 @@ int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
         return LOOMORA_ERR_NOT_FOUND;
     if (frame->frame.kind != loomora::format::model::kFrame2D)
         return LOOMORA_ERR_INVALID_ITEM;
-    const double diameter_mm = spool->spool.diameter_mm;
-    const std::int64_t e_um = loomora::path::mm_to_um(diameter_mm);
-    if (e_um < 1)
+    geometry->e_um = loomora::path::mm_to_um(spool->spool.diameter_mm);
+    if (geometry->e_um < 1)
         return LOOMORA_ERR_INVALID_ITEM;
     loomora::format::model::NailTable nails;
     reader.load_nails(layout_id, nails);
-    const loomora::path::CanvasSize size =
-        loomora::path::canvas_size(loomora::path::mm_to_um(frame->frame.width_mm),
-                                   loomora::path::mm_to_um(frame->frame.height_mm), e_um,
+    geometry->width_um = loomora::path::mm_to_um(frame->frame.width_mm);
+    geometry->height_um = loomora::path::mm_to_um(frame->frame.height_mm);
+    geometry->nails = nails.size();
+    geometry->layers = static_cast<std::uint64_t>(loomora::path::max_layers_q8(spool->spool.opacity)) + 1u;
+    return 0;
+}
+
+// The size of the computation of the request on `canvas` (canvas_size, research D9): the canvas pixels, the nail count,
+// the line limit and the string layers.
+loomora::path::gpu::JobSize job_size_on(const JobGeometry &geometry, const loomora::path::Request &rq,
+                                        const loomora::path::CanvasSize &canvas) {
+    loomora::path::gpu::JobSize size;
+    size.width = canvas.nx;
+    size.height = canvas.ny;
+    size.nails = geometry.nails;
+    size.lines = rq.line_count;
+    size.layers = geometry.layers;
+    return size;
+}
+
+// The size of the computation of the request at one resolution level. Errors are those of job_geometry_of.
+int32_t job_size_of(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
+                    std::uint32_t frame_id, std::uint32_t layout_id, int32_t level,
+                    loomora::path::gpu::JobSize *size) {
+    JobGeometry geometry;
+    const int32_t rc = job_geometry_of(reader, rq, frame_id, layout_id, &geometry);
+    if (rc != 0)
+        return rc;
+    const loomora::path::CanvasSize canvas =
+        loomora::path::canvas_size(geometry.width_um, geometry.height_um, geometry.e_um,
                                    static_cast<loomora::path::Resolution>(level));
-    return static_cast<int64_t>(loomora::path::Job::estimate_bytes(size.nx, size.ny, nails.size()));
+    *size = job_size_on(geometry, rq, canvas);
+    return 0;
+}
+
+// The GPU refusal of a request (contract, Request), with the cached report. A request that does not name the GPU, and a
+// request whose report is not cached yet, is accepted. A refusal writes "engine: <reason>" to msg and returns
+// LOOMORA_ERR_INVALID_ITEM (report unusable) or LOOMORA_ERR_NO_MEMORY (memory or size). The size is taken at the level
+// the job runs at for available_bytes (Job::choose_level). When no level fits the memory, the request is accepted here:
+// the memory check refuses it.
+int32_t check_gpu_request(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
+                          std::uint32_t frame_id, std::uint32_t layout_id, uint64_t available_bytes, char *msg,
+                          std::size_t cap) {
+    if (rq.engine != loomora::path::kEngineGpu)
+        return 0;
+    loomora::path::gpu::CapabilityReport report;
+    if (!known_report().load(adapter_kind_of(rq.gpu_adapter), &report))
+        return 0;
+    JobGeometry geometry;
+    const int32_t geometry_rc = job_geometry_of(reader, rq, frame_id, layout_id, &geometry);
+    if (geometry_rc != 0)
+        return geometry_rc;
+    std::uint32_t level = 0;
+    loomora::path::CanvasSize canvas = loomora::path::CanvasSize();
+    if (!loomora::path::Job::choose_level(rq.resolution, geometry.width_um, geometry.height_um, geometry.e_um,
+                                          geometry.nails, available_bytes, &level, &canvas))
+        return 0;
+    loomora::path::gpu::EngineQuery query;
+    query.requested = rq.engine;
+    query.report = report;
+    query.size = job_size_on(geometry, rq, canvas);
+    query.auto_min_nails = 0;
+    const loomora::path::gpu::EngineChoice choice = loomora::path::gpu::choose_engine(query);
+    if (choice.refusal == loomora::path::gpu::Refusal::kNone)
+        return 0;
+    write_message("engine: " + choice.reason, msg, cap);
+    return choice.refusal == loomora::path::gpu::Refusal::kNoMemory ? LOOMORA_ERR_NO_MEMORY : LOOMORA_ERR_INVALID_ITEM;
+}
+
+// The canvas bytes of the request at one resolution level (contracts/c-api-path.md, Estimate): the size of the
+// computation (job_size_of) gives the bytes through Job::estimate_bytes. Errors are those of job_size_of.
+int64_t canvas_bytes_of(const loomora::format::ProjectReader &reader,
+                        const loomora::path::Request &rq, std::uint32_t frame_id,
+                        std::uint32_t layout_id, int32_t level) {
+    loomora::path::gpu::JobSize size;
+    const int32_t rc = job_size_of(reader, rq, frame_id, layout_id, level, &size);
+    if (rc != 0)
+        return rc;
+    return static_cast<int64_t>(loomora::path::Job::estimate_bytes(size.width, size.height, size.nails));
 }
 
 } // namespace
 
 extern "C" {
 
-uint32_t loomora_path_api_version(void) { return 1; }
+uint32_t loomora_path_api_version(void) { return 2; }
 
 int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_json, int32_t level) {
     if (p == nullptr || p->reader == nullptr || request_json == nullptr || level < 0 || level > 2)
@@ -309,6 +567,10 @@ int32_t loomora_path_validate(const loomora_project *p, const char *request_json
         const int32_t checked_rc = loomora::path::check_project(*p->reader, rq, &checked, msg, cap);
         if (checked_rc != 0)
             return checked_rc;
+        const int32_t gpu_rc =
+            check_gpu_request(*p->reader, rq, checked.frame, checked.layout, available_bytes, msg, cap);
+        if (gpu_rc != 0)
+            return gpu_rc;
         const int64_t need = canvas_bytes_of(*p->reader, rq, checked.frame, checked.layout, 2);
         if (need < 0)
             return static_cast<int32_t>(need);
@@ -332,12 +594,6 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         char msg[512];
         msg[0] = '\0';
 
-        std::unique_ptr<loomora::path::Job> created;
-        const int32_t rc = loomora::path::Job::create(reader, request_json, len, target_rgba, target_w, target_h,
-                                                      available_bytes, &created, msg, sizeof msg);
-        if (rc != 0)
-            return rc;
-
         loomora::path::Request rq = loomora::path::Request();
         const int32_t parsed = loomora::path::parse_request(request_json, len, &rq, msg, sizeof msg);
         if (parsed != 0)
@@ -349,6 +605,17 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         const int32_t checked_rc = loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
         if (checked_rc != 0)
             return checked_rc;
+        const int32_t gpu_rc =
+            check_gpu_request(reader, rq, checked.frame, checked.layout, available_bytes, msg, sizeof msg);
+        if (gpu_rc != 0)
+            return gpu_rc;
+
+        std::unique_ptr<loomora::path::Job> created;
+        const int32_t rc = loomora::path::Job::create(reader, request_json, len, target_rgba, target_w, target_h,
+                                                      available_bytes, &created, msg, sizeof msg, &gpu_runtime());
+        if (rc != 0)
+            return rc;
+
         const loomora::format::FrameRecord *frame = reader.frame(checked.frame);
         const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
         if (frame == nullptr || spool == nullptr)
@@ -476,6 +743,20 @@ int64_t loomora_path_job_thumbnail_png(const loomora_path_job *job, uint8_t *buf
     }
 }
 
+int64_t loomora_path_job_canvas_png(const loomora_path_job *job, uint8_t *buf, size_t cap) {
+    if (job == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        const loomora::path::JobProgress p = job->job->progress();
+        const loomora::path::PreviewImage image =
+            loomora::path::make_preview_at(preview_input(*job), p.canvas_w, p.canvas_h);
+        const std::vector<std::uint8_t> png = loomora::path::encode_png_rgba(image);
+        return give_bytes(png.data(), png.size(), buf, cap);
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
 int64_t loomora_path_job_settings(const loomora_path_job *job, char *buf, size_t cap) {
     if (job == nullptr)
         return LOOMORA_ERR_INVALID;
@@ -497,6 +778,29 @@ int64_t loomora_path_job_result_json(const loomora_path_job *job, const char *na
         if (rc != 0)
             return rc;
         return give_text(text, buf, cap);
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int64_t loomora_path_gpu_info(int32_t refresh, char *buf, size_t cap) {
+    try {
+        loomora::path::gpu::GpuRuntime &runtime = gpu_runtime();
+        const loomora::path::gpu::AdapterKind kind = loomora::path::gpu::AdapterKind::kHardware;
+        const loomora::path::gpu::CapabilityReport report =
+            refresh != 0 ? runtime.refresh_capability(kind) : runtime.capability(kind);
+        known_report().store(kind, report);
+        return give_text(loomora::path::gpu::capability_report_json(report), buf, cap);
+    } catch (...) {
+        return loomora::format::code_of_current_exception();
+    }
+}
+
+int64_t loomora_path_job_engine(const loomora_path_job *job, char *buf, size_t cap) {
+    if (job == nullptr)
+        return LOOMORA_ERR_INVALID;
+    try {
+        return give_text(engine_text(job->job->engine()), buf, cap);
     } catch (...) {
         return loomora::format::code_of_current_exception();
     }

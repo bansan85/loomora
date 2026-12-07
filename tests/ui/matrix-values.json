@@ -240,14 +240,9 @@
             "field": "frame.outline.params"
           },
           {
-            "id": "shape.width-number",
+            "id": "shape.diameter-number",
             "value": 300,
-            "field": "frame.dimensions.width_mm"
-          },
-          {
-            "id": "shape.height-number",
-            "value": 300,
-            "field": "frame.dimensions.height_mm"
+            "field": "frame.dimensions.width_mm, height_mm"
           }
         ]
       }
@@ -366,7 +361,7 @@
     }
   },
   "results": {
-    "list": "project.results-list",
+    "list": "transfer.results-list",
     "all": [
       1,
       0,
@@ -903,65 +898,73 @@
       "class": "read",
       "detail": "layouts.preview-hint-text"
     },
+    "layout.x_mm": {
+      "class": "unreachable",
+      "detail": "the offset fields are checked against the support before they are stored: scenario layouts-offset-fields types other positions"
+    },
+    "layout.y_mm": {
+      "class": "unreachable",
+      "detail": "the offset fields are checked against the support before they are stored: scenario layouts-offset-fields types other positions"
+    },
     "nail.id": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.x": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.y": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.z": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.diameter": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.kind": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.label": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.axis": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.axis[]": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.length": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.side": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face.triangle": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face.u": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "nail.face.v": {
       "class": "unreachable",
-      "detail": "the cells of the nail table (x, y, label) have no automation id; the 3D fields have no control"
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
     "image.id": {
       "class": "derived",
@@ -1073,7 +1076,7 @@
     },
     "result.name": {
       "class": "typed",
-      "detail": "the Rename item of the menu of a result row (project.result<N>-actions-button)"
+      "detail": "the Rename item of the menu of a result row (transfer.result<N>-actions-button)"
     },
     "result.created_at": {
       "class": "unreachable",
@@ -1428,10 +1431,6 @@
       "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },
     "jobs.compute_path.line_count": {
-      "class": "blocked",
-      "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
-    },
-    "jobs.compute_path.transparency": {
       "class": "blocked",
       "detail": "compute.json: the compute_path members of ADR 0026 and ADR 0028 (the Compute path page stores them, T083, T086, T087) are typed by no scenario yet"
     },

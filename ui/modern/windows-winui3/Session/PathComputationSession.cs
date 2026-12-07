@@ -1,14 +1,16 @@
 // The path computation of the Compute path page (spec 006, T057): one job of the backend (loomora_path_job) and its
 // lifecycle. The session calls the C API and nothing else: it passes the request and the target picture, runs the job
-// on a worker thread (loomora_path_job_advance, 50 lines per call; the progress callback runs after each line and
-// reads the stop flag), publishes the progress on the UI thread as observable properties, and saves the result: the
-// steps, the settings, the thumbnail and the result object are built by the backend, and the editor stores them
-// (loomora_editor_add_result). No stop condition, no length rounding and no JSON is computed here (constitution II,
+// on a worker thread (loomora_path_job_advance, 50 lines per call), publishes the progress on the UI thread as observable
+// properties, and saves the result: the steps, the settings, the thumbnail and the result object are built by the backend,
+// and the editor stores them (loomora_editor_add_result). The progress callback runs after each line (CPU) or each batch
+// (GPU) and reads only the stop flag. No stop condition, no length rounding and no JSON is computed here (constitution II,
 // CONST-2). The job is used by one thread at a time: every call on it takes _gate.
-// Source: docs/implementation/specs/006-path-computation/contracts/ui-compute-path.md ("Session flows"), contracts/c-api-path.md, tasks.md T057.
+// Source: docs/implementation/specs/006-path-computation/contracts/ui-compute-path.md ("Session flows"), contracts/c-api-path.md,
+// tasks.md T057. The GPU functions of spec 009 are called only when the API version is 2 (HasGpuFunctions).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -30,8 +32,15 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     internal const uint PhaseFinished = 2;
     internal const uint PhaseStopped = 3;
 
+    // loomora_path_api_version(): 1 has the CPU functions, 2 adds the GPU functions (contracts/c-api-path-gpu.md).
+    internal const uint ApiVersionCpu = 1;
+    internal const uint ApiVersionGpu = 2;
+
+    // True when the library has the GPU functions. Call them only under this test: a version 1 library has no entry point for them.
+    internal static bool HasGpuFunctions => Native.PathApiVersion() == ApiVersionGpu;
+
     // A call of the API that writes into a caller buffer and returns its length (or a negative code).
-    private unsafe delegate long ByteCall(byte* buffer, nuint capacity);
+    internal unsafe delegate long ByteCall(byte* buffer, nuint capacity);
 
     // The lines of one loomora_path_job_advance call: the page is refreshed between two calls.
     private const uint LinesPerCall = 50;
@@ -39,11 +48,28 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // The text of a refusal for memory (LOOMORA_ERR_NO_MEMORY), the same at create and at validate.
     internal const string NoMemoryText = "Not enough memory for this computation";
 
+    // The start of a refusal of the engine (contracts/c-api-path-gpu.md, "Refusals"): shown under the engine control.
+    private const string EngineRefusalStart = "engine: ";
+
+    internal static bool IsEngineRefusal(string text) => text.StartsWith(EngineRefusalStart, StringComparison.Ordinal);
+
     // The one session of the application: the job of the Compute path page, at most one at a time (FR-019).
     public static PathComputationSession Shared { get; } = new PathComputationSession();
 
     // The memory the job may use for its canvas: the physical memory the system reports available (Services/Memory.cs, T074).
     public static ulong AvailableBytes => Memory.AvailablePhysicalBytes();
+
+    // The memory a request is checked and created with. The test double gives a GPU request the memory of
+    // LOOMORA_TEST_GPU_MEMORY_BYTES, so that the GPU size check does not depend on the host. The CPU keeps AvailableBytes.
+    private static ulong AvailableFor(string requestJson)
+    {
+#if LOOMORA_UI_TEST_DOUBLE
+        string? forced = Environment.GetEnvironmentVariable("LOOMORA_TEST_GPU_MEMORY_BYTES");
+        if (forced != null && JsonNode.Parse(requestJson)?["engine"]?.GetValue<string>() == "gpu")
+            return ulong.Parse(forced, NumberStyles.None, CultureInfo.InvariantCulture);
+#endif
+        return AvailableBytes;
+    }
 
     // Guards the job handle: the worker holds it during an advance call, the preview and the save take it too.
     private readonly object _gate = new object();
@@ -86,6 +112,10 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // The refusal or failure of the last run, for the page to show; null when there is none.
     public string? Error { get; private set; }
 
+    // The engine report of the job as JSON text (loomora_path_job_engine), null without a job or without the GPU functions.
+    // Set on the UI thread when the job is created and when its run ends: never while the worker advances the job.
+    public string? EngineJson { get; private set; }
+
     public bool HasJob => _job != 0;
     public bool IsRunning => _running;
 
@@ -123,13 +153,16 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         byte[] message = new byte[1024];
         int rc;
         fixed (byte* buffer = message)
-            rc = Native.PathValidate(reader, requestJson, AvailableBytes, buffer, (nuint)message.Length);
+            rc = Native.PathValidate(reader, requestJson, AvailableFor(requestJson), buffer, (nuint)message.Length);
         if (rc == 0)
             return null;
-        if (rc == Native.ErrNoMemory)
-            return NoMemoryText;
         int length = Array.IndexOf(message, (byte)0);
         string text = Encoding.UTF8.GetString(message, 0, length < 0 ? message.Length : length);
+        // A GPU refusal of the size or the memory is LOOMORA_ERR_NO_MEMORY with its engine text: the text is kept.
+        if (IsEngineRefusal(text))
+            return text;
+        if (rc == Native.ErrNoMemory)
+            return NoMemoryText;
         return text.Length > 0 ? text : ProjectSession.CodeText(rc);
     }
 
@@ -141,7 +174,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             return "A computation is already running.";
         if (HasJob)
             return "Save or discard the computation first.";
-        if (Native.PathApiVersion() != 1 || Native.PathProgressSize != 48)
+        uint apiVersion = Native.PathApiVersion();
+        if ((apiVersion != ApiVersionCpu && apiVersion != ApiVersionGpu) || Native.PathProgressSize != 48)
             return "The path computation library does not match this interface.";
 
         RgbaImage picture;
@@ -157,23 +191,27 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         (ProjectSession.ReaderLease? lease, string? leaseRefusal) = await session.LeaseReaderAsync();
         if (lease == null)
             return leaseRefusal;
-        ulong available = AvailableBytes;
+        ulong available = AvailableFor(requestJson);
         nint reader = lease.Handle;
         int rc;
         nint job;
+        string? engineRefusal = null;
         try
         {
             (rc, job) = await Task.Run(() => CreateJob(reader, requestJson, picture, available));
+            if (rc != 0)
+                engineRefusal = await EngineRefusalAsync(reader, requestJson);
         }
         finally
         {
             lease.Dispose();
         }
         if (rc != 0)
-            return rc == Native.ErrNoMemory ? NoMemoryText : ProjectSession.CodeText(rc);
+            return engineRefusal ?? (rc == Native.ErrNoMemory ? NoMemoryText : ProjectSession.CodeText(rc));
 
         _ui = SynchronizationContext.Current;
         _job = job;
+        EngineJson = ReadEngineJson();
         _stopRequested = false;
         _freeWhenDone = false;
         _ended = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -210,8 +248,34 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
     // there is no job or it cannot be drawn. Runs on a worker thread; the caller refreshes the picture.
     public Task<RgbaImage?> PreviewAsync(uint maxSide) => Task.Run(() => ReadPreview(maxSide));
 
-    // Stop (spec 006 T069, FR-007): the run ends after the line being drawn, within one line (SC-006). The lines drawn stay:
-    // the job is stopped and can be saved. Nothing happens when no run is in progress.
+    // The drawing at the computation size as a PNG (loomora_path_job_canvas_png): the canvas of the job at its resolution level,
+    // 0.5, 1 or 2 px per string. Null when there is no job or it cannot be drawn. Runs on a worker thread.
+    public Task<byte[]?> CanvasPngAsync() => Task.Run(ReadCanvasPng);
+
+    private unsafe byte[]? ReadCanvasPng()
+    {
+        lock (_gate)
+        {
+            if (_job == 0)
+                return null;
+            return ReadBytes((buffer, capacity) => Native.PathJobCanvasPng(_job, buffer, capacity));
+        }
+    }
+
+    // The engine report of the job as JSON text, or null when there is no job or the library has no GPU functions. Called
+    // only while no worker advances the job: StartAsync before the run starts, Finish after it ends.
+    private unsafe string? ReadEngineJson()
+    {
+        lock (_gate)
+        {
+            if (_job == 0 || !HasGpuFunctions)
+                return null;
+            return ReadText((buffer, capacity) => Native.PathJobEngine(_job, buffer, capacity));
+        }
+    }
+
+    // Stop (spec 006 T069, FR-007): the run ends after the line or the batch being drawn, within one second. The lines drawn
+    // stay: the job is stopped and can be saved. Nothing happens when no run is in progress.
     public void Stop()
     {
         if (_running)
@@ -322,8 +386,9 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
     public void Dispose() => Discard();
 
-    // The worker: advances the job by LinesPerCall lines per call until it finishes, stops or fails. Each call's progress
-    // is marshalled to the UI thread.
+    // The worker: advances the job by LinesPerCall lines per call until it finishes, stops or fails. The progress is read
+    // after each call and holds the counts of the whole job, so a call that adds many lines (a GPU batch) is one update.
+    // Each call's progress is marshalled to the UI thread.
     private void RunLoop(nint job)
     {
         int rc = 0;
@@ -350,7 +415,8 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         Post(() => Finish(result));
     }
 
-    // The progress callback of loomora_path_job_advance (after each line, on the worker thread): non-zero stops the run.
+    // The progress callback of loomora_path_job_advance (after each line, or each batch on the GPU, on the worker thread):
+    // non-zero stops the run. It takes no progress value: the progress comes from the job after each call (RunLoop).
     private int OnProgress(nint user, ulong done, ulong total) => _stopRequested ? 1 : 0;
 
     private void Finish(int rc)
@@ -366,6 +432,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
             FreeNow();
             return;
         }
+        EngineJson = ReadEngineJson();
         RaiseChanged();
     }
 
@@ -401,6 +468,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         CanvasWidth = 0;
         CanvasHeight = 0;
         Error = null;
+        EngineJson = null;
         _freeWhenDone = false;
         RaiseChanged();
     }
@@ -496,6 +564,14 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
         return (rc, job);
     }
 
+    // The message of a refused job creation when it is an engine refusal, else null. loomora_path_job_create gives no message,
+    // so the validation of the same request gives it (contracts/c-api-path-gpu.md, "Refusals").
+    private static async Task<string?> EngineRefusalAsync(nint reader, string requestJson)
+    {
+        string? message = await Task.Run(() => ValidateWith(reader, requestJson));
+        return message != null && IsEngineRefusal(message) ? message : null;
+    }
+
     // The target of a composition (FR-028): the picture of its image as the project saves it, with the mirror, the rotation and
     // the crop of the composition (ImageEditPipeline.BuildTargetAsync). Its adjustments are not baked in: the backend applies
     // those of the composition to the target (core/src/path/job.cpp), so they are applied once. Throws PictureException when
@@ -530,7 +606,7 @@ internal sealed class PathComputationSession : INotifyPropertyChanged, IDisposab
 
     // A text of the API: its UTF-8 bytes without the NUL terminator, or null. The API needs room for the terminator, so the
     // buffer has one byte more than the text.
-    private static string? ReadText(ByteCall call)
+    internal static string? ReadText(ByteCall call)
     {
         byte[]? bytes = ReadBytes(call, 1);
         return bytes == null ? null : Encoding.UTF8.GetString(bytes, 0, bytes.Length - 1);

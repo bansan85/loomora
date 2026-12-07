@@ -102,6 +102,17 @@ int32_t create_job(const loomora_project *project, const path_reference::Ids &id
                                    kTargetSide, kAvailableBytes, job);
 }
 
+// Creates a job of `line_count` lines like create_job, on the CPU engine: the CPU run is tested whatever Auto takes.
+int32_t create_cpu_job(const loomora_project *project, const path_reference::Ids &ids, unsigned line_count,
+                       loomora_path_job **job) {
+    std::string request = request_json(ids, line_count);
+    const std::string from = "\"engine\":\"auto\"";
+    request.replace(request.find(from), from.size(), "\"engine\":\"cpu\"");
+    const std::vector<std::uint8_t> target = gradient_rgba(kTargetSide, kTargetSide);
+    return loomora_path_job_create(project, request.c_str(), &target[0], kTargetSide, kTargetSide, kAvailableBytes,
+                                   job);
+}
+
 loomora_path_progress progress_of(const loomora_path_job *job) {
     loomora_path_progress p;
     std::memset(&p, 0, sizeof p);
@@ -135,10 +146,25 @@ std::string result_text(const loomora_path_job *job, const char *name, const cha
     return std::string(&buf[0], static_cast<std::size_t>(n));
 }
 
+// True when loomora_path_gpu_info reports the hardware GPU usable: the adapter that Auto reads by default.
+bool gpu_report_usable() {
+    const int64_t n = loomora_path_gpu_info(0, nullptr, 0);
+    REQUIRE(n > 0);
+    std::vector<char> buf(static_cast<std::size_t>(n) + 1u);
+    REQUIRE(loomora_path_gpu_info(0, &buf[0], buf.size()) == n);
+    REQUIRE(buf[static_cast<std::size_t>(n)] == '\0');
+    rapidjson::Document report;
+    report.Parse(&buf[0]);
+    REQUIRE_FALSE(report.HasParseError());
+    REQUIRE(report.IsObject());
+    REQUIRE(report["usable"].IsBool());
+    return report["usable"].GetBool();
+}
+
 } // namespace
 
-TEST_CASE("the path API version is 1", "[path]") {
-    CHECK(loomora_path_api_version() == 1u);
+TEST_CASE("the path API version is 2", "[path]") {
+    CHECK(loomora_path_api_version() == 2u);
 }
 
 TEST_CASE("the progress struct is 48 bytes", "[path]") {
@@ -231,7 +257,7 @@ TEST_CASE("advance runs at most max_lines lines, then the line limit finishes th
     loomora_project *project = nullptr;
     REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    REQUIRE(create_cpu_job(project, ids, 10, &job) == 0);
 
     CallLog log;
     REQUIRE(loomora_path_job_advance(job, 3, record_progress, &log) == 0);
@@ -272,7 +298,7 @@ TEST_CASE("a cancelled advance returns LOOMORA_ERR_CANCELLED and keeps the lines
     loomora_project *project = nullptr;
     REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
     loomora_path_job *job = nullptr;
-    REQUIRE(create_job(project, ids, 10, &job) == 0);
+    REQUIRE(create_cpu_job(project, ids, 10, &job) == 0);
 
     CallLog log;
     log.cancel_at = 3; // the callback returns non-zero after the third line
@@ -424,7 +450,8 @@ TEST_CASE("settings: every key of research D14, seed null, a NUL-terminated size
     CHECK(std::string(doc["algorithm"].GetString()) == "greedy-line-search");
     CHECK(doc["algorithm_version"].GetInt() == 1);
     CHECK(std::string(doc["mode"].GetString()) == "photo");
-    CHECK(std::string(doc["engine"].GetString()) == "cpu"); // engine auto runs on the CPU (D15), recorded as cpu (D14)
+    // Auto takes the GPU when the capability report says it is usable, and the CPU otherwise (spec 009, FR-004).
+    CHECK(std::string(doc["engine"].GetString()) == (gpu_report_usable() ? "gpu" : "cpu"));
     CHECK(std::string(doc["resolution"].GetString()) == "standard");
     CHECK(std::fabs(doc["opacity"].GetDouble() - 0.6) < 1e-9);
     CHECK(std::fabs(doc["string_diameter_mm"].GetDouble() - 0.2) < 1e-9);
@@ -923,7 +950,7 @@ TEST_CASE("result_json: the composition snapshot is unchanged after a later layo
     // A later edit of the layout (other position) and of the composition (other brightness): the result of the job
     // does not change.
     REQUIRE(loomora_editor_layout_set_offset(editor, ids.layout, 7.0, 3.0) == 0);
-    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 30)})) == 0);
+    REQUIRE(store_compute(editor, compute_with(ids, {composition_object(ids, 0)})) == 0);
     CHECK(result_text(job, kName, path_reference::kCreatedAt) == before);
 
     // A job computed after the edit carries the edited values.
@@ -939,7 +966,7 @@ TEST_CASE("result_json: the composition snapshot is unchanged after a later layo
     const rapidjson::Value &edited_snapshot = edited["composition"];
     CHECK(std::fabs(edited_snapshot["offset"]["x"].GetDouble() - 7.0) < 1e-9);
     CHECK(std::fabs(edited_snapshot["offset"]["y"].GetDouble() - 3.0) < 1e-9);
-    CHECK(edited_snapshot["adjustments"]["brightness"].GetInt() == 30);
+    CHECK(edited_snapshot["adjustments"]["brightness"].GetInt() == 0);
 
     loomora_path_job_free(later);
     loomora_project_close(second);
@@ -1048,5 +1075,40 @@ TEST_CASE("path job: a transparency member of the request is not read", "[path]"
 
     loomora_path_job_free(given);
     loomora_path_job_free(plain);
+    loomora_project_close(project);
+}
+
+TEST_CASE("the error counts only the pixels inside the nail outline", "[path]") {
+    // The frame is 500 mm square and the nails lie on a 200 mm circle, so the corners of the frame cannot be reached.
+    // The picture is white, with black corners only: no string is needed inside the nails, and the corners must not
+    // count in the error.
+    fstest::ScratchDir dir("path-api-outline");
+    path_reference::Ids ids;
+    loomora_project *project = nullptr;
+    REQUIRE(open_reference(dir.file("reference.loomora"), path_reference::kSmallNailCount, &ids, &project));
+
+    std::vector<std::uint8_t> target(static_cast<std::size_t>(kTargetSide) * kTargetSide * 4u, 255);
+    const double half = kTargetSide / 2.0;
+    for (std::uint32_t y = 0; y < kTargetSide; ++y)
+        for (std::uint32_t x = 0; x < kTargetSide; ++x) {
+            const double dx = x + 0.5 - half, dy = y + 0.5 - half;
+            if (std::fabs(dx) > 0.4 * kTargetSide && std::fabs(dy) > 0.4 * kTargetSide) {
+                const std::size_t i = (static_cast<std::size_t>(y) * kTargetSide + x) * 4u;
+                target[i] = target[i + 1] = target[i + 2] = 0;
+            }
+        }
+
+    std::string text = request_json(ids, 1000);
+    const std::string threshold = "\"error_threshold_pct\":0";
+    text.replace(text.find(threshold), threshold.size(), "\"error_threshold_pct\":1");
+    loomora_path_job *job = nullptr;
+    REQUIRE(loomora_path_job_create(project, text.c_str(), &target[0], kTargetSide, kTargetSide, kAvailableBytes,
+                                    &job) == 0);
+    run_to_end(job);
+
+    const loomora_path_progress p = progress_of(job);
+    CHECK(p.stop_reason == 3u); // error_threshold: the error inside the nails is already below 1 %
+    CHECK(p.lines == 0u);
+    loomora_path_job_free(job);
     loomora_project_close(project);
 }

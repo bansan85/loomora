@@ -1,33 +1,31 @@
 {
   "name": "compute-preview-wiring-tap",
-  "description": "Compute path preview, wiring: the tap toggles the high-resolution view only on the picture. A tap at the corner of the stage, outside the picture, does nothing, with or without the view shown; a tap at the centre of the stage, on the picture, toggles it.",
+  "description": "Compute path preview, wiring: a tap opens the path viewer only on the picture area. A tap at the corner of the stage, outside the picture, does nothing; a tap at the centre of the stage, on the picture, opens the viewer, and the viewer closes with its close button.",
   "assumptions": [
-    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json, as in compute-preview-zoom-resolution.json: the canvas is 2500 by 2500 px and the centre of the stage is the centre of the picture at the base view.",
+    "tests/ui/fixtures/path-reference.loomora is the fixture of compute-path.json, as in compute-path-viewer.json: the canvas is 2500 by 2500 px and the centre of the stage is the centre of the picture at the base view.",
     "the corner of the stage is outside the picture at the base view: the picture is the size of the support at the centre of the stage, and the stage is larger than the support.",
-    "the high-resolution view is compute.detail-image (id to add to tests/ui/automation-ids.md, shared with compute-preview-zoom-resolution.json); its automation name reads High-resolution view, W x H px.",
-    "the runner has no tap step with an offset yet: the corner tap uses an \"at\" field (fractions of the element's width and height) that the tap step of compute-preview-zoom-resolution.json must support, in the contract (ui-test-mode) and UiTest/ScenarioRunner.cs; not done.",
-    "the corner tap is checked after the view is shown (expect present) and after it is hidden (expect absent): a toggle by the corner tap would change the expected state.",
+    "the viewer is compute.path-viewer (see compute-path-viewer.json); it is hidden before the first tap and after the close button.",
+    "the corner tap uses the \"at\" field of the tap step (fractions of the stage's width and height, UiTest/ScenarioRunner.cs TapAsync); without it the tap is at the centre.",
     "the picture is not drawn in the normal view (compute-preview-result-view.json), but its area is still the tap target: the taps of this file are the same with the picture hidden, as the area is the one of the picture (JobStage.PictureStageBounds)."
   ],
   "files": [
     "path-reference.loomora"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "path-reference.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"go": "shell.nav-compute"},
     {"set": "compute.result-name-box", "value": "Tap wiring"},
     {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
     {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
-    {"expect_absent": "compute.detail-image"},
+    {"expect_absent": "compute.path-viewer"},
     {"tap": "compute.path-preview", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
-    {"expect_absent": "compute.detail-image"},
+    {"expect_absent": "compute.path-viewer"},
     {"tap": "compute.path-preview", "timeout_ms": 10000},
-    {"expect": "compute.detail-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
+    {"expect": "compute.path-viewer", "timeout_ms": 10000},
     {"tap": "compute.path-preview", "at": {"x": 0.03, "y": 0.03}, "timeout_ms": 10000},
-    {"expect": "compute.detail-image", "contains": "2500 x 2500 px", "timeout_ms": 10000},
-    {"tap": "compute.path-preview", "timeout_ms": 10000},
-    {"expect_absent": "compute.detail-image"}
+    {"expect": "compute.path-viewer", "timeout_ms": 10000},
+    {"invoke": "compute.path-viewer-close-button", "timeout_ms": 10000},
+    {"expect_absent": "compute.path-viewer"}
   ]
 }

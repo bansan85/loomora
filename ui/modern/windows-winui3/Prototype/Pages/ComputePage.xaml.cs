@@ -11,8 +11,10 @@
 // read-only (Session/ReadOnly.cs).
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.ComponentModel;
 using System.Globalization;
 using System.Threading.Tasks;
@@ -36,6 +38,7 @@ public sealed partial class ComputePage : Page
     private const string Unchanged = "The project is unchanged.";
     private const string ChooseComposition = "Choose a composition first.";
     private const string NoComposition = "The project has no composition yet. Create one on the Composition page.";
+    private const string CheckingGpu = "Checking the graphics card...";
 
     // The name of a result the project holds none for: the first one of a new path (results may share a name, so no number).
     private const string DefaultResultName = "New path";
@@ -117,12 +120,17 @@ public sealed partial class ComputePage : Page
         PathStage.LayoutMode = true;
         PathStage.ReadOnly = true;
         PathStage.StoredOf = (geometry, canvas) => CompositionPage.ToStored(geometry, canvas, PathStage.PictureBox);
+        PathStage.PathOpened += PathStage_PathOpened;
         Loaded += (sender, e) =>
         {
             ProjectState.Changed -= ProjectState_Changed;
             ProjectState.Changed += ProjectState_Changed;
             PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
             PathComputationSession.Shared.PropertyChanged += Job_PropertyChanged;
+            GpuInfo.Shared.PropertyChanged -= Gpu_PropertyChanged;
+            GpuInfo.Shared.PropertyChanged += Gpu_PropertyChanged;
+            GpuInfo.Shared.Check();
+            UpdateGpuItem();
             Refresh();
             UpdateProgress();
             _ = UpdatePreviewAsync();
@@ -131,6 +139,7 @@ public sealed partial class ComputePage : Page
         {
             ProjectState.Changed -= ProjectState_Changed;
             PathComputationSession.Shared.PropertyChanged -= Job_PropertyChanged;
+            GpuInfo.Shared.PropertyChanged -= Gpu_PropertyChanged;
             _previewTimer.Stop();
         };
 
@@ -138,6 +147,7 @@ public sealed partial class ComputePage : Page
             _helps[control] = AutomationProperties.GetHelpText(control);
 
         DisablePlanned();
+        UpdateGpuItem();
         UpdatePictureType();
         UpdateFillPattern();
         UpdateAlgorithm();
@@ -158,13 +168,12 @@ public sealed partial class ComputePage : Page
     };
 
     // The choices this feature does not deliver (FR-018, ui-compute-path.md): disabled, each with its reason as the help
-    // text. The page delivers photo, greedy, automatic or CPU. A saved value of the others is
+    // text. The page delivers photo, greedy, automatic, CPU or GPU. A saved value of the others is
     // shown as saved and kept as saved (UndeliveredChoices), and Start stays disabled while it is shown.
     private void DisablePlanned()
     {
         Planned(AlgorithmBox.Items[1] as Control, "Least squares: planned");
         Planned(AlgorithmBox.Items[2] as Control, "Metaheuristic: planned");
-        Planned(EngineBox.Items[2] as Control, "GPU: planned");
         Planned(CompareCheck, "Comparison of the weaving orders: planned");
     }
 
@@ -534,17 +543,105 @@ public sealed partial class ComputePage : Page
         _ = Save();
     }
 
+    // The answer of the graphics card arrives on the UI thread: the GPU item and the engine line follow it.
+    private void Gpu_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        UpdateGpuItem();
+        UpdateEngine();
+    }
+
+    // The GPU item is enabled when the backend reports a usable graphics card. Its tooltip and help text are the reason when
+    // it is not usable, and the checking text until the answer.
+    private void UpdateGpuItem()
+    {
+        if (GpuEngineItem == null)
+            return;
+        GpuInfo gpu = GpuInfo.Shared;
+        GpuEngineItem.IsEnabled = gpu.Checked && gpu.Usable;
+        string help = !gpu.Checked ? CheckingGpu : gpu.Usable ? string.Empty : gpu.Reason;
+        AutomationProperties.SetHelpText(GpuEngineItem, help);
+        ToolTipService.SetToolTip(GpuEngineItem, help.Length == 0 ? null : help);
+    }
+
+    // The engine line under the engine control: the check of the graphics card, then an engine refusal, then the engine of the
+    // job (while it runs or once it ends), else what the chosen engine will do before a run.
     private void UpdateEngine()
     {
         if (EngineBox == null || EngineText == null)
             return;
-        string chosen = EngineBox.SelectedIndex switch
+        EngineText.Text = EngineLine();
+    }
+
+    private string EngineLine()
+    {
+        GpuInfo gpu = GpuInfo.Shared;
+        if (!gpu.Checked)
+            return CheckingGpu;
+        if (_refusal != null && PathComputationSession.IsEngineRefusal(_refusal))
+            return _refusal;
+        string? json = PathComputationSession.Shared.EngineJson;
+        if (json == null)
         {
-            1 => "CPU",
-            2 => "GPU",
-            _ => "Automatic",
-        };
-        EngineText.Text = "Engine chosen: " + chosen + ". The computation runs on the processor.";
+            string requested = Engines[Math.Clamp(EngineBox.SelectedIndex, 0, Engines.Length - 1)];
+            return PreRunEngineText(requested, gpu.Usable, gpu.Adapter, gpu.Reason);
+        }
+        EngineFacts facts = ParseEngine(json);
+        return PathComputationSession.Shared.IsRunning ? "Engine: " + EngineName(facts) + "." : PostRunEngineText(facts);
+    }
+
+    // What the chosen engine will do before a run (contracts/ui-compute-path-engine.md, "Text before the run").
+    private static string PreRunEngineText(string requested, bool gpuUsable, string adapter, string reason)
+    {
+        if (requested == "cpu")
+            return "Engine: CPU.";
+        if (gpuUsable)
+            return "Engine: GPU (" + adapter + ").";
+        return requested == "gpu" ? WithReason("Not selectable.", reason) : WithReason("Engine: CPU.", reason);
+    }
+
+    // The engine and the time of a finished run (contracts/ui-compute-path-engine.md, "Text after the run"). For Auto on the
+    // CPU the reason follows.
+    private static string PostRunEngineText(EngineFacts facts)
+    {
+        string engine = facts.Used == "gpu" ? "Engine: GPU (" + facts.Adapter + "), " : "Engine: CPU, ";
+        string line = engine + TimeText(facts.ElapsedMs) + ".";
+        bool autoOnCpu = facts.Requested == "auto" && facts.Used == "cpu";
+        return autoOnCpu ? WithReason(line, facts.Reason) : line;
+    }
+
+    // The engine used, with the adapter name for the GPU.
+    private static string EngineName(EngineFacts facts) => facts.Used == "gpu" ? "GPU (" + facts.Adapter + ")" : "CPU";
+
+    // Seconds with one decimal below one minute ("59.9 s"), else minutes and seconds ("1 min 1 s"). The digits past the shown
+    // ones are dropped: 59999 ms is 59.9 s, and 61500 ms is 1 min 1 s.
+    private static string TimeText(long elapsedMs)
+    {
+        if (elapsedMs < 60000)
+        {
+            long tenths = elapsedMs / 100;
+            return (tenths / 10).ToString(CultureInfo.InvariantCulture) + "."
+                + (tenths % 10).ToString(CultureInfo.InvariantCulture) + " s";
+        }
+        long seconds = elapsedMs / 1000;
+        return (seconds / 60).ToString(CultureInfo.InvariantCulture) + " min "
+            + (seconds % 60).ToString(CultureInfo.InvariantCulture) + " s";
+    }
+
+    private static string WithReason(string line, string reason) => reason.Length == 0 ? line : line + " " + reason;
+
+    // The engine report of a job (loomora_path_job_engine). Unknown members are ignored.
+    private sealed record EngineFacts(string Requested, string Used, string Adapter, string Reason, long ElapsedMs);
+
+    private static EngineFacts ParseEngine(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+        return new EngineFacts(
+            root.GetProperty("requested").GetString() ?? string.Empty,
+            root.GetProperty("used").GetString() ?? string.Empty,
+            root.GetProperty("adapter").GetString() ?? string.Empty,
+            root.GetProperty("reason").GetString() ?? string.Empty,
+            root.GetProperty("elapsed_ms").GetInt64());
     }
 
     private void SavedChoice_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -805,7 +902,10 @@ public sealed partial class ComputePage : Page
             return;
         }
         string? refusal = await job.StartAsync(Session, request, composition);
-        if (refusal != null)
+        // An engine refusal is shown under the engine control. Nothing starts, and Start stays enabled.
+        if (refusal != null && PathComputationSession.IsEngineRefusal(refusal))
+            _refusal = refusal;
+        else if (refusal != null)
             ReadyText.Text = refusal;
         UpdateJob();
     }
@@ -963,6 +1063,8 @@ public sealed partial class ComputePage : Page
         try
         {
             PathComputationSession job = PathComputationSession.Shared;
+            // A click on the drawing opens the viewer only once the job is finished: the drawing at computation size is the whole path.
+            PathStage.CanOpenPath = job.IsDone;
             CompositionParams? composition = SelectedComposition;
             uint[]? visited = await job.StepNailsAsync();
             LayoutInfo? layout = composition == null ? null : LayoutOf(composition);
@@ -985,6 +1087,38 @@ public sealed partial class ComputePage : Page
                 _previewAgain = false;
                 _ = RefreshPreviewAsync();
             }
+        }
+    }
+
+    // A click on the drawing of the path opens the path viewer: the drawing at the computation size (its PNG, from the job), over the
+    // window. The download of the viewer saves that PNG. A finished job only (CanOpenPath).
+    private async void PathStage_PathOpened(object? sender, EventArgs e)
+    {
+        byte[]? png = await PathComputationSession.Shared.CanvasPngAsync();
+        if (png == null)
+        {
+            ShellWindow.Current?.Notify("The drawing at computation size could not be made.");
+            return;
+        }
+        ShellWindow.Current?.Viewer.Show(png, () => SavePathPngAsync(png));
+    }
+
+    // Saves the drawing at the computation size as a PNG, at the path the user picks.
+    private async Task SavePathPngAsync(byte[] png)
+    {
+        nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
+        string? path = await Pickers.PickSaveFileAsync(handle, UnsavedPrompt.SuggestedFileName(ResultNameBox.Text) + "-path",
+                                                       "PNG image", ".png");
+        if (path == null)
+            return; // a cancelled picker is not an error
+        try
+        {
+            await File.WriteAllBytesAsync(path, png);
+            ShellWindow.Current?.Notify("The drawing at computation size is saved: " + path);
+        }
+        catch (IOException e)
+        {
+            ShellWindow.Current?.Notify("The drawing could not be saved to " + path + ": " + e.Message);
         }
     }
 
@@ -1077,6 +1211,7 @@ public sealed partial class ComputePage : Page
             ? "Nails: from the nail layout, on the support."
             : "Nails: " + layout.NailCount + " on " + support.Name + ".";
         UpdateStringDiameter();
+        UpdateEngine();
         ScheduleValidation();
     }
 
@@ -1107,12 +1242,15 @@ public sealed partial class ComputePage : Page
         List<string> undelivered = UndeliveredChoices();
         if (undelivered.Count > 0)
             return "This saved value is not available in this version: " + string.Join(", ", undelivered) + ".";
-        // The page's range check and the first refusal of loomora_path_validate, verbatim (spec 006 D-UI2).
+        // The page's range check and the first refusal of loomora_path_validate, verbatim (spec 006 D-UI2). An engine refusal
+        // is shown under the engine control instead, and Start stays enabled.
+        if (_refusal == null || PathComputationSession.IsEngineRefusal(_refusal))
+            return null;
         return _refusal;
     }
 
     // The values the page shows that this version does not deliver (FR-018): a vector picture (a solid-shapes composition), a
-    // least squares or metaheuristic algorithm, the GPU engine and the comparison. They come from the
+    // least squares or metaheuristic algorithm and the comparison. They come from the
     // composition's picture and the saved project only (the controls for them are disabled).
     private List<string> UndeliveredChoices()
     {
@@ -1123,8 +1261,6 @@ public sealed partial class ComputePage : Page
             names.Add("algorithm least squares");
         else if (AlgorithmBox.SelectedIndex == 2)
             names.Add("algorithm metaheuristic");
-        if (EngineBox.SelectedIndex == 2)
-            names.Add("engine GPU");
         if (CompareCheck.IsChecked == true)
             names.Add("comparison of the weaving orders");
         return names;

@@ -48,7 +48,7 @@ Loomora automatically turns a digital image (photo, logo, illustration, silhouet
 | Linux | x86_64 + AArch64 (AArch64 outside the probe scope) | The C++11 compiler and CMake of the target machine: binaries are built on the machine that runs them (ADR 0007) | **Legacy UI (Xlib)**: any distribution with a C++11 compiler, CMake and the libX11 development files; the lowest userland tried is CentOS 5.11 (manylinux1 image, glibc 2.5). **Modern UI (gtkmm)**: GTK 3.10 API as the floor (§2.2.1). Plain executables: no AppImage, no Flatpak |
 | Android | armeabi (ARMv5TE), ARMv7, ARM64, x86, x86_64 | Legacy UI: NDK r15c driven by a CMake toolchain file (ADR 0016); Modern UI: a current NDK with the Android Gradle plugin | **Legacy UI: minSdk = API 9 (Android 2.3)**, built for API 9 and run on API 16 (ADR 0016); **Modern UI: minSdk = API 24 (Android 7.0)**, native Kotlin UI (the pinned Compose and AndroidX libraries need API 23, spike S8); targetSdk according to the Google Play requirement at the time of publication (§2.2) |
 | iOS / iPadOS | ARM64 | To be chosen (spikes S2 and S7 open) | **iOS 15.0 minimum**, with functional restrictions if an API is missing (the spec 001 target iOS 5 is untried: no trial yet); native SwiftUI UI (§2.2) |
-| Web (PWA) **[P2, in scope]** | WebAssembly; JavaScript for the browsers without WebAssembly | Emscripten 7.0.0 (WebAssembly path); Emscripten 1.39.20 fastcomp (JavaScript path, ADR 0017) | Chrome, Safari, Firefox with WebAssembly: dedicated TypeScript web UI (Modern), bound to the WebAssembly engine; Legacy page in ECMAScript 3 JavaScript, down to Firefox 10.0 on Windows 2000 through the JavaScript path; Internet Explorer up to 9 is dropped; Safari is covered by inference (ADR 0017); WebGPU if available, otherwise CPU engine; engine in Web Workers; OPFS / IndexedDB storage; no embedded server and no BLE on Safari (the browser is a client of a Loomora server) |
+| Web (PWA) **[P2, in scope]** | WebAssembly; JavaScript for the browsers without WebAssembly | Emscripten 7.0.0 (WebAssembly path); Emscripten 1.39.20 fastcomp (JavaScript path, ADR 0017) | Chrome, Safari, Firefox with WebAssembly: dedicated TypeScript web UI (Modern), bound to the WebAssembly engine; Legacy page in ECMAScript 3 JavaScript, down to Firefox 10.0 on Windows 2000 through the JavaScript path; Internet Explorer up to 9 is dropped; Safari is covered by inference (ADR 0017); CPU engine only, no GPU engine (§2.3); engine in Web Workers; OPFS / IndexedDB storage; no embedded server and no BLE on Safari (the browser is a client of a Loomora server) |
 
 Guiding principle: target the oldest devices accepted by the stores. **It is acceptable to disable features** on those devices (§2.3) rather than raise the floor.
 
@@ -142,10 +142,12 @@ Principles:
 | Windows Modern (WinUI 3) | Nail positioning: Augmented reality group (§8.4) | Augmented reality placement is not available in this version. |
 | Windows Modern (WinUI 3) | Transfer section (§9.2, §9.3) | Transfer to a phone or a machine is not available in this version. |
 | Windows Modern (WinUI 3) | Supports: 3D support choice and actions on a 3D frame (§3.6) | 3D supports are planned and not available in this version. |
-| Windows Modern (WinUI 3) | Supports: Choose SVG file for a free silhouette (§3.3) | SVG supports are not available in this version. |
+| Windows Modern (WinUI 3) | Supports: Choose CSV file for the CSV coordinates shape (§3.3) | CSV coordinates supports are not available in this version. |
 | Windows Modern (WinUI 3) | Workshop: Voice mode (§10.1) | Speech recognition is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Voice option (§10.1) | Spoken narration is not available in this version. |
 | Windows Modern (WinUI 3) | Settings: Language option (§11) | Only English is available in this version. |
+| Windows Modern (WinUI 3) | Home: Quick tour | The quick tour will come in a later version. Postponed to a later phase. |
+| Windows Modern (WinUI 3) | Home: Long tour | The long tour will come in a later version. Postponed to a later phase. |
 
 **Windows ARM64, not tested** (spec 006): the WinUI 3 build for ARM64 is not run in this spec. The path computation and the Modern UI are validated on one 64-bit processor (x64), the scope rule of 2026-11-15, so the ARM64 rows of §2.1 and §15 stay `not_tested` and are not failures. ARM64 is not delivered in spec 006.
 
@@ -167,6 +169,17 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Windows MAUI (Modern) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
 | Web (PWA) | Path computation: Start computation (§5) | The UI is not part of the proof of concept. | Phase 7 (PWA / WebAssembly delivery) |
 
+**GPU engine of the path computation not available on the other platforms** (spec 009, owner decision of 2026-12-06): the GPU engine is for the Windows Modern UI (WinUI 3) only, where it uses Direct3D 12 (§2.4, ADR 0041). On each platform below the path computation is not available (table above), so its GPU engine is not available either, and the phase is the one in which the platform's UI is delivered (§15).
+
+| Platform (UI) | Disabled feature | Reason | Phase |
+|---|---|---|---|
+| Windows legacy (Win32, Windows 2000 and later) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The Win32 UI is not part of the proof of concept. | Phase 7 (Win32 Legacy UI) |
+| Linux (Legacy, Xlib, and Modern, GTK) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| macOS, iOS and iPadOS (Apple) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Android (Legacy and Modern) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Windows MAUI (Modern) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 3 (deployment of the UIs on all target platforms) |
+| Web (PWA) | GPU engine of the path computation (§2.4) | The GPU engine is for the Windows Modern UI only (spec 009). The UI is not part of the proof of concept. | Phase 7 (PWA / WebAssembly delivery) |
+
 **Composition tab postponed on the other UIs** (spec 007, FR-036, owner decision of 2026-11-27): the Composition tab of the Computation group (§12) and the composition input of Compute nails and Compute path (§9.1) are delivered on the Windows Modern UI (WinUI 3) only. Until a UI is specified, it keeps its current behaviour, and the phase is the one in which its UI is delivered (§15).
 
 | Platform (UI) | Postponed feature | Reason | Phase |
@@ -178,25 +191,38 @@ The Windows Modern UI also takes two run-time fallbacks, each declared in `docs/
 | Windows MAUI (Modern) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 3 (deployment of the UIs on all target platforms) |
 | Web (PWA) | Composition tab and composition input of Compute nails and Compute path (§12, §9.1) | Specified for the WinUI 3 UI only (spec 007, FR-036). | Phase 7 (PWA / WebAssembly delivery) |
 
+**Motif placement choice postponed on the other UIs** (spec 010): the Motif placement choice of Compute nails (§9.1) is delivered on the Windows Modern UI (WinUI 3) only. The other UIs do not offer it yet, and the phase is to be set by the owner.
+
+| Platform (UI) | Postponed feature | Reason | Phase |
+|---|---|---|---|
+| Windows legacy (Win32, Windows 2000 and later) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| Linux (Legacy, Xlib, and Modern, GTK) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| macOS, iOS and iPadOS (Apple) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| Android (Legacy and Modern) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| Windows MAUI (Modern) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+| Web (PWA) | Compute nails: Motif placement choice (§9.1) | Specified for the WinUI 3 UI only (spec 010). | To be set by the owner |
+
 **Spool opacity postponed on the Linux, Android and Legacy UIs**: the opacity of a spool (§9.1, from 0.001 to 1) is set on the Spools page of the Windows Modern UI (WinUI 3) only, and is not yet editable on those interfaces; postponed, phase to be set by the owner.
 
 ### 2.4 Compute engines: CPU and GPU **[P0]**
-Two interchangeable implementations behind a single interface, with automatic selection at startup according to the detected capabilities (the user can force an engine).
+Two engines behind one computation interface. The user chooses Auto, CPU or GPU. Auto uses the GPU when a usable GPU is detected and the computation fits in its memory, and the CPU otherwise. A forced GPU is refused, with its reason, when the GPU cannot run the computation. The GPU engine follows the owner decisions of 2026-12-06 (spec 009, ADR 0041).
 
-```
-                 ┌──────────────────────┐
-                 │   Compute controller  │
-                 └──────────┬───────────┘
-              ┌─────────────┴─────────────┐
-              ▼                           ▼
-     [ CPU backend ]              [ GPU backend ]
-     rayon + SIMD                 wgpu + WGSL
-     guaranteed fallback          compute shaders
+```mermaid
+flowchart TD
+    J[Path computation job] --> E{Engine chosen}
+    E -->|CPU| C["CPU engine: reference and fallback"]
+    E -->|"Auto or GPU"| U{"GPU usable and memory enough"}
+    U -->|yes| G["GPU engine: Direct3D 12, HLSL shader model 5.1"]
+    U -->|"no, Auto"| C
+    U -->|"no, GPU"| R[Refused with the reason]
+    G --> L["Whole line loop on the GPU, one exchange per batch"]
 ```
 
-- **CPU backend** (universal, mandatory everywhere): `rayon` parallelization of the evaluation of candidate segments; portable SIMD (NEON on ARM64, SSE2/AVX on x86_64).
-- **GPU backend**: `wgpu`, WGSL shaders written once, translated to DirectX 12 (Windows x64 and ARM64), Metal (macOS, iOS), Vulkan (Linux, modern Android), OpenGL ES 3.x (Android fallback floor). The error matrix is a texture in VRAM; the error reduction of each segment is evaluated in parallel.
-- Both backends must produce equivalent results (non-regression tests comparing CPU and GPU).
+- **CPU engine** (universal, mandatory everywhere, the reference and the fallback): `rayon` parallelization of the evaluation of candidate segments. Portable SIMD (NEON on ARM64, SSE2/AVX on x86_64).
+- **GPU engine** (Windows Modern UI on Windows 10 and 11 only, §2.3): Direct3D 12 with HLSL compute shaders. The whole iterative loop runs on the GPU, geometry and string budget included, and the preparation stays on the CPU. The CPU exchanges with the GPU once per batch of lines, for progress and Stop, and does not wait for the GPU line by line.
+- **Run-time loading**: `d3d12.dll`, `dxgi.dll` and `d3dcompiler_47.dll` are loaded at run time from the Windows system folder. A missing DLL, adapter or Direct3D 12 device makes the GPU unusable, with a reason, and the CPU engine runs the computation.
+- **Results**: the GPU results may differ from the CPU results. They are reviewed after the run.
+- **Tests**: the test battery compares the two engines on a common corpus, reports the differences, and checks every GPU result against the admissibility rules.
 - **No saving of the computation state**: if interrupted, the computation is restarted. Only the weaving progress is persistent (§10.2).
 
 ---
@@ -235,7 +261,7 @@ Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used 
 | **Star** | N points (4 to 12), inner radius r and outer radius R |
 | Clover / rosette | Polar curve `r = a cos(kθ)` or `a sin(kθ)`, k = 3, 4, 5 |
 | Crescent moon | Boolean difference of two offset circles |
-| Free silhouette | Closed SVG path converted to a boundary polygon |
+| CSV coordinates | Closed polyline in mm read from a CSV file (x, y), converted to a boundary polygon |
 
 In the support editor, a new support is named after its shape (its name and its size, for instance "Circle 200 mm" or "Rectangle 200 × 120 mm"); the name follows the shape until the person types another one. The preview of the support is drawn on millimetre rulers and can be zoomed (mouse wheel around the pointer, or buttons) and moved (drag of the empty area); the support keeps its position in millimetres and the rulers follow the view, which a reset button brings back to the whole support.
 
@@ -376,10 +402,10 @@ Priorities: the complete feature is **[P2]**, after the MVP. However, the **data
 
 ### 4.1 Import **[P0]**
 
-- The images page only imports images and lists the images of the project. It edits nothing.
+- The images page imports images and lists them. Its editor changes the name, the type and the picture of one image; the row menu removes it.
 - Import of PNG, JPG, WebP (other formats if possible).
 - Before the definitive import, a dedicated window offers a minimal edit: rotation by quarter turns, mirror (horizontal and vertical), zoom and a free or square crop, with a reset. Cancelling the window imports nothing; confirming adds the edited image to the project. The imported image is the edited one; no later edit changes it.
-- **Image type detection** (100% opaque black/white flat areas vs. photo with shades) at import, to suggest the suitable computation mode (§5), which the user can change in the computation.
+- **Image type detection** (100% opaque black/white flat areas vs. photo with shades) at import, to suggest the type and the suitable computation mode (§5). The images page changes the type only; the mode is the one detected at import, or the one detected for a replaced picture.
 - Images never leave the device by default (§13).
 
 ### 4.2 Editing for a job **[P0]**
@@ -1035,6 +1061,7 @@ Note (2026-11-15): the requests "Rust and not C++" and "Windows MFC version comp
 
 | Date | Version | Change | Source |
 |---|---|---|---|
+| 2026-12-06 | V6.8 (spec 009, no version bump) | §2.3: GPU engine of the path computation not available on the other platforms (table). §2.4: owner decisions of 2026-12-06 (whole loop on the GPU, results may differ, Direct3D 12 only on Windows 10 and 11), exception to the equivalence rule | Owner decisions of 2026-12-06, ADR 0041 |
 | 2026-12-03 | V6.8 (no version bump) | §7.2: the Windows Modern UI (WinUI 3) Compute path and Spools tabs no longer offer the weaving strategy choice (sequential only) | Owner decision of 2026-12-03 |
 | 2026-12-03 | V6.8 (no version bump) | §7.1: the Windows Modern UI (WinUI 3) Spools tab no longer offers the CMYK, grayscale and custom palettes | Owner decision of 2026-12-03 |
 | 2026-11-28 | V6.8 (spec 007, no version bump) | Composition tab in the Computation group, between Network and Compute nails, WinUI 3 UI only: §2.3 postponed table for the other UIs (FR-036); §12 tab and composition input of Compute nails and Compute path; §9.1 compositions in `compute.json` (`compositions`, `next_composition_id`, `composition` member), snapshot in `result.json`, additive, no format version change | Spec 007 (`docs/implementation/specs/007-job-composition/spec.md`, FR-003 to FR-036); ADR 0035 (accepted 2026-11-27) |

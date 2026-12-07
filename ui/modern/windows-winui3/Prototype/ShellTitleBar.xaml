@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Loomora.WinUI.Prototype.ShellTitleBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <!-- An icon button of the title bar: no frame at rest, the usual fill on pointer over and press. -->
+        <Style x:Key="TitleBarButtonStyle" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinWidth" Value="36" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Tag" Value="window" />
+        </Style>
+        <!-- The small part of a split button (the arrow of Open, the ellipsis of Save): narrower, with the right corners rounded. -->
+        <Style x:Key="TitleBarSplitButtonStyle" TargetType="Button" BasedOn="{StaticResource TitleBarButtonStyle}">
+            <Setter Property="MinWidth" Value="20" />
+            <Setter Property="Width" Value="20" />
+            <Setter Property="CornerRadius" Value="0,4,4,0" />
+        </Style>
+        <Style x:Key="TitleBarMainButtonStyle" TargetType="Button" BasedOn="{StaticResource TitleBarButtonStyle}">
+            <Setter Property="CornerRadius" Value="4,0,0,4" />
+        </Style>
+        <!-- The title is plain text until the pointer is over it or it has the focus. -->
+        <Style x:Key="TitleBoxStyle" TargetType="TextBox" BasedOn="{StaticResource DefaultTextBoxStyle}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="8,5,8,5" />
+        </Style>
+    </UserControl.Resources>
+
+    <!-- Transparent, not empty: the bar is the part of the window the pointer drags. The interactive controls are cut out of it
+         by the passthrough regions the code sets (SetPassthroughRegions). -->
+    <Grid x:Name="Bar" Height="48" Background="Transparent" Padding="12,0,0,0" ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition x:Name="InsetColumn" Width="0" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+            <Canvas x:Name="Logo" Width="20" Height="20" />
+            <TextBlock Text="Loomora" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="12,0,0,0">
+            <Button x:Name="NewButton" Style="{StaticResource TitleBarButtonStyle}" Click="New_Click"
+                    AutomationProperties.Name="New project" AutomationProperties.AcceleratorKey="Ctrl+N"
+                    ToolTipService.ToolTip="New project (Ctrl+N)"
+                    AutomationProperties.AutomationId="project.new-project-button">
+                <!-- A blank page with a plus: drawn, not a font glyph, so Windows 10 and 11 show the same icon. -->
+                <Canvas Width="16" Height="16">
+                    <Path Data="M3.5,1.5 H10 L13.5,5 V14.5 H3.5 Z M10,1.5 V5 H13.5 M8.5,7.5 V12 M6.25,9.75 H10.75"
+                          Stroke="{ThemeResource ButtonForeground}"
+                          StrokeThickness="1.2" StrokeLineJoin="Round" />
+                </Canvas>
+            </Button>
+
+            <StackPanel Orientation="Horizontal" Spacing="0">
+                <Button x:Name="OpenButton" Style="{StaticResource TitleBarMainButtonStyle}" Click="Open_Click"
+                        AutomationProperties.Name="Open project" AutomationProperties.AcceleratorKey="Ctrl+O"
+                        AutomationProperties.HelpText="Opens a project file saved on this device, or received from another device."
+                        ToolTipService.ToolTip="Open project (Ctrl+O)"
+                        AutomationProperties.AutomationId="project.open-project-button">
+                    <!-- An open folder, drawn like the New page: the same icon on Windows 10 and 11. -->
+                    <Canvas Width="16" Height="16">
+                        <Path Data="M1.5,13.5 V3 H6 L7.5,4.5 H13 V6.5 M1.5,13.5 L3.6,6.5 H15 L13,13.5 Z"
+                              Stroke="{ThemeResource ButtonForeground}"
+                              StrokeThickness="1.2" StrokeLineJoin="Round" />
+                    </Canvas>
+                </Button>
+                <Button x:Name="OpenRecentButton" Style="{StaticResource TitleBarSplitButtonStyle}"
+                        AutomationProperties.Name="Recent projects"
+                        AutomationProperties.HelpText="Lists the projects opened lately."
+                        ToolTipService.ToolTip="Recent projects"
+                        AutomationProperties.AutomationId="project.open-recent-menu-button">
+                    <FontIcon Glyph="&#xE70D;" FontSize="10" />
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="RecentFlyout" Placement="BottomEdgeAlignedLeft" Opening="RecentFlyout_Opening" />
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="0">
+                <Button x:Name="SaveButton" Style="{StaticResource TitleBarMainButtonStyle}" Click="Save_Click"
+                        AutomationProperties.Name="Save" AutomationProperties.AcceleratorKey="Ctrl+S"
+                        AutomationProperties.AutomationId="project.save-button">
+                    <SymbolIcon Symbol="Save" />
+                </Button>
+                <Button x:Name="SaveAsButton" Style="{StaticResource TitleBarSplitButtonStyle}" Click="SaveAs_Click"
+                        AutomationProperties.Name="Save as" AutomationProperties.AcceleratorKey="Ctrl+Shift+S"
+                        AutomationProperties.AutomationId="project.save-as-button">
+                    <FontIcon Glyph="&#xE712;" FontSize="12" />
+                </Button>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- The project title: the box is the title, a click renames it. The dot says there are changes not saved. -->
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBox x:Name="TitleBox" Style="{StaticResource TitleBoxStyle}" Width="280"
+                     PlaceholderText="No project open" TextChanged="TitleBox_TextChanged"
+                     AutomationProperties.Name="Project title"
+                     AutomationProperties.AutomationId="project.title-box" />
+            <Ellipse x:Name="UnsavedDot" Width="8" Height="8" Visibility="Collapsed"
+                     Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                     ToolTipService.ToolTip="Unsaved changes" AutomationProperties.AccessibilityView="Raw" />
+        </StackPanel>
+
+        <!-- The two indicators are children of this panel only while they apply (SetShown): an absent control is absent. -->
+        <StackPanel x:Name="StatusPanel" Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+            <Button x:Name="ReadOnlyButton" Style="{StaticResource TitleBarButtonStyle}"
+                    Click="ReadOnly_Click" AutomationProperties.Name="Read-only project"
+                    AutomationProperties.AutomationId="project.read-only-button">
+                <FontIcon Glyph="&#xE72E;" FontSize="16" />
+            </Button>
+            <Button x:Name="ReportButton" Style="{StaticResource TitleBarButtonStyle}"
+                    Click="Report_Click" AutomationProperties.Name="Validation report"
+                    ToolTipService.ToolTip="Show the validation report"
+                    AutomationProperties.AutomationId="project.report-button">
+                <FontIcon Glyph="&#xE7BA;" FontSize="16" />
+            </Button>
+        </StackPanel>
+    </Grid>
+</UserControl>

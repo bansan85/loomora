@@ -162,7 +162,7 @@ internal sealed partial class ProjectSession : IDisposable
     private const string LeftAsIs = "The current project is unchanged.";
     private const string PreviousFileIntact = "The previous file, if there was one, was left intact.";
     private const string ExportLeftAsIs =
-        "The open project is unchanged and no export file was written; a file already at that place was left intact.";
+        "The open project is unchanged and no export file was written, and a file already at that place was left intact.";
     private const string ChangesKept = " The unsaved changes are still in the project.";
 
     private static readonly int[] Kinds =
@@ -217,7 +217,7 @@ internal sealed partial class ProjectSession : IDisposable
     public event EventHandler? ReportChanged;
 
     // The recent projects (Session/Recents.cs, settings.json): a successful Open and a successful Save as add the
-    // project to it. The Project page lists it and removes the entries of files that are gone.
+    // project to it. The Home page and the Open menu of the title bar list it, and the Home page removes the entries of files that are gone.
     public Recents RecentProjects { get; } = Recents.Load();
 
     // Asks the running operation to stop; the session is left as it was.
@@ -302,12 +302,12 @@ internal sealed partial class ProjectSession : IDisposable
             RecentThumbnails.Write(path, FirstImageThumbnail());
             RecordRecent(path, Title);
             SessionResult opened = SessionResult.Ok(outcome.Issues);
-            Report(path, opened, new[]
-            {
-                IsLight ? "Profile: light. " + CodeText(Native.ErrReadOnlyProject)
-                        : "Profile: full, it can be edited.",
-                IsFileReadOnly ? "The file is read-only: " + FileReadOnlyReason : "The file can be saved in place.",
-            });
+            var notes = new List<string>();
+            if (IsLight)
+                notes.Add("Profile: light. " + CodeText(Native.ErrReadOnlyProject));
+            if (IsFileReadOnly)
+                notes.Add("The file is read-only: " + FileReadOnlyReason);
+            Report(path, opened, notes);
             return opened;
         }
         finally
@@ -495,7 +495,7 @@ internal sealed partial class ProjectSession : IDisposable
         if (path == null)
         {
             if (Path == null)
-                return Refused("The project has no file name yet; use Save as.", PreviousFileIntact);
+                return Refused("The project has no file name yet, so use Save as.", PreviousFileIntact);
             if (IsFileReadOnly)
                 return Refused(FileReadOnlyReason, PreviousFileIntact + ChangesKept);
             if (State != SessionState.Dirty)
@@ -706,7 +706,7 @@ internal sealed partial class ProjectSession : IDisposable
             return await SaveAsync();
         if (saveAs != null)
             return await saveAs();
-        return Refused("The project has no file name yet; use Save as.", PreviousFileIntact + ChangesKept);
+        return Refused("The project has no file name yet, so use Save as.", PreviousFileIntact + ChangesKept);
     }
 
     // Completes when no operation is running (and no save is in progress), at once when none is.

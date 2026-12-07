@@ -3,6 +3,7 @@
     x:Class="Loomora.WinUI.Prototype.ShellWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Loomora.WinUI.Prototype"
     Title="Loomora">
 
     <!-- Theme resources only for colours: every theme, high contrast included, keeps its contrast. -->
@@ -11,14 +12,18 @@
           AllowDrop="True" DragOver="Root_DragOver" Drop="Root_Drop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <InfoBar x:Name="NoticeBar" Grid.Row="0" Severity="Informational" IsOpen="False"
+        <!-- The title bar of the window: the project commands and the project title. The window drags by its empty parts. -->
+        <local:ShellTitleBar x:Name="ShellBar" Grid.Row="0" />
+
+        <InfoBar x:Name="NoticeBar" Grid.Row="1" Severity="Informational" IsOpen="False"
                  IsClosable="True" AutomationProperties.LiveSetting="Polite"
                  AutomationProperties.AutomationId="shell.notice-bar" AutomationProperties.Name="Notices" />
 
-        <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Auto" IsBackButtonVisible="Collapsed"
+        <NavigationView x:Name="Nav" Grid.Row="2" PaneDisplayMode="Auto" IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="False" OpenPaneLength="240"
                         SelectionChanged="Nav_SelectionChanged"
                         AutomationProperties.AutomationId="shell.nav" AutomationProperties.Name="Pages">
@@ -28,7 +33,7 @@
                 <Thickness x:Key="NavigationViewHeaderMargin">56,0,0,0</Thickness>
             </NavigationView.Resources>
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="ProjectItem" Content="Project" Tag="project" Icon="Home"
+                <NavigationViewItem x:Name="ProjectItem" Content="Home" Tag="project" Icon="Home"
                     AutomationProperties.AutomationId="shell.nav-project" />
 
                 <NavigationViewItemHeader Content="Inputs"
@@ -87,5 +92,8 @@
             <Frame x:Name="ContentFrame" CacheSize="12"
                 AutomationProperties.AutomationId="shell.content-frame" AutomationProperties.Name="Page content" />
         </NavigationView>
+
+        <!-- The path viewer (Compute path, a click on the drawing): over the whole window, hidden until it is shown. -->
+        <local:PathViewer x:Name="PathViewerPanel" Grid.Row="0" Grid.RowSpan="3" />
     </Grid>
 </Window>

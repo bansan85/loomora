@@ -86,12 +86,12 @@ internal static class NailExports
     public static string? Reason(ProjectSession session, NailSource? source)
     {
         if (!session.HasProject)
-            return "There is no project to export from. Create or open a project on the Project page.";
+            return "There is no project to export from. Create or open a project with the buttons of the title bar.";
         if (session.IsBusy)
             return "Another operation is in progress.";
         if (session.Path == null)
             return "This project has not been saved yet, and the nail files are made from the saved file. " +
-                   "Use Save as on the Project page first.";
+                   "Use Save as in the title bar first.";
         if (session.IsDirty)
             return "The project has unsaved changes, and the nail files are made from the saved file. " +
                    "Save the project first.";
@@ -353,13 +353,13 @@ internal static unsafe class NailBackend
         var labels = new nint[set.Count];
         for (int first = 0; first < set.Count; first += ReadBlock)
         {
-            NailEditRow[]? rows = set.ReadRows(first, Math.Min(ReadBlock, set.Count - first), false);
+            NailRow[]? rows = set.ReadRows(first, Math.Min(ReadBlock, set.Count - first));
             if (rows == null)
             {
                 FreeLabels(labels);
                 return null;
             }
-            foreach (NailEditRow row in rows)
+            foreach (NailRow row in rows)
                 labels[row.Index] = Marshal.StringToCoTaskMemUTF8(row.Label);
         }
         return labels;

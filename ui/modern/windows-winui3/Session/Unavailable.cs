@@ -23,14 +23,18 @@ internal static class Unavailable
             "Transfer to a phone or a machine is not available in this version."),
         new UnavailableFeature("support.3d", "Supports: 3D support choice and actions on a 3D frame",
             "3D supports are planned and not available in this version."),
-        new UnavailableFeature("support.svg", "Supports: Choose SVG file for a free silhouette",
-            "SVG supports are not available in this version."),
+        new UnavailableFeature("support.csv", "Supports: Choose CSV file for the CSV coordinates shape",
+            "CSV coordinates supports are not available in this version."),
         new UnavailableFeature("workshop.voice-mode", "Workshop: Voice mode",
             "Speech recognition is not available in this version."),
         new UnavailableFeature("settings.voice", "Settings: Voice option",
             "Spoken narration is not available in this version."),
         new UnavailableFeature("settings.language", "Settings: Language option",
             "Only English is available in this version."),
+        new UnavailableFeature("home.quick-tour", "Home: Quick tour",
+            "The quick tour will come in a later version."),
+        new UnavailableFeature("home.long-tour", "Home: Long tour",
+            "The long tour will come in a later version."),
     };
 
     public static UnavailableFeature? Find(string id) => All.FirstOrDefault(f => f.Id == id);

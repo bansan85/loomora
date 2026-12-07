@@ -35,12 +35,12 @@ namespace {
 // kModifiedAt). This is the cross-platform golden of FR-004: the same constants must hold on every
 // platform. The compressed bytes are not compared across platforms, since they depend on the zlib build.
 // Recompute them when the format or a reference project changes.
-const char kGoldenBasic[] = "364af080d2676db337d8240ba3f0cd18a8a32e1b60e1625156edc7b8644edeb9";
+const char kGoldenBasic[] = "daf29a2ee73ab21bb3891a626170ebdea4a9217025c853ab9e02bd9e41c9a3f8";
 const char kGoldenEmpty[] = "908db0eeea7a2aeb7d71b1385263cb7747f949e1006f07eebcb75920e0554005";
-const char kGoldenEscape[] = "09ec568b867d176041b32990955917df1b61ad4ac94e690eb9f83310edeeed29";
-const char kGoldenMulti[] = "5dcdab2702a82e8c5787f6cc7b12617bd68bfef8c386823f592656e9f4d05899";
-const char kGoldenMultiLight[] = "8d7a25ea2a11076a925a71d1ce6eb97ed5d6ecaad7b4e9340b66352d2dd9c948";
-const char kGoldenOne[] = "8f2a817634edfa1de240307082926916688a64edbd37d8bb162d3ab92c0f1794";
+const char kGoldenEscape[] = "8596be5ec3633fc8c901419681e5d4dd7756d3aa2c737e8cb14084f7bb7ae3e7";
+const char kGoldenMulti[] = "ada684bf11b133220e9cfa514b22a71bd99379da097f57d2fd3d9149f29541f4";
+const char kGoldenMultiLight[] = "888bc6273fab394c8d507b001199c5209a858d857311cc2320560a07aeec148a";
+const char kGoldenOne[] = "979a6d826b4ccb6d251eb331d45944779305ee742ebb0bc83a933de243dd1605";
 
 typedef std::vector<std::uint8_t> Bytes;
 
@@ -184,7 +184,8 @@ void test_basic() {
           "basic: item counts");
     for (unsigned i = 1; i <= 3; ++i)
         check(same_item(p, LOOMORA_KIND_SPOOL, i, spool_json(i)), "basic: spool JSON");
-    check(same_item(p, LOOMORA_KIND_LAYOUT, 1, "{\"id\":1,\"name\":\"Circle 200\",\"frame\":1,\"nail_count\":200}"),
+    check(same_item(p, LOOMORA_KIND_LAYOUT, 1,
+                    "{\"id\":1,\"name\":\"Circle 200\",\"frame\":1,\"nail_count\":200,\"x_mm\":0,\"y_mm\":0}"),
           "basic: layout JSON");
     check(same_item(p, LOOMORA_KIND_FRAME, 1,
                     "{\"id\":1,\"name\":\"Square 50\",\"kind\":\"2d\",\"dimensions\":{\"width_mm\":500,\"height_mm\":500},"

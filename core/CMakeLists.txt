@@ -50,6 +50,26 @@ file(GLOB LOOMORA_COMPOSITION_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_CURRENT_SOURCE_DIR}/src/c_api_composition*.cpp")
 list(APPEND LOOMORA_SOURCES ${LOOMORA_COMPOSITION_SOURCES})
 
+# The GPU engine of the path computation (spec 009): the Direct3D 12 files of src/path/gpu/ compile only
+# when LOOMORA_GPU_ENGINE is ON, which also sets LOOMORA_HAS_GPU_ENGINE to 1 for the backend (see below).
+# The default is ON for MSVC on Windows x64 and ARM64 (the host-msvc presets) and OFF for every other
+# toolchain. When ON, the HLSL kernels of src/path/gpu/shaders/ are embedded in a generated source of the
+# build tree by cmake/loomora_gpu_shaders.cmake.
+if(MSVC AND WIN32 AND CMAKE_CXX_COMPILER_ARCHITECTURE_ID MATCHES "^(x64|ARM64)$")
+  set(LOOMORA_GPU_ENGINE_DEFAULT ON)
+else()
+  set(LOOMORA_GPU_ENGINE_DEFAULT OFF)
+endif()
+option(LOOMORA_GPU_ENGINE "Compile the Direct3D 12 GPU engine of the path computation (src/path/gpu/)"
+       ${LOOMORA_GPU_ENGINE_DEFAULT})
+if(LOOMORA_GPU_ENGINE)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/loomora_gpu_shaders.cmake")
+  loomora_embed_gpu_shaders(LOOMORA_GPU_SHADER_SOURCE
+                            "${CMAKE_CURRENT_SOURCE_DIR}/src/path/gpu/shaders"
+                            "${CMAKE_CURRENT_BINARY_DIR}/gpu_shaders.cpp")
+  list(APPEND LOOMORA_SOURCES ${LOOMORA_GPU_SHADER_SOURCE})
+endif()
+
 # The floating-point rule of the placement (spec 005, research R4, rule 2): no contraction of a
 # multiply and an add into one fused operation, so that the same nails come from every compiler. It
 # is set on the sources of src/placement/ (any depth) only, as source properties, never globally: the
@@ -151,6 +171,64 @@ if(NOT MSVC OR CMAKE_C_COMPILER_ID STREQUAL "Clang")
   target_compile_options(loomora_triangle PRIVATE -Wall -Wextra -pedantic -ffp-contract=off)
 endif()
 
+# LEMON (spec 010, decision D4): the exact pairing of core/src/path/vector_route.cpp uses the header-only
+# matching of the pinned submodule third_party/lemon. The one .cc it needs is lemon/base.cc, which defines
+# INVALID (declared extern in lemon/core.h). loomora_lemon holds that file, as C++11 like loomora, and its
+# headers are SYSTEM includes. LEMON's CMakeLists.txt files are not added: they form a full project (tests,
+# docs, hg calls, solver searches), and the top level asks for CMake 2.8, which CMake 4 rejects.
+
+# Writes OUT_DIR/lemon/config.h from lemon/config.h.in, with the checks of LEMON's lemon/CMakeLists.txt.
+# The LP and MIP solvers (GLPK, CPLEX, CLP, CBC, SOPLEX) are not searched: the matching includes no LP
+# header, and a solver found on the host would change the build without need. Their macros stay undefined.
+function(loomora_configure_lemon out_dir)
+  # config.h.in reads @PROJECT_VERSION@. LEMON reads it from hg, which a Git checkout lacks, so the
+  # Mercurial revision of the pin is written. The variable is local to this function.
+  set(PROJECT_VERSION "a278d16bd2d0")
+  if(WIN32)
+    set(LEMON_WIN32 TRUE)
+  endif()
+  include(CheckTypeSize)
+  check_type_size("long long" LONG_LONG)
+  set(LEMON_HAVE_LONG_LONG ${HAVE_LONG_LONG})
+  include(CheckCXXCompilerFlag)
+  check_cxx_compiler_flag("-std=c++11" LEMON_CXX11)
+  find_package(Threads)
+  if(CMAKE_USE_PTHREADS_INIT)
+    set(LEMON_THREADING "Pthread")
+  elseif(CMAKE_USE_WIN32_THREADS_INIT)
+    set(LEMON_THREADING "Win32")
+  else()
+    set(LEMON_THREADING "None")
+  endif()
+  if(LEMON_THREADING STREQUAL "Pthread")
+    set(LEMON_USE_PTHREAD TRUE)
+  elseif(LEMON_THREADING STREQUAL "Win32")
+    set(LEMON_USE_WIN32_THREADS TRUE)
+  endif()
+  if((CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "4.8")
+     OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_COMPILER_ID STREQUAL "Intel")
+    set(LEMON_NO_UNUSED_LOCAL_TYPEDEF_WARNINGS TRUE)
+  endif()
+  file(MAKE_DIRECTORY "${out_dir}/lemon")
+  configure_file("${LOOMORA_LEMON_DIR}/lemon/config.h.in" "${out_dir}/lemon/config.h")
+endfunction()
+
+get_filename_component(LOOMORA_LEMON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/lemon" ABSOLUTE)
+if(NOT EXISTS "${LOOMORA_LEMON_DIR}/lemon/matching.h")
+  message(FATAL_ERROR "third_party/lemon is missing: run git submodule update --init third_party/lemon")
+endif()
+# The configure step runs here for every backend target, whether or not the tests are built.
+set(LOOMORA_LEMON_CONFIG_DIR "${CMAKE_CURRENT_BINARY_DIR}/lemon_config")
+loomora_configure_lemon("${LOOMORA_LEMON_CONFIG_DIR}")
+add_library(loomora_lemon STATIC "${LOOMORA_LEMON_DIR}/lemon/base.cc")
+target_include_directories(loomora_lemon SYSTEM PUBLIC "${LOOMORA_LEMON_DIR}" "${LOOMORA_LEMON_CONFIG_DIR}")
+# LEMON_ENABLE_DEBUG: LEMON's Debug setting, read by the LEMON_DEBUG checks of its headers.
+target_compile_definitions(loomora_lemon PUBLIC $<$<CONFIG:Debug>:LEMON_ENABLE_DEBUG>)
+# POSITION_INDEPENDENT_CODE: loomora_shared (a shared library) links this static target.
+set_target_properties(loomora_lemon PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
+                                               CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON
+                                               POSITION_INDEPENDENT_CODE ON)
+
 # Fuzz targets (core/fuzz, libFuzzer; Clang only): OFF by default.
 option(LOOMORA_BUILD_FUZZ "Build the fuzz targets of core/fuzz (Clang with libFuzzer)" OFF)
 
@@ -182,10 +260,22 @@ target_include_directories(loomora SYSTEM PRIVATE "${LOOMORA_NANOFLANN_DIR}")
 loomora_nanoflann_fallbacks(loomora)
 target_link_libraries(loomora PRIVATE loomora_zlib loomora_triangle)
 target_link_libraries(loomora PRIVATE loomora_clipper2)
+target_link_libraries(loomora PRIVATE loomora_lemon)
 set_target_properties(loomora PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF
                                          CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 if(NOT MSVC OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
   target_compile_options(loomora PRIVATE -Wall -Wextra -pedantic)
+endif()
+# LOOMORA_HAS_GPU_ENGINE (internal/config.hpp) is 1 wherever the GPU engine is compiled. PUBLIC: the programs
+# that link loomora (the tests, the CLI) include the same internal headers and must see the same value.
+if(LOOMORA_GPU_ENGINE)
+  target_compile_definitions(loomora PUBLIC LOOMORA_HAS_GPU_ENGINE=1)
+endif()
+# The test double of the Windows UI battery (python tools/build.py windows modern --ui-test-double): the GPU report
+# reads LOOMORA_TEST_GPU_REPORT (gpu_runtime.cpp). Off in every other build, which the configure step sets explicitly.
+option(LOOMORA_UI_TEST_DOUBLE "Build the test-double switches of the GPU report (test builds only)" OFF)
+if(LOOMORA_UI_TEST_DOUBLE)
+  target_compile_definitions(loomora PRIVATE LOOMORA_UI_TEST_DOUBLE=1)
 endif()
 
 # Shared library (loomora.dll for WinUI, libloomora.so / .dylib elsewhere). Only the loomora_*
@@ -200,7 +290,14 @@ if(LOOMORA_BUILD_SHARED)
   loomora_nanoflann_fallbacks(loomora_shared)
   target_link_libraries(loomora_shared PRIVATE loomora_zlib loomora_triangle)
   target_link_libraries(loomora_shared PRIVATE loomora_clipper2)
+  target_link_libraries(loomora_shared PRIVATE loomora_lemon)
   target_compile_definitions(loomora_shared PRIVATE LOOMORA_BUILD_SHARED_LIB)
+  if(LOOMORA_GPU_ENGINE)
+    target_compile_definitions(loomora_shared PRIVATE LOOMORA_HAS_GPU_ENGINE=1)
+  endif()
+  if(LOOMORA_UI_TEST_DOUBLE)
+    target_compile_definitions(loomora_shared PRIVATE LOOMORA_UI_TEST_DOUBLE=1)
+  endif()
   target_compile_definitions(loomora_shared INTERFACE LOOMORA_USE_DLL)
   set_target_properties(loomora_shared PROPERTIES
     OUTPUT_NAME loomora CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF

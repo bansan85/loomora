@@ -41,6 +41,18 @@ internal static class Peers
         return null;
     }
 
+    // True when the element and each of its ancestors is Visible: a collapsed element stays in the visual tree but is
+    // not in the UI Automation tree.
+    internal static bool IsShown(FrameworkElement element)
+    {
+        for (DependencyObject? node = element; node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed })
+                return false;
+        }
+        return true;
+    }
+
     // Every element that has an automation id, in tree order (for the a11y-names scenario).
     internal static void CollectWithIds(DependencyObject root, List<FrameworkElement> into)
     {
@@ -276,6 +288,11 @@ internal static class Peers
     {
         if (element is InfoBar)
             return string.Join(" ", Texts(element)); // the Message (and Title) the bar shows
+        // The choice of a combo box whose items are drawn (a pictogram and a text) is read by the accessible name of the item,
+        // the name `SelectByNameAsync` chooses it by: the value peer of such a box has no text to give.
+        if (element is ComboBox { SelectedItem: ComboBoxItem chosen } &&
+            AutomationProperties.GetName(chosen) is { Length: > 0 } chosenName)
+            return chosenName;
         AutomationPeer peer = PeerOf(element);
         if (UsesUiaValue(element))
             return await UiaClient.ReadAsync(AutomationProperties.GetAutomationId(element));
@@ -300,7 +317,7 @@ internal static class Peers
             }
             return string.Empty;
         }
-        // A list that selects nothing (an ItemsControl, such as the lists of the report of the Project page) is read
+        // A list that selects nothing (an ItemsControl, such as the lists of the report popup) is read
         // as the texts of its rows, one row per line (contracts/ui-test-mode.md: `contains` on a list id).
         if (element is ItemsControl rowList && element is not Microsoft.UI.Xaml.Controls.Primitives.Selector)
         {

@@ -16,13 +16,13 @@ using Windows.Foundation;
 namespace Loomora.WinUI.Prototype.Pages;
 
 // The nail layouts of the open project (spec 004, T063 and T064). The page shows the layouts of the session, edits
-// the name, the shape, the minimum distance, the nail diameter and the nails of one layout, and imports a nail table. The Edit
-// and Delete items of the "…" menu of a row are the only way to edit or delete a layout (a click on the row does nothing). It holds
-// no rule of the project: every read and change goes through Session/LayoutStore.cs (the backend decides what is
-// valid, and the dependents dialog asks before a change removes results).
+// the name, the zone, the position, the number of nails, the nail diameter and the minimum distance of one layout, and
+// imports a nail table as a new layout. The Edit and Delete items of the "…" menu of a row are the only way to edit or
+// delete a layout (a click on the row does nothing). It holds no rule of the project: every read and change goes through
+// Session/LayoutStore.cs (the backend decides what is valid, and the dependents dialog asks before a change removes results).
 //
-// A layout is edited as a draft: the nails are a copy in unmanaged memory (NailSet) that the table shows in blocks
-// (BlockSource), and nothing reaches the project until Save. A layout of a 3D support is listed read-only.
+// A layout is edited as a draft: the nails are a copy in unmanaged memory (NailSet) shown on the stage, and nothing
+// reaches the project until Save. A layout of a 3D support is listed read-only.
 public sealed partial class LayoutsPage : Page
 {
     // The page is two columns (stage and options) from this width (px); under it, one under the other.
@@ -31,13 +31,15 @@ public sealed partial class LayoutsPage : Page
     private const double ThumbnailSize = 48;
     private const int PreviewDots = 2000;
     private const string NoFile = "No file chosen";
-    private const string NoProjectReason = "No project is open. Open or create one on the Project page.";
+    private const string NoProjectReason = "No project is open. Open or create one with the buttons of the title bar.";
     private const string NoSupportReason = "Add a support first: a layout belongs to a support.";
     private const string ZoneHelp = "The zone the nails of the layout must lie in. Generate nails keeps to it, and a nail outside it is refused.";
     // The ids of the row menu, created in code (tests/ui/automation-ids.md, Nail layouts).
     private const string EditMenuId = "layouts.edit-menu-item";
     private const string DeleteMenuId = "layouts.delete-menu-item";
-    private const string CountHelp = "The most nails the layout allows; 0 for no limit.";
+    private const string CountHelp = "The most nails the layout allows, or 0 for no limit.";
+    private const string CsvShape = "CSV coordinates";
+    private const string CsvHelp = "Adds the nails of a table file as a new layout of this support.";
     private const string OffsetHelp = "The position of the layout on its support, in mm from the centre: x to the right, y downwards. " +
                                       "A position that leaves a nail outside the support is refused.";
 
@@ -52,12 +54,10 @@ public sealed partial class LayoutsPage : Page
     private string _listKey = string.Empty;
     private int _nailsGeneration; // the session's NailsGeneration when the list and the open nails were read
 
-    // The editor: an existing layout (_editing) or a new one (null while _editorOpen), its draft nails and what the
-    // table shows of them.
+    // The editor: an existing layout (_editing) or a new one (null while _editorOpen), and its draft nails.
     private bool _editorOpen;
     private LayoutInfo? _editing;
     private NailSet? _nails;
-    private BlockSource<NailEditRow>? _source;
     private Task _loading = Task.CompletedTask;
     private int _openToken;
 
@@ -77,9 +77,8 @@ public sealed partial class LayoutsPage : Page
     private const int MaxSliderNails = 100000;
 
     // A new layout starts with its nails evenly along the contour of its zone (or of its support), as many as its
-    // number of nails. They follow the support, the zone and the number until the first edit of the table (_autoNails).
+    // number of nails. They follow the support, the zone and the number.
     private const int DefaultNailCount = 200;
-    private bool _autoNails;
     private int _fillTicket;
 
     // True while the name is the description of the layout's shape (ShapeSpec.Description): it then follows the shape. It is
@@ -90,9 +89,6 @@ public sealed partial class LayoutsPage : Page
     private string _writtenName = string.Empty;
 
     private bool _busy;
-
-    // Whether the rows of the table were built as editable, that is the read-only state at that time.
-    private bool _rowsEditable;
 
     public LayoutsPage()
     {
@@ -196,20 +192,15 @@ public sealed partial class LayoutsPage : Page
 
         string? addReason = !hasProject ? NoProjectReason : reason ?? (hasFrame ? null : NoSupportReason);
         AddLayoutButton.IsEnabled = addReason == null;
-        AutomationProperties.SetHelpText(AddLayoutButton, addReason ?? "Adds a layout, or imports one from a nail table.");
-        foreach (MenuFlyoutItem item in new[] { LayoutMenuItem, ImportTableMenuItem, ImportVectorMenuItem })
-        {
-            item.IsEnabled = addReason == null;
-            AutomationProperties.SetHelpText(item, addReason ?? string.Empty);
-        }
+        AutomationProperties.SetHelpText(AddLayoutButton, addReason ?? "Adds a layout.");
 
         // The editor.
         ReadOnly.Apply(NameBox, Session);
         ReadOnly.Apply(NailDiameterBox, Session, "One diameter for all the nails of the layout. Its diameter is used by the drilling and the strings.");
         ReadOnly.Apply(MinDistanceBox, Session, "Smallest distance allowed between two nails.");
-        ReadOnly.Apply(AddNailButton, Session);
         ReadOnly.Apply(SaveButton, Session);
         ReadOnly.Apply(FrameBox, Session, "The support of a layout is chosen when it is added and does not change.", _editing == null);
+        ShowCsvRow();
 
         LayoutPreview.ReadOnly = reason != null;
 
@@ -222,19 +213,20 @@ public sealed partial class LayoutsPage : Page
         ReadOnly.Apply(NailCountSlider, Session, CountHelp);
         ReadOnly.Apply(NailCountBox, Session, CountHelp);
 
-        // The rows of the table carry the read-only state they were built with: the table is rebuilt when it changed.
-        if (_nails != null && _rowsEditable == Session.IsReadOnly)
-            RebuildTable();
-
         // The bar above the list.
         if (!hasProject)
             ShowStatus(InfoBarSeverity.Informational, NoProjectReason);
         else if (reason != null)
             ShowStatus(InfoBarSeverity.Informational, reason + " You can look at its layouts, but not change them.");
-        else if (!hasFrame)
-            ShowStatus(InfoBarSeverity.Informational, NoSupportReason);
         else if (StatusBar.Severity == InfoBarSeverity.Informational && StatusBar.Tag as string == "state")
             StatusBar.IsOpen = false;
+    }
+
+    // The table import is offered for a CSV coordinates shape only; a light project cannot run it.
+    private void ShowCsvRow()
+    {
+        CsvRow.Visibility = NailShapePanel.Shape == CsvShape ? Visibility.Visible : Visibility.Collapsed;
+        ReadOnly.Apply(ChooseCsvButton, Session, CsvHelp);
     }
 
     private void ShowStatus(InfoBarSeverity severity, string message, bool state = true)
@@ -317,9 +309,7 @@ public sealed partial class LayoutsPage : Page
         // An existing layout shows the defaults until its parameters are read (off the UI thread, see LoadAsync).
         ShowParams(new LayoutParams(LayoutStore.DefaultMinDistanceMm, LayoutStore.DefaultNailDiameterMm, false));
         SetName(layout?.Name ?? NailShapePanel.Spec.Description);
-        SaveButton.Content = layout == null ? "Add to project" : "Save";
-        NailTable.ItemsSource = null;
-        NoNailsText.Visibility = Visibility.Collapsed;
+        ShowSaveLabel(adding: layout == null);
         LayoutPreview.ResetView();
         _storedOffset = layout == null ? (0, 0) : _store.OffsetOf(layout.Id);
         ShowOffset(_storedOffset);
@@ -327,11 +317,10 @@ public sealed partial class LayoutsPage : Page
         ShowEditor();
         ApplyState();
 
-        _autoNails = layout == null;
         if (layout == null)
         {
             _nails = NailSet.Empty();
-            AttachNails(_nails);
+            RedrawPreview();
             _loading = Task.CompletedTask;
             ShowMax(DefaultNailCount);
             _ = FillAlongContourAsync();
@@ -340,6 +329,13 @@ public sealed partial class LayoutsPage : Page
         {
             _loading = LoadAsync(layout, token);
         }
+    }
+
+    // The save button of a new layout adds it: it has the name and the tooltip Add layout. An existing layout has the name Save layout.
+    private void ShowSaveLabel(bool adding)
+    {
+        AutomationProperties.SetName(SaveButton, adding ? "Add layout" : "Save layout");
+        ToolTipService.SetToolTip(SaveButton, adding ? "Add layout" : null);
     }
 
     private void ShowParams(LayoutParams shown)
@@ -379,43 +375,6 @@ public sealed partial class LayoutsPage : Page
             return;
         }
         _nails = set;
-        AttachNails(set);
-    }
-
-    private void AttachNails(NailSet set)
-    {
-        set.Edited += Nails_Edited;
-        RebuildTable();
-        RedrawPreview();
-    }
-
-    // The table follows the draft: a new source after nails were added or removed (a moved or relabelled nail is
-    // already shown by its row).
-    private void RebuildTable()
-    {
-        BlockSource<NailEditRow>? old = _source;
-        _source = null;
-        if (_nails == null)
-        {
-            NailTable.ItemsSource = null;
-            old?.Dispose();
-            return;
-        }
-        NailSet set = _nails;
-        bool editable = !Session.IsReadOnly;
-        string editHelp = ReadOnly.Reason(Session) ?? string.Empty;
-        _rowsEditable = editable;
-        _source = new BlockSource<NailEditRow>(set.Count, BlockSource<NailEditRow>.DefaultBlockSize,
-            (first, count) => set.ReadRows(first, count, editable, editHelp), NailEditRow.Placeholder);
-        NailTable.ItemsSource = _source;
-        old?.Dispose();
-        NoNailsText.Visibility = set.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    // A hand edit of the table ends the automatic nails: the draft is the person's from then on.
-    private void Nails_Edited(object? sender, EventArgs e)
-    {
-        _autoNails = false;
         RedrawPreview();
     }
 
@@ -423,11 +382,6 @@ public sealed partial class LayoutsPage : Page
     private void CloseNails()
     {
         _openToken++;
-        if (_nails != null)
-            _nails.Edited -= Nails_Edited;
-        NailTable.ItemsSource = null;
-        _source?.Dispose();
-        _source = null;
         _nails?.Dispose();
         _nails = null;
     }
@@ -522,16 +476,16 @@ public sealed partial class LayoutsPage : Page
     }
 
     // The nails of a new layout, evenly along the contour of its zone, else of its support (the outline placement of the
-    // backend, the same as Generate nails). Asked again by each change of the support, the zone or the number of nails
-    // while the table has not been edited; a short delay keeps a dragged slider from running at every step. A change the
+    // backend, the same as Generate nails). Asked again by each change of the support, the zone or the number of nails;
+    // a short delay keeps a dragged slider from running at every step. A change the
     // backend refuses (a zone out of range, a minimum distance that is not a number) leaves the nails as they are.
     private async Task FillAlongContourAsync()
     {
-        if (!_autoNails || !_editorOpen || _editing != null || !Session.HasProject || Session.IsReadOnly)
+        if (!_editorOpen || _editing != null || !Session.HasProject || Session.IsReadOnly)
             return;
         int ticket = ++_fillTicket;
         await Task.Delay(250);
-        if (ticket != _fillTicket || !_autoNails || !_editorOpen || _editing != null)
+        if (ticket != _fillTicket || !_editorOpen || _editing != null)
             return;
         FrameInfo? frame = CurrentFrame();
         int count = MaxNails();
@@ -563,16 +517,14 @@ public sealed partial class LayoutsPage : Page
         PlacementRunOutcome outcome = await Session.RunPlacementAsync(request, null, System.Threading.CancellationToken.None);
         if (!outcome.Succeeded)
             return;
-        if (ticket != _fillTicket || !_autoNails || !_editorOpen || _editing != null)
+        if (ticket != _fillTicket || !_editorOpen || _editing != null)
         {
             outcome.Nails!.Dispose();
             return;
         }
-        if (_nails != null)
-            _nails.Edited -= Nails_Edited;
         _nails?.Dispose();
         _nails = outcome.Nails;
-        AttachNails(_nails!);
+        RedrawPreview();
     }
 
     // The zone of the layout on the shape fields: the one stored with it, else the shape of its support.
@@ -730,6 +682,7 @@ public sealed partial class LayoutsPage : Page
     {
         if (_nameFollowsShape && NameBox.Text != NailShapePanel.Spec.Description)
             SetName(NailShapePanel.Spec.Description);
+        ShowCsvRow();
         RedrawPreview();
         _ = FillAlongContourAsync();
     }
@@ -753,38 +706,6 @@ public sealed partial class LayoutsPage : Page
     private string? ZoneJson() => SupportStore.ShapeJson(NailShapePanel.Spec, _zonePolyline);
 
     private FrameInfo? CurrentFrame() => FrameBox.SelectedItem as FrameInfo;
-
-    // ---- nails ----
-
-    // A new nail at the first point of the outline of the support (a boundary nail inside the support by
-    // construction), else at its centre; the position is then edited in the table.
-    private async void AddNail_Click(object sender, RoutedEventArgs e)
-    {
-        await _loading;
-        if (_nails == null || Session.IsReadOnly)
-            return;
-        // The new nail starts on the outline of the zone of the layout (its first point, the zone being what the layout
-        // saves and what the placements keep to), else of its support: a nail outside the zone is refused at the save, and
-        // a corner of the support is outside a round zone.
-        double[]? outline = SupportStore.Resolve(NailShapePanel.Spec, _zonePolyline, out _);
-        if (outline == null || outline.Length < 2)
-            outline = CurrentFrame() is { } frame && frame.Outline.Length >= 2 ? frame.Outline : null;
-        bool onOutline = outline != null;
-        double diameter = double.IsNaN(NailDiameterBox.Value) ? LayoutStore.DefaultNailDiameterMm : NailDiameterBox.Value;
-        _nails.Add(_nails.NextId(), onOutline ? outline![0] : 0, onOutline ? outline![1] : 0, diameter,
-                   onOutline ? 1u : 3u); // 1 boundary, 3 interior (loomora_nail.kind)
-        RebuildTable();
-    }
-
-    private void RemoveNail_Click(object sender, RoutedEventArgs e)
-    {
-        if (_nails == null || (sender as FrameworkElement)?.DataContext is not NailEditRow row || !row.IsEditable)
-            return;
-        if (_nails.Remove(row))
-        {
-            RebuildTable();
-        }
-    }
 
     // ---- save ----
 
@@ -845,14 +766,17 @@ public sealed partial class LayoutsPage : Page
 
     // ---- import ----
 
-    private void ImportTable_Click(object sender, RoutedEventArgs e) => _ = ImportAsync(false);
+    // The table import from the editor: the dialog starts on the support of the editor.
+    private void ChooseCsv_Click(object sender, RoutedEventArgs e)
+    {
+        if (CurrentFrame() is { } support)
+            _ = ImportAsync(support);
+    }
 
-    private void ImportVector_Click(object sender, RoutedEventArgs e) => _ = ImportAsync(true);
-
-    // Picks a nail table (CSV, TSV, JSON, SVG or DXF; a vector image is an SVG or a DXF), checks it and adds its
-    // nails as a new layout of the chosen support. The dialog stays open on an error and lists every error with its
-    // line and its reason: nothing is imported unless the whole file is valid.
-    private async Task ImportAsync(bool vector)
+    // Picks a nail table (CSV, TSV, JSON, SVG or DXF), checks it and adds its nails as a new layout of the support given,
+    // selected in the dialog. The dialog stays open on an error and lists every error with its line and its reason: nothing
+    // is imported unless the whole file is valid.
+    private async Task ImportAsync(FrameInfo support)
     {
         List<FrameInfo> supports = _frames.Where(frame => !frame.Is3D).ToList();
         if (_busy || supports.Count == 0 || Session.IsReadOnly)
@@ -860,12 +784,12 @@ public sealed partial class LayoutsPage : Page
         _busy = true;
         try
         {
-            ComboBox frameBox = new ComboBox { Header = "Support", MinWidth = 240, ItemsSource = supports, SelectedIndex = 0 };
+            ComboBox frameBox = new ComboBox { Header = "Support", MinWidth = 240, ItemsSource = supports, SelectedItem = supports.Find(frame => frame.Id == support.Id) };
             AutomationProperties.SetName(frameBox, "Support of the imported layout");
             AutomationProperties.SetAutomationId(frameBox, "layouts.import-frame-combo");
             TextBlock fileText = new TextBlock { Text = NoFile };
             AutomationProperties.SetAutomationId(fileText, "layouts.import-file-text");
-            string chooseText = vector ? "Choose vector file…" : "Choose table file…";
+            const string chooseText = "Choose table file…";
             Button choose = new Button { Content = chooseText };
             AutomationProperties.SetName(choose, chooseText);
             AutomationProperties.SetAutomationId(choose, "layouts.import-file-button");
@@ -879,7 +803,7 @@ public sealed partial class LayoutsPage : Page
             choose.Click += async (s, a) =>
             {
                 nint handle = ShellWindow.Current is ShellWindow shell ? WinRT.Interop.WindowNative.GetWindowHandle(shell) : 0;
-                string[] types = vector ? new[] { ".svg", ".dxf" } : new[] { ".csv", ".tsv", ".json", ".svg", ".dxf" };
+                string[] types = { ".csv", ".tsv", ".json", ".svg", ".dxf" };
                 string? picked = await Pickers.PickOpenFileAsync(handle, types);
                 if (picked == null)
                     return;
@@ -892,9 +816,7 @@ public sealed partial class LayoutsPage : Page
             StackPanel content = new StackPanel { Spacing = 16 };
             content.Children.Add(new TextBlock
             {
-                Text = vector
-                    ? "Each circle of an SVG file or point of a DXF file becomes a nail. Units are millimetres."
-                    : "A CSV or TSV table needs a header with x and y (id, label, diameter and kind are optional). JSON, SVG and DXF files are read too. Units are millimetres.",
+                Text = "A CSV or TSV table needs a header with x and y (id, label, diameter and kind are optional). JSON, SVG and DXF files are read too. Units are millimetres.",
                 TextWrapping = TextWrapping.Wrap,
                 Opacity = 0.7,
             });
@@ -909,7 +831,7 @@ public sealed partial class LayoutsPage : Page
             ContentDialog dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = vector ? "Import vector image" : "Import table",
+                Title = "Import table",
                 Content = content,
                 PrimaryButtonText = "Import",
                 CloseButtonText = "Cancel",
@@ -1005,6 +927,7 @@ public sealed partial class LayoutsPage : Page
                 " into the new layout \"" + name + "\"" +
                 (warnings == 0 ? "." : " with " + warnings + (warnings == 1 ? " warning: " : " warnings: ") +
                  string.Join(" ", imported.Issues.Where(issue => !issue.IsError).Take(3).Select(issue => issue.Message)));
+            ShowList();
             Reload();
             ShowStatus(InfoBarSeverity.Success, message, false);
             ShellWindow.Current?.Notify(message);
@@ -1059,7 +982,7 @@ public sealed partial class LayoutsPage : Page
         PreviewHint.Text = frame == null
             ? "Choose a support to see its outline."
             : count == 0
-                ? "No nails yet. Add nails in the table, or import them."
+                ? "No nails yet."
                 : count + " nails in the " + frame.WidthMm.ToString("0.##", CultureInfo.InvariantCulture) + " × " +
                   frame.HeightMm.ToString("0.##", CultureInfo.InvariantCulture) + " mm support.";
     }

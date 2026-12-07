@@ -1,12 +1,13 @@
 {
   "name": "fallbacks",
+  "double_env": {"LOOMORA_TEST_NO_WEBP": "1", "LOOMORA_TEST_NO_PDF_HANDLER": "1"},
   "description": "The two run-time fallbacks of research D16, run on the test-double build (T101) with LOOMORA_TEST_NO_WEBP=1 and LOOMORA_TEST_NO_PDF_HANDLER=1 set: a WebP picture is refused with its reason (the WebP choice of the import picker is not offered, webp-import), and the Print command (the Local printer output of the nail template) is disabled with its reason (print-direct). Export PDF and the Import image button stay enabled: each fallback disables only its own control.",
   "assumptions": [
-    "the environment variables are set by the run of the test-double build, not by this file: the scenario asserts the disabled state, so it fails on the default build (where WebP and a PDF handler exist) and must run only on the test-double build with both variables set",
+    "the double_env key lists the environment variables of the run: tools/run_ui_tests.py runs the scenario on the test-double build with them set (a SKIP without that build), because the scenario asserts the disabled state, so it fails on the default build, where WebP and a PDF handler exist",
     "the reason texts are the person-facing texts of ui/modern/windows-winui3/Services/Pictures.cs (WebpReason, shown when a WebP picture is refused) and Services/Printing.cs (NoHandlerReason, the help text of the Local printer output and the notice of the Nail template); the reason fields of docs/implementation/validation/fallbacks.json (webp-import, print-direct) are rationales for the validation record, not texts shown to the person, so they are not used here",
     "the WebP choice of the import picker is a filter of the system file dialog (Services/Pickers.cs), which the runner cannot read: the scenario observes it through the import itself: pick answers the file dialog with a WebP picture, the decoder refuses it with the reason (Pictures.DecodeAsync), and the refusal is shown in shell.notice-bar (Notice.Error); the picker filter itself is not checked",
     "the Import image button images.import-image-button stays enabled: the invoke passes only when it is enabled (invoke fails when disabled); its help text carries the WebP reason too (ImagesPage.xaml.cs, ImportHelp), which no step reads",
-    "MISSING FIXTURE pictures/webp-1x1.webp (a 1x1 lossless WebP, the bytes WEBP_1X1 of tools/gen_field_matrix.py): tools/gen_ui_scenarios.py --fixtures does not write it yet (its PICTURE_FIXTURES list has only pictures/exif-orientation-6.jpg); it must be written by the generator before the scenario runs, as the workshop-progress scenario expects its own fixture",
+    "the fixture pictures/webp-1x1.webp (a 1x1 lossless WebP, the bytes WEBP_1X1 of tools/gen_field_matrix.py) is written by tools/gen_ui_scenarios.py --fixtures",
     "the Print command has no automation id of its own: in the current code it is the Local printer output (positioning.local-printer-radio, disabled with the reason as help text while no PDF handler exists, PositioningPage.xaml.cs ApplyState); the output choice is what leads to the Print action (the template button then reads Print instead of Export PDF); the scenario checks that radio",
     "Export PDF stays enabled: positioning.template-export-button is invoked with pick answering its save picker with template.pdf; the invoke fails if the button is disabled, so the step is the enabled check (there is no expect_enabled step in the contract)",
     "the notice of the Nail template (positioning.nail-template-button, OpenTemplate_Click) shows the Print reason when no PDF handler is installed; ShellWindow.Notify writes shell.notice-bar",
@@ -17,7 +18,6 @@
     "pictures/webp-1x1.webp"
   ],
   "steps": [
-    {"go": "shell.nav-project"},
     {"pick": "refgen/basic.loomora"},
     {"invoke": "project.open-project-button", "timeout_ms": 10000},
     {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
