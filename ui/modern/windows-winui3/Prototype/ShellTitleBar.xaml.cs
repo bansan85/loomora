@@ -72,7 +72,15 @@ public sealed partial class ShellTitleBar : UserControl
     {
         if (_window == null || XamlRoot == null)
             return;
-        InsetColumn.Width = new GridLength(_window.TitleBar.RightInset / XamlRoot.RasterizationScale);
+        InsetColumn.Width = new GridLength(InsetWidth(_window.TitleBar.RightInset, XamlRoot.RasterizationScale));
+    }
+
+    // The width of the column that keeps the bar clear of the caption buttons, in DIPs. A minimized window reports a
+    // negative inset: GridLength refuses it, and the exception ends the application inside the Changed event.
+    internal static double InsetWidth(double rightInsetPx, double scale)
+    {
+        double width = rightInsetPx / scale;
+        return double.IsFinite(width) && width > 0 ? width : 0;
     }
 
     private void State_Changed(object? sender, EventArgs e) => Refresh();
