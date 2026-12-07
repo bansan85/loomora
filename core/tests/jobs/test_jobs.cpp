@@ -1882,20 +1882,27 @@ TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
     Doc d;
     // The picture of the request is a solid-shape picture: its type is set in compute.json (images, adjustments).
     const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
-    REQUIRE(set_compute(d.e, solid.c_str()) == 0);
     // A layout made with a hatching motif of 45 degrees and 5 mm (contracts/motif-layout.md, section 1).
     const std::string motif =
         "{\"name\":\"Hatched\",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}}";
     const std::vector<loomora_nail> nails = multi_project::ring_2d(24, 200.0);
     std::uint32_t layout = 0;
     REQUIRE(loomora_editor_add_layout(d.e, d.ids.frame_a, motif.c_str(), &nails[0], nails.size(), &layout) == 0);
+    // compute.json holds the parameters of the layouts (the minimum distance and the nail diameter): the new layout has its own.
+    const std::string with_layout =
+        replaced(solid, "\"layouts\":{\"" + d.layout() + "\":{",
+                 "\"layouts\":{\"" + std::to_string(layout) + "\":{\"min_distance_mm\":5,\"nail_diameter_mm\":2},\"" +
+                     d.layout() + "\":{");
+    REQUIRE(set_compute(d.e, with_layout.c_str()) == 0);
     const Opened saved(save_memory(d.e));
     char msg[256];
     // The motif reaches the request: a request of its own pattern and parameters is accepted.
     const std::string hatching =
         vector_request(d.ids, layout, "hatching", "\"hatching\":{\"angle_deg\":45,\"step_mm\":5}");
     msg[0] = '\0';
-    CHECK(loomora_path_validate(saved.p, hatching.c_str(), kVectorAvailableBytes, msg, sizeof msg) == 0);
+    const int32_t accepted = loomora_path_validate(saved.p, hatching.c_str(), kVectorAvailableBytes, msg, sizeof msg);
+    INFO("loomora_path_validate: " << msg);
+    CHECK(accepted == 0);
     // Another pattern is refused, and the reason names the pattern of the motif (V5b, FR-019 a).
     const std::string triangulation =
         vector_request(d.ids, layout, "triangulation", "\"triangulation\":{\"spacing_mm\":10}");

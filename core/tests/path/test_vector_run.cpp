@@ -45,7 +45,9 @@
 #include "../../include/loomora_placement.h"
 #include "../format/fs_test_util.hpp"
 #include "fixtures/reference_project.hpp"
+#include "c_api_project_reader_handle.hpp"
 #include "format/json/json_in.hpp"
+#include "path/job.hpp"
 
 #ifndef VECTORS_010_JSON
 #define VECTORS_010_JSON "core/tests/vectors-010.json"
@@ -456,9 +458,9 @@ struct Request {
     std::string extra;      // more members, each one followed by a comma, or empty
     std::uint32_t line_count;
     double max_length_m;
-    std::string start_nail; // JSON text: a nail index or null
+    std::string start_nail; // JSON text: a nail id or null (the first nail of the layout). The ids of a motif layout start at 1.
     Request()
-        : engine("cpu"), fill("hatching"), line_count(kGenerousLines), max_length_m(kGenerousLengthM), start_nail("0") {}
+        : engine("cpu"), fill("hatching"), line_count(kGenerousLines), max_length_m(kGenerousLengthM), start_nail("null") {}
 };
 
 Request hatching_request(double angle_deg, double step_mm) {
@@ -692,6 +694,11 @@ loomora_path_progress progress_of(const loomora_path_job *job) {
 
 std::unique_ptr<Run> create_run(const Project &project, const std::string &request) {
     std::unique_ptr<Run> run(new Run());
+    // The job has no message buffer: the refusal text is the one loomora_path_validate gives, kept in the report.
+    char refusal[2048];
+    refusal[0] = ' ';
+    loomora_path_validate(project.handle, request.c_str(), kAvailableBytes, refusal, sizeof refusal);
+    INFO("loomora_path_validate: " << refusal);
     REQUIRE(loomora_path_job_create(project.handle, request.c_str(), &project.target[0], kSidePx, kSidePx,
                                     kAvailableBytes, &run->job) == 0);
     REQUIRE(run->job != nullptr);
@@ -711,7 +718,10 @@ void drive_to_end(loomora_path_job *job) {
 
 // The result object of the job, as the C API writes it.
 std::string result_text(const loomora_path_job *job) {
-    const int64_t size = loomora_path_job_result_json(job, kRunName, fx::kCreatedAt, nullptr, 0, nullptr, 0);
+    char why[512];
+    why[0] = ' ';
+    const int64_t size = loomora_path_job_result_json(job, kRunName, fx::kCreatedAt, nullptr, 0, why, sizeof why);
+    INFO("loomora_path_job_result_json: " << why);
     REQUIRE(size > 0);
     std::vector<char> buf(static_cast<std::size_t>(size) + 1u);
     REQUIRE(loomora_path_job_result_json(job, kRunName, fx::kCreatedAt, &buf[0], buf.size(), nullptr, 0) == size);
@@ -762,6 +772,9 @@ void read_run(Run *run, const std::vector<loomora_nail> &layout) {
 std::unique_ptr<Run> run_to_end(const Project &project, const std::string &request) {
     std::unique_ptr<Run> run = create_run(project, request);
     drive_to_end(run->job);
+    const loomora_path_progress end = progress_of(run->job);
+    INFO("the run ended with the phase " << end.phase << ", the stop reason " << end.stop_reason << " and " << end.lines
+                                         << " lines");
     read_run(run.get(), project.nails);
     return run;
 }
@@ -808,6 +821,28 @@ std::vector<Pair> pattern_pairs(const Outcome &o) {
     return pairs;
 }
 
+// A nail by its position in whole micrometres, and a string by the positions of its two ends (the smaller first).
+typedef std::pair<std::int64_t, std::int64_t> Position;
+typedef std::pair<Position, Position> Segment;
+
+Position position_of(loomora_point p) { return Position(um_of(p.x), um_of(p.y)); }
+
+// The strings of `pairs` (indices into `nails`) as segments between positions, sorted. The reference vectors number the
+// nails by (x_um, y_um), while the placement numbers the nails of a hatching part as a pair (motif.hpp): the strings of
+// both are compared by where their ends are, not by the number of the nail.
+std::vector<Segment> segments_of(const std::vector<Pair> &pairs, const std::vector<loomora_point> &nails) {
+    std::vector<Segment> out;
+    for (std::size_t i = 0; i < pairs.size(); ++i) {
+        REQUIRE(pairs[i].first < nails.size());
+        REQUIRE(pairs[i].second < nails.size());
+        const Position a = position_of(nails[static_cast<std::size_t>(pairs[i].first)]);
+        const Position b = position_of(nails[static_cast<std::size_t>(pairs[i].second)]);
+        out.push_back(a < b ? Segment(a, b) : Segment(b, a));
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 // ---- refusals ----
 
 struct Refusal {
@@ -817,13 +852,26 @@ struct Refusal {
     Refusal() : rc(0) {}
 };
 
-// The refusal of a request: loomora_path_validate must refuse it, and msg holds its code and reason.
+// The refusal of a request: loomora_path_job_create must refuse it, and the text of the refusal gives its code and reason.
+// The C API gives the return code only, and loomora_path_validate has not the pixels of the target, so it cannot refuse
+// what the shapes of the picture decide (no_solid_shape, no_nail_in_shape, no_string_fits, the nails a run adds). The
+// text comes from loomora_path_validate when it refuses, and else from the module function that loomora_path_job_create
+// calls last, loomora::path::Job::create, which has the message buffer (the same request, the same target).
 Refusal refusal_of(const Project &project, const std::string &request) {
     char msg[2048];
     std::memset(msg, 0, sizeof msg);
     Refusal refused;
-    refused.rc = loomora_path_validate(project.handle, request.c_str(), kAvailableBytes, msg, sizeof msg);
+    loomora_path_job *job = nullptr;
+    refused.rc = loomora_path_job_create(project.handle, request.c_str(), &project.target[0], kSidePx, kSidePx,
+                                         kAvailableBytes, &job);
     REQUIRE(refused.rc != 0);
+    REQUIRE(job == nullptr);
+    if (loomora_path_validate(project.handle, request.c_str(), kAvailableBytes, msg, sizeof msg) == 0) {
+        std::unique_ptr<loomora::path::Job> created;
+        REQUIRE(loomora::path::Job::create(*project.handle->reader, request.c_str(), request.size(), &project.target[0],
+                                           kSidePx, kSidePx, kAvailableBytes, &created, msg, sizeof msg,
+                                           nullptr) == refused.rc);
+    }
     Document doc;
     json::parse_document(msg, std::strlen(msg), doc, kEntry);
     const Fields root(doc, kEntry, "");
@@ -928,11 +976,21 @@ TEST_CASE("test_vector_matches_reference_vectors", "[path]") {
         }
         std::unique_ptr<Project> project = make_project(setup, dir.file(id + ".loomora"));
 
-        // The layout nails are the nails of the vectors, index by index (T044).
+        // The layout nails are the nails of the vectors, at the same positions (T044). The number of a nail is not
+        // compared: the vectors number the nails by (x_um, y_um), the placement keeps the two ends of a part together.
         REQUIRE(project->nails.size() == expected_nails.size());
-        for (std::size_t i = 0; i < project->nails.size(); ++i) {
-            CHECK(um_of(project->nails[i].x) == um_of(expected_nails[i].x));
-            CHECK(um_of(project->nails[i].y) == um_of(expected_nails[i].y));
+        {
+            std::vector<Position> got_positions, want_positions;
+            for (std::size_t i = 0; i < project->nails.size(); ++i) {
+                got_positions.push_back(Position(um_of(project->nails[i].x), um_of(project->nails[i].y)));
+                want_positions.push_back(position_of(expected_nails[i]));
+            }
+            std::sort(got_positions.begin(), got_positions.end());
+            std::sort(want_positions.begin(), want_positions.end());
+            for (std::size_t i = 0; i < got_positions.size(); ++i) {
+                CHECK(got_positions[i].first == want_positions[i].first);
+                CHECK(got_positions[i].second == want_positions[i].second);
+            }
         }
 
         std::vector<Pair> expected;
@@ -942,7 +1000,7 @@ TEST_CASE("test_vector_matches_reference_vectors", "[path]") {
             expected.push_back(pair_of(static_cast<std::uint64_t>(whole_at(pair, 0)),
                                        static_cast<std::uint64_t>(whole_at(pair, 1))));
         }
-        std::sort(expected.begin(), expected.end());
+        const std::vector<Segment> expected_segments = segments_of(expected, expected_nails);
 
         Request request;
         request.fill = pattern;
@@ -951,7 +1009,7 @@ TEST_CASE("test_vector_matches_reference_vectors", "[path]") {
         std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, request));
         CHECK(run->outcome.stop_reason == 6);
         CHECK(run->outcome.added.empty());
-        CHECK(pattern_pairs(run->outcome) == expected);
+        CHECK(segments_of(pattern_pairs(run->outcome), run->outcome.nails) == expected_segments);
         check_outcome(run->outcome, scene.rings);
     }
 }
@@ -1045,6 +1103,7 @@ TEST_CASE("test_step_records_winding_and_spool", "[path]") {
     EditorPtr editor(raw, loomora_editor_close);
     const Bytes thumb = fx::make_gradient_png(64, 64);
     uint32_t result_id = 0;
+    INFO("the result object of the job: " << run->text);
     REQUIRE(loomora_editor_add_result(editor.get(), run->text.c_str(), &job_steps[0], count, &thumb[0], thumb.size(),
                                       nullptr, &result_id) == 0);
     const std::string stored = dir.file("winding-stored.loomora");
@@ -1094,15 +1153,19 @@ TEST_CASE("test_progress_carries_result_counts", "[path]") {
 // left out (FR-019 b, FR-008). The layout is shifted so that one of its nails lies 1 mm from an end of a hatching line.
 TEST_CASE("test_close_generated_nail_string_left_out", "[path]") {
     fstest::ScratchDir dir("vector-run-left-out");
+    // 20 nails on the outline, 10 mm apart: a generated nail may lie 2 mm or more from a layout nail on 60 percent of the
+    // outline, so that lines are drawn besides the one that is left out. At 5 mm apart no generated nail has room.
+    const std::uint32_t layout_nails = 20;
+    const double spacing_mm = 200.0 / layout_nails;
     const Ring ring = square_ring(kSquareHalfMm);
     const loomora_point end = hatching_line_end(kSquareHalfMm, 2.5, 45.0);
-    const double offset = std::fmod(arc_position(ring, end) + 1.0, 5.0);
-    std::unique_ptr<Project> project = contour_project(dir.file("left-out.loomora"), kContourNails, offset);
+    const double offset = std::fmod(arc_position(ring, end) + 1.0, spacing_mm);
+    std::unique_ptr<Project> project = contour_project(dir.file("left-out.loomora"), layout_nails, offset);
     std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
     const Outcome &o = run->outcome;
     CHECK(o.left_out >= 1);
     for (std::size_t k = 0; k < o.added.size(); ++k) {
-        for (std::size_t i = 0; i < kContourNails; ++i)
+        for (std::size_t i = 0; i < layout_nails; ++i)
             CHECK(distance_mm(o.nails[o.added[k]], o.nails[i]) >= kMinDistanceMm - kToleranceMm);
     }
     check_outcome(o, square_scene(kSquareHalfMm).rings);
