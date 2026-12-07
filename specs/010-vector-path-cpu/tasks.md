@@ -31,8 +31,9 @@ Run of the `speckit-implement` command with sub-agents. Decisions and open quest
 | T093 | feat/vp-requirements | 6990779 | C:/r/loomora-vp-requirements |
 | T003, T062, T063, T064, T065 | docs repo, branch feat/vector-path-cpu | 0a70dbe, d3d7f01 | C:/r/loomora-docs-vp |
 
+Done: the 11 sub-agent branches are merged into `feat/vector-path-cpu` (`--no-ff`). The feature branch is then rebased onto `master` c0bb1db, which gained the spec 009 GPU work since the branch was cut (`--rebase-merges`). The commits of the feature branch have new SHAs; the table keeps the SHAs of the sub-agent branches.
+
 Remaining steps of iteration 1, in order:
-1. Merge the 11 sub-agent branches into `feat/vector-path-cpu` (`--no-ff`), in C:/r/loomora-vector-path-cpu.
 2. Test-only fix in `core/tests/path/test_vector_run.cpp`: the reader follows the actual schema of `core/tests/vectors-010.json` (question.md Q23).
 3. Tick the iteration 1 tasks: T001, T005, T008, T009, T010, T022, T023, T024, T025, T026, T027, T044, T049, T062, T063, T064, T065, T093 (T002 already ticked).
 4. Docs repo: merge branch `feat/vector-path-cpu` into its `master` (in C:/r/loomora/docs/implementation), then move the submodule pointer in the feature branch.
