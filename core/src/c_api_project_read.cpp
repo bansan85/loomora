@@ -330,6 +330,7 @@ int64_t loomora_result_read_steps(const loomora_project *p, uint32_t result, uin
             s.rotation = steps[i].ccw ? 1 : 0;
             s.type = static_cast<uint8_t>(steps[i].type);
             s.level = steps[i].level;
+            s.reserved = steps[i].kind; // 0 pattern, 1 duplicated, 2 joining; 0 when the sequence has no kinds
             out[i] = s;
         }
         return static_cast<int64_t>(steps.size());
