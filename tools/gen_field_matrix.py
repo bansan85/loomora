@@ -164,7 +164,11 @@ NEVER_SET = {"result.settings.format": "settings.json is a JSON entry, not an im
 # Optional fields that the writer always writes: a file never leaves them out, so the matrix holds their values and
 # no absent case (spec 002 project-format.md: always written, read as 0 when absent).
 ALWAYS_WRITTEN = {"layout.x_mm": "always written, read as 0 when absent",
-                  "layout.y_mm": "always written, read as 0 when absent"}
+                  "layout.y_mm": "always written, read as 0 when absent",
+                  "result.added_nails": "always written (spec 010), an empty list when the run added none",
+                  "result.added_strings": "always written (spec 010), 0 when none",
+                  "result.duplicated_strings": "always written (spec 010), 0 when none",
+                  "result.left_out_strings": "always written (spec 010), 0 when none"}
 # Offset of the layout on its support (x_mm, y_mm): the typical, smallest and largest values; every other layout
 # keeps 0 (the value an absent member is read as). The offset is finite and unbounded in the schema.
 LAYOUT_OFFSETS = {"typical": (12.5, -7.25), "min": (-BIG_MM, -BIG_MM), "max": (BIG_MM, BIG_MM)}
@@ -686,14 +690,17 @@ def varint(v):
             return bytes(out)
 
 
-def sequence_bin(records, levels):
-    """records: (nail_id, rotation, type, spool_index, level); type 0 segment, 1 start, 2 end."""
-    body = bytearray(b"LMSQ" + struct.pack("<BB", 1, 1 if levels else 0) + varint(len(records)))
-    for nail, rot, typ, spool, level in records:
+def sequence_bin(records, levels, kinds=False):
+    """records: (nail_id, rotation, type, spool_index, level); type 0 segment, 1 start, 2 end. kinds: header bit 2
+    and a kind byte after each record (spec 010: 0 pattern, 1 duplicated, 2 joining), cycling through the three."""
+    body = bytearray(b"LMSQ" + struct.pack("<BB", 1, (1 if levels else 0) | (4 if kinds else 0)) + varint(len(records)))
+    for k, (nail, rot, typ, spool, level) in enumerate(records):
         body += varint(nail)
         body.append(rot | (typ << 1) | (spool << 3))
         if levels:
             body.append(level)
+        if kinds:
+            body.append(k % 3)
     body += struct.pack("<I", zlib.crc32(bytes(body)) & 0xFFFFFFFF)
     return bytes(body)
 
@@ -1194,6 +1201,11 @@ def build_model():
         doc["thumbnail"] = thumb
         # The members of a vector run (spec 010, data-model E-10): the stop reason, the strings and the nails it added.
         # The stop reasons 2, 3 and 4 are set by the cases that no other member of a vector run needs.
+        # The editor writes the four counts for every result: an empty list and 0 when the run added or left out nothing.
+        doc["added_nails"] = []
+        doc["added_strings"] = 0
+        doc["duplicated_strings"] = 0
+        doc["left_out_strings"] = 0
         if case == "typical":
             doc["stop_reason"] = 6
             doc["added_nails"] = [OrderedDict([("index", 9), ("x_um", 1500), ("y_um", -2500)])]
@@ -1203,9 +1215,6 @@ def build_model():
         elif case == "min":
             doc["stop_reason"] = 1
             doc["added_nails"] = [OrderedDict([("index", 0), ("x_um", -2147483648), ("y_um", -2147483648)])]
-            doc["added_strings"] = 0
-            doc["duplicated_strings"] = 0
-            doc["left_out_strings"] = 0
         elif case == "max":
             doc["stop_reason"] = 5
             doc["added_nails"] = [OrderedDict([("index", U32), ("x_um", 2147483647), ("y_um", 2147483647)])]
@@ -1214,7 +1223,6 @@ def build_model():
             doc["left_out_strings"] = 100000
         elif case == "levels":
             doc["stop_reason"] = 2
-            doc["added_nails"] = []
         elif case == "view-typical":
             doc["stop_reason"] = 3
         elif case == "view-min":
@@ -1228,7 +1236,7 @@ def build_model():
             if case in ("typical", "max"):
                 st["size"] = len(canon(settings))
             doc["settings"] = st
-        m.results.append(dict(case=case, id=rid[case], doc=doc, seq=sequence_bin(seq, levels),
+        m.results.append(dict(case=case, id=rid[case], doc=doc, seq=sequence_bin(seq, levels, case in ("typical", "min", "max")),
                               thumb=(tdata, {"format": "png", "width": 32, "height": 32, "channels": 1}),
                               settings=settings))
     m.unknown["x-acme/notes.txt"] = b"Unknown entry, kept as it is.\n"

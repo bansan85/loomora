@@ -43,7 +43,8 @@ void parse_result(const json::Value &root, Result &out, const std::string &entry
 void read_layout_motif(const json::Fields &layout, Layout &out);
 
 // Reads the vector run members of the result object `result` (spec 010, contracts/vector-run.md
-// section 3): `added_nails`, `added_strings`, `duplicated_strings` and `left_out_strings`. A member
+// section 3): `added_nails`, `added_strings`, `duplicated_strings`, `left_out_strings` and the optional
+// `stop_reason` (an integer, checked from 1 to 6 by check_result). A member
 // that is absent leaves its empty list or its 0, so a file written before the vector mode reads
 // back unchanged. A value of the wrong type, a count that is not an integer from 0 to 2^53, or a
 // nail coordinate that is not an integer from -2^53 to 2^53 throws FormatError(LOOMORA_ERR_CORRUPT)
