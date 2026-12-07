@@ -7,7 +7,8 @@
 // ADR 0028 (targets and computed_name, the pattern and algorithm objects, seed, compare_strategies, the item ids,
 // spools and result_name of compute_path, and the defaults an old file is read with), then the cases of ADR 0033
 // (count and seed of compute_nails, image by placement, the threshold rule for both detectors, the minimum distance).
-// Then the cases of spec 007 (compositions in compute.json, T006 and T035), at the end of the file.
+// Then the cases of spec 007 (compositions in compute.json, T006 and T035), then the cases of spec 010 (the pairing
+// member of compute_path, and a layout motif seen by a vector request, T009), at the end of the file.
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -1797,4 +1798,114 @@ TEST_CASE("jobs_validate: mesh.contours is an optional boolean of the mesh objec
     d.refuse(d.placed("mesh", replaced(mesh, "}", ",\"contours\":null}")), "compute_nails.mesh.contours");
     // The member belongs to the mesh object only: a density object with it is an unknown member (ADR 0025).
     d.refuse(d.placed("density", replaced(kDensity, "}", ",\"contours\":true}")), "compute_nails.density.contours");
+}
+
+// ---- spec 010, vector path mode (T009, data-model.md sections 2 and 3, contracts/vector-run.md, motif-layout.md) ----
+
+namespace {
+
+// The valid document with its fill_pattern set to `fill`. The object of the pattern is added by the caller.
+std::string with_fill(const Doc &d, const char *fill) {
+    return replaced(d.valid(), "\"fill_pattern\":\"none\"", std::string("\"fill_pattern\":\"") + fill + "\"");
+}
+
+// A vector request on `layout`, with the frame and the picture of `ids`. `fill` is the pattern token and `object`
+// the object of that pattern. The page values are those of contracts/vector-run.md, section 1.
+std::string vector_request(const multi_project::Ids &ids, std::uint32_t layout, const std::string &fill,
+                           const std::string &object) {
+    return "{\"mode\":\"vector\",\"engine\":\"cpu\",\"fill_pattern\":\"" + fill + "\"," + object +
+           ",\"frame\":" + std::to_string(ids.frame_a) + ",\"layout\":" + std::to_string(layout) +
+           ",\"image\":" + std::to_string(ids.image[0]) + ",\"spools\":[" + std::to_string(ids.spool[0]) +
+           "],\"line_count\":100,\"max_length_m\":300,\"error_threshold_pct\":1,\"resolution\":\"standard\","
+           "\"start_nail\":null}";
+}
+
+// The available memory of the vector checks: the standard level fits.
+const std::uint64_t kVectorAvailableBytes = 1024ull * 1024ull * 1024ull;
+
+} // namespace
+
+TEST_CASE("test_pairing_defaults_to_greedy_local", "[jobs][vector]") {
+    Doc d;
+    // An absent pairing is written back as greedy_local for triangulation and for polygonal_patterns (research R-09).
+    const Validated tri = validate(d.e, with_fill(d, "triangulation"));
+    REQUIRE(tri.status >= 0);
+    CHECK(tri.errors == 0);
+    CHECK(tri.json.find("\"pairing\":\"greedy_local\"") != std::string::npos);
+    CHECK(validate(d.e, tri.json).json == tri.json);
+    const Validated poly = validate(d.e, add_to_path(with_fill(d, "polygonal_patterns"), kPolygonal));
+    REQUIRE(poly.status >= 0);
+    CHECK(poly.errors == 0);
+    CHECK(poly.json.find("\"pairing\":\"greedy_local\"") != std::string::npos);
+    // A pairing that is given is kept.
+    const Validated exact = validate(d.e, add_to_path(with_fill(d, "triangulation"), "\"pairing\":\"exact\""));
+    REQUIRE(exact.status >= 0);
+    CHECK(exact.errors == 0);
+    CHECK(exact.json.find("\"pairing\":\"exact\"") != std::string::npos);
+    CHECK(exact.json.find("\"pairing\":\"greedy_local\"") == std::string::npos);
+}
+
+TEST_CASE("test_pairing_rejects_unknown_token", "[jobs][vector]") {
+    Doc d;
+    // The closed list is greedy_local and exact: any other value, and null, is refused with its path.
+    const std::string tri = add_to_path(with_fill(d, "triangulation"), "\"pairing\":\"greedy_local\"");
+    d.accept(tri);
+    const char *const bad[] = {"\"Exact\"", "\"greedy\"", "\"two_opt\"", "\"\"", "1", "null"};
+    for (std::size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)
+        d.refuse(replaced(tri, "\"pairing\":\"greedy_local\"", std::string("\"pairing\":") + bad[i]),
+                 "compute_path.pairing");
+    const std::string poly = add_to_path(add_to_path(with_fill(d, "polygonal_patterns"), kPolygonal),
+                                         "\"pairing\":\"exact_pairing\"");
+    d.refuse(poly, "compute_path.pairing");
+}
+
+TEST_CASE("test_pairing_on_hatching_refused_foreign_member", "[jobs][vector]") {
+    Doc d;
+    // Hatching reads no pairing: a pairing in its request is a member of another pattern (D3, ADR 0028).
+    const std::string hatch = add_to_path(with_fill(d, "hatching"), kHatching);
+    d.accept(hatch);
+    d.refuse(add_to_path(hatch, "\"pairing\":\"greedy_local\""), "compute_path.pairing");
+    d.refuse(add_to_path(hatch, "\"pairing\":\"exact\""), "compute_path.pairing");
+}
+
+TEST_CASE("test_pairing_on_eulerian_path_refused_foreign_member", "[jobs][vector]") {
+    Doc d;
+    // The Eulerian path and the absence of a pattern read no pairing either (D3).
+    const std::string euler = with_fill(d, "eulerian_path");
+    d.accept(euler);
+    d.refuse(add_to_path(euler, "\"pairing\":\"greedy_local\""), "compute_path.pairing");
+    d.refuse(add_to_path(euler, "\"pairing\":\"exact\""), "compute_path.pairing");
+    d.refuse(add_to_path(d.valid(), "\"pairing\":\"exact\""), "compute_path.pairing");
+}
+
+TEST_CASE("test_job_carries_motif_member", "[jobs][vector]") {
+    Doc d;
+    // The picture of the request is a solid-shape picture: its type is set in compute.json (images, adjustments).
+    const std::string solid = replaced(d.valid(), "\"type\":\"photograph\"", "\"type\":\"solid_shapes\"");
+    REQUIRE(set_compute(d.e, solid.c_str()) == 0);
+    // A layout made with a hatching motif of 45 degrees and 5 mm (contracts/motif-layout.md, section 1).
+    const std::string motif =
+        "{\"name\":\"Hatched\",\"motif\":{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}}";
+    const std::vector<loomora_nail> nails = multi_project::ring_2d(24, 200.0);
+    std::uint32_t layout = 0;
+    REQUIRE(loomora_editor_add_layout(d.e, d.ids.frame_a, motif.c_str(), &nails[0], nails.size(), &layout) == 0);
+    const Opened saved(save_memory(d.e));
+    char msg[256];
+    // The motif reaches the request: a request of its own pattern and parameters is accepted.
+    const std::string hatching =
+        vector_request(d.ids, layout, "hatching", "\"hatching\":{\"angle_deg\":45,\"step_mm\":5}");
+    msg[0] = '\0';
+    CHECK(loomora_path_validate(saved.p, hatching.c_str(), kVectorAvailableBytes, msg, sizeof msg) == 0);
+    // Another pattern is refused, and the reason names the pattern of the motif (V5b, FR-019 a).
+    const std::string triangulation =
+        vector_request(d.ids, layout, "triangulation", "\"triangulation\":{\"spacing_mm\":10}");
+    msg[0] = '\0';
+    CHECK(loomora_path_validate(saved.p, triangulation.c_str(), kVectorAvailableBytes, msg, sizeof msg) != 0);
+    CHECK(std::strstr(msg, "the layout is the motif of hatching, not of triangulation") != nullptr);
+    // Another parameter is refused, and the reason names it (V5).
+    const std::string angle =
+        vector_request(d.ids, layout, "hatching", "\"hatching\":{\"angle_deg\":30,\"step_mm\":5}");
+    msg[0] = '\0';
+    CHECK(loomora_path_validate(saved.p, angle.c_str(), kVectorAvailableBytes, msg, sizeof msg) != 0);
+    CHECK(std::strstr(msg, "angle_deg") != nullptr);
 }

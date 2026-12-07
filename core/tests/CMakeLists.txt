@@ -163,7 +163,10 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
     path/test_c_api_path.cpp
     path/test_result_round_trip.cpp
     path/test_result_workshop_export.cpp
-    path/test_validate.cpp)
+    path/test_validate.cpp
+    path/test_vector_pattern.cpp
+    path/test_vector_route.cpp
+    path/test_vector_run.cpp)
   # The GPU engine tests (spec 009, T001): path/gpu/test_gpu_*.cpp need Direct3D and are built only with
   # LOOMORA_GPU_ENGINE. path/gpu_pure/test_*.cpp are built on every target. path/gpu_off/test_*.cpp check
   # the build without the engine and are built only without it. spike_*.cpp files are not tests and are
@@ -217,6 +220,10 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   # The reference values of the placement PRNG (spec 005, T011), read by placement/test_prng.cpp.
   target_compile_definitions(loomora_tests PRIVATE
     VECTORS_005_JSON="${CMAKE_CURRENT_SOURCE_DIR}/vectors-005.json")
+  # The reference vectors of the vector path mode (spec 010, T044), read by path/test_vector_run.cpp and
+  # written by tools/gen_vector_vectors.py.
+  target_compile_definitions(loomora_tests PRIVATE
+    VECTORS_010_JSON="${CMAKE_CURRENT_SOURCE_DIR}/vectors-010.json")
   # The PDF checker run by exports/test_exports.cpp (spec 004, T069): the Python of the build and the
   # standard-library tool tools/pdf_check.py.
   target_compile_definitions(loomora_tests PRIVATE
