@@ -18,10 +18,12 @@
 //   "max_nails" (the cap of V3).
 // - Picture: 100 px for the 100 mm frame, row 0 at the top. The shapes of this file lie within 50 mm of the centre.
 //   loomora_step.rotation holds the winding (0 or 1) and loomora_step.spool_index the index of the request spool.
-// - Reference vectors VECTORS_010_JSON (tasks T044): {"pictures":[{"name", "rings", "runs":[{"pattern", "parameters",
-//   "nails", "strings"}]}]}. "rings" holds the outer ring first, then the holes, each point as [x_mm, y_mm]. "parameters"
-//   holds the members of the pattern object. "nails" holds [x_um, y_um] in index order. "strings" holds [from, to] pairs
-//   of nail indices, unordered, for the pattern strings only. The Eulerian path has no motif and no run here.
+// - Reference vectors VECTORS_010_JSON (tasks T044, written by tools/gen_vector_vectors.py): {"pictures":{name:{"outer":
+//   [ring...], "holes":[ring...], "bounding_box_um"}}, "cases":[{"id", "picture", "pattern", "parameters", "layout",
+//   "nails", "strings"}]}. A ring is a list of [x_um, y_um] points in the frame, in micrometres. "parameters" holds the
+//   members of the pattern object. "layout" is "motif" (the nails are placed from the motif) or "contour" (the nails are
+//   the contour layout, the Eulerian path). "nails" holds {"index", "x_um", "y_um"} in index order. "strings" holds
+//   [from, to] pairs of nail indices, each pair sorted and the list sorted, for the pattern strings only.
 
 #include <catch2/catch.hpp>
 
@@ -33,6 +35,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -281,17 +284,18 @@ std::vector<loomora_nail> circle_nails(double radius, std::size_t count) {
 
 // ---- pictures ----
 
-// A picture of a test: its shape rings in frame millimetres (outer ring first, then the holes), or a photograph, and
-// the luma of the pixels outside the shape.
+// A picture of a test: its shape rings in frame millimetres (the `outer` outer rings first, then the holes), or a
+// photograph, and the luma of the pixels outside the shape.
 struct Scene {
     std::string name;
     std::vector<Ring> rings;
     bool photograph;
     std::uint8_t outside;
+    std::size_t outer;
 };
 
 Scene solid_scene(const std::string &name, const std::vector<Ring> &rings) {
-    Scene scene = {name, rings, false, 255};
+    Scene scene = {name, rings, false, 255, 1};
     return scene;
 }
 
@@ -511,13 +515,14 @@ struct Project {
 
 typedef std::unique_ptr<loomora_editor, void (*)(loomora_editor *)> EditorPtr;
 
-// Compute nails: the motif of the setup placed on the outer ring of its picture, the holes as exclusions.
+// Compute nails: the motif of the setup placed on the first outer ring of its picture, the holes as exclusions. The input
+// of loomora_placement_run holds one outline: the other outer rings of a picture with several are not passed.
 std::vector<loomora_nail> place_motif(loomora_editor *editor, const Setup &setup, std::uint32_t frame) {
     const std::vector<Ring> &rings = setup.scene.rings;
     Ring outline = rings.front();
     std::vector<loomora_point> holes;
     std::vector<std::size_t> hole_counts;
-    for (std::size_t r = 1; r < rings.size(); ++r) {
+    for (std::size_t r = setup.scene.outer; r < rings.size(); ++r) {
         holes.insert(holes.end(), rings[r].begin(), rings[r].end());
         hole_counts.push_back(rings[r].size());
     }
@@ -844,24 +849,48 @@ void load_vectors(Document *doc) {
     json::parse_document(text.data(), text.size(), *doc, kEntry);
 }
 
-std::vector<Ring> rings_of(const Value &list) {
+// The rings of a list of rings of the reference vectors: points as [x_um, y_um], returned in frame millimetres.
+std::vector<Ring> rings_of(const Value &list, const char *path) {
     std::vector<Ring> rings;
-    for (std::size_t r = 0; r < json::array_size(list, kEntry, "rings"); ++r) {
-        const Value &ring = json::array_item(list, r, kEntry, "rings");
+    for (std::size_t r = 0; r < json::array_size(list, kEntry, path); ++r) {
+        const Value &ring = json::array_item(list, r, kEntry, path);
         Ring points;
-        for (std::size_t i = 0; i < json::array_size(ring, kEntry, "rings"); ++i) {
-            const Value &pt = json::array_item(ring, i, kEntry, "rings");
-            points.push_back(point_of(json::as_number(json::array_item(pt, 0, kEntry, "rings"), kEntry, "rings"),
-                                      json::as_number(json::array_item(pt, 1, kEntry, "rings"), kEntry, "rings")));
+        for (std::size_t i = 0; i < json::array_size(ring, kEntry, path); ++i) {
+            const Value &pt = json::array_item(ring, i, kEntry, path);
+            points.push_back(point_of(static_cast<double>(whole_at(pt, 0)) / 1000.0,
+                                      static_cast<double>(whole_at(pt, 1)) / 1000.0));
         }
         rings.push_back(points);
     }
     return rings;
 }
 
-Scene scene_of(const Fields &picture) {
-    Scene scene = {picture.string("name", 64), rings_of(picture.array("rings")), false, 255};
-    return scene;
+// The pictures of the reference vectors by name: the outer rings first, then the holes (even-odd rule).
+std::map<std::string, Scene> scenes_of(const Value &pictures) {
+    REQUIRE(pictures.IsObject());
+    std::map<std::string, Scene> scenes;
+    for (Value::ConstMemberIterator m = pictures.MemberBegin(); m != pictures.MemberEnd(); ++m) {
+        const std::string name = m->name.GetString();
+        const Fields picture(m->value, kEntry, "pictures." + name);
+        std::vector<Ring> rings = rings_of(picture.array("outer"), "outer");
+        const std::size_t outer = rings.size();
+        const std::vector<Ring> holes = rings_of(picture.array("holes"), "holes");
+        rings.insert(rings.end(), holes.begin(), holes.end());
+        Scene scene = {name, rings, false, 255, outer};
+        scenes.insert(std::make_pair(name, scene));
+    }
+    return scenes;
+}
+
+// The nails of a case as {"index", "x_um", "y_um"} objects, in index order, as frame millimetres.
+std::vector<loomora_point> case_nails(const Value &list) {
+    std::vector<loomora_point> nails;
+    for (std::size_t i = 0; i < json::array_size(list, kEntry, "nails"); ++i) {
+        const Fields nail(json::array_item(list, i, kEntry, "nails"), kEntry, "nails");
+        REQUIRE(nail.u64("index") == i);
+        nails.push_back(point_of(nail.number("x_um") / 1000.0, nail.number("y_um") / 1000.0));
+    }
+    return nails;
 }
 
 } // namespace
@@ -871,49 +900,59 @@ Scene scene_of(const Fields &picture) {
 TEST_CASE("test_vector_matches_reference_vectors", "[path]") {
     Document vectors;
     load_vectors(&vectors);
-    const Value &pictures = Fields(vectors, kEntry, "").array("pictures");
+    const Fields root(vectors, kEntry, "");
+    const std::map<std::string, Scene> scenes = scenes_of(root.get("pictures"));
+    const Value &cases = root.array("cases");
     fstest::ScratchDir dir("vector-run-vectors");
-    for (std::size_t p = 0; p < json::array_size(pictures, kEntry, "pictures"); ++p) {
-        const Fields picture(json::array_item(pictures, p, kEntry, "pictures"), kEntry, "pictures");
-        const Scene scene = scene_of(picture);
-        INFO("picture " << scene.name);
-        const Value &runs = picture.array("runs");
-        for (std::size_t r = 0; r < json::array_size(runs, kEntry, "runs"); ++r) {
-            const Fields entry(json::array_item(runs, r, kEntry, "runs"), kEntry, "runs");
-            const std::string pattern = entry.string("pattern", 32);
-            const std::string members = members_text(entry.get("parameters"));
-            INFO("pattern " << pattern);
-            Setup setup(scene);
+    for (std::size_t c = 0; c < json::array_size(cases, kEntry, "cases"); ++c) {
+        const Fields entry(json::array_item(cases, c, kEntry, "cases"), kEntry, "cases");
+        const std::string id = entry.string("id", 64);
+        const std::string pattern = entry.string("pattern", 32);
+        const std::string layout = entry.string("layout", 16);
+        const std::map<std::string, Scene>::const_iterator found = scenes.find(entry.string("picture", 64));
+        INFO("case " << id);
+        REQUIRE(found != scenes.end());
+        const Scene &scene = found->second;
+        const std::string members = members_text(entry.get("parameters"));
+        const std::vector<loomora_point> expected_nails = case_nails(entry.get("nails"));
+
+        // A motif layout is placed from the motif of the case. A contour layout (the Eulerian path) holds the nails of
+        // the case as written.
+        Setup setup(scene);
+        REQUIRE((layout == "motif" || layout == "contour"));
+        if (layout == "motif") {
             setup.motif = motif_text(pattern, members);
-            std::unique_ptr<Project> project = make_project(setup, dir.file(scene.name + "-" + pattern + ".loomora"));
-
-            // The placed nails are the nails of the vectors, index by index (T044).
-            const Value &nails = entry.array("nails");
-            REQUIRE(project->nails.size() == json::array_size(nails, kEntry, "nails"));
-            for (std::size_t i = 0; i < project->nails.size(); ++i) {
-                const Value &pair = json::array_item(nails, i, kEntry, "nails");
-                CHECK(um_of(project->nails[i].x) == whole_at(pair, 0));
-                CHECK(um_of(project->nails[i].y) == whole_at(pair, 1));
-            }
-
-            std::vector<Pair> expected;
-            const Value &strings = entry.array("strings");
-            for (std::size_t s = 0; s < json::array_size(strings, kEntry, "strings"); ++s) {
-                const Value &pair = json::array_item(strings, s, kEntry, "strings");
-                expected.push_back(pair_of(static_cast<std::uint64_t>(whole_at(pair, 0)),
-                                           static_cast<std::uint64_t>(whole_at(pair, 1))));
-            }
-            std::sort(expected.begin(), expected.end());
-
-            Request request;
-            request.fill = pattern;
-            request.object = object_text(pattern, members);
-            std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, request));
-            CHECK(run->outcome.stop_reason == 6);
-            CHECK(run->outcome.added.empty());
-            CHECK(pattern_pairs(run->outcome) == expected);
-            check_outcome(run->outcome, scene.rings);
+        } else {
+            for (std::size_t i = 0; i < expected_nails.size(); ++i)
+                setup.contour.push_back(nail_at(static_cast<std::uint32_t>(i), expected_nails[i]));
         }
+        std::unique_ptr<Project> project = make_project(setup, dir.file(id + ".loomora"));
+
+        // The layout nails are the nails of the vectors, index by index (T044).
+        REQUIRE(project->nails.size() == expected_nails.size());
+        for (std::size_t i = 0; i < project->nails.size(); ++i) {
+            CHECK(um_of(project->nails[i].x) == um_of(expected_nails[i].x));
+            CHECK(um_of(project->nails[i].y) == um_of(expected_nails[i].y));
+        }
+
+        std::vector<Pair> expected;
+        const Value &strings = entry.array("strings");
+        for (std::size_t s = 0; s < json::array_size(strings, kEntry, "strings"); ++s) {
+            const Value &pair = json::array_item(strings, s, kEntry, "strings");
+            expected.push_back(pair_of(static_cast<std::uint64_t>(whole_at(pair, 0)),
+                                       static_cast<std::uint64_t>(whole_at(pair, 1))));
+        }
+        std::sort(expected.begin(), expected.end());
+
+        Request request;
+        request.fill = pattern;
+        if (!members.empty())
+            request.object = object_text(pattern, members);
+        std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, request));
+        CHECK(run->outcome.stop_reason == 6);
+        CHECK(run->outcome.added.empty());
+        CHECK(pattern_pairs(run->outcome) == expected);
+        check_outcome(run->outcome, scene.rings);
     }
 }
 
