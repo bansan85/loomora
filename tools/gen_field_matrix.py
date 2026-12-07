@@ -346,8 +346,9 @@ def kind_nodes(schemas):
     """kind -> schema node; fails when a schema has a structure the generator does not know."""
     problems = []
     lay = schemas["layout.schema.json"]
-    if sorted(lay.get("definitions", {})) != ["layout", "nails"]:
-        problems.append("layout.schema.json: definitions %s, expected layout and nails" % sorted(lay.get("definitions", {})))
+    if sorted(lay.get("definitions", {})) != ["layout", "motif", "nails"]:
+        problems.append("layout.schema.json: definitions %s, expected layout, motif and nails"
+                        % sorted(lay.get("definitions", {})))
     elif sorted(lay["definitions"]["nails"].get("properties", {})) != ["nails"]:
         problems.append("layout.schema.json: the nails container has other members than `nails`")
     if sorted(schemas["spools.schema.json"].get("properties", {})) != ["spools"]:
@@ -1068,6 +1069,10 @@ def build_model():
         x_mm, y_mm = LAYOUT_OFFSETS.get(case, (0, 0))
         doc = OrderedDict([("id", lid[case]), ("name", text_value(case, u"Layout " + case, 256)),
                            ("frame", fe["id"]), ("nail_count", len(nails)), ("x_mm", x_mm), ("y_mm", y_mm)])
+        if case == "max":
+            # The motif of spec 010 (ADR 0042): the largest values of the hatching.
+            doc["motif"] = OrderedDict([("pattern", "hatching"),
+                                        ("hatching", OrderedDict([("angle_deg", 180), ("step_mm", 100)]))])
         fe["layouts"].append(dict(case=case, id=lid[case], doc=doc, nails=OrderedDict([("nails", nails)])))
     layouts_by_case = dict((le["case"], le) for fe in m.frames for le in fe["layouts"])
 
@@ -1187,6 +1192,33 @@ def build_model():
             thumb["format"] = "png"
             thumb["size"] = len(tdata)
         doc["thumbnail"] = thumb
+        # The members of a vector run (spec 010, data-model E-10): the stop reason, the strings and the nails it added.
+        # The stop reasons 2, 3 and 4 are set by the cases that no other member of a vector run needs.
+        if case == "typical":
+            doc["stop_reason"] = 6
+            doc["added_nails"] = [OrderedDict([("index", 9), ("x_um", 1500), ("y_um", -2500)])]
+            doc["added_strings"] = 1
+            doc["duplicated_strings"] = 2
+            doc["left_out_strings"] = 3
+        elif case == "min":
+            doc["stop_reason"] = 1
+            doc["added_nails"] = [OrderedDict([("index", 0), ("x_um", -2147483648), ("y_um", -2147483648)])]
+            doc["added_strings"] = 0
+            doc["duplicated_strings"] = 0
+            doc["left_out_strings"] = 0
+        elif case == "max":
+            doc["stop_reason"] = 5
+            doc["added_nails"] = [OrderedDict([("index", U32), ("x_um", 2147483647), ("y_um", 2147483647)])]
+            doc["added_strings"] = 100000
+            doc["duplicated_strings"] = 100000
+            doc["left_out_strings"] = 100000
+        elif case == "levels":
+            doc["stop_reason"] = 2
+            doc["added_nails"] = []
+        elif case == "view-typical":
+            doc["stop_reason"] = 3
+        elif case == "view-min":
+            doc["stop_reason"] = 4
         settings = None
         if case != "absent":
             settings = OrderedDict([("algorithm", "greedy"), ("seed", 42 + rid[case] % 1000), ("resolution", "standard"),
@@ -1825,6 +1857,8 @@ UI_RULES = [
     ("layout.name", "typed", "layouts.name-box"),
     ("layout.frame", "read", "layouts.frame-combo"),
     ("layout.nail_count", "read", "layouts.preview-hint-text"),
+    ("layout.motif*", "unreachable", "the motif is stored by Generate nails of the Motif placement (spec 010): the layout editor "
+                                    "has no control for it"),
     ("layout.x_mm", "unreachable", "the offset fields are checked against the support before they are stored: "
                                    "scenario layouts-offset-fields types other positions"),
     ("layout.y_mm", "unreachable", "the offset fields are checked against the support before they are stored: "

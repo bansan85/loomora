@@ -483,7 +483,7 @@ TEST_CASE("test_hatching_parts_stop_at_holes", "[placement][motif]") {
     REQUIRE(p.nails.size() == 24);
     // No nail lies inside the hole.
     for (std::size_t i = 0; i < p.nails.size(); ++i)
-        REQUIRE_FALSE(abs64(p.nails[i].x_um) < 5000 && abs64(p.nails[i].y_um) < 5000);
+        REQUIRE_FALSE((abs64(p.nails[i].x_um) < 5000 && abs64(p.nails[i].y_um) < 5000));
     // The two lines that cross the hole end at x = -5 mm and x = 5 mm on each side of it.
     std::size_t at_hole_sides = 0;
     for (std::size_t i = 0; i < p.nails.size(); ++i) {
@@ -497,7 +497,7 @@ TEST_CASE("test_hatching_parts_stop_at_holes", "[placement][motif]") {
         const placement::MotifNail &b = p.nails[p.edges[i].to];
         const std::int64_t mx = (a.x_um + b.x_um) / 2;
         const std::int64_t my = (a.y_um + b.y_um) / 2;
-        REQUIRE_FALSE(abs64(mx) < 5000 && abs64(my) < 5000);
+        REQUIRE_FALSE((abs64(mx) < 5000 && abs64(my) < 5000));
     }
 }
 

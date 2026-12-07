@@ -278,6 +278,7 @@
     "layout.nail_count",
     "layout.x_mm",
     "layout.y_mm",
+    "layout.motif",
     "nail.id",
     "nail.x",
     "nail.y",
@@ -348,6 +349,15 @@
     "result.thumbnail.entry",
     "result.thumbnail.format",
     "result.thumbnail.size",
+    "result.stop_reason",
+    "result.added_nails",
+    "result.added_nails[]",
+    "result.added_nails[].index",
+    "result.added_nails[].x_um",
+    "result.added_nails[].y_um",
+    "result.added_strings",
+    "result.duplicated_strings",
+    "result.left_out_strings",
     "result.settings",
     "result.settings.entry",
     "result.settings.size",
@@ -434,7 +444,7 @@
     "manifest.json": {
       "compare": "json",
       "size": 15194,
-      "sha256": "b7d94ba5783015a0fc16a4413f044ca1b16a6313ff582eb310d5e4c5322fef0e",
+      "sha256": "cbc43e03bad184493c1f8f3776095a44bf774b50759c991fe4aba4676415c7bd",
       "json": {
         "format": {"name": "loomora", "major": 1, "minor": 0},
         "min_reader": "1.0",
@@ -1774,15 +1784,16 @@
     },
     "frames/4294967295/layouts/4294967295/layout.json": {
       "compare": "json",
-      "size": 346,
-      "sha256": "e04ce9a49172cd347fc0b26ccf5aa279bfc99541b8094d5e3b02785813520752",
+      "size": 420,
+      "sha256": "14e84a291c0c371f73deb268c826ef57247737222d43aedea124a7fc1900bff5",
       "json": {
         "id": 4294967295,
         "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
         "frame": 4294967295,
         "nail_count": 72,
         "x_mm": 100000,
-        "y_mm": 100000
+        "y_mm": 100000,
+        "motif": {"pattern": "hatching", "hatching": {"angle_deg": 180, "step_mm": 100}}
       }
     },
     "frames/4294967295/layouts/4294967295/nails.json": {
@@ -2098,8 +2109,8 @@
     },
     "results/0/result.json": {
       "compare": "json",
-      "size": 255,
-      "sha256": "4176b3b9ce751664bc4c1f1f916659e0fc37ec6d13e1f3929625c5c0d77fe9b7",
+      "size": 399,
+      "sha256": "c958ae7f3ae056c2ee86eb90a03c510e804e687844de7ca5dfd646b156adc9cd",
       "json": {
         "id": 0,
         "name": "",
@@ -2111,6 +2122,11 @@
         "steps": 0,
         "levels": false,
         "thumbnail": {"entry": "results/0/thumb.png"},
+        "stop_reason": 1,
+        "added_nails": [{"index": 0, "x_um": -2147483648, "y_um": -2147483648}],
+        "added_strings": 0,
+        "duplicated_strings": 0,
+        "left_out_strings": 0,
         "settings": {"entry": "results/0/settings.json"}
       }
     },
@@ -2140,8 +2156,8 @@
     },
     "results/1/result.json": {
       "compare": "json",
-      "size": 337,
-      "sha256": "d0bb87c2bbb1cfd5e24220816ca401d19c2b31da5593e9b3a0d92a19e2d9a71e",
+      "size": 468,
+      "sha256": "07185c8316f3b1a4bb62de1fa283c0cd7176f2d9cd97c4f468de215a53406d7b",
       "json": {
         "id": 1,
         "name": "Result typical",
@@ -2153,6 +2169,11 @@
         "steps": 12,
         "levels": false,
         "thumbnail": {"entry": "results/1/thumb.png", "format": "png", "size": 1124},
+        "stop_reason": 6,
+        "added_nails": [{"index": 9, "x_um": 1500, "y_um": -2500}],
+        "added_strings": 1,
+        "duplicated_strings": 2,
+        "left_out_strings": 3,
         "settings": {"entry": "results/1/settings.json", "size": 122}
       }
     },
@@ -2379,8 +2400,8 @@
     },
     "results/7/result.json": {
       "compare": "json",
-      "size": 326,
-      "sha256": "67dba2c8f73642ef658e5366b5e1ca9ed46ad97df30dffa675c736b69b7b68ce",
+      "size": 359,
+      "sha256": "a6e35c54f4ffa5e7362b9f6f064a0f0fbe125bc898550a349d0d02556837b126",
       "json": {
         "id": 7,
         "name": "Result levels",
@@ -2392,6 +2413,8 @@
         "steps": 12,
         "levels": true,
         "thumbnail": {"entry": "results/7/thumb.png", "format": "png", "size": 1124},
+        "stop_reason": 2,
+        "added_nails": [],
         "settings": {"entry": "results/7/settings.json"}
       }
     },
@@ -2421,8 +2444,8 @@
     },
     "results/8/result.json": {
       "compare": "json",
-      "size": 512,
-      "sha256": "dd287e35505c185dee6f2fab19312ca93f63e1e8e217816410eb485d793da534",
+      "size": 528,
+      "sha256": "4e6f9ed4f9144966033b39049a7c45754a2ea3f8aafdb5bdbbbc65f271da6a68",
       "json": {
         "id": 8,
         "name": "Result view-typical",
@@ -2457,6 +2480,7 @@
         "steps": 3,
         "levels": false,
         "thumbnail": {"entry": "results/8/thumb.png"},
+        "stop_reason": 3,
         "settings": {"entry": "results/8/settings.json"}
       }
     },
@@ -2486,8 +2510,8 @@
     },
     "results/9/result.json": {
       "compare": "json",
-      "size": 555,
-      "sha256": "395eba2e9eb0f159feda7cc163b705cb5946ac70c3de41fb09e3e616f1624148",
+      "size": 571,
+      "sha256": "1128e93ff25991532bc8de5ccf28c8b9cb1f2ec2337810f3b672fe7a93dcda49",
       "json": {
         "id": 9,
         "name": "Result view-min",
@@ -2522,6 +2546,7 @@
         "steps": 3,
         "levels": false,
         "thumbnail": {"entry": "results/9/thumb.png"},
+        "stop_reason": 4,
         "settings": {"entry": "results/9/settings.json"}
       }
     },
@@ -2616,8 +2641,8 @@
     },
     "results/4294967295/result.json": {
       "compare": "json",
-      "size": 688,
-      "sha256": "6e8c6cdd881de0c59e9b0cf6f019b7d68d4961b4bc8bab5929bfcb3f4389b67c",
+      "size": 854,
+      "sha256": "77d8419dc30e448f0f463d0587848081bf42bd3647cfa7d8355f845d4868100c",
       "json": {
         "id": 4294967295,
         "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
@@ -2633,6 +2658,11 @@
         "steps": 200,
         "levels": false,
         "thumbnail": {"entry": "results/4294967295/thumb.png", "format": "png", "size": 1124},
+        "stop_reason": 5,
+        "added_nails": [{"index": 4294967295, "x_um": 2147483647, "y_um": 2147483647}],
+        "added_strings": 100000,
+        "duplicated_strings": 100000,
+        "left_out_strings": 100000,
         "settings": {"entry": "results/4294967295/settings.json", "size": 123}
       }
     },
@@ -2747,7 +2777,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15263,
-          "sha256": "e9f8ebd93c6556874377b7663dc1a0b2dfbf41d2183e28905ae92800055b6078",
+          "sha256": "a61e45287e2e6d51492305e2fba3d88f942d73c5e22058b77905b26a2b87ec00",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2867,7 +2897,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15283,
-          "sha256": "e1ee0a2364edd4ce916951a0a5e87e20a2e8c4290dd921f1e39553e1cfc2a078",
+          "sha256": "c009196dcc7b91d2d2fbc2b48a6ebcc7816dba18f6ec2210d7f42f416062e896",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -2987,7 +3017,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15238,
-          "sha256": "e6f49dada7498a751a14b4b7127e1ad95f03760a38e20c022826d0c875fc367c",
+          "sha256": "eb80c4e8445070881b0015b0bf49415d6615bcce6c941144d001589e0d02ad77",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3107,7 +3137,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 20278,
-          "sha256": "e1015ab7418662d2a35e298dba783a0f302206bf18f9a637952db9fdde8cfcea",
+          "sha256": "590c6e9e094ace27785b20ad912214d2bf93bed53689f10f6c4b43106802b014",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3227,7 +3257,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15097,
-          "sha256": "6ded7841800922ac92b2ca7f35b611782ff62384b5b8bddfc62d95aa5ca44362",
+          "sha256": "de60d31542576d48fb7c54f1387b3b9cae6d7911345e4aa230c7a12691f45baa",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3322,7 +3352,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 20296,
-          "sha256": "dcfa76c9e3f26da8c5d78fd3382fc1a26853676a136e7da981de231194dc56c1",
+          "sha256": "1bfbe888ff9fa7e9b0249b0ca066fa2a1335c1cac027e98c359bc26da34280ae",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3424,7 +3454,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15192,
-          "sha256": "c9ed7b49e836b29a2ef1297fc5fc3095fe9856a6c467fc6209efa7d62cc2d905",
+          "sha256": "574cfff361532d8266d0d47b81ab43a5ac51b411b9aaf16330aa9764db578aab",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3650,7 +3680,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 12563,
-          "sha256": "a34db35098977e652460fed53842d01486a92214e5ab65b838be1326a8d04c0d",
+          "sha256": "7a9e358b266e8c702126a695406a2f6853c576350d42f2f4ec375df7ad97e354",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -3903,8 +3933,8 @@
         },
         "results/0/result.json": {
           "compare": "json",
-          "size": 208,
-          "sha256": "5e04868f041a8b91c1f8e0ba6711b7247b9953d853f72e6fb33f9a154e2fac28",
+          "size": 352,
+          "sha256": "58e28ba259d9c585f704bb78adedf50ad8d5a188a63cd9223dfe701927d6b0fc",
           "json": {
             "id": 0,
             "name": "",
@@ -3915,13 +3945,18 @@
             "spools": [{"spool": 0, "length_mm": 0.001}],
             "steps": 0,
             "levels": false,
-            "thumbnail": {"entry": "results/0/thumb.png"}
+            "thumbnail": {"entry": "results/0/thumb.png"},
+            "stop_reason": 1,
+            "added_nails": [{"index": 0, "x_um": -2147483648, "y_um": -2147483648}],
+            "added_strings": 0,
+            "duplicated_strings": 0,
+            "left_out_strings": 0
           }
         },
         "results/1/result.json": {
           "compare": "json",
-          "size": 279,
-          "sha256": "b07dabbd41e62f2be50126d27667574ada6f48c57e5b5c083da72233cfdf53d2",
+          "size": 410,
+          "sha256": "447247c72442baec0391b25a99e8f6acb0b09d988824dffcea949f93d2b83b79",
           "json": {
             "id": 1,
             "name": "Result typical",
@@ -3932,7 +3967,12 @@
             "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
             "steps": 12,
             "levels": false,
-            "thumbnail": {"entry": "results/1/thumb.png", "format": "png", "size": 1124}
+            "thumbnail": {"entry": "results/1/thumb.png", "format": "png", "size": 1124},
+            "stop_reason": 6,
+            "added_nails": [{"index": 9, "x_um": 1500, "y_um": -2500}],
+            "added_strings": 1,
+            "duplicated_strings": 2,
+            "left_out_strings": 3
           }
         },
         "results/3/result.json": {
@@ -4005,8 +4045,8 @@
         },
         "results/7/result.json": {
           "compare": "json",
-          "size": 279,
-          "sha256": "dd393eb9420b603b28bd364e14e1aea05b0688bbc40abab22ab36a4febe07601",
+          "size": 312,
+          "sha256": "f67c0c94f63bfb6b8ee630e773359446f424d35fb85746266ef467765be3b524",
           "json": {
             "id": 7,
             "name": "Result levels",
@@ -4017,13 +4057,15 @@
             "spools": [{"spool": 1, "length_mm": 1000.5}, {"spool": 2, "length_mm": 250}],
             "steps": 12,
             "levels": true,
-            "thumbnail": {"entry": "results/7/thumb.png", "format": "png", "size": 1124}
+            "thumbnail": {"entry": "results/7/thumb.png", "format": "png", "size": 1124},
+            "stop_reason": 2,
+            "added_nails": []
           }
         },
         "results/8/result.json": {
           "compare": "json",
-          "size": 465,
-          "sha256": "02720b917933eeeb44c6335db57466199ae956b6847ab589a9a254d4145c5989",
+          "size": 481,
+          "sha256": "46b42ec46bde80877c5348c72b9509e0f2c6d74adef8ec8eac9751a2fd41782f",
           "json": {
             "id": 8,
             "name": "Result view-typical",
@@ -4057,13 +4099,14 @@
             "spools": [{"spool": 1, "length_mm": 100}],
             "steps": 3,
             "levels": false,
-            "thumbnail": {"entry": "results/8/thumb.png"}
+            "thumbnail": {"entry": "results/8/thumb.png"},
+            "stop_reason": 3
           }
         },
         "results/9/result.json": {
           "compare": "json",
-          "size": 508,
-          "sha256": "cb086d5544fb539f19f7220058d007f566c1636017c637eb59ccba454a5af641",
+          "size": 524,
+          "sha256": "cf9f22b65c0e62d74fe674b94455e2fed499693078f8d18ef135a8f442ff080d",
           "json": {
             "id": 9,
             "name": "Result view-min",
@@ -4097,7 +4140,8 @@
             "spools": [{"spool": 1, "length_mm": 100}],
             "steps": 3,
             "levels": false,
-            "thumbnail": {"entry": "results/9/thumb.png"}
+            "thumbnail": {"entry": "results/9/thumb.png"},
+            "stop_reason": 4
           }
         },
         "results/10/result.json": {
@@ -4142,8 +4186,8 @@
         },
         "results/4294967295/result.json": {
           "compare": "json",
-          "size": 621,
-          "sha256": "f284cba11aa79537cf6e67f471e27712abdb6ec561f977b63c115cfc3532b5f3",
+          "size": 787,
+          "sha256": "d6df61eaa2b16f897d45613319f742683ed3f7410c06683c1b4b558b2cabed79",
           "json": {
             "id": 4294967295,
             "name": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdef",
@@ -4158,7 +4202,12 @@
             ],
             "steps": 200,
             "levels": false,
-            "thumbnail": {"entry": "results/4294967295/thumb.png", "format": "png", "size": 1124}
+            "thumbnail": {"entry": "results/4294967295/thumb.png", "format": "png", "size": 1124},
+            "stop_reason": 5,
+            "added_nails": [{"index": 4294967295, "x_um": 2147483647, "y_um": 2147483647}],
+            "added_strings": 100000,
+            "duplicated_strings": 100000,
+            "left_out_strings": 100000
           }
         }
       }
@@ -4170,7 +4219,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "1e60eb4c6189a4705dc8490171327da8b7aa1d441daf46f1790e156673c4ae2a",
+          "sha256": "d76dbc70afb6e2701249dd2e058b414cf41605eee035189d79179abd6202f9e0",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4278,7 +4327,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "0b3dc6c5274c4cb133d72e0f4027bbca96be568d7ffa5cf6c6500c8aade967af",
+          "sha256": "eed632ca059c236bdb6dc6e5067c6f29165e784ed8dfc0f4d8f76a087ea7bb4c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4391,7 +4440,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "51790f5eef0fe96f04fb6afd22957720791685192aae0012b3b490b5e2a5aa4b",
+          "sha256": "555e8ce2b54aff4f852ae0d5b5e29a91b3f98197379d34020176a81d2c3a5b46",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4502,7 +4551,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "0218058e8b4921e923b0e328c6733fcf808b6628989962d58850d1a68f7fc4d1",
+          "sha256": "b10b7ef11198a2b2937f064035a08eeb8a7609ee7673b4e6bcbd84a4129f796c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4614,7 +4663,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "8ef91f9cc8006d8325bdf2751aed072285aca2f2160478068ce157e9fe2e7db1",
+          "sha256": "688f9c72f6be88625c68f5e2e8dad8fc27ac9e6219118cae15a0292bed2e06f2",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4727,7 +4776,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "92ff811360ce822dbf0c9cf392ccb56921025e4d832396e2d7e744f7c6623e5d",
+          "sha256": "f1bcca8144867207f5313ecf7c77bf7f352869d489a7e4942bfa2505e618fc11",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4839,7 +4888,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "c2fad9afebbb34fb47fe56b453220de9f26d1bfbedbc0bf3b6c145690ae2c07b",
+          "sha256": "70143929e38d13b3de56de98fec2f7aea87251c7121670ee124619398c4cd2d5",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -4953,7 +5002,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "f227685943e71037e8bfd4fcdff3816200b8961c399fd567a5f8abccac736dac",
+          "sha256": "289946a54628dad827502f592e781a627cccfc8282c5e793b24a1ce7de049ca6",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5065,7 +5114,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "c63052e996e7020cb4a54d82685c8902da2e028bb91622b1a8b4ef4243b2e698",
+          "sha256": "aee5b9be498c5faf0610119e895e6ac07d141a4db5425fb05f84a95ce5896c2c",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
@@ -5179,7 +5228,7 @@
         "manifest.json": {
           "compare": "json",
           "size": 15194,
-          "sha256": "143a26193a40592ee4e1f33b92ea31b9478a4959f20337eb2ed05417259f1ddf",
+          "sha256": "15c56028b505da47d0d211b1e0ad1f8fcfb89434c4989ffa7320cc45b25e94d0",
           "json": {
             "format": {"name": "loomora", "major": 1, "minor": 0},
             "min_reader": "1.0",
