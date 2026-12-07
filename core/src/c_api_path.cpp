@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include <rapidjson/document.h>
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
@@ -56,6 +57,7 @@
 struct loomora_path_job {
     std::unique_ptr<loomora::path::Job> job;
     loomora::path::Request request;                              // the request as parsed at create (D14)
+    bool vector_mode;                                            // the request names "mode":"vector" (spec 010)
     std::uint32_t start_nail;                                    // the request's start nail, else the first nail
     double frame_half_width_mm;                                  // the frame box, centre at the origin
     double frame_half_height_mm;
@@ -72,7 +74,21 @@ namespace {
 const char kBackendVersion[] = "unversioned";
 const char kClipper2Commit[] = "3adb5de970b7e08e56ea761c7a48496ad33c9aae";
 const char kAlgorithm[] = "greedy-line-search";
-const char kMode[] = "photo";
+// The mode tokens of a result: a photographic result is "photo" and a vector result is "vector" (spec 010,
+// contracts/vector-run.md section 3). They are the tokens of the member "mode" of the request.
+const char kModePhoto[] = "photo";
+const char kModeVector[] = "vector";
+
+// True when the request text names the mode "vector". The text has already been parsed by parse_request, so a text
+// that does not parse as an object reads as photographic. `text` is NUL-terminated.
+bool is_vector_request(const char *text) {
+    rapidjson::Document doc;
+    doc.Parse<rapidjson::kParseFullPrecisionFlag | rapidjson::kParseIterativeFlag>(text);
+    if (doc.HasParseError() || !doc.IsObject())
+        return false;
+    rapidjson::Value::ConstMemberIterator it = doc.FindMember("mode");
+    return it != doc.MemberEnd() && it->value.IsString() && std::strcmp(it->value.GetString(), kModeVector) == 0;
+}
 
 // The resolution level names (data-model, resolution) and the pixels per string diameter of each level: 1, 2 and 0.5.
 const char *level_name(std::uint32_t level) {
@@ -313,7 +329,7 @@ std::string settings_text(const loomora_path_job &h) {
     w.Key("algorithm_version");
     w.Uint(1);
     w.Key("mode");
-    w.String(kMode);
+    w.String(h.vector_mode ? kModeVector : kModePhoto);
     write_engine_members(w, job.engine());
     w.Key("resolution");
     w.String(level_name(h.request.resolution));
@@ -628,6 +644,7 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         std::unique_ptr<loomora_path_job> h(new loomora_path_job);
         h->job = std::move(created);
         h->request = rq;
+        h->vector_mode = is_vector_request(request_json);
         h->start_nail = table.id[checked.start];
         h->frame_half_width_mm = frame->frame.width_mm / 2.0;
         h->frame_half_height_mm = frame->frame.height_mm / 2.0;

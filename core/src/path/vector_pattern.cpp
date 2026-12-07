@@ -571,5 +571,29 @@ std::vector<PatternString> outline_strings(const std::vector<placement::Nail> &n
     return strings;
 }
 
+// ---- the count of refused strings (FR-020) ----
+
+// The declarations of the two counts below. They are to be repeated in vector_pattern.hpp, which this task did not
+// edit. A declaration here keeps the definitions below from being undeclared external functions.
+std::size_t refused_strings(const placement::Graph &candidates, const StringRules &rules);
+std::size_t refused_strings(const placement::Graph &lattice, const std::vector<placement::Nail> &nails,
+                            const StringRules &rules);
+
+// The number of candidate strings of hatching parts or of a triangulation mesh that the check of the strings refuses
+// for the nails of `candidates` (FR-002, V2, FR-020). It is the `refused` of hatching_strings and of
+// triangulation_strings, taken from the same check (string_accepted), so no second rule exists. A candidate with an
+// end beyond the node list is left out, not refused.
+std::size_t refused_strings(const placement::Graph &candidates, const StringRules &rules) {
+    return graph_strings(candidates, rules).refused;
+}
+
+// The same count for the edges of a lattice (polygonal_patterns): the edges that lie inside the shape, whose two end
+// nails exist, and that the check of the strings refuses. It is the `refused` of lattice_strings. An edge outside the
+// shape is not a string of the pattern and is not counted.
+std::size_t refused_strings(const placement::Graph &lattice, const std::vector<placement::Nail> &nails,
+                            const StringRules &rules) {
+    return lattice_strings(lattice, nails, rules).refused;
+}
+
 } // namespace path
 } // namespace loomora

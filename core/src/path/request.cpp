@@ -12,8 +12,12 @@
 #include <cstring>
 #include <string>
 
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
+
 #include "format/json/json_in.hpp"
 #include "format/report.hpp"
+#include "placement/motif.hpp"
 
 namespace loomora {
 namespace path {
@@ -158,6 +162,123 @@ std::uint32_t spool_of(const json::Fields &root) {
     return id_of(json::array_item(*list, 0, kEntry, std::string()), "spools");
 }
 
+// ---- the vector mode (spec 010, contracts/vector-run.md section 1) ----
+
+// The tokens of fill_pattern (ADR 0025) and of pairing (FR-021), as the refusal reasons list them.
+const char kFillPatternList[] = "none, hatching, triangulation, polygonal_patterns, eulerian_path";
+const char kPairingList[] = "greedy_local, exact";
+
+// The members that hold the object of a pattern. A request holds the object of its own pattern only.
+const char *const kPatternObjects[] = {"hatching", "triangulation", "polygonal_patterns", "eulerian_path"};
+
+// Refuses a vector request: the message is the text {"status":"refused","code":"<token>","reason":"<text>"} of
+// contracts/motif-layout.md section 3, with the code of the closed list of motif.hpp. parse_request copies it into the
+// message buffer as it does for the other refusals.
+[[noreturn]] void refuse_vector(placement::RefusalCode code, const std::string &reason) {
+    rapidjson::StringBuffer out;
+    rapidjson::Writer<rapidjson::StringBuffer> w(out);
+    w.StartObject();
+    w.Key("status");
+    w.String("refused");
+    w.Key("code");
+    w.String(placement::refusal_token(code));
+    w.Key("reason");
+    w.String(reason.c_str(), static_cast<rapidjson::SizeType>(reason.size()));
+    w.EndObject();
+    throw format::FormatError(LOOMORA_ERR_INVALID_ITEM, std::string(out.GetString(), out.GetSize()));
+}
+
+// The token of the member `field`, `fallback` when it is absent. A value that is not a text is refused with the code
+// unknown_token, and `list` names the accepted tokens.
+std::string token_of(const json::Fields &root, const char *field, const char *fallback, const char *list) {
+    const json::Value *v = root.find(field);
+    if (v == nullptr)
+        return fallback;
+    if (!v->IsString())
+        refuse_vector(placement::RefusalCode::kUnknownToken,
+                      std::string(field) + " value is not a text, it must be one of " + list);
+    return std::string(v->GetString(), v->GetStringLength());
+}
+
+// The text of the motif of a request, in the form parse_motif reads: {"pattern":"<token>","<token>":{...}} where the
+// object is the one of the request. An absent object is left out, so parse_motif gives every default. The parsing and
+// the rules of the parameters are the ones of the Compute nails method (motif.cpp), there is no second parser.
+std::string motif_text(const std::string &token, const json::Value *object) {
+    rapidjson::StringBuffer out;
+    rapidjson::Writer<rapidjson::StringBuffer> w(out);
+    w.StartObject();
+    w.Key("pattern");
+    w.String(token.c_str(), static_cast<rapidjson::SizeType>(token.size()));
+    if (object != nullptr) {
+        w.Key(token.c_str(), static_cast<rapidjson::SizeType>(token.size()));
+        object->Accept(w);
+    }
+    w.EndObject();
+    return std::string(out.GetString(), out.GetSize());
+}
+
+// Checks the members that only a vector request reads: fill_pattern and its object, and pairing. Then the engine: the
+// vector run is CPU only, so "gpu" is refused and "auto" reads as "cpu" in r.engine. The order is the one of
+// data-model.md section 3: the parameter checks (parse_motif, foreign member, unknown token), the engine, the pattern.
+// The page values (line_count, max_length_m, error_threshold_pct, resolution, start_nail, spool) are the
+// photographic ones and are read above. "transparency" is not read, as in a photographic request: the opacity of the
+// run is the spool's. The values are only checked here: the run reads the motif of the request again to compare it
+// with the motif of the layout (V5), and the pairing again at the creation of the job.
+void check_vector(const json::Fields &root, Request &r) {
+    const std::string fill = token_of(root, "fill_pattern", "none", kFillPatternList);
+    const bool none = fill == "none";
+    const bool eulerian = fill == "eulerian_path";
+    const bool graph = fill == "triangulation" || fill == "polygonal_patterns";
+    if (!none && !eulerian && !graph && fill != "hatching")
+        refuse_vector(placement::RefusalCode::kUnknownToken,
+                      "fill_pattern value " + fill + " is not one of " + kFillPatternList);
+
+    if (!none) {
+        // A pattern object that is not the one of the pattern in use is a member of another pattern.
+        for (std::size_t i = 0; i < sizeof kPatternObjects / sizeof kPatternObjects[0]; ++i)
+            if (fill != kPatternObjects[i] && root.has(kPatternObjects[i]))
+                refuse_vector(placement::RefusalCode::kForeignMember,
+                              std::string(kPatternObjects[i]) + " is not a member of " + fill);
+
+        const json::Value *object = root.find(fill.c_str());
+        if (eulerian) {
+            // No parameter: the object, when given, is empty.
+            if (object != nullptr && !object->IsObject())
+                refuse_vector(placement::RefusalCode::kParameterOutOfRange, "eulerian_path is not an object");
+            if (object != nullptr && object->MemberBegin() != object->MemberEnd())
+                refuse_vector(placement::RefusalCode::kForeignMember,
+                              std::string(object->MemberBegin()->name.GetString(),
+                                          object->MemberBegin()->name.GetStringLength()) +
+                                  " is not a member of eulerian_path");
+        } else {
+            placement::Motif motif;
+            placement::Refusal refusal;
+            if (!placement::parse_motif(motif_text(fill, object), motif, refusal))
+                refuse_vector(refusal.code, refusal.reason);
+        }
+
+        // pairing: triangulation and polygonal_patterns only (D3).
+        const json::Value *pairing = root.find("pairing");
+        if (pairing != nullptr) {
+            if (!graph)
+                refuse_vector(placement::RefusalCode::kForeignMember, "pairing is not a member of " + fill);
+            const std::string token = token_of(root, "pairing", "greedy_local", kPairingList);
+            if (token != "greedy_local" && token != "exact")
+                refuse_vector(placement::RefusalCode::kUnknownToken,
+                              "pairing value " + token + " is not one of " + kPairingList);
+        }
+    }
+
+    if (r.engine == kEngineGpu)
+        refuse_vector(placement::RefusalCode::kGpuEngine, "vector runs on the CPU only");
+    r.engine = kEngineCpu;
+
+    if (none)
+        refuse_vector(placement::RefusalCode::kPatternNotVector,
+                      "fill_pattern none is not a vector pattern: choose hatching, triangulation, polygonal_patterns "
+                      "or eulerian_path");
+}
+
 // Reads the members of the request text into `r`: the names, defaults and refusals of data-model.md, request table.
 void read_request(const char *text, std::size_t len, Request &r) {
     json::Document doc;
@@ -178,12 +299,12 @@ void read_request(const char *text, std::size_t len, Request &r) {
     r.has_start_nail = start != nullptr && !json::is_null(*start);
     r.start_nail = r.has_start_nail ? id_of(*start, "start_nail") : 0u;
 
-    // mode and algorithm: photo and greedy only (vector, least_squares and metaheuristic are refused).
+    // mode: photo (default) or vector (spec 010). The members of the vector mode are checked at the end. algorithm:
+    // greedy only (least_squares and metaheuristic are refused).
     const std::string mode = word_of(root, "mode", "photo");
-    if (mode == "vector")
-        refuse("mode", "vector is refused, only photo is supported");
-    if (mode != "photo")
-        refuse("mode", "must be photo");
+    const bool vector_mode = mode == "vector";
+    if (!vector_mode && mode != "photo")
+        refuse("mode", "must be photo or vector");
 
     const std::string algorithm = word_of(root, "algorithm", "greedy");
     if (algorithm == "least_squares" || algorithm == "metaheuristic")
@@ -250,6 +371,9 @@ void read_request(const char *text, std::size_t len, Request &r) {
     if (strategy != "sequential")
         refuse("strategy", "must be sequential");
     r.strategy = kSequential;
+
+    if (vector_mode)
+        check_vector(root, r);
 }
 
 } // namespace
