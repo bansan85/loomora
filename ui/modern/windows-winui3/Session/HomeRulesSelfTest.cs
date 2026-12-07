@@ -3,6 +3,7 @@
 // each failing check is added to the list as a sentence.
 using System;
 using System.Collections.Generic;
+using Loomora.WinUI.Prototype;
 
 namespace Loomora.WinUI.Session;
 
@@ -16,6 +17,19 @@ internal static class HomeRulesSelfTest
         CheckRelativeTime(failures);
         CheckSaveRoute(failures);
         CheckNewPrompt(failures);
+        CheckTitleBarInset(failures);
+    }
+
+    // The width of the title bar column that clears the caption buttons: the inset in px at the scale of the window. A
+    // minimized window reports a negative inset, which must give no room instead of an invalid column width.
+    private static void CheckTitleBarInset(List<string> failures)
+    {
+        Expect(failures, ShellTitleBar.InsetWidth(144, 1) == 144, "title bar: the inset is kept at 100 %");
+        Expect(failures, ShellTitleBar.InsetWidth(144, 1.5) == 96, "title bar: the inset is divided by the scale at 150 %");
+        Expect(failures, ShellTitleBar.InsetWidth(-8, 1) == 0, "title bar: a negative inset (minimized window) gives no room");
+        Expect(failures, ShellTitleBar.InsetWidth(0, 1) == 0, "title bar: a zero inset gives no room");
+        Expect(failures, ShellTitleBar.InsetWidth(144, 0) == 0, "title bar: a zero scale gives no room");
+        Expect(failures, ShellTitleBar.InsetWidth(double.NaN, 1) == 0, "title bar: a NaN inset gives no room");
     }
 
     // The question New asks before it replaces the open project: none when nothing is lost, the replace question for a
