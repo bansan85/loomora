@@ -10,6 +10,37 @@
 
 Paths are relative to the worktree root `C:/r/loomora-vector-path-cpu/`. A test name marked "(proposed)" is not in plan.md.
 
+## Status (restart point, 2026-12-07)
+
+Run of the `speckit-implement` command with sub-agents. Decisions and open questions: `C:/r/loomora/question.md` (outside git, items Q1 to Q23). Checkboxes below are ticked only after the work is merged into `feat/vector-path-cpu`.
+
+**Iteration 1: all sub-agent work done, nothing merged yet.** Nothing was built and no test was run (TDD rule, owner order).
+
+| Tasks | Branch | Commits | Worktree |
+|---|---|---|---|
+| T001 (done in the feature worktree, no commit), T002 (done before) | feat/vector-path-cpu | c3ab277, 90bae1c, e0c96f7 (before this run) | C:/r/loomora-vector-path-cpu |
+| T005 | feat/vp-lemon-target | 0f07e1d | C:/r/loomora-vp-lemon-target |
+| T008, T010, T021 | feat/vp-motif-tests | 8715ff6, b1290f4 | C:/r/loomora-vp-motif-tests |
+| T009, T027, T049 | feat/vp-jobs-cmake-fuzz | 8fdc3d8, 2e029ad, c709d19 | C:/r/loomora-vp-jobs-cmake-fuzz |
+| T022, T048, T031a (2 tests) | feat/vp-pattern-tests | 8986b40 | C:/r/loomora-vp-pattern-tests |
+| T023, T057 | feat/vp-route-tests | 0548c61 | C:/r/loomora-vp-route-tests |
+| T024, T024a to T024d, T047, T056 | feat/vp-run-tests | b0e294e | C:/r/loomora-vp-run-tests |
+| T025 | feat/vp-checker-selftest | b14fb2d | C:/r/loomora-vp-checker-selftest |
+| T026, T050 | feat/vp-scenario-json | edc7c0b, 14f9df3 | C:/r/loomora-vp-scenario-json |
+| T044 | feat/vp-vector-fixture | d5b3207 | C:/r/loomora-vp-vector-fixture |
+| T093 | feat/vp-requirements | 6990779 | C:/r/loomora-vp-requirements |
+| T003, T062, T063, T064, T065 | docs repo, branch feat/vector-path-cpu | 0a70dbe, d3d7f01 | C:/r/loomora-docs-vp |
+
+Remaining steps of iteration 1, in order:
+1. Merge the 11 sub-agent branches into `feat/vector-path-cpu` (`--no-ff`), in C:/r/loomora-vector-path-cpu.
+2. Test-only fix in `core/tests/path/test_vector_run.cpp`: the reader follows the actual schema of `core/tests/vectors-010.json` (question.md Q23).
+3. Tick the iteration 1 tasks: T001, T005, T008, T009, T010, T022, T023, T024, T025, T026, T027, T044, T049, T062, T063, T064, T065, T093 (T002 already ticked).
+4. Docs repo: merge branch `feat/vector-path-cpu` into its `master` (in C:/r/loomora/docs/implementation), then move the submodule pointer in the feature branch.
+5. Merge `feat/vector-path-cpu` into `master` (`--no-ff`).
+6. Delete the sub-agent branches, the docs branch, the worktrees, and their submodules first (CLAUDE.md order).
+
+Iteration 2 (T011, T016, T018, T042, T043) starts from the new `master`, with the interface of question.md Q12 and the other-nail and inner-contour selftest cases of Q7.
+
 ## Format: [ID] [Story] Description
 
 - **[Story]**: US1, US2 or US3, used only in the user story tasks
