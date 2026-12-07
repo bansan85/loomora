@@ -231,3 +231,164 @@ TEST_CASE("test_motif_method_refusals_are_answers", "[placement][motif]") {
         CHECK(text_of(token.doc, "code") == "unknown_token");
     }
 }
+
+namespace {
+
+// The answer of loomora_placement_validate and of loomora_placement_check for a request: the return code, the field and
+// the message. Neither places nails, and a motif request needs no "frame".
+struct Verdict {
+    int32_t code;
+    std::string field;
+    std::string message;
+    Verdict() : code(0) {}
+};
+
+Verdict validate_of(Editor &editor, const std::string &params) {
+    INFO(params);
+    Input input;
+    const loomora_placement_input in = input.make(params);
+    char field[128];
+    char message[512];
+    std::memset(field, 0, sizeof field);
+    std::memset(message, 0, sizeof message);
+    Verdict v;
+    v.code = loomora_placement_validate(editor.e, &in, field, sizeof field, message, sizeof message);
+    v.field = field;
+    v.message = message;
+    return v;
+}
+
+Verdict check_of(Editor &editor, const std::string &params, int32_t has_picture) {
+    INFO(params);
+    char field[128];
+    char message[512];
+    std::memset(field, 0, sizeof field);
+    std::memset(message, 0, sizeof message);
+    Verdict v;
+    v.code = loomora_placement_check(editor.e, params.c_str(), has_picture, field, sizeof field, message, sizeof message);
+    v.field = field;
+    v.message = message;
+    return v;
+}
+
+// The reason that loomora_placement_run gives for a request that it refuses as an answer.
+std::string run_reason(Editor &editor, const std::string &params) {
+    Answer answer;
+    run_ok(editor, params, answer);
+    CHECK(text_of(answer.doc, "status") == "refused");
+    return text_of(answer.doc, "reason");
+}
+
+} // namespace
+
+TEST_CASE("test_motif_validate_passes_a_valid_request_without_frame", "[placement][motif]") {
+    // A motif request has no "frame" and no picture rule: validate and check answer passed, with no field and no message,
+    // as for a valid layout placement. The picture type solid_shapes is accepted.
+    Editor editor;
+    const std::string base = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
+    const std::string ok = request(kHatching45, base);
+    const Verdict validated = validate_of(editor, ok);
+    CHECK(validated.code == 0);
+    CHECK(validated.field.empty());
+    CHECK(validated.message.empty());
+    for (int32_t has_picture = 0; has_picture < 2; ++has_picture) {
+        const Verdict checked = check_of(editor, ok, has_picture);
+        CHECK(checked.code == 0);
+        CHECK(checked.field.empty());
+        CHECK(checked.message.empty());
+    }
+    CHECK(validate_of(editor, request(kHatching45, base + ",\"picture_type\":\"solid_shapes\",\"string_diameter_mm\":1"))
+              .code == 0);
+}
+
+TEST_CASE("test_motif_validate_names_the_member_of_the_request", "[placement][motif]") {
+    // A member that is missing or out of its type or range is refused as the run refuses it: LOOMORA_ERR_INVALID_ITEM,
+    // the message "<field>: <why>" and the field before the colon.
+    Editor editor;
+    const std::string two = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
+    struct Case {
+        std::string params;
+        const char *field;
+    };
+    const Case cases[] = {
+        {request(kHatching45, ",\"min_distance_mm\":2"), "nail_diameter_mm"},
+        {request(kHatching45, ",\"nail_diameter_mm\":2"), "min_distance_mm"},
+        {"{\"method\":\"motif\",\"min_distance_mm\":2,\"nail_diameter_mm\":2}", "motif"},
+        {request(kHatching45, two + ",\"string_diameter_mm\":0"), "string_diameter_mm"},
+        {request(kHatching45, two + ",\"max_nails\":0"), "max_nails"},
+        {request(kHatching45, two + ",\"picture_type\":\"drawing\""), "picture_type"},
+    };
+    for (std::size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        INFO(cases[i].params);
+        const Verdict validated = validate_of(editor, cases[i].params);
+        CHECK(validated.code == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(validated.field == cases[i].field);
+        CHECK(validated.message.compare(0, validated.field.size() + 2, validated.field + ": ") == 0);
+        const Verdict checked = check_of(editor, cases[i].params, 0);
+        CHECK(checked.code == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(checked.field == cases[i].field);
+        CHECK(checked.message == validated.message);
+        // The run refuses the same request with the same code and field.
+        run_refused_member(editor, cases[i].params, cases[i].field);
+    }
+}
+
+TEST_CASE("test_motif_validate_gives_the_reason_of_the_run", "[placement][motif]") {
+    // The refusals that the run gives as answers (the picture, the parameters of the motif, V1, V2) are refused by
+    // validate and check with LOOMORA_ERR_INVALID_ITEM, the message equal to the reason of the answer and the field the
+    // member that the reason starts with (picture_type for a photograph).
+    Editor editor;
+    const std::string base = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
+    struct Case {
+        std::string params;
+        const char *field;
+    };
+    const Case cases[] = {
+        {request(kHatching45, base + ",\"picture_type\":\"photograph\""), "picture_type"},
+        {request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":0.5}}", base),
+         "hatching.step_mm"},
+        {request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"spacing_mm\":5}}", base), "spacing_mm"},
+        {request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":2}}",
+                 base + ",\"string_diameter_mm\":3"),
+         "hatching.step_mm"},
+        {request("{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{\"shape\":\"squares\",\"cell_size_mm\":1}}",
+                 base),
+         "polygonal_patterns.cell_size_mm"},
+        {request("{\"pattern\":\"cubes\"}", base), "pattern"},
+        {request("{\"hatching\":{}}", base), "pattern"},
+    };
+    for (std::size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        INFO(cases[i].params);
+        const std::string reason = run_reason(editor, cases[i].params);
+        const Verdict validated = validate_of(editor, cases[i].params);
+        CHECK(validated.code == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(validated.message == reason);
+        CHECK(validated.field == cases[i].field);
+        const Verdict checked = check_of(editor, cases[i].params, 1);
+        CHECK(checked.code == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(checked.message == reason);
+        CHECK(checked.field == cases[i].field);
+    }
+}
+
+TEST_CASE("test_motif_validate_does_not_place", "[placement][motif]") {
+    // V4 (a step larger than the shape) and V3 (more nails than max_nails) need the nails: the run refuses them,
+    // validate and check do not place and pass.
+    Editor editor;
+    const std::string base = ",\"min_distance_mm\":2,\"nail_diameter_mm\":2";
+    const std::string v4 = request("{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":100}}", base);
+    const std::string v3 = request(kHatching45, base + ",\"max_nails\":4");
+    CHECK(run_reason(editor, v4).size() > 0);
+    CHECK(run_reason(editor, v3).size() > 0);
+    CHECK(validate_of(editor, v4).code == 0);
+    CHECK(validate_of(editor, v3).code == 0);
+    CHECK(check_of(editor, v4, 0).code == 0);
+    CHECK(check_of(editor, v3, 0).code == 0);
+}
+
+TEST_CASE("test_motif_validate_leaves_layout_requests_alone", "[placement][motif]") {
+    // A request whose method is not motif is still read as a layout placement: it needs "frame".
+    Editor editor;
+    const Verdict v = validate_of(editor, "{\"method\":\"outline\",\"min_distance_mm\":2,\"nail_diameter_mm\":2}");
+    CHECK(v.code != 0);
+}
