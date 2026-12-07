@@ -89,6 +89,13 @@ LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora
                                           loomora_progress_fn progress, void *user,
                                           loomora_placement **out, char *field, size_t field_cap);
 
+/* Method "motif" of loomora_placement_run: when the params_json holds "method":"motif", the run places the nails of a
+   motif (the object "motif" with its pattern and parameters, "min_distance_mm", "nail_diameter_mm", and optional
+   "string_diameter_mm", "max_nails", "picture_type", "composition_offset_mm") on the solid shapes of the input, and
+   stores no layout. The answer is the report of the handle: {"status":"ok","nail_count",...,"refused_strings",
+   "motif"} when the motif is accepted, or {"status":"refused","code","reason"} when it is refused. A refused motif
+   returns 0 with a handle that holds no nail. Refusal codes are the closed list of motif.hpp (contracts/motif-layout.md,
+   section 3). */
 /* The number of placed nails (0 or more), or LOOMORA_ERR_INVALID for a NULL handle. */
 LOOMORA_API int64_t loomora_placement_count(const loomora_placement *p);
 
