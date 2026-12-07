@@ -517,8 +517,10 @@ struct Project {
 
 typedef std::unique_ptr<loomora_editor, void (*)(loomora_editor *)> EditorPtr;
 
-// Compute nails: the motif of the setup placed on the first outer ring of its picture, the holes as exclusions. The input
-// of loomora_placement_run holds one outline: the other outer rings of a picture with several are not passed.
+// Compute nails: the motif of the setup placed on the solid shapes of its picture. The input of loomora_placement_run holds
+// the first outer ring as the outline (the holes as exclusions) and the picture as the gray raster, row 0 at the top. The
+// method motif places the motif on each shape traced from the raster, as the run does, so the other outer rings of a
+// picture with several are placed too.
 std::vector<loomora_nail> place_motif(loomora_editor *editor, const Setup &setup, std::uint32_t frame) {
     const std::vector<Ring> &rings = setup.scene.rings;
     Ring outline = rings.front();
@@ -539,9 +541,13 @@ std::vector<loomora_nail> place_motif(loomora_editor *editor, const Setup &setup
     in.exclusions = holes.empty() ? nullptr : &holes[0];
     in.exclusion_counts = hole_counts.empty() ? nullptr : &hole_counts[0];
     in.exclusion_total = hole_counts.size();
-    in.gray = nullptr;
-    in.gray_width = 0;
-    in.gray_height = 0;
+    const Bytes rgba = raster_of(setup.scene);
+    Bytes gray(static_cast<std::size_t>(kSidePx) * kSidePx);
+    for (std::size_t i = 0; i < gray.size(); ++i)
+        gray[i] = rgba[i * 4]; // the scene is grey: the red channel is the luma
+    in.gray = &gray[0];
+    in.gray_width = kSidePx;
+    in.gray_height = kSidePx;
     loomora_placement *out = nullptr;
     char field[128];
     std::memset(field, 0, sizeof field);
