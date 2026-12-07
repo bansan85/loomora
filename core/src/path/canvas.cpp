@@ -1,6 +1,7 @@
 // Path computation, canvas (spec 006): see canvas.hpp.
 #include "path/canvas.hpp"
 #include "path/fixed_math.hpp"
+#include "path/greedy_internal.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -249,6 +250,26 @@ std::vector<std::int64_t> luma_layers_q8(double transparency, bool solid) {
 std::int64_t max_layers_q8(double transparency) {
     // The count of black: luma 1 (0 is read as 1), T = 1/255.
     return layers_of_luma(1, layer_coefficient_q32(layer_transparency_q32(transparency)));
+}
+
+double vector_residual_percent(const std::vector<std::int64_t> &target, const std::vector<std::int64_t> &residual,
+                               const std::vector<bool> &mask, double transparency) {
+    // The same error as the photographic run: the sum of gap_q32 over the pixels, then percent_q32 (greedy.cpp), so the
+    // formula of ADR 0039 point 4 exists once. Only the pixels of the shape count (FR-011).
+    if (target.size() != residual.size() || target.size() != mask.size())
+        return 0.0;
+    const std::uint64_t coefficient = layer_coefficient_q32(layer_transparency_q32(transparency));
+    const std::int64_t max_layers = max_layers_q8(transparency);
+    detail::ErrorSum total = {0, 0};
+    for (std::size_t p = 0; p < target.size(); ++p) {
+        if (!mask[p])
+            continue;
+        ++total.count;
+        total.sum += detail::gap_q32(coefficient, max_layers, target[p], residual[p]);
+    }
+    if (total.count == 0)
+        return 0.0;
+    return static_cast<double>(detail::percent_q32(total.sum, total.count)) / 4294967296.0;
 }
 
 Region allowed_region(const Polygon &outline, const Region &exclusions) {

@@ -79,6 +79,14 @@ std::vector<std::int64_t> luma_layers_q8(double transparency, bool solid);
 // a = 0.001 it is 5538 layers, about 1.418e6 units.
 std::int64_t max_layers_q8(double transparency);
 
+// The residual error of a vector run (FR-011, ADR 0039 point 4): the transmittance error in percent, 100 times the mean
+// over the pixels of the shape (mask true) of |T_target - T_reached|, between 0 and 100. target holds the layer count of
+// each pixel (Q8, as luma_layers_q8) and residual what is left of it after the strings placed. It uses the error
+// code of the photographic run (gap_q32 and percent_q32 of greedy_internal.hpp). The three arrays have the same size,
+// row by row, otherwise the result is 0, and a shape with no pixel gives 0. The pixels outside the mask do not count.
+double vector_residual_percent(const std::vector<std::int64_t> &target, const std::vector<std::int64_t> &residual,
+                               const std::vector<bool> &mask, double transparency);
+
 // A closed polygon in integer micrometres (the first point is not repeated), and a region as the polygon library
 // returns it: outer contours and holes, filled with the nonzero rule (research D2, D17).
 typedef std::vector<Point> Polygon;
