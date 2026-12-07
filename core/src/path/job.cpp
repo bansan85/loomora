@@ -71,6 +71,32 @@ std::int32_t refuse(char *msg, std::size_t cap, const char *field, const char *t
     return LOOMORA_ERR_INVALID_ITEM;
 }
 
+// Writes a refusal of a vector run to msg as {"status":"refused","code":"<token>","reason":"<text>"}, the same shape as
+// the refusals of check_vector_run (c_api_path.cpp) and of Compute nails, and returns LOOMORA_ERR_INVALID_ITEM. Only
+// the codes of the closed list of motif.hpp reach it. msg may be null.
+std::int32_t refuse_vector(const placement::Refusal &refusal, char *msg, std::size_t cap) {
+    rapidjson::StringBuffer out;
+    rapidjson::Writer<rapidjson::StringBuffer> w(out);
+    w.StartObject();
+    w.Key("status");
+    w.String("refused");
+    w.Key("code");
+    w.String(placement::refusal_token(refusal.code));
+    w.Key("reason");
+    w.String(refusal.reason.c_str(), static_cast<rapidjson::SizeType>(refusal.reason.size()));
+    w.EndObject();
+    set_message(msg, cap, std::string(out.GetString(), out.GetSize()));
+    return LOOMORA_ERR_INVALID_ITEM;
+}
+
+// The same, for a code and a reason that no shared check of motif.hpp writes.
+std::int32_t refuse_vector(placement::RefusalCode code, const char *reason, char *msg, std::size_t cap) {
+    placement::Refusal refusal;
+    refusal.code = code;
+    refusal.reason = reason;
+    return refuse_vector(refusal, msg, cap);
+}
+
 // The pairing of the request (spec 010, FR-021): the token of the member "pairing", greedy_local when it is absent.
 // The text has already been parsed by parse_request, so it is a JSON object. A value that is not "greedy_local" or
 // "exact" is refused with the field "pairing". Returns 0 and *out, or LOOMORA_ERR_INVALID_ITEM with msg.
@@ -606,13 +632,18 @@ const std::size_t kNoNail = static_cast<std::size_t>(-1);
 // kNoNail when it was refused for lying closer than the layout minimum distance to a layout nail. `edges` are the
 // candidate strings of the pattern, between candidate indices, and `edge_shape[e]` is the shape that holds edge e.
 // `added` are the nails the run adds, in candidate order, and the nail at position k has the index (layout nail count
-// + k).
+// + k). `has_refusal` is true when place_motif refused a shape for a reason other than `no_string_fits` (such as a motif
+// that needs more nails than the placement allows), and `refusal` is the first such refusal, so that a run with no
+// candidate can report it instead of a misleading `no_string_fits`.
 struct ContourCandidates {
+    ContourCandidates() : has_refusal(false) {}
     std::vector<placement::Nail> nails;
     std::vector<std::size_t> nail_of;
     std::vector<placement::GraphEdge> edges;
     std::vector<std::size_t> edge_shape;
     std::vector<placement::Nail> added;
+    bool has_refusal;
+    placement::Refusal refusal;
 };
 
 // What plan_vector_route reads (spec 010, research R-05, R-09, R-10). `nails` and `table` are the nails of the layout
@@ -706,8 +737,13 @@ ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shape
     for (std::size_t s = 0; s < shapes.size(); ++s) {
         placement::MotifPlacement placed;
         placement::Refusal refusal;
-        if (!placement::place_motif(solid_shape_of(shapes[s]), motif, min_distance_um, placed, refusal))
+        if (!placement::place_motif(solid_shape_of(shapes[s]), motif, min_distance_um, placed, refusal)) {
+            if (!result.has_refusal && refusal.code != placement::RefusalCode::kNoStringFits) {
+                result.has_refusal = true;
+                result.refusal = refusal;
+            }
             continue;
+        }
         const std::size_t base = result.nails.size();
         for (std::size_t c = 0; c < placed.nails.size(); ++c) {
             const std::int64_t cx = placed.nails[c].x_um, cy = placed.nails[c].y_um;
@@ -761,6 +797,32 @@ ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shape
         }
     }
     return result;
+}
+
+// V4 `no_string_fits` for the candidates of a contour run (data-model.md section 3): the pattern has at least one string
+// in the shapes of the picture. The count that matters is the pattern's: the hatching parts, the lattice edges, or for
+// the triangulation the nails (it needs 3 at least). When the candidates are empty because place_motif refused a shape
+// for another reason, that refusal is reported instead. Returns true when the rule holds and leaves `refusal` unchanged.
+bool check_contour_fits(VectorPattern pattern, const ContourCandidates &candidates, placement::Refusal &refusal) {
+    bool fits = true;
+    placement::Refusal found;
+    switch (pattern) {
+    case kVectorHatching:
+        fits = placement::check_hatching_lines(candidates.edges.size(), found);
+        break;
+    case kVectorPolygonal:
+        fits = placement::check_lattice_edges(candidates.edges.size(), found);
+        break;
+    case kVectorTriangulation:
+        fits = placement::check_triangulation_nails(candidates.nails.size(), found);
+        break;
+    default:
+        break;
+    }
+    if (fits)
+        return true;
+    refusal = candidates.has_refusal && candidates.nails.empty() ? candidates.refusal : found;
+    return false;
 }
 
 StringRules rules_of(const RegionGeometry &region, const PlanInput &in) {
@@ -1400,6 +1462,10 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             // The solid shapes of the picture and their pixels on the canvas. The residual error of the run counts
             // these pixels only (FR-011), and a string takes its layers from them only.
             s.v_shapes = trace_shapes(luma, window.w, window.h, width_um, height_um, origin_x, origin_y);
+            // `no_solid_shape`: the picture holds no solid shape for the run (data-model.md section 3).
+            if (s.v_shapes.empty())
+                return refuse_vector(placement::RefusalCode::kNoSolidShape, "no solid shape lies in the layout", msg,
+                                     cap);
             Region shape_region;
             for (std::size_t k = 0; k < s.v_shapes.size(); ++k) {
                 shape_region.push_back(s.v_shapes[k].outer);
@@ -1424,6 +1490,17 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             nails.push_back(n);
             s.nail_ids.push_back(nails_table.id[i]);
         }
+        // `no_nail_in_shape`: no nail of the layout lies in a shape of the picture (data-model.md section 3), checked
+        // before the nails of a contour run are placed, so that a run with nothing to join is refused at once.
+        if (s.vector_mode) {
+            bool any_in_shape = false;
+            for (std::size_t i = 0; i < nails.size() && !any_in_shape; ++i)
+                any_in_shape = shape_holding(s.v_shapes, static_cast<double>(nails[i].centre.x),
+                                             static_cast<double>(nails[i].centre.y)) < s.v_shapes.size();
+            if (!any_in_shape)
+                return refuse_vector(placement::RefusalCode::kNoNailInShape, "no nail of the layout lies in the shape",
+                                     msg, cap);
+        }
         // A contour layout run (FR-019 b, research O-5 option A): the run places the nails of the pattern on the shapes
         // of the picture with the parameters of the request, keeps every layout nail and adds the candidates that lie
         // at least the minimum distance from every layout nail. The added nails follow the layout nails in the nail
@@ -1432,6 +1509,19 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
         s.v_contour_run = s.vector_mode && is_contour_run(s.v_pattern, s.vector_input.has_motif);
         if (s.v_contour_run) {
             s.v_contour = place_contour_candidates(s.v_shapes, s.v_motif, mm_to_um(min_distance_mm), nails);
+            // V4 `no_string_fits`: the pattern has no string in the shapes of the picture.
+            placement::Refusal fits;
+            if (!check_contour_fits(s.v_pattern, s.v_contour, fits))
+                return refuse_vector(fits, msg, cap);
+            // V3 `nail_cap_exceeded` at the run: the layout nails plus the added nails against the Maximum number of
+            // nails of the layout (compute.json, layouts.<id>.max_nails, 0 or absent for no cap).
+            const json::Value *layout_entry = entry_of(checked.compute, "layouts", checked.layout);
+            const json::Value *cap_value = layout_entry != nullptr ? member(*layout_entry, "max_nails") : nullptr;
+            const std::size_t nail_cap =
+                cap_value != nullptr && cap_value->IsUint() ? static_cast<std::size_t>(cap_value->GetUint()) : 0;
+            placement::Refusal over;
+            if (nail_cap != 0 && !placement::check_run_nail_cap(nails.size() + s.v_contour.added.size(), nail_cap, over))
+                return refuse_vector(over, msg, cap);
             double largest_mm = 0.0;
             for (std::size_t i = 0; i < nails_table.size(); ++i)
                 largest_mm = std::max(largest_mm, nails_table.diameter[i]);
