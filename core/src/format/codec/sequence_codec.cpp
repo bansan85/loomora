@@ -254,13 +254,15 @@ void SequenceReader::finish() {
 }
 
 void decode_sequence(const Source &source, std::vector<SequenceStep> *out, std::uint64_t first,
-                     std::uint64_t max_count, std::uint32_t *total_count, bool *levels) {
+                     std::uint64_t max_count, std::uint32_t *total_count, bool *levels, bool *kinds) {
     out->clear();
     SequenceReader reader(source);
     if (total_count != nullptr)
         *total_count = reader.count();
     if (levels != nullptr)
         *levels = reader.has_levels();
+    if (kinds != nullptr)
+        *kinds = reader.has_kinds();
     // Each record takes at least 2 bytes: a count above that is caught as seq.count while reading.
     std::uint64_t reserve = max_count;
     if (reserve > reader.count())

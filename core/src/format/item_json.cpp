@@ -366,6 +366,8 @@ std::string result_json(const model::Result &r) {
     w.field_uint("added_strings", r.added_strings);
     w.field_uint("duplicated_strings", r.duplicated_strings);
     w.field_uint("left_out_strings", r.left_out_strings);
+    if (r.has_stop_reason)
+        w.field_uint("stop_reason", r.stop_reason);
     w.end_object();
     return out;
 }

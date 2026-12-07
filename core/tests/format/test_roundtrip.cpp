@@ -253,7 +253,9 @@ TEST_CASE("basic round trip: every field is read back", "[format][roundtrip]") {
                "{\"id\":1,\"name\":\"Portrait on circle\",\"created_at\":\"2026-11-17T09:30:00Z\",\"frame\":1,"
                "\"layout\":1,\"images\":[{\"image\":1}],\"spools\":[{\"spool\":1,\"length_mm\":1000},{\"spool\":2,"
                "\"length_mm\":1010},{\"spool\":3,\"length_mm\":1020}],\"steps\":5000,\"levels\":false,"
-               "\"thumbnail\":{\"entry\":\"results/1/thumb.png\"},\"settings\":{\"entry\":\"results/1/settings.json\"}}");
+               "\"thumbnail\":{\"entry\":\"results/1/thumb.png\"},\"settings\":{\"entry\":\"results/1/settings.json\"},"
+               // The members of a vector run (spec 010) are written for every result: an empty list and 0 when none.
+               "\"added_nails\":[],\"added_strings\":0,\"duplicated_strings\":0,\"left_out_strings\":0}");
 
     // Unknown identifiers and kinds.
     CHECK(loomora_project_item_json(p, LOOMORA_KIND_SPOOL, 99, nullptr, 0) == LOOMORA_ERR_NOT_FOUND);

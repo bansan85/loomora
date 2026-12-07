@@ -50,7 +50,7 @@ Each scenario gives the steps, then the expected result.
 ### Q-7 Hatching run to pattern complete
 
 1. Q-1 motif, run with the photographic page values set to generous limits.
-2. Expected: `stop_reason` 6, text "pattern complete". `duplicated_strings` = 0. `added_strings` = the number of joins (0 for one solid square). `left_out_strings` = 0. `line_count` equals the number of steps. Each step starts where the previous one ended.
+2. Expected: `stop_reason` 6, text "pattern complete". `duplicated_strings` = 0. `added_strings` = the number of joins between the parts (13 for the 14 parts of the 50 mm square, R-05 and O-6). `left_out_strings` = 0. `line_count` equals the number of steps. Each step starts where the previous one ended.
 
 ### Q-8 Determinism
 

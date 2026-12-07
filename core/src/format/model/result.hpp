@@ -73,6 +73,8 @@ struct Result {
     std::uint64_t added_strings = 0;        // joining strings drawn (spec 010 O-6), 0 when none
     std::uint64_t duplicated_strings = 0;   // pattern strings drawn a second time (spec 010 FR-009), 0 when none
     std::uint64_t left_out_strings = 0;     // pattern strings left out for a missing end nail (FR-008), 0 when none
+    bool has_stop_reason = false;           // a vector run stores why it stopped (spec 010 E-10); a photographic one does not
+    std::uint32_t stop_reason = 0;          // 1 to 6 (data-model E-10), meaningful when has_stop_reason
 };
 
 // `frame_kind` is the kind of the result's frame (it decides how many images and whether views

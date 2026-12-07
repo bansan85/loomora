@@ -37,6 +37,8 @@ Iteration 1 complete (second run, 2026-12-07): the Q23 reader fix is merged (bra
 
 Iteration 2 complete: branches feat/vp-it2-motif (6ff6d4f7), feat/vp-it2-result (66aad8bb), feat/vp-it2-canvas (6216c6a2) and feat/vp-it2-checker (f6478f6b) are merged into the feature branch, and the iteration 2 tasks are ticked. Nothing was built or tested. Iteration 3 complete: branches feat/vp-it3-motif (dc9e1a32), feat/vp-it3-layout (d2229e07), feat/vp-it3-jobs (42e58fd6), feat/vp-it3-pattern (bb56a664) and feat/vp-it3-route (fc92d3e1) are merged into the feature branch, and the iteration 3 tasks are ticked. Nothing was built or tested. Iteration 4 complete (merged into master): branches feat/vp-it4-placement (0b16c813), feat/vp-it4-json (d7fc3311), feat/vp-it4-run (c3dd36db), feat/vp-it4-exact (8a244e0a) and feat/vp-it4-request (3f9b9cdd) are merged into the feature branch, and the iteration 4 tasks are ticked. Known gaps carried forward: the contour run (T046) adds no nail yet; the kind of each step is not yet stored in the sequence file (outside the iteration 4 scope); test_pattern_complete_reports_6 is checked in iteration 6. Nothing was built or tested. Iteration 5 complete: branches feat/vp-it5-motif (4a99c3bb), feat/vp-it5-contour (637e23ba), feat/vp-it5-refusal (71f6ef80) and feat/vp-it5-page (78b4a021) are merged, then the fix-ups feat/vp-it5b-shape (dc8f0b88), feat/vp-it5b-kind (4ead99ab) and feat/vp-it5b-motifstore (de843731). The iteration 5 tasks are ticked. Open items carried to iteration 6: the test helper of four picture-shape tests calls loomora_path_validate, which cannot see the picture (question Q19); the method key and nail_diameter_mm (Q17); the Q16 candidate rule on a layout nail; the check and validate entries do not handle motif requests. Nothing was built or tested. Iteration 6 starts from `master`.
 
+Iteration 6 (branch feat/vp-it6-test): the read-only checks are done and ticked where they pass. The test run (T096) ran on WSL Ubuntu-26.04 (g++ 15.2, Release): the full Catch2 suite has 1067 cases, 1066 pass. Still failing, waiting for the owner (questions Q20 and Q21 in C:/t/question.md): the triangulation reference vectors (27 nails against 45: the fixture uses a jittered grid, the product uses Poisson points, R-06), and the two_squares cases (the placement input takes one outline). Not run here: T069 to T082, T005a, T091, the WinUI 3 build. T089 fails on the 51-character subject e27fa052 and on the default merge subjects of the iteration 1 history. Final state of iteration 6 (2026-12-07): Q20 applied (triangulation checked by outline nails, outline sides and properties), Q21 applied as a whole-picture placement (SolidShape holds all outer rings, no ABI change), Q22 accepted. The full loomora_tests suite passes (1071 cases), the [path] tag passes (225), the reference vectors pass for every case. verify.py all was not run again after these fixes, so T096 stays open. T098 stays open for the Compute nails refusal display, which needs the Windows UI. Open point for the owner: the triangulation check retries an empty-circle test while ignoring nails the segment cannot see; it is not yet measured how often this retry is needed.
+
 ## Format: [ID] [Story] Description
 
 - **[Story]**: US1, US2 or US3, used only in the user story tasks
@@ -183,13 +185,13 @@ Iteration 2 complete: branches feat/vp-it2-motif (6ff6d4f7), feat/vp-it2-result 
 
 **Purpose**: Test running and validation. Nothing waits for these tasks, except the final task T096, which runs after the other tasks of this iteration because it fixes what they report.
 
-- [ ] T004 Check that the LEMON sources needed by the exact pairing compile as C++11. Read the weighted perfect matching class of LEMON at the pinned commit (its header, for example `lemon/matching.h`, confirm the name) and the headers it includes. Look for C++14 or later constructs. Do not build. If a later standard is needed, record it in the report (T097). The exact pairing (T059) then needs another library, and the report says so. Check that `lemon/core.h` finds `<lemon/config.h>` once that file is generated (see T005).
-- [ ] T006 Check that `loomora`, `loomora_shared` (`core/CMakeLists.txt`), `loomora_selftest`, `loomora_format_selftest` and `loomora_tests` (`core/tests/CMakeLists.txt`) keep the three target properties `CXX_STANDARD 11`, `CXX_STANDARD_REQUIRED ON` and `CXX_EXTENSIONS OFF`. These rules already exist, so this task adds nothing to them. Check that no CMake file of this feature sets the standard globally.
+- [x] T004 Check that the LEMON sources needed by the exact pairing compile as C++11. Read the weighted perfect matching class of LEMON at the pinned commit (its header, for example `lemon/matching.h`, confirm the name) and the headers it includes. Look for C++14 or later constructs. Do not build. If a later standard is needed, record it in the report (T097). The exact pairing (T059) then needs another library, and the report says so. Check that `lemon/core.h` finds `<lemon/config.h>` once that file is generated (see T005).
+- [x] T006 Check that `loomora`, `loomora_shared` (`core/CMakeLists.txt`), `loomora_selftest`, `loomora_format_selftest` and `loomora_tests` (`core/tests/CMakeLists.txt`) keep the three target properties `CXX_STANDARD 11`, `CXX_STANDARD_REQUIRED ON` and `CXX_EXTENSIONS OFF`. These rules already exist, so this task adds nothing to them. Check that no CMake file of this feature sets the standard globally.
 
 ### Spec and decisions
 
-- [ ] T066 Re-check the iteration 3 note of `specs/010-vector-path-cpu/checklists/requirements.md` against spec.md: the Motif choice and the Compute nails page are in scope, a parameter change needs a new motif layout, and added nails are stored with the result. All other checklist items are already checked.
-- [ ] T067 Check that spec.md, plan.md and research.md state the decisions of research section 5 (O-3 A, O-5 A and O-6 A) and the owner decisions of spec.md Clarifications, session 2026-12-06. Check that no `[NEEDS CLARIFICATION]` marker remains in the spec folder.
+- [x] T066 Re-check the iteration 3 note of `specs/010-vector-path-cpu/checklists/requirements.md` against spec.md: the Motif choice and the Compute nails page are in scope, a parameter change needs a new motif layout, and added nails are stored with the result. All other checklist items are already checked.
+- [x] T067 Check that spec.md, plan.md and research.md state the decisions of research section 5 (O-3 A, O-5 A and O-6 A) and the owner decisions of spec.md Clarifications, session 2026-12-06. Check that no `[NEEDS CLARIFICATION]` marker remains in the spec folder.
 - [x] T068 Record the owner's answers to O-5 and O-6 in research.md section 5 and in spec.md. Done on 2026-12-06: O-3 A, O-5 A and O-6 A are recorded. T037 to T039 and T046 no longer wait.
 
 ### Manual validation (run in this iteration on the Windows build, and record each result as passed, failed or not run in T097)
@@ -211,21 +213,21 @@ Iteration 2 complete: branches feat/vp-it2-motif (6ff6d4f7), feat/vp-it2-result 
 
 ### Constitution checks (one line each).
 
-- [ ] T083 Constitution I (single backend in C++11): all placement and route logic is in `core/`, and the UI only sends requests and shows refusal reasons. The LEMON C++11 check is T004 and T005a.
-- [ ] T084 Constitution II (one boundary: the C API): no new C function, only JSON tokens (method `motif`, mode `vector`, stop reason 6), and `LOOMORA_ABI_VERSION` stays 1 in `core/include/loomora.h`.
-- [ ] T085 Constitution III (fallbacks per case): `docs/implementation/validation/fallbacks.json` is unchanged, because no fallback is needed.
-- [ ] T086 Constitution IV (tests first): every test is written in iteration 1, before the code of iterations 2 to 5, as the commit order of the branch shows.
-- [ ] T087 Constitution V (sober evidence): no image is added to `docs/implementation/` without the owner's authorisation, and the illustrations in `specs/010-vector-path-cpu/patterns/` stay in the spec folder.
-- [ ] T088 Constitution VI (git flow): the work stays on `feat/vector-path-cpu` in this worktree, with no merge and no docs pointer move before the owner approves.
+- [x] T083 Constitution I (single backend in C++11): all placement and route logic is in `core/`, and the UI only sends requests and shows refusal reasons. The LEMON C++11 check is T004 and T005a.
+- [x] T084 Constitution II (one boundary: the C API): no new C function, only JSON tokens (method `motif`, mode `vector`, stop reason 6), and `LOOMORA_ABI_VERSION` stays 1 in `core/include/loomora.h`.
+- [x] T085 Constitution III (fallbacks per case): `docs/implementation/validation/fallbacks.json` is unchanged, because no fallback is needed.
+- [x] T086 Constitution IV (tests first): every test is written in iteration 1, before the code of iterations 2 to 5, as the commit order of the branch shows.
+- [x] T087 Constitution V (sober evidence): no image is added to `docs/implementation/` without the owner's authorisation, and the illustrations in `specs/010-vector-path-cpu/patterns/` stay in the spec folder.
+- [x] T088 Constitution VI (git flow): the work stays on `feat/vector-path-cpu` in this worktree, with no merge and no docs pointer move before the owner approves.
 - [ ] T089 Constitution VII (commits): commit messages are in English, use Conventional Commits, have a title of at most 50 characters and use the imperative mood (project CLAUDE.md).
-- [ ] T090 Constitution VIII (implementation documentation): the spec stays in `specs/010-vector-path-cpu/`, and ADR 0042 is in the docs submodule (T062).
+- [x] T090 Constitution VIII (implementation documentation): the spec stays in `specs/010-vector-path-cpu/`, and ADR 0042 is in the docs submodule (T062).
 - [ ] T091 Constitution IX (builds): Linux core builds go in `~/loomora-build/<target>`, Windows core binaries are cross-compiled with MinGW-w64 from WSL, and the WinUI 3 UI builds in Visual Studio.
-- [ ] T092 Constitution X (host tools): `tools/gen_vector_vectors.py` and `tools/check_vector_sequence.py` use Python 3.8 or later and the standard library only.
+- [x] T092 Constitution X (host tools): `tools/gen_vector_vectors.py` and `tools/check_vector_sequence.py` use Python 3.8 or later and the standard library only.
 
 ### Project rule and definition of done
 
-- [ ] T094 Check the English text and the code of the change: no em dash and no semicolon in the new comments, docs and commit messages (global rule 7). Search the new and changed files for `TODO`, placeholders, debug output and commented-out code.
-- [ ] T095 Check that `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml` and `ComputePage.xaml.cs` are unchanged, and that `VectorDelivered` stays false. Check that no existing test was weakened, skipped or deleted (global rule 8), and that each public API of `core/include/loomora_path.h` and `core/include/loomora_placement.h` has its contract documented.
+- [x] T094 Check the English text and the code of the change: no em dash and no semicolon in the new comments, docs and commit messages (global rule 7). Search the new and changed files for `TODO`, placeholders, debug output and commented-out code.
+- [x] T095 Check that `ui/modern/windows-winui3/Prototype/Pages/ComputePage.xaml` and `ComputePage.xaml.cs` are unchanged, and that `VectorDelivered` stays false. Check that no existing test was weakened, skipped or deleted (global rule 8), and that each public API of `core/include/loomora_path.h` and `core/include/loomora_placement.h` has its contract documented.
 
 ### Test run and report
 

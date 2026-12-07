@@ -72,7 +72,7 @@ Each decision has a Decision, a Rationale and Alternatives. All items were decid
 
 ### R-08 Eulerian path placement
 
-- **Decision**: No motif. The nails come from a contour layout, placed by the Outline method or Along the contour of the shape (spec table). The run uses the outline nails of each cycle, the outer outline and each hole. The run adds no nail in the proposed base case (O-5 is open).
+- **Decision**: No motif. The nails come from a contour layout, placed by the Outline method or Along the contour of the shape (spec table). The run uses the outline nails of each cycle, the outer outline and each hole. The run adds no nail in the proposed base case (O-5 decided, option A: the contour rule applies).
 - **Rationale**: The pattern has no parameter. Its nails are the outline's own nails. A motif would be a second source of the same nails.
 - **Alternatives**: A motif with a count parameter (rejected: the outline placement already sets the count).
 

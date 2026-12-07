@@ -469,12 +469,15 @@ std::uint32_t ProjectEditor::add_result(const model::Result &result, StepSource 
     // The sequence: every record against the layout and the selection, then encoded.
     std::vector<std::uint32_t> nail_ids(layout_nails(r.layout).id);
     std::sort(nail_ids.begin(), nail_ids.end());
-    std::vector<unsigned char> attached(r.spools.size(), 0);
     MemorySink sink;
     // A vector result (spec 010, research R-17) stores the kind of each step: its layout carries a motif, or the
     // result records a run member. A photographic result has no kind byte (every step reads back as a pattern step).
     const bool kinds = lit->second.layout.has_motif || !r.added_nails.empty() || r.added_strings != 0 ||
                        r.duplicated_strings != 0 || r.left_out_strings != 0;
+    // The steps of a vector run are the nails the strings reach, one record per string: the string is attached to the
+    // start nail of the run (the member start_nail of its settings) before the first record, so no start record is
+    // needed. A photographic sequence starts with a start record.
+    std::vector<unsigned char> attached(r.spools.size(), kinds ? 1 : 0);
     SequenceWriter writer(sink, r.levels, static_cast<std::uint32_t>(step_count), kinds);
     const std::string seq_entry = result_sequence_entry(r.id);
     SequenceStep s;

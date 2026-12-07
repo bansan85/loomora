@@ -117,6 +117,8 @@ void read_result_run_members(const Fields &result, Result &out) {
     out.added_strings = 0;
     out.duplicated_strings = 0;
     out.left_out_strings = 0;
+    out.has_stop_reason = result.has("stop_reason");
+    out.stop_reason = out.has_stop_reason ? result.u32("stop_reason") : 0;
     if (result.has("added_nails")) {
         const std::string path = result.path_of("added_nails");
         const Value &list = array_of(result.get("added_nails"), result.entry(), path);

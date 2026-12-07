@@ -16,7 +16,7 @@
 //   bool check_min_distance(const Motif &, std::int64_t min_distance_um, Refusal &), rule V2
 //   bool check_nail_cap(std::size_t nails, std::size_t cap, Refusal &), rule V3
 //   bool check_run_matches(const Motif &stored, const Motif &run, Refusal &), rules V5 and V5b
-//   struct SolidShape with the fields outer and holes, both in mm (placement::Point of
+//   struct SolidShape with the fields outers (every outer ring) and holes, both in mm (placement::Point of
 //     geometry.hpp)
 //   struct MotifNail with the fields index, x_um and y_um
 //   struct MotifEdge with the fields from, to (nail indices) and length_um
@@ -54,7 +54,7 @@ placement::SolidShape square_shape(double side_mm) {
     const double h = side_mm / 2.0;
     const Point corners[4] = {{-h, -h}, {h, -h}, {h, h}, {-h, h}};
     placement::SolidShape shape;
-    shape.outer.assign(corners, corners + 4);
+    shape.outers.push_back(std::vector<Point>(corners, corners + 4));
     return shape;
 }
 
@@ -307,6 +307,36 @@ TEST_CASE("test_motif_refuses_foreign_member", "[placement][motif]") {
     }
 }
 
+TEST_CASE("test_motif_refuses_unknown_token", "[placement][motif]") {
+    // spec 010 T098 (coverage), data-model.md section 2: a token outside its list is refused with the code unknown_token.
+    placement::Motif m = placement::Motif();
+    placement::Refusal r = placement::Refusal();
+    SECTION("a pattern outside hatching, triangulation and polygonal_patterns") {
+        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"spiral\"}", m, r));
+        require_refusal(r, placement::RefusalCode::kUnknownToken,
+                        "pattern value spiral is not one of hatching, triangulation, polygonal_patterns");
+        REQUIRE(placement::refusal_token(r.code) == std::string("unknown_token"));
+    }
+    SECTION("the Eulerian path is not a motif pattern") {
+        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"eulerian_path\"}", m, r));
+        REQUIRE(r.code == placement::RefusalCode::kUnknownToken);
+    }
+    SECTION("a cell shape outside squares, diamonds and honeycomb") {
+        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{"
+                                             "\"shape\":\"hexagons\",\"cell_size_mm\":10}}",
+                                             m, r));
+        require_refusal(r, placement::RefusalCode::kUnknownToken,
+                        "polygonal_patterns.shape value hexagons is not one of squares, diamonds, honeycomb");
+    }
+    SECTION("a token that is not a text") {
+        REQUIRE_FALSE(placement::parse_motif("{\"pattern\":3}", m, r));
+        REQUIRE(r.code == placement::RefusalCode::kUnknownToken);
+        REQUIRE_FALSE(placement::parse_motif(
+            "{\"pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{\"shape\":1}}", m, r));
+        REQUIRE(r.code == placement::RefusalCode::kUnknownToken);
+    }
+}
+
 TEST_CASE("test_motif_absent_member_takes_default", "[placement][motif]") {
     SECTION("hatching angle and step") {
         const placement::Motif m = parse_ok("{\"pattern\":\"hatching\",\"hatching\":{}}");
@@ -483,7 +513,7 @@ TEST_CASE("test_hatching_parts_stop_at_holes", "[placement][motif]") {
     REQUIRE(p.nails.size() == 24);
     // No nail lies inside the hole.
     for (std::size_t i = 0; i < p.nails.size(); ++i)
-        REQUIRE_FALSE(abs64(p.nails[i].x_um) < 5000 && abs64(p.nails[i].y_um) < 5000);
+        REQUIRE_FALSE((abs64(p.nails[i].x_um) < 5000 && abs64(p.nails[i].y_um) < 5000));
     // The two lines that cross the hole end at x = -5 mm and x = 5 mm on each side of it.
     std::size_t at_hole_sides = 0;
     for (std::size_t i = 0; i < p.nails.size(); ++i) {
@@ -497,7 +527,7 @@ TEST_CASE("test_hatching_parts_stop_at_holes", "[placement][motif]") {
         const placement::MotifNail &b = p.nails[p.edges[i].to];
         const std::int64_t mx = (a.x_um + b.x_um) / 2;
         const std::int64_t my = (a.y_um + b.y_um) / 2;
-        REQUIRE_FALSE(abs64(mx) < 5000 && abs64(my) < 5000);
+        REQUIRE_FALSE((abs64(mx) < 5000 && abs64(my) < 5000));
     }
 }
 
@@ -616,4 +646,97 @@ TEST_CASE("test_motif_is_deterministic", "[placement][motif]") {
         const placement::Motif m = polygonal_motif(placement::PolygonShape::kHoneycomb, 10000);
         REQUIRE(same_placement(place_ok(shape, m, 2000), place_ok(shape, m, 2000)));
     }
+}
+
+// ---- A picture of several outer rings is placed as a whole (R-03, R-07) ----
+
+// Two 20 mm squares, one at the origin and one at (30, 30), in mm: the picture two_squares of the reference vectors.
+// Its bounding box over both outer rings is [0, 50] by [0, 50], so its centre is (25, 25).
+placement::SolidShape two_squares() {
+    placement::SolidShape shape;
+    shape.outers.push_back(rectangle(0.0, 0.0, 20.0, 20.0));
+    shape.outers.push_back(rectangle(30.0, 30.0, 50.0, 50.0));
+    return shape;
+}
+
+bool within_um(std::int64_t v, std::int64_t low, std::int64_t high) { return v >= low && v <= high; }
+
+// True when the nail lies in one of the two squares of two_squares(), with a tolerance of 1 um.
+bool in_two_squares(const placement::MotifNail &n) {
+    const bool first = within_um(n.x_um, -1, 20001) && within_um(n.y_um, -1, 20001);
+    const bool second = within_um(n.x_um, 29999, 50001) && within_um(n.y_um, 29999, 50001);
+    return first || second;
+}
+
+TEST_CASE("test_hatching_of_two_outer_rings_shares_one_family", "[placement][motif]") {
+    // 7 mm step: the box height is 50 mm, so 7 lines centred on y = 25 mm, at 4, 11, 18, 25, 32, 39 and 46 mm. The
+    // lines at 4, 11 and 18 cross the first square and those at 32, 39 and 46 cross the second one. A family of its
+    // own for each square would put 2 lines on each square.
+    const placement::MotifPlacement p = place_ok(two_squares(), hatching_motif(0.0, 7000), 2000);
+    REQUIRE(p.nails.size() == 12);
+    REQUIRE(p.edges.size() == 6);
+    std::vector<std::int64_t> ys;
+    for (std::size_t i = 0; i < p.nails.size(); ++i)
+        ys.push_back(p.nails[i].y_um);
+    std::sort(ys.begin(), ys.end());
+    ys.erase(std::unique(ys.begin(), ys.end()), ys.end());
+    const std::int64_t expected[6] = {4000, 11000, 18000, 32000, 39000, 46000};
+    REQUIRE(ys == std::vector<std::int64_t>(expected, expected + 6));
+    for (std::size_t i = 0; i < p.nails.size(); ++i)
+        REQUIRE(in_two_squares(p.nails[i]));
+}
+
+TEST_CASE("test_hatching_of_two_outer_rings_stops_at_a_hole", "[placement][motif]") {
+    // A hole in the second square cuts the three lines that cross it in two parts each (the even-odd rule over all
+    // the rings): the line at 39 mm crosses the hole [35, 45] in x, so it gives two parts, the others one.
+    placement::SolidShape shape = two_squares();
+    shape.holes.push_back(rectangle(35.0, 35.0, 45.0, 45.0));
+    const placement::MotifPlacement p = place_ok(shape, hatching_motif(0.0, 7000), 2000);
+    REQUIRE(p.edges.size() == 7);
+    REQUIRE(p.nails.size() == 14);
+}
+
+TEST_CASE("test_polygonal_of_two_outer_rings_shares_one_lattice", "[placement][motif]") {
+    // One lattice of 10 mm squares centred on (25, 25) mm has its nodes at 5, 15, 25, 35 and 45 mm. The first square
+    // holds the nodes at 5 and 15 in x and y, the second one those at 35 and 45: 4 nails and 4 edges in each.
+    const placement::MotifPlacement p =
+        place_ok(two_squares(), polygonal_motif(placement::PolygonShape::kSquares, 10000), 2000);
+    REQUIRE(p.nails.size() == 8);
+    REQUIRE(p.edges.size() == 8);
+    for (std::size_t i = 0; i < p.nails.size(); ++i) {
+        const std::int64_t x = p.nails[i].x_um, y = p.nails[i].y_um;
+        REQUIRE((x == 5000 || x == 15000 || x == 35000 || x == 45000));
+        REQUIRE((y == 5000 || y == 15000 || y == 35000 || y == 45000));
+    }
+}
+
+TEST_CASE("test_triangulation_of_two_outer_rings_is_one_refinement", "[placement][motif]") {
+    // 10 mm spacing: each 20 mm square gets 8 outline nails, every corner included. The nails of the refinement lie in
+    // the squares and not in the gap between them, and the sides of each outline between two consecutive nails are
+    // edges.
+    const placement::SolidShape shape = two_squares();
+    const placement::MotifPlacement p = place_ok(shape, triangulation_motif(10000), 2000);
+    for (std::size_t i = 0; i < p.nails.size(); ++i)
+        REQUIRE(in_two_squares(p.nails[i]));
+    const std::int64_t offsets[2] = {0, 30000};
+    for (int s = 0; s < 2; ++s) {
+        const std::int64_t o = offsets[s];
+        const std::int64_t ring[8][2] = {{0, 0},     {10000, 0},     {20000, 0},     {20000, 10000},
+                                         {20000, 20000}, {10000, 20000}, {0, 20000}, {0, 10000}};
+        std::vector<std::size_t> found;
+        for (int k = 0; k < 8; ++k) {
+            bool present = false;
+            for (std::size_t i = 0; i < p.nails.size(); ++i) {
+                if (p.nails[i].x_um == o + ring[k][0] && p.nails[i].y_um == o + ring[k][1]) {
+                    found.push_back(i);
+                    present = true;
+                }
+            }
+            REQUIRE(present);
+        }
+        for (int k = 0; k < 8; ++k)
+            REQUIRE(has_edge(p, static_cast<std::uint32_t>(found[static_cast<std::size_t>(k)]),
+                             static_cast<std::uint32_t>(found[static_cast<std::size_t>((k + 1) % 8)])));
+    }
+    REQUIRE(same_placement(p, place_ok(shape, triangulation_motif(10000), 2000)));
 }

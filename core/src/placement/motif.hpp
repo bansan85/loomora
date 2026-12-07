@@ -106,7 +106,7 @@ struct Graph {
     std::vector<GraphEdge> edges;
 };
 
-// The result of placing a motif on a shape. Contract: `nails` are ordered by index, the nails of
+// The result of placing a motif on a picture. Contract: `nails` are ordered by index, the nails of
 // one hatching part come as a pair, `edges` are the candidate strings of the pattern between the
 // nails (hatching parts, lattice edges inside the shape, and for the triangulation the sides of the
 // outline cycles between two consecutive nails, the other triangulation edges come from the
@@ -120,11 +120,13 @@ struct MotifPlacement {
     std::size_t dropped_lines;
 };
 
-// A solid shape in millimetres, in the frame convention of geometry.hpp. Contract: `outer` is the
-// closed outer outline and each entry of `holes` is the closed outline of one hole, both with the
-// last vertex joined to the first. The even-odd rule decides what lies inside.
+// A picture of solid shapes in millimetres, in the frame convention of geometry.hpp. Contract: each entry of
+// `outers` is the closed outline of one outer ring and each entry of `holes` is the closed outline of one hole,
+// all with the last vertex joined to the first. The picture is one whole: its bounding box is the box of every outer
+// ring, and the even-odd rule over all the rings (outer rings and holes together) decides what lies inside. The rings
+// do not overlap or cross each other. A picture with a single shape has one outer ring.
 struct SolidShape {
-    std::vector<Point> outer;
+    std::vector<std::vector<Point> > outers;
     std::vector<std::vector<Point> > holes;
 };
 
@@ -169,26 +171,28 @@ const char *refusal_text(RefusalCode code);
 
 // ---- Placement of a motif (spec 010, research R-03 to R-07, R-13, R-14) ----
 
-// Places the nails of a motif on a solid shape, in integer micrometres of the layout frame.
+// Places the nails of a motif on a picture of solid shapes, in integer micrometres of the layout frame. The
+// placement is made on the picture as a whole: one bounding box over every outer ring, one hatching family, one
+// lattice centred on that box, and one triangulation, never one placement per shape.
 // `min_distance_um` is the layout minimum distance. The pattern decides the result:
-//   hatching: parallel lines at `angle_deg` and `step_um`, centred on the bounding box of the outer
-//     outline. Each inside interval of a line, cut by the outer outline and by every hole, is one
-//     part: two nails and one edge. A part shorter than `min_distance_um` is left out and counted
-//     in `dropped_lines`.
-//   triangulation: nails at `spacing_um` along each outline cycle (every corner included) and
-//     Poisson-disk nails inside at the same spacing, refined by Triangle (minimum angle 20
+//   hatching: parallel lines at `angle_deg` and `step_um`, centred on the bounding box of all the outer
+//     rings. Each inside interval of a line, cut by every outer ring and by every hole (even-odd rule
+//     with the half-open crossing rule), is one part: two nails and one edge. A part shorter than
+//     `min_distance_um` is left out and counted in `dropped_lines`.
+//   triangulation: nails at `spacing_um` along each outline cycle (every outer ring and every hole, every
+//     corner included) and Poisson-disk nails inside at the same spacing, refined by Triangle (minimum angle 20
 //     degrees). The density is flat and the picture is not read. The seed is a fixed constant,
 //     never the project `seed`.
 //   polygonal_patterns: a lattice of squares, diamonds or honeycomb centred on the bounding box of
-//     the outer outline. An edge is kept when both its ends and its middle lie inside the shape or
-//     on its outline (1 um). The nails are the ends of the kept edges.
+//     all the outer rings. An edge is kept when both its ends and its middle lie inside the picture
+//     (even-odd rule over all the rings) or on an outline (1 um). The nails are the ends of the kept edges.
 // Contract: pure and deterministic, the same input gives the same nails and edges in the same
 // order. The rules V2 (the motif value against `min_distance_um`) and V4 (nothing fits the shape)
 // are checked here. V1 (spool string diameter) and V3 (nail cap) need values this function does
 // not get, so the caller checks them with check_string_diameter and check_nail_cap. A motif that
 // would need more than 400000 nails is refused with `nail_cap_exceeded` before it is computed. A
-// shape without an outer outline of 3 vertices or with a coordinate beyond 1000000 mm is refused
-// with `no_solid_shape`. Returns true and sets `out` on success. Returns false and sets `refusal` on
+// picture without an outer ring, with an outer ring or a hole of fewer than 3 vertices, or with a
+// coordinate beyond 1000000 mm is refused with `no_solid_shape`. Returns true and sets `out` on success. Returns false and sets `refusal` on
 // failure, and leaves `out` unchanged.
 bool place_motif(const SolidShape &shape, const Motif &motif, std::int64_t min_distance_um,
                  MotifPlacement &out, Refusal &refusal);

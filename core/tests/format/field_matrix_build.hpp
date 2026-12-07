@@ -13,7 +13,8 @@ namespace fm {
 struct Sequence {
     std::vector<loomora_step> steps;
     bool levels;
-    Sequence() : levels(false) {}
+    bool kinds; // header bit 2 (spec 010): a kind byte follows each record, kept in loomora_step.reserved
+    Sequence() : levels(false), kinds(false) {}
 };
 
 inline std::uint32_t get_varint(const Bytes &b, std::size_t &pos) {
@@ -34,6 +35,7 @@ inline Sequence decode_sequence(const Bytes &b) {
     REQUIRE(b.size() >= 11);
     REQUIRE(std::memcmp(&b[0], "LMSQ", 4) == 0);
     s.levels = (b[5] & 1) != 0;
+    s.kinds = (b[5] & 4) != 0;
     std::size_t pos = 6;
     const std::uint32_t count = get_varint(b, pos);
     for (std::uint32_t i = 0; i < count; ++i) {
@@ -49,6 +51,10 @@ inline Sequence decode_sequence(const Bytes &b) {
         if (s.levels) {
             REQUIRE(pos < b.size());
             st.level = b[pos++];
+        }
+        if (s.kinds) {
+            REQUIRE(pos < b.size());
+            st.reserved = b[pos++];
         }
         s.steps.push_back(st);
     }
@@ -268,7 +274,11 @@ class Builder {
         const std::string nails_name = name.substr(0, name.size() - 11) + "nails.json";
         const NailSet ns = nails_of((*spec(nails_name).doc)["nails"]);
         std::uint32_t id = 0;
-        const std::string json = std::string("{\"name\":") + dump(doc["name"]) + "}";
+        // The motif of a layout (spec 010) is a member of the add call, as the name is.
+        std::string json = std::string("{\"name\":") + dump(doc["name"]);
+        if (doc.HasMember("motif"))
+            json += std::string(",\"motif\":") + dump(doc["motif"]);
+        json += "}";
         REQUIRE(loomora_editor_add_layout(e_, ids_.get(LOOMORA_KIND_FRAME, doc["frame"].GetUint()), json.c_str(),
                                           ns.nails.empty() ? nullptr : &ns.nails[0], ns.nails.size(), &id) == 0);
         ids_.kind[LOOMORA_KIND_LAYOUT][matrix_id] = id;
