@@ -339,6 +339,7 @@ NOT_A_FALLBACK = OrderedDict([
     ("LOOMORA_PATH_TEST_PROJECT", "the file name of the test project written in the build directory, a path with no platform choice"),
     ("LOOMORA_GPU_SHADER_OUT", "the generated shader source file written by the build step of cmake/loomora_gpu_shaders.cmake, a path"),
     ("LOOMORA_EMSCRIPTEN_ROOT", "the directory of Emscripten, a path"),
+    ("LOOMORA_UI_TEST_DOUBLE", "build option of the UI test double (T101): it selects the lossy double of the Windows UI for the automated test runs, it does not change any platform behaviour"),
     ("LOOMORA_BUILD_TESTS", "build option: which targets exist"),
     ("LOOMORA_BUILD_CATCH2_TESTS", "build option: which targets exist"),
     ("LOOMORA_BUILD_LINUX_MODERN", "build option: which targets exist"),

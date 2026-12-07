@@ -51,7 +51,8 @@ Proposed request, placing a hatching motif:
     "pattern": "hatching",
     "hatching": { "angle_deg": 45, "step_mm": 5 }
   },
-  "min_distance_mm": 2
+  "min_distance_mm": 2,
+  "nail_diameter_mm": 2
 }
 ```
 
@@ -62,6 +63,7 @@ Fields:
 | `method` | Yes | Token `motif`. Added to the existing placement methods (C API, constitution II). |
 | `motif` | Yes | Pattern and its parameters, as section 1. |
 | `min_distance_mm` | Yes (proposed name) | The layout minimum distance, used by V2. The brief names it `min_distance_mm`. Whether the page already passes it was not checked. |
+| `nail_diameter_mm` | Yes | The layout nail diameter, from 0 above to 100 mm (the nails of the answer carry it), as the layout parameters of the jobs module require it. |
 | the spool string diameter | No | Used by V1 when given. When absent, V1 is checked at the run (R-19). |
 
 These fields are request fields, and they are required in the request. The default rule of spec.md (Fill Pattern Parameters) applies to the members of a pattern only, not to these fields.
@@ -83,8 +85,9 @@ Success:
 ```
 
 - `nail_count` is the number of nails written to `nails.json`.
-- `dropped_lines` counts the hatching parts shorter than the minimum distance (R-04). It is shown to the user and not stored (proposed).
-- `refused_strings` is an integer that counts the strings the engine would refuse under spec 010 FR-002, shown before the run (FR-020).
+- The nails are placed on the picture as a whole, its solid shapes being traced as the vector run traces them. When the request has the picture raster (`loomora_placement_input.gray`, the adjusted luminance, row 0 at the top, laid over the whole frame box), the backend traces the solid shapes from it (a pixel with a luminance below 128 is solid, the same tracer and threshold as the run), places the motif on the picture as a whole (one bounding box over the outer rings of all the shapes, one hatching family or lattice centred on that box, the even-odd rule over all the rings, one triangulation), and writes the nails as one list. `dropped_lines` and `refused_strings` count over the whole picture. A picture with no solid shape is refused with code `no_solid_shape`, and a refusal of the placement is the refusal of the request. When the request has no raster, the motif is placed on the one outline of the input, its exclusions being the holes.
+- `dropped_lines` counts the hatching parts shorter than the minimum distance (R-04), over the whole picture. It is shown to the user and not stored (proposed).
+- `refused_strings` is an integer that counts the strings the engine would refuse under spec 010 FR-002, shown before the run (FR-020), over the whole picture.
 
 Refusal:
 

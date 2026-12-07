@@ -217,7 +217,9 @@ TEST_CASE("basic project: nails, sequence and pictures decode", "[format][editor
 
     const Bytes result = a.read("results/1/result.json");
     const std::string r(result.begin(), result.end());
-    CHECK(r.find("\"steps\":5000,\"levels\":false,\"thumbnail\":{\"entry\":\"results/1/thumb.png\"},\"settings\":{\"entry\":\"results/1/settings.json\"}}") !=
+    CHECK(r.find("\"steps\":5000,\"levels\":false,\"thumbnail\":{\"entry\":\"results/1/thumb.png\"},\"settings\":{\"entry\":\"results/1/settings.json\"},"
+                 // The members of a vector run (spec 010) are written for every result.
+                 "\"added_nails\":[],\"added_strings\":0,\"duplicated_strings\":0,\"left_out_strings\":0}") !=
           std::string::npos);
     const Bytes settings = a.read("results/1/settings.json");
     CHECK(std::string(settings.begin(), settings.end()) == "{\"algorithm\":\"greedy\",\"seed\":1}");

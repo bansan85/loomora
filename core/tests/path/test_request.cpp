@@ -128,10 +128,87 @@ TEST_CASE("path request: the required ids are refused when absent", "[path]") {
     }
 }
 
-TEST_CASE("path request: mode vector is refused", "[path]") {
-    // data-model.md, request table, field mode: Default "photo", Rule "`vector` refused: field `mode`".
-    refused(request("\"mode\":\"vector\""), "mode");
+TEST_CASE("path request: mode vector is accepted and the engine gpu is refused", "[path]") {
+    // spec 010, T036 (replaces "mode vector is refused" of spec 006): mode is "photo" (default) or "vector".
+    // contracts/vector-run.md section 1 and data-model.md section 3: a vector request needs a vector fill_pattern, and
+    // the engine gpu is refused with the code gpu_engine and the reason "vector runs on the CPU only"; the refusal is
+    // the text {"status":"refused","code":...,"reason":...} of the message buffer.
     accepted(request("\"mode\":\"photo\""));
+    SECTION("mode vector with a vector pattern is accepted and runs on the CPU") {
+        lp::Request r = {};
+        std::string message;
+        REQUIRE(parse(request("\"mode\":\"vector\",\"fill_pattern\":\"hatching\""), r, message) == 0);
+        REQUIRE(r.engine == lp::kEngineCpu);
+        accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"hatching\",\"engine\":\"cpu\""));
+        accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"hatching\",\"engine\":\"auto\""));
+    }
+    SECTION("mode vector with the engine gpu is refused with the code gpu_engine") {
+        lp::Request r = {};
+        std::string message;
+        REQUIRE(parse(request("\"mode\":\"vector\",\"fill_pattern\":\"hatching\",\"engine\":\"gpu\""), r, message) ==
+                LOOMORA_ERR_INVALID_ITEM);
+        CHECK(message.find("\"status\":\"refused\"") != std::string::npos);
+        CHECK(message.find("\"code\":\"gpu_engine\"") != std::string::npos);
+        CHECK(message.find("\"reason\":\"vector runs on the CPU only\"") != std::string::npos);
+    }
+    SECTION("a mode that is neither photo nor vector is refused") {
+        refused(request("\"mode\":\"sketch\""), "mode");
+    }
+}
+
+namespace {
+
+// The refusal of a vector request: LOOMORA_ERR_INVALID_ITEM and the text {"status":"refused","code":...,"reason":...}.
+// Returns the message.
+std::string vector_refusal(const std::string &extra, const char *code) {
+    INFO(extra);
+    lp::Request r = {};
+    std::string message;
+    REQUIRE(parse(request("\"mode\":\"vector\"," + extra), r, message) == LOOMORA_ERR_INVALID_ITEM);
+    CHECK(message.find("\"status\":\"refused\"") != std::string::npos);
+    CHECK(message.find(std::string("\"code\":\"") + code + "\"") != std::string::npos);
+    return message;
+}
+
+} // namespace
+
+TEST_CASE("path request: the refusals of a vector request carry their code", "[path]") {
+    // spec 010 T098 (coverage): data-model.md section 3, the checks of the request alone, before the project is read.
+    // A request that cannot be run as a vector run is refused with the text of contracts/motif-layout.md section 3.
+    SECTION("pattern_not_vector: fill_pattern none, or absent") {
+        CHECK(vector_refusal("\"fill_pattern\":\"none\"", "pattern_not_vector").find("choose hatching, triangulation") !=
+              std::string::npos);
+        vector_refusal("\"engine\":\"cpu\"", "pattern_not_vector");
+    }
+    SECTION("unknown_token: a fill_pattern, a pairing and a cell shape outside their lists") {
+        vector_refusal("\"fill_pattern\":\"spiral\"", "unknown_token");
+        vector_refusal("\"fill_pattern\":\"triangulation\",\"pairing\":\"two_opt\"", "unknown_token");
+        vector_refusal("\"fill_pattern\":\"polygonal_patterns\",\"polygonal_patterns\":{\"shape\":\"hexagons\"}",
+                       "unknown_token");
+    }
+    SECTION("parameter_out_of_range and too_many_decimals") {
+        const std::string range =
+            vector_refusal("\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":181,\"step_mm\":5}",
+                           "parameter_out_of_range");
+        CHECK(range.find("hatching.angle_deg (181 degree) is outside the range 0 to 180 degree") != std::string::npos);
+        vector_refusal("\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":0.5}",
+                       "parameter_out_of_range");
+        vector_refusal("\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5.0005}",
+                       "too_many_decimals");
+    }
+    SECTION("foreign_member: the object of another pattern, an unknown member, a pairing outside the graph patterns") {
+        vector_refusal("\"fill_pattern\":\"hatching\",\"triangulation\":{\"spacing_mm\":10}", "foreign_member");
+        vector_refusal("\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"colour\":1}", "foreign_member");
+        vector_refusal("\"fill_pattern\":\"hatching\",\"pairing\":\"exact\"", "foreign_member");
+        vector_refusal("\"fill_pattern\":\"eulerian_path\",\"eulerian_path\":{\"step_mm\":5}", "foreign_member");
+    }
+    SECTION("the four patterns and both pairings are accepted") {
+        accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}"));
+        accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"triangulation\",\"triangulation\":{\"spacing_mm\":10},"
+                         "\"pairing\":\"exact\""));
+        accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"polygonal_patterns\",\"pairing\":\"greedy_local\""));
+        accepted(request("\"mode\":\"vector\",\"fill_pattern\":\"eulerian_path\""));
+    }
 }
 
 TEST_CASE("path request: algorithms other than greedy are refused", "[path]") {

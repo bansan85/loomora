@@ -90,6 +90,9 @@ void check_result(const Result &r, FrameKind frame_kind, Profile profile, const 
             add_value_error(report, entry, kItemResult, r.id, "a light project keeps no settings");
     }
 
+    if (r.has_stop_reason && (r.stop_reason < 1 || r.stop_reason > 6))
+        add_value_error(report, entry, kItemResult, r.id, "stop_reason is not one of 1 to 6");
+
     std::vector<std::uint32_t> nails;
     nails.reserve(r.added_nails.size());
     for (std::size_t i = 0; i < r.added_nails.size(); ++i)

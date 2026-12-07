@@ -906,6 +906,10 @@
       "class": "unreachable",
       "detail": "the offset fields are checked against the support before they are stored: scenario layouts-offset-fields types other positions"
     },
+    "layout.motif": {
+      "class": "unreachable",
+      "detail": "the motif is stored by Generate nails of the Motif placement (spec 010): the layout editor has no control for it"
+    },
     "nail.id": {
       "class": "unreachable",
       "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
@@ -1183,6 +1187,42 @@
       "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },
     "result.thumbnail.size": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.stop_reason": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.added_nails": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.added_nails[]": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.added_nails[].index": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.added_nails[].x_um": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.added_nails[].y_um": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.added_strings": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.duplicated_strings": {
+      "class": "unreachable",
+      "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
+    },
+    "result.left_out_strings": {
       "class": "unreachable",
       "detail": "produced by Compute path (blocked: T083, T086, T087), not typed"
     },

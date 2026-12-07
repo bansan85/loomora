@@ -13,7 +13,7 @@ For each reference picture and each vector pattern, the vector file holds the pl
 of admissible pattern strings, as pairs of nail indices. It holds no step order and no count. The Catch2 tests
 compare the strings of the backend with these sets.
 
-Rules, written apart from the C++ backend (spec 010 FR-002, FR-003, FR-005, FR-007; research R-03, R-04, R-06,
+Rules, written apart from the C++ backend (spec 010 FR-002, FR-003, FR-005, FR-007, research R-03, R-04, R-06,
 R-07, R-08, R-10, D5):
   - Admissible string: two different nails, a centre distance of at least the layout minimum distance, a segment
     that lies inside the shape or on its outline (1 um tolerance), and no other nail within the nail radius plus

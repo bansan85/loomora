@@ -555,7 +555,7 @@ public sealed partial class ComputeNailsPage : Page
 
     // The reason a placement is greyed for a picture of the given type (null: the picture type is not known, that is no
     // picture), or null when the placement applies. The rule is in this one place: outline applies to any picture and to
-    // none; edge, mesh and motif need solid shapes (the motif refuses a photograph with not_solid_shapes), density needs a photograph, and without a picture only outline applies.
+    // none. Edge, mesh and motif need solid shapes (the motif refuses a photograph with not_solid_shapes), density needs a photograph, and without a picture only outline applies.
     // Core does not refuse the other combinations yet (a file may hold one): the page is the only place that greys them.
     private static string? GreyReason(int placement, string? pictureType)
     {
@@ -1087,7 +1087,7 @@ public sealed partial class ComputeNailsPage : Page
 
     private static double ValueOr(NumberBox box, double fallback) => double.IsNaN(box.Value) ? fallback : box.Value;
 
-    // The request of the method `motif` (section 2): the method, the motif and the minimum distance of the layout, with the offset
+    // The request of the method `motif` (section 2): the method, the motif, the minimum distance and the nail diameter of the layout, with the offset
     // of the composition as the other placements carry it. The picture type is added when it is known, so that a photograph is
     // refused with not_solid_shapes. The spool string diameter is not known here: V1 is checked at the run.
     private PlacementRequest MotifRequest(CompositionParams composition, FrameInfo frame, LayoutParams nailParams,
@@ -1098,6 +1098,7 @@ public sealed partial class ComputeNailsPage : Page
             ["method"] = "motif",
             ["motif"] = motif,
             ["min_distance_mm"] = nailParams.MinDistanceMm,
+            ["nail_diameter_mm"] = nailParams.NailDiameterMm,
         };
         if (picture?.Type is string type)
             json["picture_type"] = type;

@@ -132,7 +132,7 @@ Failures check_reader(const loomora_project *p, const Entries &expected) {
             for (std::size_t i = 0; i < got.size(); ++i)
                 if (got[i].nail != seq.steps[i].nail || got[i].spool_index != seq.steps[i].spool_index ||
                     got[i].rotation != seq.steps[i].rotation || got[i].type != seq.steps[i].type ||
-                    got[i].level != seq.steps[i].level)
+                    got[i].level != seq.steps[i].level || got[i].reserved != seq.steps[i].reserved)
                     f.push_back(fail("result.steps", it->first + ": step " + dec(static_cast<std::uint32_t>(i)) + " differs"));
         } else if (kind == "frame" && it->second.doc->HasMember("mesh") && expected.count("frames/" + dec((*it->second.doc)["id"].GetUint()) + "/mesh.bin")) {
             const std::uint32_t id = (*it->second.doc)["id"].GetUint();
