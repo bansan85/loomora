@@ -224,6 +224,9 @@ std::string motif_text(const std::string &token, const json::Value *object) {
 // photographic ones and are read above. "transparency" is not read, as in a photographic request: the opacity of the
 // run is the spool's. The values are only checked here: the run reads the motif of the request again to compare it
 // with the motif of the layout (V5), and the pairing again at the creation of the job.
+// The checks of the run that need the project (V1, the picture, V5, V5b, V6 and the nail cap) are in c_api_path.cpp,
+// after check_project, because the request holds no project. The GPU refusal is here, so that a vector request with the
+// engine gpu is refused before the GPU choice of c_api_path.cpp is reached.
 void check_vector(const json::Fields &root, Request &r) {
     const std::string fill = token_of(root, "fill_pattern", "none", kFillPatternList);
     const bool none = fill == "none";

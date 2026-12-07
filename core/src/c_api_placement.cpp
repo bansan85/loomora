@@ -4,9 +4,16 @@
 // the mesh refusals by placement/mesh.cpp and delaunay_refine.cpp, the computation is placement::place, and
 // the name rule reads the layouts of the editor here. A try / catch wraps every call, so no exception
 // crosses a function declared here; no C++ type appears in a signature.
+//
+// Method `motif` of Compute nails (spec 010, T051, contracts/motif-layout.md sections 2 and 3): a params_json
+// whose "method" member is "motif" is a motif request, read here and answered by loomora_placement_run with
+// the same handle as the other methods. The nails of the handle are the motif nails and the JSON report of the
+// handle is the answer, {"status":"ok",...} or {"status":"refused","code":...,"reason":...}. A refused motif
+// returns 0 with a handle that holds no nail, and it is stored nowhere: the caller keeps its layout as it was.
 #include "../include/loomora.h"
 #include "../include/loomora_placement.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -20,23 +27,40 @@
 #include "c_api_placement_handle.hpp"
 #include "errors.hpp"
 #include "format/json/json_in.hpp"
+#include "format/json/json_out.hpp"
 #include "format/report.hpp"
 #include "internal/config.hpp"
+#include "path/admissibility.hpp"
+#include "path/geometry.hpp"
+#include "path/vector_pattern.hpp"
 #include "placement/fp_mode.hpp"
 #include "placement/limits.hpp"
 #include "placement/mesh.hpp"
+#include "placement/motif.hpp"
 #include "placement/params.hpp"
 #include "placement/placement.hpp"
 #include "placement/raster.hpp"
 #include "utf8.hpp"
 
 namespace lp = loomora::placement;
+namespace lpath = loomora::path;
+
+// The counts of refused strings of FR-020, defined in path/vector_pattern.cpp. They are not declared in
+// vector_pattern.hpp, so the declarations are repeated here (the same signatures, namespace loomora::path).
+namespace loomora {
+namespace path {
+std::size_t refused_strings(const placement::Graph &candidates, const StringRules &rules);
+std::size_t refused_strings(const placement::Graph &lattice, const std::vector<placement::Nail> &nails,
+                            const StringRules &rules);
+} // namespace path
+} // namespace loomora
 
 namespace {
 
 using loomora::format::FormatError;
 using loomora::format::Issue;
 using loomora::format::json::Document;
+using loomora::format::json::JsonWriter;
 using loomora::format::json::Value;
 
 // Copies `text` into the caller's buffer `dst` of `cap` bytes: NUL-terminated, truncated to cap - 1; nothing
@@ -215,6 +239,319 @@ lp::Geometry geometry_of(const loomora_placement_input &in) {
     return g;
 }
 
+// ---- Compute nails, method motif (spec 010, T051, contracts/motif-layout.md sections 2 and 3) ----
+
+// The request of the method `motif`, as read from params_json. The member names follow the layout parameters of
+// the jobs module (min_distance_mm, nail_diameter_mm, max_nails) and the spool of a job (string_diameter_mm).
+struct MotifRequest {
+    MotifRequest()
+        : min_distance_mm(0.0), has_string_diameter(false), string_diameter_mm(0.0), nail_diameter_mm(0.0),
+          max_nails(0), photograph(false) {}
+    std::string motif_json;        // the "motif" object, compact, as parse_motif reads it
+    double min_distance_mm;        // required, greater than 0, at most 1000: the layout minimum distance (V2)
+    bool has_string_diameter;      // string_diameter_mm is given (V1 is checked here, else at the run)
+    double string_diameter_mm;     // optional, greater than 0, at most 100: the spool string diameter (V1)
+    double nail_diameter_mm;       // optional, greater than 0, at most 100: the nail diameter, 0 when absent
+    std::uint32_t max_nails;       // optional, 1 to 100000: the layout's maximum number of nails (V3), 0 when absent
+    bool photograph;               // picture_type is "photograph": refused with not_solid_shapes
+};
+
+// The number of nails above which refused_strings counts only the strings shorter than the minimum distance:
+// the admissibility table holds 4 bits per ordered pair of nails, so it is not built for a larger layout.
+const std::size_t kRefusedCountMaxNails = 5000;
+
+// The unordered nail pairs of one build step of the admissibility table, between two calls of the progress callback.
+const std::size_t kPairsPerStep = 200000;
+
+// A positive finite number of a request member, at most `hi`. Throws the refusal `why` of the member `field`.
+double positive_number(const Value &v, const char *field, double hi, const char *why) {
+    if (!v.IsNumber())
+        refuse(field, "must be a number");
+    const double d = v.GetDouble();
+    if (!std::isfinite(d) || !(d > 0.0) || d > hi)
+        refuse(field, why);
+    return d;
+}
+
+// Reads the request of the method `motif` of params_json. Returns false when params_json is not a motif request
+// (the text is too long, not UTF-8, not a JSON object, or its "method" is not "motif"), so the caller reads it as
+// the parameters of another placement and that reading refuses what is wrong. Throws the refusal of a member of a
+// motif request that is missing or has the wrong type or range (LOOMORA_ERR_INVALID_ITEM, "<field>: <why>"). The
+// values of the motif itself are not checked here: parse_motif does it and its refusals are answers.
+bool read_motif_request(const char *params_json, MotifRequest &request) {
+    const size_t len = bounded_length(params_json);
+    if (len > lp::kMaxParamsBytes || !is_utf8(params_json, len))
+        return false;
+    Document doc;
+    try {
+        loomora::format::json::parse_document(params_json, len, doc, std::string());
+    } catch (const FormatError &) {
+        return false;
+    }
+    if (!doc.IsObject())
+        return false;
+    const Value::ConstMemberIterator method = doc.FindMember("method");
+    if (method == doc.MemberEnd() || !method->value.IsString() ||
+        std::string(method->value.GetString(), method->value.GetStringLength()) != "motif")
+        return false;
+
+    const Value::ConstMemberIterator motif = doc.FindMember("motif");
+    if (motif == doc.MemberEnd())
+        refuse("motif", "is required");
+    if (!motif->value.IsObject())
+        refuse("motif", "must be an object");
+    JsonWriter writer(request.motif_json);
+    writer.value(motif->value);
+
+    const Value::ConstMemberIterator min_distance = doc.FindMember("min_distance_mm");
+    if (min_distance == doc.MemberEnd())
+        refuse("min_distance_mm", "is required");
+    request.min_distance_mm = positive_number(min_distance->value, "min_distance_mm", 1000.0,
+                                              "must be greater than 0 and at most 1000");
+
+    const Value::ConstMemberIterator string_diameter = doc.FindMember("string_diameter_mm");
+    if (string_diameter != doc.MemberEnd()) {
+        request.has_string_diameter = true;
+        request.string_diameter_mm = positive_number(string_diameter->value, "string_diameter_mm", 100.0,
+                                                     "must be greater than 0 and at most 100");
+    }
+    const Value::ConstMemberIterator nail_diameter = doc.FindMember("nail_diameter_mm");
+    if (nail_diameter != doc.MemberEnd())
+        request.nail_diameter_mm = positive_number(nail_diameter->value, "nail_diameter_mm", 100.0,
+                                                   "must be greater than 0 and at most 100");
+
+    // The same rule as the maximum of a layout in jobs.cpp and params.cpp: an integer from 1 to 100000.
+    const Value::ConstMemberIterator max_nails = doc.FindMember("max_nails");
+    if (max_nails != doc.MemberEnd()) {
+        if (!max_nails->value.IsInt64() || max_nails->value.GetInt64() < 1 || max_nails->value.GetInt64() > 100000)
+            refuse("max_nails", "must be an integer from 1 to 100000");
+        request.max_nails = static_cast<std::uint32_t>(max_nails->value.GetInt64());
+    }
+
+    const Value::ConstMemberIterator picture_type = doc.FindMember("picture_type");
+    if (picture_type != doc.MemberEnd()) {
+        const std::string token =
+            picture_type->value.IsString()
+                ? std::string(picture_type->value.GetString(), picture_type->value.GetStringLength())
+                : std::string();
+        if (token != "solid_shapes" && token != "photograph")
+            refuse("picture_type", "must be one of solid_shapes, photograph");
+        request.photograph = token == "photograph";
+    }
+    return true;
+}
+
+// The token of a pattern and of a cell shape, as the layout member `motif` writes them (section 1 of the contract).
+const char *pattern_token(lp::MotifPattern pattern) {
+    switch (pattern) {
+    case lp::MotifPattern::kHatching:
+        return "hatching";
+    case lp::MotifPattern::kTriangulation:
+        return "triangulation";
+    case lp::MotifPattern::kPolygonalPatterns:
+        break;
+    }
+    return "polygonal_patterns";
+}
+
+const char *shape_token(lp::PolygonShape shape) {
+    switch (shape) {
+    case lp::PolygonShape::kSquares:
+        return "squares";
+    case lp::PolygonShape::kDiamonds:
+        return "diamonds";
+    case lp::PolygonShape::kHoneycomb:
+        break;
+    }
+    return "honeycomb";
+}
+
+// Writes the member "motif" of an answer: the pattern and every parameter of the pattern, lengths in mm.
+void write_motif(JsonWriter &writer, const lp::Motif &motif) {
+    writer.key("motif");
+    writer.begin_object();
+    writer.field_string("pattern", pattern_token(motif.pattern));
+    writer.key(pattern_token(motif.pattern));
+    writer.begin_object();
+    switch (motif.pattern) {
+    case lp::MotifPattern::kHatching:
+        writer.field_number("angle_deg", motif.hatching.angle_deg);
+        writer.field_number("step_mm", static_cast<double>(motif.hatching.step_um) / 1000.0);
+        break;
+    case lp::MotifPattern::kTriangulation:
+        writer.field_number("spacing_mm", static_cast<double>(motif.triangulation.spacing_um) / 1000.0);
+        break;
+    case lp::MotifPattern::kPolygonalPatterns:
+        writer.field_string("shape", shape_token(motif.polygonal.shape));
+        writer.field_number("cell_size_mm", static_cast<double>(motif.polygonal.cell_size_um) / 1000.0);
+        break;
+    }
+    writer.end_object();
+    writer.end_object();
+}
+
+// The answer of a refused motif: {"status":"refused","code":...,"reason":...} (section 3 of the contract).
+std::string refused_answer(const lp::Refusal &refusal) {
+    std::string text;
+    JsonWriter writer(text);
+    writer.begin_object();
+    writer.field_string("status", "refused");
+    writer.field_string("code", lp::refusal_token(refusal.code));
+    writer.field_string("reason", refusal.reason);
+    writer.end_object();
+    return text;
+}
+
+// The answer of an accepted motif: {"status":"ok","nail_count":...,"dropped_lines":...,"refused_strings":...,
+// "motif":{...}} (section 3 of the contract).
+std::string ok_answer(std::size_t nail_count, std::size_t dropped_lines, std::size_t refused, const lp::Motif &motif) {
+    std::string text;
+    JsonWriter writer(text);
+    writer.begin_object();
+    writer.field_string("status", "ok");
+    writer.field_uint("nail_count", nail_count);
+    writer.field_uint("dropped_lines", dropped_lines);
+    writer.field_uint("refused_strings", refused);
+    write_motif(writer, motif);
+    writer.end_object();
+    return text;
+}
+
+// The handle of an answer: the nails of the motif as records (ids 1 to N, kind interior, diameter
+// `diameter_mm`, positions k / 1000 mm) and the answer as the JSON report. May throw std::bad_alloc.
+loomora_placement *motif_handle(const std::vector<lp::Nail> &nails, double diameter_mm, const std::string &answer) {
+    std::unique_ptr<loomora_placement> handle(new loomora_placement);
+    handle->records.reserve(nails.size());
+    for (size_t i = 0; i < nails.size(); ++i) {
+        loomora_nail record = loomora_nail();
+        record.id = static_cast<std::uint32_t>(i + 1);
+        record.kind = lp::kKindInterior;
+        record.x = static_cast<double>(nails[i].x_um) / 1000.0;
+        record.y = static_cast<double>(nails[i].y_um) / 1000.0;
+        record.diameter = diameter_mm;
+        handle->records.push_back(record);
+    }
+    handle->report = answer;
+    return handle.release();
+}
+
+// The count of strings of the motif that the engine would refuse (FR-002, FR-020), before any run. The candidate
+// strings are the edges of the placement for hatching and polygonal_patterns and the Delaunay mesh of the nails
+// for triangulation. The table of admissible pairs is built on the nails with the nail diameter of the request
+// (0 when absent) and the spool string diameter (0 when absent), in steps, and `progress` is called after each step
+// (done and total are unordered nail pairs). Sets `cancelled` and returns 0 when the callback returns non-zero.
+// A layout of more than kRefusedCountMaxNails nails is counted without the table: the strings shorter than the
+// minimum distance.
+size_t count_refused_strings(const lp::SolidShape &shape, const lp::Motif &motif, const lp::MotifPlacement &placed,
+                             const MotifRequest &request, std::int64_t min_distance_um,
+                             loomora_progress_fn progress, void *user, bool &cancelled) {
+    cancelled = false;
+    lpath::RegionGeometry region;
+    for (size_t i = 0; i < shape.outer.size(); ++i) {
+        const lpath::Point p = {lpath::mm_to_um(shape.outer[i].x), lpath::mm_to_um(shape.outer[i].y)};
+        region.outline.push_back(p);
+    }
+    for (size_t h = 0; h < shape.holes.size(); ++h) {
+        std::vector<lpath::Point> hole;
+        for (size_t i = 0; i < shape.holes[h].size(); ++i) {
+            const lpath::Point p = {lpath::mm_to_um(shape.holes[h][i].x), lpath::mm_to_um(shape.holes[h][i].y)};
+            hole.push_back(p);
+        }
+        region.exclusions.push_back(hole);
+    }
+
+    lp::Graph candidates;
+    candidates.nodes = placed.nails;
+    candidates.edges = placed.edges;
+    if (motif.pattern == lp::MotifPattern::kTriangulation)
+        candidates = lpath::triangulation_graph(placed.nails, region);
+
+    const size_t count = placed.nails.size();
+    if (count > kRefusedCountMaxNails) {
+        size_t short_strings = 0;
+        for (size_t k = 0; k < candidates.edges.size(); ++k)
+            if (candidates.edges[k].length_um < min_distance_um)
+                ++short_strings;
+        return short_strings;
+    }
+
+    lpath::AdmissibilityInput input;
+    input.region = region;
+    for (size_t i = 0; i < count; ++i) {
+        lpath::NailGeometry nail;
+        nail.centre.x = placed.nails[i].x_um;
+        nail.centre.y = placed.nails[i].y_um;
+        nail.radius = lpath::mm_to_um(request.nail_diameter_mm / 2.0);
+        input.nails.push_back(nail);
+    }
+    input.string_diameter = request.has_string_diameter ? lpath::mm_to_um(request.string_diameter_mm) : 0;
+    input.min_step = min_distance_um;
+    lpath::AdmissibilityTable table(input);
+    const std::uint64_t total = static_cast<std::uint64_t>(count) * (count > 0 ? count - 1 : 0) / 2;
+    std::uint64_t done = 0;
+    while (!table.build_step(kPairsPerStep)) {
+        done = std::min<std::uint64_t>(done + kPairsPerStep, total);
+        if (progress != NULL && progress(user, done, total) != 0) {
+            cancelled = true;
+            return 0;
+        }
+    }
+
+    const lpath::StringRules rules = {region, table, min_distance_um};
+    if (motif.pattern == lp::MotifPattern::kPolygonalPatterns)
+        return lpath::refused_strings(candidates, placed.nails, rules);
+    return lpath::refused_strings(candidates, rules);
+}
+
+// Answers a motif request (the method `motif` of loomora_placement_run), after the checks of FR-020 in this
+// order: the picture is not a photograph, the parameter checks of parse_motif, V1 when the spool string diameter
+// is given, V2, V4 with its detail (both inside place_motif, which places the nails), then V3 with the cap of the
+// layout's max_nails. The first refusal is the answer. Returns 0 with a handle in *out, or LOOMORA_ERR_CANCELLED.
+// Throws the refusal of a member of the geometry (the rules of loomora_placement_run).
+int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in, loomora_progress_fn progress,
+                  void *user, loomora_placement **out) {
+    const lp::Geometry geometry = geometry_of(in);
+    lp::Refusal refusal;
+    lp::Motif motif;
+    lp::SolidShape shape;
+    lp::MotifPlacement placed;
+    const std::int64_t min_distance_um = lp::round_to_um(request.min_distance_mm);
+
+    bool accepted = true;
+    if (request.photograph) {
+        refusal.code = lp::RefusalCode::kNotSolidShapes;
+        refusal.reason = "the picture is not solid shapes";
+        accepted = false;
+    } else if (!lp::parse_motif(request.motif_json, motif, refusal)) {
+        accepted = false;
+    } else if (request.has_string_diameter &&
+               !lp::check_string_diameter(motif, lp::round_to_um(request.string_diameter_mm), refusal)) {
+        accepted = false;
+    } else if (!lp::check_min_distance(motif, min_distance_um, refusal)) {
+        accepted = false;
+    } else {
+        shape.outer = geometry.outline;
+        shape.holes = geometry.exclusions;
+        if (!lp::place_motif(shape, motif, min_distance_um, placed, refusal))
+            accepted = false;
+        else if (request.max_nails != 0 && !lp::check_nail_cap(placed.nails.size(), request.max_nails, refusal))
+            accepted = false;
+    }
+    if (!accepted) {
+        *out = motif_handle(std::vector<lp::Nail>(), request.nail_diameter_mm, refused_answer(refusal));
+        return 0;
+    }
+
+    bool cancelled = false;
+    const size_t refused =
+        count_refused_strings(shape, motif, placed, request, min_distance_um, progress, user, cancelled);
+    if (cancelled)
+        return LOOMORA_ERR_CANCELLED;
+    *out = motif_handle(placed.nails, request.nail_diameter_mm,
+                        ok_answer(placed.nails.size(), placed.dropped_lines, refused, motif));
+    return 0;
+}
+
 } // namespace
 
 loomora_placement *new_placement_handle(const lp::Result &result, double diameter_mm) {
@@ -295,6 +632,10 @@ int32_t loomora_placement_run(const loomora_editor *e, const loomora_placement_i
                          (in->exclusion_total != 0 && (in->exclusions == NULL || in->exclusion_counts == NULL))))
         return LOOMORA_ERR_INVALID;
     try {
+        // The method `motif` has its own request and its own answer (spec 010, T051).
+        MotifRequest motif_request;
+        if (read_motif_request(in->params_json, motif_request))
+            return run_motif(motif_request, *in, progress, user, out);
         lp::Params params = lp::Params();
         if (!params_of(in->params_json, params))
             return LOOMORA_ERR_INVALID;

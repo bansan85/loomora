@@ -110,7 +110,10 @@ class ArrayStepSource : public loomora::format::StepSource {
             invalid_item("step rotation must be 0 (CW) or 1 (CCW)");
         if (c.type > 2)
             invalid_item("step type must be 0 (segment), 1 (start) or 2 (end)");
+        if (c.reserved > 2)
+            invalid_item("step kind must be 0 (pattern), 1 (duplicated) or 2 (joining)");
         out->nail_id = c.nail;
+        out->kind = c.reserved;
         out->ccw = c.rotation != 0;
         out->type = static_cast<loomora::format::StepType>(c.type);
         out->spool_index = c.spool_index;

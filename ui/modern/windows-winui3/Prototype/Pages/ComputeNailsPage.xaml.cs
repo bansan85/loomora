@@ -5,11 +5,15 @@
 // and a restart. "Generate nails" is enabled by the backend's check of the run's input (loomora_placement_validate,
 // Session/PlacementCheck.cs): the page holds no rule. A light project is read-only (Session/ReadOnly.cs). "Generate nails"
 // runs the placement (Session/PlacementRun.cs) on a worker thread and writes the layout it computed (contracts/ui-generate-nails.md,
-// "Running").
+// "Running"). The Motif placement (spec 010, contracts/motif-layout.md) is the fifth placement: it is asked of the backend with the
+// method `motif` (MotifBackend), and the answer of the backend is shown under its controls before any run.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using Loomora.WinUI.Services;
@@ -28,6 +32,7 @@ public sealed partial class ComputeNailsPage : Page
     private const int EdgesIndex = 1;
     private const int DensityIndex = 2;
     private const int MeshIndex = 3;
+    private const int MotifIndex = 4;
 
     // The tokens of the closed lists of compute_nails (ADR 0025), in the order of the combo box items.
     private static readonly string[] Placements =
@@ -40,6 +45,24 @@ public sealed partial class ComputeNailsPage : Page
     private const int CannyIndex = 0;
     private static readonly string[] DensityMethods = { "blue_noise", "voronoi_halftoning", "poisson_disk_sampling" };
     private static readonly string[] MeshMethods = { "adaptive_grid", "delaunay_triangulation" };
+
+    // The tokens of the motif (contracts/motif-layout.md, section 1), in the order of the combo box items. The first of each list is
+    // the default of data-model.md, section 2.
+    private static readonly string[] MotifPatterns = { "hatching", "triangulation", "polygonal_patterns" };
+    private static readonly string[] MotifShapes = { "squares", "diamonds", "honeycomb" };
+    private const int HatchingIndex = 0;
+    private const int TriangulationIndex = 1;
+    private const int PolygonalIndex = 2;
+
+    // The defaults of the members of a motif (data-model.md, section 2): a box with no number sends its default.
+    private const double DefaultAngleDeg = 45;
+    private const double DefaultStepMm = 5;
+    private const double DefaultSpacingMm = 10;
+    private const double DefaultCellSizeMm = 10;
+
+    // The text beside Generate nails while the motif is refused: the reason itself is under the Motif controls.
+    private const string MotifRefusedPointer = "The motif is refused. The reason is under the Motif controls.";
+    private const string MotifNotSavedText = "The motif is stored in the layout when nails are generated. The choice of the motif is not saved in compute.json: its parameters are kept only while this page is open.";
 
     // The nail count of a run when its layout gives none (CurrentParametersAsync). A count is from 5 to 100000 nails (ADR 0033).
     private const int DefaultNailCount = 200;
@@ -146,10 +169,11 @@ public sealed partial class ComputeNailsPage : Page
     {
         CompositionBox, PlacementRadios, EdgeDetectorBox, LowThresholdBox, HighThresholdBox,
         DensityMethodBox, DensityBox, MeshBox, GridSpacingBox, MeshContoursCheck, ThresholdBox,
+        MotifPatternBox, HatchingAngleBox, HatchingStepBox, TriangulationSpacingBox, PolygonalShapeBox, PolygonalCellSizeBox,
     };
 
-    // The placement radio buttons, in the order of their indexes (OutlineIndex to MeshIndex).
-    private RadioButton[] PlacementRadioButtons() => new[] { OutlineRadio, EdgesRadio, DensityRadio, MeshRadio };
+    // The placement radio buttons, in the order of their indexes (OutlineIndex to MotifIndex).
+    private RadioButton[] PlacementRadioButtons() => new[] { OutlineRadio, EdgesRadio, DensityRadio, MeshRadio, MotifRadio };
 
     private void ProjectState_Changed(object? sender, EventArgs e)
     {
@@ -446,6 +470,9 @@ public sealed partial class ComputeNailsPage : Page
 
     private void Parameter_Changed(object sender, SelectionChangedEventArgs e)
     {
+        // A choice of motif pattern shows the parameters of that pattern only (not while the XAML is parsed: the panels are not assigned yet).
+        if (!_loading && ReferenceEquals(sender, MotifPatternBox))
+            UpdatePlacement();
         ParameterChanged();
     }
 
@@ -493,7 +520,7 @@ public sealed partial class ComputeNailsPage : Page
 
     // Shows the parameters of the chosen placement only. The zones are not chosen: each placement uses the zones of its
     // type (spec 008, FR-012).
-    // The placement chosen, as its index (OutlineIndex to MeshIndex). Outline when no radio button is selected.
+    // The placement chosen, as its index (OutlineIndex to MotifIndex). Outline when no radio button is selected.
     private int PlacementIndex
     {
         get => PlacementRadios.SelectedIndex >= 0 ? PlacementRadios.SelectedIndex : OutlineIndex;
@@ -506,6 +533,15 @@ public sealed partial class ComputeNailsPage : Page
         EdgesPanel.Visibility = VisibilityOf(placement == EdgesIndex);
         DensityPanel.Visibility = VisibilityOf(placement == DensityIndex);
         MeshPanel.Visibility = VisibilityOf(placement == MeshIndex);
+        MotifPanel.Visibility = VisibilityOf(placement == MotifIndex);
+        // Only the parameters of the chosen pattern are shown (data-model.md, section 2).
+        int pattern = Math.Clamp(MotifPatternBox.SelectedIndex, 0, MotifPatterns.Length - 1);
+        HatchingPanel.Visibility = VisibilityOf(pattern == HatchingIndex);
+        TriangulationPanel.Visibility = VisibilityOf(pattern == TriangulationIndex);
+        PolygonalPanel.Visibility = VisibilityOf(pattern == PolygonalIndex);
+        // The motif is not a member of compute.json (its schema is closed): the text says what is saved.
+        NotSavedText.Text = placement == MotifIndex ? MotifNotSavedText
+                                                    : "Saved in the project: the composition, the placement and its parameters.";
     }
 
     // The picture type of the chosen composition's picture (its saved type), or null when there is no picture to read: no
@@ -519,7 +555,7 @@ public sealed partial class ComputeNailsPage : Page
 
     // The reason a placement is greyed for a picture of the given type (null: the picture type is not known, that is no
     // picture), or null when the placement applies. The rule is in this one place: outline applies to any picture and to
-    // none; edge and mesh need solid shapes; density needs a photograph; without a picture only outline applies.
+    // none; edge, mesh and motif need solid shapes (the motif refuses a photograph with not_solid_shapes), density needs a photograph, and without a picture only outline applies.
     // Core does not refuse the other combinations yet (a file may hold one): the page is the only place that greys them.
     private static string? GreyReason(int placement, string? pictureType)
     {
@@ -527,6 +563,7 @@ public sealed partial class ComputeNailsPage : Page
         {
             case EdgesIndex:
             case MeshIndex:
+            case MotifIndex:
                 if (pictureType == SolidShapesType)
                     return null;
                 return pictureType == null ? NoPictureReason : SolidOnlyReason;
@@ -651,7 +688,8 @@ public sealed partial class ComputeNailsPage : Page
     // nothing could be written (a read-only project) or the backend refused them, in which case the reason is shown.
     private async Task<bool> SaveParametersAsync()
     {
-        if (_loading || !Session.HasProject || Session.IsReadOnly)
+        // The motif is not a placement of compute_nails (ADR 0025): nothing is stored while it is chosen, and the stored placement is kept.
+        if (_loading || !Session.HasProject || Session.IsReadOnly || PlacementIndex == MotifIndex)
             return false;
         if (Chosen is not CompositionParams composition || composition.Id is not uint id || MissingOf(composition) != null ||
             LayoutOf(composition) is not LayoutInfo layout)
@@ -737,6 +775,11 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, readOnly, string.Empty);
             return;
         }
+        if (PlacementIndex == MotifIndex)
+        {
+            await CheckMotifAsync(composition, frame, layout, ticket);
+            return;
+        }
         ComputeNailsParams parameters = await CurrentParametersAsync(composition, layout);
         LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
         SessionResult ensured = await Session.EnsureEditorAsync();
@@ -810,6 +853,8 @@ public sealed partial class ComputeNailsPage : Page
         AutomationProperties.SetHelpText(GenerateButton, message);
         GenerateReasonText.Text = message;
         GenerateReasonText.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        // The answer of the motif is shown by the motif check, after this call.
+        ShowMotifAnswer(null);
         Mark(field);
     }
 
@@ -847,8 +892,24 @@ public sealed partial class ComputeNailsPage : Page
         "mesh.method" => MeshBox,
         "mesh.grid_spacing_mm" => GridSpacingBox,
         "mesh.contours" => MeshContoursCheck,
-        _ => null,
+        _ => MotifFieldControl(field),
     };
+
+    // The control of a member of the motif (contracts/motif-layout.md), named with or without the "motif." prefix, or null.
+    private Control? MotifFieldControl(string field)
+    {
+        string member = field.StartsWith("motif.", StringComparison.Ordinal) ? field.Substring("motif.".Length) : field;
+        return member switch
+        {
+            "pattern" => MotifPatternBox,
+            "hatching.angle_deg" => HatchingAngleBox,
+            "hatching.step_mm" => HatchingStepBox,
+            "triangulation.spacing_mm" => TriangulationSpacingBox,
+            "polygonal_patterns.shape" => PolygonalShapeBox,
+            "polygonal_patterns.cell_size_mm" => PolygonalCellSizeBox,
+            _ => null,
+        };
+    }
 
     // ---- Generate nails: the run (contracts/ui-generate-nails.md, "Running") ----
 
@@ -873,6 +934,11 @@ public sealed partial class ComputeNailsPage : Page
         if (Chosen is not CompositionParams composition || MissingOf(composition) != null ||
             FrameOf(composition) is not FrameInfo frame || LayoutOf(composition) is not LayoutInfo layout)
             return;
+        if (PlacementIndex == MotifIndex)
+        {
+            await GenerateMotifAsync(composition, frame, layout);
+            return;
+        }
 
         // The run is marked before its first await, so that a second press cannot start another one.
         using var source = new CancellationTokenSource();
@@ -934,9 +1000,10 @@ public sealed partial class ComputeNailsPage : Page
             return;
         }
         nails.MarkReplaced(layout.NailCount > 0);
+        // The nails of another placement are not those of a motif: the motif the layout held is removed with them.
         SessionResult updated = await new LayoutStore(Session).SaveAsync(XamlRoot, new LayoutEdit(layout, layout.Frame,
             layout.Name, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm, nailParams.MaxNails,
-            nailParams.ZoneJson));
+            nailParams.ZoneJson, ClearsMotif: true));
         if (!updated.Succeeded)
         {
             ShowRunText(updated.Cancelled ? "Cancelled. The nails of the layout were not changed."
@@ -990,6 +1057,331 @@ public sealed partial class ComputeNailsPage : Page
         var store = new LayoutStore(Session);
         IReadOnlyList<FrameInfo> all = store.Frames();
         _layouts = store.Layouts(all).Where(layout => !layout.Is3D).ToList();
+    }
+
+    // ---- the Motif placement (spec 010, contracts/motif-layout.md) ----
+
+    // The motif the controls hold now, as the object of the layout member `motif` (section 1): the pattern, and the object named
+    // after it with every member written out. A box with no number sends the default of data-model.md, section 2. The page holds no
+    // range: the backend refuses a value outside it.
+    private JsonObject MotifObject()
+    {
+        int pattern = Math.Clamp(MotifPatternBox.SelectedIndex, 0, MotifPatterns.Length - 1);
+        var members = new JsonObject();
+        switch (pattern)
+        {
+            case HatchingIndex:
+                members["angle_deg"] = ValueOr(HatchingAngleBox, DefaultAngleDeg);
+                members["step_mm"] = ValueOr(HatchingStepBox, DefaultStepMm);
+                break;
+            case TriangulationIndex:
+                members["spacing_mm"] = ValueOr(TriangulationSpacingBox, DefaultSpacingMm);
+                break;
+            default:
+                members["shape"] = MotifShapes[Math.Clamp(PolygonalShapeBox.SelectedIndex, 0, MotifShapes.Length - 1)];
+                members["cell_size_mm"] = ValueOr(PolygonalCellSizeBox, DefaultCellSizeMm);
+                break;
+        }
+        return new JsonObject { ["pattern"] = MotifPatterns[pattern], [MotifPatterns[pattern]] = members };
+    }
+
+    private static double ValueOr(NumberBox box, double fallback) => double.IsNaN(box.Value) ? fallback : box.Value;
+
+    // The request of the method `motif` (section 2): the method, the motif and the minimum distance of the layout, with the offset
+    // of the composition as the other placements carry it. The picture type is added when it is known, so that a photograph is
+    // refused with not_solid_shapes. The spool string diameter is not known here: V1 is checked at the run.
+    private PlacementRequest MotifRequest(CompositionParams composition, FrameInfo frame, LayoutParams nailParams,
+                                          PlacementPicture? picture, JsonObject motif)
+    {
+        var json = new JsonObject
+        {
+            ["method"] = "motif",
+            ["motif"] = motif,
+            ["min_distance_mm"] = nailParams.MinDistanceMm,
+        };
+        if (picture?.Type is string type)
+            json["picture_type"] = type;
+        (double width, double height) = PlacementGeometry.BoxOf(frame);
+        return new PlacementRequest(PlacementBackend.WithOffset(json.ToJsonString(), OffsetOf(composition)), width, height,
+                                    frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), picture);
+    }
+
+    // Asks the backend the motif (the object MotifObject read from the controls), on a worker thread. keepNails: the nails of an ok answer are returned (the caller
+    // disposes them), and the check before a run discards them. Nothing is written to the project here.
+    private async Task<MotifAnswer> AskMotifAsync(CompositionParams composition, FrameInfo frame, LayoutParams nailParams,
+                                                  bool keepNails, JsonObject motif)
+    {
+        PlacementPicture? picture = await ImageEditPipeline.LuminanceAsync(Session, composition);
+        PlacementRequest request = MotifRequest(composition, frame, nailParams, picture, motif);
+        nint editor = Session.EditorHandle;
+        return await Task.Run(() => MotifBackend.Ask(editor, request, keepNails));
+    }
+
+    // The check before any run (FR-020): the backend answers the motif of the controls. Generate nails is enabled when it is ok.
+    // Otherwise its reason and the number of strings it would refuse are shown under the Motif controls, and nothing is added to the
+    // layout. The answer of an older check than the last one is dropped.
+    private async Task CheckMotifAsync(CompositionParams composition, FrameInfo frame, LayoutInfo layout, int ticket)
+    {
+        LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
+        SessionResult ensured = await Session.EnsureEditorAsync();
+        if (ticket != _checkTicket || _run != null)
+            return;
+        if (!ensured.Succeeded)
+        {
+            ShowCheck(false, ensured.Reason, string.Empty);
+            return;
+        }
+        MotifAnswer answer = await AskMotifAsync(composition, frame, nailParams, keepNails: false, MotifObject());
+        if (ticket != _checkTicket || _run != null)
+            return;
+        ShowCheck(answer.Ok, answer.Ok ? string.Empty : MotifRefusedPointer, answer.Ok ? string.Empty : answer.Field);
+        ShowMotifAnswer(answer);
+    }
+
+    // Shows the answer of the backend under the Motif controls: the reason it refuses the motif with, as the backend gave it, then
+    // the number of strings it would refuse (refused_strings). For an ok answer it shows the nails the motif gives, the hatching parts
+    // left out and the number of strings it would refuse. Null removes both texts.
+    private void ShowMotifAnswer(MotifAnswer? answer)
+    {
+        string refusal = string.Empty;
+        string result = string.Empty;
+        if (answer != null && !answer.Ok)
+        {
+            refusal = answer.RefusedStrings >= 0 ? answer.Reason + "\n" + RefusedStringsText(answer.RefusedStrings) : answer.Reason;
+        }
+        else if (answer != null)
+        {
+            result = answer.NailCount.ToString(CultureInfo.InvariantCulture) + (answer.NailCount == 1 ? " nail" : " nails") +
+                     " for this motif.";
+            if (answer.DroppedLines > 0)
+                result += " " + answer.DroppedLines.ToString(CultureInfo.InvariantCulture) + (answer.DroppedLines == 1
+                    ? " hatching line is shorter than the minimum distance and is left out."
+                    : " hatching lines are shorter than the minimum distance and are left out.");
+            if (answer.RefusedStrings >= 0)
+                result += " " + RefusedStringsText(answer.RefusedStrings);
+        }
+        MotifRefusalText.Text = refusal;
+        MotifRefusalText.Visibility = VisibilityOf(refusal.Length > 0);
+        MotifResultText.Text = result;
+        MotifResultText.Visibility = VisibilityOf(result.Length > 0);
+    }
+
+    private static string RefusedStringsText(long count) => count == 0 ? "No string would be refused."
+        : count == 1 ? "1 string would be refused." : count.ToString(CultureInfo.InvariantCulture) + " strings would be refused.";
+
+    // Generate nails for a motif: the backend places the nails of the motif, and they replace those of the chosen layout (as the other
+    // placements do). A refused motif adds nothing: the layout keeps its nails, and the reason stays under the Motif controls.
+    private async Task GenerateMotifAsync(CompositionParams composition, FrameInfo frame, LayoutInfo layout)
+    {
+        // The run is marked before the first await, so that a second press cannot start another one. The motif run has no progress
+        // and no stop: the button is disabled meanwhile.
+        using var source = new CancellationTokenSource();
+        _run = source;
+        GenerateButton.IsEnabled = false;
+        ShowRunText(string.Empty);
+        ApplyState();
+        try
+        {
+            LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
+            // The motif is read from the controls once: the backend checks it and, when it is ok, it is the one that is stored.
+            JsonObject motif = MotifObject();
+            MotifAnswer answer = await AskMotifAsync(composition, frame, nailParams, keepNails: true, motif);
+            ShowMotifAnswer(answer);
+            if (!answer.Ok || answer.Nails == null)
+            {
+                answer.Nails?.Dispose();
+                ShowRunText("No nails were created. " + (answer.Ok ? "The nails of the motif could not be read." : answer.Reason));
+                Mark(answer.Field);
+                return;
+            }
+            await UpdateMotifLayoutAsync(layout, nailParams, answer, motif.ToJsonString());
+        }
+        finally
+        {
+            _run = null;
+            ApplyState();
+        }
+    }
+
+    // Replaces the nails of the chosen layout with the nails of the motif (LayoutStore.SaveAsync, as UpdateLayoutAsync does) and
+    // stores the motif of the controls in the same layout, next to the nails (the member `motif`, LayoutEdit.MotifJson). Only an
+    // ok answer reaches this method, so a refused motif is never stored. Then it shows the count the backend gave and the
+    // hatching parts it left out.
+    private async Task UpdateMotifLayoutAsync(LayoutInfo layout, LayoutParams nailParams, MotifAnswer answer, string motifJson)
+    {
+        using NailSet nails = answer.Nails!;
+        if (nails.Count == 0)
+        {
+            ShowRunText("No nails were created. The layout is unchanged.");
+            return;
+        }
+        nails.MarkReplaced(layout.NailCount > 0);
+        SessionResult updated = await new LayoutStore(Session).SaveAsync(XamlRoot, new LayoutEdit(layout, layout.Frame,
+            layout.Name, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm, nailParams.MaxNails,
+            nailParams.ZoneJson, MotifJson: motifJson));
+        if (!updated.Succeeded)
+        {
+            ShowRunText(updated.Cancelled ? "Cancelled. The nails of the layout were not changed."
+                                          : (updated.Reason + " " + updated.Unchanged).Trim());
+            return;
+        }
+        LayoutDrawing.Forget(layout.Id);
+        ReloadLayouts();
+        string text = answer.NailCount.ToString(CultureInfo.InvariantCulture) + " nails created in \"" + layout.Name + "\".";
+        if (answer.DroppedLines > 0)
+            text += " " + answer.DroppedLines.ToString(CultureInfo.InvariantCulture) + " hatching lines shorter than the minimum distance were left out.";
+        ShowRunText(text);
+        _ = UpdatePreviewAsync();
+    }
+
+    // The answer of the method `motif` (contracts/motif-layout.md, section 3). Ok: NailCount, DroppedLines and RefusedStrings are
+    // those of the response and Nails holds the placed nails when they were asked for. Refused: Code and Reason are the response's,
+    // as given, and Field is the member the reason names (empty when it names none). RefusedStrings is -1 when the backend gave none.
+    private sealed record MotifAnswer(bool Ok, string Code, string Reason, string Field, long NailCount, long DroppedLines,
+                                      long RefusedStrings, NailSet? Nails);
+
+    // The call of the method `motif` through the existing C API (loomora_placement_run, loomora_placement_validate): no new function.
+    // The response of section 3 is the report of the run. A code the run returns is a refusal too: its reason is the message of the
+    // backend's check of the same input. No rule of the motif is written here.
+    private static unsafe class MotifBackend
+    {
+        private const int FieldCapacity = 128;
+
+        internal static MotifAnswer Ask(nint editor, PlacementRequest request, bool keepNails)
+        {
+            var zones = new List<Native.LoomoraPoint>();
+            var counts = new nuint[request.Exclusions.Count];
+            for (int i = 0; i < counts.Length; i++)
+            {
+                counts[i] = (nuint)(request.Exclusions[i].Length / 2);
+                zones.AddRange(Points(request.Exclusions[i]));
+            }
+            byte[] parameters = Encoding.UTF8.GetBytes(request.ParamsJson + "\0");
+            Native.LoomoraPoint[] outline = Points(request.Outline);
+            Native.LoomoraPoint[] exclusions = zones.ToArray();
+            PlacementPicture? picture = request.Picture;
+            byte* field = stackalloc byte[FieldCapacity];
+
+            int code;
+            nint handle = 0;
+            fixed (byte* parameterPointer = parameters)
+            fixed (Native.LoomoraPoint* outlinePointer = outline)
+            fixed (Native.LoomoraPoint* exclusionPointer = exclusions)
+            fixed (nuint* countPointer = counts)
+            fixed (byte* grayPointer = picture?.Luminance)
+            {
+                var input = new Native.LoomoraPlacementInput
+                {
+                    ParamsJson = parameterPointer,
+                    WidthMm = request.WidthMm,
+                    HeightMm = request.HeightMm,
+                    Outline = outlinePointer,
+                    OutlineCount = (nuint)outline.Length,
+                    Exclusions = exclusionPointer,
+                    ExclusionCounts = countPointer,
+                    ExclusionTotal = (nuint)counts.Length,
+                    Gray = grayPointer,
+                    GrayWidth = picture == null ? 0u : (uint)picture.Width,
+                    GrayHeight = picture == null ? 0u : (uint)picture.Height,
+                };
+                code = Native.PlacementRun(editor, &input, 0, 0, out handle, field, FieldCapacity);
+            }
+
+            if (code != 0)
+            {
+                string member = code == Native.ErrInvalidItem ? Decode(field) : string.Empty;
+                PlacementAnswer why = PlacementBackend.Validate(editor, request);
+                string reason = !why.Passed && why.Message.Length > 0 ? why.Message : ProjectSession.CodeText(code);
+                return Refused(string.Empty, reason, member.Length > 0 ? member : why.Field, -1);
+            }
+            try
+            {
+                MotifAnswer answer = Parse(ReportText(handle));
+                if (answer.Ok && keepNails)
+                {
+                    NailSet? nails = NailSet.FromPlacement(handle);
+                    return answer with { Nails = nails };
+                }
+                return answer;
+            }
+            finally
+            {
+                Native.PlacementFree(handle);
+            }
+        }
+
+        // The response of section 3: status ok (nail_count, dropped_lines, refused_strings) or refused (code, reason). A
+        // refused_strings member is read in both when it is there. A text that is not a response is a refusal with no code.
+        private static MotifAnswer Parse(string? text)
+        {
+            const string Unreadable = "The backend gave an answer for the motif that this page cannot read.";
+            if (text == null)
+                return Refused(string.Empty, Unreadable, string.Empty, -1);
+            try
+            {
+                using JsonDocument document = JsonDocument.Parse(text);
+                JsonElement root = document.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("status", out JsonElement status) ||
+                    status.ValueKind != JsonValueKind.String)
+                    return Refused(string.Empty, Unreadable, string.Empty, -1);
+                long refusedStrings = Number(root, "refused_strings", -1);
+                if (status.GetString() == "ok")
+                    return new MotifAnswer(true, string.Empty, string.Empty, string.Empty, Number(root, "nail_count", 0),
+                                           Number(root, "dropped_lines", 0), refusedStrings, null);
+                string code = root.TryGetProperty("code", out JsonElement c) && c.ValueKind == JsonValueKind.String ? c.GetString() ?? string.Empty : string.Empty;
+                string reason = root.TryGetProperty("reason", out JsonElement r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? string.Empty : string.Empty;
+                return Refused(code, reason.Length > 0 ? reason : code, MemberOf(reason), refusedStrings);
+            }
+            catch (JsonException)
+            {
+                return Refused(string.Empty, Unreadable, string.Empty, -1);
+            }
+        }
+
+        private static MotifAnswer Refused(string code, string reason, string field, long refusedStrings) =>
+            new MotifAnswer(false, code, reason, field, 0, 0, refusedStrings, null);
+
+        // The member a reason starts with ("hatching.step_mm (0.5 mm) is outside ..."), which marks its control. The text is
+        // not parsed further. A word that names no control marks none (MotifFieldControl).
+        private static string MemberOf(string reason)
+        {
+            int end = reason.IndexOf(' ');
+            return end > 0 ? reason.Substring(0, end) : string.Empty;
+        }
+
+        private static long Number(JsonElement root, string name, long fallback) =>
+            root.TryGetProperty(name, out JsonElement value) && value.TryGetInt64(out long number) ? number : fallback;
+
+        private static Native.LoomoraPoint[] Points(double[] flat)
+        {
+            var points = new Native.LoomoraPoint[flat.Length / 2];
+            for (int i = 0; i < points.Length; i++)
+                points[i] = new Native.LoomoraPoint { X = flat[2 * i], Y = flat[2 * i + 1] };
+            return points;
+        }
+
+        // The JSON report of the run (loomora_placement_report: its length first, then the bytes).
+        private static string? ReportText(nint handle)
+        {
+            long needed = Native.PlacementReport(handle, null, 0);
+            if (needed <= 0)
+                return null;
+            var buffer = new byte[needed];
+            fixed (byte* pointer = buffer)
+            {
+                if (Native.PlacementReport(handle, pointer, (nuint)buffer.Length) != needed)
+                    return null;
+            }
+            return Encoding.UTF8.GetString(buffer);
+        }
+
+        private static string Decode(byte* buffer)
+        {
+            int length = 0;
+            while (length < FieldCapacity && buffer[length] != 0)
+                length++;
+            return Encoding.UTF8.GetString(buffer, length);
+        }
     }
 
     // Wide: the preview on the left, the options on the right (as on the Composition tab). Narrow: the options under the preview.

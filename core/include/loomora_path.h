@@ -31,6 +31,17 @@ typedef struct {
     uint32_t reserved;
 } loomora_path_progress;
 
+/* Refusal of a vector request (spec 010, "mode":"vector"). loomora_path_validate refuses it with
+   LOOMORA_ERR_INVALID_ITEM and writes to msg the text
+   {"status":"refused","code":"<token>","reason":"<text>"}, the shape of the Compute nails refusal. The
+   code is one of the closed list: gpu_engine, not_solid_shapes, no_solid_shape, no_nail_in_shape,
+   pattern_not_vector, parameter_out_of_range, too_many_decimals, foreign_member, unknown_token,
+   step_below_string_diameter, nail_cap_exceeded, no_string_fits, parameter_mismatch,
+   motif_of_other_pattern and start_nail_missing. The reason is the English text with its values
+   filled in. A request that gives mode "vector" and is refused by a rule that no code covers (a
+   missing item, for example) keeps the text "<field>: <reason>" of the photographic mode.
+   loomora_path_job_create returns the same return code and has no message buffer. */
+
 /* Estimate and validation (contracts/c-api-path.md). */
 LOOMORA_API int64_t loomora_path_canvas_bytes(const loomora_project *p, const char *request_json, int32_t level);
 LOOMORA_API int32_t loomora_path_validate(const loomora_project *p, const char *request_json,
@@ -45,7 +56,9 @@ LOOMORA_API void loomora_path_job_free(loomora_path_job *job);
 LOOMORA_API int32_t loomora_path_job_advance(loomora_path_job *job, uint32_t max_lines,
                                              loomora_progress_fn cb, void *user);
 
-/* Progress, steps, preview, thumbnail, settings and result object (contracts/c-api-path.md). */
+/* Progress, steps, preview, thumbnail, settings and result object (contracts/c-api-path.md).
+   loomora_path_job_read_steps sets the reserved byte of each loomora_step to the kind of the step: 0 pattern,
+   1 duplicated, 2 joining. It is 0 for every step of a photographic run. */
 LOOMORA_API int32_t loomora_path_job_progress(const loomora_path_job *job, loomora_path_progress *out);
 LOOMORA_API int64_t loomora_path_job_step_count(const loomora_path_job *job);
 LOOMORA_API int64_t loomora_path_job_read_steps(const loomora_path_job *job, uint64_t first,

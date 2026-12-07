@@ -97,7 +97,10 @@ typedef struct {            /* 12 bytes */
     uint8_t rotation;       /* 0 CW, 1 CCW */
     uint8_t type;           /* 0 segment, 1 start, 2 end */
     uint8_t level;
-    uint8_t reserved;
+    uint8_t reserved;       /* the kind of the step (name kept for the ABI): for a vector result 0 pattern,
+                               1 duplicated, 2 joining; for a photographic result always 0. Read by
+                               loomora_editor_add_result (above 2 is refused with LOOMORA_ERR_INVALID_ITEM),
+                               set by loomora_result_read_steps */
 } loomora_step;
 
 #define LOOMORA_MESH_NORMALS 1 /* flags of loomora_mesh_info */
