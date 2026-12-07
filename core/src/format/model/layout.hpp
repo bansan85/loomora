@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "format/model/common.hpp"
+#include "placement/motif.hpp"
 
 namespace loomora {
 namespace format {
@@ -27,7 +28,7 @@ const char *to_string(NailSide s);
 bool parse_nail_kind(const std::string &text, NailKind &out);
 bool parse_nail_side(const std::string &text, NailSide &out);
 
-// JSON key order of layout.json: id, name, frame, nail_count, x_mm, y_mm.
+// JSON key order of layout.json: id, name, frame, nail_count, x_mm, y_mm, motif.
 struct Layout {
     std::uint32_t id = 0;
     std::string name;                // up to 256 bytes
@@ -37,8 +38,20 @@ struct Layout {
     // Finite; 0 and 0 when a file does not hold them.
     double x_mm = 0;
     double y_mm = 0;
+    // The optional `motif` member (spec 010, contracts/motif-layout.md section 1). The flag says
+    // whether the layout record holds the member: false is a contour layout or a layout placed by an
+    // existing method, and then `motif` is ignored and keeps its default. The object is closed, any
+    // other member is refused with `foreign_member` (ADR 0028) when the record is read. A layout
+    // holds at most one motif: the single `motif` value makes that true by construction, so there
+    // is nothing to count in check_layout. No default is written to the file: a record without the
+    // member stays without it (the JSON read and write is the codec's, not this record's).
+    bool has_motif = false;
+    ::loomora::placement::Motif motif;
 };
 
+// Rules of the layout record: name length, finite offsets. The motif needs no rule here: the
+// range of its parameters is checked when the codec reads the object, and a layout cannot hold
+// more than one motif.
 void check_layout(const Layout &layout, const std::string &entry, Report &report);
 
 // One nail. JSON key order: id, x, y, z, diameter, kind, label, axis, length, side, face{triangle, u, v}.

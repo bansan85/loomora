@@ -64,6 +64,30 @@ std::int32_t refuse(char *msg, std::size_t cap, const char *field, const char *t
     return LOOMORA_ERR_INVALID_ITEM;
 }
 
+// The pairing of the request (spec 010, FR-021): the token of the member "pairing", greedy_local when it is absent.
+// The text has already been parsed by parse_request, so it is a JSON object. A value that is not "greedy_local" or
+// "exact" is refused with the field "pairing". Returns 0 and *out, or LOOMORA_ERR_INVALID_ITEM with msg.
+std::int32_t pairing_of_request(const char *text, std::size_t len, Pairing *out, char *msg, std::size_t cap) {
+    *out = kPairingGreedyLocal;
+    json::Document doc;
+    json::parse_document(text, len, doc, "request");
+    if (!doc.IsObject())
+        return 0;
+    json::Value::ConstMemberIterator it = doc.FindMember("pairing");
+    if (it == doc.MemberEnd())
+        return 0;
+    if (it->value.IsString()) {
+        const char *token = it->value.GetString();
+        if (std::strcmp(token, "greedy_local") == 0)
+            return 0;
+        if (std::strcmp(token, "exact") == 0) {
+            *out = kPairingExact;
+            return 0;
+        }
+    }
+    return refuse(msg, cap, "pairing", "must be greedy_local or exact");
+}
+
 // The image adjustments of compute.json for one image (research D2). An absent member is neutral (blur off below
 // 0.01, gamma 1). The threshold step is on only when "threshold" is present: the UI writes it only while the step is
 // on (ui/modern/windows-winui3/Prototype/ImageEditPipeline.cs).
@@ -301,6 +325,7 @@ struct Job::Impl {
     GreedyInput input;                     // canvas, table, nails and string of the run, moved into search at the first run
     std::unique_ptr<LineSearch> search;    // the run, kept between the advance calls (research D8)
     JobSource source;
+    JobVector vector_input;               // the layout motif and the pairing (spec 010), set at creation
     std::uint32_t phase;
     std::uint32_t stop_reason;
     std::uint64_t lines;
@@ -356,6 +381,9 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             return parsed;
         s.spool_id = rq.spool;
         s.line_count = rq.line_count;
+        const std::int32_t paired = pairing_of_request(json, len, &s.vector_input.pairing, msg, cap);
+        if (paired != 0)
+            return paired;
 
         // The target raster (research D11), then the rules of the request that need the project (check.hpp), shared
         // with loomora_path_validate.
@@ -614,6 +642,8 @@ JobProgress Job::progress() const {
 }
 
 const JobSource &Job::source() const { return impl_->source; }
+
+const JobVector &Job::vector_input() const { return impl_->vector_input; }
 
 JobEngine Job::engine() const { return impl_->engine; }
 

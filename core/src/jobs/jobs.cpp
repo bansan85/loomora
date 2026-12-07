@@ -119,6 +119,8 @@ const char *const kColourModes[] = {"gray", "color", nullptr};
 const char *const kPlacements[] = {"outline", "edge", "density", "mesh", nullptr};
 const char *const kFillPatterns[] = {"none", "hatching", "triangulation", "polygonal_patterns", "eulerian_path", nullptr};
 const char *const kResolutions[] = {"standard", "high_quality", "low_memory", nullptr};
+// The pairing of the doubled strings of a vector run (spec 010, FR-021): the closed list of compute_path.pairing.
+const char *const kPairings[] = {"greedy_local", "exact", nullptr};
 const char *const kPathModes[] = {"photo", "vector", nullptr};
 const char *const kAlgorithms[] = {"greedy", "least_squares", "metaheuristic", nullptr};
 const char *const kEngines[] = {"auto", "cpu", "gpu", nullptr};
@@ -360,6 +362,13 @@ void check_compute_path(const Value &p, const std::string &path) {
     choice_object(p, path, "polygonal_patterns", fill == "polygonal_patterns", "fill_pattern", fill, check_polygonal);
     choice_object(p, path, "least_squares", algorithm == "least_squares", "algorithm", algorithm, check_least_squares);
     choice_object(p, path, "metaheuristic", algorithm == "metaheuristic", "algorithm", algorithm, check_metaheuristic);
+    // pairing (spec 010, FR-021, D3): read by triangulation and polygonal_patterns only. Another pattern refuses it as a
+    // member of another pattern. complete_compute_path supplies greedy_local when it is absent.
+    if (const Value *pairing = find(p, "pairing")) {
+        if (fill != "triangulation" && fill != "polygonal_patterns")
+            refuse("jobs.value", join(path, "pairing"), "not allowed for fill_pattern " + fill);
+        token_in(*pairing, join(path, "pairing"), kPairings);
+    }
     if (const Value *seed = find(p, "seed"))
         integer_in(*seed, join(path, "seed"), 0, 2147483647);
     if (const Value *compare = find(p, "compare_strategies"))
@@ -738,8 +747,9 @@ void complete_compute_nails(Value &n, Allocator &a) {
         put_string(n, "computed_name", "Computed nails", a);
 }
 
-// The object of the chosen pattern and of the chosen algorithm, and seed and compare_strategies, when the file lacks
-// them: the defaults of the page. The object of a choice that is not made is never added.
+// The object of the chosen pattern and of the chosen algorithm, the pairing of a graph pattern, and seed and
+// compare_strategies, when the file lacks them: the defaults of the page. The object of a choice that is not made is
+// never added.
 void complete_compute_path(Value &p, Allocator &a) {
     const std::string fill = str_of(*find(p, "fill_pattern"));
     const std::string algorithm = str_of(*find(p, "algorithm"));
@@ -755,6 +765,8 @@ void complete_compute_path(Value &p, Allocator &a) {
         put_int(o, "cell_size_mm", 10, a);
         put_object(p, "polygonal_patterns", o, a);
     }
+    if ((fill == "triangulation" || fill == "polygonal_patterns") && find(p, "pairing") == nullptr)
+        put_string(p, "pairing", "greedy_local", a);
     if (algorithm == "least_squares" && find(p, "least_squares") == nullptr) {
         Value o(rapidjson::kObjectType);
         put_double(o, "regularisation_lambda", 0.1, a);

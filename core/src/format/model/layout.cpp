@@ -92,6 +92,8 @@ void check_layout(const Layout &l, const std::string &entry, Report &report) {
         add_error(report, "num.not_finite", entry, kItemLayout, l.id, "x_mm is not finite");
     if (!std::isfinite(l.y_mm))
         add_error(report, "num.not_finite", entry, kItemLayout, l.id, "y_mm is not finite");
+    // Nothing to check for the motif: the record holds one Motif value at most, so "at most one
+    // motif per layout" holds by construction, and the parameter ranges are the parser's check.
 }
 
 void NailTable::clear() {

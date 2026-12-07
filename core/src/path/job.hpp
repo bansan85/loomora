@@ -12,6 +12,7 @@
 #include <string>
 
 #include "path/gpu/engine_choice.hpp"
+#include "placement/motif.hpp"
 #include "path/request.hpp"
 
 namespace loomora {
@@ -61,6 +62,22 @@ struct JobSource {
     double string_diameter_mm;   // the diameter used by the computation
 };
 
+// Pairing of the doubled strings of a vector run (spec 010, FR-021, research R-09): the closed list of the tokens of
+// compute_path.pairing. Only triangulation and polygonal_patterns read it. The numbers are fixed, never renumbered.
+enum Pairing {
+    kPairingGreedyLocal = 0, // token "greedy_local" (default): greedy pairing by shortest pair, then local exchanges
+    kPairingExact = 1        // token "exact": minimum-weight perfect matching by LEMON (O-7)
+};
+
+// The vector-mode inputs a job carries from its request and its layout (spec 010, T020). They are set at creation and
+// read by the vector run. They do not change the photographic run.
+struct JobVector {
+    JobVector() : has_motif(false), pairing(kPairingGreedyLocal) {}
+    bool has_motif;          // true when the layout of the job holds a motif (contracts/motif-layout.md)
+    placement::Motif motif;  // the motif of the layout, meaningful only when has_motif
+    Pairing pairing;         // the pairing of the request, greedy_local when the request has no pairing member
+};
+
 // The engine information of a job (data-model "Computation run"). Set at creation, except elapsed_ms and batches.
 struct JobEngine {
     Engine requested;          // the engine of the request: auto, cpu or gpu
@@ -101,6 +118,10 @@ public:
 
     JobProgress progress() const;
     const JobSource &source() const;
+
+    // The vector-mode inputs of the job (the layout motif and the pairing), valid from creation. A request that gives no
+    // pairing reads greedy_local, and a layout with no motif reads has_motif false.
+    const JobVector &vector_input() const;
 
     // The engine information of the job, as a copy. Valid from creation and never fails. Between two calls only
     // elapsed_ms and batches change, and only through advance.
