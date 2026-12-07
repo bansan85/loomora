@@ -40,7 +40,8 @@ struct JobStep {
 };
 
 // The progress of a job (loomora_path_progress). The stop reason uses the numbers of loomora_path.h: 0 none,
-// 1 line_limit, 2 length_limit, 3 error_threshold, 4 no_improvement, 5 user.
+// 1 line_limit, 2 length_limit, 3 error_threshold, 4 no_improvement, 5 user,
+// 6 pattern_complete (a vector run only, never 4).
 struct JobProgress {
     std::uint32_t phase;
     std::uint32_t stop_reason;

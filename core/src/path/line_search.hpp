@@ -24,14 +24,15 @@ struct GreedyStep {
     Rotation winding;
 };
 
-// Stop reasons, in the order of the stop conditions of data-model.md.
+// Stop reasons, in the order of the stop conditions of data-model.md and the numbers of loomora_path.h.
 enum StopReason {
     kStopNone = 0,
     kStopLineLimit,
     kStopLengthLimit,
     kStopErrorThreshold,
     kStopNoImprovement,
-    kStopUser
+    kStopUser,
+    kStopPatternComplete // 6: a vector run only, never kStopNoImprovement (spec 010 R-12)
 };
 
 // Called after each line with the lines drawn and the line limit. A non-zero return cancels the run

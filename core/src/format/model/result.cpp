@@ -89,6 +89,14 @@ void check_result(const Result &r, FrameKind frame_kind, Profile profile, const 
         if (profile == kProfileLight)
             add_value_error(report, entry, kItemResult, r.id, "a light project keeps no settings");
     }
+
+    std::vector<std::uint32_t> nails;
+    nails.reserve(r.added_nails.size());
+    for (std::size_t i = 0; i < r.added_nails.size(); ++i)
+        nails.push_back(r.added_nails[i].index);
+    std::sort(nails.begin(), nails.end());
+    if (std::adjacent_find(nails.begin(), nails.end()) != nails.end())
+        add_value_error(report, entry, kItemResult, r.id, "an added nail index appears twice");
 }
 
 } // namespace model
