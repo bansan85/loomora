@@ -1112,3 +1112,42 @@ TEST_CASE("the error counts only the pixels inside the nail outline", "[path]") 
     loomora_path_job_free(job);
     loomora_project_close(project);
 }
+
+// The vector request of a composition, as composition_request with the mode vector and the hatching pattern.
+std::string vector_composition_request(const path_reference::Ids &ids) {
+    std::string request = composition_request(ids, "", 1, 10);
+    const std::string photo = "\"mode\":\"photo\"";
+    request.replace(request.find(photo), photo.size(), "\"mode\":\"vector\",\"fill_pattern\":\"hatching\"");
+    return request;
+}
+
+TEST_CASE("vector request: the solid-shapes type is read from the picture of the composition", "[path][composition]") {
+    // ADR 0037: the type is in images.<id>.adjustments.type. The composition's adjustments have no type member.
+    fstest::ScratchDir dir("path-vector-composition-type");
+    loomora_editor *editor = nullptr;
+    path_reference::Ids ids;
+    REQUIRE(new_editor(&editor, &ids) == 0);
+    std::string compute = compute_with(ids, {composition_object(ids, 0)});
+    const std::string photograph = "\"type\":\"photograph\"";
+    SECTION("a photograph is refused with not_solid_shapes") {
+        REQUIRE(store_compute(editor, compute) == 0);
+        loomora_project *project = nullptr;
+        REQUIRE(save_and_open(editor, dir.file("photograph.loomora"), &project));
+        loomora_editor_close(editor);
+        std::string message;
+        CHECK(validate_of(project, vector_composition_request(ids), &message) == LOOMORA_ERR_INVALID_ITEM);
+        CHECK(message.find("not solid shapes") != std::string::npos);
+        loomora_project_close(project);
+    }
+    SECTION("a solid-shapes picture is not refused with not_solid_shapes") {
+        compute.replace(compute.find(photograph), photograph.size(), "\"type\":\"solid_shapes\"");
+        REQUIRE(store_compute(editor, compute) == 0);
+        loomora_project *project = nullptr;
+        REQUIRE(save_and_open(editor, dir.file("solid.loomora"), &project));
+        loomora_editor_close(editor);
+        std::string message;
+        validate_of(project, vector_composition_request(ids), &message);
+        CHECK(message.find("not solid shapes") == std::string::npos);
+        loomora_project_close(project);
+    }
+}
