@@ -36,8 +36,14 @@ std::vector<VectorShape> trace_shapes(const std::vector<std::uint8_t> &luma, std
                                       std::int64_t width_um, std::int64_t height_um, std::int64_t origin_x,
                                       std::int64_t origin_y);
 
-// A shape of the picture in millimetres, as placement::place_motif reads it: the rings divided by 1000.
-placement::SolidShape solid_shape_of(const VectorShape &shape);
+// The shape that holds the point (x, y): inside its outer ring or on it (within 1 um, research R-13, K-2), and not inside
+// one of its holes beyond 1 um of the hole's ring. Returns shapes.size() when no shape holds it.
+std::size_t shape_holding(const std::vector<VectorShape> &shapes, double x, double y);
+
+// The solid shapes of a picture as one picture in millimetres, as placement::place_motif reads it: every outer ring in
+// `outers` and every hole in `holes`, the rings divided by 1000. The picture is placed as a whole (research R-03, R-07),
+// not shape by shape.
+placement::SolidShape solid_picture_of(const std::vector<VectorShape> &shapes);
 
 } // namespace path
 } // namespace loomora

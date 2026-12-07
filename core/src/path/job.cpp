@@ -351,7 +351,6 @@ class ElapsedTimer {
 // ---- the vector mode (spec 010) ----
 
 const std::int64_t kLayerUnits = 256; // one string layer, in the Q8 units of the canvas (greedy.hpp)
-const double kNearUm = 1.0;           // a point within this distance of a ring is on it (research R-13, K-2)
 const double kPi = 3.14159265358979323846;
 const double kLatticeToleranceUm = 3.0; // the rounding of two lattice nodes to micrometres moves their distance by less
 
@@ -427,54 +426,22 @@ bool motif_pattern_of(VectorPattern pattern, placement::MotifPattern *out) {
     }
 }
 
-// Distance from the point (x, y) to the nearest side of a closed ring.
-double ring_distance(const Polygon &ring, double x, double y) {
-    double best = 1e300;
-    const std::size_t n = ring.size();
-    for (std::size_t i = 0; i < n; ++i) {
-        const Point &a = ring[i];
-        const Point &b = ring[(i + 1) % n];
-        const double ax = static_cast<double>(a.x), ay = static_cast<double>(a.y);
-        const double dx = static_cast<double>(b.x) - ax, dy = static_cast<double>(b.y) - ay;
-        const double len2 = dx * dx + dy * dy;
-        double t = len2 > 0.0 ? ((x - ax) * dx + (y - ay) * dy) / len2 : 0.0;
-        t = std::max(0.0, std::min(1.0, t));
-        best = std::min(best, std::hypot(x - (ax + t * dx), y - (ay + t * dy)));
-    }
-    return best;
-}
-
-// The shape that holds the point (x, y): inside its outer ring or on it (within kNearUm), and not inside one of its
-// holes beyond kNearUm of the hole's ring. Returns shapes.size() when no shape holds it.
-std::size_t shape_holding(const std::vector<VectorShape> &shapes, double x, double y) {
-    for (std::size_t k = 0; k < shapes.size(); ++k) {
-        const VectorShape &shape = shapes[k];
-        if (!inside_ring(shape.outer, x, y) && ring_distance(shape.outer, x, y) > kNearUm)
-            continue;
-        bool in_hole = false;
-        for (std::size_t h = 0; h < shape.holes.size() && !in_hole; ++h)
-            in_hole = inside_ring(shape.holes[h], x, y) && ring_distance(shape.holes[h], x, y) > kNearUm;
-        if (!in_hole)
-            return k;
-    }
-    return shapes.size();
-}
-
 // The nail that a candidate of a contour run has no place for: it lies closer than the layout minimum distance to a
 // layout nail, so it is not added (FR-019 b).
 const std::size_t kNoNail = static_cast<std::size_t>(-1);
 
 // The candidate nails and strings of the pattern on a contour layout (spec 010, FR-019 b, research O-5 option A),
-// placed by placement::place_motif on each shape of the picture with the parameters of the run. Contract: `nails`
-// holds every candidate of every shape in generator order (shape by shape, then the order of the placement), and
-// `nails[k].index` is k. `nail_of[k]` is the index of the nail of the run that candidate k stands for: a layout nail at
+// placed by one call of placement::place_motif on the picture as a whole (every solid shape, one bounding box and one
+// lattice or hatching family) with the parameters of the run. Contract: `nails` holds every candidate in generator order
+// (the order of the placement), and `nails[k].index` is k. `nail_of[k]` is the index of the nail of the run that candidate k stands for: a layout nail at
 // the same coordinates, an earlier added nail at the same coordinates, the candidate itself when it was added, or
 // kNoNail when it was refused for lying closer than the layout minimum distance to a layout nail. `edges` are the
-// candidate strings of the pattern, between candidate indices, and `edge_shape[e]` is the shape that holds edge e.
+// candidate strings of the pattern, between candidate indices, and `edge_shape[e]` is the shape that holds edge e (the
+// one that holds its middle, else one of its ends, else the first shape).
 // `added` are the nails the run adds, in candidate order, and the nail at position k has the index (layout nail count
-// + k). `has_refusal` is true when place_motif refused a shape for a reason other than `no_string_fits` (such as a motif
-// that needs more nails than the placement allows), and `refusal` is the first such refusal, so that a run with no
-// candidate can report it instead of a misleading `no_string_fits`.
+// + k). `has_refusal` is true when place_motif refused the picture for a reason other than `no_string_fits` (such as a
+// motif that needs more nails than the placement allows), and `refusal` is that refusal, so that a run with no candidate
+// can report it instead of a misleading `no_string_fits`.
 struct ContourCandidates {
     ContourCandidates() : has_refusal(false) {}
     std::vector<placement::Nail> nails;
@@ -534,9 +501,22 @@ bool is_contour_run(VectorPattern pattern, bool layout_has_motif) {
     return !layout_has_motif && motif_pattern_of(pattern, &motif_pattern);
 }
 
-// Places the candidate nails of the pattern of `motif` on each shape and keeps the ones that may be added (FR-019 b,
-// research O-5 option A). A shape that place_motif refuses gives no candidate. The candidates are taken in generator
-// order and each one is treated alone: it stands for the layout nail at its exact coordinates when there is one (nails
+// The shape that holds a candidate edge: the one that holds its middle, else the one that holds one of its ends, else the
+// first shape.
+std::size_t edge_shape_of(const std::vector<VectorShape> &shapes, const placement::Nail &a, const placement::Nail &b) {
+    const double ax = static_cast<double>(a.x_um), ay = static_cast<double>(a.y_um);
+    const double bx = static_cast<double>(b.x_um), by = static_cast<double>(b.y_um);
+    std::size_t s = shape_holding(shapes, (ax + bx) / 2.0, (ay + by) / 2.0);
+    if (s >= shapes.size())
+        s = shape_holding(shapes, ax, ay);
+    if (s >= shapes.size())
+        s = shape_holding(shapes, bx, by);
+    return s < shapes.size() ? s : 0;
+}
+
+// Places the candidate nails of the pattern of `motif` on the picture as a whole and keeps the ones that may be added
+// (FR-019 b, research O-5 option A). A picture that place_motif refuses gives no candidate. The candidates are taken in
+// generator order and each one is treated alone: it stands for the layout nail at its exact coordinates when there is one (nails
 // at equal coordinates are one nail, research R-13), else it is refused when a layout nail lies closer than
 // `min_distance_um` (the distance rounded to whole micrometres, as the check of the strings reads it), else it is
 // added, or it stands for the added nail at its coordinates. `layout` holds the nails of the layout, which are never
@@ -554,74 +534,72 @@ ContourCandidates place_contour_candidates(const std::vector<VectorShape> &shape
     });
     std::map<std::pair<std::int64_t, std::int64_t>, std::size_t> added_at;
 
-    for (std::size_t s = 0; s < shapes.size(); ++s) {
-        placement::MotifPlacement placed;
-        placement::Refusal refusal;
-        if (!placement::place_motif(solid_shape_of(shapes[s]), motif, min_distance_um, placed, refusal)) {
-            if (!result.has_refusal && refusal.code != placement::RefusalCode::kNoStringFits) {
-                result.has_refusal = true;
-                result.refusal = refusal;
-            }
-            continue;
+    placement::MotifPlacement placed;
+    placement::Refusal refusal;
+    if (!placement::place_motif(solid_picture_of(shapes), motif, min_distance_um, placed, refusal)) {
+        if (refusal.code != placement::RefusalCode::kNoStringFits) {
+            result.has_refusal = true;
+            result.refusal = refusal;
         }
-        const std::size_t base = result.nails.size();
-        for (std::size_t c = 0; c < placed.nails.size(); ++c) {
-            const std::int64_t cx = placed.nails[c].x_um, cy = placed.nails[c].y_um;
-            const placement::Nail candidate = {base + c, cx, cy};
-            result.nails.push_back(candidate);
+        return result;
+    }
+    for (std::size_t c = 0; c < placed.nails.size(); ++c) {
+        const std::int64_t cx = placed.nails[c].x_um, cy = placed.nails[c].y_um;
+        const placement::Nail candidate = {c, cx, cy};
+        result.nails.push_back(candidate);
 
-            // The layout nails whose x lies within the minimum distance of the candidate, in x then index order.
-            std::size_t lo = 0, hi = by_x.size();
-            while (lo < hi) {
-                const std::size_t mid = lo + (hi - lo) / 2;
-                if (layout[by_x[mid]].centre.x < cx - min_distance_um)
-                    lo = mid + 1;
-                else
-                    hi = mid;
-            }
-            std::size_t same = kNoNail;
-            bool too_close = false;
-            for (std::size_t k = lo; k < by_x.size() && layout[by_x[k]].centre.x <= cx + min_distance_um; ++k) {
-                const std::size_t i = by_x[k];
-                if (layout[i].centre.x == cx && layout[i].centre.y == cy) {
-                    if (same == kNoNail || i < same)
-                        same = i;
-                    continue;
-                }
-                const placement::Nail other = {i, layout[i].centre.x, layout[i].centre.y};
-                if (distance_um(candidate, other) < min_distance_um)
-                    too_close = true;
-            }
-            std::size_t index = kNoNail;
-            if (same != kNoNail) {
-                index = same;
-            } else if (!too_close) {
-                const std::map<std::pair<std::int64_t, std::int64_t>, std::size_t>::const_iterator seen =
-                    added_at.find(std::make_pair(cx, cy));
-                if (seen != added_at.end()) {
-                    index = seen->second;
-                } else {
-                    index = layout.size() + result.added.size();
-                    const placement::Nail nail = {index, cx, cy};
-                    result.added.push_back(nail);
-                    added_at[std::make_pair(cx, cy)] = index;
-                }
-            }
-            result.nail_of.push_back(index);
+        // The layout nails whose x lies within the minimum distance of the candidate, in x then index order.
+        std::size_t lo = 0, hi = by_x.size();
+        while (lo < hi) {
+            const std::size_t mid = lo + (hi - lo) / 2;
+            if (layout[by_x[mid]].centre.x < cx - min_distance_um)
+                lo = mid + 1;
+            else
+                hi = mid;
         }
-        for (std::size_t e = 0; e < placed.edges.size(); ++e) {
-            const placement::GraphEdge edge = {base + placed.edges[e].from, base + placed.edges[e].to,
-                                               placed.edges[e].length_um};
-            result.edges.push_back(edge);
-            result.edge_shape.push_back(s);
+        std::size_t same = kNoNail;
+        bool too_close = false;
+        for (std::size_t k = lo; k < by_x.size() && layout[by_x[k]].centre.x <= cx + min_distance_um; ++k) {
+            const std::size_t i = by_x[k];
+            if (layout[i].centre.x == cx && layout[i].centre.y == cy) {
+                if (same == kNoNail || i < same)
+                    same = i;
+                continue;
+            }
+            const placement::Nail other = {i, layout[i].centre.x, layout[i].centre.y};
+            if (distance_um(candidate, other) < min_distance_um)
+                too_close = true;
         }
+        std::size_t index = kNoNail;
+        if (same != kNoNail) {
+            index = same;
+        } else if (!too_close) {
+            const std::map<std::pair<std::int64_t, std::int64_t>, std::size_t>::const_iterator seen =
+                added_at.find(std::make_pair(cx, cy));
+            if (seen != added_at.end()) {
+                index = seen->second;
+            } else {
+                index = layout.size() + result.added.size();
+                const placement::Nail nail = {index, cx, cy};
+                result.added.push_back(nail);
+                added_at[std::make_pair(cx, cy)] = index;
+            }
+        }
+        result.nail_of.push_back(index);
+    }
+    for (std::size_t e = 0; e < placed.edges.size(); ++e) {
+        const placement::GraphEdge edge = {placed.edges[e].from, placed.edges[e].to,
+                                           placed.edges[e].length_um};
+        result.edges.push_back(edge);
+        result.edge_shape.push_back(edge_shape_of(shapes, placed.nails[placed.edges[e].from],
+                                                  placed.nails[placed.edges[e].to]));
     }
     return result;
 }
 
 // V4 `no_string_fits` for the candidates of a contour run (data-model.md section 3): the pattern has at least one string
 // in the shapes of the picture. The count that matters is the pattern's: the hatching parts, the lattice edges, or for
-// the triangulation the nails (it needs 3 at least). When the candidates are empty because place_motif refused a shape
+// the triangulation the nails (it needs 3 at least). When the candidates are empty because place_motif refused the picture
 // for another reason, that refusal is reported instead. Returns true when the rule holds and leaves `refusal` unchanged.
 bool check_contour_fits(VectorPattern pattern, const ContourCandidates &candidates, placement::Refusal &refusal) {
     bool fits = true;

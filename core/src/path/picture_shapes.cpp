@@ -1,6 +1,8 @@
 // The solid shapes of a picture (spec 010, research R-04): see picture_shapes.hpp.
 #include "path/picture_shapes.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -167,21 +169,58 @@ std::vector<VectorShape> trace_shapes(const std::vector<std::uint8_t> &luma, std
     return shapes;
 }
 
-placement::SolidShape solid_shape_of(const VectorShape &shape) {
-    placement::SolidShape solid;
-    for (std::size_t k = 0; k < shape.outer.size(); ++k) {
-        const placement::Point p = {static_cast<double>(shape.outer[k].x) / 1000.0,
-                                    static_cast<double>(shape.outer[k].y) / 1000.0};
-        solid.outer.push_back(p);
+namespace {
+
+const double kNearUm = 1.0; // a point within this distance of a ring is on it (research R-13, K-2)
+
+// Distance from the point (x, y) to the nearest side of a closed ring.
+double ring_distance(const Polygon &ring, double x, double y) {
+    double best = 1e300;
+    const std::size_t n = ring.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        const Point &a = ring[i];
+        const Point &b = ring[(i + 1) % n];
+        const double ax = static_cast<double>(a.x), ay = static_cast<double>(a.y);
+        const double dx = static_cast<double>(b.x) - ax, dy = static_cast<double>(b.y) - ay;
+        const double len2 = dx * dx + dy * dy;
+        double t = len2 > 0.0 ? ((x - ax) * dx + (y - ay) * dy) / len2 : 0.0;
+        t = std::max(0.0, std::min(1.0, t));
+        best = std::min(best, std::hypot(x - (ax + t * dx), y - (ay + t * dy)));
     }
-    for (std::size_t h = 0; h < shape.holes.size(); ++h) {
-        std::vector<placement::Point> hole;
-        for (std::size_t k = 0; k < shape.holes[h].size(); ++k) {
-            const placement::Point p = {static_cast<double>(shape.holes[h][k].x) / 1000.0,
-                                        static_cast<double>(shape.holes[h][k].y) / 1000.0};
-            hole.push_back(p);
-        }
-        solid.holes.push_back(hole);
+    return best;
+}
+
+std::vector<placement::Point> millimetres_of(const Polygon &ring) {
+    std::vector<placement::Point> out;
+    for (std::size_t k = 0; k < ring.size(); ++k) {
+        const placement::Point p = {static_cast<double>(ring[k].x) / 1000.0, static_cast<double>(ring[k].y) / 1000.0};
+        out.push_back(p);
+    }
+    return out;
+}
+
+} // namespace
+
+std::size_t shape_holding(const std::vector<VectorShape> &shapes, double x, double y) {
+    for (std::size_t k = 0; k < shapes.size(); ++k) {
+        const VectorShape &shape = shapes[k];
+        if (!inside_ring(shape.outer, x, y) && ring_distance(shape.outer, x, y) > kNearUm)
+            continue;
+        bool in_hole = false;
+        for (std::size_t h = 0; h < shape.holes.size() && !in_hole; ++h)
+            in_hole = inside_ring(shape.holes[h], x, y) && ring_distance(shape.holes[h], x, y) > kNearUm;
+        if (!in_hole)
+            return k;
+    }
+    return shapes.size();
+}
+
+placement::SolidShape solid_picture_of(const std::vector<VectorShape> &shapes) {
+    placement::SolidShape solid;
+    for (std::size_t s = 0; s < shapes.size(); ++s) {
+        solid.outers.push_back(millimetres_of(shapes[s].outer));
+        for (std::size_t h = 0; h < shapes[s].holes.size(); ++h)
+            solid.holes.push_back(millimetres_of(shapes[s].holes[h]));
     }
     return solid;
 }
