@@ -1,12 +1,14 @@
 // Codec of `sequence.bin`, the weaving sequence of a result (contracts/project-format.md 5.1).
 //
-//   "LMSQ" | version u8 (=1) | header flags u8 (bit 0: levels present) | count varint |
-//   records... | CRC-32 u32 (of every preceding byte, zlib polynomial)
-//   record: nail_id varint | flags u8 | level u8 (only with header bit 0)
+//   "LMSQ" | version u8 (=1) | header flags u8 (bit 0: levels present, bit 2: kinds present, bit 1 is
+//   reserved) | count varint | records... | CRC-32 u32 (of every preceding byte, zlib polynomial)
+//   record: nail_id varint | flags u8 | level u8 (only with header bit 0) | kind u8 (only with header bit 2)
 //   flags:  bit 0 = rotation (0 CW, 1 CCW, seen from the nail tip in the front view, FR-015: the
 //           codec stores and returns it as is, nothing is mirrored), bits 1-2 = type (0 segment,
 //           1 start, 2 end, 3 reserved and rejected), bits 3-7 = spool index 0-30 into the result's
 //           spool selection, 31 = escape followed by a varint index (>= 31).
+//   kind:   the string a record stands for in a vector run (spec 010, research R-17): 0 pattern, 1 duplicated,
+//           2 joining. A sequence of a photographic run has no kind byte and every record reads back as kind 0.
 //
 // Encoding: SequenceWriter (or encode_sequence) streams to a Sink; the count must be known first
 // (it is written before the records) and is checked at finish(). Decoding: SequenceReader streams
@@ -17,7 +19,7 @@
 //
 // Errors are FormatError(LOOMORA_ERR_CORRUPT) carrying an Issue with these codes:
 //   seq.header  bad magic, version, reserved header flag, entry too short, malformed or non-minimal
-//               varint, reserved type 3, escaped spool index below 31;
+//               varint, reserved type 3, escaped spool index below 31, kind above 2;
 //   seq.count   `count` differs from the number of records (more or fewer bytes than count says);
 //   seq.crc     the trailing CRC-32 does not match;
 // plus, for rebuild_machine_steps (semantics, not bytes): seq.order (a segment or end for a spool
@@ -40,24 +42,30 @@ namespace format {
 
 enum StepType { kStepSegment = 0, kStepStart = 1, kStepEnd = 2 };
 
+// The string kind of a record of a vector run (spec 010, data-model.md E-5): the closed list of the kind byte.
+enum SequenceKind { kSequenceKindPattern = 0, kSequenceKindDuplicated = 1, kSequenceKindJoining = 2 };
+
 struct SequenceStep {
     std::uint32_t nail_id;
     bool ccw;                  // false = CW, true = CCW (rotation bit 0)
     StepType type;
     std::uint32_t spool_index; // index into the result's spool selection
     std::uint8_t level;        // pass height, 0 = base; meaningful only when the sequence has levels
+    std::uint8_t kind;         // SequenceKind, 0 = pattern; meaningful only when the sequence has kinds
 
-    SequenceStep() : nail_id(0), ccw(false), type(kStepSegment), spool_index(0), level(0) {}
+    SequenceStep() : nail_id(0), ccw(false), type(kStepSegment), spool_index(0), level(0), kind(kSequenceKindPattern) {}
 };
 
 // Streams one sequence.bin to a Sink. The sink is neither committed nor aborted here.
 class SequenceWriter {
   public:
-    // Writes the header. `count` is the number of records that add() will receive.
-    SequenceWriter(Sink &sink, bool levels, std::uint32_t count);
+    // Writes the header. `count` is the number of records that add() will receive. `kinds` adds a kind byte to
+    // every record (a vector run, spec 010) and sets header bit 2.
+    SequenceWriter(Sink &sink, bool levels, std::uint32_t count, bool kinds = false);
 
     // Appends one record. FormatError(LOOMORA_ERR_INVALID_ITEM) for a level set while the sequence
-    // has no levels, or more records than `count`.
+    // has no levels, a kind other than pattern while the sequence has no kinds, a kind above 2, or more
+    // records than `count`.
     void add(const SequenceStep &step);
 
     // Flushes and writes the CRC-32. FormatError(LOOMORA_ERR_INTERNAL) when fewer than `count`
@@ -70,6 +78,7 @@ class SequenceWriter {
 
     Sink &sink_;
     bool levels_;
+    bool kinds_;
     std::uint32_t count_;
     std::uint32_t added_;
     unsigned long crc_;
@@ -77,8 +86,8 @@ class SequenceWriter {
     std::vector<unsigned char> buf_;
 };
 
-// Writes a whole sequence (count = steps.size(), which must fit in u32).
-void encode_sequence(Sink &sink, const std::vector<SequenceStep> &steps, bool levels);
+// Writes a whole sequence (count = steps.size(), which must fit in u32). `kinds` writes the kind byte of each record.
+void encode_sequence(Sink &sink, const std::vector<SequenceStep> &steps, bool levels, bool kinds = false);
 
 // Streams records out of a Source.
 class SequenceReader {
@@ -88,6 +97,7 @@ class SequenceReader {
 
     std::uint32_t count() const { return count_; }
     bool has_levels() const { return levels_; }
+    bool has_kinds() const { return kinds_; }
 
     // Delivers the next record; false once `count` records were delivered. seq.count when the
     // data ends before `count` records, seq.header for a malformed record.
@@ -111,15 +121,16 @@ class SequenceReader {
     std::uint32_t count_;
     std::uint32_t delivered_;
     bool levels_;
+    bool kinds_;
 };
 
 // Decodes and fully verifies a sequence (every record is parsed and the CRC checked), keeping
 // only `max_count` records from `first` (record index) in `*out` (cleared first), so a huge
 // sequence can be inspected with bounded memory. `*total_count` and `*levels`, when not null,
-// receive the header's count and levels flag.
+// receive the header's count and levels flag, and `kinds`, when not null, the kinds flag.
 void decode_sequence(const Source &source, std::vector<SequenceStep> *out, std::uint64_t first = 0,
                      std::uint64_t max_count = ~static_cast<std::uint64_t>(0),
-                     std::uint32_t *total_count = nullptr, bool *levels = nullptr);
+                     std::uint32_t *total_count = nullptr, bool *levels = nullptr, bool *kinds = nullptr);
 
 // ---- Machine step list (requirements 8.3, contracts/project-format.md 5.1) ----------------------
 

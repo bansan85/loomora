@@ -14,10 +14,13 @@ namespace format {
 namespace {
 
 const std::size_t kBufferSize = 64 * 1024;
-const std::size_t kMaxRecord = 12;   // 5 (nail) + 1 (flags) + 5 (escaped spool) + 1 (level)
+const std::size_t kMaxRecord = 13;   // 5 (nail) + 1 (flags) + 5 (escaped spool) + 1 (level) + 1 (kind)
 const std::size_t kMinFile = 4 + 1 + 1 + 1 + 4; // magic, version, flags, count, CRC
 const unsigned char kMagic[4] = {'L', 'M', 'S', 'Q'};
 const std::uint32_t kEscape = 31;
+const unsigned kHeaderLevels = 1;  // header flags bit 0
+const unsigned kHeaderKinds = 4;   // header flags bit 2 (bit 1 stays reserved)
+const unsigned kMaxKind = kSequenceKindJoining;
 
 unsigned long crc_update(unsigned long crc, const unsigned char *p, std::size_t len) {
     while (len > 0) {
@@ -49,13 +52,14 @@ int parse_varint(const unsigned char *p, std::size_t avail, std::uint32_t *value
 
 // ---- SequenceWriter ------------------------------------------------------------------------------
 
-SequenceWriter::SequenceWriter(Sink &sink, bool levels, std::uint32_t count)
-    : sink_(sink), levels_(levels), count_(count), added_(0), crc_(crc32(0L, Z_NULL, 0)), finished_(false) {
+SequenceWriter::SequenceWriter(Sink &sink, bool levels, std::uint32_t count, bool kinds)
+    : sink_(sink), levels_(levels), kinds_(kinds), count_(count), added_(0), crc_(crc32(0L, Z_NULL, 0)),
+      finished_(false) {
     buf_.reserve(kBufferSize + kMaxRecord);
     unsigned char head[6 + 5];
     std::memcpy(head, kMagic, 4);
     head[4] = 1;
-    head[5] = levels ? 1 : 0;
+    head[5] = static_cast<unsigned char>((levels ? kHeaderLevels : 0u) | (kinds ? kHeaderKinds : 0u));
     const std::size_t n = write_varint_u32(head + 6, count);
     put(head, 6 + n);
 }
@@ -83,6 +87,10 @@ void SequenceWriter::add(const SequenceStep &step) {
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, "reserved record type");
     if (!levels_ && step.level != 0)
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, "a level is set but the sequence has no levels");
+    if (step.kind > kMaxKind)
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, "unknown string kind");
+    if (!kinds_ && step.kind != kSequenceKindPattern)
+        throw FormatError(LOOMORA_ERR_INVALID_ITEM, "a kind is set but the sequence has no kinds");
 
     unsigned char rec[kMaxRecord];
     std::size_t n = write_varint_u32(rec, step.nail_id);
@@ -97,6 +105,8 @@ void SequenceWriter::add(const SequenceStep &step) {
     }
     if (levels_)
         rec[n++] = step.level;
+    if (kinds_)
+        rec[n++] = step.kind;
     put(rec, n);
     ++added_;
 }
@@ -113,10 +123,10 @@ void SequenceWriter::finish() {
     finished_ = true;
 }
 
-void encode_sequence(Sink &sink, const std::vector<SequenceStep> &steps, bool levels) {
+void encode_sequence(Sink &sink, const std::vector<SequenceStep> &steps, bool levels, bool kinds) {
     if (exceeds_u32(steps.size()))
         throw FormatError(LOOMORA_ERR_INVALID_ITEM, "more than 2^32 - 1 records");
-    SequenceWriter w(sink, levels, static_cast<std::uint32_t>(steps.size()));
+    SequenceWriter w(sink, levels, static_cast<std::uint32_t>(steps.size()), kinds);
     for (std::size_t i = 0; i < steps.size(); ++i)
         w.add(steps[i]);
     w.finish();
@@ -126,7 +136,7 @@ void encode_sequence(Sink &sink, const std::vector<SequenceStep> &steps, bool le
 
 SequenceReader::SequenceReader(const Source &source)
     : source_(source), region_end_(0), file_pos_(0), buf_(kBufferSize), pos_(0), end_(0),
-      crc_(crc32(0L, Z_NULL, 0)), count_(0), delivered_(0), levels_(false) {
+      crc_(crc32(0L, Z_NULL, 0)), count_(0), delivered_(0), levels_(false), kinds_(false) {
     if (source.size() < kMinFile)
         codec::fail_corrupt("seq.header", "sequence entry is too short");
     region_end_ = source.size() - 4;
@@ -139,9 +149,10 @@ SequenceReader::SequenceReader(const Source &source)
         codec::fail_corrupt("seq.header", "bad magic (not a Loomora sequence)");
     if (p[4] != 1)
         codec::fail_corrupt("seq.header", "unsupported sequence version");
-    if ((p[5] & ~1u) != 0)
+    if ((p[5] & ~(kHeaderLevels | kHeaderKinds)) != 0)
         codec::fail_corrupt("seq.header", "reserved header flag set");
-    levels_ = (p[5] & 1u) != 0;
+    levels_ = (p[5] & kHeaderLevels) != 0;
+    kinds_ = (p[5] & kHeaderKinds) != 0;
     std::size_t used = 0;
     if (parse_varint(p + 6, end_ - pos_ - 6, &count_, &used) != 1)
         codec::fail_corrupt("seq.header", "malformed or truncated record count");
@@ -211,6 +222,14 @@ bool SequenceReader::next(SequenceStep *step) {
             codec::fail_corrupt("seq.count", kShort);
         level = p[off++];
     }
+    unsigned kind = kSequenceKindPattern;
+    if (kinds_) {
+        if (off >= avail)
+            codec::fail_corrupt("seq.count", kShort);
+        kind = p[off++];
+        if (kind > kMaxKind)
+            codec::fail_corrupt("seq.header", "unknown string kind");
+    }
     consume(off);
     ++delivered_;
     step->nail_id = nail;
@@ -218,6 +237,7 @@ bool SequenceReader::next(SequenceStep *step) {
     step->type = static_cast<StepType>(type);
     step->spool_index = spool;
     step->level = static_cast<std::uint8_t>(level);
+    step->kind = static_cast<std::uint8_t>(kind);
     return true;
 }
 
