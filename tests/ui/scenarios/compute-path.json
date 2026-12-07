@@ -14,7 +14,7 @@
     "Stop keeps the lines (ComputePage.StopButton_Click, no confirmation); the prompt Discard the unsaved computation? appears on Start, and the Keep button of the prompt keeps the stopped computation (answer Keep before the invoke, as dependents.json does).",
     "not in this file, for lack of a runner step or an implementation: T068 Start disabled from a second window (the second_window kind exists, not used here), Save refused with zero lines and the no-admissible-candidate edge case (needs a fixture whose start nail has no admissible line), the close-window and removal prompts (FR-015: not implemented in ComputePage); T076 the lower-resolution notice under limited memory (no memory simulation step and no pending kind in the runner: reported as SKIP naming T076), and the saved result keeping its parameters after a change (no runner step reads a result's settings).",
     "the Compute path page has no weaving strategy option (compute.weaving-group, compute.sequential-radio, compute.interleaved-radio and compute.weaving-hint-text are absent): the path is always computed sequentially, and the page saves compute_path.strategy as sequential",
-    "a solid-shapes picture is not in the fixture: a solid-shapes composition is computed as a photograph until vector patterns are delivered (ComputePage.xaml.cs, VectorDelivered), and no scenario covers that fallback yet (open point, as nails-placement-list.json)"
+    "a solid-shapes picture is not in the fixture: its vector run is covered by compute-path-vector.json (ComputePage.xaml.cs, VectorDelivered true)"
   ],
   "files": [
     "path-reference.loomora"

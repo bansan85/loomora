@@ -1,0 +1,35 @@
+{
+  "name": "compute-path-vector",
+  "description": "Compute path with a solid-shapes picture (spec 010, ADR 0042, VectorDelivered true): the page shows the fill pattern section and hides the photograph panels, a hatching run at 45 degrees with a step of 5 mm finishes, and the saved result is listed in the Workshop. The job is a vector run, so the lines follow the motif (the backend checks it, not this scenario).",
+  "assumptions": [
+    "tests/ui/fixtures/path/solid-vector.loomora is proposed: tools/gen_ui_scenarios.py does not write it yet, so the scenario fails with a FAIL line of the pick step until the fixture exists (the generator is not changed by this change). It must hold: the title Solid vector, a 2D frame of 100 mm side with no exclusion zone, a picture of 64 x 64 px in black and white saved as solid shapes (images.1.adjustments.type solid_shapes) whose centred square of 50 mm is black, the nail layout Vector layout with a minimum distance of 2 mm and a nail diameter of 2 mm, holding at least 2 nails (as the fixture of compute-path.json), exactly one spool of 0.2 mm, and the composition Test on them (complete, so Start is enabled).",
+    "the fill pattern radios are compute.hatching-radio and the hatching parameters compute.hatch-angle-number and compute.hatch-step-number: all four ids exist in tests/ui/automation-ids.md.",
+    "the photograph panels are hidden for a solid-shapes picture (ComputePage.ShowPicturePanels): compute.algorithm-section (PhotoPanel) is absent. The fill pattern section compute.fill-pattern-section (FillPanel) is shown.",
+    "the picture type control is absent, as in compute-path.json, and the job text says solid shapes without the word photograph (ComputePage.UpdateJob, type text).",
+    "the saved result is the first result of the project (id 1), its Workshop start button name contains the name typed on the page, as in compute-path.json.",
+    "written, not run: tools/run_ui_tests.py runs this scenario only on request. The fixture and the run are not verified by any test of this change."
+  ],
+  "files": [
+    "path/solid-vector.loomora"
+  ],
+  "steps": [
+    {"pick": "path/solid-vector.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Solid vector", "timeout_ms": 10000},
+    {"go": "shell.nav-compute"},
+    {"expect_absent": "compute.algorithm-section"},
+    {"expect_absent": "compute.picture-type-group"},
+    {"set": "compute.hatching-radio", "value": true},
+    {"expect": "compute.hatching-radio", "value": true},
+    {"set": "compute.hatch-angle-number", "value": 45},
+    {"expect": "compute.hatch-angle-number", "value": 45},
+    {"set": "compute.hatch-step-number", "value": 5},
+    {"expect": "compute.hatch-step-number", "value": 5},
+    {"set": "compute.result-name-box", "value": "Vector test"},
+    {"invoke": "compute.start-computation-button", "timeout_ms": 10000},
+    {"expect": "compute.progress-phase", "value": "Finished", "timeout_ms": 60000},
+    {"invoke": "compute.save-result-button", "timeout_ms": 10000},
+    {"go": "shell.nav-workshop"},
+    {"expect": "workshop.result1-start-button", "contains": "Vector test", "timeout_ms": 10000}
+  ]
+}
