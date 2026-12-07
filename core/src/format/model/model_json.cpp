@@ -1,5 +1,8 @@
 #include "format/model/model_json.hpp"
 
+#include <cmath>
+#include <cstdint>
+
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
@@ -71,7 +74,69 @@ void parse_shape(const Value &v, Shape &s, const std::string &entry, const std::
     }
 }
 
+// A signed integer member, as a whole number from -2^53 to 2^53 (the range a double holds exactly).
+std::int64_t signed_integer(const Fields &f, const char *name) {
+    const double kLimit = 9007199254740992.0; // 2^53
+    const Value &v = f.get(name);
+    const std::string path = f.path_of(name);
+    if (!v.IsNumber())
+        json::fail(f.entry(), "schema.type", path + " must be an integer");
+    if (v.IsInt64()) {
+        const std::int64_t x = v.GetInt64();
+        if (x >= -(static_cast<std::int64_t>(1) << 53) && x <= (static_cast<std::int64_t>(1) << 53))
+            return x;
+    } else if (v.IsDouble()) {
+        const double d = v.GetDouble();
+        if (d >= -kLimit && d <= kLimit && d == std::floor(d))
+            return static_cast<std::int64_t>(d);
+    }
+    json::fail(f.entry(), "schema.value", path + " must be an integer from -2^53 to 2^53");
+}
+
 } // namespace
+
+void read_layout_motif(const Fields &layout, Layout &out) {
+    out.has_motif = false;
+    out.motif = ::loomora::placement::Motif();
+    const Value *member = layout.find("motif");
+    if (member == nullptr)
+        return;
+    // The text goes to the one parser of the motif: it checks the closed member lists, the tokens
+    // and the ranges, and gives the refusal code.
+    ::loomora::placement::Motif motif;
+    ::loomora::placement::Refusal refusal;
+    if (!::loomora::placement::parse_motif(dump_json(*member), motif, refusal))
+        json::fail(layout.entry(), ::loomora::placement::refusal_token(refusal.code),
+                   layout.path_of("motif") + ": " + refusal.reason);
+    out.has_motif = true;
+    out.motif = motif;
+}
+
+void read_result_run_members(const Fields &result, Result &out) {
+    out.added_nails.clear();
+    out.added_strings = 0;
+    out.duplicated_strings = 0;
+    out.left_out_strings = 0;
+    if (result.has("added_nails")) {
+        const std::string path = result.path_of("added_nails");
+        const Value &list = array_of(result.get("added_nails"), result.entry(), path);
+        out.added_nails.reserve(list.Size());
+        for (rapidjson::SizeType i = 0; i < list.Size(); ++i) {
+            const Fields g(list[i], result.entry(), index_path(path, i));
+            AddedNail nail;
+            nail.index = g.u32("index");
+            nail.x_um = signed_integer(g, "x_um");
+            nail.y_um = signed_integer(g, "y_um");
+            out.added_nails.push_back(nail);
+        }
+    }
+    if (result.has("added_strings"))
+        out.added_strings = result.u64("added_strings");
+    if (result.has("duplicated_strings"))
+        out.duplicated_strings = result.u64("duplicated_strings");
+    if (result.has("left_out_strings"))
+        out.left_out_strings = result.u64("left_out_strings");
+}
 
 std::string dump_json(const Value &value) {
     rapidjson::StringBuffer buffer;
@@ -262,6 +327,7 @@ void parse_layout(const Value &root, Layout &out, const std::string &entry) {
         out.x_mm = f.number("x_mm");
     if (f.has("y_mm"))
         out.y_mm = f.number("y_mm");
+    read_layout_motif(f, out);
 }
 
 void parse_image(const Value &root, Image &im, const std::string &entry) {
@@ -329,6 +395,7 @@ void parse_result(const Value &root, Result &r, const std::string &entry) {
     r.has_settings = f.has("settings");
     if (r.has_settings)
         parse_entry_ref(f, "settings", r.settings);
+    read_result_run_members(f, r);
 }
 
 } // namespace model
