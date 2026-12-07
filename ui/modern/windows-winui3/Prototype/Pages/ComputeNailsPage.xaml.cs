@@ -62,7 +62,7 @@ public sealed partial class ComputeNailsPage : Page
 
     // The text beside Generate nails while the motif is refused: the reason itself is under the Motif controls.
     private const string MotifRefusedPointer = "The motif is refused. The reason is under the Motif controls.";
-    private const string MotifNotSavedText = "The motif is not saved in compute.json: its parameters are kept while this page is open.";
+    private const string MotifNotSavedText = "The motif is stored in the layout when nails are generated. The choice of the motif is not saved in compute.json: its parameters are kept only while this page is open.";
 
     // The nail count of a run when its layout gives none (CurrentParametersAsync). A count is from 5 to 100000 nails (ADR 0033).
     private const int DefaultNailCount = 200;
@@ -1000,9 +1000,10 @@ public sealed partial class ComputeNailsPage : Page
             return;
         }
         nails.MarkReplaced(layout.NailCount > 0);
+        // The nails of another placement are not those of a motif: the motif the layout held is removed with them.
         SessionResult updated = await new LayoutStore(Session).SaveAsync(XamlRoot, new LayoutEdit(layout, layout.Frame,
             layout.Name, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm, nailParams.MaxNails,
-            nailParams.ZoneJson));
+            nailParams.ZoneJson, ClearsMotif: true));
         if (!updated.Succeeded)
         {
             ShowRunText(updated.Cancelled ? "Cancelled. The nails of the layout were not changed."
@@ -1090,12 +1091,12 @@ public sealed partial class ComputeNailsPage : Page
     // of the composition as the other placements carry it. The picture type is added when it is known, so that a photograph is
     // refused with not_solid_shapes. The spool string diameter is not known here: V1 is checked at the run.
     private PlacementRequest MotifRequest(CompositionParams composition, FrameInfo frame, LayoutParams nailParams,
-                                          PlacementPicture? picture)
+                                          PlacementPicture? picture, JsonObject motif)
     {
         var json = new JsonObject
         {
             ["method"] = "motif",
-            ["motif"] = MotifObject(),
+            ["motif"] = motif,
             ["min_distance_mm"] = nailParams.MinDistanceMm,
         };
         if (picture?.Type is string type)
@@ -1105,13 +1106,13 @@ public sealed partial class ComputeNailsPage : Page
                                     frame.Outline, PlacementGeometry.ExclusionsOf(frame.Json), picture);
     }
 
-    // Asks the backend the motif of the controls, on a worker thread. keepNails: the nails of an ok answer are returned (the caller
+    // Asks the backend the motif (the object MotifObject read from the controls), on a worker thread. keepNails: the nails of an ok answer are returned (the caller
     // disposes them), and the check before a run discards them. Nothing is written to the project here.
     private async Task<MotifAnswer> AskMotifAsync(CompositionParams composition, FrameInfo frame, LayoutParams nailParams,
-                                                  bool keepNails)
+                                                  bool keepNails, JsonObject motif)
     {
         PlacementPicture? picture = await ImageEditPipeline.LuminanceAsync(Session, composition);
-        PlacementRequest request = MotifRequest(composition, frame, nailParams, picture);
+        PlacementRequest request = MotifRequest(composition, frame, nailParams, picture, motif);
         nint editor = Session.EditorHandle;
         return await Task.Run(() => MotifBackend.Ask(editor, request, keepNails));
     }
@@ -1130,7 +1131,7 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, ensured.Reason, string.Empty);
             return;
         }
-        MotifAnswer answer = await AskMotifAsync(composition, frame, nailParams, keepNails: false);
+        MotifAnswer answer = await AskMotifAsync(composition, frame, nailParams, keepNails: false, MotifObject());
         if (ticket != _checkTicket || _run != null)
             return;
         ShowCheck(answer.Ok, answer.Ok ? string.Empty : MotifRefusedPointer, answer.Ok ? string.Empty : answer.Field);
@@ -1182,7 +1183,9 @@ public sealed partial class ComputeNailsPage : Page
         try
         {
             LayoutParams nailParams = await new LayoutStore(Session).ParamsOfAsync(layout.Id);
-            MotifAnswer answer = await AskMotifAsync(composition, frame, nailParams, keepNails: true);
+            // The motif is read from the controls once: the backend checks it and, when it is ok, it is the one that is stored.
+            JsonObject motif = MotifObject();
+            MotifAnswer answer = await AskMotifAsync(composition, frame, nailParams, keepNails: true, motif);
             ShowMotifAnswer(answer);
             if (!answer.Ok || answer.Nails == null)
             {
@@ -1191,7 +1194,7 @@ public sealed partial class ComputeNailsPage : Page
                 Mark(answer.Field);
                 return;
             }
-            await UpdateMotifLayoutAsync(layout, nailParams, answer);
+            await UpdateMotifLayoutAsync(layout, nailParams, answer, motif.ToJsonString());
         }
         finally
         {
@@ -1200,9 +1203,11 @@ public sealed partial class ComputeNailsPage : Page
         }
     }
 
-    // Replaces the nails of the chosen layout with the nails of the motif (LayoutStore.SaveAsync, as UpdateLayoutAsync does), then
-    // shows the count the backend gave and the hatching parts it left out.
-    private async Task UpdateMotifLayoutAsync(LayoutInfo layout, LayoutParams nailParams, MotifAnswer answer)
+    // Replaces the nails of the chosen layout with the nails of the motif (LayoutStore.SaveAsync, as UpdateLayoutAsync does) and
+    // stores the motif of the controls in the same layout, next to the nails (the member `motif`, LayoutEdit.MotifJson). Only an
+    // ok answer reaches this method, so a refused motif is never stored. Then it shows the count the backend gave and the
+    // hatching parts it left out.
+    private async Task UpdateMotifLayoutAsync(LayoutInfo layout, LayoutParams nailParams, MotifAnswer answer, string motifJson)
     {
         using NailSet nails = answer.Nails!;
         if (nails.Count == 0)
@@ -1213,7 +1218,7 @@ public sealed partial class ComputeNailsPage : Page
         nails.MarkReplaced(layout.NailCount > 0);
         SessionResult updated = await new LayoutStore(Session).SaveAsync(XamlRoot, new LayoutEdit(layout, layout.Frame,
             layout.Name, nails, nailParams.MinDistanceMm, nailParams.NailDiameterMm, nailParams.MaxNails,
-            nailParams.ZoneJson));
+            nailParams.ZoneJson, MotifJson: motifJson));
         if (!updated.Succeeded)
         {
             ShowRunText(updated.Cancelled ? "Cancelled. The nails of the layout were not changed."

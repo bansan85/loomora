@@ -107,8 +107,12 @@ internal sealed record LayoutParams(double MinDistanceMm, double NailDiameterMm,
                                     string? ZoneJson = null);
 
 // What the page asks to save: Existing is null for a layout that is not in the project yet.
+// MotifJson is the object of the layout member `motif` (spec 010, contracts/motif-layout.md section 1: the pattern token and the
+// one parameter object of that pattern), stored with the nails. Null keeps the motif the layout holds. ClearsMotif removes it
+// (the nails were placed by a method that has no motif) and is ignored when MotifJson is set.
 internal sealed record LayoutEdit(LayoutInfo? Existing, uint FrameId, string Name, NailSet Nails, double MinDistanceMm,
-                                  double NailDiameterMm, int MaxNails = 0, string? ZoneJson = null);
+                                  double NailDiameterMm, int MaxNails = 0, string? ZoneJson = null, string? MotifJson = null,
+                                  bool ClearsMotif = false);
 
 // The result of reading a nail table: the nails (null on a refusal), the issues of the backend (errors with their
 // line, then warnings) and, on a refusal, the reason in one sentence.
@@ -325,12 +329,14 @@ internal sealed class LayoutStore
         string? outside = ImportBackend.CheckLimits(edit.Nails, edit.ZoneJson, grows ? edit.MaxNails : 0);
         if (outside != null)
             return SessionResult.Fail(Native.ErrInvalidItem, outside, Untouched);
+        if (edit.MotifJson != null && !IsObject(edit.MotifJson))
+            return SessionResult.Fail(Native.ErrInvalidItem, "The motif of the layout is not a JSON object.", Untouched);
         return edit.Existing == null ? await AddAsync(edit) : await SaveExistingAsync(root, edit, edit.Existing);
     }
 
     private async Task<SessionResult> AddAsync(LayoutEdit edit)
     {
-        string json = new JsonObject { ["name"] = edit.Name }.ToJsonString();
+        string json = WithMotif(new JsonObject { ["name"] = edit.Name }.ToJsonString(), edit);
         uint id = 0;
         NailSet nails = edit.Nails;
         SessionResult added = await session.EditAsync(handle =>
@@ -436,9 +442,25 @@ internal sealed class LayoutStore
             }
         }
 
-        // 4. The labels and the parameters: the nails are in the project now, so a refusal here keeps them.
+        // 3b. The motif: after the nails, because replacing the nails already removed the results that used the layout, so the
+        // dependents dialog rarely asks twice. A refusal here keeps the nails (as step 4 does).
         const string NailsKept = "The nails were saved, but the rest of the layout was not.";
-        SessionResult? failure = await SetLabelsAsync(existing.Id, nails.LabelChanges());
+        SessionResult? failure = null;
+        string afterRename = nameChanged ? WithName(existing.Json, edit.Name) : existing.Json;
+        string withMotif = WithMotif(afterRename, edit);
+        if (!SameZone(afterRename, withMotif)) // SameZone compares any two JSON texts
+        {
+            SessionResult motifSaved = await DependentsDialog.EditAsync(root, session,
+                (handle, confirm) => Native.EditorReplaceItem(handle, Native.KindLayout, existing.Id, withMotif, confirm),
+                Native.KindLayout, existing.Id, DependentsChange.Change,
+                "Changing the motif of the layout \"" + edit.Name + "\"");
+            if (!motifSaved.Succeeded)
+                failure = motifSaved;
+        }
+
+        // 4. The labels and the parameters: the nails are in the project now, so a refusal here keeps them.
+        if (failure == null)
+            failure = await SetLabelsAsync(existing.Id, nails.LabelChanges());
         if (failure == null && normalisedJobs != null)
         {
             SessionResult stored = await session.SetComputeAsync(normalisedJobs);
@@ -584,6 +606,33 @@ internal sealed class LayoutStore
         JsonObject item = JsonNode.Parse(json) as JsonObject ?? new JsonObject();
         item["name"] = name;
         return item.ToJsonString();
+    }
+
+    // The layout JSON with the member `motif` set from the edit: the motif of the edit, removed when the edit clears it, and the
+    // JSON as it is when the edit says nothing about the motif.
+    private static string WithMotif(string json, LayoutEdit edit)
+    {
+        if (edit.MotifJson == null && !edit.ClearsMotif)
+            return json;
+        JsonObject item = JsonNode.Parse(json) as JsonObject ?? new JsonObject();
+        if (edit.MotifJson != null)
+            item["motif"] = JsonNode.Parse(edit.MotifJson);
+        else
+            item.Remove("motif");
+        return item.ToJsonString();
+    }
+
+    // Whether the text is a JSON object.
+    private static bool IsObject(string json)
+    {
+        try
+        {
+            return JsonNode.Parse(json) is JsonObject;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     private static SessionResult WithUnchanged(SessionResult result, string unchanged) =>
