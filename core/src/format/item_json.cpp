@@ -3,6 +3,7 @@
 #include "loomora.h"
 #include "format/json/json_in.hpp"
 #include "format/json/json_out.hpp"
+#include "format/model/model_json.hpp"
 #include "format/report.hpp"
 
 namespace loomora {
@@ -76,6 +77,52 @@ void write_view(JsonWriter &w, const model::View &v) {
     else
         w.field_number("size", v.size);
     w.field_number("weight", v.weight);
+    w.end_object();
+}
+
+// Writes the `motif` member of a layout: the pattern token and the one parameter object of that
+// pattern, every parameter written out (contracts/motif-layout.md section 1). The lengths are
+// integer micrometres in memory and millimetres in the file.
+void write_motif(JsonWriter &w, const ::loomora::placement::Motif &m) {
+    using ::loomora::placement::MotifPattern;
+    using ::loomora::placement::PolygonShape;
+    w.key("motif");
+    w.begin_object();
+    switch (m.pattern) {
+    case MotifPattern::kHatching:
+        w.field_string("pattern", "hatching");
+        w.key("hatching");
+        w.begin_object();
+        w.field_number("angle_deg", m.hatching.angle_deg);
+        w.field_number("step_mm", static_cast<double>(m.hatching.step_um) / 1000.0);
+        w.end_object();
+        break;
+    case MotifPattern::kTriangulation:
+        w.field_string("pattern", "triangulation");
+        w.key("triangulation");
+        w.begin_object();
+        w.field_number("spacing_mm", static_cast<double>(m.triangulation.spacing_um) / 1000.0);
+        w.end_object();
+        break;
+    case MotifPattern::kPolygonalPatterns:
+        w.field_string("pattern", "polygonal_patterns");
+        w.key("polygonal_patterns");
+        w.begin_object();
+        switch (m.polygonal.shape) {
+        case PolygonShape::kSquares:
+            w.field_string("shape", "squares");
+            break;
+        case PolygonShape::kDiamonds:
+            w.field_string("shape", "diamonds");
+            break;
+        case PolygonShape::kHoneycomb:
+            w.field_string("shape", "honeycomb");
+            break;
+        }
+        w.field_number("cell_size_mm", static_cast<double>(m.polygonal.cell_size_um) / 1000.0);
+        w.end_object();
+        break;
+    }
     w.end_object();
 }
 
@@ -245,6 +292,8 @@ std::string layout_json(const model::Layout &l) {
     w.field_uint("nail_count", l.nail_count);
     w.field_number("x_mm", l.x_mm);
     w.field_number("y_mm", l.y_mm);
+    if (l.has_motif) // no default is written: a layout without the member stays without it
+        write_motif(w, l.motif);
     w.end_object();
     return out;
 }
@@ -301,6 +350,22 @@ std::string result_json(const model::Result &r) {
     write_ref(w, "thumbnail", r.thumbnail);
     if (r.has_settings)
         write_ref(w, "settings", r.settings);
+    // The vector run members are written for every result: an empty list and 0 when there is none.
+    w.key("added_nails");
+    w.begin_array();
+    for (std::size_t i = 0; i < r.added_nails.size(); ++i) {
+        w.begin_object();
+        w.field_uint("index", r.added_nails[i].index);
+        w.key("x_um");
+        w.integer(r.added_nails[i].x_um);
+        w.key("y_um");
+        w.integer(r.added_nails[i].y_um);
+        w.end_object();
+    }
+    w.end_array();
+    w.field_uint("added_strings", r.added_strings);
+    w.field_uint("duplicated_strings", r.duplicated_strings);
+    w.field_uint("left_out_strings", r.left_out_strings);
     w.end_object();
     return out;
 }
@@ -468,6 +533,7 @@ void parse_layout_json(const std::string &text, model::Layout &out) {
             l.x_mm = f.number("x_mm");
         if (f.has("y_mm"))
             l.y_mm = f.number("y_mm");
+        model::read_layout_motif(f, l); // closed object, read by the motif parser (global rule 9)
         out = l;
     });
 }
@@ -516,6 +582,7 @@ void parse_result_json(const std::string &text, model::Result &out) {
         }
         if (f.has("levels"))
             r.levels = f.boolean("levels");
+        model::read_result_run_members(f, r);
         out = r;
     });
 }

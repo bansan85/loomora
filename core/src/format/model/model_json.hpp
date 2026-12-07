@@ -34,6 +34,22 @@ void parse_layout(const json::Value &root, Layout &out, const std::string &entry
 void parse_image(const json::Value &root, Image &out, const std::string &entry);
 void parse_result(const json::Value &root, Result &out, const std::string &entry);
 
+// Reads the optional `motif` member of the layout object `layout` (spec 010, contracts/motif-layout.md
+// section 1). The object comes from a file or from the application, so it is untrusted: it is read
+// by placement::parse_motif and by no other parser. A member that is absent leaves `out.has_motif`
+// false and `out.motif` at its default. A refused object throws FormatError(LOOMORA_ERR_CORRUPT)
+// whose issue code is the token of the refusal (`foreign_member`, `unknown_token`,
+// `parameter_out_of_range`, `too_many_decimals`) and whose message carries the reason.
+void read_layout_motif(const json::Fields &layout, Layout &out);
+
+// Reads the vector run members of the result object `result` (spec 010, contracts/vector-run.md
+// section 3): `added_nails`, `added_strings`, `duplicated_strings` and `left_out_strings`. A member
+// that is absent leaves its empty list or its 0, so a file written before the vector mode reads
+// back unchanged. A value of the wrong type, a count that is not an integer from 0 to 2^53, or a
+// nail coordinate that is not an integer from -2^53 to 2^53 throws FormatError(LOOMORA_ERR_CORRUPT)
+// with a schema.* code. The rules of the data model (distinct indices) are check_result's.
+void read_result_run_members(const json::Fields &result, Result &out);
+
 } // namespace model
 } // namespace format
 } // namespace loomora
