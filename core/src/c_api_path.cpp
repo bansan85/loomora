@@ -29,6 +29,7 @@
 #include "format/model/layout.hpp"
 #include "format/project_reader.hpp"
 #include "format/report.hpp"
+#include "placement/motif.hpp"
 #include "path/canvas.hpp"
 #include "path/check.hpp"
 #include "path/geometry.hpp"
@@ -68,6 +69,8 @@ struct loomora_path_job {
 };
 
 namespace {
+
+namespace placement = loomora::placement;
 
 // Values of the settings object that the tree does not define yet: no backend version macro exists, and the Clipper2
 // submodule is not pinned (tasks T023). They are replaced when those values exist.
@@ -232,6 +235,176 @@ void write_message(const std::string &text, char *msg, std::size_t cap) {
     const std::size_t n = text.size() < cap - 1 ? text.size() : cap - 1;
     std::memcpy(msg, text.data(), n);
     msg[n] = '\0';
+}
+
+// ---- the refusals of a vector run that need the project (spec 010, data-model.md section 3) ----
+
+// Writes a refusal of a vector request to msg as {"status":"refused","code":"<token>","reason":"<text>"}, the shape of
+// the Compute nails refusal (contracts/motif-layout.md section 3), and returns LOOMORA_ERR_INVALID_ITEM. Only the codes
+// of the closed list of motif.hpp reach it. msg may be NULL.
+int32_t refuse_vector(placement::RefusalCode code, const std::string &reason, char *msg, std::size_t cap) {
+    rapidjson::StringBuffer out;
+    rapidjson::Writer<rapidjson::StringBuffer> w(out);
+    w.StartObject();
+    w.Key("status");
+    w.String("refused");
+    w.Key("code");
+    w.String(placement::refusal_token(code));
+    w.Key("reason");
+    w.String(reason.c_str(), static_cast<rapidjson::SizeType>(reason.size()));
+    w.EndObject();
+    write_message(std::string(out.GetString(), out.GetSize()), msg, cap);
+    return LOOMORA_ERR_INVALID_ITEM;
+}
+
+// The same, for a refusal that a shared check of motif.hpp filled in.
+int32_t refuse_vector(const placement::Refusal &refusal, char *msg, std::size_t cap) {
+    return refuse_vector(refusal.code, refusal.reason, msg, cap);
+}
+
+// The token of the pattern of a motif, as the layout and the request name it.
+const char *motif_token(placement::MotifPattern pattern) {
+    switch (pattern) {
+    case placement::MotifPattern::kHatching:
+        return "hatching";
+    case placement::MotifPattern::kTriangulation:
+        return "triangulation";
+    case placement::MotifPattern::kPolygonalPatterns:
+        return "polygonal_patterns";
+    }
+    return "";
+}
+
+// The member `name` of a JSON object, or null when the value is not an object or has no such member.
+const rapidjson::Value *member_of(const rapidjson::Value &object, const char *name) {
+    if (!object.IsObject())
+        return nullptr;
+    rapidjson::Value::ConstMemberIterator it = object.FindMember(name);
+    return it == object.MemberEnd() ? nullptr : &it->value;
+}
+
+// The fill pattern of a vector request and its motif. *token is the fill_pattern. *has_motif is false for the Eulerian
+// path, which has no motif, and *motif is then left unchanged. For the other patterns the motif is read by parse_motif
+// from the object of the pattern, as the request parser reads it, so there is one set of rules. parse_request has
+// already checked the values, so a refusal here is not expected. Returns false and sets *refusal when it happens.
+bool run_motif_of(const char *text, std::string *token, bool *has_motif, placement::Motif *motif,
+                  placement::Refusal *refusal) {
+    token->clear();
+    *has_motif = false;
+    rapidjson::Document doc;
+    doc.Parse<rapidjson::kParseFullPrecisionFlag | rapidjson::kParseIterativeFlag>(text);
+    if (doc.HasParseError() || !doc.IsObject())
+        return true;
+    const rapidjson::Value *fill = member_of(doc, "fill_pattern");
+    if (fill == nullptr || !fill->IsString())
+        return true;
+    *token = std::string(fill->GetString(), fill->GetStringLength());
+    if (*token == "eulerian_path")
+        return true;
+    rapidjson::StringBuffer out;
+    rapidjson::Writer<rapidjson::StringBuffer> w(out);
+    w.StartObject();
+    w.Key("pattern");
+    w.String(token->c_str(), static_cast<rapidjson::SizeType>(token->size()));
+    const rapidjson::Value *object = member_of(doc, token->c_str());
+    if (object != nullptr) {
+        w.Key(token->c_str(), static_cast<rapidjson::SizeType>(token->size()));
+        object->Accept(w);
+    }
+    w.EndObject();
+    if (!placement::parse_motif(std::string(out.GetString(), out.GetSize()), *motif, *refusal))
+        return false;
+    *has_motif = true;
+    return true;
+}
+
+// True when the picture of the job is of the type solid_shapes in compute.json. The adjustments of the composition are
+// read when the request names one, else those of the picture, as the job reads them. An absent type is not solid shapes.
+bool picture_is_solid(const loomora::path::Checked &checked) {
+    const rapidjson::Value *section =
+        member_of(checked.compute, checked.has_composition ? "compositions" : "images");
+    const std::string id = loomora::format::json::dec(checked.has_composition ? checked.composition : checked.image);
+    const rapidjson::Value *entry = section != nullptr ? member_of(*section, id.c_str()) : nullptr;
+    const rapidjson::Value *adjustments = entry != nullptr ? member_of(*entry, "adjustments") : nullptr;
+    const rapidjson::Value *type = adjustments != nullptr ? member_of(*adjustments, "type") : nullptr;
+    return type != nullptr && type->IsString() && std::strcmp(type->GetString(), "solid_shapes") == 0;
+}
+
+// The Maximum number of nails of the layout (compute.json, layouts.<id>.max_nails), or 0 when the layout has no cap.
+std::size_t layout_nail_cap(const loomora::path::Checked &checked) {
+    const rapidjson::Value *layouts = member_of(checked.compute, "layouts");
+    const std::string id = loomora::format::json::dec(checked.layout);
+    const rapidjson::Value *entry = layouts != nullptr ? member_of(*layouts, id.c_str()) : nullptr;
+    const rapidjson::Value *cap = entry != nullptr ? member_of(*entry, "max_nails") : nullptr;
+    return cap != nullptr && cap->IsUint() ? static_cast<std::size_t>(cap->GetUint()) : 0;
+}
+
+// The checks of a vector request that need the project, in the order of data-model.md section 3: V1, the picture,
+// V5 and V5b, V6 and the nail cap. The checks of the request alone (the parameters, the engine, the pattern token)
+// have run in parse_request, and the checks that read the traced shapes of the picture run in Job::create. The checks
+// of check_project run first, with the start nail left out, so that a missing start nail is the refusal
+// start_nail_missing and not the photographic one. On success *checked is what check_project gives, with the start
+// nail found. Returns 0, the code of check_project, or LOOMORA_ERR_INVALID_ITEM with the refusal in msg.
+int32_t check_vector_run(const loomora::format::ProjectReader &reader, const loomora::path::Request &rq,
+                         const char *text, loomora::path::Checked *checked, char *msg, std::size_t cap) {
+    loomora::path::Request probe = rq;
+    probe.has_start_nail = false;
+    const int32_t checked_rc = loomora::path::check_project(reader, probe, checked, msg, cap);
+    if (checked_rc != 0)
+        return checked_rc;
+    const loomora::format::SpoolRecord *spool = reader.spool(rq.spool);
+    const loomora::format::LayoutRecord *layout = reader.layout(checked->layout);
+    if (spool == nullptr || layout == nullptr)
+        return LOOMORA_ERR_NOT_FOUND;
+
+    std::string token;
+    bool has_run_motif = false;
+    placement::Motif run;
+    placement::Refusal refusal;
+    if (!run_motif_of(text, &token, &has_run_motif, &run, &refusal))
+        return refuse_vector(refusal, msg, cap);
+
+    // V1 at the run: the spool is known here only.
+    if (has_run_motif &&
+        !placement::check_string_diameter(run, loomora::path::mm_to_um(spool->spool.diameter_mm), refusal))
+        return refuse_vector(refusal, msg, cap);
+
+    // The picture is solid shapes (FR-013).
+    if (!picture_is_solid(*checked))
+        return refuse_vector(placement::RefusalCode::kNotSolidShapes, "the picture is not solid shapes", msg, cap);
+
+    // V5b and V5: a layout that holds a motif accepts its own pattern and parameters only. The Eulerian path has no
+    // motif, so it is always another pattern than the one of a motif layout.
+    if (layout->layout.has_motif) {
+        if (!has_run_motif)
+            return refuse_vector(placement::RefusalCode::kMotifOfOtherPattern,
+                                 std::string("the layout is the motif of ") + motif_token(layout->layout.motif.pattern) +
+                                     ", not of " + token,
+                                 msg, cap);
+        if (!placement::check_run_matches(layout->layout.motif, run, refusal))
+            return refuse_vector(refusal, msg, cap);
+    }
+
+    // V6: the start nail is the id of a nail of the layout. An id that is not one is refused with the text of the
+    // shared check, which refuses a start at or above the nail count of 0.
+    if (rq.has_start_nail) {
+        bool found = false;
+        for (std::size_t i = 0; i < checked->nails.size() && !found; ++i) {
+            if (checked->nails.id[i] == rq.start_nail) {
+                checked->start = i;
+                found = true;
+            }
+        }
+        if (!found && !placement::check_start_nail(rq.start_nail, 0, refusal))
+            return refuse_vector(refusal, msg, cap);
+    }
+
+    // V3 at the run, the part that is known here: the nails of the layout alone are above the cap. The nails that the
+    // run adds to a contour layout are counted where the run places them.
+    const std::size_t nail_cap = layout_nail_cap(*checked);
+    if (nail_cap != 0 && !placement::check_run_nail_cap(checked->nails.size(), nail_cap, refusal))
+        return refuse_vector(refusal, msg, cap);
+    return 0;
 }
 
 // The spool colour "#rrggbb" as three bytes (black when the text is not that form).
@@ -580,8 +753,12 @@ int32_t loomora_path_validate(const loomora_project *p, const char *request_json
         const int32_t parsed = loomora::path::parse_request(request_json, std::strlen(request_json), &rq, msg, cap);
         if (parsed != 0)
             return parsed;
+        // A vector request takes the checks of the vector run, which include those of check_project (spec 010).
         loomora::path::Checked checked;
-        const int32_t checked_rc = loomora::path::check_project(*p->reader, rq, &checked, msg, cap);
+        const int32_t checked_rc =
+            is_vector_request(request_json)
+                ? check_vector_run(*p->reader, rq, request_json, &checked, msg, cap)
+                : loomora::path::check_project(*p->reader, rq, &checked, msg, cap);
         if (checked_rc != 0)
             return checked_rc;
         const int32_t gpu_rc =
@@ -619,7 +796,10 @@ int32_t loomora_path_job_create(const loomora_project *p, const char *request_js
         // The picture of the job as the checks give it (check.hpp): the request's ids, or the
         // composition's (research D8). The preview uses the same nails as the job.
         loomora::path::Checked checked;
-        const int32_t checked_rc = loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
+        const int32_t checked_rc =
+            is_vector_request(request_json)
+                ? check_vector_run(reader, rq, request_json, &checked, msg, sizeof msg)
+                : loomora::path::check_project(reader, rq, &checked, msg, sizeof msg);
         if (checked_rc != 0)
             return checked_rc;
         const int32_t gpu_rc =
@@ -726,7 +906,7 @@ int64_t loomora_path_job_read_steps(const loomora_path_job *job, uint64_t first,
             out[i].rotation = steps[i].rotation;
             out[i].type = steps[i].type;
             out[i].level = steps[i].level;
-            out[i].reserved = 0;
+            out[i].reserved = steps[i].kind; // the kind of a vector step, 0 for a photographic one
         }
         return static_cast<int64_t>(got);
     } catch (...) {
