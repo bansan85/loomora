@@ -172,9 +172,10 @@ if(NOT MSVC OR CMAKE_C_COMPILER_ID STREQUAL "Clang")
 endif()
 
 # LEMON (spec 010, decision D4): the exact pairing of core/src/path/vector_route.cpp uses the header-only
-# matching of the pinned submodule third_party/lemon. The one .cc it needs is lemon/base.cc, which defines
-# INVALID (declared extern in lemon/core.h). loomora_lemon holds that file, as C++11 like loomora, and its
-# headers are SYSTEM includes. LEMON's CMakeLists.txt files are not added: they form a full project (tests,
+# matching of the pinned submodule third_party/lemon. The .cc files it needs are lemon/base.cc, which defines
+# INVALID (declared extern in lemon/core.h), and lemon/bits/windows.cc, which defines WinLock for the lock of
+# lemon/bits/lock.h when LEMON_USE_WIN32_THREADS is set (Windows, MinGW-w64 too). loomora_lemon holds them, as
+# C++11 like loomora, and its headers are SYSTEM includes. LEMON's CMakeLists.txt files are not added: they form a full project (tests,
 # docs, hg calls, solver searches), and the top level asks for CMake 2.8, which CMake 4 rejects.
 
 # Writes OUT_DIR/lemon/config.h from lemon/config.h.in, with the checks of LEMON's lemon/CMakeLists.txt.
@@ -220,7 +221,7 @@ endif()
 # The configure step runs here for every backend target, whether or not the tests are built.
 set(LOOMORA_LEMON_CONFIG_DIR "${CMAKE_CURRENT_BINARY_DIR}/lemon_config")
 loomora_configure_lemon("${LOOMORA_LEMON_CONFIG_DIR}")
-add_library(loomora_lemon STATIC "${LOOMORA_LEMON_DIR}/lemon/base.cc")
+add_library(loomora_lemon STATIC "${LOOMORA_LEMON_DIR}/lemon/base.cc" "${LOOMORA_LEMON_DIR}/lemon/bits/windows.cc")
 target_include_directories(loomora_lemon SYSTEM PUBLIC "${LOOMORA_LEMON_DIR}" "${LOOMORA_LEMON_CONFIG_DIR}")
 # LEMON_ENABLE_DEBUG: LEMON's Debug setting, read by the LEMON_DEBUG checks of its headers.
 target_compile_definitions(loomora_lemon PUBLIC $<$<CONFIG:Debug>:LEMON_ENABLE_DEBUG>)
