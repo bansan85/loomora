@@ -1309,7 +1309,8 @@ TEST_CASE("test_pattern_complete_reports_6", "[path]") {
     const Outcome &o = run->outcome;
     CHECK(o.stop_reason == 6);
     CHECK(o.duplicated == 0u);
-    CHECK(o.added_strings == 0u);
+    // The hatching of the 50 mm square has 14 parts, and the zigzag joins them with 13 joining strings (O-6, R-05).
+    CHECK(o.added_strings == 13u);
     CHECK(o.left_out == 0u);
     check_outcome(o, square_scene(kSquareHalfMm).rings);
 }
