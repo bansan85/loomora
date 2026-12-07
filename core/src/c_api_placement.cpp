@@ -574,6 +574,34 @@ lpath::VectorShape outline_shape_of(const lp::Geometry &geometry) {
     return shape;
 }
 
+// The checks of a motif request that need no nail, in the order of FR-020: the picture is not a photograph, the
+// parameter checks of parse_motif, then V1 when the spool string diameter is given, then V2. Returns false with the
+// refusal set at the first one that fails. Shared by loomora_placement_run and loomora_placement_validate, so both
+// give the same reason.
+bool check_motif_request(const MotifRequest &request, lp::Motif &motif, lp::Refusal &refusal) {
+    if (request.photograph) {
+        refusal.code = lp::RefusalCode::kNotSolidShapes;
+        refusal.reason = "the picture is not solid shapes";
+        return false;
+    }
+    if (!lp::parse_motif(request.motif_json, motif, refusal))
+        return false;
+    if (request.has_string_diameter &&
+        !lp::check_string_diameter(motif, lp::round_to_um(request.string_diameter_mm), refusal))
+        return false;
+    return lp::check_min_distance(motif, lp::round_to_um(request.min_distance_mm), refusal);
+}
+
+// The member that a refusal of check_motif_request is about, for the `field` of validate and check: picture_type for a
+// photograph, the member that the reason starts with ("hatching.step_mm (0.5 mm) is outside ..."), and motif when the
+// reason starts with the word "the" (the motif is not a JSON object).
+std::string motif_refusal_field(const lp::Refusal &refusal) {
+    if (refusal.code == lp::RefusalCode::kNotSolidShapes)
+        return "picture_type";
+    const std::string word = refusal.reason.substr(0, refusal.reason.find(' '));
+    return word == "the" ? std::string("motif") : word;
+}
+
 // Answers a motif request (the method `motif` of loomora_placement_run), after the checks of FR-020 in this
 // order: the picture is not a photograph, the parameter checks of parse_motif, V1 when the spool string diameter
 // is given, V2, V4 with its detail (both inside place_motif, which places the nails), then V3 with the cap of the
@@ -592,19 +620,8 @@ int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in
     lp::MotifPlacement placement;
     const std::int64_t min_distance_um = lp::round_to_um(request.min_distance_mm);
 
-    bool accepted = true;
-    if (request.photograph) {
-        refusal.code = lp::RefusalCode::kNotSolidShapes;
-        refusal.reason = "the picture is not solid shapes";
-        accepted = false;
-    } else if (!lp::parse_motif(request.motif_json, motif, refusal)) {
-        accepted = false;
-    } else if (request.has_string_diameter &&
-               !lp::check_string_diameter(motif, lp::round_to_um(request.string_diameter_mm), refusal)) {
-        accepted = false;
-    } else if (!lp::check_min_distance(motif, min_distance_um, refusal)) {
-        accepted = false;
-    } else {
+    bool accepted = check_motif_request(request, motif, refusal);
+    if (accepted) {
         if (in.gray != NULL)
             shapes = picture_shapes_of(in);
         else
@@ -638,6 +655,19 @@ int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in
     return 0;
 }
 
+// The answer of loomora_placement_check and loomora_placement_validate for a motif request, without placing any nail:
+// 0 when the checks of check_motif_request pass, else LOOMORA_ERR_INVALID_ITEM with the member in `field` and the
+// reason that loomora_placement_run gives in its answer in `message`. V4 and V3 need the nails and stay in the run.
+int32_t motif_verdict(const MotifRequest &request, char *field, size_t field_cap, char *message, size_t message_cap) {
+    lp::Motif motif;
+    lp::Refusal refusal;
+    if (check_motif_request(request, motif, refusal))
+        return 0;
+    copy_text(field, field_cap, motif_refusal_field(refusal));
+    copy_text(message, message_cap, refusal.reason);
+    return LOOMORA_ERR_INVALID_ITEM;
+}
+
 } // namespace
 
 loomora_placement *new_placement_handle(const lp::Result &result, double diameter_mm) {
@@ -654,6 +684,10 @@ int32_t loomora_placement_check(const loomora_editor *e, const char *params_json
     if (LOOMORA_UNLIKELY(e == NULL || params_json == NULL))
         return LOOMORA_ERR_INVALID;
     try {
+        // A motif request has no "frame" and no picture rule: it is checked as the run reads it.
+        MotifRequest motif_request;
+        if (read_motif_request(params_json, motif_request))
+            return motif_verdict(motif_request, field, field_cap, message, message_cap);
         lp::Params params = lp::Params();
         if (!params_of(params_json, params))
             return LOOMORA_ERR_INVALID;
@@ -681,6 +715,9 @@ int32_t loomora_placement_validate(const loomora_editor *e, const loomora_placem
         return LOOMORA_ERR_INVALID;
     try {
         // The steps of loomora_placement_run before lp::place, in the same order: the same refusals.
+        MotifRequest motif_request;
+        if (read_motif_request(in->params_json, motif_request))
+            return motif_verdict(motif_request, field, field_cap, message, message_cap);
         lp::Params params = lp::Params();
         if (!params_of(in->params_json, params))
             return LOOMORA_ERR_INVALID;
