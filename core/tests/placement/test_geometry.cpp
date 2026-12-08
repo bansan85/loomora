@@ -23,7 +23,7 @@ TEST_CASE("the outline of the support is clipped to the zone of the layout", "[p
     g.centre_x_mm = 0.0;
     g.centre_y_mm = 0.0;
     g.outline = {{-100.0, -100.0}, {100.0, -100.0}, {100.0, 100.0}, {-100.0, 100.0}};
-    loomora::placement::Params p;
+    loomora::placement::Params p = loomora::placement::Params();
     p.zone = {{-50.0, -50.0}, {50.0, -50.0}, {50.0, 50.0}, {-50.0, 50.0}};
     const loomora::placement::Geometry moved = loomora::placement::geometry_at_offset(g, p);
     REQUIRE(moved.outline.size() == 4);
