@@ -56,6 +56,10 @@ struct Input {
 };
 
 const char kHatching45[] = "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":45,\"step_mm\":5}}";
+const char kHatching0[] = "{\"pattern\":\"hatching\",\"hatching\":{\"angle_deg\":0,\"step_mm\":5}}";
+
+// The side of the gray raster of the tests, in pixels (one pixel per millimetre of the 100 mm frame).
+const std::size_t kPictureSide = 100;
 
 // A request of the method motif with `extra` members (each starting with a comma) after the motif.
 std::string request(const std::string &motif, const std::string &extra) {
@@ -75,9 +79,14 @@ struct Answer {
     Answer &operator=(const Answer &);
 };
 
-void run_ok(Editor &editor, const std::string &params, Answer &answer) {
+void run_ok(Editor &editor, const std::string &params, Answer &answer, const std::vector<uint8_t> *gray = NULL) {
     Input input;
-    const loomora_placement_input in = input.make(params);
+    loomora_placement_input in = input.make(params);
+    if (gray != NULL) {
+        in.gray = &(*gray)[0];
+        in.gray_width = static_cast<uint32_t>(kPictureSide);
+        in.gray_height = static_cast<uint32_t>(kPictureSide);
+    }
     char field[128];
     std::memset(field, 0, sizeof field);
     REQUIRE(loomora_placement_run(editor.e, &in, NULL, NULL, &answer.handle, field, sizeof field) == 0);
@@ -109,6 +118,52 @@ std::string text_of(const rapidjson::Value &doc, const char *member) {
     REQUIRE(doc.HasMember(member));
     REQUIRE(doc[member].IsString());
     return std::string(doc[member].GetString(), doc[member].GetStringLength());
+}
+
+// The picture as a gray raster of kPictureSide by kPictureSide pixels over the 100 mm frame: one pixel is 1 mm, row 0 at
+// the top. Luma 0 inside the 50 mm square (pixels 25 to 74) and 255 outside it. With `hole`, a 20 mm light square (pixels
+// 40 to 59) is cut out of its centre.
+std::vector<uint8_t> square_picture(bool hole) {
+    std::vector<uint8_t> gray(kPictureSide * kPictureSide, static_cast<uint8_t>(255));
+    for (std::size_t y = 25; y < 75; ++y) {
+        for (std::size_t x = 25; x < 75; ++x)
+            gray[y * kPictureSide + x] = 0;
+    }
+    if (hole) {
+        for (std::size_t y = 40; y < 60; ++y) {
+            for (std::size_t x = 40; x < 60; ++x)
+                gray[y * kPictureSide + x] = 255;
+        }
+    }
+    return gray;
+}
+
+// The records of the answer, in order.
+std::vector<loomora_nail> records_of(const Answer &answer) {
+    std::vector<loomora_nail> nails(static_cast<std::size_t>(answer.nails));
+    if (!nails.empty())
+        REQUIRE(loomora_placement_read(answer.handle, &nails[0], nails.size()) == answer.nails);
+    return nails;
+}
+
+// The records with bit 2 of flags (the corner bit of a nail) set.
+std::size_t corner_count(const std::vector<loomora_nail> &nails) {
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        if ((nails[i].flags & 4u) != 0)
+            ++count;
+    }
+    return count;
+}
+
+// The corner records at (x, y) mm of the kind.
+std::size_t corners_at(const std::vector<loomora_nail> &nails, double x, double y, uint32_t kind) {
+    std::size_t count = 0;
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        if ((nails[i].flags & 4u) != 0 && nails[i].x == x && nails[i].y == y && nails[i].kind == kind)
+            ++count;
+    }
+    return count;
 }
 
 } // namespace
@@ -391,4 +446,66 @@ TEST_CASE("test_motif_validate_leaves_layout_requests_alone", "[placement][motif
     Editor editor;
     const Verdict v = validate_of(editor, "{\"method\":\"outline\",\"min_distance_mm\":2,\"nail_diameter_mm\":2}");
     CHECK(v.code != 0);
+}
+
+TEST_CASE("test_motif_method_corner_nails_on_the_outline_and_the_hole", "[placement][motif]") {
+    // The sharp corners of the traced picture get one nail each: the four corners of the 50 mm square at (+-25, +-25) mm
+    // are boundary nails, the four corners of the 20 mm hole at (+-10, +-10) mm are exclusion_boundary nails, and each
+    // has bit 2 of flags. The hatching ends (0 degrees, 5 mm step, lines at -22.5 to 22.5 mm) keep kind interior and no
+    // corner bit. The nearest hatching end is 2.5 mm from every corner, so a 2 mm minimum distance keeps all eight.
+    Editor editor;
+    const std::vector<uint8_t> gray = square_picture(true);
+    Answer answer;
+    run_ok(editor, request(kHatching0, ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"), answer, &gray);
+    CHECK(text_of(answer.doc, "status") == "ok");
+    const std::vector<loomora_nail> nails = records_of(answer);
+    REQUIRE(nails.size() > 8);
+    CHECK(corner_count(nails) == 8);
+    for (std::size_t i = 0; i < nails.size(); ++i) {
+        if ((nails[i].flags & 4u) == 0) {
+            CHECK(nails[i].kind == 3);
+            CHECK(nails[i].flags == 0u);
+        }
+    }
+    const double outer[4][2] = {{-25, -25}, {-25, 25}, {25, -25}, {25, 25}};
+    const double hole[4][2] = {{-10, -10}, {-10, 10}, {10, -10}, {10, 10}};
+    for (std::size_t k = 0; k < 4; ++k) {
+        CHECK(corners_at(nails, outer[k][0], outer[k][1], 1) == 1);
+        CHECK(corners_at(nails, hole[k][0], hole[k][1], 2) == 1);
+    }
+    REQUIRE(answer.doc["nail_count"].IsUint64());
+    CHECK(answer.doc["nail_count"].GetUint64() == nails.size());
+}
+
+TEST_CASE("test_motif_method_plain_square_gives_four_corner_nails", "[placement][motif]") {
+    // A square without a hole has four corners, all boundary nails with bit 2 of flags.
+    Editor editor;
+    const std::vector<uint8_t> gray = square_picture(false);
+    Answer answer;
+    run_ok(editor, request(kHatching0, ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"), answer, &gray);
+    const std::vector<loomora_nail> nails = records_of(answer);
+    CHECK(corner_count(nails) == 4);
+    CHECK(corners_at(nails, -25, -25, 1) == 1);
+    CHECK(corners_at(nails, -25, 25, 1) == 1);
+    CHECK(corners_at(nails, 25, -25, 1) == 1);
+    CHECK(corners_at(nails, 25, 25, 1) == 1);
+}
+
+TEST_CASE("test_motif_method_corner_nail_closer_than_min_distance_is_dropped", "[placement][motif]") {
+    // The nearest hatching end is 2.5 mm from every corner, so a 3 mm minimum distance drops all eight corners. The
+    // hatching ends are the same as with a 2 mm minimum distance, and nail_count counts them alone.
+    Editor editor;
+    const std::vector<uint8_t> gray = square_picture(true);
+    Answer kept;
+    run_ok(editor, request(kHatching0, ",\"min_distance_mm\":2,\"nail_diameter_mm\":2"), kept, &gray);
+    Answer dropped;
+    run_ok(editor, request(kHatching0, ",\"min_distance_mm\":3,\"nail_diameter_mm\":2"), dropped, &gray);
+    const std::vector<loomora_nail> nails = records_of(dropped);
+    REQUIRE(nails.size() > 0);
+    CHECK(corner_count(nails) == 0);
+    for (std::size_t i = 0; i < nails.size(); ++i)
+        CHECK(nails[i].kind == 3);
+    CHECK(static_cast<std::size_t>(dropped.nails) + 8 == static_cast<std::size_t>(kept.nails));
+    REQUIRE(dropped.doc["nail_count"].IsUint64());
+    CHECK(dropped.doc["nail_count"].GetUint64() == nails.size());
 }
