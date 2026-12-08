@@ -921,17 +921,18 @@ Plan plan_polygonal(const PlanInput &in, const std::vector<placement::Nail> &nai
     return plan;
 }
 
-// The route of the Eulerian outline (research R-10): the nails on the outer outline and on each hole of each shape are
-// one cycle each, walked once, the cycle of the start nail first and entered at the start nail.
-Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nails) {
-    Plan plan;
+// The outline cycles of the nails of a run (research R-10): for each shape, the nails on its outer outline, then the
+// nails on each hole, each cycle in its order along the outline. A cycle with fewer than 3 nails is kept here and
+// skipped by outline_route.
+std::vector<std::vector<placement::Nail> > outline_cycles_of(const std::vector<placement::Nail> &nails,
+                                                             const std::vector<VectorShape> &shapes) {
     std::vector<std::vector<placement::Nail> > cycles;
-    const std::vector<std::vector<std::size_t> > members = members_of(nails, *in.shapes);
+    const std::vector<std::vector<std::size_t> > members = members_of(nails, shapes);
     for (std::size_t s = 0; s < members.size(); ++s) {
         if (members[s].size() < 2)
             continue;
         const std::vector<PatternString> strings =
-            outline_strings(local_nails(nails, members[s]), region_of((*in.shapes)[s]));
+            outline_strings(local_nails(nails, members[s]), region_of(shapes[s]));
         std::vector<placement::Nail> cycle;
         std::size_t last_to = 0;
         for (std::size_t k = 0; k < strings.size(); ++k) {
@@ -945,11 +946,16 @@ Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nail
         if (!cycle.empty())
             cycles.push_back(cycle);
     }
-    // The cycle that holds the start nail goes first and starts at it. The other cycles keep their order.
+    return cycles;
+}
+
+// Makes the cycle that holds the nail `start` the first one, starting at that nail. The first cycle takes the place of
+// the start cycle. The cycles stay unchanged when no cycle holds the nail.
+void enter_at_start(std::vector<std::vector<placement::Nail> > &cycles, std::size_t start) {
     for (std::size_t c = 0; c < cycles.size(); ++c) {
         std::size_t at = cycles[c].size();
         for (std::size_t k = 0; k < cycles[c].size(); ++k) {
-            if (cycles[c][k].index == in.start) {
+            if (cycles[c][k].index == start) {
                 at = k;
                 break;
             }
@@ -960,6 +966,14 @@ Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nail
         std::swap(cycles[0], cycles[c]);
         break;
     }
+}
+
+// The route of the Eulerian outline (research R-10): the nails on the outer outline and on each hole of each shape are
+// one cycle each, walked once, the cycle of the start nail first and entered at the start nail.
+Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nails) {
+    Plan plan;
+    std::vector<std::vector<placement::Nail> > cycles = outline_cycles_of(nails, *in.shapes);
+    enter_at_start(cycles, in.start);
     plan.route = outline_route(cycles);
     return plan;
 }
