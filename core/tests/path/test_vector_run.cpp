@@ -1597,9 +1597,9 @@ TEST_CASE("test_pattern_complete_reports_6", "[path]") {
     std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
     const Outcome &o = run->outcome;
     CHECK(o.stop_reason == 6);
-    // Two parts cut the corners at the top left and the bottom right, where no nail lies, so each of them is the same
-    // string as an outline side. The outline draws it first, and the part is its second draw (FR-009).
-    CHECK(o.duplicated == 2u);
+    // Each corner of the square holds a corner nail on the outline, and no hatching part takes it. A part that cuts a
+    // corner now joins two nails that are not consecutive on the outline, so no string is drawn twice (FR-009).
+    CHECK(o.duplicated == 0u);
     // The hatching of the 50 mm square has 14 parts, and the zigzag joins them with 13 joining strings (O-6, R-05).
     CHECK(o.added_strings == 13u);
     CHECK(o.left_out == 0u);
