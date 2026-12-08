@@ -17,7 +17,8 @@
 //
 // Which members are read: a nail needs id, x, y, diameter and kind; a nail of a 3D table (`is_3d`)
 // also z, axis (3 numbers), length, side and face {triangle, u, v}. In a 2D table the 3D members
-// are ignored, like any unknown member. Duplicate keys inside a nail are rejected; unknown
+// are ignored, like any unknown member. The optional member `corner` is a boolean in both kinds
+// of table: absent reads as false. Duplicate keys inside a nail are rejected; unknown
 // members are skipped (their own content is not checked for duplicate keys). The values the
 // schema constrains by range (diameter > 0, label length, axis unit length, face limits) are not
 // checked here: model::check_nails does it on the filled table, so a value out of range is
@@ -26,10 +27,11 @@
 //
 // Writing
 //   write_nails      appends `{"nails":[...]}` to a string: compact, keys in the order of the
-//                    schema (id, x, y, z, diameter, kind, label, axis, length, side, face{triangle,
-//                    u, v}; 2D nails have id, x, y, diameter, kind, label), numbers as in
-//                    json_out.hpp. Throws FormatError(LOOMORA_ERR_INVALID_ITEM) for a number that
-//                    is not finite, a kind or side out of range, or a label that is not UTF-8.
+//                    schema (id, x, y, z, diameter, kind, label, corner, axis, length, side,
+//                    face{triangle, u, v}; 2D nails have id, x, y, diameter, kind, label, corner).
+//                    `corner` is written only when true. Numbers as in json_out.hpp. Throws
+//                    FormatError(LOOMORA_ERR_INVALID_ITEM) for a number that is not finite, a kind
+//                    or side out of range, or a label that is not UTF-8.
 #ifndef LOOMORA_FORMAT_CODEC_NAILS_CODEC_HPP
 #define LOOMORA_FORMAT_CODEC_NAILS_CODEC_HPP
 

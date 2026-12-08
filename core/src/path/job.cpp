@@ -757,17 +757,32 @@ struct HatchingParts {
     std::vector<std::int64_t> offset_of;
 };
 
-// Groups the nails by their position across the lines of a hatching motif (two nails of one line differ by a micrometre
-// or two, two lines by the step), sorts each group along the line and takes the nails two by two: each pair is a part
-// (research R-05). The two end nails of a part come as a pair on a line of the motif. Used for the nails of a motif
-// layout and for the candidates of a contour run.
-HatchingParts hatching_parts(const placement::Motif &motif, const std::vector<placement::Nail> &nails) {
+// The nails that take part in the hatching parts of a motif layout, as ascending positions in `geometry`: every nail but
+// the corner nails. The outline and the admissibility table keep the corner nails.
+std::vector<std::size_t> hatching_members(const std::vector<NailGeometry> &geometry) {
+    std::vector<std::size_t> members;
+    members.reserve(geometry.size());
+    for (std::size_t k = 0; k < geometry.size(); ++k) {
+        if (!geometry[k].corner)
+            members.push_back(k);
+    }
+    return members;
+}
+
+// Groups the nails at the positions `members` of `nails` by their position across the lines of a hatching motif (two
+// nails of one line differ by a micrometre or two, two lines by the step), sorts each group along the line and takes the
+// nails two by two: each pair is a part (research R-05). The two end nails of a part come as a pair on a line of the
+// motif. The nails outside `members` take no part. Used for the members of a motif layout and for all the candidates of
+// a contour run.
+HatchingParts hatching_parts(const placement::Motif &motif, const std::vector<placement::Nail> &nails,
+                             const std::vector<std::size_t> &members) {
     HatchingParts result;
     const double angle = motif.hatching.angle_deg * kPi / 180.0;
     const double along_x = std::cos(angle), along_y = std::sin(angle);
     std::vector<LinePosition> positions;
-    positions.reserve(nails.size());
-    for (std::size_t k = 0; k < nails.size(); ++k) {
+    positions.reserve(members.size());
+    for (std::size_t m = 0; m < members.size(); ++m) {
+        const std::size_t k = members[m];
         const double x = static_cast<double>(nails[k].x_um), y = static_cast<double>(nails[k].y_um);
         const LinePosition p = {-x * along_y + y * along_x, x * along_x + y * along_y, k};
         positions.push_back(p);
@@ -813,7 +828,10 @@ Plan plan_hatching_contour(const PlanInput &in, const std::vector<placement::Nai
     const ContourCandidates &contour = *in.contour;
     if (contour.nails.size() < 2)
         return plan;
-    const HatchingParts candidates = hatching_parts(in.motif, contour.nails);
+    std::vector<std::size_t> every(contour.nails.size());
+    for (std::size_t k = 0; k < every.size(); ++k)
+        every[k] = k;
+    const HatchingParts candidates = hatching_parts(in.motif, contour.nails, every);
     placement::Graph parts;
     parts.nodes = nails;
     std::vector<std::size_t> line_of_part;
@@ -848,14 +866,15 @@ Plan plan_hatching_contour(const PlanInput &in, const std::vector<placement::Nai
 }
 
 // The route of hatching on the nails of a hatching motif layout (research R-05): the outline of the shapes, then the
-// zigzag of the parts. Each pair of nails is a part, kept when it passes the check of the strings.
+// zigzag of the parts. Each pair of the nails that are not corner nails is a part, kept when it passes the check of the
+// strings. The corner nails take no part, and the outline keeps them.
 Plan plan_hatching(const PlanInput &in, const std::vector<placement::Nail> &nails) {
     Plan plan;
     if (in.contour != nullptr)
         return plan_hatching_contour(in, nails);
     if (!in.use_motif || nails.size() < 2)
         return plan;
-    const HatchingParts grouped = hatching_parts(in.motif, nails);
+    const HatchingParts grouped = hatching_parts(in.motif, nails, hatching_members(*in.nails));
     const std::vector<std::size_t> &line_of = grouped.line_of;
     const std::vector<std::int64_t> &offset_of = grouped.offset_of;
 
@@ -1315,6 +1334,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             n.centre.x = mm_to_um(nails_table.x[i]);
             n.centre.y = mm_to_um(nails_table.y[i]);
             n.radius = mm_to_um(nails_table.diameter[i] / 2.0);
+            n.corner = nails_table.corner[i] != 0;
             nails.push_back(n);
             s.nail_ids.push_back(nails_table.id[i]);
         }
@@ -1358,6 +1378,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
                 n.centre.x = s.v_contour.added[k].x_um;
                 n.centre.y = s.v_contour.added[k].y_um;
                 n.radius = mm_to_um(largest_mm / 2.0);
+                n.corner = false;
                 nails.push_back(n);
             }
         }

@@ -146,7 +146,8 @@ bool nails_differ(const model::NailTable &a, const model::NailTable &b) {
         if (it == pos.end())
             return true;
         const std::size_t i = it->second;
-        if (a.x[i] != b.x[j] || a.y[i] != b.y[j] || a.diameter[i] != b.diameter[j] || a.kind[i] != b.kind[j])
+        if (a.x[i] != b.x[j] || a.y[i] != b.y[j] || a.diameter[i] != b.diameter[j] || a.kind[i] != b.kind[j] ||
+            a.corner[i] != b.corner[j])
             return true;
         if (a.is_3d()) {
             if (a.z[i] != b.z[j] || a.length[i] != b.length[j] || a.side[i] != b.side[j] ||

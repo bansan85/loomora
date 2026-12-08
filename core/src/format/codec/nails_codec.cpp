@@ -19,13 +19,14 @@ namespace {
 enum Field {
     F_ID, F_X, F_Y, F_Z, F_DIAMETER, F_KIND, F_LABEL, F_AXIS, F_LENGTH, F_SIDE, F_FACE,
     F_TRIANGLE, F_U, F_V,
-    F_NAILS, // the root member "nails"
-    F_SKIP,  // an ignored member: its value is skipped
+    F_CORNER, // the optional boolean member "corner"
+    F_NAILS,  // the root member "nails"
+    F_SKIP,   // an ignored member: its value is skipped
     F_NONE
 };
 
 const char *const kFieldNames[] = {"id", "x", "y", "z", "diameter", "kind", "label", "axis", "length", "side",
-                                   "face", "face.triangle", "face.u", "face.v", "nails", "", ""};
+                                   "face", "face.triangle", "face.u", "face.v", "corner", "nails", "", ""};
 
 inline std::uint32_t bit(Field f) { return static_cast<std::uint32_t>(1) << static_cast<unsigned>(f); }
 
@@ -65,7 +66,14 @@ class NailsHandler {
 
     // ---- scalars
     bool Null() { return other(); }
-    bool Bool(bool) { return other(); }
+    bool Bool(bool b) {
+        if (skip_ == 0 && where_ == W_NAIL_KEYS && pending_ == F_CORNER) {
+            nail_.corner = b;
+            pending_ = F_NONE;
+            return true;
+        }
+        return other();
+    }
     bool Int(int i) { return i >= 0 ? number(uint_num(static_cast<std::uint64_t>(i))) : number(dbl_num(static_cast<double>(i))); }
     bool Uint(unsigned u) { return number(uint_num(u)); }
     bool Int64(std::int64_t i) {
@@ -308,6 +316,7 @@ class NailsHandler {
         if (name_is(s, n, "diameter")) return F_DIAMETER;
         if (name_is(s, n, "kind")) return F_KIND;
         if (name_is(s, n, "label")) return F_LABEL;
+        if (name_is(s, n, "corner")) return F_CORNER;
         if (is_3d_) { // the 3D members are ignored in a 2D table
             if (name_is(s, n, "z")) return F_Z;
             if (name_is(s, n, "axis")) return F_AXIS;
@@ -493,6 +502,10 @@ void write_nails(const NailTable &t, std::string &out) {
             w.key("label");
             w.string(t.label_text[next_label]);
             ++next_label;
+        }
+        if (t.corner[i] != 0) {
+            w.key("corner");
+            w.boolean(true);
         }
         if (is3d) {
             w.key("axis");

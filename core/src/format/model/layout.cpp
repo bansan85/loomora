@@ -109,6 +109,7 @@ void NailTable::clear() {
     triangle.clear();
     u.clear();
     v.clear();
+    corner.clear();
     label_index.clear();
     label_text.clear();
     offsets.clear();
@@ -120,6 +121,7 @@ void NailTable::reserve(std::size_t n) {
     y.reserve(n);
     diameter.reserve(n);
     kind.reserve(n);
+    corner.reserve(n);
     if (is_3d_) {
         z.reserve(n);
         axis.reserve(3 * n);
@@ -137,6 +139,7 @@ void NailTable::add(const Nail &n) {
     y.push_back(n.y);
     diameter.push_back(n.diameter);
     kind.push_back(static_cast<std::uint8_t>(n.kind));
+    corner.push_back(static_cast<std::uint8_t>(n.corner ? 1 : 0));
     if (is_3d_) {
         z.push_back(n.z);
         axis.push_back(n.axis[0]);
@@ -171,6 +174,7 @@ Nail NailTable::get(std::size_t i) const {
     n.y = y[i];
     n.diameter = diameter[i];
     n.kind = static_cast<NailKind>(kind[i]);
+    n.corner = corner[i] != 0;
     if (is_3d_) {
         n.z = z[i];
         n.axis[0] = axis[3 * i];

@@ -476,6 +476,7 @@ size_t count_refused_strings_in(const lpath::VectorShape &component, const lp::M
         lpath::NailGeometry nail;
         nail.centre.x = placed.nails[i].x_um;
         nail.centre.y = placed.nails[i].y_um;
+        nail.corner = false;
         nail.radius = lpath::mm_to_um(request.nail_diameter_mm / 2.0);
         input.nails.push_back(nail);
     }

@@ -68,6 +68,7 @@ std::vector<NailGeometry> doubled_nails(const std::vector<NailGeometry> &nails) 
         NailGeometry n;
         n.centre = doubled(nails[k].centre);
         n.radius = 2 * nails[k].radius;
+        n.corner = nails[k].corner;
         out.push_back(n);
     }
     return out;
