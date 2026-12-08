@@ -18,18 +18,24 @@ R-07, R-08, R-10, D5):
   - Admissible string: two different nails, a centre distance of at least the layout minimum distance, a segment
     that lies inside the shape or on its outline (1 um tolerance), and no other nail within the nail radius plus
     half the string diameter plus 1 um of the segment (spec 006 FR-002, D6). Exact integer and Fraction arithmetic.
+  - Corner nails: the sharp corners of the outlines, traced from the 100 pixel gray raster of the test scene
+    (threshold 128, the pixel walk of the vector run, the turn test with an arm of 4 pixels and 30 degrees). A
+    corner is a nail unless it is strictly nearer than the minimum distance to a motif nail or to an earlier kept
+    corner. Outer corners come first, then hole corners. The corner nails are layout nails: they block the strings
+    and are outline nodes, and they take no hatching part.
   - Hatching: lines at the stored angle, offset from the centre of the outer bounding box, N = floor(W / step)
     lines. Each interval between crossings of the even-odd rule is one string. Ends are rounded to um once. The
-    outline sides are strings too: the hatching nails on each outline cycle, in order along it, joined pair by pair
-    and the last with the first. They are not tested for admissibility, because every outline nail is drawn. A
-    string that is both a hatching string and an outline side is listed once.
+    outline sides are strings too: the hatching and corner nails on each outline cycle, in order along it, joined
+    pair by pair and the last with the first. They are not tested for admissibility, because every outline nail is
+    drawn. A string that is both a hatching string and an outline side is listed once.
   - Triangulation: nails at the spacing along each outline cycle with every corner, plus interior nails on a
     jittered grid of the same spacing. The Delaunay triangulation comes from a brute-force test of every triple.
     Every outline side must be a Delaunay edge, which the generator checks, so the constrained triangulation of
     FR-005 equals the Delaunay one. An empty circle through four or more nails is accepted only when every
     diagonal of its polygon lies outside the shape, so the strings inside the shape do not depend on the choice.
   - Polygonal patterns: pure lattices centred on the centre of the outer bounding box (squares, diamonds and
-    honeycomb). An edge is a string when it is admissible. The nails are the ends of the kept edges.
+    honeycomb). A candidate edge is a pair of nails one cell apart (within 3 um), and it is a string when it is
+    admissible. The nails are the ends of the kept edges and the corner nails, and the corner nails block the edges.
   - Eulerian path: nails at 5 mm along each outline cycle with every corner. The strings are the cycle sides.
 """
 
@@ -57,7 +63,14 @@ HATCH_STEP_UM = 5000            # 5 mm (Q-1)
 TRIANGULATION_SPACING_UM = 10000  # 10 mm, the default spacing_mm of the parameter table
 LATTICE_CELL_UM = 10000         # 10 mm, the default cell_size_mm of the parameter table
 LATTICE_RANGE = 6               # lattice cells generated on each side of the centre
+LATTICE_TOLERANCE_UM = 3        # rounding of two lattice nodes to micrometres (job.cpp kLatticeToleranceUm)
 CONTOUR_SPACING_UM = 5000       # outline nails of the Eulerian path, 40 nails on the 50 mm square (spec US1)
+RASTER_PX = 100                 # side of the gray raster of a test scene, 1 px per mm (test_vector_run.cpp kSidePx)
+FRAME_UM = 100000               # side of the frame of the raster, centred on the origin (test_vector_run.cpp kSideMm)
+CORNER_ARM = 4                  # arm of the sharp corner test, in pixels (singular.hpp kCornerArm)
+CORNER_COS2_NUM = 3             # cos^2 of the 30 degree corner angle is 3 / 4 (singular.hpp kCornerCos2Num, Den)
+CORNER_COS2_DEN = 4
+WALK_STEPS = [(1, 0), (0, 1), (-1, 0), (0, -1)]  # unit steps of the pixel walk: east, north, west, south
 
 
 class VectorError(Exception):
@@ -331,16 +344,17 @@ def triangulation_case(picture):
     placed = [p for cycle in cycles for p in cycle] + interior_nails(picture, TRIANGULATION_SPACING_UM)
     if len(set(placed)) != len(placed):
         raise VectorError("two nails of the triangulation share one position")
-    index = {p: k for k, p in enumerate(placed)}
-    edges, groups = delaunay_edges(placed)
+    nails = placed + corner_nails(picture, placed)
+    index = {p: k for k, p in enumerate(nails)}
+    edges, groups = delaunay_edges(nails)
     for group in groups:
-        check_cocircular_group(group, placed, picture)
+        check_cocircular_group(group, nails, picture)
     for cycle in cycles:
         for a, b in cycle_sides(cycle):
             if tuple(sorted((index[a], index[b]))) not in edges:
                 raise VectorError("outline side %s to %s is not a Delaunay edge" % (a, b))
-    pairs = [(placed[i], placed[j]) for i, j in sorted(edges)]
-    return placed, admissible_strings(pairs, picture, placed)
+    pairs = [(nails[i], nails[j]) for i, j in sorted(edges)]
+    return nails, admissible_strings(pairs, picture, nails)
 
 
 def hatching_intervals(picture, centre, direction, normal, offset):
@@ -406,8 +420,205 @@ def outline_sides(picture, nails):
     return strings
 
 
+def gray_dark_pixels(picture):
+    """Dark pixels of the gray raster of the picture, rows from the bottom: row[y][x] is True inside the shape.
+
+    The raster is the test scene of the C++ run: RASTER_PX by RASTER_PX pixels laid over the frame, each pixel
+    sampled at its centre. The scene is black inside the shape and white outside, so the threshold of the run
+    keeps the inside pixels. The rings count by the even-odd rule. A centre never lies on a side of a reference
+    picture (the sides lie on whole millimetres, the centres on half millimetres), so the sampling is exact.
+    """
+    rings = picture["outer"] + picture["holes"]
+    pixel = FRAME_UM // RASTER_PX
+    origin = -(FRAME_UM // 2)
+    rows = []
+    for y in range(RASTER_PX):
+        row = []
+        for x in range(RASTER_PX):
+            centre = (origin + x * pixel + pixel // 2, origin + y * pixel + pixel // 2)
+            row.append(sum(inside_cycle(centre, ring) for ring in rings) % 2 == 1)
+        rows.append(row)
+    return rows
+
+
+def walk_loop(start, direction, sides, used):
+    """One closed loop from the side that leaves `start` in `direction` (picture_shapes.cpp walk_loops).
+
+    `sides[y][x]` holds bit d when an edge leaves the vertex (x, y) in direction d, and `used` marks the edges taken.
+    At each vertex the walk takes the first edge in the order left, straight, right. The loop stops when it is
+    closed or meets an edge already taken.
+    """
+    loop = []
+    vertex, step = start, direction
+    while True:
+        x, y = vertex
+        used[y][x] |= 1 << step
+        loop.append((vertex, step))
+        dx, dy = WALK_STEPS[step]
+        ahead = (x + dx, y + dy)
+        turn = next((t for t in ((step + 1) % 4, step, (step + 3) % 4)
+                     if (sides[ahead[1]][ahead[0]] >> t) & 1), None)
+        if turn is None:
+            return loop
+        vertex, step = ahead, turn
+        if (vertex == start and step == direction) or (used[vertex[1]][vertex[0]] >> step) & 1:
+            return loop
+
+
+def pixel_loops(dark):
+    """Closed loops of the walk around the dark pixels, in the order of their first side.
+
+    A vertex is a pixel corner (x, y). Each side between a dark and a light pixel is walked with the dark pixel on
+    the left, and the picture border counts as light. Each loop is a list of (vertex, direction) pairs.
+    """
+    size = RASTER_PX
+
+    def is_dark(x, y):
+        return 0 <= x < size and 0 <= y < size and dark[y][x]
+
+    sides = [[0] * (size + 1) for _ in range(size + 1)]
+    for y in range(size):
+        for x in range(size):
+            if not dark[y][x]:
+                continue
+            if not is_dark(x, y - 1):
+                sides[y][x] |= 1 << 0
+            if not is_dark(x + 1, y):
+                sides[y][x + 1] |= 1 << 1
+            if not is_dark(x, y + 1):
+                sides[y + 1][x + 1] |= 1 << 2
+            if not is_dark(x - 1, y):
+                sides[y + 1][x] |= 1 << 3
+    used = [[0] * (size + 1) for _ in range(size + 1)]
+    loops = []
+    for y in range(size + 1):
+        for x in range(size + 1):
+            for d in range(4):
+                if ((sides[y][x] >> d) & 1) and not ((used[y][x] >> d) & 1):
+                    loops.append(walk_loop((x, y), d, sides, used))
+    return loops
+
+
+def pixel_um(vertex):
+    """Micrometre position of a pixel corner. A pixel is 1000 um, so the position is exact."""
+    pixel = FRAME_UM // RASTER_PX
+    origin = -(FRAME_UM // 2)
+    return origin + vertex[0] * pixel, origin + vertex[1] * pixel
+
+
+def loop_ring(loop):
+    """The ring of a loop in micrometres: its corners where the direction changes, collinear points dropped."""
+    count = len(loop)
+    return [pixel_um(loop[k][0]) for k in range(count) if loop[k][1] != loop[k - 1][1]]
+
+
+def twice_area(ring):
+    """Twice the signed area of a ring, positive when counter-clockwise."""
+    total = 0
+    for k in range(len(ring)):
+        ax, ay = ring[k]
+        bx, by = ring[(k + 1) % len(ring)]
+        total += ax * by - bx * ay
+    return total
+
+
+def sharp_corners(vertices):
+    """Sharp corners of a closed pixel outline, in the order of the outline (singular.cpp collect_corners).
+
+    A vertex is a corner when the outline turns by more than 30 degrees over CORNER_ARM pixels on each side. The
+    test is exact: the turn is not sharp when dot >= 0 and 4 dot^2 >= 3 |a|^2 |b|^2. Of a run of corners within
+    one arm, only the strongest is kept, and on a tie both are kept.
+    """
+    count = len(vertices)
+    arm = CORNER_ARM
+    if count < 4 * arm:
+        return []
+    sharp = [False] * count
+    turn = [0] * count  # the strength without its class base, which every corner shares: -dot
+    for i in range(count):
+        px, py = vertices[i]
+        bx0, by0 = vertices[(i - arm) % count]
+        ax0, ay0 = vertices[(i + arm) % count]
+        ax, ay = px - bx0, py - by0
+        bx, by = ax0 - px, ay0 - py
+        dot = ax * bx + ay * by
+        squares = CORNER_COS2_NUM * (ax * ax + ay * ay) * (bx * bx + by * by)
+        at_most = dot >= 0 and CORNER_COS2_DEN * dot * dot >= squares
+        if not at_most:
+            sharp[i] = True
+            turn[i] = -dot
+    corners = []
+    for i in range(count):
+        if not sharp[i]:
+            continue
+        strongest = True
+        for d in range(1, arm + 1):
+            for j in ((i + d) % count, (i - d) % count):
+                if sharp[j] and turn[j] > turn[i]:
+                    strongest = False
+        if strongest:
+            corners.append(vertices[i])
+    return corners
+
+
+def traced_corners(picture):
+    """Sharp corners of the outlines of the picture, traced as the vector run traces its solid shapes.
+
+    Returns the corners of the outer rings in shape order, then the corners of the holes that lie in a shape, in tracer
+    order, each along its loop, as micrometre positions. A loop with fewer than 3 ring corners is no shape.
+    """
+    outers = []
+    holes = []
+    for loop in pixel_loops(gray_dark_pixels(picture)):
+        ring = loop_ring(loop)
+        if len(ring) < 3:
+            continue
+        area = twice_area(ring)
+        if area > 0:
+            outers.append((ring, loop, area))
+        elif area < 0:
+            holes.append((ring, loop))
+    outer_corners = []
+    for _, loop, _ in outers:
+        outer_corners.extend(pixel_um(v) for v in sharp_corners([v for v, _ in loop]))
+    hole_corners = []
+    for ring, loop in holes:
+        # A point of a side of the hole lies on no other ring, so the test of the containing outer ring is exact.
+        middle = (Fraction(ring[0][0] + ring[1][0], 2), Fraction(ring[0][1] + ring[1][1], 2))
+        holder = None
+        for index, (outer_ring, _, area) in enumerate(outers):
+            if inside_cycle(middle, outer_ring) and (holder is None or area < outers[holder][2]):
+                holder = index
+        if holder is not None:
+            hole_corners.extend(pixel_um(v) for v in sharp_corners([v for v, _ in loop]))
+    return outer_corners, hole_corners
+
+
+def too_near(a, b):
+    """True when the points a and b are strictly nearer than the minimum distance (exact, squared)."""
+    return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 < MIN_DISTANCE_UM ** 2
+
+
+def corner_nails(picture, ends):
+    """Corner nails of the picture in micrometres: its sharp corners that keep the minimum distance (keep_corners).
+
+    `ends` are the motif nails. A corner is dropped when it is strictly nearer than MIN_DISTANCE_UM to an end or to an
+    earlier kept corner. The outer corners come first, then the hole corners.
+    """
+    outer, holes = traced_corners(picture)
+    kept = []
+    for corner in outer + holes:
+        if not any(too_near(corner, other) for other in list(ends) + kept):
+            kept.append(corner)
+    return kept
+
+
 def hatching_case(picture):
-    """Nails and strings of the hatching pattern (R-03, R-04, R-05): the admissible hatching strings and the outline."""
+    """Nails and strings of the hatching pattern (R-03, R-04, R-05): the admissible hatching strings and the outline.
+
+    The corner nails are layout nails: they block the hatching strings and join the outline, but no hatching part
+    takes them.
+    """
     theta = math.radians(HATCH_ANGLE_DEG)
     direction = (math.cos(theta), math.sin(theta))
     normal = (-math.sin(theta), math.cos(theta))
@@ -422,15 +633,15 @@ def hatching_case(picture):
         offset = (k - (count - 1) / 2) * HATCH_STEP_UM
         pairs.extend(hatching_intervals(picture, centre, direction, normal, offset))
     placed = sorted({p for pair in pairs for p in pair})
-    strings = admissible_strings(pairs, picture, placed) + outline_sides(picture, placed)
-    return placed, strings
+    nails = sorted(placed + corner_nails(picture, placed))
+    strings = admissible_strings(pairs, picture, nails) + outline_sides(picture, nails)
+    return nails, strings
 
 
-def lattice_graph(shape, centre):
-    """Nodes and edges of a polygonal lattice centred on the given point, positions in whole micrometres."""
+def lattice_nodes(shape, centre):
+    """Nodes of a polygonal lattice centred on the given point, in whole micrometres (honeycomb: hexagon corners)."""
     cx, cy = centre
     nodes = set()
-    edges = set()
     if shape == "honeycomb":
         s = LATTICE_CELL_UM
         step_u = (1.5 * s, math.sqrt(3) / 2 * s)
@@ -440,11 +651,8 @@ def lattice_graph(shape, centre):
             for j in range(-LATTICE_RANGE, LATTICE_RANGE + 1):
                 hx = i * step_u[0] + j * step_v[0]
                 hy = i * step_u[1] + j * step_v[1]
-                ring = [(round_um(cx + hx + dx), round_um(cy + hy + dy)) for dx, dy in corners]
-                nodes.update(ring)
-                for k in range(6):
-                    edges.add(tuple(sorted((ring[k], ring[(k + 1) % 6]))))
-        return nodes, edges
+                nodes.update((round_um(cx + hx + dx), round_um(cy + hy + dy)) for dx, dy in corners)
+        return nodes
     s = float(LATTICE_CELL_UM)
     if shape == "squares":
         a, b = (s, 0.0), (0.0, s)
@@ -453,28 +661,38 @@ def lattice_graph(shape, centre):
         a, b = (r, r), (-r, r)
     else:
         raise VectorError("unknown polygonal shape %s" % shape)
-
-    def node(i, j):
-        return round_um(cx + i * a[0] + j * b[0]), round_um(cy + i * a[1] + j * b[1])
-
     for i in range(-LATTICE_RANGE, LATTICE_RANGE + 1):
         for j in range(-LATTICE_RANGE, LATTICE_RANGE + 1):
-            here = node(i, j)
-            nodes.add(here)
-            edges.add(tuple(sorted((here, node(i + 1, j)))))
-            edges.add(tuple(sorted((here, node(i, j + 1)))))
-    return nodes, edges
+            nodes.add((round_um(cx + i * a[0] + j * b[0]), round_um(cy + i * a[1] + j * b[1])))
+    return nodes
+
+
+def lattice_pairs(nails):
+    """Pairs of nails one lattice cell apart, to within LATTICE_TOLERANCE_UM (plan_polygonal of the run).
+
+    The run takes its lattice from every layout nail, so a corner nail one cell from a motif nail makes an edge too.
+    The test is exact on the squared distances.
+    """
+    low = (LATTICE_CELL_UM - LATTICE_TOLERANCE_UM) ** 2
+    high = (LATTICE_CELL_UM + LATTICE_TOLERANCE_UM) ** 2
+    pairs = []
+    for a, b in itertools.combinations(sorted(nails), 2):
+        if low <= (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 <= high:
+            pairs.append((a, b))
+    return pairs
 
 
 def lattice_case(picture, shape):
-    """Nails and admissible strings of a polygonal pattern (R-07, FR-006)."""
-    nodes, edges = lattice_graph(shape, bounding_centre(picture))
+    """Nails and admissible strings of a polygonal pattern (R-07, FR-006), with the corner nails of the layout.
+
+    The motif nails are the ends of the admissible edges. The corner nails are added to them, then the edges are
+    tested again with the layout nails as the blocking nails.
+    """
+    nodes = lattice_nodes(shape, bounding_centre(picture))
     inside = sorted(p for p in nodes if in_shape(p, picture))
-    inside_set = set(inside)
-    candidates = [e for e in sorted(edges) if e[0] in inside_set and e[1] in inside_set]
-    kept = admissible_strings(candidates, picture, inside)
-    nails = sorted({p for pair in kept for p in pair})
-    return nails, kept
+    placed = sorted({p for pair in admissible_strings(lattice_pairs(inside), picture, inside) for p in pair})
+    nails = sorted(placed + corner_nails(picture, placed))
+    return nails, admissible_strings(lattice_pairs(nails), picture, nails)
 
 
 def eulerian_case(picture):
@@ -563,14 +781,19 @@ def build_document():
             "hatching": "lines at angle_deg from the horizontal axis, offsets from the centre of the outer "
                         "bounding box, N = floor(W / step), one string per inside interval of the even-odd rule. "
                         "The strings also hold the outline sides: one string per consecutive pair of the hatching "
-                        "nails along each outline cycle (outer first, then holes), the last with the first, not "
-                        "tested for admissibility. A string that is both is listed once",
+                        "and corner nails along each outline cycle (outer first, then holes), the last with the "
+                        "first, not tested for admissibility. A string that is both is listed once",
+            "corner_nails": "the sharp corners of the outlines of the picture, traced from its 100 px gray raster "
+                            "(threshold 128, arm 4 px, 30 degrees), outer corners first, then hole corners, each "
+                            "along its loop. A corner is a nail unless it is strictly nearer than min_distance_um to "
+                            "a motif nail or to an earlier kept corner. Corner nails block the strings, are outline "
+                            "nodes and take no hatching part",
             "triangulation": "outline nails at spacing_mm along each cycle with every corner, plus interior nails "
-                             "on a grid of the same spacing, jittered by a fixed integer sequence. Strings are the "
-                             "Delaunay edges that pass the admissibility rule",
+                             "on a grid of the same spacing, jittered by a fixed integer sequence, plus the corner "
+                             "nails. Strings are the Delaunay edges that pass the admissibility rule",
             "polygonal_patterns": "lattice centred on the centre of the outer bounding box. Strings are the "
-                                  "admissible lattice edges with both ends in the shape. Nails are the ends of "
-                                  "the kept edges",
+                                  "admissible pairs of nails one cell apart, to within 3 um. Nails are the ends of "
+                                  "the kept edges and the corner nails, and the corner nails block the edges",
             "eulerian_path": "contour layout with nails at 5 mm along each outline cycle. Strings are the sides of "
                              "the cycles, one per pair of consecutive nails",
         },
