@@ -934,6 +934,10 @@
       "class": "unreachable",
       "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
     },
+    "nail.corner": {
+      "class": "unreachable",
+      "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"
+    },
     "nail.label": {
       "class": "unreachable",
       "detail": "the layout editor has no nail table (the nails come from Generate nails or the table import); the 3D fields have no control"

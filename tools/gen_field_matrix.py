@@ -138,7 +138,8 @@ _DERIVED = "derived from the content"
 _FIXED = "fixed by the format version (1.0)"
 _SIZE = "size of the entry it describes"
 # Fields whose values follow from the content, the format version or an entry: they must appear in the
-# matrix but have no smallest or largest value of their own.
+# matrix but have no smallest or largest value of their own. An optional boolean the writer leaves out when
+# false (nail.corner) holds true and the absent member, so its value check needs no false.
 EXEMPT_VALUES = {
     "manifest.format.name": "fixed by the format",
     "manifest.format.major": _FIXED, "manifest.format.minor": _FIXED, "manifest.min_reader": _FIXED,
@@ -146,6 +147,7 @@ EXEMPT_VALUES = {
     "frame.exclusions[].polyline": "a shape below three points is not a closed polyline",
     "image.source.size": _SIZE, "image.target.size": _SIZE, "image.thumbnail.size": _SIZE,
     "result.thumbnail.size": _SIZE, "result.settings.size": _SIZE,
+    "nail.corner": "written only when true, the absent member is false",
 }
 for _k in ("frames", "layouts", "images", "spools", "results"):
     EXEMPT_VALUES["manifest.counts." + _k] = _DERIVED
@@ -1060,6 +1062,9 @@ def build_model():
                 n = OrderedDict([("id", nid), ("x", x), ("y", y), ("diameter", d), ("kind", kind)])
                 if label is not None:
                     n["label"] = label
+                if nid in (5, 7):
+                    # corner nails (spec 010): one on an outer ring (5), one on a hole (7)
+                    n["corner"] = True
                 nails.append(n)
         elif case == "min":
             nails = []
