@@ -827,6 +827,45 @@ std::vector<Pair> pattern_pairs(const Outcome &o) {
     return pairs;
 }
 
+// The sides of the square of half side `half` (mm) that a point lies on, as a bit set: 1 for x = -half, 2 for x = half,
+// 4 for y = -half and 8 for y = half, within the tolerance.
+unsigned square_sides_of(loomora_point p, double half) {
+    unsigned bits = 0;
+    if (std::fabs(p.x + half) <= kToleranceMm)
+        bits |= 1u;
+    if (std::fabs(p.x - half) <= kToleranceMm)
+        bits |= 2u;
+    if (std::fabs(p.y + half) <= kToleranceMm)
+        bits |= 4u;
+    if (std::fabs(p.y - half) <= kToleranceMm)
+        bits |= 8u;
+    return bits;
+}
+
+// The outline of the square is drawn before its fill (spec 010, FR-009). The first steps, one per nail of the run, are
+// the sides of the outline: each has both ends on one side of the square, each nail is the start of exactly one of them,
+// and the last one returns to the start of the first.
+void check_outline_first(const Outcome &o, double half) {
+    const std::size_t nails = o.nails.size();
+    REQUIRE(nails > 0u);
+    REQUIRE(o.steps.size() > nails);
+    std::vector<std::size_t> starts(nails, 0);
+    for (std::size_t i = 0; i < nails; ++i) {
+        const Step &s = o.steps[i];
+        INFO("outline step " << i);
+        REQUIRE(s.from < nails);
+        REQUIRE(s.to < nails);
+        CHECK(s.kind == "pattern");
+        CHECK((square_sides_of(o.nails[s.from], half) & square_sides_of(o.nails[s.to], half)) != 0u);
+        ++starts[s.from];
+    }
+    for (std::size_t k = 0; k < nails; ++k) {
+        INFO("nail " << k);
+        CHECK(starts[k] == 1u);
+    }
+    CHECK(o.steps[nails - 1].to == o.steps[0].from);
+}
+
 // A nail by its position in whole micrometres, and a string by the positions of its two ends (the smaller first).
 typedef std::pair<std::int64_t, std::int64_t> Position;
 typedef std::pair<Position, Position> Segment;
@@ -1553,10 +1592,36 @@ TEST_CASE("test_pattern_complete_reports_6", "[path]") {
     std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
     const Outcome &o = run->outcome;
     CHECK(o.stop_reason == 6);
-    CHECK(o.duplicated == 0u);
+    // Two parts cut the corners at the top left and the bottom right, where no nail lies, so each of them is the same
+    // string as an outline side. The outline draws it first, and the part is its second draw (FR-009).
+    CHECK(o.duplicated == 2u);
     // The hatching of the 50 mm square has 14 parts, and the zigzag joins them with 13 joining strings (O-6, R-05).
     CHECK(o.added_strings == 13u);
     CHECK(o.left_out == 0u);
+    check_outcome(o, square_scene(kSquareHalfMm).rings);
+}
+
+// The outline of a solid shape is drawn before its hatching (owner's request): the first steps go round the whole
+// outline, every layout nail once, and the zigzag of the hatching follows from where the outline ends.
+TEST_CASE("test_hatching_wraps_outline_before_fill", "[path]") {
+    fstest::ScratchDir dir("vector-run-wrap");
+    std::unique_ptr<Project> project = hatching_project(dir.file("wrap.loomora"));
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    CHECK(o.nails.size() == project->nails.size());
+    check_outline_first(o, kSquareHalfMm);
+    check_outcome(o, square_scene(kSquareHalfMm).rings);
+}
+
+// The same on a contour layout: the nails of the outline are the layout nails and the nails the run added.
+TEST_CASE("test_contour_hatching_wraps_outline_before_fill", "[path]") {
+    fstest::ScratchDir dir("vector-run-wrap-contour");
+    std::unique_ptr<Project> project = contour_project(dir.file("wrap-contour.loomora"), kContourNails, 0.0);
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    REQUIRE(!o.added.empty());
+    CHECK(o.nails.size() == kContourNails + o.added.size());
+    check_outline_first(o, kSquareHalfMm);
     check_outcome(o, square_scene(kSquareHalfMm).rings);
 }
 

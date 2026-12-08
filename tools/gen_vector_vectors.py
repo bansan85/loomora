@@ -19,7 +19,10 @@ R-07, R-08, R-10, D5):
     that lies inside the shape or on its outline (1 um tolerance), and no other nail within the nail radius plus
     half the string diameter plus 1 um of the segment (spec 006 FR-002, D6). Exact integer and Fraction arithmetic.
   - Hatching: lines at the stored angle, offset from the centre of the outer bounding box, N = floor(W / step)
-    lines. Each interval between crossings of the even-odd rule is one string. Ends are rounded to um once.
+    lines. Each interval between crossings of the even-odd rule is one string. Ends are rounded to um once. The
+    outline sides are strings too: the hatching nails on each outline cycle, in order along it, joined pair by pair
+    and the last with the first. They are not tested for admissibility, because every outline nail is drawn. A
+    string that is both a hatching string and an outline side is listed once.
   - Triangulation: nails at the spacing along each outline cycle with every corner, plus interior nails on a
     jittered grid of the same spacing. The Delaunay triangulation comes from a brute-force test of every triple.
     Every outline side must be a Delaunay edge, which the generator checks, so the constrained triangulation of
@@ -368,8 +371,43 @@ def hatching_intervals(picture, centre, direction, normal, offset):
     return intervals
 
 
+def side_position(p, a, b):
+    """Position of the point of the segment ab nearest to p, as a fraction of the segment from 0 to 1. Exact."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = Fraction((p[0] - a[0]) * dx + (p[1] - a[1]) * dy, dx * dx + dy * dy)
+    return min(max(t, Fraction(0)), Fraction(1))
+
+
+def outline_sides(picture, nails):
+    """Strings along the outline through the nails that lie on it (R-10, the outline before the hatching).
+
+    The cycles are taken outer first, then the holes. A nail belongs to the first cycle it lies on, within the
+    tolerance, and is placed by its nearest side (the lowest side on a tie) and its position along that side. The
+    nails of a cycle in that order give one string per consecutive pair, the last with the first. A cycle of fewer
+    than 3 nails gives no string, as the route skips it.
+    """
+    limit = TOLERANCE_UM ** 2
+    claimed = set()
+    strings = []
+    for cycle in picture["outer"] + picture["holes"]:
+        sides = cycle_sides(cycle)
+        found = []
+        for k, p in enumerate(nails):
+            if k in claimed:
+                continue
+            distances = [dist2_point_segment(p, a, b) for a, b in sides]
+            side = min(range(len(sides)), key=lambda s: distances[s])
+            if distances[side] <= limit:
+                found.append((side, side_position(p, *sides[side]), k))
+        claimed.update(k for _, _, k in found)
+        ordered = [nails[k] for _, _, k in sorted(found)]
+        if len(ordered) >= 3:
+            strings.extend((ordered[i], ordered[(i + 1) % len(ordered)]) for i in range(len(ordered)))
+    return strings
+
+
 def hatching_case(picture):
-    """Nails and admissible strings of the hatching pattern (R-03, R-04, R-05)."""
+    """Nails and strings of the hatching pattern (R-03, R-04, R-05): the admissible hatching strings and the outline."""
     theta = math.radians(HATCH_ANGLE_DEG)
     direction = (math.cos(theta), math.sin(theta))
     normal = (-math.sin(theta), math.cos(theta))
@@ -384,7 +422,8 @@ def hatching_case(picture):
         offset = (k - (count - 1) / 2) * HATCH_STEP_UM
         pairs.extend(hatching_intervals(picture, centre, direction, normal, offset))
     placed = sorted({p for pair in pairs for p in pair})
-    return placed, admissible_strings(pairs, picture, placed)
+    strings = admissible_strings(pairs, picture, placed) + outline_sides(picture, placed)
+    return placed, strings
 
 
 def lattice_graph(shape, centre):
@@ -522,7 +561,10 @@ def build_document():
                              "least min_distance_um, segment inside the shape or on its outline (tolerance_um), "
                              "no other nail within nail radius + string radius + blocking_margin_um of the segment",
             "hatching": "lines at angle_deg from the horizontal axis, offsets from the centre of the outer "
-                        "bounding box, N = floor(W / step), one string per inside interval of the even-odd rule",
+                        "bounding box, N = floor(W / step), one string per inside interval of the even-odd rule. "
+                        "The strings also hold the outline sides: one string per consecutive pair of the hatching "
+                        "nails along each outline cycle (outer first, then holes), the last with the first, not "
+                        "tested for admissibility. A string that is both is listed once",
             "triangulation": "outline nails at spacing_mm along each cycle with every corner, plus interior nails "
                              "on a grid of the same spacing, jittered by a fixed integer sequence. Strings are the "
                              "Delaunay edges that pass the admissibility rule",
