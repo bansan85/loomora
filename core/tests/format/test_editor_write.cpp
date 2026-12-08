@@ -123,6 +123,14 @@ std::vector<std::uint32_t> ids_of(const json::Value &a) {
 
 const std::uint8_t kRandom2[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
 
+// The nails of a nails.json text, read into a 2D table by the codec.
+model::NailTable parse_nails(const std::string &text) {
+    json::MemoryByteReader in(text.data(), text.size());
+    model::NailTable table(false);
+    codec::read_nails(in, false, table, "nails.json");
+    return table;
+}
+
 } // namespace
 
 TEST_CASE("basic project: entries, order and manifest", "[format][editor]") {
@@ -546,4 +554,24 @@ TEST_CASE("a layout offset that is not finite is refused and changes nothing", "
     const Reopened r(e);
     loomora_editor_close(e);
     expect_offset(layout_item_json(r.project(), layout), 0.0, 0.0);
+}
+
+TEST_CASE("a corner flag alone changes the nails and is saved", "[format][editor][nails]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t frame = 0, layout = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+    const std::string plain =
+        "{\"nails\":[{\"id\":1,\"x\":0,\"y\":0,\"diameter\":2,\"kind\":\"boundary\"},"
+        "{\"id\":2,\"x\":10,\"y\":0,\"diameter\":2,\"kind\":\"boundary\"}]}";
+    const std::string flagged =
+        "{\"nails\":[{\"id\":1,\"x\":0,\"y\":0,\"diameter\":2,\"kind\":\"boundary\"},"
+        "{\"id\":2,\"x\":10,\"y\":0,\"diameter\":2,\"kind\":\"boundary\",\"corner\":true}]}";
+    e->editor.replace_layout_nails(layout, parse_nails(plain), true);
+    e->editor.replace_layout_nails(layout, parse_nails(flagged), true);
+    const Archive a(save_memory(e));
+    loomora_editor_close(e);
+    const std::string entry = "frames/" + std::to_string(frame) + "/layouts/" + std::to_string(layout) + "/nails.json";
+    const Bytes text = a.read(entry);
+    CHECK(std::string(text.begin(), text.end()) == flagged);
 }
