@@ -192,6 +192,10 @@ elseif(EXISTS "${LOOMORA_CATCH2_DIR}/catch2/catch.hpp")
   set_target_properties(loomora_tests PROPERTIES CXX_STANDARD 11 CXX_STANDARD_REQUIRED ON
                                                  CXX_EXTENSIONS OFF)
   loomora_test_fp(loomora_tests)
+  # windows.h defines the min and max macros unless NOMINMAX is set: the tests call std::min and std::max.
+  if(WIN32)
+    target_compile_definitions(loomora_tests PRIVATE NOMINMAX)
+  endif()
   # format/test_threads.cpp starts std::thread (the pthread library on a libc that needs it).
   find_package(Threads)
   if(Threads_FOUND)
