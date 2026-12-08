@@ -665,6 +665,62 @@ std::vector<placement::Nail> local_nails(const std::vector<placement::Nail> &nai
     return local;
 }
 
+// The outline cycles of the nails of a run (research R-10): for each shape, the nails on its outer outline, then the
+// nails on each hole, each cycle in its order along the outline. A cycle with fewer than 3 nails is kept here and
+// skipped by outline_route.
+std::vector<std::vector<placement::Nail> > outline_cycles_of(const std::vector<placement::Nail> &nails,
+                                                             const std::vector<VectorShape> &shapes) {
+    std::vector<std::vector<placement::Nail> > cycles;
+    const std::vector<std::vector<std::size_t> > members = members_of(nails, shapes);
+    for (std::size_t s = 0; s < members.size(); ++s) {
+        if (members[s].size() < 2)
+            continue;
+        const std::vector<PatternString> strings =
+            outline_strings(local_nails(nails, members[s]), region_of(shapes[s]));
+        std::vector<placement::Nail> cycle;
+        std::size_t last_to = 0;
+        for (std::size_t k = 0; k < strings.size(); ++k) {
+            if (!cycle.empty() && strings[k].from != last_to) {
+                cycles.push_back(cycle);
+                cycle.clear();
+            }
+            cycle.push_back(nails[members[s][strings[k].from]]);
+            last_to = strings[k].to;
+        }
+        if (!cycle.empty())
+            cycles.push_back(cycle);
+    }
+    return cycles;
+}
+
+// Makes the cycle that holds the nail `start` the first one, starting at that nail. The first cycle takes the place of
+// the start cycle. The cycles stay unchanged when no cycle holds the nail.
+void enter_at_start(std::vector<std::vector<placement::Nail> > &cycles, std::size_t start) {
+    for (std::size_t c = 0; c < cycles.size(); ++c) {
+        std::size_t at = cycles[c].size();
+        for (std::size_t k = 0; k < cycles[c].size(); ++k) {
+            if (cycles[c][k].index == start) {
+                at = k;
+                break;
+            }
+        }
+        if (at == cycles[c].size())
+            continue;
+        std::rotate(cycles[c].begin(), cycles[c].begin() + static_cast<std::ptrdiff_t>(at), cycles[c].end());
+        std::swap(cycles[0], cycles[c]);
+        break;
+    }
+}
+
+// The route of hatching on the nails of a run (spec 010, solid shapes): the outline of each shape first, every outline
+// nail wrapped once, then the parts from the nail where the outline ends.
+Route hatching_route(const PlanInput &in, const std::vector<placement::Nail> &nails,
+                     const std::vector<HatchingPart> &parts) {
+    std::vector<std::vector<placement::Nail> > cycles = outline_cycles_of(nails, *in.shapes);
+    enter_at_start(cycles, in.start);
+    return outline_then_zigzag_route(cycles, parts, nails[in.start]);
+}
+
 placement::Graph graph_of(const std::vector<placement::Nail> &nails, const std::vector<PatternString> &strings) {
     placement::Graph graph;
     graph.nodes = nails;
@@ -749,9 +805,9 @@ HatchingParts hatching_parts(const placement::Motif &motif, const std::vector<pl
     return result;
 }
 
-// The zigzag route of hatching on a contour layout (FR-019 b). The parts are those of the candidate nails of the
-// pattern. A part with an end that was refused (kNoNail) is left out and counted, the others are parts between nails of
-// the run, which are layout nails or added nails. Each kept part passes the check of the strings.
+// The route of hatching on a contour layout (FR-019 b): the outline of the shapes, then the parts of the candidate
+// nails of the pattern. A part with an end that was refused (kNoNail) is left out and counted, the others are parts
+// between nails of the run, which are layout nails or added nails. Each kept part passes the check of the strings.
 Plan plan_hatching_contour(const PlanInput &in, const std::vector<placement::Nail> &nails) {
     Plan plan;
     const ContourCandidates &contour = *in.contour;
@@ -787,12 +843,12 @@ Plan plan_hatching_contour(const PlanInput &in, const std::vector<placement::Nai
         hatching.push_back(part);
     }
     plan.left_out += kept.left_out;
-    plan.route = zigzag_route(hatching, nails[in.start]);
+    plan.route = hatching_route(in, nails, hatching);
     return plan;
 }
 
-// The zigzag route of hatching on the nails of a hatching motif layout (research R-05). Each pair of nails is a part,
-// kept when it passes the check of the strings.
+// The route of hatching on the nails of a hatching motif layout (research R-05): the outline of the shapes, then the
+// zigzag of the parts. Each pair of nails is a part, kept when it passes the check of the strings.
 Plan plan_hatching(const PlanInput &in, const std::vector<placement::Nail> &nails) {
     Plan plan;
     if (in.contour != nullptr)
@@ -812,7 +868,7 @@ Plan plan_hatching(const PlanInput &in, const std::vector<placement::Nail> &nail
         hatching.push_back(part);
     }
     plan.left_out = kept.left_out;
-    plan.route = zigzag_route(hatching, nails[in.start]);
+    plan.route = hatching_route(in, nails, hatching);
     return plan;
 }
 
@@ -921,53 +977,6 @@ Plan plan_polygonal(const PlanInput &in, const std::vector<placement::Nail> &nai
     return plan;
 }
 
-// The outline cycles of the nails of a run (research R-10): for each shape, the nails on its outer outline, then the
-// nails on each hole, each cycle in its order along the outline. A cycle with fewer than 3 nails is kept here and
-// skipped by outline_route.
-std::vector<std::vector<placement::Nail> > outline_cycles_of(const std::vector<placement::Nail> &nails,
-                                                             const std::vector<VectorShape> &shapes) {
-    std::vector<std::vector<placement::Nail> > cycles;
-    const std::vector<std::vector<std::size_t> > members = members_of(nails, shapes);
-    for (std::size_t s = 0; s < members.size(); ++s) {
-        if (members[s].size() < 2)
-            continue;
-        const std::vector<PatternString> strings =
-            outline_strings(local_nails(nails, members[s]), region_of(shapes[s]));
-        std::vector<placement::Nail> cycle;
-        std::size_t last_to = 0;
-        for (std::size_t k = 0; k < strings.size(); ++k) {
-            if (!cycle.empty() && strings[k].from != last_to) {
-                cycles.push_back(cycle);
-                cycle.clear();
-            }
-            cycle.push_back(nails[members[s][strings[k].from]]);
-            last_to = strings[k].to;
-        }
-        if (!cycle.empty())
-            cycles.push_back(cycle);
-    }
-    return cycles;
-}
-
-// Makes the cycle that holds the nail `start` the first one, starting at that nail. The first cycle takes the place of
-// the start cycle. The cycles stay unchanged when no cycle holds the nail.
-void enter_at_start(std::vector<std::vector<placement::Nail> > &cycles, std::size_t start) {
-    for (std::size_t c = 0; c < cycles.size(); ++c) {
-        std::size_t at = cycles[c].size();
-        for (std::size_t k = 0; k < cycles[c].size(); ++k) {
-            if (cycles[c][k].index == start) {
-                at = k;
-                break;
-            }
-        }
-        if (at == cycles[c].size())
-            continue;
-        std::rotate(cycles[c].begin(), cycles[c].begin() + static_cast<std::ptrdiff_t>(at), cycles[c].end());
-        std::swap(cycles[0], cycles[c]);
-        break;
-    }
-}
-
 // The route of the Eulerian outline (research R-10): the nails on the outer outline and on each hole of each shape are
 // one cycle each, walked once, the cycle of the start nail first and entered at the start nail.
 Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nails) {
@@ -980,7 +989,8 @@ Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nail
 
 // The strings and the route of the fill pattern of a vector run (spec 010). A contour layout, which has no motif, is
 // run on its own nails for the Eulerian path. For the other patterns the run has added the nails the pattern needs
-// (in.contour, T046), and the nails of the run are the nails of the layout then the added ones.
+// (in.contour, T046), and the nails of the run are the nails of the layout then the added ones. The route of hatching
+// draws the outline of the shapes before the fill (hatching_route).
 Plan plan_vector_route(const PlanInput &in) {
     const std::vector<placement::Nail> nails = nails_of(*in.nails);
     if (nails.empty() || in.start >= nails.size())

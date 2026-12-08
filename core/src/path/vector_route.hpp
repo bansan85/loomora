@@ -1,6 +1,6 @@
 // Vector route (spec 010, FR-009, research R-05, R-09, R-10, R-11, R-14 and decisions D1, D3, O-6): the order in
-// which the strings of a vector pattern are drawn. The zigzag route of hatching, the Eulerian route of the outline
-// cycles and the route of the graph patterns (triangulation and polygonal patterns) with the pairing of the odd
+// which the strings of a vector pattern are drawn. The outline and zigzag route of hatching, the Eulerian route of the
+// outline cycles and the route of the graph patterns (triangulation and polygonal patterns) with the pairing of the odd
 // nodes. Every length is an integer count of micrometres. Values only: the parts, the graph and the cycles are
 // input values, and no function reads a file, a clock or a project. The results are deterministic (FR-015):
 // nodes and nails are ordered by index, ties are broken by index, and no hash container, clock or pointer value
@@ -94,6 +94,16 @@ Route graph_route(const placement::Graph &graph, Pairing pairing, std::size_t st
 // each from the first nail of a cycle to the first nail of the next. The route does not return. A cycle with fewer
 // than 3 nails is not a cycle and is skipped. `duplicated_strings` is always 0.
 Route outline_route(const std::vector<std::vector<placement::Nail> > &cycles);
+
+// The outline, then the zigzag of hatching on a solid shape (spec 010, research R-05, R-10). The outline is the route
+// of outline_route over `cycles`. The zigzag of `parts` starts at the first nail of the last cycle walked, where the
+// outline ends. Contract: `cycles` are in route order, and the cycle that holds `start_nail` comes first and starts at
+// it (the caller rotates it, as for outline_route). When `start_nail` is not the first nail of the first cycle, the
+// route starts with a joining string from `start_nail` to that nail. A cycle with fewer than 3 nails is skipped. With
+// no cycle, the route is zigzag_route(parts, start_nail). A fill string equal to a side of the outline is its second
+// draw, so it is a `kDuplicated` string. `joining_strings` and `duplicated_strings` count the strings of their kind.
+Route outline_then_zigzag_route(const std::vector<std::vector<placement::Nail> > &cycles,
+                                const std::vector<HatchingPart> &parts, const placement::Nail &start_nail);
 
 } // namespace path
 } // namespace loomora

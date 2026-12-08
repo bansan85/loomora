@@ -543,5 +543,48 @@ Route outline_route(const std::vector<std::vector<Nail> > &cycles) {
     return route;
 }
 
+Route outline_then_zigzag_route(const std::vector<std::vector<Nail> > &cycles, const std::vector<HatchingPart> &parts,
+                                const Nail &start_nail) {
+    std::size_t first = cycles.size();
+    std::size_t last = cycles.size();
+    for (std::size_t c = 0; c < cycles.size(); ++c) {
+        if (cycles[c].size() < 3) {
+            continue;
+        }
+        if (first == cycles.size()) {
+            first = c;
+        }
+        last = c;
+    }
+    if (first == cycles.size()) {
+        return zigzag_route(parts, start_nail);
+    }
+
+    const Route outline = outline_route(cycles);
+    const Route fill = zigzag_route(parts, cycles[last][0]);
+    const Nail &entry = cycles[first][0];
+    Route route;
+    if (entry.index != start_nail.index) {
+        add_string(route, start_nail.index, entry.index, StringKind::kJoining, straight_um(start_nail, entry));
+    }
+    std::vector<PositionPair> sides;
+    for (std::size_t i = 0; i < outline.strings.size(); ++i) {
+        const RouteString &s = outline.strings[i];
+        add_string(route, s.from, s.to, s.kind, s.length_um);
+        if (s.kind == StringKind::kPattern) {
+            sides.push_back(ordered_pair(s.from, s.to));
+        }
+    }
+    std::sort(sides.begin(), sides.end());
+    // A fill string that is also a side of the outline is drawn a second time (FR-009).
+    for (std::size_t i = 0; i < fill.strings.size(); ++i) {
+        const RouteString &s = fill.strings[i];
+        const bool again = s.kind == StringKind::kPattern &&
+                           std::binary_search(sides.begin(), sides.end(), ordered_pair(s.from, s.to));
+        add_string(route, s.from, s.to, again ? StringKind::kDuplicated : s.kind, s.length_um);
+    }
+    return route;
+}
+
 } // namespace path
 } // namespace loomora
