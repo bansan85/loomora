@@ -37,7 +37,8 @@ using loomora::format::Report;
 }
 
 // The nails of the caller's array as a NailTable of the frame's dimension. On a 3D frame every nail
-// must carry the "3D fields valid" bit (flags bit 0); on a 2D frame the 3D fields are ignored.
+// must carry the "3D fields valid" bit (flags bit 0). On a 2D frame the 3D fields are ignored. The corner bit
+// (LOOMORA_NAIL_FLAG_CORNER) is kept in both.
 loomora::format::model::NailTable nails_of(const loomora_nail *nails, size_t count, bool is_3d) {
     using namespace loomora::format::model;
     NailTable table(is_3d);
@@ -52,6 +53,7 @@ loomora::format::model::NailTable nails_of(const loomora_nail *nails, size_t cou
         n.y = c.y;
         n.diameter = c.diameter;
         n.kind = static_cast<NailKind>(c.kind - 1);
+        n.corner = (c.flags & LOOMORA_NAIL_FLAG_CORNER) != 0;
         if (is_3d) {
             if ((c.flags & 1u) == 0)
                 invalid_item("a nail of a 3D frame needs the 3D fields (flags bit 0)");

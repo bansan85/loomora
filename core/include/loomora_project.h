@@ -80,7 +80,7 @@ LOOMORA_API int32_t loomora_uuid4_from_random(const uint8_t random16[16], char o
 typedef struct {            /* 88 bytes, 8-byte aligned */
     uint32_t id;
     uint32_t kind;          /* 1 boundary, 2 exclusion_boundary, 3 interior */
-    uint32_t flags;         /* bit 0: 3D fields valid, bit 1: has a label */
+    uint32_t flags;         /* bit 0: 3D fields valid, bit 1: has a label, bit 2: corner nail */
     uint32_t side;          /* 3D: 0 exterior, 1 interior */
     double x, y, z;
     double diameter, length;
@@ -90,6 +90,10 @@ typedef struct {            /* 88 bytes, 8-byte aligned */
     uint32_t face_triangle;
     uint32_t reserved0, reserved1;
 } loomora_nail;
+
+/* The corner bit of loomora_nail.flags: the nail sits on a sharp corner of a shape outline. A corner nail takes no
+   part in the strings of a hatching motif. The outline keeps it. */
+#define LOOMORA_NAIL_FLAG_CORNER 4
 
 typedef struct {            /* 12 bytes */
     uint32_t nail;

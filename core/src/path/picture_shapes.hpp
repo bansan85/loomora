@@ -36,6 +36,21 @@ std::vector<VectorShape> trace_shapes(const std::vector<std::uint8_t> &luma, std
                                       std::int64_t width_um, std::int64_t height_um, std::int64_t origin_x,
                                       std::int64_t origin_y);
 
+// The solid shapes of a picture with the sharp corners of their outlines (spec 010, corner nails of the motif placement).
+// `shapes` is the result of trace_shapes. The corners are the sharp corners of placement/singular.hpp, found on the pixel
+// loops of the same walk before the collinear vertices are dropped, so a staircase gives no corner. `outer_corners` holds
+// the corners of the outer rings and `hole_corners` those of the holes that belong to a shape, each in the order of the
+// rings and along each ring. The points are in micrometres of the frame.
+struct TracedPicture {
+    std::vector<VectorShape> shapes;
+    std::vector<Point> outer_corners;
+    std::vector<Point> hole_corners;
+};
+
+// The shapes of trace_shapes and their corners, from the same arguments.
+TracedPicture trace_picture(const std::vector<std::uint8_t> &luma, std::uint32_t w, std::uint32_t h,
+                            std::int64_t width_um, std::int64_t height_um, std::int64_t origin_x, std::int64_t origin_y);
+
 // The shape that holds the point (x, y): inside its outer ring or on it (within 1 um, research R-13, K-2), and not inside
 // one of its holes beyond 1 um of the hole's ring. Returns shapes.size() when no shape holds it.
 std::size_t shape_holding(const std::vector<VectorShape> &shapes, double x, double y);

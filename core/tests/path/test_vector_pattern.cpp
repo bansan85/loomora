@@ -194,7 +194,7 @@ std::unique_ptr<AdmissibilityTable> build_table(const std::vector<placement::Nai
     AdmissibilityInput input;
     input.region = region;
     for (std::size_t i = 0; i < nails.size(); ++i) {
-        NailGeometry nail;
+        NailGeometry nail = NailGeometry();
         nail.centre = Point{nails[i].x_um, nails[i].y_um};
         nail.radius = kNailRadiusUm;
         input.nails.push_back(nail);
