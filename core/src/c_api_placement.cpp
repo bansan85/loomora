@@ -419,17 +419,30 @@ std::string ok_answer(std::size_t nail_count, std::size_t dropped_lines, std::si
     return text;
 }
 
-// The handle of an answer: the nails of the motif as records (ids 1 to N, kind interior, diameter
-// `diameter_mm`, positions k / 1000 mm) and the answer as the JSON report. May throw std::bad_alloc.
-loomora_placement *motif_handle(const std::vector<lp::Nail> &nails, double diameter_mm, const std::string &answer) {
+// The handle of an answer: the nails of the motif as records (ids 1 to N, diameter `diameter_mm`, positions k / 1000 mm)
+// and the answer as the JSON report. The hatching ends come first, kind interior and flags 0. The corner nails follow,
+// boundary on an outer ring or exclusion_boundary on a hole, with the corner bit LOOMORA_NAIL_FLAG_CORNER. May throw
+// std::bad_alloc.
+loomora_placement *motif_handle(const std::vector<lp::Nail> &nails, const std::vector<lp::CornerPoint> &corners,
+                                double diameter_mm, const std::string &answer) {
     std::unique_ptr<loomora_placement> handle(new loomora_placement);
-    handle->records.reserve(nails.size());
+    handle->records.reserve(nails.size() + corners.size());
     for (size_t i = 0; i < nails.size(); ++i) {
         loomora_nail record = loomora_nail();
-        record.id = static_cast<std::uint32_t>(i + 1);
+        record.id = static_cast<std::uint32_t>(handle->records.size() + 1);
         record.kind = lp::kKindInterior;
         record.x = static_cast<double>(nails[i].x_um) / 1000.0;
         record.y = static_cast<double>(nails[i].y_um) / 1000.0;
+        record.diameter = diameter_mm;
+        handle->records.push_back(record);
+    }
+    for (size_t c = 0; c < corners.size(); ++c) {
+        loomora_nail record = loomora_nail();
+        record.id = static_cast<std::uint32_t>(handle->records.size() + 1);
+        record.kind = corners[c].side == lp::ContourSide::kOuter ? lp::kKindBoundary : lp::kKindExclusionBoundary;
+        record.flags = LOOMORA_NAIL_FLAG_CORNER;
+        record.x = static_cast<double>(corners[c].x_um) / 1000.0;
+        record.y = static_cast<double>(corners[c].y_um) / 1000.0;
         record.diameter = diameter_mm;
         handle->records.push_back(record);
     }
@@ -476,6 +489,7 @@ size_t count_refused_strings_in(const lpath::VectorShape &component, const lp::M
         lpath::NailGeometry nail;
         nail.centre.x = placed.nails[i].x_um;
         nail.centre.y = placed.nails[i].y_um;
+        nail.corner = false;
         nail.radius = lpath::mm_to_um(request.nail_diameter_mm / 2.0);
         input.nails.push_back(nail);
     }
@@ -539,20 +553,35 @@ size_t count_refused_strings(const std::vector<lpath::VectorShape> &components, 
     return refused;
 }
 
-// The solid shapes of the picture of the input, in millimetres (the frame convention of the outline: origin at the
-// centre of the frame, X right, Y up): the tracer of the vector run (path/picture_shapes.hpp, luma below 128) applied to
-// the gray raster, which covers the whole frame box of width_mm by height_mm with its row 0 at the top. The tracer reads
-// row 0 at the bottom, so the rows are turned over, and the box is placed as the run places it: width and height in
-// whole micrometres, the lower left corner at minus half of each. The raster has been checked by geometry_of.
-std::vector<lpath::VectorShape> picture_shapes_of(const loomora_placement_input &in) {
+// The solid shapes of the picture of the input and the corners of their outlines, in micrometres (the frame convention of
+// the outline: origin at the centre of the frame, X right, Y up): the tracer of the vector run (path/picture_shapes.hpp,
+// luma below 128) applied to the gray raster, which covers the whole frame box of width_mm by height_mm with its row 0 at
+// the top. The tracer reads row 0 at the bottom, so the rows are turned over, and the box is placed as the run places it:
+// width and height in whole micrometres, the lower left corner at minus half of each. The raster has been checked by
+// geometry_of.
+lpath::TracedPicture traced_picture_of(const loomora_placement_input &in) {
     const size_t w = in.gray_width, h = in.gray_height;
     std::vector<std::uint8_t> luma(w * h);
     for (size_t y = 0; y < h; ++y)
         std::memcpy(&luma[(h - 1 - y) * w], in.gray + y * w, w);
     const std::int64_t width_um = lpath::mm_to_um(in.width_mm);
     const std::int64_t height_um = lpath::mm_to_um(in.height_mm);
-    return lpath::trace_shapes(luma, in.gray_width, in.gray_height, width_um, height_um, -(width_um / 2),
-                               -(height_um / 2));
+    return lpath::trace_picture(luma, in.gray_width, in.gray_height, width_um, height_um, -(width_um / 2),
+                                -(height_um / 2));
+}
+
+// The corners of a traced picture as corner points of the layout: those of the outer rings, then those of the holes.
+std::vector<lp::CornerPoint> corner_points_of(const lpath::TracedPicture &picture) {
+    std::vector<lp::CornerPoint> points;
+    for (size_t k = 0; k < picture.outer_corners.size(); ++k) {
+        const lp::CornerPoint p = {picture.outer_corners[k].x, picture.outer_corners[k].y, lp::ContourSide::kOuter};
+        points.push_back(p);
+    }
+    for (size_t k = 0; k < picture.hole_corners.size(); ++k) {
+        const lp::CornerPoint p = {picture.hole_corners[k].x, picture.hole_corners[k].y, lp::ContourSide::kHole};
+        points.push_back(p);
+    }
+    return points;
 }
 
 // The one outline of the input (the holes as exclusions) as a component of a picture, in micrometres.
@@ -609,49 +638,57 @@ std::string motif_refusal_field(const lp::Refusal &refusal) {
 // The placement is made on the picture as a whole: the solid shapes of the gray raster, traced as the vector run does,
 // when the input has one, and the one outline of the input (the holes as exclusions) otherwise. One bounding box, one
 // hatching family or lattice and one triangulation cover all the shapes, and the nails are one list. A picture that holds
-// no solid shape is refused with no_solid_shape.
+// no solid shape is refused with no_solid_shape. The sharp corners of the outlines of the traced picture get one corner
+// nail each (boundary on an outer ring, exclusion_boundary on a hole), kept by keep_corners. The corner nails count in
+// nail_count and in the cap of V3. Without a gray raster the outline has no traced corner, so there is none.
 // Throws the refusal of a member of the geometry (the rules of loomora_placement_run).
 int32_t run_motif(const MotifRequest &request, const loomora_placement_input &in, loomora_progress_fn progress,
                   void *user, loomora_placement **out) {
     const lp::Geometry geometry = geometry_of(in);
     lp::Refusal refusal;
     lp::Motif motif;
-    std::vector<lpath::VectorShape> shapes;
+    lpath::TracedPicture picture;
     lp::MotifPlacement placement;
     const std::int64_t min_distance_um = lp::round_to_um(request.min_distance_mm);
 
     bool accepted = check_motif_request(request, motif, refusal);
     if (accepted) {
         if (in.gray != NULL)
-            shapes = picture_shapes_of(in);
+            picture = traced_picture_of(in);
         else
-            shapes.push_back(outline_shape_of(geometry));
-        if (shapes.empty()) {
+            picture.shapes.push_back(outline_shape_of(geometry));
+        if (picture.shapes.empty()) {
             refusal.code = lp::RefusalCode::kNoSolidShape;
             refusal.reason = "no solid shape lies in the picture";
             accepted = false;
         } else {
-            accepted = lp::place_motif(lpath::solid_picture_of(shapes), motif, min_distance_um, placement, refusal);
+            accepted = lp::place_motif(lpath::solid_picture_of(picture.shapes), motif, min_distance_um, placement,
+                                       refusal);
         }
     }
 
-    const std::vector<lp::Nail> &nails = placement.nails;
+    std::vector<lp::CornerPoint> corners;
+    if (accepted)
+        corners = lp::keep_corners(corner_points_of(picture), placement.nails, min_distance_um);
+    const size_t nail_count = placement.nails.size() + corners.size();
     const size_t dropped_lines = placement.dropped_lines;
     if (accepted) {
-        if (request.max_nails != 0 && !lp::check_nail_cap(nails.size(), request.max_nails, refusal))
+        if (request.max_nails != 0 && !lp::check_nail_cap(nail_count, request.max_nails, refusal))
             accepted = false;
     }
     if (!accepted) {
-        *out = motif_handle(std::vector<lp::Nail>(), request.nail_diameter_mm, refused_answer(refusal));
+        *out = motif_handle(std::vector<lp::Nail>(), std::vector<lp::CornerPoint>(), request.nail_diameter_mm,
+                            refused_answer(refusal));
         return 0;
     }
 
     bool cancelled = false;
     const size_t refused =
-        count_refused_strings(shapes, motif, placement, request, min_distance_um, progress, user, cancelled);
+        count_refused_strings(picture.shapes, motif, placement, request, min_distance_um, progress, user, cancelled);
     if (cancelled)
         return LOOMORA_ERR_CANCELLED;
-    *out = motif_handle(nails, request.nail_diameter_mm, ok_answer(nails.size(), dropped_lines, refused, motif));
+    *out = motif_handle(placement.nails, corners, request.nail_diameter_mm,
+                        ok_answer(nail_count, dropped_lines, refused, motif));
     return 0;
 }
 

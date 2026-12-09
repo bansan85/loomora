@@ -1295,5 +1295,22 @@ bool place_motif(const SolidShape &shape, const Motif &motif, std::int64_t min_d
     return true;
 }
 
+std::vector<CornerPoint> keep_corners(const std::vector<CornerPoint> &corners, const std::vector<Nail> &ends,
+                                      std::int64_t min_distance_um) {
+    std::vector<CornerPoint> kept;
+    for (std::size_t c = 0; c < corners.size(); ++c) {
+        // shortcut: every corner is compared with every end, O(corners x ends). A grid of the ends is the upgrade when a
+        // picture has thousands of corners.
+        bool near = false;
+        for (std::size_t e = 0; e < ends.size() && !near; ++e)
+            near = nearer_than(corners[c].x_um, corners[c].y_um, ends[e].x_um, ends[e].y_um, min_distance_um);
+        for (std::size_t k = 0; k < kept.size() && !near; ++k)
+            near = nearer_than(corners[c].x_um, corners[c].y_um, kept[k].x_um, kept[k].y_um, min_distance_um);
+        if (!near)
+            kept.push_back(corners[c]);
+    }
+    return kept;
+}
+
 } // namespace placement
 } // namespace loomora

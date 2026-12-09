@@ -76,7 +76,7 @@ AdmissibilityInput build_input(std::size_t nails) {
     in.region.exclusions.push_back(hole_b);
     for (std::size_t k = 0; k < nails; ++k) {
         const double a = 2.0 * kPi * static_cast<double>(k) / static_cast<double>(nails);
-        NailGeometry n;
+        NailGeometry n = NailGeometry();
         n.centre = um(240.0 * std::cos(a), 240.0 * std::sin(a));
         n.radius = 1000;  // 1 mm, in micrometres
         in.nails.push_back(n);

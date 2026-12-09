@@ -159,8 +159,17 @@ const json::Value *entry_of(const json::Document &doc, const char *section, std:
     return list != nullptr ? member(*list, json::dec(id).c_str()) : nullptr;
 }
 
+// True when the picture entry `picture` (images.<id> of compute.json) is of the type solid_shapes
+// (images.<id>.adjustments.type, ADR 0037). A composition has no type member, so the job reads its picture's type.
+// An absent type is not solid shapes.
+bool picture_type_is_solid(const json::Value *picture) {
+    const json::Value *adj = picture != nullptr ? member(*picture, "adjustments") : nullptr;
+    const json::Value *type = adj != nullptr ? member(*adj, "type") : nullptr;
+    return type != nullptr && type->IsString() && std::strcmp(type->GetString(), "solid_shapes") == 0;
+}
+
 // The adjustments object `adj` of compute.json (null: none), as the job applies them (research D2,
-// D5).
+// D5). The solid flag is not set here: see picture_type_is_solid.
 Adjustments adjustments_of(const json::Value *adj) {
     Adjustments a;
     if (adj == nullptr)
@@ -177,10 +186,6 @@ Adjustments adjustments_of(const json::Value *adj) {
         a.flags |= LOOMORA_IMAGE_ADJ_GRAYSCALE;
     if (flag_of(*adj, "invert"))
         a.flags |= LOOMORA_IMAGE_ADJ_INVERT;
-    // The picture type of the adjustments (the Compute path takes it from the composition's picture). Only a solid
-    // shape takes the solid rule; an absent type or a photograph takes the photograph rule.
-    const json::Value *type = member(*adj, "type");
-    a.solid = type != nullptr && type->IsString() && std::strcmp(type->GetString(), "solid_shapes") == 0;
     return a;
 }
 
@@ -660,6 +665,62 @@ std::vector<placement::Nail> local_nails(const std::vector<placement::Nail> &nai
     return local;
 }
 
+// The outline cycles of the nails of a run (research R-10): for each shape, the nails on its outer outline, then the
+// nails on each hole, each cycle in its order along the outline. A cycle with fewer than 3 nails is kept here and
+// skipped by outline_route.
+std::vector<std::vector<placement::Nail> > outline_cycles_of(const std::vector<placement::Nail> &nails,
+                                                             const std::vector<VectorShape> &shapes) {
+    std::vector<std::vector<placement::Nail> > cycles;
+    const std::vector<std::vector<std::size_t> > members = members_of(nails, shapes);
+    for (std::size_t s = 0; s < members.size(); ++s) {
+        if (members[s].size() < 2)
+            continue;
+        const std::vector<PatternString> strings =
+            outline_strings(local_nails(nails, members[s]), region_of(shapes[s]));
+        std::vector<placement::Nail> cycle;
+        std::size_t last_to = 0;
+        for (std::size_t k = 0; k < strings.size(); ++k) {
+            if (!cycle.empty() && strings[k].from != last_to) {
+                cycles.push_back(cycle);
+                cycle.clear();
+            }
+            cycle.push_back(nails[members[s][strings[k].from]]);
+            last_to = strings[k].to;
+        }
+        if (!cycle.empty())
+            cycles.push_back(cycle);
+    }
+    return cycles;
+}
+
+// Makes the cycle that holds the nail `start` the first one, starting at that nail. The first cycle takes the place of
+// the start cycle. The cycles stay unchanged when no cycle holds the nail.
+void enter_at_start(std::vector<std::vector<placement::Nail> > &cycles, std::size_t start) {
+    for (std::size_t c = 0; c < cycles.size(); ++c) {
+        std::size_t at = cycles[c].size();
+        for (std::size_t k = 0; k < cycles[c].size(); ++k) {
+            if (cycles[c][k].index == start) {
+                at = k;
+                break;
+            }
+        }
+        if (at == cycles[c].size())
+            continue;
+        std::rotate(cycles[c].begin(), cycles[c].begin() + static_cast<std::ptrdiff_t>(at), cycles[c].end());
+        std::swap(cycles[0], cycles[c]);
+        break;
+    }
+}
+
+// The route of hatching on the nails of a run (spec 010, solid shapes): the outline of each shape first, every outline
+// nail wrapped once, then the parts from the nail where the outline ends.
+Route hatching_route(const PlanInput &in, const std::vector<placement::Nail> &nails,
+                     const std::vector<HatchingPart> &parts) {
+    std::vector<std::vector<placement::Nail> > cycles = outline_cycles_of(nails, *in.shapes);
+    enter_at_start(cycles, in.start);
+    return outline_then_zigzag_route(cycles, parts, nails[in.start]);
+}
+
 placement::Graph graph_of(const std::vector<placement::Nail> &nails, const std::vector<PatternString> &strings) {
     placement::Graph graph;
     graph.nodes = nails;
@@ -696,17 +757,32 @@ struct HatchingParts {
     std::vector<std::int64_t> offset_of;
 };
 
-// Groups the nails by their position across the lines of a hatching motif (two nails of one line differ by a micrometre
-// or two, two lines by the step), sorts each group along the line and takes the nails two by two: each pair is a part
-// (research R-05). The two end nails of a part come as a pair on a line of the motif. Used for the nails of a motif
-// layout and for the candidates of a contour run.
-HatchingParts hatching_parts(const placement::Motif &motif, const std::vector<placement::Nail> &nails) {
+// The nails that take part in the hatching parts of a motif layout, as ascending positions in `geometry`: every nail but
+// the corner nails. The outline and the admissibility table keep the corner nails.
+std::vector<std::size_t> hatching_members(const std::vector<NailGeometry> &geometry) {
+    std::vector<std::size_t> members;
+    members.reserve(geometry.size());
+    for (std::size_t k = 0; k < geometry.size(); ++k) {
+        if (!geometry[k].corner)
+            members.push_back(k);
+    }
+    return members;
+}
+
+// Groups the nails at the positions `members` of `nails` by their position across the lines of a hatching motif (two
+// nails of one line differ by a micrometre or two, two lines by the step), sorts each group along the line and takes the
+// nails two by two: each pair is a part (research R-05). The two end nails of a part come as a pair on a line of the
+// motif. The nails outside `members` take no part. Used for the members of a motif layout and for all the candidates of
+// a contour run.
+HatchingParts hatching_parts(const placement::Motif &motif, const std::vector<placement::Nail> &nails,
+                             const std::vector<std::size_t> &members) {
     HatchingParts result;
     const double angle = motif.hatching.angle_deg * kPi / 180.0;
     const double along_x = std::cos(angle), along_y = std::sin(angle);
     std::vector<LinePosition> positions;
-    positions.reserve(nails.size());
-    for (std::size_t k = 0; k < nails.size(); ++k) {
+    positions.reserve(members.size());
+    for (std::size_t m = 0; m < members.size(); ++m) {
+        const std::size_t k = members[m];
         const double x = static_cast<double>(nails[k].x_um), y = static_cast<double>(nails[k].y_um);
         const LinePosition p = {-x * along_y + y * along_x, x * along_x + y * along_y, k};
         positions.push_back(p);
@@ -744,15 +820,18 @@ HatchingParts hatching_parts(const placement::Motif &motif, const std::vector<pl
     return result;
 }
 
-// The zigzag route of hatching on a contour layout (FR-019 b). The parts are those of the candidate nails of the
-// pattern. A part with an end that was refused (kNoNail) is left out and counted, the others are parts between nails of
-// the run, which are layout nails or added nails. Each kept part passes the check of the strings.
+// The route of hatching on a contour layout (FR-019 b): the outline of the shapes, then the parts of the candidate
+// nails of the pattern. A part with an end that was refused (kNoNail) is left out and counted, the others are parts
+// between nails of the run, which are layout nails or added nails. Each kept part passes the check of the strings.
 Plan plan_hatching_contour(const PlanInput &in, const std::vector<placement::Nail> &nails) {
     Plan plan;
     const ContourCandidates &contour = *in.contour;
     if (contour.nails.size() < 2)
         return plan;
-    const HatchingParts candidates = hatching_parts(in.motif, contour.nails);
+    std::vector<std::size_t> every(contour.nails.size());
+    for (std::size_t k = 0; k < every.size(); ++k)
+        every[k] = k;
+    const HatchingParts candidates = hatching_parts(in.motif, contour.nails, every);
     placement::Graph parts;
     parts.nodes = nails;
     std::vector<std::size_t> line_of_part;
@@ -782,19 +861,20 @@ Plan plan_hatching_contour(const PlanInput &in, const std::vector<placement::Nai
         hatching.push_back(part);
     }
     plan.left_out += kept.left_out;
-    plan.route = zigzag_route(hatching, nails[in.start]);
+    plan.route = hatching_route(in, nails, hatching);
     return plan;
 }
 
-// The zigzag route of hatching on the nails of a hatching motif layout (research R-05). Each pair of nails is a part,
-// kept when it passes the check of the strings.
+// The route of hatching on the nails of a hatching motif layout (research R-05): the outline of the shapes, then the
+// zigzag of the parts. Each pair of the nails that are not corner nails is a part, kept when it passes the check of the
+// strings. The corner nails take no part, and the outline keeps them.
 Plan plan_hatching(const PlanInput &in, const std::vector<placement::Nail> &nails) {
     Plan plan;
     if (in.contour != nullptr)
         return plan_hatching_contour(in, nails);
     if (!in.use_motif || nails.size() < 2)
         return plan;
-    const HatchingParts grouped = hatching_parts(in.motif, nails);
+    const HatchingParts grouped = hatching_parts(in.motif, nails, hatching_members(*in.nails));
     const std::vector<std::size_t> &line_of = grouped.line_of;
     const std::vector<std::int64_t> &offset_of = grouped.offset_of;
 
@@ -807,7 +887,7 @@ Plan plan_hatching(const PlanInput &in, const std::vector<placement::Nail> &nail
         hatching.push_back(part);
     }
     plan.left_out = kept.left_out;
-    plan.route = zigzag_route(hatching, nails[in.start]);
+    plan.route = hatching_route(in, nails, hatching);
     return plan;
 }
 
@@ -920,48 +1000,16 @@ Plan plan_polygonal(const PlanInput &in, const std::vector<placement::Nail> &nai
 // one cycle each, walked once, the cycle of the start nail first and entered at the start nail.
 Plan plan_eulerian(const PlanInput &in, const std::vector<placement::Nail> &nails) {
     Plan plan;
-    std::vector<std::vector<placement::Nail> > cycles;
-    const std::vector<std::vector<std::size_t> > members = members_of(nails, *in.shapes);
-    for (std::size_t s = 0; s < members.size(); ++s) {
-        if (members[s].size() < 2)
-            continue;
-        const std::vector<PatternString> strings =
-            outline_strings(local_nails(nails, members[s]), region_of((*in.shapes)[s]));
-        std::vector<placement::Nail> cycle;
-        std::size_t last_to = 0;
-        for (std::size_t k = 0; k < strings.size(); ++k) {
-            if (!cycle.empty() && strings[k].from != last_to) {
-                cycles.push_back(cycle);
-                cycle.clear();
-            }
-            cycle.push_back(nails[members[s][strings[k].from]]);
-            last_to = strings[k].to;
-        }
-        if (!cycle.empty())
-            cycles.push_back(cycle);
-    }
-    // The cycle that holds the start nail goes first and starts at it. The other cycles keep their order.
-    for (std::size_t c = 0; c < cycles.size(); ++c) {
-        std::size_t at = cycles[c].size();
-        for (std::size_t k = 0; k < cycles[c].size(); ++k) {
-            if (cycles[c][k].index == in.start) {
-                at = k;
-                break;
-            }
-        }
-        if (at == cycles[c].size())
-            continue;
-        std::rotate(cycles[c].begin(), cycles[c].begin() + static_cast<std::ptrdiff_t>(at), cycles[c].end());
-        std::swap(cycles[0], cycles[c]);
-        break;
-    }
+    std::vector<std::vector<placement::Nail> > cycles = outline_cycles_of(nails, *in.shapes);
+    enter_at_start(cycles, in.start);
     plan.route = outline_route(cycles);
     return plan;
 }
 
 // The strings and the route of the fill pattern of a vector run (spec 010). A contour layout, which has no motif, is
 // run on its own nails for the Eulerian path. For the other patterns the run has added the nails the pattern needs
-// (in.contour, T046), and the nails of the run are the nails of the layout then the added ones.
+// (in.contour, T046), and the nails of the run are the nails of the layout then the added ones. The route of hatching
+// draws the outline of the shapes before the fill (hatching_route).
 Plan plan_vector_route(const PlanInput &in) {
     const std::vector<placement::Nail> nails = nails_of(*in.nails);
     if (nails.empty() || in.start >= nails.size())
@@ -1177,7 +1225,8 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             checked.has_composition ? entry_of(checked.compute, "compositions", checked.composition)
                                     : entry_of(checked.compute, "images", checked.image);
         const json::Value *adj = source != nullptr ? member(*source, "adjustments") : nullptr;
-        const Adjustments adjustments = adjustments_of(adj);
+        Adjustments adjustments = adjustments_of(adj);
+        adjustments.solid = picture_type_is_solid(entry_of(checked.compute, "images", checked.image));
 
         // The string diameter is the spool's (research D15), checked by check_project (at least 1 micrometre). Every
         // step of the job lies on this spool, so the nail spacing, the admissibility and the canvas use it.
@@ -1285,6 +1334,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
             n.centre.x = mm_to_um(nails_table.x[i]);
             n.centre.y = mm_to_um(nails_table.y[i]);
             n.radius = mm_to_um(nails_table.diameter[i] / 2.0);
+            n.corner = nails_table.corner[i] != 0;
             nails.push_back(n);
             s.nail_ids.push_back(nails_table.id[i]);
         }
@@ -1328,6 +1378,7 @@ std::int32_t Job::create(const format::ProjectReader &project, const char *json,
                 n.centre.x = s.v_contour.added[k].x_um;
                 n.centre.y = s.v_contour.added[k].y_um;
                 n.radius = mm_to_um(largest_mm / 2.0);
+                n.corner = false;
                 nails.push_back(n);
             }
         }

@@ -54,7 +54,7 @@ struct Layout {
 // more than one motif.
 void check_layout(const Layout &layout, const std::string &entry, Report &report);
 
-// One nail. JSON key order: id, x, y, z, diameter, kind, label, axis, length, side, face{triangle, u, v}.
+// One nail. JSON key order: id, x, y, z, diameter, kind, label, corner, axis, length, side, face{triangle, u, v}.
 // The 3D fields (z, axis, length, side, triangle, u, v) are meaningful only in a 3D table.
 struct Nail {
     std::uint32_t id = 0;            // unique within the layout, any u32
@@ -63,6 +63,7 @@ struct Nail {
     NailKind kind = kNailBoundary;
     bool has_label = false;
     std::string label;               // optional, up to 64 bytes
+    bool corner = false;             // optional member `corner`: the nail sits on a sharp corner of a shape
     double axis[3] = {0, 0, 0};      // unit vector within 1e-6 in a 3D table; zero in a 2D table
     double length = 0;               // >= 0
     NailSide side = kSideExterior;
@@ -100,6 +101,7 @@ class NailTable {
     std::vector<std::uint8_t> side;       // NailSide
     std::vector<std::uint32_t> triangle;
     std::vector<double> u, v;
+    std::vector<std::uint8_t> corner;     // 1 for a corner nail, else 0
     // The labels: label_index[i] is the position (increasing) of the nail with label_text[i].
     std::vector<std::uint32_t> label_index;
     std::vector<std::string> label_text;

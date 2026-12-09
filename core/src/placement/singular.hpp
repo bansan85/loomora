@@ -84,6 +84,11 @@ struct Outline {
     bool closed;
 };
 
+// The sharp corners of a pixel outline: the points that pass the corner test of solid_singular_candidates, in the order
+// of the outline. A run of corners within kCornerArm pixels keeps its strongest point. A closed outline is tested all
+// round. An open chain is tested only at the points that have kCornerArm points on each side inside the chain.
+std::vector<PixelPoint> sharp_corners(const Outline &outline);
+
 // The frame of a raster laid over the layout frame (research R3): the pixel corner (x, y) lies at
 // centre_x - width / 2 + x * (width / columns) on X and at centre_y + height / 2 - y * (height / rows) on Y, in
 // millimetres, frame convention.

@@ -98,13 +98,18 @@ LOOMORA_API int32_t loomora_placement_run(const loomora_editor *e, const loomora
    run traces them) and the motif is placed on the picture as a whole: one bounding box over all the shapes, one
    hatching family or lattice, and one triangulation. The nails are one list, and dropped_lines and refused_strings
    count over the whole picture. A picture with no solid shape is refused with "no_solid_shape". When `gray` is NULL, the one outline of the input is the shape and its exclusions are the holes.
+   The sharp corners of the picture's outlines get one nail each: a boundary nail on an outer ring, an
+   exclusion_boundary nail on a hole, with the flag LOOMORA_NAIL_FLAG_CORNER. A corner nearer than min_distance_mm
+   to a hatching end or to another kept corner is dropped. The corner nails count in nail_count. With `gray` NULL
+   there is no corner nail.
    A refused motif returns 0 with a handle that holds no nail. Refusal codes are the closed list of motif.hpp
    (contracts/motif-layout.md, section 3). */
 /* The number of placed nails (0 or more), or LOOMORA_ERR_INVALID for a NULL handle. */
 LOOMORA_API int64_t loomora_placement_count(const loomora_placement *p);
 
-/* Writes up to cap records of the result, in generation order (id 1 to N, kind 1, 2 or 3, flags 0, the 3D
-   fields zero, positions quantised to 0.001 mm), and returns the number written. Returns
+/* Writes up to cap records of the result, in generation order (id 1 to N, kind 1, 2 or 3, flags 0 or
+   LOOMORA_NAIL_FLAG_CORNER for a corner nail of the motif method, the 3D fields zero, positions quantised to
+   0.001 mm), and returns the number written. Returns
    LOOMORA_ERR_CAPACITY when cap is smaller than the count (nothing is written), LOOMORA_ERR_INVALID for a
    NULL handle, or for a NULL buf when the result has nails and cap holds them. */
 LOOMORA_API int64_t loomora_placement_read(const loomora_placement *p, loomora_nail *buf, size_t cap);

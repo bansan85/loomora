@@ -66,6 +66,11 @@
                                Style="{StaticResource Lead}"
                                AutomationProperties.AutomationId="spools.lead-text" />
 
+                    <Button x:Name="AddSpoolButton" Content="+" Style="{StaticResource AccentButtonStyle}" Tag="window"
+                            HorizontalAlignment="Left" Click="AddSpool_Click" ToolTipService.ToolTip="Add spool"
+                            AutomationProperties.Name="Add spool"
+                            AutomationProperties.AutomationId="spools.add-spool-button" />
+
                     <ListView x:Name="SpoolList" SelectionMode="Single"
                               ItemTemplate="{StaticResource SpoolItemTemplate}"
                               AutomationProperties.Name="Spools"
@@ -73,11 +78,6 @@
                               AutomationProperties.AutomationId="spools.spool-list">
                         <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                     </ListView>
-
-                    <Button x:Name="AddSpoolButton" Content="+" Style="{StaticResource AccentButtonStyle}" Tag="window"
-                            HorizontalAlignment="Left" Click="AddSpool_Click" ToolTipService.ToolTip="Add spool"
-                            AutomationProperties.Name="Add spool"
-                            AutomationProperties.AutomationId="spools.add-spool-button" />
                 </StackPanel>
 
                 <!-- The editor of one spool. -->

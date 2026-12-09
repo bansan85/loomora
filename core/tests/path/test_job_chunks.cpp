@@ -142,7 +142,7 @@ std::vector<path::NailGeometry> nails_um(std::uint32_t count) {
     std::vector<path::NailGeometry> nails;
     for (std::uint32_t i = 0; i < count; ++i) {
         const double a = 2.0 * fx::kPi * i / count;
-        path::NailGeometry n;
+        path::NailGeometry n = path::NailGeometry();
         n.centre.x = static_cast<std::int64_t>(std::floor(240000.0 * std::cos(a) + 0.5));
         n.centre.y = static_cast<std::int64_t>(std::floor(240000.0 * std::sin(a) + 0.5));
         n.radius = 1000; // 2 mm nails

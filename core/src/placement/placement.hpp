@@ -44,10 +44,10 @@ struct PlacedNail {
 // the outline, the exclusion polygons, and the adjusted luminance raster (width 0 when the placement uses
 // no picture).
 struct Geometry {
-    double width_mm;
-    double height_mm;
-    double centre_x_mm;
-    double centre_y_mm;
+    double width_mm = 0.0;
+    double height_mm = 0.0;
+    double centre_x_mm = 0.0;
+    double centre_y_mm = 0.0;
     std::vector<Point> outline;
     std::vector<std::vector<Point> > exclusions;
     Raster raster;

@@ -1,5 +1,5 @@
-// Vector route (spec 010, FR-009, FR-021, research R-05, R-09, R-11, R-14 and decisions D1, D3): the zigzag of
-// hatching, the pairing of the odd nodes of a graph pattern, the strings drawn a second time, the Euler walk and
+// Vector route (spec 010, FR-009, FR-021, research R-05, R-09, R-10, R-11, R-14 and decisions D1, D3): the outline
+// and the zigzag of hatching, the pairing of the odd nodes of a graph pattern, the strings drawn a second time, the Euler walk and
 // the joining strings between components. The tests use declarations that do not exist yet: placement/motif.hpp
 // (T011) and path/vector_route.hpp (T037, T038, T059). The file fails to compile until they exist. The declarations
 // used here are:
@@ -9,7 +9,8 @@
 //   path::Route: strings (in drawing order), duplicated_strings and joining_strings.
 //   path::HatchingPart: line, offset_um, first and second (Nail), length_um.
 //   path::Pairing: kGreedyLocal and kExact.
-//   path::zigzag_route(parts, start_nail) and path::graph_route(graph, pairing, start_node).
+//   path::zigzag_route(parts, start_nail), path::outline_then_zigzag_route(cycles, parts, start_nail) and
+//   path::graph_route(graph, pairing, start_node).
 // The first string of a route starts at the start nail or node. The exact pairing is checked against a brute-force
 // enumeration of the perfect matchings, written in this file (reference only, no call into the module).
 #include <catch2/catch.hpp>
@@ -318,6 +319,51 @@ Graph random_connected_graph(std::mt19937 &rng, std::size_t count) {
     return graph;
 }
 
+// ---- outline and fill ----
+
+// The eight nails of the outline of a 10000 um square, counter-clockwise from the lower left corner. Nail k has index k,
+// the corners have the even indices and the midpoints of the sides the odd ones. Every side is 5000 um long.
+std::vector<Nail> square_outline() {
+    const std::int64_t x_um[8] = {0, 5000, 10000, 10000, 10000, 5000, 0, 0};
+    const std::int64_t y_um[8] = {0, 0, 0, 5000, 10000, 10000, 10000, 5000};
+    std::vector<Nail> ring;
+    for (std::size_t k = 0; k < 8; ++k) {
+        ring.push_back(nail(k, x_um[k], y_um[k]));
+    }
+    return ring;
+}
+
+// The four nails (indices 8 to 11) of a hole of 2000 um, counter-clockwise, inside the square.
+std::vector<Nail> hole_outline() {
+    const std::int64_t x_um[4] = {4000, 6000, 6000, 4000};
+    const std::int64_t y_um[4] = {4000, 4000, 6000, 6000};
+    std::vector<Nail> ring;
+    for (std::size_t k = 0; k < 4; ++k) {
+        ring.push_back(nail(8 + k, x_um[k], y_um[k]));
+    }
+    return ring;
+}
+
+// Two hatching parts with their ends on the outline: line 0 from nail 1 to nail 5, line 1 from nail 3 to nail 7.
+std::vector<HatchingPart> two_outline_parts() {
+    std::vector<HatchingPart> parts;
+    parts.push_back(part(0, 0, nail(1, 5000, 0), nail(5, 5000, 10000), 10000));
+    parts.push_back(part(1, 0, nail(3, 10000, 5000), nail(7, 0, 5000), 10000));
+    return parts;
+}
+
+// True when every string starts where the previous one ended, the first one at `start`.
+bool is_continuous(const Route &route, std::size_t start) {
+    std::size_t at = start;
+    for (std::size_t i = 0; i < route.strings.size(); ++i) {
+        if (route.strings[i].from != at) {
+            return false;
+        }
+        at = route.strings[i].to;
+    }
+    return true;
+}
+
 }  // namespace
 
 TEST_CASE("test_zigzag_visits_each_part_once", "[path][route]") {
@@ -521,4 +567,110 @@ TEST_CASE("test_exact_and_greedy_both_report_doubled_strings", "[path][route]") 
             CHECK(count_kind(route, StringKind::kDuplicated) == 2);
         }
     }
+}
+
+TEST_CASE("test_outline_sides_come_first_and_visit_each_nail", "[path][route]") {
+    // The sides of the outline come first: side k runs from nail k to nail k + 1, and the last one back to nail 0.
+    const std::vector<std::vector<Nail> > cycles(1, square_outline());
+    const Route route = path::outline_then_zigzag_route(cycles, two_outline_parts(), nail(0, 0, 0));
+
+    REQUIRE(route.strings.size() > 8);
+    std::vector<std::size_t> visits(8, 0);
+    for (std::size_t i = 0; i < 8; ++i) {
+        INFO("outline string " << i);
+        check_string(route.strings[i], i, (i + 1) % 8, StringKind::kPattern, 5000);
+        ++visits[route.strings[i].from];
+    }
+    for (std::size_t k = 0; k < 8; ++k) {
+        INFO("outline nail " << k);
+        CHECK(visits[k] == 1);
+    }
+}
+
+TEST_CASE("test_zigzag_starts_where_outline_ends", "[path][route]") {
+    // The outline ends at nail 0, the first nail of its cycle, and the zigzag starts there. Its first part is entered at
+    // nail 1, 5000 um away. The second part is entered at nail 3, the same distance from nail 5 as nail 7, and the lower
+    // index wins the tie.
+    const std::vector<std::vector<Nail> > cycles(1, square_outline());
+    const Route route = path::outline_then_zigzag_route(cycles, two_outline_parts(), nail(0, 0, 0));
+
+    REQUIRE(route.strings.size() == 12);
+    check_string(route.strings[8], 0, 1, StringKind::kJoining, 5000);
+    check_string(route.strings[9], 1, 5, StringKind::kPattern, 10000);
+    check_string(route.strings[10], 5, 3, StringKind::kJoining, 7071);
+    check_string(route.strings[11], 3, 7, StringKind::kPattern, 10000);
+    CHECK(route.joining_strings == 2);
+    CHECK(route.duplicated_strings == 0);
+    CHECK(is_continuous(route, 0));
+}
+
+TEST_CASE("test_start_off_outline_joins_first_cycle", "[path][route]") {
+    // Nail 9 at (0, -10000) lies on no cycle. The route starts with a joining string to nail 0, the first nail of the
+    // cycle, then walks the outline and fills as before.
+    const std::vector<std::vector<Nail> > cycles(1, square_outline());
+    const Route route = path::outline_then_zigzag_route(cycles, two_outline_parts(), nail(9, 0, -10000));
+
+    REQUIRE(route.strings.size() == 13);
+    check_string(route.strings[0], 9, 0, StringKind::kJoining, 10000);
+    check_string(route.strings[1], 0, 1, StringKind::kPattern, 5000);
+    check_string(route.strings[9], 0, 1, StringKind::kJoining, 5000);
+    CHECK(route.joining_strings == 3);
+    CHECK(is_continuous(route, 9));
+}
+
+TEST_CASE("test_outline_joins_outer_cycle_and_hole_once", "[path][route]") {
+    // The outer cycle, then the hole. One joining string leads from the first nail of the outer cycle (0) to the first
+    // nail of the hole (8). The zigzag starts at the first nail of the hole.
+    std::vector<std::vector<Nail> > cycles;
+    cycles.push_back(square_outline());
+    cycles.push_back(hole_outline());
+    const Route route = path::outline_then_zigzag_route(cycles, two_outline_parts(), nail(0, 0, 0));
+
+    REQUIRE(route.strings.size() == 17);
+    check_string(route.strings[8], 0, 8, StringKind::kJoining, 5657);
+    check_string(route.strings[9], 8, 9, StringKind::kPattern, 2000);
+    check_string(route.strings[10], 9, 10, StringKind::kPattern, 2000);
+    check_string(route.strings[11], 10, 11, StringKind::kPattern, 2000);
+    check_string(route.strings[12], 11, 8, StringKind::kPattern, 2000);
+    check_string(route.strings[13], 8, 1, StringKind::kJoining, 4123);
+    check_string(route.strings[14], 1, 5, StringKind::kPattern, 10000);
+    check_string(route.strings[15], 5, 3, StringKind::kJoining, 7071);
+    check_string(route.strings[16], 3, 7, StringKind::kPattern, 10000);
+    CHECK(route.joining_strings == 3);
+    CHECK(count_between(route, Ends(0, 8), StringKind::kJoining) == 1);
+    CHECK(is_continuous(route, 0));
+}
+
+TEST_CASE("test_no_cycle_gives_zigzag_route", "[path][route]") {
+    const std::vector<HatchingPart> parts = three_shuffled_lines();
+    const Nail start = nail(6, 0, -1000);
+
+    SECTION("no cycle at all: the route is the zigzag of the parts from the start nail") {
+        const std::vector<std::vector<Nail> > no_cycles;
+        const Route route = path::outline_then_zigzag_route(no_cycles, parts, start);
+        CHECK(same_route(route, path::zigzag_route(parts, start)));
+    }
+
+    SECTION("a cycle of fewer than 3 nails is not a cycle") {
+        std::vector<Nail> two = square_outline();
+        two.resize(2);
+        const std::vector<std::vector<Nail> > short_cycles(1, two);
+        const Route route = path::outline_then_zigzag_route(short_cycles, parts, start);
+        CHECK(same_route(route, path::zigzag_route(parts, start)));
+    }
+}
+
+TEST_CASE("test_fill_string_equal_to_outline_side_is_duplicated", "[path][route]") {
+    // The part from nail 0 to nail 1 is the first side of the outline. The side is drawn first, so the part is its second
+    // draw: kDuplicated, counted in duplicated_strings. No joining string is needed, since the outline ends at nail 0.
+    const std::vector<HatchingPart> parts(1, part(0, 0, nail(0, 0, 0), nail(1, 5000, 0), 5000));
+    const std::vector<std::vector<Nail> > cycles(1, square_outline());
+    const Route route = path::outline_then_zigzag_route(cycles, parts, nail(0, 0, 0));
+
+    REQUIRE(route.strings.size() == 9);
+    check_string(route.strings[0], 0, 1, StringKind::kPattern, 5000);
+    check_string(route.strings[8], 0, 1, StringKind::kDuplicated, 5000);
+    CHECK(route.duplicated_strings == 1);
+    CHECK(route.joining_strings == 0);
+    CHECK(is_continuous(route, 0));
 }

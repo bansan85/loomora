@@ -265,7 +265,8 @@ int64_t loomora_layout_read_nails(const loomora_project *p, uint32_t layout, uin
             std::memset(&o, 0, sizeof o);
             o.id = n.id;
             o.kind = static_cast<uint32_t>(n.kind) + 1;
-            o.flags = (t.is_3d() ? 1u : 0u) | (n.has_label ? 2u : 0u);
+            o.flags = (t.is_3d() ? 1u : 0u) | (n.has_label ? 2u : 0u) |
+                      (n.corner ? static_cast<uint32_t>(LOOMORA_NAIL_FLAG_CORNER) : 0u);
             o.side = static_cast<uint32_t>(n.side);
             o.x = n.x;
             o.y = n.y;

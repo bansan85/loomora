@@ -45,8 +45,8 @@ internal static class Navigation
     public static readonly IReadOnlyList<Section> Sections = new[]
     {
         new Section("project", "Home", null, false, typeof(HomePage)),
-        new Section("images", "Images", Inputs, false, typeof(ImagesPage)),
         new Section("supports", "Supports", Inputs, false, typeof(SupportsPage)),
+        new Section("images", "Images", Inputs, false, typeof(ImagesPage)),
         new Section("layouts", "Nail layouts", Inputs, false, typeof(LayoutsPage)),
         new Section("spools", "Spools", Inputs, false, typeof(SpoolsPage)),
         new Section("network", "Network", Computation, false, typeof(NetworkPage)),

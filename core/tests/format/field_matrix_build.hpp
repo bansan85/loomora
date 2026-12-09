@@ -132,6 +132,8 @@ inline NailSet nails_of(const Value &list) {
             out.face_u = static_cast<float>(n["face"]["u"].GetDouble());
             out.face_v = static_cast<float>(n["face"]["v"].GetDouble());
         }
+        if (n.HasMember("corner") && n["corner"].GetBool())
+            out.flags |= LOOMORA_NAIL_FLAG_CORNER;
         s.nails.push_back(out);
         if (n.HasMember("label"))
             s.labels.push_back(std::make_pair(out.id, std::string(n["label"].GetString())));

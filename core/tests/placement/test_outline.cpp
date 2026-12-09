@@ -1,8 +1,8 @@
-// Outline placement (spec 005, T030; research R5; spec US1 scenarios 1 to 3): the nails are spaced by
-// equal arc length along the outline, shared between the selected contours by length, and checked
-// against the minimum distance on their stored positions. The tests run place_outline through
-// run_method, the dispatch of place(), and the two helpers of outline.hpp (place_on_contour and
-// allocate_by_length).
+// Outline placement (spec 005, T030, research R5, spec US1 scenarios 1 to 3): each sharp corner of a selected
+// contour takes a nail first, the other nails of the contour are spaced by equal arc length between the corners,
+// and the count is shared between the selected contours by length. The nails are checked against the minimum
+// distance on their stored positions. The tests run place_outline through run_method, the dispatch of place(),
+// and the two helpers of outline.hpp (place_on_contour and allocate_by_length).
 #include <catch2/catch.hpp>
 
 #include <cmath>
@@ -177,25 +177,37 @@ TEST_CASE("a circle of 200 nails: each nail one two-hundredth of the outline aft
 }
 
 TEST_CASE("the nails follow every side and corner of a rectangle", "[placement][outline]") {
-    // A 400 x 200 mm rectangle: 1200 mm of outline and 120 nails, 10 mm apart, the nail k at arc
-    // length 10 (k + 0.5) mm from the corner (-200, -100).
+    // A 400 x 200 mm rectangle and 120 nails. The four corners take a nail first, and the 116 others share the
+    // sides by length: 39 on each 400 mm side and 19 on each 200 mm side, at their half steps. In contour order
+    // the nails are the corner (-200, -100), the 39 fills of that side, the corner (200, -100), and so on, so the
+    // corners are the nails 0, 40, 60 and 100.
     const std::vector<Point> outline = rectangle(-200.0, -100.0, 200.0, 100.0);
     const Result result = run_outline(params_of(120, 5.0, true, false), geometry_of(outline, {}));
     REQUIRE(result.report.placed == 120u);
     REQUIRE(result.report.reason == kNone);
 
-    REQUIRE(result.nails[0].x_um == -195000);   // 5 mm along the first side
+    REQUIRE(result.nails[0].x_um == -200000);   // the corner (-200, -100)
     REQUIRE(result.nails[0].y_um == -100000);
-    REQUIRE(result.nails[39].x_um == 195000);   // last nail before the corner (200, -100)
+    REQUIRE(result.nails[1].x_um == -194872);   // first fill: 400 / 39 / 2 = 5.128 mm from the corner
+    REQUIRE(result.nails[1].y_um == -100000);
+    REQUIRE(result.nails[39].x_um == 194872);   // last fill of the first side
     REQUIRE(result.nails[39].y_um == -100000);
-    REQUIRE(result.nails[40].x_um == 200000);   // first nail after it, on the second side
-    REQUIRE(result.nails[40].y_um == -95000);
-    REQUIRE(result.nails[59].x_um == 200000);   // last nail before the corner (200, 100)
-    REQUIRE(result.nails[59].y_um == 95000);
-    REQUIRE(result.nails[60].x_um == 195000);   // first nail after it, on the third side
+    REQUIRE(result.nails[40].x_um == 200000);   // the corner (200, -100)
+    REQUIRE(result.nails[40].y_um == -100000);
+    REQUIRE(result.nails[41].x_um == 200000);   // first fill of the second side: 200 / 19 / 2 = 5.263 mm
+    REQUIRE(result.nails[41].y_um == -94737);
+    REQUIRE(result.nails[59].x_um == 200000);   // last fill of the second side
+    REQUIRE(result.nails[59].y_um == 94737);
+    REQUIRE(result.nails[60].x_um == 200000);   // the corner (200, 100)
     REQUIRE(result.nails[60].y_um == 100000);
-    REQUIRE(result.nails[119].x_um == -200000); // last nail, 5 mm before the first corner
-    REQUIRE(result.nails[119].y_um == -95000);
+    REQUIRE(result.nails[61].x_um == 194872);   // first fill of the third side
+    REQUIRE(result.nails[61].y_um == 100000);
+    REQUIRE(result.nails[99].x_um == -194872);  // last fill of the third side
+    REQUIRE(result.nails[99].y_um == 100000);
+    REQUIRE(result.nails[100].x_um == -200000); // the corner (-200, 100)
+    REQUIRE(result.nails[100].y_um == 100000);
+    REQUIRE(result.nails[119].x_um == -200000); // last fill of the fourth side, 5.263 mm before the first corner
+    REQUIRE(result.nails[119].y_um == -94737);
 
     for (std::size_t k = 0; k < result.nails.size(); ++k) {
         const Point p = position_mm(result.nails[k]);
@@ -290,15 +302,16 @@ TEST_CASE("the count above the minimum-distance cap is dropped, not moved", "[pl
 
 TEST_CASE("a nail too close to an accepted one is dropped with reason min_distance",
           "[placement][outline]") {
-    // A 10 mm square, 8 nails 5 mm apart along the outline: the chords across the corners are about
-    // 3.5 mm, so some nails break the minimum distance and are dropped.
+    // A 10 mm square and 8 nails at a 6 mm minimum distance. The cap floor(40 / 6) = 6 keeps six nails: the four
+    // corners, 10 mm apart, and two fill nails, one on each of two sides. Each fill nail is 5 mm from a corner, so
+    // both are refused and four nails are placed.
     const std::vector<Point> square = rectangle(0.0, 0.0, 10.0, 10.0);
-    const Result result = run_outline(params_of(8, 5.0, true, false), geometry_of(square, {}));
+    const Result result = run_outline(params_of(8, 6.0, true, false), geometry_of(square, {}));
     REQUIRE(result.report.requested == 8u);
-    REQUIRE(result.report.placed < 8u);
+    REQUIRE(result.report.placed == 4u);
     REQUIRE(result.report.reason == kMinDistance);
     REQUIRE(result.nails.size() == result.report.placed);
-    REQUIRE(keeps_minimum_distance(result.nails, 5000));
+    REQUIRE(keeps_minimum_distance(result.nails, 6000));
 }
 
 TEST_CASE("no selected zone gives reason no_zone and no nail", "[placement][outline]") {
@@ -392,4 +405,151 @@ TEST_CASE("allocation by length: largest remainder, ties by index, zero lengths 
     share = allocate_by_length(10, std::vector<std::int64_t>(2, 0));
     REQUIRE(share[0] == 0u);
     REQUIRE(share[1] == 0u);
+}
+
+TEST_CASE("a rectangle of four nails: each corner holds a nail at its position", "[placement][outline]") {
+    // A 400 x 200 mm rectangle and 4 nails: the four corners take them, from the bottom-left one, counter-clockwise.
+    const std::vector<Point> outline = rectangle(-200.0, -100.0, 200.0, 100.0);
+    const Result result = run_outline(params_of(4, 5.0, true, false), geometry_of(outline, {}));
+    REQUIRE(result.report.placed == 4u);
+    REQUIRE(result.report.reason == kNone);
+    REQUIRE(result.nails.size() == 4u);
+    const std::int64_t corners[4][2] = {{-200000, -100000}, {200000, -100000}, {200000, 100000}, {-200000, 100000}};
+    for (std::size_t k = 0; k < 4; ++k) {
+        INFO("corner " << k);
+        REQUIRE(result.nails[k].kind == kBoundary);
+        REQUIRE(result.nails[k].x_um == corners[k][0]);
+        REQUIRE(result.nails[k].y_um == corners[k][1]);
+    }
+}
+
+TEST_CASE("a square with 12 nails: the four corners and two nails per side", "[placement][outline]") {
+    // A 100 mm square (400 mm of outline) and 12 nails: 4 corners and 8 fills, two per side, at 25 and 75 mm from
+    // the first corner of that side.
+    const std::vector<Point> outline = rectangle(-50.0, -50.0, 50.0, 50.0);
+    const Result result = run_outline(params_of(12, 5.0, true, false), geometry_of(outline, {}));
+    REQUIRE(result.report.placed == 12u);
+    REQUIRE(result.report.reason == kNone);
+    REQUIRE(result.nails.size() == 12u);
+    const std::int64_t expected[12][2] = {
+        {-50000, -50000}, {-25000, -50000}, {25000, -50000}, {50000, -50000},
+        {50000, -25000},  {50000, 25000},   {50000, 50000},  {25000, 50000},
+        {-25000, 50000},  {-50000, 50000},  {-50000, 25000}, {-50000, -25000}};
+    for (std::size_t k = 0; k < 12; ++k) {
+        INFO("nail " << k);
+        REQUIRE(result.nails[k].x_um == expected[k][0]);
+        REQUIRE(result.nails[k].y_um == expected[k][1]);
+    }
+}
+
+TEST_CASE("more corners than nails: the strongest corners keep their nails, in contour order",
+          "[placement][outline]") {
+    // A triangle (0, 0), (100, 0), (0, 10) mm and 2 nails. The strengths, -dot of the two segments at each corner,
+    // are 0, 10000 and 100 mm squared, so (100, 0) and (0, 10) keep the nails, and no fill nail is placed.
+    const Point triangle_points[3] = {{0.0, 0.0}, {100.0, 0.0}, {0.0, 10.0}};
+    const std::vector<Point> triangle(triangle_points, triangle_points + 3);
+    const Result result = run_outline(params_of(2, 5.0, true, false), geometry_of(triangle, {}));
+    REQUIRE(result.report.placed == 2u);
+    REQUIRE(result.report.reason == kNone);
+    REQUIRE(result.nails.size() == 2u);
+    REQUIRE(result.nails[0].x_um == 100000);
+    REQUIRE(result.nails[0].y_um == 0);
+    REQUIRE(result.nails[1].x_um == 0);
+    REQUIRE(result.nails[1].y_um == 10000);
+}
+
+TEST_CASE("corners of equal strength: the first ones along the contour keep their nails",
+          "[placement][outline]") {
+    // A 10 mm square and 2 nails: the four corners turn by 90 degrees, so they have the same strength, and the two
+    // first along the contour, (0, 0) and (10, 0), keep the nails.
+    const std::vector<Point> square = rectangle(0.0, 0.0, 10.0, 10.0);
+    const Result result = run_outline(params_of(2, 5.0, true, false), geometry_of(square, {}));
+    REQUIRE(result.report.placed == 2u);
+    REQUIRE(result.report.reason == kNone);
+    REQUIRE(result.nails.size() == 2u);
+    REQUIRE(result.nails[0].x_um == 0);
+    REQUIRE(result.nails[0].y_um == 0);
+    REQUIRE(result.nails[1].x_um == 10000);
+    REQUIRE(result.nails[1].y_um == 0);
+}
+
+TEST_CASE("an exclusion square: its corners hold nails of the exclusion kind", "[placement][outline]") {
+    // The outer square of 200 mm and the exclusion square of 40 mm with 96 nails: the exclusion takes 16, its four
+    // corners and 3 fills per side. Its corners are the nails 80, 84, 88 and 92, of the exclusion kind.
+    const std::vector<Point> outer = rectangle(-100.0, -100.0, 100.0, 100.0);
+    const std::vector<Point> hole = rectangle(-20.0, -20.0, 20.0, 20.0);
+    const std::vector<std::vector<Point> > exclusions(1, hole);
+    const Result result = run_outline(params_of(96, 5.0, true, true), geometry_of(outer, exclusions));
+    REQUIRE(result.report.placed == 96u);
+    REQUIRE(result.report.reason == kNone);
+    REQUIRE(result.report.placed_exclusions == 16u);
+    const std::int64_t corners[4][2] = {{-20000, -20000}, {20000, -20000}, {20000, 20000}, {-20000, 20000}};
+    for (std::size_t c = 0; c < 4; ++c) {
+        INFO("corner " << c);
+        const PlacedNail &nail = result.nails[80 + 4 * c];
+        REQUIRE(nail.kind == kExclusion);
+        REQUIRE(nail.x_um == corners[c][0]);
+        REQUIRE(nail.y_um == corners[c][1]);
+    }
+}
+
+TEST_CASE("a corner refused by the minimum distance gives reason min_distance", "[placement][outline]") {
+    // A rectangle 3 mm wide and 100 mm high, 4 nails at a 5 mm minimum distance. The corners (0, 0) and (3, 100) are
+    // kept. The corners (3, 0) and (0, 100) lie 3 mm from them and are refused, so 2 of the 4 nails are placed.
+    const std::vector<Point> strip = rectangle(0.0, 0.0, 3.0, 100.0);
+    const Result result = run_outline(params_of(4, 5.0, true, false), geometry_of(strip, {}));
+    REQUIRE(result.report.requested == 4u);
+    REQUIRE(result.report.placed == 2u);
+    REQUIRE(result.report.reason == kMinDistance);
+    REQUIRE(result.nails.size() == 2u);
+    REQUIRE(result.nails[0].x_um == 0);
+    REQUIRE(result.nails[0].y_um == 0);
+    REQUIRE(result.nails[1].x_um == 3000);
+    REQUIRE(result.nails[1].y_um == 100000);
+}
+
+TEST_CASE("a circle has no corner: its nails are those of place_on_contour", "[placement][outline]") {
+    // A circle of 720 vertices turns by half a degree at each vertex, so no vertex is a corner.
+    const std::vector<Point> outline = circle(200.0, 720);
+    const Result result = run_outline(params_of(200, 5.0, true, false), geometry_of(outline, {}));
+    const std::vector<PointUm> expected = place_on_contour(outline, 200);
+    REQUIRE(result.report.placed == 200u);
+    REQUIRE(result.nails.size() == expected.size());
+    for (std::size_t k = 0; k < expected.size(); ++k) {
+        INFO("nail " << k);
+        REQUIRE(result.nails[k].x_um == expected[k].x);
+        REQUIRE(result.nails[k].y_um == expected[k].y);
+    }
+}
+
+TEST_CASE("a repeated vertex is not a corner of its own", "[placement][outline]") {
+    // The square (0, 0), (10, 0), (10, 0), (10, 10), (0, 10) mm and 4 nails: the repeated vertex (10, 0) is one
+    // corner, so the four corners take the four nails.
+    const Point points[5] = {{0.0, 0.0}, {10.0, 0.0}, {10.0, 0.0}, {10.0, 10.0}, {0.0, 10.0}};
+    const std::vector<Point> polygon(points, points + 5);
+    const Result result = run_outline(params_of(4, 5.0, true, false), geometry_of(polygon, {}));
+    REQUIRE(result.report.placed == 4u);
+    REQUIRE(result.report.reason == kNone);
+    REQUIRE(result.nails.size() == 4u);
+    const std::int64_t corners[4][2] = {{0, 0}, {10000, 0}, {10000, 10000}, {0, 10000}};
+    for (std::size_t k = 0; k < 4; ++k) {
+        INFO("corner " << k);
+        REQUIRE(result.nails[k].x_um == corners[k][0]);
+        REQUIRE(result.nails[k].y_um == corners[k][1]);
+    }
+}
+
+TEST_CASE("a regular 12-gon turns by exactly the corner angle: it has no corner", "[placement][outline]") {
+    // Each vertex of the regular 12-gon turns by 30 degrees, the corner angle itself, and the turn is not a corner,
+    // so the nails are those of place_on_contour.
+    const std::vector<Point> polygon = circle(100.0, 12);
+    const Result result = run_outline(params_of(12, 5.0, true, false), geometry_of(polygon, {}));
+    const std::vector<PointUm> expected = place_on_contour(polygon, 12);
+    REQUIRE(result.report.placed == 12u);
+    REQUIRE(result.nails.size() == expected.size());
+    for (std::size_t k = 0; k < expected.size(); ++k) {
+        INFO("nail " << k);
+        REQUIRE(result.nails[k].x_um == expected[k].x);
+        REQUIRE(result.nails[k].y_um == expected[k].y);
+    }
 }

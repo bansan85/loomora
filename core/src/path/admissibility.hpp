@@ -15,10 +15,13 @@
 namespace loomora {
 namespace path {
 
-// Nail in micrometres: centre and radius (half the diameter). Point and Rotation come from geometry.hpp.
+// Nail in micrometres: centre, radius (half the diameter) and the corner flag of the layout nail. A corner nail takes
+// no hatching part, but it stays an obstacle of the admissibility and a node of the outline. Point and Rotation come
+// from geometry.hpp. Every writer sets `corner`: the struct has no default member initializer (C++11 aggregate).
 struct NailGeometry {
     Point centre;
     std::int64_t radius;
+    bool corner;
 };
 
 // Frame in micrometres: the outline and the exclusions (inner contours). Each polygon is closed and its last

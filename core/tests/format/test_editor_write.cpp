@@ -123,6 +123,14 @@ std::vector<std::uint32_t> ids_of(const json::Value &a) {
 
 const std::uint8_t kRandom2[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16};
 
+// The nails of a nails.json text, read into a 2D table by the codec.
+model::NailTable parse_nails(const std::string &text) {
+    json::MemoryByteReader in(text.data(), text.size());
+    model::NailTable table(false);
+    codec::read_nails(in, false, table, "nails.json");
+    return table;
+}
+
 } // namespace
 
 TEST_CASE("basic project: entries, order and manifest", "[format][editor]") {
@@ -546,4 +554,75 @@ TEST_CASE("a layout offset that is not finite is refused and changes nothing", "
     const Reopened r(e);
     loomora_editor_close(e);
     expect_offset(layout_item_json(r.project(), layout), 0.0, 0.0);
+}
+
+TEST_CASE("a corner flag alone changes the nails and is saved", "[format][editor][nails]") {
+    loomora_editor *e = nullptr;
+    REQUIRE(basic_project::create(&e) == 0);
+    uint32_t frame = 0, layout = 0;
+    REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+    const std::string plain =
+        "{\"nails\":[{\"id\":1,\"x\":0,\"y\":0,\"diameter\":2,\"kind\":\"boundary\"},"
+        "{\"id\":2,\"x\":10,\"y\":0,\"diameter\":2,\"kind\":\"boundary\"}]}";
+    const std::string flagged =
+        "{\"nails\":[{\"id\":1,\"x\":0,\"y\":0,\"diameter\":2,\"kind\":\"boundary\"},"
+        "{\"id\":2,\"x\":10,\"y\":0,\"diameter\":2,\"kind\":\"boundary\",\"corner\":true}]}";
+    e->editor.replace_layout_nails(layout, parse_nails(plain), true);
+    e->editor.replace_layout_nails(layout, parse_nails(flagged), true);
+    const Archive a(save_memory(e));
+    loomora_editor_close(e);
+    const std::string entry = "frames/" + std::to_string(frame) + "/layouts/" + std::to_string(layout) + "/nails.json";
+    const Bytes text = a.read(entry);
+    CHECK(std::string(text.begin(), text.end()) == flagged);
+}
+
+TEST_CASE("a corner flag is read back through the C API and kept by a replace", "[format][editor][nails]") {
+    // Bit 2 of loomora_nail.flags is the corner bit of a nail. The nail read from a saved file keeps it when it is
+    // written back with replace_layout_nails and saved again.
+    fstest::ScratchDir dir("corner_flag");
+    const std::string first = dir.file("first.loomora");
+    const std::string second = dir.file("second.loomora");
+    uint32_t frame = 0, layout = 0;
+    {
+        loomora_editor *e = nullptr;
+        REQUIRE(basic_project::create(&e) == 0);
+        REQUIRE(basic_project::add_frame_and_layout(e, &frame, &layout) == 0);
+        loomora_nail nails[2] = {};
+        nails[0].id = 1;
+        nails[0].kind = 1;
+        nails[0].diameter = 2.0;
+        nails[1].id = 2;
+        nails[1].kind = 1;
+        nails[1].x = 10.0;
+        nails[1].diameter = 2.0;
+        nails[1].flags = 4u;
+        REQUIRE(loomora_editor_replace_layout_nails(e, layout, nails, 2, 0) == 0);
+        REQUIRE(loomora_editor_save_path(e, first.c_str(), basic_project::kModifiedAt, 0, nullptr, nullptr, nullptr) == 0);
+        loomora_editor_close(e);
+    }
+    std::vector<loomora_nail> read(2);
+    {
+        loomora_project *p = nullptr;
+        REQUIRE(loomora_project_open_path(first.c_str(), nullptr, nullptr, &p, nullptr) == 0);
+        REQUIRE(loomora_layout_read_nails(p, layout, 0, read.size(), &read[0]) == 2);
+        loomora_project_close(p);
+    }
+    CHECK((read[0].flags & 4u) == 0u);
+    CHECK((read[1].flags & 4u) != 0u);
+    {
+        loomora_editor *e = nullptr;
+        REQUIRE(loomora_editor_open_path(first.c_str(), nullptr, nullptr, &e, nullptr) == 0);
+        REQUIRE(loomora_editor_replace_layout_nails(e, layout, &read[0], read.size(), 0) == 0);
+        REQUIRE(loomora_editor_save_path(e, second.c_str(), basic_project::kModifiedAt, 0, nullptr, nullptr, nullptr) == 0);
+        loomora_editor_close(e);
+    }
+    std::vector<loomora_nail> kept(2);
+    {
+        loomora_project *p = nullptr;
+        REQUIRE(loomora_project_open_path(second.c_str(), nullptr, nullptr, &p, nullptr) == 0);
+        REQUIRE(loomora_layout_read_nails(p, layout, 0, kept.size(), &kept[0]) == 2);
+        loomora_project_close(p);
+    }
+    CHECK((kept[0].flags & 4u) == 0u);
+    CHECK((kept[1].flags & 4u) != 0u);
 }

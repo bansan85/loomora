@@ -405,6 +405,15 @@ std::vector<Outline> trace_solid_outlines(const Raster &raster) {
     return trace_threshold_outlines(raster, otsu_threshold(raster.luma));
 }
 
+std::vector<PixelPoint> sharp_corners(const Outline &outline) {
+    std::vector<Candidate> corners;
+    collect_corners(outline, corners);
+    std::vector<PixelPoint> points;
+    for (std::size_t i = 0; i < corners.size(); ++i)
+        points.push_back(corners[i].at);
+    return points;
+}
+
 std::vector<SingularPoint> solid_singular_candidates(const std::vector<Outline> &outlines,
                                                      const RasterFrame &frame) {
     std::vector<Candidate> corners;

@@ -10,6 +10,7 @@
 #include "placement/geometry.hpp"
 #include "placement/placement.hpp"
 #include "placement/raster.hpp"
+#include "placement/singular.hpp"
 
 namespace loomora {
 namespace placement {
@@ -187,6 +188,156 @@ std::int64_t rho_units(std::uint32_t weight) {
     return kRhoBase + kRhoPerWeight * static_cast<std::int64_t>(weight);
 }
 
+// The corner test of singular.cpp on doubles, with the integer constants of singular.hpp: the squared cosine of the
+// corner angle is kCornerCos2Num / kCornerCos2Den. A relative margin keeps a turn of exactly the angle, such as the
+// turn of a regular 12-gon, from being a corner after the rounding of its vertices.
+constexpr double kCos2Num = static_cast<double>(kCornerCos2Num);
+constexpr double kCos2Den = static_cast<double>(kCornerCos2Den);
+constexpr double kTurnTieRelative = 1.0e-9;
+
+// A sharp corner of a contour: the index of its vertex, and its strength, -dot of the two segments at the vertex (the
+// turn measure of singular.cpp, larger for a sharper turn and for longer segments).
+struct Corner {
+    std::size_t vertex;
+    double strength;
+};
+
+// One nail of a contour under the corner rule: a corner (its vertex), or a fill nail (vertex 0, not used).
+struct Target {
+    double arc_um;      // arc length from vertex 0, in micrometres, in [0, length)
+    bool corner;
+    std::size_t vertex;
+};
+
+bool same_point(const Point &a, const Point &b) { return a.x == b.x && a.y == b.y; }
+
+// The sharp corners of a closed polygon, in contour order. A vertex is a corner when the polygon turns at it by more
+// than the corner angle: dot >= 0 and kCos2Den dot^2 >= kCos2Num |a|^2 |b|^2, with a the segment into the vertex and b
+// the segment out of it. The segments join the neighbouring vertices, because a vector polygon has no pixel arm, and a
+// repeated vertex is skipped, since its segment has no direction.
+std::vector<Corner> corners_of(const std::vector<Point> &polygon) {
+    std::vector<std::size_t> vertex;
+    for (std::size_t i = 0; i < polygon.size(); ++i) {
+        if (vertex.empty() || !same_point(polygon[vertex.back()], polygon[i]))
+            vertex.push_back(i);
+    }
+    while (vertex.size() > 1 && same_point(polygon[vertex.back()], polygon[vertex.front()]))
+        vertex.pop_back();
+
+    std::vector<Corner> corners;
+    const std::size_t m = vertex.size();
+    if (m < 3)
+        return corners;
+    for (std::size_t k = 0; k < m; ++k) {
+        const Point &before = polygon[vertex[(k + m - 1) % m]];
+        const Point &at = polygon[vertex[k]];
+        const Point &after = polygon[vertex[(k + 1) % m]];
+        const double ax = at.x - before.x;
+        const double ay = at.y - before.y;
+        const double bx = after.x - at.x;
+        const double by = after.y - at.y;
+        const double dot = ax * bx + ay * by;
+        const double na = ax * ax + ay * ay;
+        const double nb = bx * bx + by * by;
+        const bool at_most_angle = dot >= 0.0 &&
+                                   kCos2Den * dot * dot + kTurnTieRelative * na * nb >= kCos2Num * na * nb;
+        if (!at_most_angle) {
+            const Corner corner = {vertex[k], -dot};
+            corners.push_back(corner);
+        }
+    }
+    return corners;
+}
+
+// The `count` strongest corners, in contour order. The stronger corner comes first, and a tie goes to the corner
+// that comes first along the contour (the stable sort keeps the contour order).
+std::vector<Corner> strongest_corners(std::vector<Corner> corners, std::size_t count) {
+    std::stable_sort(corners.begin(), corners.end(),
+                     [](const Corner &a, const Corner &b) { return a.strength > b.strength; });
+    corners.erase(corners.begin() + static_cast<std::ptrdiff_t>(count), corners.end());
+    std::sort(corners.begin(), corners.end(), [](const Corner &a, const Corner &b) { return a.vertex < b.vertex; });
+    return corners;
+}
+
+// The fill nails of the stretches between consecutive corners: the stretch from a corner runs to the next corner, and
+// the last one to the first corner. The fill nails share the stretches by arc length (allocate_by_length), and each
+// stretch takes its share at the half steps of place_on_contour, so no fill nail sits on a corner. `arc_of_vertex`
+// holds the arc length of each vertex, and `length_um` the length of the contour.
+void add_fill_targets(const std::vector<Corner> &corners, const std::vector<double> &arc_of_vertex, double length_um,
+                      std::uint32_t fill, std::vector<Target> &targets) {
+    const std::size_t k = corners.size();
+    std::vector<double> start(k);
+    std::vector<double> span(k);
+    std::vector<std::int64_t> span_um(k);
+    for (std::size_t j = 0; j < k; ++j)
+        start[j] = arc_of_vertex[corners[j].vertex];
+    for (std::size_t j = 0; j < k; ++j) {
+        const double stop = j + 1 < k ? start[j + 1] : start[0] + length_um;
+        span[j] = stop - start[j];
+        span_um[j] = round_um(span[j]);
+    }
+    const std::vector<std::uint32_t> share = allocate_by_length(fill, span_um);
+    for (std::size_t j = 0; j < k; ++j) {
+        for (std::uint32_t i = 0; i < share[j]; ++i) {
+            double arc = start[j] + (static_cast<double>(i) + 0.5) * span[j] / static_cast<double>(share[j]);
+            if (arc >= length_um)
+                arc -= length_um;
+            const Target target = {arc, false, 0};
+            targets.push_back(target);
+        }
+    }
+}
+
+// The nails of one closed contour under the corner rule of place_outline. A contour without a corner is spaced by
+// place_on_contour. Otherwise each corner takes a nail, and the fill nails follow the corners. With more corners
+// than nails, the strongest corners keep the nails and no fill nail is placed. The nails come in position order
+// along the contour.
+std::vector<PointUm> place_with_corners(const std::vector<Point> &polygon, std::uint32_t n) {
+    std::vector<Corner> corners = corners_of(polygon);
+    if (corners.empty())
+        return place_on_contour(polygon, n);
+    const bool with_fill = corners.size() <= n;
+    if (!with_fill)
+        corners = strongest_corners(corners, n);
+
+    const PathUm path = path_of(polygon);
+    // arc[i] is the arc length of vertex i from vertex 0, in micrometres. The last segment closes the contour.
+    std::vector<double> arc(polygon.size(), 0.0);
+    for (std::size_t i = 1; i < polygon.size(); ++i)
+        arc[i] = arc[i - 1] + path.seg_len[i - 1];
+    const double length_um = arc.back() + path.seg_len.back();
+
+    std::vector<Target> targets;
+    for (std::size_t j = 0; j < corners.size(); ++j) {
+        const Target target = {arc[corners[j].vertex], true, corners[j].vertex};
+        targets.push_back(target);
+    }
+    if (with_fill)
+        add_fill_targets(corners, arc, length_um, n - static_cast<std::uint32_t>(corners.size()), targets);
+    std::stable_sort(targets.begin(), targets.end(),
+                     [](const Target &a, const Target &b) { return a.arc_um < b.arc_um; });
+
+    std::vector<PointUm> nails;
+    nails.reserve(targets.size());
+    Cursor cursor; // the fill nails come in arc order, so the cursor only moves forward
+    for (std::size_t t = 0; t < targets.size(); ++t) {
+        PointUm nail;
+        if (targets[t].corner) {
+            const Point &p = polygon[targets[t].vertex];
+            nail.x = round_to_um(p.x);
+            nail.y = round_to_um(p.y);
+        } else {
+            double x = 0.0;
+            double y = 0.0;
+            point_at(path, cursor, targets[t].arc_um, x, y);
+            nail.x = round_um(x);
+            nail.y = round_um(y);
+        }
+        nails.push_back(nail);
+    }
+    return nails;
+}
+
 } // namespace
 
 void selected_contours(const Params &params, const Geometry &geometry,
@@ -311,7 +462,7 @@ Reason place_outline(Context &ctx) {
         if (static_cast<std::int64_t>(wanted) > cap)
             wanted = static_cast<std::uint32_t>(cap);
 
-        const std::vector<PointUm> positions = place_on_contour(*contours[i], wanted);
+        const std::vector<PointUm> positions = place_with_corners(*contours[i], wanted);
         for (std::size_t k = 0; k < positions.size(); ++k) {
             if (!ctx.attempt())
                 return kNone; // cancelled: the run leaves no result, so no reason is kept

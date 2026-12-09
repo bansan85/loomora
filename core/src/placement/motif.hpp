@@ -197,6 +197,26 @@ const char *refusal_text(RefusalCode code);
 bool place_motif(const SolidShape &shape, const Motif &motif, std::int64_t min_distance_um,
                  MotifPlacement &out, Refusal &refusal);
 
+// The side of a picture contour that a corner lies on: an outer ring (its nail is a boundary nail) or a hole (its nail is
+// an exclusion_boundary nail).
+enum class ContourSide {
+    kOuter,
+    kHole,
+};
+
+// A sharp corner of the picture contours in integer micrometres of the layout frame (spec 010, corner nails).
+struct CornerPoint {
+    std::int64_t x_um;
+    std::int64_t y_um;
+    ContourSide side;
+};
+
+// Keeps the corners that are not nearer than `min_distance_um` to any hatching end in `ends` and to any corner kept
+// before them. The result keeps the order of `corners`. A dropped corner is not in the result. A `min_distance_um` of 0
+// or less keeps every corner. Pure and deterministic.
+std::vector<CornerPoint> keep_corners(const std::vector<CornerPoint> &corners, const std::vector<Nail> &ends,
+                                      std::int64_t min_distance_um);
+
 // ---- Parsing of the motif members (data-model.md section 2) ----
 
 // Parses the text of a motif object, such as {"pattern":"hatching","hatching":{"step_mm":5}}, and

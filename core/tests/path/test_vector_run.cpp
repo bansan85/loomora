@@ -45,8 +45,11 @@
 #include "../../include/loomora_placement.h"
 #include "../format/fs_test_util.hpp"
 #include "fixtures/reference_project.hpp"
+#include "c_api_project_editor_handle.hpp"
 #include "c_api_project_reader_handle.hpp"
+#include "format/codec/nails_codec.hpp"
 #include "format/json/json_in.hpp"
+#include "format/model/layout.hpp"
 #include "path/job.hpp"
 
 #ifndef VECTORS_010_JSON
@@ -56,7 +59,9 @@
 namespace {
 
 namespace fx = path_reference;
+namespace codec = loomora::format::codec;
 namespace json = loomora::format::json;
+namespace model = loomora::format::model;
 typedef json::Document Document;
 typedef json::Fields Fields;
 typedef json::Value Value;
@@ -827,6 +832,45 @@ std::vector<Pair> pattern_pairs(const Outcome &o) {
     return pairs;
 }
 
+// The sides of the square of half side `half` (mm) that a point lies on, as a bit set: 1 for x = -half, 2 for x = half,
+// 4 for y = -half and 8 for y = half, within the tolerance.
+unsigned square_sides_of(loomora_point p, double half) {
+    unsigned bits = 0;
+    if (std::fabs(p.x + half) <= kToleranceMm)
+        bits |= 1u;
+    if (std::fabs(p.x - half) <= kToleranceMm)
+        bits |= 2u;
+    if (std::fabs(p.y + half) <= kToleranceMm)
+        bits |= 4u;
+    if (std::fabs(p.y - half) <= kToleranceMm)
+        bits |= 8u;
+    return bits;
+}
+
+// The outline of the square is drawn before its fill (spec 010, FR-009). The first steps, one per nail of the run, are
+// the sides of the outline: each has both ends on one side of the square, each nail is the start of exactly one of them,
+// and the last one returns to the start of the first.
+void check_outline_first(const Outcome &o, double half) {
+    const std::size_t nails = o.nails.size();
+    REQUIRE(nails > 0u);
+    REQUIRE(o.steps.size() > nails);
+    std::vector<std::size_t> starts(nails, 0);
+    for (std::size_t i = 0; i < nails; ++i) {
+        const Step &s = o.steps[i];
+        INFO("outline step " << i);
+        REQUIRE(s.from < nails);
+        REQUIRE(s.to < nails);
+        CHECK(s.kind == "pattern");
+        CHECK((square_sides_of(o.nails[s.from], half) & square_sides_of(o.nails[s.to], half)) != 0u);
+        ++starts[s.from];
+    }
+    for (std::size_t k = 0; k < nails; ++k) {
+        INFO("nail " << k);
+        CHECK(starts[k] == 1u);
+    }
+    CHECK(o.steps[nails - 1].to == o.steps[0].from);
+}
+
 // A nail by its position in whole micrometres, and a string by the positions of its two ends (the smaller first).
 typedef std::pair<std::int64_t, std::int64_t> Position;
 typedef std::pair<Position, Position> Segment;
@@ -1553,11 +1597,136 @@ TEST_CASE("test_pattern_complete_reports_6", "[path]") {
     std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
     const Outcome &o = run->outcome;
     CHECK(o.stop_reason == 6);
+    // Each corner of the square holds a corner nail on the outline, and no hatching part takes it. A part that cuts a
+    // corner now joins two nails that are not consecutive on the outline, so no string is drawn twice (FR-009).
     CHECK(o.duplicated == 0u);
     // The hatching of the 50 mm square has 14 parts, and the zigzag joins them with 13 joining strings (O-6, R-05).
     CHECK(o.added_strings == 13u);
     CHECK(o.left_out == 0u);
     check_outcome(o, square_scene(kSquareHalfMm).rings);
+}
+
+// The outline of a solid shape is drawn before its hatching (owner's request): the first steps go round the whole
+// outline, every layout nail once, and the zigzag of the hatching follows from where the outline ends.
+TEST_CASE("test_hatching_wraps_outline_before_fill", "[path]") {
+    fstest::ScratchDir dir("vector-run-wrap");
+    std::unique_ptr<Project> project = hatching_project(dir.file("wrap.loomora"));
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    CHECK(o.nails.size() == project->nails.size());
+    check_outline_first(o, kSquareHalfMm);
+    check_outcome(o, square_scene(kSquareHalfMm).rings);
+}
+
+// The same on a contour layout: the nails of the outline are the layout nails and the nails the run added.
+TEST_CASE("test_contour_hatching_wraps_outline_before_fill", "[path]") {
+    fstest::ScratchDir dir("vector-run-wrap-contour");
+    std::unique_ptr<Project> project = contour_project(dir.file("wrap-contour.loomora"), kContourNails, 0.0);
+    std::unique_ptr<Run> run = run_to_end(*project, request_text(project->ids, hatching_request(45.0, 5.0)));
+    const Outcome &o = run->outcome;
+    REQUIRE(!o.added.empty());
+    CHECK(o.nails.size() == kContourNails + o.added.size());
+    check_outline_first(o, kSquareHalfMm);
+    check_outcome(o, square_scene(kSquareHalfMm).rings);
+}
+
+// The 50 mm square with the hatching motif of `plain` (saved in `plain_file`) and one more layout nail flagged as a corner,
+// saved to `file` and opened. The nail sits on the bottom side of the square, half way between the two nails of that side
+// that lie furthest apart. Every hatching line is at least 2.5 mm from it, so it blocks no string either.
+std::unique_ptr<Project> corner_project(const std::string &plain_file, const Project &plain, const std::string &file) {
+    std::vector<double> along;
+    for (std::size_t i = 0; i < plain.nails.size(); ++i)
+        if (std::fabs(plain.nails[i].y + kSquareHalfMm) <= kToleranceMm)
+            along.push_back(plain.nails[i].x);
+    REQUIRE(along.size() >= 2u);
+    std::sort(along.begin(), along.end());
+    double widest = -1.0, at = 0.0;
+    for (std::size_t i = 0; i + 1 < along.size(); ++i) {
+        if (along[i + 1] - along[i] > widest) {
+            widest = along[i + 1] - along[i];
+            at = (along[i] + along[i + 1]) / 2.0;
+        }
+    }
+    const loomora_point corner = point_of(fx::round3(at), -kSquareHalfMm);
+    std::uint32_t highest = 0;
+    for (std::size_t i = 0; i < plain.nails.size(); ++i)
+        highest = std::max(highest, static_cast<std::uint32_t>(plain.nails[i].id));
+    const std::uint32_t id = highest + 1;
+
+    // The flagged nail is read from a nails.json text by the codec: the C API has no flag for a corner nail.
+    const std::string text = "{\"nails\":[{\"id\":" + u_text(id) + ",\"x\":" + g_text(corner.x) + ",\"y\":" + g_text(corner.y) +
+                             ",\"diameter\":2,\"kind\":\"boundary\",\"corner\":true}]}";
+    json::MemoryByteReader reader(text.data(), text.size());
+    model::NailTable extra(false);
+    codec::read_nails(reader, false, extra, "corner.json", 1);
+
+    loomora_editor *raw = nullptr;
+    loomora_report *report = nullptr;
+    REQUIRE(loomora_editor_open_path(plain_file.c_str(), nullptr, nullptr, &raw, &report) == 0);
+    loomora_report_free(report);
+    REQUIRE(raw != nullptr);
+    EditorPtr handle(raw, loomora_editor_close);
+    const model::NailTable &old = handle->editor.layout_nails(plain.ids.layout);
+    model::NailTable table(false);
+    table.reserve(old.size() + 1);
+    for (std::size_t i = 0; i < old.size(); ++i)
+        table.add(old.get(i));
+    table.add(extra.get(0));
+    handle->editor.replace_layout_nails(plain.ids.layout, table, true);
+    REQUIRE(fx::save_project(handle.get(), file.c_str()) == 0);
+    handle.reset();
+
+    std::unique_ptr<Project> flagged(new Project());
+    open_into(file, flagged.get());
+    flagged->ids = plain.ids;
+    flagged->nails = plain.nails;
+    flagged->nails.push_back(nail_at(id, corner));
+    flagged->ids.nails = static_cast<std::uint32_t>(flagged->nails.size());
+    flagged->target = plain.target;
+    return flagged;
+}
+
+// The strings of a run after its outline (the first steps, one per nail of the run, see check_outline_first), as segments
+// between positions, sorted.
+std::vector<Segment> hatching_segments(const Outcome &o) {
+    std::vector<Pair> pairs;
+    for (std::size_t i = o.nails.size(); i < o.steps.size(); ++i)
+        if (o.steps[i].kind == "pattern")
+            pairs.push_back(pair_of(o.steps[i].from, o.steps[i].to));
+    return segments_of(pairs, o.nails);
+}
+
+// A nail flagged as a corner takes no part in the hatching: the strings after the outline are those of the run without it.
+// The outline keeps it, and its two outline strings lie on the bottom side of the square.
+TEST_CASE("test_corner_nail_takes_no_part_in_hatching", "[path]") {
+    fstest::ScratchDir dir("vector-run-corner");
+    const std::string plain_file = dir.file("corner-plain.loomora");
+    std::unique_ptr<Project> plain = hatching_project(plain_file);
+    std::unique_ptr<Project> flagged = corner_project(plain_file, *plain, dir.file("corner-flagged.loomora"));
+    const Request request = hatching_request(45.0, 5.0);
+    std::unique_ptr<Run> plain_run = run_to_end(*plain, request_text(plain->ids, request));
+    std::unique_ptr<Run> flagged_run = run_to_end(*flagged, request_text(flagged->ids, request));
+    const Outcome &o = flagged_run->outcome;
+    const std::vector<Ring> rings = square_scene(kSquareHalfMm).rings;
+    CHECK(o.nails.size() == plain_run->outcome.nails.size() + 1u);
+    check_outline_first(o, kSquareHalfMm);
+    check_outline_first(plain_run->outcome, kSquareHalfMm);
+    check_outcome(o, rings);
+    check_outcome(plain_run->outcome, rings);
+
+    // The corner nail is the last nail of the run. The pattern strings with it as an end are its two outline strings.
+    const std::uint64_t corner = o.nails.size() - 1;
+    std::size_t touching = 0;
+    for (std::size_t i = 0; i < o.steps.size(); ++i) {
+        const Step &s = o.steps[i];
+        if (s.kind != "pattern" || (s.from != corner && s.to != corner))
+            continue;
+        ++touching;
+        CHECK((square_sides_of(o.nails[s.from], kSquareHalfMm) & square_sides_of(o.nails[s.to], kSquareHalfMm) & 4u) != 0u);
+    }
+    CHECK(touching == 2u);
+    CHECK(!hatching_segments(o).empty());
+    CHECK(hatching_segments(o) == hatching_segments(plain_run->outcome));
 }
 
 // Stop keeps exactly the strings drawn before it took effect: the steps of the stopped run are the first steps of the

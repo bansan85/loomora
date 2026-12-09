@@ -33,7 +33,7 @@ lp::Point point(std::int64_t x, std::int64_t y) {
 }
 
 lp::NailGeometry nail(std::int64_t x, std::int64_t y, std::int64_t radius) {
-    lp::NailGeometry n;
+    lp::NailGeometry n = lp::NailGeometry();
     n.centre = point(x, y);
     n.radius = radius;
     return n;

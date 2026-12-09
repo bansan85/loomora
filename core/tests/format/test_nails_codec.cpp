@@ -416,6 +416,36 @@ TEST_CASE("nails codec: a table with an invalid kind or a NaN is refused on writ
     CHECK_THROWS_AS(write_nails(k, out2), FormatError);
 }
 
+TEST_CASE("nails codec: a corner flag is read, and written only when true", "[nails]") {
+    const std::string two_d_true =
+        "{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"diameter\":2,\"kind\":\"boundary\",\"corner\":true}]}";
+    CHECK(written(parse(two_d_true, false)) == two_d_true);
+    const std::string two_d_absent = "{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"diameter\":2,\"kind\":\"boundary\"}]}";
+    CHECK(written(parse(two_d_absent, false)) == two_d_absent);
+    CHECK(written(parse("{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"diameter\":2,\"kind\":\"boundary\",\"corner\":false}]}",
+                        false)) == two_d_absent);
+    const std::string labelled =
+        "{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"diameter\":2,\"kind\":\"interior\",\"label\":\"C\",\"corner\":true}]}";
+    CHECK(written(parse(labelled, false)) == labelled);
+    const std::string three_d =
+        "{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"z\":3,\"diameter\":2,\"kind\":\"boundary\",\"corner\":true,"
+        "\"axis\":[0,0,1],\"length\":2,\"side\":\"exterior\",\"face\":{\"triangle\":4,\"u\":0.25,\"v\":0.5}}]}";
+    CHECK(written(parse(three_d, true)) == three_d);
+}
+
+TEST_CASE("nails codec: a corner member that is not a boolean is refused", "[nails]") {
+    const std::string head = "{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"diameter\":2,\"kind\":\"boundary\"";
+    CHECK(parse_code(head + ",\"corner\":1}]}", false) == "schema.type");
+    CHECK(parse_code(head + ",\"corner\":\"true\"}]}", false) == "schema.type");
+    CHECK(parse_code(head + ",\"corner\":null}]}", false) == "schema.type");
+    CHECK(parse_code(head + ",\"corner\":[true]}]}", false) == "schema.type");
+    CHECK(parse_code(head + ",\"corner\":{}}]}", false) == "schema.type");
+    CHECK(parse_code(head + ",\"corner\":true,\"corner\":false}]}", false) == "schema.duplicate_key");
+    CHECK(parse_code("{\"nails\":[{\"id\":1,\"x\":1,\"y\":2,\"z\":3,\"diameter\":2,\"kind\":\"boundary\",\"corner\":1,"
+                     "\"axis\":[0,0,1],\"length\":2,\"side\":\"exterior\",\"face\":{\"triangle\":4,\"u\":0.25,\"v\":0.5}}]}",
+                     true) == "schema.type");
+}
+
 TEST_CASE("nails codec: 500,000 nails", "[nails][large]") {
     const std::size_t count = 500000;
     NailTable t = make_2d(count, 99);
