@@ -191,6 +191,7 @@ internal sealed class Settings
             CheckRecents(failures);
             HomeRulesSelfTest.Run(failures);
             ShapeFieldRulesSelfTest.Run(failures);
+            FieldRulesSelfTest.Run(failures);
         }
         catch (Exception exception)
         {
