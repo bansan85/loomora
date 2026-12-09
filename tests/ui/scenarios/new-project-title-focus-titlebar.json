@@ -1,0 +1,14 @@
+{
+  "name": "new-project-title-focus-titlebar",
+  "description": "New project in the title bar gives the focus to the project title, with its whole text selected, so that the person names the project at once. The button runs the same command as Ctrl+N (ShellWindow accelerator), so this scenario covers both. The Home page stays shown: only the focus moves.",
+  "assumptions": [
+    "no fixture: the project is created by New project in the title bar and nothing is saved, so no prompt is asked",
+    "the title box is the TextBox project.title-box of the title bar; its text is the default name, all of it selected",
+    "Ctrl+N itself is not sent by this runner (no key step, SendInput is not used); its accelerator calls ProjectCommands.NewAsync, the command of the button"
+  ],
+  "steps": [
+    {"invoke": "project.new-project-button"},
+    {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
+    {"expect_focus": "project.title-box", "selected": "all", "timeout_ms": 10000}
+  ]
+}
