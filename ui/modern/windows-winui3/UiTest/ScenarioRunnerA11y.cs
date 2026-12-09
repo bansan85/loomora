@@ -3,6 +3,7 @@
 // same UI Automation client as a screen reader, never through the session objects.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
@@ -240,6 +241,71 @@ internal sealed partial class ScenarioRunner
         string text = e is ContentControl { Content: string content } ? " " + Quote(content) : string.Empty;
         string name = e.Name.Length != 0 ? " x:Name=" + e.Name : string.Empty;
         return e.GetType().Name + name + text;
+    }
+
+    // ---- expect_focus ----
+
+    // `{"expect_focus": "<id>"}`: the control has the keyboard focus. With `"selected": "all"` it is a TextBox whose whole text
+    // is selected. Read again until the timeout of the step ends, since a page takes the focus once it is shown.
+    private async Task ExpectFocusAsync(JsonElement step, string label, int timeout)
+    {
+        string id = step.GetProperty("expect_focus").GetString()!;
+        bool selectAll = false;
+        if (step.TryGetProperty("selected", out JsonElement mode))
+        {
+            if (mode.ValueKind != JsonValueKind.String || mode.GetString() != "all")
+            {
+                _lines.FailExpected(Name, label, id, "\"selected\": \"all\", or no selected key", mode.GetRawText());
+                return;
+            }
+            selectAll = true;
+        }
+        FrameworkElement? element = await FindAsync(id, timeout, shownOnly: true);
+        if (element == null)
+        {
+            NotFound(label, id, timeout);
+            return;
+        }
+        DateTime end = DateTime.UtcNow.AddMilliseconds(timeout);
+        string? problem = FocusProblem(element, selectAll);
+        while (problem != null && DateTime.UtcNow < end)
+        {
+            await Task.Delay(50);
+            problem = FocusProblem(element, selectAll);
+        }
+        string wanted = selectAll ? "the focus, with the whole text selected" : "the focus";
+        if (problem == null)
+            _lines.Pass(Name, label, id + " has " + wanted);
+        else
+            _lines.FailExpected(Name, label, id, wanted, problem);
+    }
+
+    // What is wrong with the focus of the element (or with its selection), or null when the step is met.
+    private static string? FocusProblem(FrameworkElement element, bool selectAll)
+    {
+        if (element.XamlRoot == null)
+            return "not in a window";
+        object? focused = FocusManager.GetFocusedElement(element.XamlRoot);
+        if (!ReferenceEquals(focused, element))
+            return "focus on " + DescribeFocus(focused);
+        if (!selectAll)
+            return null;
+        if (element is not TextBox box)
+            return "no TextBox (" + element.GetType().Name + ")";
+        if (box.Text.Length == 0 || box.SelectionStart != 0 || box.SelectionLength != box.Text.Length)
+            return "selection of " + box.SelectionLength.ToString(CultureInfo.InvariantCulture) + " of " +
+                   box.Text.Length.ToString(CultureInfo.InvariantCulture) + " characters";
+        return null;
+    }
+
+    // The automation id of the focused element, or its class name when it has none.
+    private static string DescribeFocus(object? focused)
+    {
+        if (focused is null)
+            return "no element";
+        if (focused is FrameworkElement element && AutomationProperties.GetAutomationId(element).Length > 0)
+            return AutomationProperties.GetAutomationId(element);
+        return focused.GetType().Name;
     }
 
     // ---- expect_live and expect_announced ----
