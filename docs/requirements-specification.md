@@ -259,7 +259,7 @@ Each shape is parameterizable (real dimensions in cm/mm, ratio) and can be used 
 | **Heart** | `x = 16 sin³t`, `y = 13 cos t − 5 cos 2t − 2 cos 3t − cos 4t` |
 | **Drop / teardrop** | `x = a cos t`, `y = b sin t · sinᵐ(t/2)` |
 | **Star** | N points (4 to 12), inner radius r and outer radius R |
-| Clover / rosette | Polar curve `r = a cos(kθ)` or `a sin(kθ)`, k = 3, 4, 5 |
+| Clover / rosette | Number of petals n = 2 to 20. Odd n: rose `r = a cos(nθ)` or `a sin(nθ)`, n petals. Even n: `r = a (1 + cos(nθ) / 2)` or `a (1 + sin(nθ) / 2)`, n lobes |
 | Crescent moon | Boolean difference of two offset circles |
 | CSV coordinates | Closed polyline in mm read from a CSV file (x, y), converted to a boundary polygon |
 
