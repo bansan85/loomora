@@ -1,6 +1,6 @@
 {
   "name": "a11y-names",
-  "description": "Accessibility (FR-035, SC-008, T097). Part 1: on every page the runner checks that each working control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible name (expect_named window: the shell and the page; the expanders are opened first so that their controls are shown; the rows of the lists are named too). Part 2: the status texts and info bars that report progress, errors, saved and refused are live regions (expect_live: LiveSetting Polite or Assertive). Part 3: the changes of those texts raise a LiveRegionChanged event that the runner receives as a UI Automation client (expect_announced): workshop progress (step, repeat, bookmark), a refused open (a missing file, an invalid file) and the unsaved and saved notices of the shell. Part 4: Tab follows the reading order on the Home, Nail layouts (list and editor) and Workshop (paths and player) pages (expect_tab_order: the Tab key is posted to the window, each stop has a listed automation id, the stops follow the rows from the top and each row from the left, every working control of the page that takes the focus is reached).",
+  "description": "Accessibility (FR-035, SC-008, T097). Part 1: on every page the runner checks that each working control shown has an automation id listed in tests/ui/automation-ids.md and a non-empty accessible name (expect_named window: the shell and the page; the expanders are opened first so that their controls are shown; the rows of the lists are named too). Part 2: the status texts and info bars that report progress, errors, saved and refused are live regions (expect_live: LiveSetting Polite or Assertive). Part 3: the changes of those texts raise a LiveRegionChanged event that the runner receives as a UI Automation client (expect_announced): workshop progress (step, repeat, bookmark), a refused open (a missing file, an invalid file) and the unsaved and saved notices of the shell. Part 4: Tab follows the reading order on the Home, Nail layouts (list and editor), Spools (list) and Workshop (paths and player) pages (expect_tab_order: the Tab key is posted to the window, each stop has a listed automation id, the stops follow the rows from the top and each row from the left, every working control of the page that takes the focus is reached).",
   "assumptions": [
     "MISSING STEP (contract), added with this scenario: expect_named, expect_live, expect_announced and expect_tab_order (contracts/ui-test-mode.md, UiTest/ScenarioRunnerA11y.cs). The runner reads the names through the automation peers (GetName), the live setting through the property and the peer, the live-region events through a UI Automation client event handler on the main window (a screen reader's way), and the Tab order by posting the Tab key to the window of the XAML content (WM_KEYDOWN, never SendInput: the system keyboard would go to the window in front, which another application or another test run may own).",
     "WinUI raises no LiveRegionChanged event when a TextBlock or an InfoBar that has a LiveSetting changes (observed with WinAppSDK 2.6.5: the handler received the invoke events and none of that kind). Prototype/LiveRegions.cs raises it, for every element of a page or of the shell whose LiveSetting is Polite or Assertive. Without that class the expect_announced steps of Part 3 fail.",
@@ -46,7 +46,7 @@
 
     {"go": "shell.nav-layouts"},
     {"expect_named": "window"},
-    {"expect_tab_order": "shell.content-frame", "first": "layouts.layout-list"},
+    {"expect_tab_order": "shell.content-frame", "first": "layouts.add-layout-button"},
     {"expect_live": "layouts.status-bar", "setting": "polite"},
     {"invoke": "layouts.layout1-actions-button"},
     {"invoke": "layouts.edit-menu-item"},
@@ -55,6 +55,7 @@
 
     {"go": "shell.nav-spools"},
     {"expect_named": "window"},
+    {"expect_tab_order": "shell.content-frame", "first": "spools.add-spool-button"},
 
     {"go": "shell.nav-network"},
     {"expect_named": "window"},
