@@ -96,10 +96,11 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- The picker of the shape of a new support (2D of Add support): one tile per shape, four to a row. Back returns to the list. -->
+        <!-- The picker of the shape of a new support (2D of Add support): one tile per shape, up to five to a row. Back returns to the list. -->
         <ScrollViewer x:Name="PickerScroll" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="supports.shape-picker">
-            <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+            <!-- Five tiles of 144 px plus the padding: the grid wraps at five. -->
+            <StackPanel Padding="24" Spacing="24" MaxWidth="768">
                 <Button Tag="window" Click="PickerBack_Click" HorizontalAlignment="Left"
                         AutomationProperties.Name="Back to the supports"
                         ToolTipService.ToolTip="Back to the supports"
