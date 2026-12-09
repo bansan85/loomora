@@ -292,25 +292,28 @@ internal static class ProjectCommands
     }
 
     // New: asks before it closes the open project, then about a running computation, then makes an empty project, unsaved
-    // until Save as.
-    public static async Task NewAsync()
+    // until Save as. Returns true when the project was created.
+    public static async Task<bool> NewAsync()
     {
         if (running)
-            return;
+            return false;
         running = true;
         try
         {
             XamlRoot? root = Root();
             if (root == null || !await ConfirmNewAsync(root))
-                return;
+                return false;
             if (!await ConfirmStopRunAsync(root, "A computation is running. Creating a new project stops it.",
                                            "Stop and create"))
-                return;
+                return false;
             SessionResult result = Session.New(NewProjectTitle);
-            if (result.Succeeded)
-                ProjectState.MarkClean();
-            else
+            if (!result.Succeeded)
+            {
                 Notice.Error("New project", result.Reason, result.Unchanged, NextStep(result.Code, "Try again."));
+                return false;
+            }
+            ProjectState.MarkClean();
+            return true;
         }
         finally
         {
