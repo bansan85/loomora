@@ -42,6 +42,9 @@ public sealed partial class SupportsPage : Page
     // The zones of the support being edited: copies, so that the support keeps its own zones until it is saved.
     private readonly ObservableCollection<ZoneItem> _zones = new ObservableCollection<ZoneItem>();
 
+    // The position fields of the zone being edited: a position out of range is flagged and not taken.
+    private readonly FieldGate _zoneGate = new FieldGate();
+
     // The support being edited (null for a new one), the polyline of its free silhouette (null for another shape) and
     // the parameters it had when the editor was opened, to tell a change of the shape from a change of the name alone.
     private SupportItem? _editing;
@@ -77,13 +80,13 @@ public sealed partial class SupportsPage : Page
         Unavailable.Apply(Add3DMenuItem, "support.3d");
         SupportList.ItemsSource = _supports;
         ZoneList.ItemsSource = _zones;
-        // No field clamps a value: each one flags a value out of range and does not take it (ShapeFieldRules).
-        SupportShape.Unclamped = true;
         SupportShape.SpecChanged += Shape_SpecChanged;
         NameBox.TextChanged += NameBox_TextChanged;
         ZoneList.SelectionChanged += ZoneList_SelectionChanged;
         ZoneXBox.ValueChanged += ZonePosition_ValueChanged;
         ZoneYBox.ValueChanged += ZonePosition_ValueChanged;
+        _zoneGate.Add(ZoneXBox, ZoneXFrame, ZoneXRule.Problem, ZoneEditorShown);
+        _zoneGate.Add(ZoneYBox, ZoneYFrame, ZoneYRule.Problem, ZoneEditorShown);
         SupportPreview.ZonePressed += (sender, tag) => ZoneList.SelectedItem = tag;
         SupportPreview.ZoneMoved += SupportPreview_ZoneMoved;
         Session.Changed += Session_Changed;
@@ -508,22 +511,14 @@ public sealed partial class SupportsPage : Page
     }
 
     // The message of the first field of the editor that holds a value out of range (the shape or the zone position), or null.
-    private string? FieldProblem() => SupportShape.Problem ?? ZonePositionProblem();
-
-    // The message of the position fields of the zone being edited, or null when both take their value.
-    private string? ZonePositionProblem()
+    // Checking the zone position frames its fields.
+    private string? FieldProblem()
     {
-        if (ZoneEditor.Visibility != Visibility.Visible)
-            return null;
-        return ZoneXRule.Problem(ZoneXBox.Value) ?? ZoneYRule.Problem(ZoneYBox.Value);
+        string? zone = _zoneGate.Check();
+        return SupportShape.Problem ?? zone;
     }
 
-    // Frames each position field in the error colour while it holds a value out of range.
-    private void MarkZonePosition()
-    {
-        ShapeConfigPanel.Mark(ZoneXBox, ZoneXFrame, ZoneXRule.Problem(ZoneXBox.Value));
-        ShapeConfigPanel.Mark(ZoneYBox, ZoneYFrame, ZoneYRule.Problem(ZoneYBox.Value));
-    }
+    private bool ZoneEditorShown() => ZoneEditor.Visibility == Visibility.Visible;
 
     // The zones as the stage draws them: each resolved outline, at its position. A zone whose shape is refused is left out.
     private List<StageZone> StageZones()
@@ -566,7 +561,7 @@ public sealed partial class SupportsPage : Page
             ZoneYBox.Value = zone.Y;
         }
         NoZonesText.Visibility = Show(_zones.Count == 0);
-        MarkZonePosition();
+        _zoneGate.Check();
         _loadingZone = false;
     }
 
@@ -597,8 +592,7 @@ public sealed partial class SupportsPage : Page
         ZoneItem? zone = SelectedZone();
         if (_loadingZone || zone == null)
             return;
-        MarkZonePosition();
-        if (ZonePositionProblem() == null)
+        if (_zoneGate.Check() == null)
         {
             zone.X = ZoneXBox.Value;
             zone.Y = ZoneYBox.Value;
@@ -647,7 +641,7 @@ public sealed partial class SupportsPage : Page
         _loadingZone = true;
         ZoneXBox.Value = zone.X;
         ZoneYBox.Value = zone.Y;
-        MarkZonePosition();
+        _zoneGate.Check();
         _loadingZone = false;
     }
 

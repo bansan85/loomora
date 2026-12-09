@@ -1,0 +1,56 @@
+// The number fields of a page, each with the check its value must pass before the value is taken. A field that holds a value
+// out of range gets a frame in the error colour (the FieldFrame style of App.xaml) and its message as its help text. The box
+// has no bound of its own: nothing is clamped, the check decides, so a value out of range stays visible and flagged.
+using System;
+using System.Collections.Generic;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+
+namespace Loomora.WinUI.Prototype;
+
+internal sealed class FieldGate
+{
+    private sealed record CheckedField(NumberBox Box, Border Frame, Func<double, string?> Check, Func<bool>? Shown);
+
+    private readonly List<CheckedField> _fields = new List<CheckedField>();
+
+    // Adds a field. Check returns the message for a value the field does not take, or null. Shown tells whether the field is
+    // on the page now (a field of a hidden panel is not checked); by default a field is shown when its frame and box are.
+    public void Add(NumberBox box, Border frame, Func<double, string?> check, Func<bool>? shown = null)
+    {
+        box.Minimum = -double.MaxValue;
+        box.Maximum = double.MaxValue;
+        _fields.Add(new CheckedField(box, frame, check, shown));
+        box.ValueChanged += (sender, args) => Check();
+    }
+
+    // Checks each shown field, frames it, and returns the message of the first field in error (in the order of Add), or null when
+    // every shown field takes its value. An action of the page refuses while the result is not null.
+    public string? Check()
+    {
+        string? first = null;
+        foreach (CheckedField field in _fields)
+        {
+            bool shown = field.Shown != null ? field.Shown() : IsShown(field.Box, field.Frame);
+            string? problem = shown ? field.Check(field.Box.Value) : null;
+            Mark(field.Box, field.Frame, problem);
+            first ??= problem;
+        }
+        return first;
+    }
+
+    private static bool IsShown(NumberBox box, Border frame)
+    {
+        return box.Visibility == Visibility.Visible && frame.Visibility == Visibility.Visible;
+    }
+
+    // Frames the field in the error colour with the message as its help text. A field that takes its value has neither.
+    internal static void Mark(NumberBox box, Border frame, string? problem)
+    {
+        frame.BorderBrush = problem == null ? null : (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+        AutomationProperties.SetHelpText(box, problem ?? string.Empty);
+        ToolTipService.SetToolTip(box, problem);
+    }
+}
