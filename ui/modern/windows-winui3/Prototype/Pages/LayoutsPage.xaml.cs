@@ -721,6 +721,13 @@ public sealed partial class LayoutsPage : Page
             await _loading;
             if (_nails == null)
                 return;
+            // A shape field that holds a value out of range is not saved: the zone keeps its last valid shape.
+            if (NailShapePanel.Problem != null)
+            {
+                Notice.Error("Saving the layout", NailShapePanel.Problem, "The layout was not changed.",
+                             "Correct the field and save again.");
+                return;
+            }
             if (!TryNumber(MinDistanceBox.Text, out double minDistance))
             {
                 Notice.Error("Saving the layout", "The minimum distance (mm) must be a number.",

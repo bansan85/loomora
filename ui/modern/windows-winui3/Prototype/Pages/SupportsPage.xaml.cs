@@ -24,6 +24,8 @@ public sealed partial class SupportsPage : Page
     private const double StackedStageHeight = 360;
     private const string FreeSilhouette = "CSV coordinates";
     private const string NoFileChosen = "No file chosen";
+    private static readonly FieldRule ZoneXRule = ShapeFieldRules.ZonePosition("X (mm from the centre)");
+    private static readonly FieldRule ZoneYRule = ShapeFieldRules.ZonePosition("Y (mm from the centre)");
     private const string BusyReason = "Another operation is in progress.";
     private const string RemoveHelp = "Removes the support from the project. The dependents dialog asks first when results or layouts use it.";
     private const string ColourHelp = "Opens the colour picker. The support takes the colour you confirm.";
@@ -75,7 +77,7 @@ public sealed partial class SupportsPage : Page
         Unavailable.Apply(Add3DMenuItem, "support.3d");
         SupportList.ItemsSource = _supports;
         ZoneList.ItemsSource = _zones;
-        // No field limits a value: the shape module refuses one out of range and names the field.
+        // No field clamps a value: each one flags a value out of range and does not take it (ShapeFieldRules).
         SupportShape.Unclamped = true;
         SupportShape.SpecChanged += Shape_SpecChanged;
         NameBox.TextChanged += NameBox_TextChanged;
@@ -309,6 +311,14 @@ public sealed partial class SupportsPage : Page
     private async Task SaveAsync()
     {
         SupportItem? previous = _editing;
+        // A field that holds a value out of range is not saved: the shape keeps its last valid values, so it is refused here.
+        string? fieldProblem = FieldProblem();
+        if (fieldProblem != null)
+        {
+            ShowProblem(fieldProblem);
+            Notice.Error("Saving the support", fieldProblem, "The project is unchanged.", "Correct the field and save again.");
+            return;
+        }
         ShapeSpec spec = SupportShape.Spec;
         string name = NameOf(spec);
         string frameParams = SupportStore.FrameParams(name, _background, spec, _polyline, _zones);
@@ -494,7 +504,25 @@ public sealed partial class SupportsPage : Page
         ShowColour();
         if (outline != null)
             problem = SupportStore.Validate(SupportStore.FrameParams(NameOf(spec), _background, spec, _polyline, _zones));
-        ShowProblem(problem);
+        ShowProblem(FieldProblem() ?? problem);
+    }
+
+    // The message of the first field of the editor that holds a value out of range (the shape or the zone position), or null.
+    private string? FieldProblem() => SupportShape.Problem ?? ZonePositionProblem();
+
+    // The message of the position fields of the zone being edited, or null when both take their value.
+    private string? ZonePositionProblem()
+    {
+        if (ZoneEditor.Visibility != Visibility.Visible)
+            return null;
+        return ZoneXRule.Problem(ZoneXBox.Value) ?? ZoneYRule.Problem(ZoneYBox.Value);
+    }
+
+    // Frames each position field in the error colour while it holds a value out of range.
+    private void MarkZonePosition()
+    {
+        ShapeConfigPanel.Mark(ZoneXBox, ZoneXFrame, ZoneXRule.Problem(ZoneXBox.Value));
+        ShapeConfigPanel.Mark(ZoneYBox, ZoneYFrame, ZoneYRule.Problem(ZoneYBox.Value));
     }
 
     // The zones as the stage draws them: each resolved outline, at its position. A zone whose shape is refused is left out.
@@ -538,6 +566,7 @@ public sealed partial class SupportsPage : Page
             ZoneYBox.Value = zone.Y;
         }
         NoZonesText.Visibility = Show(_zones.Count == 0);
+        MarkZonePosition();
         _loadingZone = false;
     }
 
@@ -562,13 +591,18 @@ public sealed partial class SupportsPage : Page
         RedrawPreview(SupportShape.Spec);
     }
 
+    // A position out of range is flagged and not taken: the zone keeps its last valid position.
     private void ZonePosition_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
         ZoneItem? zone = SelectedZone();
         if (_loadingZone || zone == null)
             return;
-        zone.X = Number(ZoneXBox);
-        zone.Y = Number(ZoneYBox);
+        MarkZonePosition();
+        if (ZonePositionProblem() == null)
+        {
+            zone.X = ZoneXBox.Value;
+            zone.Y = ZoneYBox.Value;
+        }
         RedrawPreview(SupportShape.Spec);
     }
 
@@ -613,6 +647,7 @@ public sealed partial class SupportsPage : Page
         _loadingZone = true;
         ZoneXBox.Value = zone.X;
         ZoneYBox.Value = zone.Y;
+        MarkZonePosition();
         _loadingZone = false;
     }
 

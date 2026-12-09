@@ -5,6 +5,7 @@ using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -23,6 +24,9 @@ internal sealed partial class ShapeConfigPanel : UserControl
     private bool _loading;
     private bool _showSize = true;
     private bool _unclamped;
+
+    // The shape of the last change in which every shown field took its value (null before the first one).
+    private ShapeSpec? _lastValid;
     private readonly Dictionary<NumberBox, (double Minimum, double Maximum)> _ranges = new Dictionary<NumberBox, (double, double)>();
 
     public ShapeConfigPanel()
@@ -48,8 +52,13 @@ internal sealed partial class ShapeConfigPanel : UserControl
     // Raised whenever a field changes (not while SetSpec fills them: then once, at the end).
     public event EventHandler? SpecChanged;
 
-    // The shape and the sizes and details of the shape, as they are in the fields now.
-    public ShapeSpec Spec => new ShapeSpec(Shape, Number(WidthBox, DefaultSize), Number(HeightBox, DefaultSize), CurrentDetails());
+    // The shape and the sizes and details of the shape: the values of the fields while every shown field takes its value,
+    // else the last values that were all taken. Problem names the field that holds a value out of range.
+    public ShapeSpec Spec => _lastValid ?? ReadSpec();
+
+    // The message of the first shown field that holds a value out of range (ShapeFieldRules), or null when every shown field
+    // takes its value. The page does not save while it is set.
+    public string? Problem { get; private set; }
 
     public string Shape
     {
@@ -58,8 +67,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
     }
 
     // False (the default): each number field keeps the range of its header, which the spin buttons and a typed value
-    // are limited to. True: no field limits a value, so that the page can give it to the shape module, which refuses
-    // a value out of range by naming the field (nothing is clamped silently).
+    // are limited to. True: no field limits a value. A value out of range is flagged (Problem, the frame of its field)
+    // and not taken, so nothing is clamped silently.
     public bool Unclamped
     {
         get => _unclamped;
@@ -197,7 +206,16 @@ internal sealed partial class ShapeConfigPanel : UserControl
     {
         if (!IsBuilt())
             return;
-        UpdateDetails(CurrentShape(), Number(WidthBox, DefaultSize), Number(HeightBox, DefaultSize), CurrentDetails());
+        string shape = CurrentShape();
+        ShowFields(shape);
+        Problem = CheckFields(shape);
+        if (Problem == null)
+        {
+            _lastValid = ReadSpec();
+            DetailsHint.Text = Describe(shape, _lastValid.WidthMm, _lastValid.HeightMm, _lastValid.Details);
+        }
+        else
+            DetailsHint.Text = "The shape keeps its last valid values until the flagged field is corrected.";
         if (!_loading)
             SpecChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -268,8 +286,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         return (int)Math.Round(Number(box, fallback));
     }
 
-    // Shows only the details of the chosen shape, and says the values the shape is drawn with.
-    private void UpdateDetails(string shape, double widthMm, double heightMm, ShapeDetails d)
+    // Shows only the fields of the chosen shape.
+    private void ShowFields(string shape)
     {
         bool singleSize = UsesShorterSide(shape);
         WidthBox.Visibility = Show(!singleSize);
@@ -286,7 +304,57 @@ internal sealed partial class ShapeConfigPanel : UserControl
         CornerBox.Visibility = Show(shape == "Rectangle" || shape == "Square");
         ExponentBox.Visibility = Show(shape == "Drop");
         FreeShapeHint.Visibility = Show(shape == FreeSilhouette);
-        DetailsHint.Text = Describe(shape, widthMm, heightMm, d);
+    }
+
+    // The shape and the values of the fields as they are now, without a check.
+    private ShapeSpec ReadSpec()
+    {
+        return new ShapeSpec(CurrentShape(), Number(WidthBox, DefaultSize), Number(HeightBox, DefaultSize), CurrentDetails());
+    }
+
+    // Each number field with its frame and its rule. The size fields share the size rule; the label names the field.
+    private IEnumerable<(NumberBox Box, Border Frame, FieldRule Rule)> NumberFields()
+    {
+        yield return (WidthBox, WidthFrame, ShapeFieldRules.Size("Width (mm)"));
+        yield return (HeightBox, HeightFrame, ShapeFieldRules.Size("Height (mm)"));
+        yield return (DiameterBox, DiameterFrame, ShapeFieldRules.Size("Diameter (mm)"));
+        yield return (SideBox, SideFrame, ShapeFieldRules.Size("Side (mm)"));
+        yield return (SidesBox, SidesFrame, ShapeFieldRules.Sides);
+        yield return (PointsBox, PointsFrame, ShapeFieldRules.Points);
+        yield return (InnerBox, InnerFrame, ShapeFieldRules.InnerPercent);
+        yield return (PetalsBox, PetalsFrame, ShapeFieldRules.Petals);
+        yield return (CrescentBox, CrescentFrame, ShapeFieldRules.CrescentPercent);
+        yield return (OffsetBox, OffsetFrame, ShapeFieldRules.OffsetPercent);
+        yield return (CornerBox, CornerFrame, ShapeFieldRules.CornerPercent);
+        yield return (ExponentBox, ExponentFrame, ShapeFieldRules.Exponent);
+    }
+
+    // Checks each shown number field and frames it. Returns the message of the first field that holds a value out of range, or
+    // null. The crescent rule (its two circles cross) is checked once every field takes its value.
+    private string? CheckFields(string shape)
+    {
+        string? first = null;
+        foreach ((NumberBox box, Border frame, FieldRule rule) in NumberFields())
+        {
+            string? problem = box.Visibility == Visibility.Visible ? rule.Problem(box.Value) : null;
+            Mark(box, frame, problem);
+            first ??= problem;
+        }
+        if (first == null && shape == "Crescent moon")
+        {
+            first = ShapeFieldRules.CrescentProblem(CrescentBox.Value, OffsetBox.Value);
+            Mark(OffsetBox, OffsetFrame, first);
+        }
+        return first;
+    }
+
+    // Shows the frame of a field in the error colour, with the message as its help text, when the field holds a value out of
+    // range. A field that takes its value has no frame colour and no help text.
+    internal static void Mark(NumberBox box, Border frame, string? problem)
+    {
+        frame.BorderBrush = problem == null ? null : (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+        AutomationProperties.SetHelpText(box, problem ?? string.Empty);
+        ToolTipService.SetToolTip(box, problem);
     }
 
     private static Visibility Show(bool shown)
