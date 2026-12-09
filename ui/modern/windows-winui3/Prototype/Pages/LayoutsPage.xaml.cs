@@ -90,9 +90,13 @@ public sealed partial class LayoutsPage : Page
 
     private bool _busy;
 
+    // The number fields of the layout and their rules (FieldRules).
+    private readonly FieldGate _gate = new FieldGate();
+
     public LayoutsPage()
     {
         InitializeComponent();
+        RegisterFields();
         Notice.WireAll(this);
 
         // The range moves the handle (it is clamped into it): the guard keeps that move from changing the field.
@@ -700,6 +704,15 @@ public sealed partial class LayoutsPage : Page
     // The nails are drawn at the diameter of the field.
     private void NailDiameterBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => RedrawPreview();
 
+    // The number fields of the layout and their rules (FieldRules). A value out of range is flagged and not saved.
+    private void RegisterFields()
+    {
+        _gate.Add(OffsetXBox, OffsetXFrame, FieldRules.Offset("x (mm)").Problem);
+        _gate.Add(OffsetYBox, OffsetYFrame, FieldRules.Offset("y (mm)").Problem);
+        _gate.Add(NailCountBox, NailCountFrame, FieldRules.NailCount.Problem);
+        _gate.Add(NailDiameterBox, NailDiameterFrame, FieldRules.NailDiameter.Problem);
+    }
+
     // The number of nails allowed (0: no maximum) and the zone, as the page shows them, for the save.
     private int MaxNails() => double.IsNaN(NailCountBox.Value) ? 0 : (int)Math.Clamp(NailCountBox.Value, 0, 100000);
 
@@ -726,6 +739,11 @@ public sealed partial class LayoutsPage : Page
             {
                 Notice.Error("Saving the layout", NailShapePanel.Problem, "The layout was not changed.",
                              "Correct the field and save again.");
+                return;
+            }
+            if (_gate.Check() is string field)
+            {
+                Notice.Error("Saving the layout", field + ".", "The layout was not changed.", "Correct the field and save again.");
                 return;
             }
             if (!TryNumber(MinDistanceBox.Text, out double minDistance))

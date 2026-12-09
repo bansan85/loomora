@@ -67,6 +67,9 @@ public sealed partial class ComputePage : Page
     // events raised while the XAML is parsed are not changes.
     private bool _loading = true;
 
+    // The number fields of the parameters and their rules (FieldRules): a value out of range is flagged and not saved.
+    private readonly FieldGate _gate = new FieldGate();
+
     // The session handles the controls were last loaded for (a new, opened or saved project replaces them).
     private int _generation = -1;
     private string? _projectId;
@@ -105,6 +108,7 @@ public sealed partial class ComputePage : Page
     public ComputePage()
     {
         InitializeComponent();
+        RegisterFields();
         _previewTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _previewTimer.Interval = TimeSpan.FromMilliseconds(500);
         _previewTimer.Tick += (sender, e) => _ = RefreshPreviewAsync();
@@ -715,47 +719,37 @@ public sealed partial class ComputePage : Page
 
     // ---- saving ----
 
-    // The reason a value cannot be saved, worded like the backend's check (ADR 0025 and 0026: lines 1 to 100000,
-    // maximum length above 0 up to 100000 m, error threshold 0 to 100 percent, start nail a nail number or empty);
-    // null when every value is acceptable.
+    // The number fields and their rules. A field of a pattern or of an algorithm that is not chosen is not checked, as it is not saved.
+    private void RegisterFields()
+    {
+        _gate.Add(HatchAngleBox, HatchAngleFrame, FieldRules.HatchingAngle("Hatching angle (degrees)").Problem,
+                  () => FillPatternChosen() == JobsEntry.HatchingPattern);
+        _gate.Add(HatchStepBox, HatchStepFrame, FieldRules.HatchingStep("Hatching step (mm)").Problem,
+                  () => FillPatternChosen() == JobsEntry.HatchingPattern);
+        _gate.Add(CellSizeBox, CellSizeFrame, FieldRules.CellSize("Cell size (mm)").Problem,
+                  () => FillPatternChosen() == JobsEntry.PolygonalPattern);
+        _gate.Add(LambdaBox, LambdaFrame, FieldRules.Lambda.Problem, () => AlgorithmChosen() == JobsEntry.LeastSquares);
+        _gate.Add(IterationsBox, IterationsFrame, FieldRules.Iterations.Problem,
+                  () => AlgorithmChosen() == JobsEntry.Metaheuristic);
+        _gate.Add(SeedBox, SeedFrame, FieldRules.Seed.Problem);
+        _gate.Add(LinesBox, LinesFrame, FieldRules.Lines.Problem);
+        _gate.Add(MaxLengthBox, MaxLengthFrame, FieldRules.MaxLength.Problem);
+        _gate.Add(ErrorThresholdBox, ErrorThresholdFrame, FieldRules.ErrorThreshold.Problem);
+        _gate.Add(StartNailBox, StartNailFrame, FieldRules.StartNail.Problem);
+    }
+
+    // The reason a value cannot be saved: the first field out of range (FieldGate), then the name of the result; null when every
+    // value is acceptable.
     private string? Problem()
     {
-        if (!IsWhole(LinesBox.Value, 1, 100000))
-            return "Number of lines must be a whole number from 1 to 100000.";
-        if (double.IsNaN(MaxLengthBox.Value) || MaxLengthBox.Value <= 0 || MaxLengthBox.Value > 100000)
-            return "Maximum string length must be above 0 and at most 100000 m.";
-        if (double.IsNaN(ErrorThresholdBox.Value) || ErrorThresholdBox.Value < 0 || ErrorThresholdBox.Value > 100)
-            return "Error threshold must be from 0 to 100 percent.";
-        if (!double.IsNaN(StartNailBox.Value) && !IsWhole(StartNailBox.Value, 0, 4294967295))
-            return "Start nail must be a nail number, or empty for the first nail.";
+        string? field = _gate.Check();
+        if (field != null)
+            return field + ".";
         // The name of the result: at most 256 bytes of UTF-8; an empty name is not stored (ADR 0028, point 2).
         if (Encoding.UTF8.GetByteCount(ResultNameBox.Text) > 256)
             return "Name of the result must be at most 256 bytes in UTF-8.";
-        if (!IsWhole(SeedBox.Value, 0, 2147483647))
-            return "Seed must be a whole number from 0 to 2147483647.";
-        // Only the chosen fill pattern and algorithm are saved, so only their values are checked.
-        string fill = FillPatternChosen();
-        if (fill == JobsEntry.HatchingPattern)
-        {
-            if (!InRange(HatchAngleBox.Value, 0, 180))
-                return "Hatching angle must be a number from 0 to 180 degrees.";
-            if (!InRange(HatchStepBox.Value, 1, 100))
-                return "Hatching step must be a number from 1 to 100 mm.";
-        }
-        if (fill == JobsEntry.PolygonalPattern && !InRange(CellSizeBox.Value, 1, 100))
-            return "Cell size must be a number from 1 to 100 mm.";
-        string algorithm = AlgorithmChosen();
-        if (algorithm == JobsEntry.LeastSquares && !InRange(LambdaBox.Value, 0, 1000))
-            return "Regularisation lambda must be a number from 0 to 1000.";
-        if (algorithm == JobsEntry.Metaheuristic && !IsWhole(IterationsBox.Value, 1, 1000000))
-            return "Iterations must be a whole number from 1 to 1000000.";
         return null;
     }
-
-    private static bool InRange(double value, double min, double max) => !double.IsNaN(value) && value >= min && value <= max;
-
-    private static bool IsWhole(double value, double min, double max) =>
-        !double.IsNaN(value) && value >= min && value <= max && Math.Abs(value - Math.Round(value)) < 1e-9;
 
     // The fill pattern saved: the one chosen for solid shapes, "none" for a photograph.
     private string FillPatternChosen() => VectorMode
@@ -797,7 +791,7 @@ public sealed partial class ComputePage : Page
     }
 
     // Saves the parameters of the page when they are valid; true when they are saved (or already are). A value out of range
-    // is not saved: the controls show the saved parameters again, and the message gives the allowed range (FR-011).
+    // is not saved: the field keeps its value and is flagged, and the message gives the allowed range (FR-011).
     private async Task<bool> Save()
     {
         if (_loading || !Session.HasProject || Session.IsReadOnly || LinesBox == null || ProblemText == null)
@@ -806,10 +800,7 @@ public sealed partial class ComputePage : Page
         ProblemText.Text = problem == null ? string.Empty : problem + " It is not saved.";
         ProblemText.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
         if (problem != null)
-        {
-            RestoreSaved();
             return false;
-        }
 
         (SessionResult result, string? refused) = await JobsEntry.SetComputePathAsync(Session, PageParameters());
         if (result.Succeeded)
@@ -823,21 +814,6 @@ public sealed partial class ComputePage : Page
                          result.Unchanged.Length > 0 ? result.Unchanged : Unchanged, "Change the value, then try again.");
         }
         return false;
-    }
-
-    // Shows again the parameters the project holds: the last valid ones (every valid change is saved).
-    private void RestoreSaved()
-    {
-        (ComputePathParams saved, bool stored) = JobsEntry.ComputePath(Session);
-        _loading = true;
-        try
-        {
-            ShowParameters(saved, stored);
-        }
-        finally
-        {
-            _loading = false;
-        }
     }
 
     // The reason Start computation is refused for the page: its own range check, then the first refusal of

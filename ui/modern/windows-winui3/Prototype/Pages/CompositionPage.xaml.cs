@@ -76,9 +76,13 @@ public sealed partial class CompositionPage : Page
         Grid.SetRow(Rail, twoColumns ? 0 : 1);
     }
 
+    // The position fields of the layout and of the picture (FieldRules.Offset).
+    private readonly FieldGate _gate = new FieldGate();
+
     public CompositionPage()
     {
         InitializeComponent();
+        RegisterFields();
         NavigationCacheMode = NavigationCacheMode.Required;
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
         SetRanges();

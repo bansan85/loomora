@@ -89,14 +89,18 @@
                                       AutomationProperties.AutomationId="composition.layout-combo" />
                             <!-- The position of the layout on its support, in mm: the offset stored with the layout, as the Nail layouts page shows it. -->
                             <StackPanel Orientation="Horizontal" Spacing="12">
-                                <NumberBox x:Name="XBox" Header="x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                <Border x:Name="XFrame" Style="{StaticResource FieldFrame}">
+                                    <NumberBox x:Name="XBox" Header="x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                            IsEnabled="False" ValueChanged="XBox_ValueChanged"
                                            AutomationProperties.Name="x in millimetres"
                                            AutomationProperties.AutomationId="composition.x-box" />
-                                <NumberBox x:Name="YBox" Header="y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                </Border>
+                                <Border x:Name="YFrame" Style="{StaticResource FieldFrame}">
+                                    <NumberBox x:Name="YBox" Header="y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                            IsEnabled="False" ValueChanged="YBox_ValueChanged"
                                            AutomationProperties.Name="y in millimetres"
                                            AutomationProperties.AutomationId="composition.y-box" />
+                                </Border>
                             </StackPanel>
                         </StackPanel>
 
@@ -109,14 +113,18 @@
                                       AutomationProperties.AutomationId="composition.image-combo" />
                             <!-- The position of the picture in mm from the centre of its crop frame, as the layout's x and y. -->
                             <StackPanel Orientation="Horizontal" Spacing="12">
-                                <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                <Border x:Name="ImageXFrame" Style="{StaticResource FieldFrame}">
+                                    <NumberBox x:Name="ImageXBox" Header="Image x (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                            IsEnabled="False" ValueChanged="ImageX_ValueChanged"
                                            AutomationProperties.Name="Image x in millimetres"
                                            AutomationProperties.AutomationId="composition.image-x-box" />
-                                <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
+                                </Border>
+                                <Border x:Name="ImageYFrame" Style="{StaticResource FieldFrame}">
+                                    <NumberBox x:Name="ImageYBox" Header="Image y (mm)" Width="140" SmallChange="0.1" SpinButtonPlacementMode="Compact"
                                            IsEnabled="False" ValueChanged="ImageY_ValueChanged"
                                            AutomationProperties.Name="Image y in millimetres"
                                            AutomationProperties.AutomationId="composition.image-y-box" />
+                                </Border>
                             </StackPanel>
                             <!-- The orientation of the picture: the quarter turns and the mirrors, as icon buttons on one row. The left turn is the
                                  right one mirrored. -->
