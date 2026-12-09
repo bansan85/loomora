@@ -1,0 +1,67 @@
+{
+  "name": "supports-field-range",
+  "description": "Each number field of the support shape and of the exclusion zone holds a value the shape module takes, or it is flagged: its frame turns to the error colour and the shape problem notice names the field and the bound. A value out of range is never clamped and never taken: the preview keeps the last valid shape, and OK refuses to save while a field is flagged. A flagged field is flagged again as soon as the value is out of range, and the notice closes when the last flagged field is corrected.",
+  "assumptions": [
+    "fixture refgen/basic.loomora (written by python tools/gen_ui_scenarios.py --fixtures --refgen, not committed): one frame Square 50",
+    "the editor of a new support opens on a Rectangle of 200 mm by 200 mm (SupportsPage.OpenEditor)",
+    "the messages are those of ShapeFieldRules (Prototype/ShapeFieldRules.cs): the label of the field, then the bound, for example 'Corner radius (%): must be from 0 to 50'; the labels are the accessible names of the fields",
+    "the bounds are the ones the shape module takes (core/src/shape/shape.cpp, loomora_shape.h): width and height 10 to 2000 mm, sides 3 to 12 (whole), corner radius 0 to 50 %, inner circle radius 10 to 100 %, offset 0 to 100 % with the circles crossing (inner circle radius + offset above 100)",
+    "a zone position is 'X (mm from the centre)' from -1000 to 1000 mm (the UI bound, narrower than the module's)",
+    "the frame colour is not read by the scenario: the error colour and its 2 px outline are checked by the reviewer, the scenario checks the value and the notice",
+    "the project is left unchanged and not saved; OK refuses the save while a field is flagged, so the editor stays open"
+  ],
+  "files": [
+    "refgen/basic.loomora"
+  ],
+  "steps": [
+    {"pick": "refgen/basic.loomora"},
+    {"invoke": "project.open-project-button", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Living room", "timeout_ms": 10000},
+
+    {"go": "shell.nav-supports"},
+    {"invoke": "supports.add-support-menu-button"},
+    {"invoke": "supports.2d-menu-item"},
+    {"expect": "supports.name-box", "value": "Rectangle 200 mm", "timeout_ms": 10000},
+
+    {"set": "shape.corner-number", "value": 60},
+    {"expect": "shape.corner-number", "value": 60},
+    {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+    {"set": "shape.width-number", "value": 0},
+    {"expect": "shape.width-number", "value": 0},
+    {"expect": "supports.shape-problem-notice", "contains": "Width (mm): must be from 10 to 2000"},
+    {"set": "shape.width-number", "value": 200},
+    {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+    {"invoke": "supports.save-support-button"},
+    {"expect": "shape.corner-number", "value": 60},
+    {"expect": "supports.name-box", "value": "Rectangle 200 mm"},
+    {"expect": "supports.shape-problem-notice", "contains": "Corner radius (%): must be from 0 to 50"},
+    {"set": "shape.corner-number", "value": 50},
+    {"expect_absent": "supports.shape-problem-notice"},
+
+    {"set": "shape.shape-combo", "value": "Regular polygon"},
+    {"set": "shape.sides-number", "value": 4.5},
+    {"expect": "supports.shape-problem-notice", "contains": "Sides: must be a whole number from 3 to 12"},
+    {"set": "shape.sides-number", "value": 5},
+    {"expect_absent": "supports.shape-problem-notice"},
+
+    {"set": "shape.shape-combo", "value": "Crescent moon"},
+    {"set": "shape.crescent-number", "value": 80},
+    {"set": "shape.offset-number", "value": 20},
+    {"expect": "supports.shape-problem-notice", "contains": "Offset of the inner circle (%): must be above 20 so that the two circles cross"},
+    {"invoke": "supports.save-support-button"},
+    {"expect": "supports.name-box", "value": "Crescent moon 200 mm"},
+    {"set": "shape.offset-number", "value": 21},
+    {"expect_absent": "supports.shape-problem-notice"},
+
+    {"set": "shape.shape-combo", "value": "Rectangle"},
+    {"invoke": "supports.add-zone-button"},
+    {"set": "supports.zone-x-number", "value": 1001},
+    {"expect": "supports.zone-x-number", "value": 1001},
+    {"expect": "supports.shape-problem-notice", "contains": "X (mm from the centre): must be from -1000 to 1000"},
+    {"set": "supports.zone-x-number", "value": 1000},
+    {"expect_absent": "supports.shape-problem-notice"},
+
+    {"invoke": "supports.back-to-the-supports-button"},
+    {"expect_list": "supports.support-list", "rows": [["Square 50"]]}
+  ]
+}
