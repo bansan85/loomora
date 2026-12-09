@@ -5,6 +5,7 @@ using Loomora.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace Loomora.WinUI.Prototype.Pages;
 
@@ -30,9 +31,33 @@ internal sealed partial class ShapeConfigPanel : UserControl
     public ShapeConfigPanel()
     {
         InitializeComponent();
+        BuildShapeItems();
         RegisterFields();
+        ShapeBox.SelectedIndex = 0; // the first shape, Circle
         ApplyShapeHeader();
         Refresh();
+    }
+
+    // One item per shape of ShapeCatalog: the name is its Tag and its accessible name, and the pictogram comes before it.
+    private void BuildShapeItems()
+    {
+        var icon = (Style)Resources["ShapeIcon"];
+        foreach (ShapeChoice shape in ShapeCatalog.All)
+        {
+            var item = new ComboBoxItem { Tag = shape.Name };
+            AutomationProperties.SetName(item, shape.Name);
+            item.Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children =
+                {
+                    new Path { Style = icon, Data = shape.Pictogram },
+                    new TextBlock { Text = shape.Name, VerticalAlignment = VerticalAlignment.Center },
+                },
+            };
+            ShapeBox.Items.Add(item);
+        }
     }
 
     // The number fields and the rule of each one (ShapeFieldRules). A field out of range is flagged and not taken.
