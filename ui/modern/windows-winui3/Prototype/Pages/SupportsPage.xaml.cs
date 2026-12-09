@@ -78,9 +78,10 @@ public sealed partial class SupportsPage : Page
         Unavailable.Apply(ChooseCsvButton, "support.csv");
         // A 3D support is planned: the 3D item of Add support is shown disabled, with the reason as its help text.
         Unavailable.Apply(Add3DMenuItem, "support.3d");
+        // The CSV coordinates tile of the picker: disabled, with the same reason as its help text.
+        Unavailable.Apply(CsvShapeTile, "support.csv");
         SupportList.ItemsSource = _supports;
         ZoneList.ItemsSource = _zones;
-        ShapeTiles.ItemsSource = ShapeCatalog.All;
         SupportShape.SpecChanged += Shape_SpecChanged;
         NameBox.TextChanged += NameBox_TextChanged;
         ZoneList.SelectionChanged += ZoneList_SelectionChanged;
