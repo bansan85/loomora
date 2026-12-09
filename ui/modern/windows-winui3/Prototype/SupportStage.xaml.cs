@@ -39,7 +39,8 @@ public sealed partial class SupportStage : UserControl
     private sealed record Drawn(Polygon Polygon, Rect Bounds, StageZone Zone);
 
     private readonly MmRulers _rulers;
-    private readonly StageView _view = new StageView();
+    // A support opens at 80 %, and Reset goes back to that zoom.
+    private readonly StageView _view = new StageView(defaultZoom: 0.8);
     private readonly List<Drawn> _drawn = new List<Drawn>();
     private SupportOutlineMm? _support;
 
@@ -105,7 +106,7 @@ public sealed partial class SupportStage : UserControl
         Render();
     }
 
-    // Goes back to the view that fits the whole support (the page does it when it opens another support).
+    // Goes back to the default view of a support: 80 %, no pan (the page does it when it opens another support).
     public void ResetView() => _view.Reset();
 
     private void Stage_SizeChanged(object sender, SizeChangedEventArgs e) => Render();
