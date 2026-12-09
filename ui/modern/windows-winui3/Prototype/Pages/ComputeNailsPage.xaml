@@ -116,16 +116,20 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <NumberBox x:Name="LowThresholdBox" Header="Low threshold" Value="50"
+                            <Border x:Name="LowThresholdFrame" Style="{StaticResource FieldFrame}">
+                                <NumberBox x:Name="LowThresholdBox" Header="Low threshold" Value="50"
                                        SpinButtonPlacementMode="Compact" ValueChanged="Number_Changed"
                                        AutomationProperties.Name="Low threshold"
                                        AutomationProperties.HelpText="Lower limit of the edge gradient (0 to 255)."
                                        AutomationProperties.AutomationId="nails.low-threshold-number" />
-                            <NumberBox x:Name="HighThresholdBox" Grid.Column="1" Header="High threshold" Value="150"
+                            </Border>
+                            <Border x:Name="HighThresholdFrame" Style="{StaticResource FieldFrame}" Grid.Column="1">
+                                <NumberBox x:Name="HighThresholdBox" Header="High threshold" Value="150"
                                        SpinButtonPlacementMode="Compact" ValueChanged="Number_Changed"
                                        AutomationProperties.Name="High threshold"
                                        AutomationProperties.HelpText="Upper limit of the edge gradient (0 to 255)."
                                        AutomationProperties.AutomationId="nails.high-threshold-number" />
+                            </Border>
                         </Grid>
                         <!-- Shown for Sobel only: the two thresholds are disabled and keep their values (contracts/ui-generate-nails.md). -->
                         <TextBlock x:Name="SobelReasonText" Style="{StaticResource Hint}" TextWrapping="Wrap" MaxWidth="480"
@@ -134,12 +138,14 @@
                                    AutomationProperties.AutomationId="nails.sobel-threshold-reason" />
                         <!-- Shown for Photograph pictures only: the grey level that turns the picture into black and white, whose
                              outline gives the nails that the singular points do not fill. Its first value is the automatic one. -->
-                        <NumberBox x:Name="ThresholdBox" Header="Black and white threshold" Minimum="0" Maximum="255"
+                        <Border x:Name="ThresholdFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                            <NumberBox x:Name="ThresholdBox" Header="Black and white threshold"
                                    SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" Visibility="Collapsed"
                                    ValueChanged="ThresholdBox_ValueChanged"
                                    AutomationProperties.Name="Black and white threshold"
                                    AutomationProperties.HelpText="Grey level from 0 to 255 that separates the shape from the background of the photograph."
                                    AutomationProperties.AutomationId="nails.black-white-threshold-number" />
+                        </Border>
                     </StackPanel>
 
                     <StackPanel x:Name="DensityPanel" Spacing="20" Visibility="Collapsed">
@@ -152,11 +158,13 @@
                             <ComboBoxItem Content="Voronoi halftoning" />
                             <ComboBoxItem Content="Poisson disk sampling" />
                         </ComboBox>
-                        <NumberBox x:Name="DensityBox" Header="Density (%)" Value="50"
+                        <Border x:Name="DensityFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                            <NumberBox x:Name="DensityBox" Header="Density (%)" Value="50"
                                    SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                                    AutomationProperties.Name="Density (%)"
                                    AutomationProperties.HelpText="From 0 to 100 percent."
                                    AutomationProperties.AutomationId="nails.density-number" />
+                        </Border>
                     </StackPanel>
 
                     <StackPanel x:Name="MeshPanel" Spacing="20" Visibility="Collapsed">
@@ -168,11 +176,13 @@
                             <ComboBoxItem Content="Adaptive grid" />
                             <ComboBoxItem Content="Delaunay triangulation" />
                         </ComboBox>
-                        <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Value="10"
+                        <Border x:Name="GridSpacingFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                            <NumberBox x:Name="GridSpacingBox" Header="Grid spacing (mm)" Value="10"
                                    SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                                    AutomationProperties.Name="Grid spacing (mm)"
                                    AutomationProperties.HelpText="Distance between two nodes of the mesh, in mm."
                                    AutomationProperties.AutomationId="nails.grid-spacing-number" />
+                        </Border>
                         <CheckBox x:Name="MeshContoursCheck" Content="Take the contours into account" IsChecked="True"
                                   Checked="Contours_Changed" Unchecked="Contours_Changed"
                                   AutomationProperties.Name="Take the contours into account"
@@ -194,23 +204,29 @@
                             <ComboBoxItem Content="Polygonal patterns" />
                         </ComboBox>
                         <StackPanel x:Name="HatchingPanel" Spacing="20">
-                            <NumberBox x:Name="HatchingAngleBox" Header="Angle (degrees)" Value="45"
+                            <Border x:Name="HatchingAngleFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                                <NumberBox x:Name="HatchingAngleBox" Header="Angle (degrees)" Value="45"
                                        SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                                        AutomationProperties.Name="Angle (degrees)"
                                        AutomationProperties.HelpText="Direction of the lines from the horizontal axis, from 0 to 180 degrees."
                                        AutomationProperties.AutomationId="nails.motif-hatching-angle-number" />
-                            <NumberBox x:Name="HatchingStepBox" Header="Step (mm)" Value="5"
+                            </Border>
+                            <Border x:Name="HatchingStepFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                                <NumberBox x:Name="HatchingStepBox" Header="Step (mm)" Value="5"
                                        SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                                        AutomationProperties.Name="Step (mm)"
                                        AutomationProperties.HelpText="Distance between two lines, from 1 to 100 mm, with at most 3 decimals."
                                        AutomationProperties.AutomationId="nails.motif-hatching-step-number" />
+                            </Border>
                         </StackPanel>
                         <StackPanel x:Name="TriangulationPanel" Spacing="20" Visibility="Collapsed">
-                            <NumberBox x:Name="TriangulationSpacingBox" Header="Spacing (mm)" Value="10"
+                            <Border x:Name="TriangulationSpacingFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                                <NumberBox x:Name="TriangulationSpacingBox" Header="Spacing (mm)" Value="10"
                                        SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                                        AutomationProperties.Name="Spacing (mm)"
                                        AutomationProperties.HelpText="Distance between two nails, from 1 to 100 mm, with at most 3 decimals. It sets the size of the triangles."
                                        AutomationProperties.AutomationId="nails.motif-triangulation-spacing-number" />
+                            </Border>
                         </StackPanel>
                         <StackPanel x:Name="PolygonalPanel" Spacing="20" Visibility="Collapsed">
                             <ComboBox x:Name="PolygonalShapeBox" Header="Cell shape" SelectedIndex="0" MinWidth="240"
@@ -222,11 +238,13 @@
                                 <ComboBoxItem Content="Diamonds" />
                                 <ComboBoxItem Content="Honeycomb" />
                             </ComboBox>
-                            <NumberBox x:Name="PolygonalCellSizeBox" Header="Cell size (mm)" Value="10"
+                            <Border x:Name="PolygonalCellSizeFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                                <NumberBox x:Name="PolygonalCellSizeBox" Header="Cell size (mm)" Value="10"
                                        SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left" ValueChanged="Number_Changed"
                                        AutomationProperties.Name="Cell size (mm)"
                                        AutomationProperties.HelpText="Edge length of a cell, from 1 to 100 mm, with at most 3 decimals."
                                        AutomationProperties.AutomationId="nails.motif-polygonal-cell-size-number" />
+                            </Border>
                         </StackPanel>
                         <!-- The answer of the backend for these parameters, before any run (FR-020): the reason it refuses the motif with
                              and the number of strings it would refuse, else the nails the motif gives. -->

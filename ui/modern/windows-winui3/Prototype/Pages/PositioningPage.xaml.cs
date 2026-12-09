@@ -56,9 +56,13 @@ public sealed partial class PositioningPage : Page
     private bool _busy;
     private bool _applying;
 
+    // The number fields of the page and their rules (FieldRules): a value out of range is flagged and not taken.
+    private readonly FieldGate _gate = new FieldGate();
+
     public PositioningPage()
     {
         InitializeComponent();
+        RegisterFields();
         Notice.WireAll(this);
         Unavailable.Apply(AugmentedRealityButton, "positioning.ar");
         Unavailable.Apply(ArBackButton, "positioning.ar");
@@ -206,11 +210,22 @@ public sealed partial class PositioningPage : Page
         await PrintTemplateAsync();
     }
 
+    // The number fields of the page and their rules (FieldRules).
+    private void RegisterFields()
+    {
+        _gate.Add(MarginBox, MarginFrame, FieldRules.Margin.Problem);
+    }
+
     // Export PDF, or Print, as the output choice says.
     private async void TemplateButton_Click(object sender, RoutedEventArgs e)
     {
         if (_busy)
             return;
+        if (_gate.Check() is string problem)
+        {
+            Notice.Error("Nail template", problem + ".", "The template was not exported or printed.", "Correct the margin, then try again.");
+            return;
+        }
         if (OutputRadios.SelectedIndex == LocalPrinterIndex)
             await PrintTemplateAsync();
         else

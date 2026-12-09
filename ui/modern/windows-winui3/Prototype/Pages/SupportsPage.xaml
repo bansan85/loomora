@@ -235,12 +235,17 @@
                                               AutomationProperties.HelpText="A support already defined in the list: its shape is copied to the zone."
                                               AutomationProperties.AutomationId="supports.zone-support-combo" />
                                     <StackPanel Orientation="Horizontal" Spacing="16">
-                                        <NumberBox x:Name="ZoneXBox" Header="X (mm from the centre)" Value="0" Minimum="-1000" Maximum="1000"
-                                                   SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)"
-                                                   AutomationProperties.AutomationId="supports.zone-x-number" />
-                                        <NumberBox x:Name="ZoneYBox" Header="Y (mm from the centre)" Value="0" Minimum="-1000" Maximum="1000"
-                                                   SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone Y (mm)"
-                                                   AutomationProperties.AutomationId="supports.zone-y-number" />
+                                        <!-- No bound here: a position out of range is flagged by its frame and not taken (ShapeFieldRules). -->
+                                        <Border x:Name="ZoneXFrame" Style="{StaticResource FieldFrame}">
+                                            <NumberBox x:Name="ZoneXBox" Header="X (mm from the centre)" Value="0"
+                                                       SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone X (mm)"
+                                                       AutomationProperties.AutomationId="supports.zone-x-number" />
+                                        </Border>
+                                        <Border x:Name="ZoneYFrame" Style="{StaticResource FieldFrame}">
+                                            <NumberBox x:Name="ZoneYBox" Header="Y (mm from the centre)" Value="0"
+                                                       SpinButtonPlacementMode="Compact" Width="160" AutomationProperties.Name="Zone Y (mm)"
+                                                       AutomationProperties.AutomationId="supports.zone-y-number" />
+                                        </Border>
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>

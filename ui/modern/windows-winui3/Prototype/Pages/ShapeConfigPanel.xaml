@@ -96,64 +96,88 @@
                    AutomationProperties.AutomationId="shape.free-shape-hint-text" />
 
         <StackPanel x:Name="SizePanel" Orientation="Horizontal" Spacing="16">
-            <NumberBox x:Name="WidthBox" Header="Width (mm)" Value="200" Minimum="10" Maximum="2000"
-                       SpinButtonPlacementMode="Compact" Width="160"
-                       ValueChanged="Size_ValueChanged" AutomationProperties.Name="Width (mm)"
-                       AutomationProperties.AutomationId="shape.width-number" />
-            <NumberBox x:Name="HeightBox" Header="Height (mm)" Value="200" Minimum="10" Maximum="2000"
-                       SpinButtonPlacementMode="Compact" Width="160"
-                       ValueChanged="Size_ValueChanged" AutomationProperties.Name="Height (mm)"
-                       AutomationProperties.AutomationId="shape.height-number" />
+            <Border x:Name="WidthFrame" Style="{StaticResource FieldFrame}">
+                <NumberBox x:Name="WidthBox" Header="Width (mm)" Value="200"
+                           SpinButtonPlacementMode="Compact" Width="160"
+                           ValueChanged="Size_ValueChanged" AutomationProperties.Name="Width (mm)"
+                           AutomationProperties.AutomationId="shape.width-number" />
+            </Border>
+            <Border x:Name="HeightFrame" Style="{StaticResource FieldFrame}">
+                <NumberBox x:Name="HeightBox" Header="Height (mm)" Value="200"
+                           SpinButtonPlacementMode="Compact" Width="160"
+                           ValueChanged="Size_ValueChanged" AutomationProperties.Name="Height (mm)"
+                           AutomationProperties.AutomationId="shape.height-number" />
+            </Border>
             <!-- The one size of a single-size shape: the width and the height are both this value. -->
-            <NumberBox x:Name="DiameterBox" Header="Diameter (mm)" Value="200" Minimum="10" Maximum="2000"
-                       SpinButtonPlacementMode="Compact" Width="160"
-                       ValueChanged="SingleSize_ValueChanged" AutomationProperties.Name="Diameter (mm)"
-                       AutomationProperties.AutomationId="shape.diameter-number" />
-            <NumberBox x:Name="SideBox" Header="Side (mm)" Value="200" Minimum="10" Maximum="2000"
-                       SpinButtonPlacementMode="Compact" Width="160"
-                       ValueChanged="SingleSize_ValueChanged" AutomationProperties.Name="Side (mm)"
-                       AutomationProperties.AutomationId="shape.side-number" />
+            <Border x:Name="DiameterFrame" Style="{StaticResource FieldFrame}">
+                <NumberBox x:Name="DiameterBox" Header="Diameter (mm)" Value="200"
+                           SpinButtonPlacementMode="Compact" Width="160"
+                           ValueChanged="SingleSize_ValueChanged" AutomationProperties.Name="Diameter (mm)"
+                           AutomationProperties.AutomationId="shape.diameter-number" />
+            </Border>
+            <Border x:Name="SideFrame" Style="{StaticResource FieldFrame}">
+                <NumberBox x:Name="SideBox" Header="Side (mm)" Value="200"
+                           SpinButtonPlacementMode="Compact" Width="160"
+                           ValueChanged="SingleSize_ValueChanged" AutomationProperties.Name="Side (mm)"
+                           AutomationProperties.AutomationId="shape.side-number" />
+            </Border>
         </StackPanel>
 
         <StackPanel Spacing="16">
-            <NumberBox x:Name="SidesBox" Header="Sides (3 to 12)" Value="5" Minimum="3" Maximum="12"
-                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Sides"
-                       AutomationProperties.AutomationId="shape.sides-number" />
-            <NumberBox x:Name="PointsBox" Header="Points (4 to 12)" Value="5" Minimum="4" Maximum="12"
-                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Points"
-                       AutomationProperties.AutomationId="shape.points-number" />
-            <NumberBox x:Name="InnerBox" Header="Inner radius (% of the outer radius)" Value="50" Minimum="1" Maximum="99"
-                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner radius (%)"
-                       AutomationProperties.AutomationId="shape.inner-number" />
-            <NumberBox x:Name="PetalsBox" Header="Petals (2 to 20)" Value="3" Minimum="2" Maximum="20"
-                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals"
-                       AutomationProperties.AutomationId="shape.petals-number" />
+            <Border x:Name="SidesFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="SidesBox" Header="Sides (3 to 12)" Value="5"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Sides"
+                           AutomationProperties.AutomationId="shape.sides-number" />
+            </Border>
+            <Border x:Name="PointsFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="PointsBox" Header="Points (4 to 12)" Value="5"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Points"
+                           AutomationProperties.AutomationId="shape.points-number" />
+            </Border>
+            <Border x:Name="InnerFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="InnerBox" Header="Inner radius (% of the outer radius)" Value="50"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner radius (%)"
+                           AutomationProperties.AutomationId="shape.inner-number" />
+            </Border>
+            <Border x:Name="PetalsFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="PetalsBox" Header="Petals (2 to 20)" Value="3"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals"
+                           AutomationProperties.AutomationId="shape.petals-number" />
+            </Border>
             <ComboBox x:Name="CurveBox" Header="Curve" SelectedIndex="0" MinWidth="160" HorizontalAlignment="Left"
                       SelectionChanged="Detail_SelectionChanged" AutomationProperties.Name="Curve"
                       AutomationProperties.AutomationId="shape.curve-combo">
                 <ComboBoxItem Content="cos(kθ)" />
                 <ComboBoxItem Content="sin(kθ)" />
             </ComboBox>
-            <NumberBox x:Name="CrescentBox" Header="Inner circle radius (% of the outer radius)" Value="80" Minimum="10" Maximum="100"
-                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner circle radius (%)"
-                       AutomationProperties.AutomationId="shape.crescent-number" />
-            <NumberBox x:Name="OffsetBox" Header="Offset of the inner circle (% of the outer radius)" Value="50" Minimum="0" Maximum="100"
-                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Offset of the inner circle (%)"
-                       AutomationProperties.AutomationId="shape.offset-number" />
-            <NumberBox x:Name="CornerBox" Header="Corner radius (% of the shorter side)" Value="0" Minimum="0" Maximum="50"
-                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Corner radius (%)"
-                       AutomationProperties.AutomationId="shape.corner-number" />
-            <NumberBox x:Name="ExponentBox" Header="Exponent m" Value="1" Minimum="0.5" Maximum="4" SmallChange="0.1"
-                       SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                       ValueChanged="Exponent_ValueChanged" AutomationProperties.Name="Exponent m"
-                       AutomationProperties.AutomationId="shape.exponent-number" />
+            <Border x:Name="CrescentFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="CrescentBox" Header="Inner circle radius (% of the outer radius)" Value="80"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner circle radius (%)"
+                           AutomationProperties.AutomationId="shape.crescent-number" />
+            </Border>
+            <Border x:Name="OffsetFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="OffsetBox" Header="Offset of the inner circle (% of the outer radius)" Value="50"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Offset of the inner circle (%)"
+                           AutomationProperties.AutomationId="shape.offset-number" />
+            </Border>
+            <Border x:Name="CornerFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="CornerBox" Header="Corner radius (% of the shorter side)" Value="0"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Corner radius (%)"
+                           AutomationProperties.AutomationId="shape.corner-number" />
+            </Border>
+            <Border x:Name="ExponentFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                <NumberBox x:Name="ExponentBox" Header="Exponent m" Value="1" SmallChange="0.1"
+                           SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
+                           ValueChanged="Exponent_ValueChanged" AutomationProperties.Name="Exponent m"
+                           AutomationProperties.AutomationId="shape.exponent-number" />
+            </Border>
             <TextBlock x:Name="DetailsHint" Style="{StaticResource Hint}" TextWrapping="Wrap"
                        AutomationProperties.AutomationId="shape.details-hint-text" />
         </StackPanel>

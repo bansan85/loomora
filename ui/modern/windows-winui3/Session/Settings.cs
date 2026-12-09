@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text.Json.Serialization;
+using Loomora.WinUI.Prototype;
 
 namespace Loomora.WinUI.Session;
 
@@ -189,6 +190,8 @@ internal sealed class Settings
             CheckSettings(failures);
             CheckRecents(failures);
             HomeRulesSelfTest.Run(failures);
+            ShapeFieldRulesSelfTest.Run(failures);
+            FieldRulesSelfTest.Run(failures);
         }
         catch (Exception exception)
         {

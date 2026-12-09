@@ -105,7 +105,10 @@ public sealed partial class ComputeNailsPage : Page
 
     // The control the last refusal of the check named (marked until the next answer), and the number of the last check:
     // an answer that arrives after a newer check is dropped.
-    private Control? _marked;
+    private FrameworkElement? _marked;
+
+    // The number fields of the parameters and their rules (FieldRules): a value out of range is flagged, and Generate nails refuses.
+    private readonly FieldGate _gate = new FieldGate();
     private int _checkTicket;
 
     // The run of Generate nails in progress (null when none). Its cancellation is what the same button requests while it
@@ -133,6 +136,7 @@ public sealed partial class ComputeNailsPage : Page
     public ComputeNailsPage()
     {
         InitializeComponent();
+        RegisterFields();
         SizeChanged += (sender, e) => ApplyLayout(e.NewSize.Width);
         Preview.LayoutMode = true;
         Preview.ReadOnly = true;
@@ -775,6 +779,11 @@ public sealed partial class ComputeNailsPage : Page
             ShowCheck(false, readOnly, string.Empty);
             return;
         }
+        if (_gate.Check() is string field)
+        {
+            ShowCheck(false, field + ".", string.Empty);
+            return;
+        }
         if (PlacementIndex == MotifIndex)
         {
             await CheckMotifAsync(composition, frame, layout, ticket);
@@ -862,54 +871,90 @@ public sealed partial class ComputeNailsPage : Page
     private void Mark(string field)
     {
         if (_marked != null)
-        {
-            _marked.ClearValue(Control.BorderBrushProperty);
-            _marked.ClearValue(Control.BorderThicknessProperty);
-        }
+            SetMark(_marked, null);
         _marked = FieldControl(field);
         if (_marked != null && Application.Current.Resources.TryGetValue("SystemFillColorCriticalBrush", out object? brush)
             && brush is Microsoft.UI.Xaml.Media.Brush critical)
+            SetMark(_marked, critical);
+    }
+
+    // The outline of a marked control: a number field's frame takes the brush; another control takes it with a 2 px outline.
+    private static void SetMark(FrameworkElement element, Microsoft.UI.Xaml.Media.Brush? brush)
+    {
+        if (element is Border frame)
         {
-            _marked.BorderBrush = critical;
-            _marked.BorderThickness = new Thickness(2);
+            frame.BorderBrush = brush;
+            return;
         }
+        if (element is not Control control)
+            return;
+        if (brush == null)
+        {
+            control.ClearValue(Control.BorderBrushProperty);
+            control.ClearValue(Control.BorderThicknessProperty);
+            return;
+        }
+        control.BorderBrush = brush;
+        control.BorderThickness = new Thickness(2);
     }
 
     // The control of a member of compute_nails (its JSON name, as the check names it), or null when no control shows it. The
     // support, the nail layout and the image are the composition's: a refusal of them is marked on the composition.
-    private Control? FieldControl(string field) => field switch
+    private FrameworkElement? FieldControl(string field) => field switch
     {
         "frame" or "layout" or "image" or "composition" or "composition_offset_mm" => CompositionBox,
         "min_distance_mm" or "nail_diameter_mm" or "max_nails" or "shape" or "count" or "computed_name" => CompositionBox,
         string zone when zone.StartsWith("shape.", StringComparison.Ordinal) => CompositionBox,
         "placement" => PlacementRadios,
         "edge.detector" => EdgeDetectorBox,
-        "edge.low_threshold" => LowThresholdBox,
-        "edge.high_threshold" => HighThresholdBox,
-        "edge.black_white_threshold" => ThresholdBox,
+        "edge.low_threshold" => LowThresholdFrame,
+        "edge.high_threshold" => HighThresholdFrame,
+        "edge.black_white_threshold" => ThresholdFrame,
         "density.method" => DensityMethodBox,
-        "density.percent" => DensityBox,
+        "density.percent" => DensityFrame,
         "mesh.method" => MeshBox,
-        "mesh.grid_spacing_mm" => GridSpacingBox,
+        "mesh.grid_spacing_mm" => GridSpacingFrame,
         "mesh.contours" => MeshContoursCheck,
         _ => MotifFieldControl(field),
     };
 
     // The control of a member of the motif (contracts/motif-layout.md), named with or without the "motif." prefix, or null.
-    private Control? MotifFieldControl(string field)
+    private FrameworkElement? MotifFieldControl(string field)
     {
         string member = field.StartsWith("motif.", StringComparison.Ordinal) ? field.Substring("motif.".Length) : field;
         return member switch
         {
             "pattern" => MotifPatternBox,
-            "hatching.angle_deg" => HatchingAngleBox,
-            "hatching.step_mm" => HatchingStepBox,
-            "triangulation.spacing_mm" => TriangulationSpacingBox,
+            "hatching.angle_deg" => HatchingAngleFrame,
+            "hatching.step_mm" => HatchingStepFrame,
+            "triangulation.spacing_mm" => TriangulationSpacingFrame,
             "polygonal_patterns.shape" => PolygonalShapeBox,
-            "polygonal_patterns.cell_size_mm" => PolygonalCellSizeBox,
+            "polygonal_patterns.cell_size_mm" => PolygonalCellSizeFrame,
             _ => null,
         };
     }
+
+    // The number fields and their rules. A field of a placement or a pattern that is not chosen is not checked, as it is not sent.
+    private void RegisterFields()
+    {
+        _gate.Add(LowThresholdBox, LowThresholdFrame, FieldRules.LowThreshold.Problem, CannyThresholdsShown);
+        _gate.Add(HighThresholdBox, HighThresholdFrame,
+                  value => FieldRules.HighThresholdProblem(value, LowThresholdBox.Value), CannyThresholdsShown);
+        _gate.Add(ThresholdBox, ThresholdFrame, FieldRules.BlackWhiteThreshold.Problem);
+        _gate.Add(DensityBox, DensityFrame, FieldRules.Density.Problem, () => DensityPanel.Visibility == Visibility.Visible);
+        _gate.Add(GridSpacingBox, GridSpacingFrame, FieldRules.GridSpacing.Problem, () => MeshPanel.Visibility == Visibility.Visible);
+        _gate.Add(HatchingAngleBox, HatchingAngleFrame, FieldRules.HatchingAngle("Angle (degrees)").Problem, () => MotifShown(HatchingPanel));
+        _gate.Add(HatchingStepBox, HatchingStepFrame, FieldRules.HatchingStep("Step (mm)").Problem, () => MotifShown(HatchingPanel));
+        _gate.Add(TriangulationSpacingBox, TriangulationSpacingFrame, FieldRules.TriangulationSpacing.Problem,
+                  () => MotifShown(TriangulationPanel));
+        _gate.Add(PolygonalCellSizeBox, PolygonalCellSizeFrame, FieldRules.CellSize("Cell size (mm)").Problem,
+                  () => MotifShown(PolygonalPanel));
+    }
+
+    // The thresholds are used by the Canny detector only (the others do not read them).
+    private bool CannyThresholdsShown() => EdgesPanel.Visibility == Visibility.Visible && EdgeDetectorBox.SelectedIndex == CannyIndex;
+
+    private bool MotifShown(FrameworkElement pattern) => MotifPanel.Visibility == Visibility.Visible && pattern.Visibility == Visibility.Visible;
 
     // ---- Generate nails: the run (contracts/ui-generate-nails.md, "Running") ----
 

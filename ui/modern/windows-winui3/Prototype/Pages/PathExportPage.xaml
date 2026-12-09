@@ -33,11 +33,13 @@
                             AutomationProperties.AutomationId="path-export.illustrated-data-sheet-button" Tag="window"
                             Click="SheetButton_Click" />
                 </StackPanel>
-                <NumberBox x:Name="SafetyMarginBox" Header="Safety margin (%)" Value="10" Minimum="0" Maximum="100"
+                <Border x:Name="SafetyMarginFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                    <NumberBox x:Name="SafetyMarginBox" Header="Safety margin (%)" Value="10"
                            SmallChange="1" LargeChange="10" Width="200" HorizontalAlignment="Left"
                            AutomationProperties.Name="Safety margin in percent"
                            AutomationProperties.HelpText="Extra margin added to the string lengths, in percent."
                            AutomationProperties.AutomationId="path-export.safety-margin-in-percent-box" />
+                </Border>
             </StackPanel>
 
             <StackPanel Spacing="12">
@@ -57,11 +59,13 @@
                     <RadioButton Content="Machine CSV" AutomationProperties.Name="Machine CSV"
                         AutomationProperties.AutomationId="path-export.machine-csv-radio" />
                 </RadioButtons>
-                <NumberBox x:Name="FeedRateBox" Header="Feed rate" Value="1000" Minimum="0" Maximum="100000"
+                <Border x:Name="FeedRateFrame" Style="{StaticResource FieldFrame}" HorizontalAlignment="Left">
+                    <NumberBox x:Name="FeedRateBox" Header="Feed rate" Value="1000"
                            SmallChange="100" LargeChange="1000" Width="200" HorizontalAlignment="Left"
                            AutomationProperties.Name="Feed rate"
                            AutomationProperties.HelpText="Speed of the head in the weaving G-code."
                            AutomationProperties.AutomationId="path-export.feed-rate-box" />
+                </Border>
                 <Button x:Name="ExportMachineButton" Content="Export machine file…" AutomationProperties.Name="Export machine file"
                         AutomationProperties.HelpText="Exports the machine file chosen above." HorizontalAlignment="Left"
                         AutomationProperties.AutomationId="path-export.export-machine-file-button" Tag="window"

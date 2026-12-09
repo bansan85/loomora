@@ -40,6 +40,15 @@ public sealed partial class CompositionPage
         Stage.LayoutOffsetMm = _offset;
     }
 
+    // The position fields: a value that is not a number is flagged, and the previous position is kept (ChangePositionAsync).
+    private void RegisterFields()
+    {
+        _gate.Add(XBox, XFrame, FieldRules.Offset("x (mm)").Problem);
+        _gate.Add(YBox, YFrame, FieldRules.Offset("y (mm)").Problem);
+        _gate.Add(ImageXBox, ImageXFrame, FieldRules.Offset("Image x (mm)").Problem);
+        _gate.Add(ImageYBox, ImageYFrame, FieldRules.Offset("Image y (mm)").Problem);
+    }
+
     private async void XBox_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
         await ChangePositionAsync(horizontal: true, args.NewValue);
 

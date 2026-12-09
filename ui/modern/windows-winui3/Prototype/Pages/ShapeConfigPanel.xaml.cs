@@ -22,14 +22,42 @@ internal sealed partial class ShapeConfigPanel : UserControl
     // True while SetSpec fills the fields: the change is then raised once, at the end.
     private bool _loading;
     private bool _showSize = true;
-    private bool _unclamped;
-    private readonly Dictionary<NumberBox, (double Minimum, double Maximum)> _ranges = new Dictionary<NumberBox, (double, double)>();
+
+    // The shape of the last change in which every shown field took its value (null before the first one).
+    private ShapeSpec? _lastValid;
+    private readonly FieldGate _gate = new FieldGate();
 
     public ShapeConfigPanel()
     {
         InitializeComponent();
+        RegisterFields();
         ApplyShapeHeader();
         Refresh();
+    }
+
+    // The number fields and the rule of each one (ShapeFieldRules). A field out of range is flagged and not taken.
+    private void RegisterFields()
+    {
+        _gate.Add(WidthBox, WidthFrame, ShapeFieldRules.Size("Width (mm)").Problem);
+        _gate.Add(HeightBox, HeightFrame, ShapeFieldRules.Size("Height (mm)").Problem);
+        _gate.Add(DiameterBox, DiameterFrame, ShapeFieldRules.Size("Diameter (mm)").Problem);
+        _gate.Add(SideBox, SideFrame, ShapeFieldRules.Size("Side (mm)").Problem);
+        _gate.Add(SidesBox, SidesFrame, ShapeFieldRules.Sides.Problem);
+        _gate.Add(PointsBox, PointsFrame, ShapeFieldRules.Points.Problem);
+        _gate.Add(InnerBox, InnerFrame, ShapeFieldRules.InnerPercent.Problem);
+        _gate.Add(PetalsBox, PetalsFrame, ShapeFieldRules.Petals.Problem);
+        _gate.Add(CrescentBox, CrescentFrame, ShapeFieldRules.CrescentPercent.Problem);
+        _gate.Add(OffsetBox, OffsetFrame, value => ShapeFieldRules.OffsetPercent.Problem(value) ?? CrescentCross(value));
+        _gate.Add(CornerBox, CornerFrame, ShapeFieldRules.CornerPercent.Problem);
+        _gate.Add(ExponentBox, ExponentFrame, ShapeFieldRules.Exponent.Problem);
+    }
+
+    // The two circles of a crescent must cross, once the inner circle takes its value.
+    private string? CrescentCross(double offsetPercent)
+    {
+        return ShapeFieldRules.CrescentPercent.Problem(CrescentBox.Value) == null
+            ? ShapeFieldRules.CrescentProblem(CrescentBox.Value, offsetPercent)
+            : null;
     }
 
     // The header of the shape box, which is also its accessible name. The page that hosts the panel sets it: "Initial shape" on
@@ -48,42 +76,18 @@ internal sealed partial class ShapeConfigPanel : UserControl
     // Raised whenever a field changes (not while SetSpec fills them: then once, at the end).
     public event EventHandler? SpecChanged;
 
-    // The shape and the sizes and details of the shape, as they are in the fields now.
-    public ShapeSpec Spec => new ShapeSpec(Shape, Number(WidthBox, DefaultSize), Number(HeightBox, DefaultSize), CurrentDetails());
+    // The shape and the sizes and details of the shape: the values of the fields while every shown field takes its value,
+    // else the last values that were all taken. Problem names the field that holds a value out of range.
+    public ShapeSpec Spec => _lastValid ?? ReadSpec();
+
+    // The message of the first shown field that holds a value out of range (ShapeFieldRules), or null when every shown field
+    // takes its value. The page does not save while it is set.
+    public string? Problem { get; private set; }
 
     public string Shape
     {
         get => CurrentShape();
         set => Pickers.Select(ShapeBox, value);
-    }
-
-    // False (the default): each number field keeps the range of its header, which the spin buttons and a typed value
-    // are limited to. True: no field limits a value, so that the page can give it to the shape module, which refuses
-    // a value out of range by naming the field (nothing is clamped silently).
-    public bool Unclamped
-    {
-        get => _unclamped;
-        set
-        {
-            if (_unclamped == value)
-                return;
-            _unclamped = value;
-            foreach (NumberBox box in new[] { WidthBox, HeightBox, DiameterBox, SideBox, SidesBox, PointsBox, InnerBox, PetalsBox,
-                                              CrescentBox, OffsetBox, CornerBox, ExponentBox })
-            {
-                if (value)
-                {
-                    _ranges[box] = (box.Minimum, box.Maximum);
-                    box.Minimum = -double.MaxValue;
-                    box.Maximum = double.MaxValue;
-                }
-                else if (_ranges.TryGetValue(box, out (double Minimum, double Maximum) range))
-                {
-                    box.Minimum = range.Minimum;
-                    box.Maximum = range.Maximum;
-                }
-            }
-        }
     }
 
     // Hides the size fields, for a shape that takes its size from the layout frame.
@@ -121,23 +125,21 @@ internal sealed partial class ShapeConfigPanel : UserControl
         Refresh();
     }
 
-    // Sets the width and the height (mm) in one step: SpecChanged is raised once, not once per field. Each size is brought into the
-    // range of its field when the fields are limited (Unclamped false), so that a hand resize cannot give a value the field refuses.
-    // A single-size shape takes the shorter of the two as its one size.
+    // Sets the width and the height (mm) in one step: SpecChanged is raised once, not once per field. A size out of range is
+    // flagged by its field, not clamped. A single-size shape takes the shorter of the two as its one size.
     public void SetSize(double widthMm, double heightMm)
     {
         _loading = true;
         if (UsesShorterSide(Shape))
         {
-            NumberBox single = SingleSizeBox(Shape);
-            double mm = Math.Clamp(Math.Min(widthMm, heightMm), single.Minimum, single.Maximum);
-            single.Value = mm;
+            double mm = Math.Min(widthMm, heightMm);
+            SingleSizeBox(Shape).Value = mm;
             WriteBothSizes(mm);
         }
         else
         {
-            WidthBox.Value = Math.Clamp(widthMm, WidthBox.Minimum, WidthBox.Maximum);
-            HeightBox.Value = Math.Clamp(heightMm, HeightBox.Minimum, HeightBox.Maximum);
+            WidthBox.Value = widthMm;
+            HeightBox.Value = heightMm;
         }
         _loading = false;
         Refresh();
@@ -197,7 +199,16 @@ internal sealed partial class ShapeConfigPanel : UserControl
     {
         if (!IsBuilt())
             return;
-        UpdateDetails(CurrentShape(), Number(WidthBox, DefaultSize), Number(HeightBox, DefaultSize), CurrentDetails());
+        string shape = CurrentShape();
+        ShowFields(shape);
+        Problem = _gate.Check();
+        if (Problem == null)
+        {
+            _lastValid = ReadSpec();
+            DetailsHint.Text = Describe(shape, _lastValid.WidthMm, _lastValid.HeightMm, _lastValid.Details);
+        }
+        else
+            DetailsHint.Text = "The shape keeps its last valid values until the flagged field is corrected.";
         if (!_loading)
             SpecChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -268,8 +279,8 @@ internal sealed partial class ShapeConfigPanel : UserControl
         return (int)Math.Round(Number(box, fallback));
     }
 
-    // Shows only the details of the chosen shape, and says the values the shape is drawn with.
-    private void UpdateDetails(string shape, double widthMm, double heightMm, ShapeDetails d)
+    // Shows only the fields of the chosen shape.
+    private void ShowFields(string shape)
     {
         bool singleSize = UsesShorterSide(shape);
         WidthBox.Visibility = Show(!singleSize);
@@ -286,7 +297,12 @@ internal sealed partial class ShapeConfigPanel : UserControl
         CornerBox.Visibility = Show(shape == "Rectangle" || shape == "Square");
         ExponentBox.Visibility = Show(shape == "Drop");
         FreeShapeHint.Visibility = Show(shape == FreeSilhouette);
-        DetailsHint.Text = Describe(shape, widthMm, heightMm, d);
+    }
+
+    // The shape and the values of the fields as they are now, without a check.
+    private ShapeSpec ReadSpec()
+    {
+        return new ShapeSpec(CurrentShape(), Number(WidthBox, DefaultSize), Number(HeightBox, DefaultSize), CurrentDetails());
     }
 
     private static Visibility Show(bool shown)

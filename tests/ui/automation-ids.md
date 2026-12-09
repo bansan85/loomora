@@ -630,6 +630,8 @@ Source: `ui/modern/windows-winui3/Prototype/Pages/ShapeConfigPanel.xaml`. A user
 | NumberBox `ExponentBox` | `shape.exponent-number` | Spinner/Edit | Exponent m |
 | TextBlock `DetailsHint` | `shape.details-hint-text` | Text | text shown (the values of the chosen shape) |
 
+A number field that holds a value out of range has a 2 px frame in the error colour (`SystemFillColorCriticalBrush`) and its message (for example `Corner radius (%): must be from 0 to 50`) as its help text; the shape problem notice of the Supports page shows the same message. Such a value is not taken: the shape keeps its last valid values, and OK does not save. The bounds are in `Prototype/ShapeFieldRules.cs` and `Prototype/FieldRules.cs`; every number field of the pages works this way (`Prototype/FieldGate.cs`).
+
 ## Result menu and rename dialog (`result-menu.`)
 
 Source: `ui/modern/windows-winui3/Prototype/ResultRowSource.cs` (the menu a result row opens with its `transfer.result<N>-actions-button` (Transfer) or `workshop.result<N>-actions-button`) and `WorkshopDialogs.cs` (the rename dialog). Created in code: the menu items exist while the menu is open, the box while the rename dialog is open. A test sets the box first, then answers the dialog with `answer` "Rename".
