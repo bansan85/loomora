@@ -38,10 +38,10 @@
 
                 <NavigationViewItemHeader Content="Inputs"
                     AutomationProperties.AutomationId="shell.nav-header-inputs" />
-                <NavigationViewItem Content="Images" Tag="images" Icon="Pictures"
-                    AutomationProperties.AutomationId="shell.nav-images" />
                 <NavigationViewItem Content="Supports" Tag="supports" Icon="Crop"
                     AutomationProperties.AutomationId="shell.nav-supports" />
+                <NavigationViewItem Content="Images" Tag="images" Icon="Pictures"
+                    AutomationProperties.AutomationId="shell.nav-images" />
                 <NavigationViewItem Content="Nail layouts" Tag="layouts" Icon="Pin"
                     AutomationProperties.AutomationId="shell.nav-layouts" />
                 <NavigationViewItem Content="Spools" Tag="spools"

@@ -50,6 +50,12 @@
                 <TextBlock Text="A nail layout is the set of nails placed on a nail path of a support."
                            Style="{StaticResource Lead}" />
 
+                <Button x:Name="AddLayoutButton" Content="+" Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Left" Click="AddLayout_Click"
+                        AutomationProperties.Name="Add layout"
+                        ToolTipService.ToolTip="Add layout"
+                        AutomationProperties.AutomationId="layouts.add-layout-button" />
+
                 <!-- Says why the list is empty or read-only, and the outcome of an import. -->
                 <InfoBar x:Name="StatusBar" AutomationProperties.Name="Nail layouts status" AutomationProperties.LiveSetting="Polite" IsClosable="False"
                          IsOpen="False" AutomationProperties.AutomationId="layouts.status-bar" />
@@ -61,12 +67,6 @@
                           AutomationProperties.AutomationId="layouts.layout-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
-
-                <Button x:Name="AddLayoutButton" Content="+" Style="{StaticResource AccentButtonStyle}"
-                        HorizontalAlignment="Left" Click="AddLayout_Click"
-                        AutomationProperties.Name="Add layout"
-                        ToolTipService.ToolTip="Add layout"
-                        AutomationProperties.AutomationId="layouts.add-layout-button" />
             </StackPanel>
         </ScrollViewer>
 
