@@ -1,0 +1,16 @@
+{
+  "name": "new-project-title-focus",
+  "description": "New project on the Home page opens the Supports page and gives the focus to the project title box, with its whole text selected, so that the person names the project at once. The title box holds the default name Project title.",
+  "assumptions": [
+    "no fixture: the project is created by New project on the Home page and nothing is saved, so no prompt is asked",
+    "the title box is the TextBox project.title-box of the title bar; its text is the default name, all of it selected",
+    "the Supports page is shown: its section title (shell.page-title) reads Supports",
+    "expect_focus checks that the focused element is the control with this id, and with \"selected\": \"all\" that the whole text of a TextBox is selected"
+  ],
+  "steps": [
+    {"invoke": "home.new-project-button"},
+    {"expect": "shell.page-title", "value": "Supports", "timeout_ms": 10000},
+    {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
+    {"expect_focus": "project.title-box", "selected": "all", "timeout_ms": 10000}
+  ]
+}

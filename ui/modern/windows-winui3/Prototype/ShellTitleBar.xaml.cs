@@ -85,6 +85,14 @@ public sealed partial class ShellTitleBar : UserControl
 
     private void State_Changed(object? sender, EventArgs e) => Refresh();
 
+    // Gives the focus to the project title box and selects its whole text, so the person can type the name at once. Nothing
+    // happens when the box is disabled (no project, or a read-only one).
+    internal void FocusTitle()
+    {
+        if (TitleBox.Focus(FocusState.Programmatic))
+            TitleBox.SelectAll();
+    }
+
     // The state of every control from the session: Save and Save as (disabled for no project and for a light project, with
     // the reason as help text), the mode of Save in its help text and its tooltip, the title, and the two indicators.
     private void Refresh()

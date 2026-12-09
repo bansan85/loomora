@@ -44,7 +44,7 @@ internal sealed partial class ScenarioRunner
         "go", "set", "invoke", "pick", "answer", "expect", "expect_disabled", "expect_enabled", "expect_absent", "expect_list",
         "expect_file", "expect_no_file", "restart", "lock", "unlock", "close", "launch", "drop", "wait",
         "timer", "timer_stop", "heartbeat", "second_window", "expect_progress", "delete", "expect_first_window_theme",
-        "expect_named", "expect_live", "expect_announced", "expect_tab_order", "tap"
+        "expect_named", "expect_live", "expect_announced", "expect_tab_order", "expect_focus", "tap"
     };
 
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
@@ -239,6 +239,9 @@ internal sealed partial class ScenarioRunner
                     break;
                 case "expect_tab_order":
                     await ExpectTabOrderAsync(step, label, timeout);
+                    break;
+                case "expect_focus":
+                    await ExpectFocusAsync(step, label, timeout);
                     break;
                 case "tap":
                     await TapAsync(step, label, timeout);
