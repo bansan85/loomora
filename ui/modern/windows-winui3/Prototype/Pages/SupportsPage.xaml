@@ -282,7 +282,7 @@
 
                 <ScrollViewer x:Name="OptionsScroll" Grid.Row="0" Grid.RowSpan="3" Grid.Column="1"
                               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel x:Name="EditorPanel" Spacing="24" Padding="0,0,12,0">
+                    <StackPanel x:Name="EditorPanel" Spacing="16" Padding="0,0,12,0">
                         <TextBox x:Name="NameBox" Header="Name" HorizontalAlignment="Stretch"
                                  AutomationProperties.Name="Support name"
                                  AutomationProperties.AutomationId="supports.name-box" />
@@ -310,7 +310,7 @@
                                  AutomationProperties.Name="Planned notice" AutomationProperties.LiveSetting="Polite"
                                  AutomationProperties.AutomationId="supports.planned-notice" />
 
-                        <StackPanel x:Name="Shape2DPanel" Spacing="24">
+                        <StackPanel x:Name="Shape2DPanel" Spacing="16">
                             <pages:ShapeConfigPanel x:Name="SupportShape"
                                 AutomationProperties.AutomationId="supports.support-shape-panel" AutomationProperties.Name="Support shape" />
 

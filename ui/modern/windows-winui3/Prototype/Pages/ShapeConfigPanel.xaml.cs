@@ -292,23 +292,23 @@ internal sealed partial class ShapeConfigPanel : UserControl
         return (int)Math.Round(Number(box, fallback));
     }
 
-    // Shows only the fields of the chosen shape.
+    // Shows only the fields of the chosen shape. A hidden field collapses with its frame, so it takes no room.
     private void ShowFields(string shape)
     {
         bool singleSize = UsesShorterSide(shape);
-        WidthBox.Visibility = Show(!singleSize);
-        HeightBox.Visibility = Show(!singleSize);
-        DiameterBox.Visibility = Show(singleSize && shape != "Square");
-        SideBox.Visibility = Show(shape == "Square");
-        SidesBox.Visibility = Show(shape == "Regular polygon");
-        PointsBox.Visibility = Show(shape == "Star");
-        InnerBox.Visibility = Show(shape == "Star");
-        PetalsBox.Visibility = Show(shape == "Clover");
+        WidthFrame.Visibility = Show(!singleSize);
+        HeightFrame.Visibility = Show(!singleSize);
+        DiameterFrame.Visibility = Show(singleSize && shape != "Square");
+        SideFrame.Visibility = Show(shape == "Square");
+        SidesFrame.Visibility = Show(shape == "Regular polygon");
+        PointsFrame.Visibility = Show(shape == "Star");
+        InnerFrame.Visibility = Show(shape == "Star");
+        PetalsFrame.Visibility = Show(shape == "Clover");
         CurveBox.Visibility = Show(shape == "Clover");
-        CrescentBox.Visibility = Show(shape == "Crescent moon");
-        OffsetBox.Visibility = Show(shape == "Crescent moon");
-        CornerBox.Visibility = Show(shape == "Rectangle" || shape == "Square");
-        ExponentBox.Visibility = Show(shape == "Drop");
+        CrescentFrame.Visibility = Show(shape == "Crescent moon");
+        OffsetFrame.Visibility = Show(shape == "Crescent moon");
+        CornerFrame.Visibility = Show(shape == "Rectangle" || shape == "Square");
+        ExponentFrame.Visibility = Show(shape == "Drop");
         FreeShapeHint.Visibility = Show(shape == FreeSilhouette);
     }
 
