@@ -29,6 +29,13 @@
                 <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
             </Style>
+
+            <!-- The frame of a number field (Supports and Nail layouts pages): its outline is set in code while the field holds a
+                 value out of range. Shared by the pages, so the style lives here, not in one control's resources. -->
+            <Style x:Key="FieldFrame" TargetType="Border">
+                <Setter Property="BorderThickness" Value="2" />
+                <Setter Property="CornerRadius" Value="4" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

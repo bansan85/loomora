@@ -14,11 +14,6 @@
             <Setter Property="StrokeThickness" Value="1.25" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-        <!-- The frame of a number field: its outline is the error colour while the field holds a value out of range (set in code). -->
-        <Style x:Key="FieldFrame" TargetType="Border">
-            <Setter Property="BorderThickness" Value="2" />
-            <Setter Property="CornerRadius" Value="4" />
-        </Style>
     </UserControl.Resources>
 
     <!-- The shape fields of a support, copied from the 2D editor of the supports page. Only the fields of the chosen
