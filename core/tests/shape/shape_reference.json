@@ -711,6 +711,30 @@
    "area_tolerance_rel": 1e-05
   },
   {
+   "name": "clover 2 cos (minimum)",
+   "params": {
+    "shape": "clover",
+    "width_mm": 200,
+    "height_mm": 200,
+    "petals": 2,
+    "sine": false
+   },
+   "width_mm": 200.0,
+   "height_mm": 200.0,
+   "area_mm2": 33321.622036,
+   "centroid_mm": [
+    0.0,
+    0.0
+   ],
+   "bbox_mm": [
+    -100.0,
+    -100.0,
+    100.0,
+    100.0
+   ],
+   "area_tolerance_rel": 0.005
+  },
+  {
    "name": "clover 3 cos",
    "params": {
     "shape": "clover",
@@ -793,7 +817,7 @@
    },
    "width_mm": 250.0,
    "height_mm": 150.0,
-   "area_mm2": 17081.478886,
+   "area_mm2": 16802.388066,
    "centroid_mm": [
     0.0,
     0.0
@@ -851,6 +875,30 @@
     -75.0,
     125.0,
     75.0
+   ],
+   "area_tolerance_rel": 0.005
+  },
+  {
+   "name": "clover 20 cos (maximum)",
+   "params": {
+    "shape": "clover",
+    "width_mm": 200,
+    "height_mm": 200,
+    "petals": 20,
+    "sine": false
+   },
+   "width_mm": 200.0,
+   "height_mm": 200.0,
+   "area_mm2": 15707.963268,
+   "centroid_mm": [
+    0.0,
+    0.0
+   ],
+   "bbox_mm": [
+    -100.0,
+    -100.0,
+    100.0,
+    100.0
    ],
    "area_tolerance_rel": 0.005
   },

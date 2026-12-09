@@ -10,7 +10,7 @@ internal sealed record ShapeDetails(
     int Sides = 5,                // regular polygon: 3 to 12
     int Points = 5,               // star: 4 to 12
     double InnerPercent = 50,     // star: inner radius, % of the outer radius
-    int Petals = 3,               // clover: k of r = a·cos(kθ) or a·sin(kθ), 3 to 5
+    int Petals = 3,               // clover: 2 to 20; odd: a rose of n petals, even: a curve of n lobes
     bool Sine = false,            // clover: sin(kθ) instead of cos(kθ)
     double CrescentPercent = 80,  // crescent: radius of the inner circle, % of the outer radius
     double OffsetPercent = 50,    // crescent: offset of the inner circle, % of the outer radius

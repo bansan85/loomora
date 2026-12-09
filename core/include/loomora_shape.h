@@ -12,8 +12,10 @@
      "sides"            regular polygon: integer 3 to 12 (default 5)
      "points"           star: integer 4 to 12 (default 5)
      "inner_percent"    star: inner radius, 1 to 99 % of the outer radius (default 50)
-     "petals"           clover: integer 3 to 5, the k of r = cos(k t) or sin(k t) (default 3)
-     "sine"             clover: true for sin(k t), false for cos(k t) (default false)
+     "petals"           clover: integer 2 to 20, the number of petals (default 3). An odd count n is the rose
+                        r = cos(n t) (sin(n t) with "sine"); an even count is r = 1 + cos(n t) / 2 (or
+                        1 + sin(n t) / 2 with "sine"), a curve of n lobes
+     "sine"             clover: true for the sine curve, false for the cosine curve (default false)
      "crescent_percent" crescent: radius of the cut-out circle, 10 to 100 % of the outer radius (default 80)
      "offset_percent"   crescent: offset of the cut-out circle, 0 to 100 % (default 50); the two circles must
                         cross: crescent_percent + offset_percent must be above 100

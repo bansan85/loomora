@@ -320,9 +320,10 @@ internal sealed partial class ShapeConfigPanel : UserControl
                 return d.Points + " points, outer radius R = " + Mm(side / 2) + ", inner radius r = " + Num(d.InnerPercent)
                     + " % of R = " + Mm(side / 2 * d.InnerPercent / 100) + ".";
             case "Clover":
-                int petals = d.Petals % 2 == 1 ? d.Petals : 2 * d.Petals;
-                return "r = " + (d.Sine ? "sin" : "cos") + "(" + d.Petals + "θ): " + petals + " petals (an odd k gives k petals,"
-                    + " an even k gives 2k). Scaled to the width and the height.";
+                string wave = (d.Sine ? "sin" : "cos") + "(" + d.Petals + "θ)";
+                return d.Petals % 2 == 1
+                    ? "r = " + wave + ": " + d.Petals + " petals. Scaled to the width and the height."
+                    : "r = 1 + " + wave + " / 2: " + d.Petals + " lobes. Scaled to the width and the height.";
             case "Crescent moon":
                 return "Outer radius " + Mm(side / 2) + ", inner circle radius " + Mm(side / 2 * d.CrescentPercent / 100)
                     + ", centre moved " + Mm(side / 2 * d.OffsetPercent / 100) + " from the outer centre.";

@@ -128,9 +128,9 @@
                        SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
                        ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Inner radius (%)"
                        AutomationProperties.AutomationId="shape.inner-number" />
-            <NumberBox x:Name="PetalsBox" Header="Petals k (3, 4 or 5)" Value="3" Minimum="3" Maximum="5"
+            <NumberBox x:Name="PetalsBox" Header="Petals (2 to 20)" Value="3" Minimum="2" Maximum="20"
                        SpinButtonPlacementMode="Compact" Width="160" HorizontalAlignment="Left"
-                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals k"
+                       ValueChanged="Detail_ValueChanged" AutomationProperties.Name="Petals"
                        AutomationProperties.AutomationId="shape.petals-number" />
             <ComboBox x:Name="CurveBox" Header="Curve" SelectedIndex="0" MinWidth="160" HorizontalAlignment="Left"
                       SelectionChanged="Detail_SelectionChanged" AutomationProperties.Name="Curve"

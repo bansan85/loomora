@@ -23,6 +23,7 @@ using rapidjson::Value;
 const double kPi = 3.14159265358979323846;
 const int kCurveSamples = 192;        // circle, ellipse, heart, drop: points of the closed curve
 const int kCloverSamples = 384;       // clover: over one period of the curve
+const double kCloverLobeAmplitude = 0.5; // clover, even count: the lobes add this share of the radius
 const int kCornerSteps = 12;          // rounded rectangle: segments of a corner arc
 const int kArcSamples = 192;          // crescent: points of a full circle (an arc takes its share)
 const double kCoordLimit = 1e6;       // a point of a free silhouette, mm
@@ -306,12 +307,14 @@ std::vector<Point> natural(const Spec &s, double width, double height) {
         break;
     }
     case kClover: {
-        // r = cos(k t) or sin(k t): the curve closes after pi for an odd k and after 2 pi for an even one, so
-        // that sampling that period draws each petal once
-        const double period = s.petals % 2 == 1 ? kPi : 2 * kPi;
+        // An odd count n is the rose r = cos(n t) (sin for sine): it closes after pi and draws n petals. An even
+        // count is r = 1 + cos(n t) / 2 over 2 pi: n lobes, because a rose of even order draws 2n petals.
+        const bool odd = s.petals % 2 == 1;
+        const double period = odd ? kPi : 2 * kPi;
         for (int i = 0; i < kCloverSamples; ++i) {
             const double t = period * i / kCloverSamples;
-            const double r = s.sine ? std::sin(s.petals * t) : std::cos(s.petals * t);
+            const double wave = s.sine ? std::sin(s.petals * t) : std::cos(s.petals * t);
+            const double r = odd ? wave : 1 + kCloverLobeAmplitude * wave;
             p.push_back(Point(r * std::cos(t), r * std::sin(t)));
         }
         break;
@@ -392,7 +395,7 @@ Spec parse_spec(const Value &object, const std::string &prefix) {
         s.inner_percent = number_at(object, "inner_percent", prefix, 1, 99, false, s.inner_percent);
         break;
     case kClover:
-        s.petals = integer_at(object, "petals", prefix, 3, 5, s.petals);
+        s.petals = integer_at(object, "petals", prefix, 2, 20, s.petals);
         s.sine = boolean_at(object, "sine", prefix, s.sine);
         break;
     case kCrescent:

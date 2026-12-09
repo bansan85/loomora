@@ -285,8 +285,8 @@ TEST_CASE("shape.parameters_out_of_range_are_refused_with_the_field_name", "[sha
         {params("star", "\"points\":13"), "points", true},
         {params("star", "\"inner_percent\":0.99"), "inner_percent", true},
         {params("star", "\"inner_percent\":99.01"), "inner_percent", true},
-        {params("clover", "\"petals\":2"), "petals", true},
-        {params("clover", "\"petals\":6"), "petals", true},
+        {params("clover", "\"petals\":1"), "petals", true},
+        {params("clover", "\"petals\":21"), "petals", true},
         {params("clover", "\"sine\":\"yes\""), "sine", true},
         {params("crescent", "\"crescent_percent\":9.99"), "crescent_percent", true},
         {params("crescent", "\"crescent_percent\":100.01"), "crescent_percent", true},
@@ -357,8 +357,10 @@ TEST_CASE("shape.parameters_at_both_ends_of_the_ranges_are_accepted", "[shape]")
         params("regular_polygon", "\"sides\":12"),
         params("star", "\"points\":4,\"inner_percent\":1"),
         params("star", "\"points\":12,\"inner_percent\":99"),
+        params("clover", "\"petals\":2"),
         params("clover", "\"petals\":3"),
         params("clover", "\"petals\":5,\"sine\":true"),
+        params("clover", "\"petals\":20,\"sine\":true"),
         params("crescent", "\"crescent_percent\":10,\"offset_percent\":100"),
         params("crescent", "\"crescent_percent\":100,\"offset_percent\":100"),
         params("crescent", "\"crescent_percent\":100,\"offset_percent\":0.5"),
@@ -382,6 +384,68 @@ TEST_CASE("shape.parameters_at_both_ends_of_the_ranges_are_accepted", "[shape]")
         int64_t rc = 0;
         frame_json(ok[i], &rc);
         CHECK(rc > 0);
+    }
+}
+
+namespace {
+
+// The width / height ratio of the ideal clover of `petals` petals, from its curve sampled densely. The outline is
+// stretched to its box, so a box of this ratio scales the outline uniformly.
+double clover_aspect(int petals, bool sine) {
+    const double pi = 3.14159265358979323846;
+    const bool odd = petals % 2 == 1;
+    const double period = odd ? pi : 2 * pi;
+    const int steps = 20000;
+    double min_x = 1e9, max_x = -1e9, min_y = 1e9, max_y = -1e9;
+    for (int i = 0; i < steps; ++i) {
+        const double t = period * i / steps;
+        const double wave = sine ? std::sin(petals * t) : std::cos(petals * t);
+        const double r = odd ? wave : 1 + wave / 2; // the lobes of an even count, see loomora_shape.h
+        const double x = r * std::cos(t), y = r * std::sin(t);
+        min_x = std::min(min_x, x);
+        max_x = std::max(max_x, x);
+        min_y = std::min(min_y, y);
+        max_y = std::max(max_y, y);
+    }
+    return (max_x - min_x) / (max_y - min_y);
+}
+
+// The number of peaks of the distance from the centre along the closed outline: a local maximum that is at least
+// 1 % of the largest distance. A clover has one peak per petal (or lobe).
+size_t count_radial_peaks(const std::vector<double> &xy) {
+    const size_t n = xy.size() / 2;
+    std::vector<double> d(n);
+    double largest = 0;
+    for (size_t i = 0; i < n; ++i) {
+        d[i] = std::hypot(xy[2 * i], xy[2 * i + 1]);
+        largest = std::max(largest, d[i]);
+    }
+    size_t peaks = 0;
+    for (size_t i = 0; i < n; ++i) {
+        const double before = d[(i + n - 1) % n];
+        const double after = d[(i + 1) % n];
+        if (d[i] >= 0.01 * largest && d[i] > before && d[i] >= after)
+            ++peaks;
+    }
+    return peaks;
+}
+
+} // namespace
+
+TEST_CASE("shape.clover_draws_the_requested_number_of_petals", "[shape]") {
+    // an odd count is a rose, an even count a curve of lobes: either way the outline has one peak per petal. The
+    // box gets the aspect of the ideal curve, so that the stretch to the box leaves the distances in proportion.
+    for (int petals = 2; petals <= 20; ++petals) {
+        for (int sine = 0; sine <= 1; ++sine) {
+            INFO("petals " << petals << (sine ? ", sine" : ", cosine"));
+            std::string extra = "\"petals\":" + std::to_string(petals);
+            if (sine)
+                extra += ",\"sine\":true";
+            extra += ",\"width_mm\":" + std::to_string(200 * clover_aspect(petals, sine != 0)) + ",\"height_mm\":200";
+            const Outline o = resolve(params("clover", extra));
+            REQUIRE(o.rc == 0);
+            CHECK(count_radial_peaks(o.xy) == static_cast<size_t>(petals));
+        }
     }
 }
 

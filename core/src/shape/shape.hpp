@@ -50,7 +50,7 @@ struct Spec {
     int sides;          // regular polygon: 3 to 12
     int points;         // star: 4 to 12
     double inner_percent;     // star: 1 to 99
-    int petals;         // clover: 3 to 5
+    int petals;         // clover: 2 to 20
     bool sine;          // clover
     double crescent_percent;  // crescent: 10 to 100
     double offset_percent;    // crescent: 0 to 100
