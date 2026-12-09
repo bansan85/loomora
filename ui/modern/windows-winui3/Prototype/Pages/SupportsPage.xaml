@@ -41,6 +41,23 @@
                 <TextBlock Text="{Binding Summary}" Style="{StaticResource Hint}" TextWrapping="Wrap" />
             </StackPanel>
         </DataTemplate>
+        <!-- A tile of the picker: the pictogram in the accent colour, and the name of the shape. A shape that is not available is
+             disabled, with its reason as help text. -->
+        <DataTemplate x:Key="ShapeTileTemplate" x:DataType="proto:ShapeChoice">
+            <Button Tag="{x:Bind Name}" Click="ShapeTile_Click" Width="132" Height="132" HorizontalAlignment="Left"
+                    IsEnabled="{x:Bind Available}"
+                    ToolTipService.ToolTip="{x:Bind UnavailableReason}"
+                    AutomationProperties.Name="{x:Bind Name}"
+                    AutomationProperties.HelpText="{x:Bind UnavailableReason}"
+                    AutomationProperties.AutomationId="{x:Bind AutomationId}">
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                    <Path Data="{x:Bind Pictogram}" Width="56" Height="56" Stretch="Uniform" HorizontalAlignment="Center"
+                          Fill="{ThemeResource AccentFillColorDefaultBrush}" />
+                    <TextBlock Text="{x:Bind Name}" Style="{ThemeResource BodyTextBlockStyle}" TextAlignment="Center"
+                               TextWrapping="Wrap" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
     </Page.Resources>
 
     <!-- The title is fixed above the page (the navigation header). The list is one column. The editor has the stage (the support
@@ -59,8 +76,8 @@
                  AutomationProperties.Name="Read-only notice" AutomationProperties.LiveSetting="Polite"
                  AutomationProperties.AutomationId="supports.read-only-notice" />
 
-        <!-- The list of supports. The "…" button of a row opens its menu (Edit and Remove); Add support asks for the kind and
-             opens an empty editor. -->
+        <!-- The list of supports. The "…" button of a row opens its menu (Edit and Remove). Add support asks for the kind, and
+             2D opens the shape picker. -->
         <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ListPanel" Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="The nails sit on a support, and a project holds several."
@@ -93,6 +110,29 @@
                           AutomationProperties.AutomationId="supports.support-list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- The picker of the shape of a new support (2D of Add support): one tile per shape, four to a row. Back returns to the list. -->
+        <ScrollViewer x:Name="PickerScroll" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto"
+                      AutomationProperties.AutomationId="supports.shape-picker">
+            <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
+                <Button Tag="window" Click="PickerBack_Click" HorizontalAlignment="Left"
+                        AutomationProperties.Name="Back to the supports"
+                        ToolTipService.ToolTip="Back to the supports"
+                        AutomationProperties.AutomationId="supports.shape-picker-back-button">
+                    <SymbolIcon Symbol="Back" />
+                </Button>
+                <TextBlock Text="Choose the shape of the new support." Style="{StaticResource Lead}" />
+                <ItemsControl x:Name="ShapeTiles" ItemTemplate="{StaticResource ShapeTileTemplate}"
+                              AutomationProperties.Name="Shapes of a new support"
+                              AutomationProperties.AutomationId="supports.shape-picker-grid">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsWrapGrid ItemWidth="144" ItemHeight="144" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
             </StackPanel>
         </ScrollViewer>
 

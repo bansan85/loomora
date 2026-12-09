@@ -1,7 +1,9 @@
 // The shapes a support can take, in the order of the shape box and of the picker of the Supports page. Each shape has its
 // English name (the Tag of its combo item, the name the code and the tests use), its pictogram and the feature of
 // Session/Unavailable.cs that holds it back, or null when it is available.
+using System;
 using System.Collections.Generic;
+using Loomora.WinUI.Session;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
@@ -14,6 +16,17 @@ internal sealed record ShapeChoice(string Name, string PathData, string? Unavail
     // The pictogram as a new geometry: the XAML parser reads the path data, as it does in markup.
     public Geometry? Pictogram => ((Path)XamlReader.Load(
         "<Path xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" Data=\"" + PathData + "\" />")).Data;
+
+    // The automation id of the tile: supports.shape-<slug>, the name in lower case with a dash for each space.
+    public string AutomationId => "supports.shape-" + Name.ToLowerInvariant().Replace(' ', '-');
+
+    // False for a shape that this version does not offer: its tile is disabled.
+    public bool Available => UnavailableId == null;
+
+    // The reason a shape is not available, the help text of its tile. Null when it is available.
+    public string? UnavailableReason => UnavailableId == null
+        ? null
+        : (Unavailable.Find(UnavailableId) ?? throw new InvalidOperationException("Unknown unavailable feature: " + UnavailableId)).Reason;
 }
 
 // The shape choices. Circle is first: the shape box starts on it.

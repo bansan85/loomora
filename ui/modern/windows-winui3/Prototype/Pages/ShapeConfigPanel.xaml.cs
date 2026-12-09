@@ -23,6 +23,7 @@ internal sealed partial class ShapeConfigPanel : UserControl
     // True while SetSpec fills the fields: the change is then raised once, at the end.
     private bool _loading;
     private bool _showSize = true;
+    private bool _showShape = true;
 
     // The shape of the last change in which every shown field took its value (null before the first one).
     private ShapeSpec? _lastValid;
@@ -124,6 +125,18 @@ internal sealed partial class ShapeConfigPanel : UserControl
             _showSize = value;
             if (SizePanel != null)
                 SizePanel.Visibility = Show(value);
+        }
+    }
+
+    // Hides the shape box, for a shape that the page chooses elsewhere (the picker of the Supports page).
+    public bool ShowShape
+    {
+        get => _showShape;
+        set
+        {
+            _showShape = value;
+            if (ShapeBox != null)
+                ShapeBox.Visibility = Show(value);
         }
     }
 
