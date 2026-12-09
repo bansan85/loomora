@@ -1,6 +1,6 @@
 {
   "name": "home-page",
-  "description": "The Home page is the page of a window with no project: New and Open, the recent projects as a list with their filter, and the Learn links. The Quick tour and Long tour stubs are disabled with a reason, the Tips link opens the tips dialog that goes from tip to tip and resumes after the last one seen, and Home stays in the navigation and shown once a project exists.",
+  "description": "The Home page is the page of a window with no project: New and Open, the recent projects as a list with their filter, and the Learn links. The Quick tour and Long tour stubs are disabled with a reason, the Tips link opens the tips dialog that goes from tip to tip and resumes after the last one seen, and Home stays in the navigation once a project exists. New on the Home page opens the Supports page, Open keeps the Home page shown.",
   "assumptions": [
     "the fixtures are written by python tools/gen_ui_scenarios.py --fixtures --refgen into tests/ui/fixtures/ (not committed): refgen/basic.loomora (title Living room) and refgen/multi.loomora (title Several items)",
     "the recent projects are always a list (rows): there is no toggle to cards, and the photo and example controls do not exist",
@@ -8,7 +8,7 @@
     "the Learn entries are hyperlink buttons: Quick tour and Long tour are disabled with the reason 'later version', Tips opens a dialog and Website opens https://github.com/bansan85/loomora in the default browser (not exercised: it leaves the application)",
     "the tips dialog holds 8 tips; the one shown first is the tip after the last one shown when the dialog was closed (the index is kept in settings.json, so it survives a restart), 1 when none was shown yet",
     "Escape and the cross button close the tips dialog; the cross is project-independent and has the id tips.close-button",
-    "once a project is created or opened the Home item stays in the navigation and the Home page stays shown: the Images page is reached with its navigation item"
+    "once a project is opened the Home item stays in the navigation and the Home page stays shown: the Images page is reached with its navigation item; New on the Home page shows the Supports page instead, and the Home item stays in the navigation"
   ],
   "files": [
     "refgen/basic.loomora",
@@ -61,6 +61,6 @@
     {"invoke": "home.new-project-button"},
     {"expect": "project.title-box", "value": "Project title", "timeout_ms": 10000},
     {"expect_enabled": "shell.nav-project"},
-    {"expect_enabled": "home.new-project-button"}
+    {"expect_enabled": "supports.add-support-menu-button", "timeout_ms": 10000}
   ]
 }
