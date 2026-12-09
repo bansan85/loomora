@@ -204,6 +204,8 @@ internal static class WorkshopDialogs
         private readonly UnweaveWizard _wizard;
         private readonly RadioButtons _spoolChoice;
         private readonly NumberBox _nail;
+        private readonly Border _nailFrame;
+        private readonly FieldGate _gate = new FieldGate();
         private readonly RadioButtons _direction;
         private readonly RadioButtons _pick;
         private readonly TextBlock _prompt;
@@ -232,14 +234,14 @@ internal static class WorkshopDialogs
             _nail = new NumberBox
             {
                 Header = "Nail number",
-                Minimum = 1,
-                Maximum = uint.MaxValue,
                 SmallChange = 1,
                 LargeChange = 10,
                 Value = double.NaN,
                 SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
             };
             AutomationProperties.SetAutomationId(_nail, "unweave.nail-number");
+            _nailFrame = new Border { Style = (Style)Application.Current.Resources["FieldFrame"], Child = _nail };
+            _gate.Add(_nail, _nailFrame, FieldRules.NailNumber.Problem);
 
             _direction = new RadioButtons
             {
@@ -254,7 +256,7 @@ internal static class WorkshopDialogs
             Panel = new StackPanel { Spacing = 12, MinWidth = 360 };
             Panel.Children.Add(_prompt);
             Panel.Children.Add(_spoolChoice);
-            Panel.Children.Add(_nail);
+            Panel.Children.Add(_nailFrame);
             Panel.Children.Add(_direction);
             Panel.Children.Add(_pick);
             Panel.Children.Add(_notice);
@@ -277,10 +279,8 @@ internal static class WorkshopDialogs
                     break;
 
                 case WizardStage.Nail:
-                    if (double.IsNaN(_nail.Value))
-                        _error = "Enter the nail number.";
-                    else if (_nail.Value != Math.Floor(_nail.Value))
-                        _error = "Enter a whole nail number.";
+                    if (_gate.Check() is string problem)
+                        _error = problem + ".";
                     else
                     {
                         _error = _wizard.AnswerNail((uint)_nail.Value);
@@ -311,7 +311,7 @@ internal static class WorkshopDialogs
         {
             WizardStage stage = _wizard.Stage;
             _spoolChoice.Visibility = Show(stage == WizardStage.Spool);
-            _nail.Visibility = Show(stage == WizardStage.Nail);
+            _nailFrame.Visibility = Show(stage == WizardStage.Nail);
             _direction.Visibility = Show(stage == WizardStage.Direction);
             _pick.Visibility = Show(stage == WizardStage.Pick);
             if (stage == WizardStage.Pick && _pick.ItemsSource == null)

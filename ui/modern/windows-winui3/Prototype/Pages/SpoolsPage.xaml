@@ -112,21 +112,27 @@
                     </Grid>
 
                     <StackPanel Orientation="Horizontal" Spacing="16">
-                        <NumberBox x:Name="DiameterBox" Header="Diameter (mm)" Value="0.3" Minimum="0.1" Maximum="2"
+                        <Border x:Name="DiameterFrame" Style="{StaticResource FieldFrame}">
+                            <NumberBox x:Name="DiameterBox" Header="Diameter (mm)" Value="0.3"
                                    SpinButtonPlacementMode="Compact" Width="160"
                                    AutomationProperties.Name="Spool diameter (mm)"
                                    AutomationProperties.AutomationId="spools.diameter-number" />
-                        <NumberBox x:Name="LengthBox" Header="Length (m)" Value="120" Minimum="1" Maximum="10000"
+                        </Border>
+                        <Border x:Name="LengthFrame" Style="{StaticResource FieldFrame}">
+                            <NumberBox x:Name="LengthBox" Header="Length (m)" Value="120"
                                    SpinButtonPlacementMode="Compact" Width="160"
                                    AutomationProperties.Name="Spool length (m)"
                                    AutomationProperties.HelpText="The weaving stops when this length is used up."
                                    AutomationProperties.AutomationId="spools.length-number" />
-                        <NumberBox x:Name="OpacityBox" Header="Opacity" Value="1" Maximum="1" SmallChange="0.05"
+                        </Border>
+                        <Border x:Name="OpacityFrame" Style="{StaticResource FieldFrame}">
+                            <NumberBox x:Name="OpacityBox" Header="Opacity" Value="1" SmallChange="0.05"
                                    SpinButtonPlacementMode="Compact" Width="160"
                                    ToolTipService.ToolTip="1 = 100 % opaque, 0 = 100 % transparent"
                                    AutomationProperties.Name="Opacity"
                                    AutomationProperties.HelpText="How much of the picture one string covers, from 0.001 to 1."
                                    AutomationProperties.AutomationId="spools.opacity-number" />
+                        </Border>
                     </StackPanel>
 
                     <Button x:Name="SaveButton" Content="OK" Style="{StaticResource AccentButtonStyle}" Tag="window"

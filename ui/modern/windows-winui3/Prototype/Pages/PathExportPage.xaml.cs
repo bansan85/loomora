@@ -22,7 +22,6 @@ public sealed partial class PathExportPage : Page
 {
     // Index of "Weaving G-code" in the machine files: the only file that takes a feed rate.
     private const int WeavingGCodeIndex = 0;
-    private const double MaxFeedRate = 100000;
 
     // The machine files in the order of the radio buttons: the format of loomora_export.h, the label of its file type,
     // the suffix of the suggested file name and the extensions of the type.
@@ -43,9 +42,13 @@ public sealed partial class PathExportPage : Page
 
     private static ProjectSession Session => ProjectState.Session;
 
+    // The number fields of the page and their rules (FieldRules): a value out of range is flagged and not taken.
+    private readonly FieldGate _gate = new FieldGate();
+
     public PathExportPage()
     {
         InitializeComponent();
+        RegisterFields();
         Notice.WireAll(this);
         foreach (Button button in new[] { TextListButton, SheetButton, ExportMachineButton })
             _normalHelp[button] = AutomationProperties.GetHelpText(button);
@@ -253,14 +256,20 @@ public sealed partial class PathExportPage : Page
             ShellWindow.Current?.Notify(label + " of \"" + choice.Name + "\" exported to " + file + ".");
     }
 
+    // The number fields of the page and their rules (FieldRules).
+    private void RegisterFields()
+    {
+        _gate.Add(SafetyMarginBox, SafetyMarginFrame, FieldRules.SafetyMargin.Problem);
+        _gate.Add(FeedRateBox, FeedRateFrame, FieldRules.FeedRate.Problem);
+    }
+
     // The safety margin is a number from 0 to 100 (the option safety_margin_percent of the backend).
     private bool TryMargin(out double margin)
     {
         margin = SafetyMarginBox.Value;
-        if (double.IsFinite(margin) && margin >= 0 && margin <= 100)
+        if (FieldRules.SafetyMargin.Problem(margin) is not string problem)
             return true;
-        Notice.Error("Export", "The safety margin must be a number from 0 to 100.", "Nothing was exported.",
-                     "Change the safety margin, then export again.");
+        Notice.Error("Export", problem + ".", "Nothing was exported.", "Change the safety margin, then export again.");
         return false;
     }
 
@@ -268,10 +277,9 @@ public sealed partial class PathExportPage : Page
     private bool TryFeedRate(out double feed)
     {
         feed = FeedRateBox.Value;
-        if (double.IsFinite(feed) && feed > 0 && feed <= MaxFeedRate)
+        if (FieldRules.FeedRate.Problem(feed) is not string problem)
             return true;
-        Notice.Error("Export", "The feed rate must be above 0 and at most 100000 mm/min.", "Nothing was exported.",
-                     "Change the feed rate, then export again.");
+        Notice.Error("Export", problem + ".", "Nothing was exported.", "Change the feed rate, then export again.");
         return false;
     }
 

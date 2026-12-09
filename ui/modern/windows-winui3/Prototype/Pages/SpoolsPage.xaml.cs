@@ -87,7 +87,6 @@ public sealed partial class SpoolsPage : Page
     // The opacity of a spool is from 0.001 to 1 (the rule of the backend, core/src/format/model/spool.cpp).
     private const double MinOpacity = 0.001;
     private const double MaxOpacity = 1;
-    private const string OpacityProblem = "Opacity must be from 0.001 to 1.";
 
     // A project holds at most this many spools (the requirements, section 7.1).
     private const int MaxSpools = 12;
@@ -119,9 +118,13 @@ public sealed partial class SpoolsPage : Page
 
     private bool _working;
 
+    // The number fields of the page and their rules (FieldRules): a value out of range is flagged and not taken.
+    private readonly FieldGate _gate = new FieldGate();
+
     public SpoolsPage()
     {
         InitializeComponent();
+        RegisterFields();
         Notice.WireAll(this);
         SpoolList.ItemsSource = _items;
         ProjectState.Changed += ProjectState_Changed;
@@ -278,6 +281,14 @@ public sealed partial class SpoolsPage : Page
     // Saves the editor into the project: a new spool is added, an existing one is replaced by the same spool
     // with the name and the values the person changed. A change that results depend on asks first. The name
     // is the text name of the colour: it is required and kept as typed.
+    // The number fields of a spool and their rules (FieldRules).
+    private void RegisterFields()
+    {
+        _gate.Add(OpacityBox, OpacityFrame, FieldRules.Opacity.Problem);
+        _gate.Add(DiameterBox, DiameterFrame, FieldRules.SpoolDiameter.Problem);
+        _gate.Add(LengthBox, LengthFrame, FieldRules.SpoolLength.Problem);
+    }
+
     private async void SaveSpool_Click(object sender, RoutedEventArgs e)
     {
         if (_working)
@@ -289,12 +300,10 @@ public sealed partial class SpoolsPage : Page
                          "Type a name for the colour, then save the spool again.");
             return;
         }
-        // A value out of range is not saved: the box shows the previous valid value again.
-        if (!OpacityAllowed(OpacityBox.Value))
+        // A value out of range is not saved: its field is flagged and keeps the value.
+        if (_gate.Check() is string problem)
         {
-            OpacityBox.Value = _loadedOpacity;
-            Notice.Error("Save the spool", OpacityProblem, "The spool was not saved.",
-                         "Type an opacity from 0.001 to 1, then save the spool again.");
+            Notice.Error("Save the spool", problem + ".", "The spool was not saved.", "Correct the field, then save the spool again.");
             return;
         }
 
@@ -311,10 +320,6 @@ public sealed partial class SpoolsPage : Page
             _working = false;
         }
     }
-
-    // True when the opacity is from 0.001 to 1; an empty box (NaN) is refused too.
-    private static bool OpacityAllowed(double opacity) =>
-        !double.IsNaN(opacity) && opacity >= MinOpacity && opacity <= MaxOpacity;
 
     private async Task SaveNewAsync(string name)
     {
