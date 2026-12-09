@@ -227,7 +227,7 @@ public sealed partial class SupportsPage : Page
     // A tile of the picker: an editor of a new support on its shape.
     private void ShapeTile_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: string shape })
+        if (sender is Button { CommandParameter: string shape })
             OpenNewEditor(shape);
     }
 

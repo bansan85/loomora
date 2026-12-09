@@ -117,7 +117,7 @@
                             <ItemsWrapGrid ItemWidth="144" ItemHeight="144" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
-                    <Button Tag="Circle" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Circle" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Circle"
                             AutomationProperties.AutomationId="supports.shape-circle">
@@ -128,7 +128,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="Ellipse" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Ellipse" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Ellipse"
                             AutomationProperties.AutomationId="supports.shape-ellipse">
@@ -139,7 +139,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="Rectangle" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Rectangle" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Rectangle"
                             AutomationProperties.AutomationId="supports.shape-rectangle">
@@ -150,7 +150,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="Square" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Square" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Square"
                             AutomationProperties.AutomationId="supports.shape-square">
@@ -161,7 +161,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="Regular polygon" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Regular polygon" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Regular polygon"
                             AutomationProperties.AutomationId="supports.shape-regular-polygon">
@@ -172,7 +172,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="Heart" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Heart" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Heart"
                             AutomationProperties.AutomationId="supports.shape-heart">
@@ -183,7 +183,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="Drop" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Drop" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Drop"
                             AutomationProperties.AutomationId="supports.shape-drop">
@@ -194,7 +194,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="Star" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Star" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Star"
                             AutomationProperties.AutomationId="supports.shape-star">
@@ -205,7 +205,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="Clover" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Clover" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Clover"
                             AutomationProperties.AutomationId="supports.shape-clover">
@@ -216,7 +216,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button Tag="Crescent moon" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button Tag="window" CommandParameter="Crescent moon" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left"
                             AutomationProperties.Name="Crescent moon"
                             AutomationProperties.AutomationId="supports.shape-crescent-moon">
@@ -227,7 +227,7 @@
                                        TextWrapping="Wrap" HorizontalAlignment="Center" />
                         </StackPanel>
                     </Button>
-                    <Button x:Name="CsvShapeTile" Tag="CSV coordinates" Click="ShapeTile_Click" Width="132" Height="132"
+                    <Button x:Name="CsvShapeTile" Tag="window" CommandParameter="CSV coordinates" Click="ShapeTile_Click" Width="132" Height="132"
                             HorizontalAlignment="Left" IsEnabled="False"
                             AutomationProperties.Name="CSV coordinates"
                             AutomationProperties.AutomationId="supports.shape-csv-coordinates">
