@@ -36,9 +36,14 @@
     <Grid>
         <!-- The list: a row shows the name of its composition, and its "..." menu holds Edit… and Remove. + adds a composition. -->
         <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto">
-            <StackPanel Padding="24" Spacing="8" MaxWidth="720" HorizontalAlignment="Left">
+            <StackPanel Padding="24" Spacing="24" MaxWidth="720" HorizontalAlignment="Left">
                 <TextBlock Text="A composition combines a picture with a nail layout of a support, and a project holds several."
                            Style="{StaticResource Lead}" />
+                <Button x:Name="AddButton" Content="+" Style="{StaticResource AccentButtonStyle}"
+                        HorizontalAlignment="Left" Click="AddComposition_Click"
+                        AutomationProperties.Name="Add composition"
+                        ToolTipService.ToolTip="Add composition"
+                        AutomationProperties.AutomationId="composition.add-button" />
                 <ListView x:Name="CompositionList" SelectionMode="Single" MaxHeight="240"
                           ItemTemplate="{StaticResource CompositionItemTemplate}"
                           AutomationProperties.Name="Compositions"
@@ -46,11 +51,6 @@
                           AutomationProperties.AutomationId="composition.list">
                     <ListView.ItemContainerTransitions><TransitionCollection /></ListView.ItemContainerTransitions>
                 </ListView>
-                <Button x:Name="AddButton" Content="+" Style="{StaticResource AccentButtonStyle}"
-                        HorizontalAlignment="Left" Click="AddComposition_Click"
-                        AutomationProperties.Name="Add composition"
-                        ToolTipService.ToolTip="Add composition"
-                        AutomationProperties.AutomationId="composition.add-button" />
             </StackPanel>
         </ScrollViewer>
 
