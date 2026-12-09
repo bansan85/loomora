@@ -96,11 +96,14 @@ public sealed partial class HomePage : Page
         Grid.SetColumn(LearnPanel, beside ? 1 : 0);
     }
 
-    // A project made from this page opens on the Supports page, the first page of the inputs. A cancelled New stays here.
+    // A project made from this page opens on the Supports page, the first page of the inputs, and its title box takes the
+    // focus with the name selected, so the person names the project. A cancelled New stays here.
     private async void NewProject_Click(object sender, RoutedEventArgs e)
     {
-        if (await ProjectCommands.NewAsync())
-            ShellWindow.Current?.ShowSection("supports");
+        if (!await ProjectCommands.NewAsync())
+            return;
+        ShellWindow.Current?.ShowSection("supports");
+        ShellWindow.Current?.FocusProjectTitle();
     }
 
     private async void OpenProject_Click(object sender, RoutedEventArgs e) => await ProjectCommands.OpenAsync();

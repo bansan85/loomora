@@ -196,6 +196,9 @@ public sealed partial class ShellWindow : Window
             Nav.SelectedItem = item;
     }
 
+    // Gives the focus to the project title of the title bar, with its whole text selected (ShellTitleBar.FocusTitle).
+    public void FocusProjectTitle() => ShellBar.FocusTitle();
+
     private static NavigationViewItem? FindItem(IEnumerable<object> items, string tag)
     {
         foreach (object entry in items)
